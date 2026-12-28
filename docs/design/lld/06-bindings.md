@@ -318,3 +318,40 @@ source, register an archive or resolve an overload in the printer. The
 author's written facts apply only to this declaration. Check a renamed
 method, overloads, missing and unused members, wrong modes and results,
 a lookalike type, rejected bounds and an ordinary import beside it.
+
+## 21. Explicit C# source imports
+
+The shared collector in parts 13, 14 and 21 asks Target.sourceEnding()
+for the exact suffix .cs. Target.ending() independently supplies .cs
+for existing declared providers until their removal. Neither path probes
+an adjacent file on a failed reader lookup.
+
+Use the checked Use.source path for a file, and the installed CLR
+namespace for an import with null source. Key a file module by its
+installation and canonical relative specifier. Group requests before
+reading. Two directories with a Tools.cs are distinct. A second alias
+of one file keeps one actual CLR type and member identity.
+
+Inspect a file as part of the selected SDK compilation. Use the SDK
+inspector's Roslyn trees with the project language version, symbols,
+global usings and restored compile references. Include explicit
+package files in that compilation and the final SDK build exactly
+once, even when the SDK excludes node_modules. Ignore previous output.
+Record project inputs, source files, dependencies and inspector input
+for invalidation. Never load or execute the inspected assembly.
+
+Use Roslyn to associate public type declarations with their own file
+and CLR metadata names. A source import sees only the public declarations
+from that file. Read the emitted image with the same Assembly, Reader,
+member checks and adapters as every other CLR import. Preserve the
+real containing namespace, including the global namespace. Report
+invalid source at the import. Retain each unsupported member's own
+diagnostic without rejecting its usable siblings.
+
+Require safe compilation and the shared part 14 evidence for a
+source operation. Respect RequiresUnsafe. Preserve the condition
+on excluded operations including DllImport and LibraryImport without
+a compiler guarantee. A referenced assembly gains no source proof.
+Check the same type through two aliases, conflicting simple names,
+a conditioned call, a missing file, a malformed file, and the
+five managed socket operations without an unsafe switch.
