@@ -86,7 +86,7 @@ function resultBinding(builder: mut<Builder>, mode: uint32): ResultBindingId {
     if (mode === 2) return builder.types.ownedBinding();
     const access = mode === 1 ? mutableMode : readMode;
     let binding = new ResultBinding(access);
-    binding.append(0, new IdList<LoanStep>(), new Provider(0, false, null), access, leafOrigin);
+    binding.append(0, new IdList<LoanStep>(), new Provider(0, false, null, null), access, leafOrigin);
     return builder.types.internBinding(move(binding));
 }
 

@@ -208,7 +208,7 @@ export class Members {
         return this.scanner.scan(reports) ? name : null;
     }
 
-    private operator(this: mut<Members>, mark: Opening, shared: boolean, events: mut<Completions>, reports: mut<Reports>): boolean {
+    private operator(this: mut<Members>, mark: Opening, form: RoutineRole, events: mut<Completions>, reports: mut<Reports>): boolean {
         const open = this.scanner.start();
         const key = events.count();
         if (!reports.admitNodes(chargeClass, 5, this.scanner.span()) || !this.scanner.scan(reports)) return false;
@@ -224,8 +224,8 @@ export class Members {
         if (!this.scanner.kind().same(tokenRBracket)) return failure(this.scanner, reports, "RBracket", "Class");
         const data = operatorKey(new Children(events, key));
         events.close(data, this.scanner.range(open, this.scanner.end()), key);
-        if (!this.scanner.scan(reports) || !this.callable(shared ? routineStaticMethod : routineMethod, mark, selector, events, reports)) return false;
-        return this.next(reports);
+        if (!this.scanner.scan(reports) || !this.callable(form, mark, selector, events, reports)) return false;
+        return form.same(routineRequirement) || this.next(reports);
     }
 
     private field(this: mut<Members>, mark: Opening, events: mut<Completions>, reports: mut<Reports>): boolean {
@@ -337,7 +337,7 @@ export class Members {
         const frozen = mark.prefix.frozen;
         const decorated = mark.prefix.decorator !== null;
         if (!frozen && !decorated && this.scanner.kind().same(tokenLBracket)) {
-            return this.operator(mark, shared, events, reports);
+            return this.operator(mark, shared ? routineStaticMethod : routineMethod, events, reports);
         }
         const initializing = !shared && word(this.scanner.kind()) && this.scanner.wordIs("constructor");
         if (initializing && frozen) return unsupported(this.scanner, reports, "Class");
@@ -368,7 +368,9 @@ export class Members {
     requirement(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const first = events.count();
         const name = this.scanner.span();
-        if (!reports.admitNodes(chargeInterface, 2, name) || !memberBinding(this.scanner, events, reports)) return false;
-        return this.callable(routineRequirement, new Opening(name.start(), first, plain, false, null), name, events, reports);
+        const mark = new Opening(name.start(), first, plain, false, null);
+        if (!reports.admitNodes(chargeInterface, 2, name)) return false;
+        if (this.scanner.kind().same(tokenLBracket)) return this.operator(mark, routineRequirement, events, reports);
+        return memberBinding(this.scanner, events, reports) && this.callable(routineRequirement, mark, name, events, reports);
     }
 }

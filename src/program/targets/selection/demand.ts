@@ -249,6 +249,11 @@ export class Discovery {
         this.put(row.value, value, at);
     }
 
+    private operandTypes(this: mut<Discovery>, type: TypeId, view: TypeId | null, at: UseSite): void {
+        this.put(type, layout, at);
+        if (view !== null) this.put(view, layout, at);
+    }
+
     private call(this: mut<Discovery>, context: Context, op: Call, at: UseSite): void {
         const called = bodyOfTarget(op.target);
         if (is<Id<InstanceKey>>(called)) this.instance(context, called, at);
@@ -257,17 +262,12 @@ export class Discovery {
         if (external !== null) this.put(external, host, at);
         const target = op.target;
         if (is<MachineTarget>(target)) {
-            this.put(target.type, layout, at);
-            if (target.view !== null) this.put(target.view, layout, at);
+            this.operandTypes(target.type, target.view, at);
             const clone = cloneOf(target.operation);
             if (clone !== null) this.instance(context, clone, at);
-        } else if (is<BuiltInTarget>(target)) {
-            this.put(target.type, layout, at);
-            const view = target.view;
-            if (view !== null) this.put(view, layout, at);
-            const part = releasedElement(context.program.types, op);
-            if (part !== null) this.put(part, end, at);
-        }
+        } else if (is<BuiltInTarget>(target)) this.operandTypes(target.type, target.view, at);
+        const part = releasedElement(context.program.types, op);
+        if (part !== null) this.put(part, end, at);
         if (openTarget(target) !== null) throw new Error("Open target in a selected body");
     }
 

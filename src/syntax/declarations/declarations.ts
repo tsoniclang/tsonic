@@ -136,7 +136,7 @@ class Parser {
         if (!this.scanner.scan(reports)) return false;
         while (!this.scanner.kind().same(tokenRBrace)) {
             const token = this.scanner.kind();
-            const marked = !contract && (token.same(tokenAt) || token.same(tokenStar) || token.same(tokenLBracket));
+            const marked = token.same(tokenLBracket) || (!contract && (token.same(tokenAt) || token.same(tokenStar)));
             if (!marked && !word(token)) {
                 if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, reports, form);
                 return failure(this.scanner, reports, "RBrace", form);

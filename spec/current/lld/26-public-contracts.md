@@ -259,6 +259,10 @@ retain part 17's extent checks.
 
 ## 5. Borrowed iteration
 
+| File | Responsibility |
+| --- | --- |
+| typing/collections/cursor | Select the unique iterate and next pair and check the item type and its origins. |
+
 A public synchronous `[operators.iterate](this: C): origins<I, this>`
 makes one owned cursor which may hold read loans of C. Its public
 `[operators.next](this: mut<I>): R | null` advances it. Require one
@@ -273,7 +277,7 @@ publishes the same origin substitution by source input position.
 
 ```ts
 class Walk {
-    nodes: Slice<Node>;
+    nodes: borrow<Slice<Node>, nodes>;
     i: uint32;
     constructor(nodes: Slice<Node>) { this.nodes = nodes; this.i = 0; }
     [operators.next](this: mut<Walk>): borrow<Node | null, this.nodes> {

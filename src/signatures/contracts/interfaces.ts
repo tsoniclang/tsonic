@@ -234,10 +234,11 @@ export class Witnesses {
             this.results.evidence.recordRequirement(head, required, signature);
             return true;
         }
-        const first = bindings.instanceMember(owner, name);
-        if (first === null) return this.results.refuse(head, required, Finding.plain(issueIMPL01, site, syntax.span(name)), reports);
-        // Two methods with the same inputs are refused, so at most one fits.
-        const family = bindings.siblings(first);
+        const operator = bindings.operatorMethod(required);
+        const method = operator === null ? bindings.instanceMember(owner, name) : null;
+        const family = operator !== null ? bindings.operatorFamily(owner, operator.slot) : method === null ? null : bindings.siblings(method);
+        if (family === null) return this.results.refuse(head, required, Finding.plain(issueIMPL01, site, syntax.span(name)), reports);
+        const first = family.first;
         for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
             const candidate = bindings.overload(family, slot);
             const member = bindings.definition(candidate);

@@ -111,7 +111,7 @@ For a [fixed array](../collections/arrays.md) the type gives the size. A [list](
 | `a.exchange(i, j)` | Swaps two elements in a writable source |
 | `replace(a[i], value)` | Stores the replacement and returns the previous element |
 
-An [Indexed collection](../collections/indexed.md) of your own implements `count()` and `at(i)` for a loop. Its `at` method lends an element from the collection.
+A [collection of your own](../collections/cursors.md) supplies `[operators.iterate]`. Its cursor supplies `[operators.next]`. The first null result ends the loop.
 
 ```ts {file="routes.ts" call="route()" gives='"North → West → East"'}
 export function route(): string {

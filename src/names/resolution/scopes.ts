@@ -240,12 +240,6 @@ export class Bindings {
         return this.exportsFunction(id) || (is<DeclaredType>(type) && type.owner.same(id));
     }
 
-    // `Indexed` of the language, if a name of the program leads there.
-    indexed(): DeclarationId | null {
-        const type = this.declared.heads.indexed;
-        return type === null ? null : type.owner;
-    }
-
     // The class of the language that names a type. A project whose names lead to `code` has it.
     typeReference(): DeclarationId {
         const found = this.declared.heads.language(this.tree, referenceName);

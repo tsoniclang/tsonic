@@ -14,8 +14,6 @@ import { ClassValue, ConstantValue, DeclaredType, Families, Family, firstSource,
 export class Heads {
     readonly core: CoreCatalog;
     families: Families;
-    // `Indexed`, if the project has the source of the language.
-    indexed: DeclaredType | null;
     // `FunctionAst`, if the project has the source of the language.
     arrow: DeclaredType | null;
     private types: Table<string, DeclaredType | null>;
@@ -25,7 +23,6 @@ export class Heads {
     constructor(syntax: Syntax, core: owned<CoreCatalog>) {
         this.core = move(core);
         this.families = new Families();
-        this.indexed = null;
         this.arrow = null;
         this.types = new Table<string, DeclaredType | null>();
         this.values = new Table<string, SourceValue | null>();

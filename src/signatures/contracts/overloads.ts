@@ -13,7 +13,7 @@ import { Types } from "../../types/formation/formation.js";
 import { Renaming } from "../../types/relations/substitution.js";
 import { SignatureFormation } from "../types/annotations.js";
 
-import { routineMethod, routineStaticMethod } from "../../syntax/tokens/declaration-roles.js";
+import { routineMethod, routineRequirement, routineStaticMethod } from "../../syntax/tokens/declaration-roles.js";
 import { slotClone, slotIndex, slotIndexMut, slotDeref, slotDerefMut, slotIterate, slotNext } from "../../syntax/tokens/operators.js";
 import { IdList } from "../../base/identity/list.js";
 import type { TypeRow } from "../../types/rows/type-rows.js";
@@ -46,10 +46,21 @@ function includesNull(types: Types, result: TypeId): boolean {
     return false;
 }
 
-function lendsSelf(types: Types, signature: TypeId): boolean {
+// A nullable result may carry only shared loans of the stored source.
+function yieldsSource(types: Types, signature: TypeId): boolean {
+    const origins = types.resultBinding(signature);
+    if (origins.access.mutable()) return false;
+    for (let i: uint32 = 0; i < origins.count(); i += 1) {
+        const row = origins.at(i);
+        if (row.stored === null || row.access.mutable()) return false;
+    }
+    return true;
+}
+
+function lendsSelf(types: Types, signature: TypeId, cursor: boolean): boolean {
     const origins = types.resultBinding(signature);
     for (let i: uint32 = 0; i < origins.count(); i += 1) {
-        if (origins.at(i).parameter !== null) return false;
+        if (origins.at(i).parameter !== null || (cursor && origins.at(i).access.mutable())) return false;
     }
     return origins.count() !== 0;
 }
@@ -62,7 +73,9 @@ function validHook(bindings: Bindings, types: Types, formation: SignatureFormati
     const owner = bindings.parent(method);
     const group = bindings.operatorMethod(method);
     if (!is<Routine>(routine) || owner === null || group === null) throw new Error("Missing computed declaration");
-    if (!routine.modifiers.role.same(routineMethod) || routine.modifiers.restricted || routine.modifiers.suspension !== null
+    const requirement = routine.modifiers.role.same(routineRequirement);
+    if (requirement && (group.family.count() !== 1 || (group.slot.position !== slotIterate.position && group.slot.position !== slotNext.position))) return false;
+    if ((!requirement && !routine.modifiers.role.same(routineMethod)) || routine.modifiers.restricted || routine.modifiers.suspension !== null
         || bindings.quotedCount(method) !== 0 || bindings.restSlot(method) !== null) return false;
     const key = group.slot.position;
     const indexed = key === slotIndex.position || key === slotIndexMut.position;
@@ -80,8 +93,8 @@ function validHook(bindings: Bindings, types: Types, formation: SignatureFormati
         return mode.value() && self !== null && result.same(self) && !bindings.hasReferenceDecorator(owner)
             && grant !== null && !grant.implicit() && group.family.count() === 1 && bindings.typeCount(method) === 0;
     }
-    if (key === slotNext.position) return !mode.mutable() && types.kind(result).same(kindUnion) && includesNull(types, result);
-    if (includesNull(types, result) || !lendsSelf(types, signature)) return false;
+    if (key === slotNext.position) return types.kind(result).same(kindUnion) && includesNull(types, result) && yieldsSource(types, signature);
+    if (includesNull(types, result) || !lendsSelf(types, signature, key === slotIterate.position)) return false;
     if (key === slotIterate.position) return mode.value();
     return writes ? mode.mutable() : mode.read();
 }

@@ -1,0 +1,170 @@
+{
+  "rules": [
+    {
+      "rule": "Construct once, advance once each round including the final empty result, and end the cursor before its backing",
+      "cases": [
+        {
+          "name": "the-order-of-the-calls",
+          "library": true,
+          "accepted": ["items", "order", "temporary", "left", "same"],
+          "calls": [
+            {"call": "items", "with": [0], "gives": 567, "evaluation": "CONST03"},
+            {"call": "items", "with": [1], "gives": 567, "evaluation": "CONST03"},
+            {"call": "items", "with": [2], "gives": 567, "evaluation": "CONST03"},
+            {"call": "order", "with": [0, 9], "gives": 1222243, "evaluation": "CONST03"},
+            {"call": "order", "with": [1, 9], "gives": 1222243, "evaluation": "CONST03"},
+            {"call": "order", "with": [2, 9], "gives": 1222243, "evaluation": "CONST03"},
+            {"call": "order", "with": [0, 1], "gives": 12243, "evaluation": "CONST03"},
+            {"call": "order", "with": [1, 1], "gives": 12243, "evaluation": "CONST03"},
+            {"call": "order", "with": [2, 1], "gives": 12243, "evaluation": "CONST03"},
+            {"call": "temporary", "with": [9], "gives": 1252438, "evaluation": "CONST03"},
+            {"call": "temporary", "with": [1], "gives": 1252439, "evaluation": "CONST03"},
+            {"call": "left", "gives": 12243, "evaluation": "CONST03"},
+            {"call": "same", "throws": "bad", "evaluation": "CONST03"},
+            {"call": "order", "with": [0, 8], "gives": 13, "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "the-types-of-the-language",
+          "library": true,
+          "accepted": ["list", "array", "none", "lent"],
+          "calls": [
+            {"call": "list", "gives": 123},
+            {"call": "array", "gives": 123123},
+            {"call": "none", "gives": 7},
+            {"call": "lent", "gives": 12323}
+          ]
+        },
+        {
+          "name": "an-absent-value-is-tested-first",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "Exactly one visible pair of cursor methods fits",
+      "cases": [
+        {
+          "name": "a-class-that-only-has-the-functions",
+          "library": true,
+          "refused": [
+            {"code": "LOOP03", "at": "bag", "start": 141, "end": 144, "expected": "Iterable", "actual": "Nominal"}
+          ]
+        },
+        {
+          "name": "two-bounds",
+          "library": true,
+          "refused": [
+            {"code": "LOOP03", "at": "items", "start": 617, "end": 622, "expected": "Iterable", "actual": "Variable"}
+          ]
+        },
+        {
+          "name": "a-type-parameter-without-the-bound",
+          "library": true,
+          "refused": [
+            {"code": "LOOP03", "at": "items", "start": 60, "end": 65, "expected": "Iterable", "actual": "Variable"}
+          ]
+        },
+        {
+          "name": "an-interface-of-the-program",
+          "library": true,
+          "refused": [
+            {"code": "LOOP03", "at": "items", "start": 124, "end": 129, "expected": "Iterable", "actual": "Interface"}
+          ]
+        },
+        {
+          "name": "a-class-with-another-argument",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "gives": "b"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The source is lent until the loop is left",
+      "cases": [
+        {
+          "name": "a-change-inside",
+          "library": true,
+          "refused": [
+            {"code": "LOAN02", "at": "bag.items", "start": 649, "end": 658, "related": [{"at": "bag", "start": 644, "end": 647}]}
+          ]
+        },
+        {
+          "name": "a-change-behind-the-interface",
+          "library": true,
+          "refused": [
+            {"code": "LOAN02", "at": "items.items", "start": 765, "end": 776, "related": [{"at": "seen", "start": 759, "end": 763}]}
+          ]
+        },
+        {
+          "name": "an-item-that-leaves",
+          "library": true,
+          "refused": [
+            {"code": "LOAN01", "at": "let last: borrow<int32>;", "start": 605, "end": 629}
+          ]
+        },
+        {
+          "name": "an-item-with-the-origin-of-the-source",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-wait-inside",
+          "library": true,
+          "refused": [
+            {"code": "LOCAL01", "at": "next", "start": 698, "end": 702, "related": [{"at": "next: owned<Task<void>>", "start": 622, "end": 645}]}
+          ]
+        },
+        {
+          "name": "a-new-task-for-each-cursor-item",
+          "library": true,
+          "accepted": ["run"],
+          "turn": true,
+          "calls": [
+            {"call": "run", "gives": 9, "evaluation": "CONST03"}
+          ]
+        },
+        {
+          "name": "for-of-source-lent-until-loop-left-observable",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [1], "gives": 3},
+            {"call": "run", "with": [5], "gives": 11}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An error of the source leaves the loop",
+      "cases": [
+        {
+          "name": "a-handler-around-it",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-value-that-the-body-moved",
+          "library": true,
+          "refused": [
+            {"code": "FINISH02", "at": "items", "start": 727, "end": 732, "related": [{"at": "const item = new Item();", "start": 686, "end": 710}]}
+          ]
+        },
+        {
+          "name": "for-of-source-error-leaves-loop-observable",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            {"call": "run", "with": [false, 3], "gives": 10},
+            {"call": "run", "with": [true, 3], "gives": 103},
+            {"call": "run", "with": [false, 7], "gives": 14}
+          ]
+        }
+      ]
+    }
+  ]
+}

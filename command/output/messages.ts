@@ -88,7 +88,7 @@ const sentences = [
     "INDEX02", "Use an index type valid for this collection and length.",
     "LOOP01", "This jump has no enclosing loop in the current function.",
     "LOOP02", "Loop-dependent choices do not converge on a consistent operation.",
-    "LOOP03", "Only an array, a list, a map, a set, a text, a sequence or a value with exactly one Indexed<T> can stand after of. After for await it is an AsyncSequence.",
+    "LOOP03", "A loop needs an array, list, slice, map, set, text, sequence or one applicable pair of operators.iterate and operators.next. A for await loop needs an AsyncSequence.",
     "LOOP04", "This label names no loop, or a second one.",
     "RECORD01", "The record has a missing, extra or repeated field. To omit a field from an owned source, write const { extra, ...others } = move(a) and spread others.",
     "RECORD02", "No member of the expected union fits the literal, or more than one does. If several fit, give a value its type, as in { n: int32(1) }.",

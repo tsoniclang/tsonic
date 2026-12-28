@@ -3,7 +3,7 @@ import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { TypeApplication, TypeSequence, GroupedType, QualifiedType, UnionType, FunctionType } from "../../syntax/nodes/type-syntax.js";
 import { type Primitive, typeNameRole, primitiveSelfType } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
-import { Arrow } from "../../syntax/nodes/expression.js";
+import { Arrow, Member } from "../../syntax/nodes/expression.js";
 import { sequenceRecord } from "../../syntax/tokens/declaration-roles.js";
 import { ComputedFunction, Constructor, Routine, Field } from "../../syntax/nodes/declaration.js";
 import { type TypeId, type ParameterList, type PassingMode } from "../../types/rows/type-rows.js";
@@ -263,6 +263,31 @@ class Providers {
         return false;
     }
 
+    // A projection refers to loans already stored on entry. The receiver itself supplies no storage.
+    private stored(site: NodeId, member: Member, path: LoanPath, origins: mut<ResultBinding>, reports: mut<Reports>): boolean {
+        const bindings: borrow<Bindings> = this.bindings;
+        const syntax = bindings.syntax();
+        const owner = this.callable.owner;
+        const base = syntax.production(member.receiver.of(site));
+        const field = owner === null ? null : bindings.instanceMember(owner, member.name.of(site));
+        if (owner !== null && field !== null && this.callable.receiver !== null && !path.access.mutable()
+            && is<Primitive>(base) && base.same(primitiveSelfType)) {
+            const stored = declaredStep(field);
+            const count = this.types.layouts.pathCount(owner) ?? 0;
+            if (!reports.admitWork(chargeHeaders, count + path.fields.count(), syntax.span(site))) return false;
+            for (let i: uint32 = 0; i < count; i += 1) {
+                const input = this.types.layouts.path(owner, i);
+                if (input.fields.count() === 0 || !input.fields.at(0).same(stored) || !input.access.read()) continue;
+                const source = new Provider(null, true, null, stored);
+                const first = origins.count();
+                origins.append(first, path.fields, source, path.access, path.shape);
+                return true;
+            }
+        }
+        invalid(syntax, site, noField, reports);
+        return false;
+    }
+
     choose(annotation: NodeId, path: LoanPath, term: NodeId | null,
         origins: mut<ResultBinding>, reports: mut<Reports>): boolean {
         const bindings: borrow<Bindings> = this.bindings;
@@ -275,6 +300,8 @@ class Providers {
         if (!reports.admitWork(chargeHeaders, count + 1, syntax.span(annotation))) return false;
         let chosen = new PairIndex();
         if (term !== null) {
+            const written = syntax.production(term);
+            if (is<Member>(written)) return this.stored(term, written, path, origins, reports);
             const end = syntax.subtreeEnd(term);
             if (!reports.admitWork(chargeHeaders, end - term.position, syntax.span(term))) return false;
             for (let position = term.position; position < end; position += 1) {
@@ -361,7 +388,7 @@ class Providers {
                     if (first === origins.count() && !reports.admitWork(chargeHeaders, width, site)) return null;
                     if (!reports.admitWork(chargeHeaders, width, site)) return null;
                 }
-                const source = new Provider(slot === 0 ? null : slot - 1, carried, depth);
+                const source = new Provider(slot === 0 ? null : slot - 1, carried, depth, null);
                 origins.append(first, path.fields, source, path.access, path.shape);
             }
         }

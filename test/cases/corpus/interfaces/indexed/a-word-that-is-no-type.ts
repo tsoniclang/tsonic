@@ -1,1 +1,0 @@
-export function run(Indexed: uint32): uint32 { return Indexed; }

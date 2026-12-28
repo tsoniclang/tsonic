@@ -137,9 +137,13 @@ function lent(ledger: mut<Ledger>, to: SupportId, from: SupportId, way: Way, han
     const count = ledger.supports.entryCount(from);
     for (let position: uint32 = 0; position < count; position += 1) {
         const entry = ledger.supports.entryAt(from, position);
-        let through = ledger.supports.cells.union(entry.way.through, way.through);
-        let needs = ledger.supports.cells.union(entry.way.needs, way.needs);
+        // Only an independent stored read can outlive the way to its holder. Inspect the
+        // original entry before a read result narrows the access of an exclusive loan.
+        let through = entry.way.through;
+        let needs = entry.way.needs;
         if (handed.parent !== null && !independent(entry)) {
+            through = ledger.supports.cells.union(through, way.through);
+            needs = ledger.supports.cells.union(needs, way.needs);
             through = ledger.supports.cells.add(through, handed.parent);
             needs = ledger.supports.cells.add(needs, handed.parent);
         }

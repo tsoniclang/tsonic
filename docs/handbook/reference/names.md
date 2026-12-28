@@ -132,7 +132,7 @@ export function ticket(line: string): string {
 | --- | --- | --- |
 | `Index` | `Index.from<4>(position)` | [Check a position](../collections/indexes.md) against a fixed size |
 | `Slice` | `Slice<uint8>` | [Read part](../collections/slices.md) of an array or list |
-| `Indexed` | `T extends Indexed<string>` | [Visit items by position](../collections/indexed.md) |
+| `operators.iterate` | `[operators.iterate]` | [Make a cursor](../collections/cursors.md) |
 | `Map` | `new Map<string, int32>()` | [Find a value by key](../collections/maps.md) |
 | `Set` | `new Set<string>()` | [Keep distinct keys](../collections/sets.md) |
 

@@ -89,7 +89,6 @@ function fitting(bound, names, aliases) {
     const parts = (ts.isIntersectionTypeNode(bound) ? [...bound.types] : [bound]).filter(part => !capabilities.has(nameOf(part)));
     const numbers = parts.length === 1 ? numbersOf(parts[0], aliases) : null;
     if (numbers !== null) return numbers;
-    if (parts.length === 1 && nameOf(parts[0]) === "Indexed") return [`${parts[0].typeArguments[0].getText()}[]`];
     const fields = parts.map(part => fieldsOf(part, aliases));
     if (!fields.includes(null)) {
         const all = fields.flat().join(", "), copied = /\bImplicitlyCopyable\b/.test(bound.getText());

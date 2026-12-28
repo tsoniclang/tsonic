@@ -151,7 +151,7 @@ document is separate from a production hit. Require a reason and test
 for any permitted hit. A search error is a failed gate.
 
 ```sh
-rg -n 'Indexed|Movable|ImplicitlyCopyable|Copyable|Sendable|Shareable|lang:(sharing|threads|text|interop)' src bootstrap scripts
+rg -n 'Movable|ImplicitlyCopyable|Copyable|Sendable|Shareable|lang:(sharing|threads|text|interop)' src bootstrap scripts
 rg -n 'GuardSite|ExclusiveGuard|PayloadStep|EntryStep|built[A-Z]|SharedOwners|textWalks|boundExclusiveGuard' src bootstrap scripts
 rg -n 'runtimeFunctions?|addProvider|selectWithProviders|ProviderPlan|BrokerPlan|ExecutorPlan|FailurePlan|requestBroker|requestOffer' src bootstrap scripts
 rg -n 'LOCK0[12]|ORDER01|MAP0[12]|RESOURCE01|UNKNOWN01' src bootstrap scripts

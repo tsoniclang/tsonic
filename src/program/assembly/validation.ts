@@ -138,12 +138,7 @@ export function matchesImplementation(program: Program, layout: InterfaceLayout,
     position: uint32, id: InstanceId): boolean {
     const rows: borrow<ProgramRows> = program.rows;
     const required = rows.requirements.at(rows.pool.at(layout.requirements, position)).signature;
-    const target = program.instance(id);
-    const actual = target.signature;
-    if (actual.receiver) return matchesRequirement(rows, layout.type, concrete, required, actual);
-    if (!program.module(program.site(layout.origin).module).language() || !program.module(program.site(target.origin).module).language()) return false;
-    if (!matchesInputs(rows, layout.type, concrete, required, actual)) return false;
-    return program.types.binding(required.origins).withExplicitReceiver(program.types.binding(actual.origins));
+    return matchesRequirement(rows, layout.type, concrete, required, program.instance(id).signature);
 }
 
 function validDelivery(program: Program, delivery: Delivery): boolean {

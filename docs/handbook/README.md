@@ -81,7 +81,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Split a slice](collections/split.md)
 - [Maps](collections/maps.md)
 - [Sets](collections/sets.md)
-- [Collections of your own](collections/indexed.md)
+- [Collections of your own](collections/cursors.md)
 - [Walk a tree](collections/trees.md)
 
 ### Generics

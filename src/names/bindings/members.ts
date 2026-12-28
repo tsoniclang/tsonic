@@ -17,7 +17,6 @@ import { beside, Declaration, type DeclarationId, definitionName, nameId, spelli
 import { hasParts } from "../declarations/destructuring.js";
 import { Heads } from "./heads.js";
 import { quotedClass } from "../declarations/ast-source.js";
-import { indexedName } from "../declarations/language.js";
 import { DeclaredType, Families, Family } from "../declarations/symbol.js";
 
 export class OperatorGroup implements ImplicitlyCopyable {
@@ -245,7 +244,6 @@ export class Declarations {
             const prior = this.heads.declareNamedType(key, type);
             if (syntax.fileOf(definition).parsed.unit().key().language()) {
                 const label = spelling(syntax, name);
-                if (label === indexedName) this.heads.indexed = type;
                 if (label === quotedClass) this.heads.arrow = type;
             }
             if (prior !== null) return prior.owner;
@@ -268,7 +266,6 @@ export class Declarations {
     // Takes the declarations of the source of the language away. No key of an index can lead there afterwards.
     withdraw(this: mut<Declarations>, count: uint32): void {
         while (this.rows.count() > count) this.rows.pop();
-        this.heads.indexed = null;
         this.heads.arrow = null;
     }
 

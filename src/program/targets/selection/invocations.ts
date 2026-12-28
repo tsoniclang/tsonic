@@ -317,14 +317,13 @@ export class Invocations {
             const type = valueType(program, rows, rows.taken(rows.at(call.inputs, 0)));
             if (type !== null) this.graph.connect(this.nodes.requirement(program.requirementAt(type, target.position)), body);
         }
-        else if (is<MachineTarget>(target)) {
-            const clone = cloneOf(target.operation);
-            if (clone !== null) this.graph.connect(clone.position, body);
-        }
-        else if (is<BuiltInTarget>(target)) {
+        else if (is<MachineTarget | BuiltInTarget>(target)) {
             const element = releasedElement(program.types, call);
             if (element !== null) this.graph.connect(this.nodes.release(element), body);
-            if (target.operation.effect.calls) {
+            if (is<MachineTarget>(target)) {
+                const clone = cloneOf(target.operation);
+                if (clone !== null) this.graph.connect(clone.position, body);
+            } else if (target.operation.effect.calls) {
                 const last = rows.taken(rows.at(call.inputs, call.inputs.count - 1));
                 this.value(valueType(program, rows, last), body);
             }

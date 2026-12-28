@@ -362,12 +362,31 @@ test("the rows that are left are used, whatever stands in the branches", () => {
         `export function run(): int32 { return f(${given}, 1); }`].join("\n") }));
 });
 
-test("the places in the source of the language are right, also if a file for all targets comes before it", () => {
-    const entry = `
-export function add(all: Indexed<int32>): int32 { let sum = 0; for (let i: uint32 = 0; i < all.count(); i += 1) sum += all.at(i); return sum; }
-export function run(): int32 { const list: int32[] = [1, 2]; const fixed: int32[2] = [3, 4]; return add(list) + add(fixed); }`;
+test("cursor calls keep user sites even with a target counterpart", () => {
+    const entry = `import { operators } from "lang:arithmetic";
+class Walk {
+    values: borrow<int32[], values>;
+    i: uint32;
+    constructor(values: int32[]) { this.values = values; this.i = 0; }
+    [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
+        if (this.i === this.values.count) return null;
+        const position = this.i;
+        this.i += 1;
+        return this.values[position];
+    }
+}
+class Bag {
+    items: int32[];
+    constructor() { this.items = [1]; }
+    [operators.iterate](this: Bag): origins<Walk, this> { return new Walk(this.items); }
+}
+export function add(all: Bag): int32 {
+    let sum: int32 = 0;
+    for (const item of all) sum += item;
+    return sum;
+}`;
     const alone = [...api.languagePlaces(compile({ "entry.ts": entry }))];
-    for (const text of ["source.len()", "source[position]", "return N;"]) assert.ok(alone.includes(text), `${text} in ${alone}`);
+    assert.deepEqual(alone, []);
     const target = "export function f(): int32 { return 1; }", all = `export function f(): int32 { return 2; } ${"// a longer file\n".repeat(20)}`;
     const files = { "entry.ts": entry, "p.t.ts": target };
     assert.deepEqual([...api.languagePlaces(compile(files, ["entry.ts", "p.t.ts"], { "p.ts": all }))], alone);

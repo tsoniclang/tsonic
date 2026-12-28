@@ -271,6 +271,8 @@ export function inputDepth(types: Types, place: InputPlace, fields: StepList, sh
 // Whether a loan of an input, at this path, can be the one that the row means.
 export function selectsLoan(path: LoanPath, binding: ResultBinding, row: uint32): boolean {
     const item = binding.at(row);
+    const stored = item.stored;
+    if (stored !== null) return path.fields.count() !== 0 && path.fields.at(0).same(stored);
     const depth = item.inputDepth;
     if (depth === null) return true;
     const start = item.fieldCount() - depth;
@@ -325,7 +327,7 @@ function specialize(types: Types, parameters: ParameterList, output: ResultProje
                     depth = inputDepth(types, new InputPlace(null, parameters.types().at(parameter), result), fields, shape);
                 }
                 if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
-                retained.append(first, fields, new Provider(parameter, source.carried, depth), access, shape);
+                retained.append(first, fields, new Provider(parameter, source.carried, depth, source.stored), access, shape);
             }
         }
         start = end;

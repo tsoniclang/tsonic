@@ -142,26 +142,38 @@ A `return`, `break` or error ends the current item and closes the sequence once.
 
 ## Supply your own collection
 
-Implement `Indexed<T>` for one element type. The loop calls `count()` once and `at(position)` for each position starting at zero. Either call can fail.
+A [cursor](../collections/cursors.md) borrows the numbers in the row.
+The loop calls `[operators.iterate]` once and `[operators.next]` each
+round, including the final call that returns `null`.
 
 ```ts {file="custom.ts" call='last()' gives='4'}
-class Row implements Indexed<int32> {
-    numbers: int32[2];
-    constructor() { this.numbers = [3, 4]; }
-    count(): uint32 { return 2; }
-    at(position: uint32): borrow<int32, this> {
-        return this.numbers[position];
+import { operators } from "lang:arithmetic";
+class Walk {
+    values: borrow<int32[], values>;
+    i: uint32;
+    constructor(values: int32[]) { this.values = values; this.i = 0; }
+    [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
+        if (this.i === this.values.count) return null;
+        const position = this.i;
+        this.i += 1;
+        return this.values[position];
     }
+}
+class Row {
+    items: int32[];
+    constructor() { this.items = [3, 4]; }
+    [operators.iterate](this: Row): origins<Walk, this> { return new Walk(this.items); }
 }
 
 export function last(): int32 {
-    let number = 0;
+    let number: int32 = 0;
     for (const item of new Row()) { number = item; }
     return number;
 }
 ```
 
-A class with just the two method names needs the explicit `implements` declaration. A borrowed collection cannot cross `await` or `yield` inside the loop unless this function owns the source.
+The exclusive call ends before the body runs. Keeping a loan across
+`await` or `yield` still requires the suspension proof for its backing.
 
 ## Count orders by product
 

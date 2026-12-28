@@ -726,6 +726,11 @@ file has.
 - `for (const item of source)` evaluates the source once. Lend an array,
   list, slice or text for reading. A text yields scalar characters. A
   user container, including a map or set, supplies [borrowed iteration](lld/26-public-contracts.md#5-borrowed-iteration).
+  Select one public synchronous `[operators.iterate]` and `[operators.next]`
+  pair. Keep the backing, make the cursor once, and advance it once per
+  round until null. Its exclusive call ends before the body. Loans in
+  the item refer to incoming source loans named by `this.field`, never
+  the cursor itself. End the item, then the cursor, then any backing.
   A map entry carries loans of key and value. Pass a `Slice<T>` to process
   arrays, lists and slices together. No common interface is synthesized
   for these and a user class. Use an overload or an explicit wrapper.

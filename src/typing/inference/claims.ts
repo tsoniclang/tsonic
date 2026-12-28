@@ -4,7 +4,7 @@ import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../../plat
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Offered } from "../../signatures/contracts/contracts.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
-import { hasElements, kindInterface, kindNominal, kindUnion, kindVariable } from "../../types/domains/domains.js";
+import { kindInterface, kindNominal, kindUnion, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { PartialCall } from "../inputs/callee.js";
@@ -88,7 +88,7 @@ function offers(context: mut<Context>, question: Question, arm: TypeId, reports:
         own.add(question.type, question.site);
         return move(own);
     }
-    if (!kind.same(kindNominal) && !kind.same(kindVariable) && !hasElements(kind)) return null;
+    if (!kind.same(kindNominal) && !kind.same(kindVariable)) return null;
     const owner = types.nominalOwner(arm);
     const site = context.bindings.syntax().span(question.site);
     return context.headers.offered(question.type, owner, site, reports);

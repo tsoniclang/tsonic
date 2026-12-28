@@ -78,6 +78,12 @@ function origins(program: Program, type: TypeId, code: mut<Code>): void {
         code.text(origin.shape.label);
         code.word(origin.carried ? 1 : 0);
         code.word(origin.parameter ?? 0xffff_ffff);
+        const stored = origin.stored;
+        const source = stored === null ? null : declaredField(stored);
+        if (source !== null) {
+            code.word(0xffff_fffe);
+            code.declaration(program, source);
+        }
         code.word(origin.inputDepth ?? 0xffff_ffff);
         code.word(origin.fieldCount());
         for (let j: uint32 = 0; j < origin.fieldCount(); j += 1) {

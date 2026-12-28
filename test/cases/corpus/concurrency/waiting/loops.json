@@ -155,10 +155,10 @@
           "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{ "at": "using g = l.lock();", "start": 104, "end": 123 }] }, { "code": "SUSPEND03", "at": "await pause()", "start": 149, "end": 162, "related": [{ "at": "g.value", "start": 140, "end": 147 }] }]
         },
         {
-          "name": "the-item-of-an-indexed-value-after", "library": true, "accepted": ["run"], "turn": true,
+          "name": "the-item-of-a-cursor-value-after", "library": true, "accepted": ["run"], "turn": true,
           "calls": [{ "call": "run", "gives": 1, "evaluation": "CONST03" }]
         },
-        { "name": "the-item-of-an-indexed-value-before", "library": true, "accepted": ["run"] },
+        { "name": "the-item-of-a-cursor-value-before", "library": true, "accepted": ["run"] },
         {
           "name": "an-arrow-that-borrows-the-item", "library": true, "turn": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 5, "evaluation": "CONST03" }]
@@ -168,7 +168,7 @@
           "refused": [{ "code": "SUSPEND03", "at": "await pause()", "start": 214, "end": 227, "related": [{ "at": "l", "start": 181, "end": 182 }], "reason": "Keep the backing in the frame or pass the source as owned<T>." }]
         },
         {
-          "name": "read-the-indexed-item-before-waiting", "library": true, "accepted": ["run"],
+          "name": "read-the-cursor-item-before-waiting", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 8, "evaluation": "CONST03" }], "turn": true
         }
       ]

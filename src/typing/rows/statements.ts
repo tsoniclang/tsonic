@@ -216,25 +216,25 @@ export class Loop implements ImplicitlyCopyable {
     }
 }
 
-// A loop over the values of its source.
-// The calls of `count` and `at` that a loop makes. Each is a row like a written call, with the source as its receiver. That
-// of `at` has no position, because the loop has it in no expression.
-export class Asking implements ImplicitlyCopyable {
-    readonly count: ExpressionId;
-    readonly at: ExpressionId;
+// The cursor is the result of the first call. The second call advances that receiver each round.
+export class CursorCalls implements ImplicitlyCopyable {
+    readonly iterate: ExpressionId;
+    readonly next: ExpressionId;
+    readonly item: TypeId;
+    readonly lent: boolean;
 
-    constructor(count: ExpressionId, at: ExpressionId) {
-        this.count = count;
-        this.at = at;
+    constructor(iterate: ExpressionId, next: ExpressionId, item: TypeId, lent: boolean) {
+        this.iterate = iterate;
+        this.next = next;
+        this.item = item;
+        this.lent = lent;
     }
 }
 
-// What gives the items of a loop: the extent of an array, the type of another source that is lent, or the functions of
-// `Indexed`. It is null for a sequence, which belongs to the loop and gives an item for each question.
-export type Bound = TypeId | Asking;
+// A built-in walk carries its extent or source type. An owned sequence uses its own close protocol.
+export type Bound = TypeId | CursorCalls;
 
-// Whether the head of a round can fail.
-export function asks(bound: Bound | null): boolean { return bound === null || is<Asking>(bound); }
+export function asks(bound: Bound | null): boolean { return bound === null || is<CursorCalls>(bound); }
 
 export class Iteration implements ImplicitlyCopyable {
     readonly source: ExpressionId;

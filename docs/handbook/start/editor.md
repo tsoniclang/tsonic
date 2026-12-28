@@ -38,7 +38,7 @@ in valid Tsonic programs. These are common examples.
 | `N` in a loop bound | A type used as a value | TypeScript has no compile-time value parameters. |
 | `case is<Offer>:` | Incomparable types or a missing field | TypeScript sees a function in the case and cannot narrow the value. |
 | `let [a, b]: mut<Slice<T>> = list.split(i)` | Incompatible types | Tsonic applies the annotation to each half. TypeScript applies it to the pair. |
-| `for (const item of rows)` on an `Indexed<T>` class | Missing iterator | Tsonic uses `count()` and `at(i)`. TypeScript looks for a JavaScript iterator. |
+| `for (const item of rows)` on a class with a cursor | Missing iterator | Tsonic uses `[operators.iterate]` and `[operators.next]`. TypeScript looks for a JavaScript iterator. |
 
 Installed Tsonic packages supply a declaration for each public overload.
 If a class also has a private constructor for an internal handle, the

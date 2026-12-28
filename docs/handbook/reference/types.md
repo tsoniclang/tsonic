@@ -60,7 +60,7 @@ export function total(): Cents {
 | `T[]` | `string[]` | [List](../collections/lists.md) with a changing count |
 | `Slice<T>` | `Slice<int32>` | [Borrowed range](../collections/slices.md) within existing storage |
 | `Index<N>` | `Index<4>` | [Position known to fit](../collections/indexes.md) a length of four |
-| `Indexed<T>` | `Indexed<string>` | [Interface](../collections/indexed.md) for reading a count and an item |
+| `origins<I, this>` | `origins<Walk, this>` | [Cursor](../collections/cursors.md) holding loans from its source |
 | `Map<K, V>` | `Map<string, int32>` | [Values by key](../collections/maps.md) |
 | `Set<K>` | `Set<string>` | [Distinct keys](../collections/sets.md) |
 

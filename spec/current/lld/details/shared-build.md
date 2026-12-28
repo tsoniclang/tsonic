@@ -84,7 +84,7 @@ is enabled in this cut. Keep the seed building. Publish one commit.
 | `types/rows/carrier` | Carrier with Block, UnsafeCell or Word and a closed element |
 | `types/builtins/orders` | Order and the single order matrix, reused by existing validation |
 | `core/operations/machine` | MachineTarget with the actions in the writer contract, including Len, Push and Swap |
-| `program/rows/driver` | Driver with the five typed optional ids |
+| `program/rows/driver` | Driver with the six typed optional ids |
 | `source/conditions` | Four distinct reader evidence alternatives |
 
 Under `test/program` build each action once with concrete closed operands,
@@ -103,8 +103,6 @@ module map. A new file never gets a row in this table.
 | File | What it holds | Cut |
 | --- | --- | --- |
 | typing/branches/guards | The old form of a lock | S5 |
-| typing/collections/indexed | The interface behind the old loop | S5 |
-| signatures/relations/provided | The functions that stood for that interface | S5 |
 | patterns/characters | The grammar of regular expressions, which moves into the package | S6 |
 | patterns/flags | The same, its flags | S6 |
 | patterns/name-rows | The same, its table of names | S6 |
@@ -240,9 +238,24 @@ the call. All other inputs use the ordinary inference rules.
   in `lowering/statements/iteration` emits the enclosing scope, calls and branch.
   `flow/routes` preserves outward exits. `verify/checks/loans` and
   `verify/releases/retention` follow the stored source, including
-  across two outstanding items. Remove the synthetic interface and
-  its witnesses from `signatures/relations/provided` and
-  `typing/collections/indexed` with their last demand.
+  across two outstanding items. Keep built-in walks and owned sequences
+  separate. Neither supplies a language interface or witnesses.
+
+  For part 26 section 5, resolve exactly one applicable public `iterate` and
+  `next` pair from the receiver and visible bounds. Store both selected
+  calls and the non-null item type on the loop. A result origin naming
+  `this.field` selects the incoming loan position of that field on
+  receiver input zero. Binding, substitution and erasure preserve that
+  position. Check every return against its original support, excluding
+  the mutable slot and anything assigned there later.
+
+  Evaluate the source in the enclosing scope. Keep any temporary backing
+  there, then construct the owned cursor once. Each round calls `next`
+  through a fresh exclusive receiver. End that loan on return. Branch
+  out on null, otherwise bind the payload by its result mode in the
+  fresh round scope. Use ordinary exits and suspension checks for the
+  resulting places. End a live item before the cursor and the cursor
+  before backing, including on failure. Only completed values owe ends.
 * `signatures/types/threads`, `program/types/layouts` and
   `verify/releases/suspension` propagate the negative marker through
   aggregates, captures, erasure and outstanding ends. `typing/branches/guards`
@@ -278,6 +291,31 @@ the call. All other inputs use the ordinary inference rules.
   with assertions for the same order, failure and release semantics.
 
 ### S7. Program, selection and handoff
+
+Resolve [driver inputs](../11-interface.md) as ordinary exports once.
+Publish their checked identities in [Driver](../program/writers.md#entry-and-executor).
+The declaring class of the receiver callback supplies the closed executor
+type. An application that needs this executor enters through the synchronous
+wrapper of the matching `launch` overload. A selected library entry keeps
+its own signature. At a fresh callback boundary, close the supplier set
+before choosing the plain input or the once-only closure that moves the
+input into `launch`. Keep rejection cleanup on the supplied value.
+Neither a fresh callback nor a receiver callback passes demand for its
+executor to the submitting body.
+
+Close entry and driver demand together. Keep each source of a construction
+request for the cycle check. A missing required identity or a construction
+cycle fails selection. Ordinary recursion remains valid. Include the
+executor type only when reached work uses it. Unselected library entries,
+unused registrations and device-only operations contribute no host demand.
+
+One query gives the element ended by a call for both built-in and machine
+targets. Use it both to demand the end and to connect that release to
+the caller in the invocation graph. Include `Storage.End`, `Clear` and
+the shrinking path of `Resize`. Transfer, take, swap and removal that
+returns the value preserve ownership without calling its end. Follow an
+enclosed `UnsafeCell` element through ownership when the cell ends.
+Keep an element clone edge independent of the release edge.
 
 * `program/rows/program`, `program/rows/externals`, `program/rows/demand`
   and `program/assembly/validation` publish the final rows.

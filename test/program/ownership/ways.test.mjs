@@ -254,15 +254,26 @@ test("a call before replacing its callable input keeps the first supplier", () =
     assert.ok(!selected(program, "quiet").includes("first"));
 });
 
-test("one Advance per native traversal, but ordinary calls for Indexed", () => {
+test("one Advance per native traversal, but ordinary calls for a user cursor", () => {
     const program = compile(`
-        import { Indexed, Sequence } from "lang:sequences";
-        class Bag implements Indexed<int32> {
-            items: int32[];
-            constructor() { this.items = [1]; }
-            count(): uint32 { return this.items.count; }
-            at(position: uint32): borrow<int32, this> { return this.items[position]; }
-        }
+        import { Sequence } from "lang:sequences";
+import { operators } from "lang:arithmetic";
+class Walk {
+    values: borrow<int32[], values>;
+    i: uint32;
+    constructor(values: int32[]) { this.values = values; this.i = 0; }
+    [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
+        if (this.i === this.values.count) return null;
+        const position = this.i;
+        this.i += 1;
+        return this.values[position];
+    }
+}
+class Bag {
+    items: int32[];
+    constructor() { this.items = [1]; }
+    [operators.iterate](this: Bag): origins<Walk, this> { return new Walk(this.items); }
+}
         function* steps(): Sequence<int32> { yield 1; }
         export function run(xs: int32[], m: Map<int32, int32>, s: string, bag: Bag): void {
             for (const x of xs) {}
@@ -275,7 +286,7 @@ test("one Advance per native traversal, but ordinary calls for Indexed", () => {
     assert.deepEqual([...api.traversals(program)].filter(t => t.body === "run").map(t => t.item),
         ["Element", "Entry", "Scalar", "Produce"]);
     const names = selected(program, "run");
-    for (const method of ["count", "at"]) assert.ok(names.includes(method), method);
+    for (const method of ["iterate", "next"]) assert.ok(names.includes(method), method);
 });
 
 test("an unselected signature alone does not demand its native class", () => {

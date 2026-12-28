@@ -1,3 +1,4 @@
+import { End, MachineTarget, Storage } from "../../core/operations/machine.js";
 import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
@@ -394,7 +395,12 @@ export function bindingType(program: Program, type: TypeId, path: List<uint32>):
 
 // The call itself releases these values, even when it only borrows the collection.
 export function releasedElement(types: Types, call: Call): TypeId | null {
-    const target = elementUse(call.target);
+    const machine = call.target;
+    if (is<MachineTarget>(machine)) {
+        const operation = machine.operation;
+        if (is<Storage>(operation) && is<End>(operation.action)) return types.argument(machine.type, 0);
+    }
+    const target = elementUse(machine);
     if (target === null || !target.use.releases) return null;
     const at = insideAt(types.kind(target.type));
     return at === null ? null : types.argument(target.type, at);

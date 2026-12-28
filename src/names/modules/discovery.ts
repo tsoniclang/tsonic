@@ -24,7 +24,7 @@ import type { ParsedFile, SyntaxFile } from "../../syntax/events/file.js";
 import { compareUnits, Syntax } from "../../syntax/tree/tree.js";
 import { AmbientModule } from "../bindings/ambient.js";
 import type { Closure, ModuleTarget } from "../bindings/closure.js";
-import { catalogModule, defaultImports, languageModule, mentionedParts } from "../declarations/language.js";
+import { catalogModule, defaultImports, languageModule, needsAst } from "../declarations/language.js";
 import { Outline } from "../declarations/outline.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
 import { nativePath, relative, sourcePath, validPackagePath } from "./relative.js";
@@ -404,9 +404,8 @@ export class Discovery {
         let files = ordered(this.files, order);
         this.language.append(files, closure);
         if (!passNames(files, closure, reports)) return null;
-        const parts = mentionedParts(files);
         const next = catalog.count() + (rowCount(files) - count);
-        if (!parts.empty()) appendRow(files, languageFile(languageModule(parts, next)));
+        if (needsAst(files)) appendRow(files, languageFile(languageModule(next)));
         return new Syntax(move(files), move(items));
     }
 

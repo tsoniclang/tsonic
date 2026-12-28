@@ -1,10 +1,10 @@
 import { None } from "../../source/conditions.js";
 import { Id } from "../../base/identity/id.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { unitLength } from "../../platform/strings.js";
 import { SourceText } from "../../platform/text.js";
-import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { Item, ItemPlace, itemWhole } from "../../source/items.js";
 import { AnyThread, Fails, Requires, Statement, subjectWhole } from "../../source/facts.js";
 import { ModuleKey, SourcePaths, UnitSource } from "../../source/project.js";
@@ -14,50 +14,7 @@ import type { ParsedFile } from "../../syntax/events/file.js";
 import { appendAst, appendAstNames } from "./ast-source.js";
 import type { CoreCatalog } from "./core.js";
 
-export const indexedName = "Indexed";
 export const codeName = "code";
-
-// Behind the interface are two functions for each type of the language that implements it, in the order of the functions of
-// the interface. The first input says for which type. Nothing else can stand behind it.
-function appendIndexed(text: mut<TextPieces>): void {
-    appendText(text, "export interface Indexed<T> {\n");
-    appendText(text, "    count(): uint32;\n");
-    appendText(text, "    at(position: uint32): borrow<T, this>;\n");
-    appendText(text, "}\n");
-    appendText(text, "function countOfArray<T, N extends comptime<uint32>>(source: T[N]): uint32 { return N; }\n");
-    appendText(text, "function atOfArray<T, N extends comptime<uint32>>(source: T[N], position: uint32): borrow<T, source> { return source[position]; }\n");
-    appendText(text, "function countOfList<T>(source: T[]): uint32 { return source.len(); }\n");
-    appendText(text, "function atOfList<T>(source: T[], position: uint32): borrow<T, source> { return source[position]; }\n");
-    appendText(text, "function countOfSlice<T>(source: Slice<T>): uint32 { return source.len(); }\n");
-    appendText(text, "function atOfSlice<T>(source: Slice<T>, position: uint32): borrow<T, source> { return source[position]; }\n");
-}
-
-// The parts of the source of the language that a name of a project can lead to. A part without a name is left out.
-export class LanguageParts implements ImplicitlyCopyable {
-    readonly indexed: boolean;
-    readonly ast: boolean;
-
-    constructor(indexed: boolean, ast: boolean) {
-        this.indexed = indexed;
-        this.ast = ast;
-    }
-
-    empty(): boolean { return !this.indexed && !this.ast; }
-
-    names(): List<string> {
-        let names = createList<string>();
-        if (this.ast) appendAstNames(names);
-        if (this.indexed) appendRow(names, indexedName);
-        return move(names);
-    }
-
-    text(): string {
-        let text = createText();
-        if (this.ast) appendAst(text);
-        if (this.indexed) appendIndexed(text);
-        return finishText(text);
-    }
-}
 
 // Whether a file has one of the words. The resolver decides whether a name leads there.
 function mentions(files: List<ParsedFile>, names: List<string>): boolean {
@@ -70,17 +27,18 @@ function mentions(files: List<ParsedFile>, names: List<string>): boolean {
     return false;
 }
 
-// A text of `code` can use both parts, and no file has its words.
-export function mentionedParts(files: List<ParsedFile>): LanguageParts {
-    let making = createList<string>();
-    appendRow(making, codeName);
-    if (mentions(files, making)) return new LanguageParts(true, true);
-    return new LanguageParts(mentions(files, new LanguageParts(true, false).names()), mentions(files, new LanguageParts(false, true).names()));
+// Quoted code can name AST declarations absent from the surrounding source.
+export function needsAst(files: List<ParsedFile>): boolean {
+    let names = createList<string>();
+    appendRow(names, codeName);
+    appendAstNames(names);
+    return mentions(files, names);
 }
 
-// `position` is that of a module that the project does not have. The text is ASCII.
-export function languageModule(parts: LanguageParts, position: uint32): UnitSource {
-    const text = parts.text();
+export function languageModule(position: uint32): UnitSource {
+    let pieces = createText();
+    appendAst(pieces);
+    const text = finishText(pieces);
     return new UnitSource(new Id<ModuleKey>(position), new ModuleKey("", "", 0), new SourcePaths("", "", ""),
         new SourceText(text, unitLength(text)), null);
 }
@@ -104,7 +62,6 @@ export function catalogModule(core: CoreCatalog, specifier: string, position: ui
         appendRow(names, row.name);
     }
     if (included(specifier, "lang:ast", "ast")) appendAstNames(names);
-    if (included(specifier, "lang:sequences", indexedName)) appendRow(names, indexedName);
     if (rowCount(names) === 0) return null;
     let pieces = createText();
     appendText(pieces, "export { ");

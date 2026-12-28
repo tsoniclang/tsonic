@@ -41,7 +41,6 @@ import { ConstantAnswer, defaultPart, domainPart, Failed, Finished, HeaderInputs
     type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer } from "../inputs/inputs.js";
 import { checkSuppliers, Witnesses } from "../contracts/interfaces.js";
 import { CallableOrigins } from "../inputs/origins.js";
-import { provide } from "../relations/provided.js";
 import { inferable, inferred, inferredSignature, outcome, ReturnSource } from "../types/results.js";
 import { expectDefaults, formDefaults } from "../contracts/defaults.js";
 import { Applications } from "../contracts/applications.js";
@@ -151,8 +150,7 @@ export class HeaderTasks {
             if (!this.inputs.declaration(bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
-        if (!this.collect(bindings, reports)
-            || !provide(bindings, this.table, this.signatures, this.members, reports)) return false;
+        if (!this.collect(bindings, reports)) return false;
         if (this.inputs.count() === 0 && !this.validate(bindings, reports)) return false;
         return true;
     }

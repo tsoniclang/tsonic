@@ -145,10 +145,12 @@ test("published layouts cover signature-only types, deliveries and nested ends",
         assert.ok(result.program, JSON.stringify(result.issue ?? result.limit));
         assert.equal(inspect(result.program), "ok", text);
     }
-    checkProgram(`export function countOfList(source: int32[]): uint32 { return source.count; }
-        export function run(source: int32[]): uint32 {
-            const seen: borrow<Indexed<int32>> = source;
-            return seen.count();
+    checkProgram(`interface Length { size(): uint32; }
+        class Bag implements Length { size(): uint32 { return 1; } }
+        export function size(source: Bag): uint32 { return 1; }
+        export function run(source: Bag): uint32 {
+            const seen: borrow<Length> = source;
+            return seen.size();
         }`, api.explicitReceiver);
     checkProgram(`function one<T>(): int32 { return 1; }
         export function run(): int32 { return one<{ a:int32, b:string }>(); }`, api.demandEvidence);

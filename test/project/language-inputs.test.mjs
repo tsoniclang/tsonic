@@ -45,7 +45,7 @@ test("language exports keep their identity through aliases, stars and namespaces
     check(begin('import type { int32 as I } from "lang:numbers"; export function f(): I {return I(2);}', []), "LINK06");
     check(begin('import { Map } from "lang:missing";'), "LINK07");
     check(begin('import { Map } from "lang:text";'), "LINK03");
-    check(begin('import { Indexed as Indexable } from "lang:sequences"; export function f(x: Indexable<string>): uint32 { return x.count(); }'));
+    check(begin('import { Slice as View } from "lang:collections"; export function f(x: View<string>): uint32 { return x.len(); }'));
     check(begin('import { reference as ref } from "lang:classes"; @ref export class C { constructor() {} }'));
     check(begin('export function f(x: Position): void {}'), "BIND02");
     check(begin('export function f(x: Position): void {}', ["lang:text"]));

@@ -1,1 +1,0 @@
-class Bag implements Indexed<int32> { count(): uint32 { return 0; } at(position: uint32): int32 { return 1; } }
