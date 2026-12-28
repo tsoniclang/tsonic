@@ -350,6 +350,25 @@ acknowledgement and facts for the new element type. Free only through
 the original allocation contract. Check a round trip, a changed
 element stride and conversion without access at the end of storage.
 
+### 22.1.2. The first address of a slice
+
+For shared parts 16 and 30 select `pointer.address` by its checked
+role. Use the supplied span once. Its `unsafe_ptr` already includes
+the offset, even at the end. Never take the address of the span
+itself, index it, copy elements or make an exclusive loan for a read.
+
+Convert the returned pointer to §22.1's untracked representation.
+Mojo 1.3 requires equal mutability on both sides of `unsafe_origin_cast`.
+For a read span only, use `unsafe_mut_cast` on the raw pointer before
+that conversion. This changes the carrier. It gives no permission to
+write. A mutable span needs only the origin conversion. The caller
+acknowledges lifetime, stability, access and bounds. No use may write
+through a read address, including after a cast or onward transfer.
+Empty and one-past pointers cannot be dereferenced.
+
+Check both modes at nonzero offsets, a write visible through the
+original storage, an empty suffix and both missing acknowledgements.
+
 ## 23. System calls from checked archive declarations
 
 ### 23.1. A call to the checked symbol
