@@ -100,6 +100,12 @@ scheduling turn whenever the runner can yield there. Keep the original
 wait for any intervening CLR action, retained transfer, live close arm
 or incompatible callee ABI. For a direct result, the call occupies its
 original evaluation position and a failure enters the wait's failure path.
+A direct pair whose producer writes the very temporary consumed by
+Await has no Job local or storage end. Remove that home only after
+propagation through callers, preserving all other ends in their original
+order. If it was the last home, emit the body without a storage finally.
+For `const n = await seed()` the direct call sets n's result slot.
+Keep separate transfers between a call and its wait on the Job path.
 Keep the Job entry for any call used as a task. A CLR implementation
 without the direct result entry must use that Job entry everywhere.
 Compute frame locations for task bodies only after completion selection
