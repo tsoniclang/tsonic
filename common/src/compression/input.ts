@@ -26,6 +26,7 @@ export class Input {
     final(): boolean { return this.cursor.final; }
     left(): uint32 { return this.data.count - this.cursor.offset; }
     peek(): uint8 { return this.data[this.cursor.offset]; }
+    at(ahead: uint32): uint8 { return this.data[this.cursor.offset + ahead]; }
 
     byte(this: mut<Input>): uint8 {
         const value = this.peek();
