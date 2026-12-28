@@ -42,6 +42,7 @@ export class CSharp implements Target {
     name(): string { return "csharp"; }
     program(): string { return identity(); }
     ending(): string { return ".cs"; }
+    sourceEnding(): string { return ".cs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void {
         configure(own, plan);
