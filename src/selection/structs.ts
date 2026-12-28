@@ -97,6 +97,7 @@ export class OutputStructs {
             if (role !== null) {
                 if (link !== null) return providers.classProblem(program, selection, this.types.at(i), "Runtime type already has a provider");
                 if (role === "pointer.Pointer") appendRow(this.native, "core::ptr::NonNull");
+                else if (role === "thread.handle") appendRow(this.native, "std::thread::JoinHandle");
                 else if (role === "io.endpoint" && !endpoint) {
                     endpoint = true;
                     appendRow(this.native, "IoEndpoint");

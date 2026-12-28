@@ -12,6 +12,7 @@ import type { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
+import { sendable, shareable } from "@names/declarations/standard";
 import { Environments, functionStorage } from "./environment.js";
 import { ArrowForm } from "../tree/type.js";
 import { Rounds } from "./rounds.js";
@@ -143,8 +144,10 @@ export class Layout {
     readonly owners: SharedOwners;
     environments: Environments;
     arrow(program: Program, type: TypeId): ArrowForm {
-        const form = this.functionPointer(type) ? "pointer" : this.environments.typed(type) ? "stored" : "handle";
-        return new ArrowForm(this.plainArrow(program, type), form, this.environments.bound(type), this.environments.sent(type));
+        const form = program.callableOnce(type) ? "consuming" : this.functionPointer(type) ? "pointer" :
+            this.environments.typed(type) ? "stored" : "handle";
+        return new ArrowForm(this.plainArrow(program, type), form, this.environments.bound(type),
+            program.threadQualified(type, sendable), program.threadQualified(type, shareable));
     }
     readonly releasing: origins<Releasing, selection>;
 

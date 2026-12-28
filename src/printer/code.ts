@@ -376,6 +376,7 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propaga
     else {
         const raw = rawPlace(tree, row.callee);
         out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
+        if (form !== null && form.consumes) out.text("mut ");
         plain(out, tree, row.callee, true);
         if (raw) out.text(" }");
     }

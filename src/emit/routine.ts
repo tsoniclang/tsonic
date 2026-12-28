@@ -1,3 +1,4 @@
+import { localField } from "../layout/class.js";
 import { appendRow, createList, rowAt, type List } from "@platform/list";
 import { kindIndex, kindUnion } from "@types/domains/domains";
 import { Prefixes } from "./operations/prefix.js";
@@ -6,7 +7,7 @@ import { neverFails } from "@core/bodies/verified";
 import { internal } from "../selection/diagnostic.js";
 import type { Instance } from "@core/bodies/function";
 import { project } from "@program/targets/control/releases";
-import { Element, Optional } from "../tree/expression.js";
+import { Element, Field, Optional } from "../tree/expression.js";
 import { Outline } from "@program/rows/outline";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
@@ -157,7 +158,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const body: borrow<Body> = instance.code.body;
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
-    const receiver = environmentInput(tree, inputs, instance.captures, layout.environments.reference(bodyId));
+    const receiver = environmentInput(tree, inputs, instance.captures, layout.environments.reference(bodyId), layout.environments.consumes(bodyId));
     const plan = new ConstructionPlan(instance.code, program, form.receiver);
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const fillers = new Fillers(body);
@@ -179,7 +180,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
         const role = slot.role;
-        if (is<CaptureSlot>(role)) {
+        if (is<CaptureSlot>(role) && !layout.environments.consumes(bodyId)) {
             if (receiver === null) return internal("the capture environment", place);
             const manualCapture = slot.content.owned() && !layout.environments.reference(bodyId);
             tree.bindings.add(new Binding(0, null, manualCapture, new Member(receiver, role.position)));
@@ -194,19 +195,31 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const round: uint32 = locals.count() === 0 ? 0 : locals.at(i);
         if (round === 0) declareSlot(tree, statements, new Parameter(binding, type), pending, is<InputSlot>(role));
         else roundSlot(tree, frame.first + round - 1, new Parameter(binding, type), pending);
+        if (is<CaptureSlot>(role) && receiver !== null) captureField(tree, statements, receiver, role, binding);
     }
     if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);
-    const keep = keptStorage(instance.code, frame, tree);
-    const planForBody = project(program, layout.selection, bodyId, keep);
-    const ending = new Ending(tree, instance.code, frame, program, move(planForBody));
-    const closures = new Closures(tree, frame, instance.code, program, statements);
-    const writer = new Writer(frame, move(ending), move(closures), new Outline(body), new Prefixes(instance.code, tree, statements, program, uses.stays.outline));
-    const refused = writer.root(tree, statements);
+    const refused = writeBody(tree, program, frame, instance.code, statements);
     if (refused !== null) return refused;
     const effects = routineEffects(tree, program, instance, frame, first);
     const block = tree.block(statements);
     tree.items.add(new Routine(instance.name, tree.parameters.run(inputs), result, block, effects));
     return null;
+}
+
+function captureField(tree: mut<Tree>, statements: mut<IdList<Statement>>, receiver: Id<Binding>, role: CaptureSlot, binding: Id<Binding>): void {
+    const owner = tree.read(receiver);
+    const field = tree.expressions.add(new Field(owner, localField(role.position)));
+    statements.append(tree.addStatement(new Assign(binding, field)));
+}
+
+function writeBody(tree: mut<Tree>, program: Program, frame: Frame, code: Verified, statements: mut<IdList<Statement>>): Refusal | null {
+    const keep = keptStorage(code, frame, tree);
+    const plan = project(program, frame.layout.selection, frame.uses.body, keep);
+    const ending = new Ending(tree, code, frame, program, move(plan));
+    const closures = new Closures(tree, frame, code, program, statements);
+    const prefixes = new Prefixes(code, tree, statements, program, frame.uses.stays.outline);
+    const writer = new Writer(frame, move(ending), move(closures), new Outline(code.body), move(prefixes));
+    return writer.root(tree, statements);
 }
 
 function usesAcknowledgement(tree: Tree, first: uint32): boolean {
@@ -287,10 +300,15 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
     return true;
 }
 
-function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, name: string | null, reference: boolean): Id<Binding> | null {
+function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, name: string | null, reference: boolean, consume: boolean): Id<Binding> | null {
     if (name === null) return null;
     const id = tree.bindings.add(new Binding(0, "environment", false, null));
-    const record = tree.types.add(new Type(name, null, null, null));
+    const environment = new Type(name, null, null, null);
+    if (consume) {
+        inputs.append(tree.parameters.add(new Parameter(id, environment)));
+        return id;
+    }
+    const record = tree.types.add(environment);
     if (reference) {
         tree.markReference(id);
         inputs.append(tree.parameters.add(new Parameter(id, new Type("&", record, null, null))));

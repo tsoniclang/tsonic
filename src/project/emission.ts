@@ -90,7 +90,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
     selectFields(program, layout, structs, output.report);
-    const executor = selectedExecutor(program, layout, options.executor, providers);
+    const executor = selectedExecutor(program, layout, options.executor);
     const bound = callbacks(program, layout, providers, links, options.links) ??
         checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);
@@ -175,18 +175,10 @@ function detailIssue(program: Program, providers: Providers, report: Report | nu
     return null;
 }
 
-function selectedExecutor(program: Program, layout: mut<Layout>, plan: ExecutorPlan | null, providers: Providers): ExecutorPlan | null {
+function selectedExecutor(program: Program, layout: mut<Layout>, plan: ExecutorPlan | null): ExecutorPlan | null {
     if (plan === null || !layout.selection.index.body(layout.selection.bodies.instance(plan.run))) return null;
     layout.application = program.main !== null;
     layout.environments.driver(program, layout.selection, plan, layout.releasing);
-    if (layout.application && layout.selection.index.body(layout.selection.bodies.instance(plan.worker))) {
-        for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
-            const row = program.external(providers.externals.at(i));
-            if ((row.rules.effects.runtime ?? "") !== "task.spawn") continue;
-            const operation = program.input(program.at(row.signature.inputs, 1));
-            layout.environments.worker(program, layout.selection, operation.type, layout.releasing);
-        }
-    }
     return plan;
 }
 
@@ -212,7 +204,7 @@ function driverOf(layout: Layout, plan: ExecutorPlan): Driver | null {
     }
     let driver = new Driver(entries, layout.structs.path(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType), wait);
     if (layout.selection.index.body(layout.selection.bodies.instance(plan.worker))) {
-        driver.blocking = new WorkerEntries(driverCall(layout, plan.current), driverCall(layout, plan.worker));
+        driver.pool = new WorkerEntries(driverCall(layout, plan.current), driverCall(layout, plan.worker));
     }
     return driver;
 }

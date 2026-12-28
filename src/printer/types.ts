@@ -113,7 +113,7 @@ function invoke(out: mut<Writer>, count: uint32, start: string, bound: boolean):
 }
 
 function bindingSignature(out: mut<Writer>, tree: Tree, row: Arrow): void {
-    out.text("Fn(&E");
+    out.text(row.form.consumes ? "FnOnce(E" : "Fn(&E");
     if (row.inputs.count !== 0) out.text(", ");
     signature(out, tree, row);
 }
@@ -122,7 +122,8 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const name = concat("Bound_", row.name);
     typeSpelling(out, name);
     out.text(concat("pub trait ", name));
-    out.text(" { fn call(&self");
+    const receiver = row.form.consumes ? "(self: Box<Self>" : "(&self";
+    out.text(concat(" { fn call", receiver));
     inputs(out, tree, row, true);
     result(out, tree, row);
     out.text("; fn end(self: Box<Self>) -> Result<(), tsonic_runtime::Failure>; }");
@@ -130,11 +131,11 @@ function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text("impl<E: tsonic_runtime::TryRelease, F: ");
     bindingSignature(out, tree, row);
     out.text(concat("> ", name));
-    out.text(" for (E, F) { fn call(&self");
+    out.text(concat(" for (E, F) { fn call", receiver));
     inputs(out, tree, row, true);
     result(out, tree, row);
     out.text(" { ");
-    invoke(out, row.inputs.count, "(self.1)(&self.0", true);
+    invoke(out, row.inputs.count, row.form.consumes ? "(self.1)(self.0" : "(self.1)(&self.0", true);
     out.text(" } fn end(self: Box<Self>) -> Result<(), tsonic_runtime::Failure> { self.0.try_release() } }");
     out.line();
 }
@@ -156,7 +157,7 @@ function endArrow(out: mut<Writer>, row: Arrow): void {
 function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const path = concat("crate::tsonic_types::", row.name);
     const stored = tree.usage.constructs(path);
-    const called = tree.usage.invokes(path) || row.form.sent;
+    const called = tree.usage.invokes(path);
     if (row.form.bound) bindingTrait(out, tree, row);
     typeSpelling(out, row.name);
     out.text("pub enum ");
@@ -164,9 +165,11 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(" { #[allow(dead_code)] Plain(fn(");
     signature(out, tree, row);
     out.text(")");
-    const close = row.form.sent ? " + Send>)" : ">)";
+    const bounds = concat(row.form.sent ? " + Send" : "", row.form.sync ? " + Sync" : "");
+    const close = concat(bounds, ">)");
+    if (called && row.form.consumes) out.text(", Spent");
     if (stored) {
-        out.text(", Stored(Box<dyn Fn(");
+        out.text(row.form.consumes ? ", Stored(Box<dyn FnOnce(" : ", Stored(Box<dyn Fn(");
         signature(out, tree, row);
         out.text(close);
     }
@@ -178,26 +181,27 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     out.text(row.name);
     out.text(" { ");
     if (stored) {
-        out.text("pub fn new(call: impl Fn(");
+        out.text(row.form.consumes ? "pub fn new(call: impl FnOnce(" : "pub fn new(call: impl Fn(");
         signature(out, tree, row);
-        if (row.form.sent) out.text(" + Send");
+        out.text(bounds);
         out.text(" + 'static) -> Self { Self::Stored(Box::new(call)) }");
         out.line();
     }
     if (row.form.bound) {
         out.text("pub fn bind<E: tsonic_runtime::TryRelease");
-        if (row.form.sent) out.text(" + Send");
+        out.text(bounds);
         out.text(" + 'static>(owner: E, call: impl ");
         bindingSignature(out, tree, row);
-        if (row.form.sent) out.text(" + Send");
+        out.text(bounds);
         out.text(" + 'static) -> Self { Self::Bound(Box::new((owner, call))) }");
         out.line();
     }
     if (called) {
-        out.text("pub fn call(&self");
+        out.text(row.form.consumes ? "pub fn call(&mut self" : "pub fn call(&self");
         inputs(out, tree, row, true);
         result(out, tree, row);
-        out.text(" { match self { Self::Plain(f) => ");
+        out.text(row.form.consumes ? " { match std::mem::replace(self, Self::Spent) { Self::Spent => unreachable!(), Self::Plain(f) => " :
+            " { match self { Self::Plain(f) => ");
         invoke(out, row.inputs.count, "f(", false);
         if (stored) invoke(out, row.inputs.count, ", Self::Stored(f) => f(", false);
         if (row.form.bound) invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);

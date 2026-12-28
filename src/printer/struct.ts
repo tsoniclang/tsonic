@@ -188,6 +188,8 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     if (row.trusted) out.text(type === null ? "pub unsafe trait " : "unsafe impl ");
     else out.text(type === null ? "pub trait " : "impl ");
     out.text(row.name);
+    if (row.send) out.text(": Send");
+    if (row.sync) out.text(row.send ? " + Sync" : ": Sync");
     if (type !== null) {
         out.text(" for ");
         printType(out, tree, type);

@@ -1,3 +1,4 @@
+import { sendable, shareable } from "@names/declarations/standard";
 import { invocationEffect } from "../adapters/plain.js";
 import type { Releasing } from "@program/targets/releasing";
 import type { CallSignature } from "@core/storage/signature";
@@ -58,7 +59,9 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     const declared = tree.methods.run(declarations);
     const plan: borrow<Releasing> = forms.layout.releasing;
     const walk = plan.group(id) !== null;
-    const declaration = new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false), trusted);
+    let declaration = new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false), trusted);
+    declaration.send = forms.program.threadQualified(id, sendable);
+    declaration.sync = forms.program.threadQualified(id, shareable);
     tree.items.add(declaration);
     for (let i: uint32 = 0; i < deliveries.count(); i += 1) {
         const row = forms.program.delivery(deliveries.at(i));

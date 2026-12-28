@@ -93,7 +93,8 @@ function satisfies(program: Program, layout: Layout, type: TypeId, trait: string
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const id = row === null ? null : row.form.external;
     const role = row === null ? "" : row.form.runtime ?? "";
-    if (role === "io.endpoint" || role === "io.lease") {
+    if ((trait === "core::marker::Send" || trait === "core::marker::Sync") && program.threadBound(type)) return false;
+    if (role === "io.endpoint" || role === "io.lease" || role === "thread.handle") {
         if (trait === "core::marker::Send") return program.sendable(type);
         if (trait === "core::marker::Sync") return program.shareable(type);
         if (trait === "core::marker::Sized" || trait === "'static") return true;

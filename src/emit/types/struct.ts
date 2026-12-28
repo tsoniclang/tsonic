@@ -18,7 +18,7 @@ import { marks } from "../attributes.js";
 import { sendable, shareable, type ThreadCapability } from "@names/declarations/standard";
 import { ThreadBound, CopyForm, NativeAlias, Struct, StructForm } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
-import type { Type } from "../../tree/type.js";
+import { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
 import { trait } from "./interface.js";
@@ -82,7 +82,9 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             if (layout !== null && ioType(layout)) tree.endpoints = true;
             let args = new IdList<Type>();
             for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
-                const arg = nativeArgument(tree, typesOf, program.types.argument(type, j));
+                const parameter = program.types.argument(type, j);
+                const thread = layout !== null && (layout.form.runtime ?? "") === "thread.handle";
+                const arg = thread ? threadResult(tree, typesOf, parameter) : nativeArgument(tree, typesOf, parameter);
                 if (arg === null) return internal("native class type argument", site);
                 args.append(tree.types.add(arg));
             }
@@ -113,6 +115,14 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
         tree.items.add(row);
     }
     return globals(tree, typesOf);
+}
+
+function threadResult(tree: mut<Tree>, forms: Forms, parameter: TypeId): Type | null {
+    const value = valueType(tree, forms, parameter);
+    if (value === null) return null;
+    const owner = tree.types.add(new Type("tsonic_runtime::Owned", tree.types.add(value), null, null));
+    const failure = tree.types.add(new Type("tsonic_runtime::Failure", null, null, null));
+    return new Type("Result", owner, null, failure);
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.

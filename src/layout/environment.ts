@@ -3,6 +3,7 @@ import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { ClosureBuild } from "@core/operations/build";
 import { CallableConstant, type Constant } from "@core/storage/constant";
+import { sendable, shareable } from "@names/declarations/standard";
 import type { ExternalKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
@@ -35,13 +36,15 @@ const handle: uint32 = 2;
 const checked: uint32 = 3;
 
 function representation(program: Program, selected: Selection, type: TypeId, owner: Releasing, driver: boolean): uint32 {
+    const once = program.callableOnce(type);
     let form: uint32 = simple;
-    if (selected.contents.group(type) !== null || !ordinary(program, type)) return 0;
+    if (!once && (selected.contents.group(type) !== null || !ordinary(program, type))) return 0;
     const parts: borrow<TypeContents> = selected.contents;
     for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
         const edge = parts.edge(cursor);
         const path = edge.path;
         if (!is<CapturePart>(path) || !selected.index.body(selected.bodies.closure(path.closure))) continue;
+        if (once) return checked;
         const body = program.closure(path.closure).form;
         const kind = program.types.kind(edge.type);
         const access = edge.access;
@@ -63,18 +66,18 @@ function ordinary(program: Program, type: TypeId): boolean {
 // Only the private synchronous convention is a Rust function pointer.
 // The checked supplier set and the reachable ownership graph are shared.
 export function functionStorage(program: Program, selected: Selection, type: TypeId): boolean {
-    return !selected.environmentFree(type) || selected.outside.crosses(type) || !ordinary(program, type);
+    return program.callableOnce(type) || !selected.environmentFree(type) || selected.outside.crosses(type) || !ordinary(program, type);
 }
 
 export class Environments {
     private stored: Uint32Vector;
     private shared: Uint32Vector;
     private transfers: PairIndex;
-    private workers: PairIndex;
+    private consuming: Uint32Vector;
 
     constructor(program: Program, selected: Selection, releasing: Releasing) {
         this.transfers = new PairIndex();
-        this.workers = new PairIndex();
+        this.consuming = zeros(selected.bodies.count);
         this.stored = zeros(program.types.count());
         this.shared = zeros(selected.bodies.count);
         for (let i: uint32 = 0; i < program.values(); i += 1) {
@@ -90,15 +93,19 @@ export class Environments {
             const code = selected.bodies.code(program, i);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const op = code.body.row(id).operation;
-                if (is<ClosureBuild>(op) && op.exclusive) this.stored.replace(code.body.slot(op.result).type.position, handle);
+                if (!is<ClosureBuild>(op)) continue;
+                const type = code.body.slot(op.result).type;
+                if (program.callableOnce(type)) this.consuming.replace(selected.bodies.closure(op.body), 1);
+                else if (op.exclusive) this.stored.replace(type.position, handle);
             }
         }
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const row = rowAt(selected.demand, i);
             const type = row.subject;
             if (!is<Id<TypeRow>>(type) || row.reason !== "Type" || !program.types.kind(type).same(kindCallable)) continue;
-            if (selected.outside.crosses(type)) continue;
-            this.include(program, selected, type, representation(program, selected, type, releasing, false));
+            const qualified = program.threadQualified(type, sendable) || program.threadQualified(type, shareable);
+            if (!qualified && !program.callableOnce(type) && selected.outside.crosses(type)) continue;
+            this.include(program, selected, type, representation(program, selected, type, releasing, qualified));
         }
     }
 
@@ -112,12 +119,7 @@ export class Environments {
         }
     }
 
-    worker(this: mut<Environments>, program: Program, selected: Selection, type: TypeId, owner: Releasing): void {
-        this.workers.insert(type.position, 0, 1);
-        this.include(program, selected, type, representation(program, selected, type, owner, true));
-    }
-
-    sent(type: TypeId): boolean { return this.workers.lookup(type.position, 0) !== null; }
+    consumes(body: uint32): boolean { return this.consuming.at(body) !== 0; }
 
     private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId, form: uint32): void {
         if (form === 0 || this.stored.at(type.position) !== 0) return;
@@ -125,7 +127,9 @@ export class Environments {
         const parts: borrow<TypeContents> = selected.contents;
         for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
             const path = parts.edge(cursor).path;
-            if (is<CapturePart>(path)) this.shared.replace(selected.bodies.closure(path.closure), form);
+            if (!is<CapturePart>(path)) continue;
+            const body = selected.bodies.closure(path.closure);
+            if (this.shared.at(body) !== checked) this.shared.replace(body, form);
         }
     }
 

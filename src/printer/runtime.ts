@@ -2,7 +2,7 @@ import { concat } from "../platform/format.js";
 import { Error, type mut, type uint32 } from "@platform/core";
 import type { OwnerSlot, RuntimeOperation } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
-import type { Parameter } from "../tree/type.js";
+import type { Parameter, WorkerCall } from "../tree/type.js";
 import { binding } from "./names.js";
 import { printType, releaseArgument } from "./types.js";
 import { quote } from "./words.js";
@@ -166,15 +166,37 @@ export function damaged(out: mut<Writer>, message: string): void {
     out.text("); std::process::abort() }");
 }
 
+function startThread(out: mut<Writer>, tree: Tree, row: RuntimeOperation, worker: WorkerCall): void {
+    out.text("{ let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(");
+    out.text(argument(tree, row, 0));
+    out.text("))); let work = slot.clone(); ");
+    out.text("match std::thread::Builder::new().spawn(move || { ");
+    out.text("let mut job = work.lock().unwrap().take().unwrap(); ");
+    out.text(worker.plain ? "let value = job.call(); " : "let value = job.call()?; ");
+    out.text("Ok(tsonic_runtime::Owned::new(value");
+    releaseArgument(out, worker.result);
+    out.text(")) }) { Ok(handle) => tsonic_runtime::Native(handle), Err(error) => { ");
+    out.text("let job = slot.lock().unwrap().take().unwrap(); ");
+    out.text("tsonic_runtime::TryRelease::try_release(job)?; ");
+    out.text("return Err(tsonic_runtime::Failure::new(error.to_string(), ");
+    quote(out, row.site);
+    out.text(")) } } }");
+}
+
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     const worker = row.worker;
-    if (worker !== null) {
+    if (row.key === "thread.join") {
+        out.text("{ let outcome = ");
+        out.text(argument(tree, row, 0));
+        out.text(".0.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))?; ");
+        out.text("// SAFETY: the unique join passes the entire release obligation to the checked result.");
+        out.line();
+        out.text("unsafe { outcome.transfer() } }");
+    } else if (worker !== null) {
+        if (row.key === "thread.spawn") return startThread(out, tree, row, worker);
         out.text("crate::tsonic_driver::spawn(");
         out.text(argument(tree, row, 0));
-        out.text(", ");
-        out.text(argument(tree, row, 1));
-        out.text(worker.plain ? ", |f, input| Ok(f.call(input))" : ", |f, input| f.call(input)");
-        releaseArgument(out, worker.input);
+        out.text(worker.plain ? ", |mut f| Ok(f.call())" : ", |mut f| f.call()");
         releaseArgument(out, worker.result);
         out.text(")?");
     } else if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");

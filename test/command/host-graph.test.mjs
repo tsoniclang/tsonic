@@ -222,12 +222,30 @@ const workerSource = `function job(input: owned<uint32>): uint32 {
     if (input === 0) throw new Error("worker failure");
     return input + 1;
 }
-async function workers(): Task<void> {
-    const answer = await blocking<uint32, uint32>(41, job);
-    if (answer !== 42) throw new Error("wrong worker result");
-    { const closed = blocking<uint32, uint32>(5, job); }
+function dedicated(): void {
+    const value: int32 = 41;
+    const thread = spawn<int32>(() => value + 1);
+    if (thread.join() !== 42) throw new Error("wrong result");
+    const completed = spawn<void>(() => {});
+    completed.join();
+    { const detached = spawn<uint32>(() => job(5)); }
+    const failed = spawn<uint32>(() => job(0));
     try {
-        await blocking<uint32, uint32>(0, job);
+        failed.join();
+    } catch (error) {
+        if (error.message !== "worker failure") throw move(error);
+        return;
+    }
+    throw new Error("lost thread error");
+}
+async function workers(): Task<void> {
+    dedicated();
+    const input: uint32 = 41;
+    const answer = await pooled<uint32>(() => job(input));
+    if (answer !== 42) throw new Error("wrong worker result");
+    { const closed = pooled<uint32>(() => job(5)); }
+    try {
+        await pooled<uint32>(() => job(0));
     } catch (error) {
         if (error.message !== "worker failure") throw move(error);
         return;
@@ -239,7 +257,7 @@ async function workers(): Task<void> {
 function suspensionSource(dir) {
     writeFileSync(join(dir, "src/main.ts"), `import { suspend, background } from "common:tasks";
 import { Wake } from "common:tasks/completion";
-import { blocking } from "common:tasks/blocking";
+import { pooled, spawn } from "common:threads";
 type Resume = (error: owned<Error | null>) => void;
 function register(resume: owned<Resume>): void { resume(null); }
 function detach(): void {}

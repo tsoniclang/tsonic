@@ -334,7 +334,11 @@ export class Trait implements ImplicitlyCopyable {
     readonly end: TraitEnd;
 
     readonly trusted: boolean;
+    send: boolean;
+    sync: boolean;
     constructor(name: string, concrete: Type | null, methods: Run<TraitMethod>, end: TraitEnd, trusted: boolean) {
+        this.send = false;
+        this.sync = false;
         this.trusted = trusted;
         this.name = name;
         this.concrete = concrete;
@@ -407,7 +411,7 @@ export class WorkerEntries implements ImplicitlyCopyable {
 }
 
 export class Driver implements ImplicitlyCopyable {
-    blocking: WorkerEntries | null;
+    pool: WorkerEntries | null;
     readonly entries: DriverEntries;
     readonly port: string;
     readonly resume: string;
@@ -420,6 +424,6 @@ export class Driver implements ImplicitlyCopyable {
         this.resume = resume;
         this.end = end;
         this.subscription = subscription;
-        this.blocking = null;
+        this.pool = null;
     }
 }

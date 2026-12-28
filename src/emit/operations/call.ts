@@ -159,6 +159,11 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
 
 function callable(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, callee: Taken): Id<Expression> | null {
     const frame = ending.frame;
+    if (is<Id<Slot>>(callee) && program.callableOnce(code.body.slot(callee).type)) {
+        const binding = frame.name(callee);
+        const prepared = tree.place(binding, true, true);
+        return tree.bindings.at(binding).manual ? tree.dereference(prepared) : prepared;
+    }
     const value = taken(tree, frame, program, callee);
     if (value === null) return null;
     let fn = value;

@@ -9,7 +9,11 @@ export class ArrowForm implements ImplicitlyCopyable {
     readonly once: boolean;
     readonly bound: boolean;
     readonly sent: boolean;
-    constructor(plain: boolean, form: string, bound: boolean, sent: boolean) {
+    readonly sync: boolean;
+    readonly consumes: boolean;
+    constructor(plain: boolean, form: string, bound: boolean, sent: boolean, sync: boolean) {
+        this.sync = sync;
+        this.consumes = form === "consuming";
         this.sent = sent;
         this.bound = bound;
         this.pointer = form === "pointer";
@@ -48,12 +52,10 @@ export class Parameter implements ImplicitlyCopyable {
 
 export class WorkerCall implements ImplicitlyCopyable {
     readonly plain: boolean;
-    readonly input: uint32;
     readonly result: uint32;
 
-    constructor(plain: boolean, input: uint32, result: uint32) {
+    constructor(plain: boolean, result: uint32) {
         this.plain = plain;
-        this.input = input;
         this.result = result;
     }
 }

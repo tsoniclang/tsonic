@@ -7,7 +7,7 @@ import { type mut, type uint32 } from "@platform/core";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import { concat } from "../../platform/format.js";
 import { internal } from "../../selection/diagnostic.js";
-import { externalName } from "../../selection/names.js";
+import { arrowPath, externalName } from "../../selection/names.js";
 import { Builtin, type Expression, Indirect, OwnerSlot, RuntimeOperation, Variable } from "../../tree/expression.js";
 import { type Effects, Routine } from "../../tree/routine.js";
 import { Run } from "../../tree/run.js";
@@ -37,20 +37,22 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const raw = addresses(role);
     const task = tree.application && (role === "task.suspend" || role === "task.background" || role === "task.spawn");
     const slot = role === "loop.slot" || role === "process.slot";
-    if (!task && !raw && !slot && !endpoint(role) && role !== "loop.idle" && role !== "pointer.cast" &&
+    const thread = role === "thread.spawn" || role === "thread.join";
+    if (!thread && !task && !raw && !slot && !endpoint(role) && role !== "loop.idle" && role !== "pointer.cast" &&
         role !== "target.linux" && role !== "diagnostics.stack" && role !== "failure.damaged"
         && role !== "failure.detail" && role !== "failure.claim") {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role), site);
     }
     let worker: WorkerCall | null = null;
-    if (role === "task.spawn") {
-        const operation = forms.program.input(forms.program.at(row.signature.inputs, 1)).type;
-        if (!forms.layout.environments.sent(operation) || !forms.layout.environments.typed(operation)) {
+    if (role === "task.spawn" || role === "thread.spawn") {
+        const operation = forms.program.input(forms.program.at(row.signature.inputs, 0)).type;
+        const form = forms.layout.arrow(forms.program, operation);
+        if (!form.sent || !form.consumes) {
             return new Refusal("RUST_LINK", "A worker needs an independently owned operation", site);
         }
-        const input = forms.program.input(forms.program.at(row.signature.inputs, 0)).type;
+        tree.usage.invoke(arrowPath(operation));
         const output = forms.program.types.argument(row.signature.result, 0);
-        worker = new WorkerCall(forms.layout.plainArrow(forms.program, operation), forms.layout.releasePolicy(input), forms.layout.releasePolicy(output));
+        worker = new WorkerCall(form.plain, forms.layout.releasePolicy(output));
     }
     let element: Type | null = null;
     if (role === "pointer.cast") {

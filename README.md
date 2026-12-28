@@ -53,6 +53,23 @@ A signature can use a privately imported standard type when the same
 type is selected from its defining library. The reader preserves its
 identity without exporting that name from the native module.
 
+## Threads
+
+Import `spawn` and `pooled` from `common:threads`. Each accepts one
+consuming job with transferable captures and result. A dedicated
+thread returns its result or failure through one join. Leaving the
+handle unjoined detaches the thread. A pooled job returns a task.
+
+```ts
+import { spawn } from "common:threads";
+
+export function main(): void {
+    const value: int32 = 41;
+    const thread = spawn<int32>(() => value + 1);
+    if (thread.join() !== 42) throw new Error("wrong result");
+}
+```
+
 ## Reference
 
 - [Design](docs/design/HLD.md)
