@@ -8,6 +8,7 @@ import { routine } from "./routine.js";
 
 export function emitModule(program: Program, file: OutputModule, layout: Layout): Tree | Refusal {
     let tree = new Tree();
+    tree.application = layout.application;
     for (let i: uint32 = 0; i < file.functions.count(); i += 1) {
         const refused = routine(tree, program, file.functions.at(i), layout);
         if (refused !== null) return refused;

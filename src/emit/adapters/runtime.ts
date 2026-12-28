@@ -34,8 +34,9 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const site = siteOf(forms.program, row.origin);
     if (role === null) return internal("missing runtime role", site);
     const raw = addresses(role);
+    const task = tree.application && (role === "task.suspend" || role === "task.background");
     const slot = role === "loop.slot" || role === "process.slot";
-    if (!raw && !slot && !endpoint(role) && role !== "loop.idle" && role !== "pointer.cast" &&
+    if (!task && !raw && !slot && !endpoint(role) && role !== "loop.idle" && role !== "pointer.cast" &&
         role !== "target.linux" && role !== "diagnostics.stack" && role !== "failure.damaged"
         && role !== "failure.detail" && role !== "failure.claim") {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role), site);

@@ -33,6 +33,7 @@ function ioType(layout: ClassLayout): boolean {
 export function emitTypes(program: Program, forms: Layout, structs: OutputStructs): Tree | Refusal {
     const typesOf = new Forms(program, forms);
     let tree = new Tree();
+    tree.application = forms.application;
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         if (program.types.kind(type).same(kindInterface)) {
@@ -62,8 +63,7 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
                 if (arg === null) return internal("native class type argument", site);
                 args.append(tree.types.add(arg));
             }
-            const run = tree.types.run(args);
-            tree.items.add(new NativeAlias(structName(type), path, run));
+            tree.items.add(new NativeAlias(structName(type), path, tree.types.run(args)));
             continue;
         }
         const method = releaseMethod(tree, program, forms, type);

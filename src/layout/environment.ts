@@ -7,7 +7,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { Selection } from "@program/targets/selection/selection";
 import { CapturePart, type TypeContents } from "@program/types/type-contents";
-import { kindBoolean, kindCallable, kindTask, steps } from "@types/domains/domains";
+import { kindAtomic, kindBoolean, kindCallable, kindShared, kindTask, steps } from "@types/domains/domains";
 import { type TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
@@ -29,7 +29,7 @@ export function walks(program: Program, releasing: Releasing, id: ClosureId): bo
 
 // All uses of one arrow share its physical layout. A native link still
 // names the runtime handle. A read scalar is a value in the Rust record.
-function typed(program: Program, selected: Selection, type: TypeId): boolean {
+function typed(program: Program, selected: Selection, type: TypeId, owner: Releasing | null): boolean {
     if (selected.contents.group(type) !== null) return false;
     const result = program.types.kind(program.types.resultType(type));
     if (result.same(kindTask) || steps(result) || program.types.resultBinding(type).count() !== 0) return false;
@@ -41,7 +41,11 @@ function typed(program: Program, selected: Selection, type: TypeId): boolean {
         const form = program.closure(path.closure).form;
         const kind = program.types.kind(edge.type);
         const access = edge.access;
-        if (form.waits || form.yields || access === null || !access.read() || !(kind.numeric() || kind.same(kindBoolean))) return false;
+        if (form.waits || form.yields || access === null) return false;
+        const scalar = kind.numeric() || kind.same(kindBoolean);
+        if (access.read() && scalar) continue;
+        if (owner === null || !access.owned() || owner.throws(edge.type) || owner.group(edge.type) !== null) return false;
+        if (!scalar && !(kind.same(kindShared) && program.types.kind(program.types.argument(edge.type, 0)).same(kindAtomic))) return false;
     }
     return true;
 }
@@ -65,18 +69,22 @@ export class Environments {
             const row = rowAt(selected.demand, i);
             const type = row.subject;
             if (!is<Id<TypeRow>>(type) || row.reason !== "Type" || !program.types.kind(type).same(kindCallable)) continue;
-            if (!selected.outside.crosses(type)) this.include(program, selected, type);
+            if (!selected.outside.crosses(type)) this.include(program, selected, type, null);
         }
     }
 
     // These incoming roots use constructors emitted in the same crate.
-    driver(this: mut<Environments>, program: Program, selected: Selection, plan: ExecutorPlan): void {
-        this.include(program, selected, plan.resumeType);
-        this.include(program, selected, plan.endType);
+    driver(this: mut<Environments>, program: Program, selected: Selection, plan: ExecutorPlan, owner: Releasing): void {
+        this.include(program, selected, plan.resumeType, owner);
+        this.include(program, selected, plan.endType, owner);
+        if (selected.index.body(selected.bodies.instance(plan.subscribe))) {
+            this.include(program, selected, plan.registerType, owner);
+            this.include(program, selected, plan.deliverType, owner);
+        }
     }
 
-    private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId): void {
-        if (this.stored.at(type.position) !== 0 || !typed(program, selected, type)) return;
+    private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId, owner: Releasing | null): void {
+        if (this.stored.at(type.position) !== 0 || !typed(program, selected, type, owner)) return;
         this.stored.replace(type.position, 1);
         const parts: borrow<TypeContents> = selected.contents;
         for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
