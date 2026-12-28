@@ -23,6 +23,8 @@ Apply [the safety boundary](../lowering.md#safety-boundary) to each generated pr
 
 During conversion, list outstanding occurrences by file in the writer and runtime. Count unsafe syntax and raw pointer forms separately. Fail on a change in either direction until the precise reduction is recorded. Require a forbidden tree root for each converted runtime module. Remove the list at zero and retain the absence check and compiler tests. Source counts locate outstanding work. They cannot prove the safety of generated or expanded code.
 
+In the task cases check that the first poll occurs at Call, a retained failure reaches its later wait and an unread success ends once. Check selection with and without a shared immediate grant. A contained frame uses a local pin when no grant is available. Exercise a recursive wait, handoff, pending close and a move through a loop.
+
 ## 1. Files
 
 | File | Owns | Excludes |
