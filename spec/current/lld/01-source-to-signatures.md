@@ -190,7 +190,7 @@ After a syntax error, resume at a declaration start outside the braces of the fa
 | names/modules/relative | Logical segments and relative source suffix | crossing a package root |
 | names/declarations/language | The text of the source of the language in its parts, its module, and the contract of its functions | which programs have it |
 | names/declarations/standard | The number types, library types and capabilities of the language | type interning |
-| names/declarations/core | Index the names of the language by spelling, with their roles as type and as value | inferring a standard operation from a user name |
+| names/declarations/core | Index the names of the language by spelling with their home module, type and value roles | inferring a standard operation from a user name |
 | names/modules/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
 | names/bindings/closure | The files of the roots, and the file behind each import | finding it |
 | names/modules/components | Iterative visit, low links, component order and limits | resolving symbols |

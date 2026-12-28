@@ -11,6 +11,7 @@ import { externalOperation, Routine } from "../../syntax/nodes/declaration.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { ParsedFile } from "../../syntax/events/file.js";
 import { appendAst, appendAstNames } from "./ast-source.js";
+import { type CoreCatalog, taskAlias } from "./core.js";
 
 export const indexedName = "Indexed";
 export const codeName = "code";
@@ -80,6 +81,40 @@ export function mentionedParts(files: List<ParsedFile>): LanguageParts {
 export function languageModule(parts: LanguageParts, position: uint32): UnitSource {
     const text = parts.text();
     return new UnitSource(new Id<ModuleKey>(position), new ModuleKey("", "", 0), new SourcePaths("", "", ""),
+        new SourceText(text, unitLength(text)), null);
+}
+
+export const defaultImports = "lang:defaults";
+
+function included(specifier: string, home: string, name: string): boolean {
+    if (home === "") return false;
+    if (specifier === "lang:all" || specifier === home) return true;
+    if (specifier !== defaultImports || name === "bfloat16") return false;
+    return home === "lang:numbers" || home === "lang:ownership" || home === "lang:basics"
+        || home === "lang:collections" || home === "lang:sharing";
+}
+
+// Use ordinary export lists so a namespace, a star and an explicit binding see exactly the same facets.
+export function catalogModule(core: CoreCatalog, specifier: string, position: uint32): UnitSource | null {
+    let names = createList<string>();
+    for (let i: uint32 = 0; i < core.count(); i += 1) {
+        const row = core.at(i);
+        if (!included(specifier, row.home, row.name) || row.isQuotedAccess()) continue;
+        appendRow(names, row.name);
+        if (row.name === "Task") appendRow(names, taskAlias);
+    }
+    if (included(specifier, "lang:ast", "ast")) appendAstNames(names);
+    if (included(specifier, "lang:sequences", indexedName)) appendRow(names, indexedName);
+    if (rowCount(names) === 0) return null;
+    let pieces = createText();
+    appendText(pieces, "export { ");
+    for (let word: uint32 = 0; word < rowCount(names); word += 1) {
+        if (word !== 0) appendText(pieces, ", ");
+        appendText(pieces, rowAt(names, word));
+    }
+    appendText(pieces, " };");
+    const text = finishText(pieces);
+    return new UnitSource(new Id<ModuleKey>(position), new ModuleKey("", specifier, 0), new SourcePaths("", "", ""),
         new SourceText(text, unitLength(text)), null);
 }
 

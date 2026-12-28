@@ -92,13 +92,15 @@ function archivesOf(fields: mut<Fields>): Map<string, Archive> {
 // The name of a library, the modules whose names need no import, and those that no other package can import.
 export class Uses {
     readonly name: string | null;
-    readonly ambient: TextValue[];
+    readonly list: Span | null;
+    readonly autoImport: TextValue[];
     readonly internal: TextValue[];
     readonly archives: Map<string, Archive>;
 
-    constructor(name: string | null, ambient: owned<TextValue[]>, internal: owned<TextValue[]>, archives: owned<Map<string, Archive>>) {
+    constructor(name: string | null, list: Span | null, autoImport: owned<TextValue[]>, internal: owned<TextValue[]>, archives: owned<Map<string, Archive>>) {
         this.name = name;
-        this.ambient = move(ambient);
+        this.list = list;
+        this.autoImport = move(autoImport);
         this.internal = move(internal);
         this.archives = move(archives);
     }
@@ -136,7 +138,8 @@ function nameOf(fields: mut<Fields>): string | null {
 
 function targetName(name: string): boolean {
     let first = true;
-    for (const code of name) {
+    for (const character of name) {
+        const code = character.code;
         const letter = code >= "a".code && code <= "z".code;
         if (!letter && (first || (code !== "-".code && (code < "0".code || code > "9".code)))) return false;
         first = false;
@@ -264,9 +267,10 @@ export function readSettings(file: owned<FileText>, target: string, own: mut<Fie
     const name = nameOf(fields);
     const layout = layoutOf(fields, own, target);
     const main = mainOf(fields, layout.source);
-    const ambient = modulesIn(fields, "ambient");
+    const list = fields.has("autoImport") ? fields.place("autoImport") : null;
+    const autoImport = modulesIn(fields, "autoImport");
     const internal = internalOf(fields, name);
-    const uses = new Uses(name, move(ambient), move(internal), archivesOf(fields));
+    const uses = new Uses(name, list, move(autoImport), move(internal), archivesOf(fields));
     fields.finish();
     fields.absorb(own);
     if (!findings.fields(file, fields)) return null;

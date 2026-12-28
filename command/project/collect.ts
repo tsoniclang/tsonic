@@ -1,6 +1,6 @@
 // Makes a project from the roots and from everything that they import, in rounds of questions and answers.
 import { activeModules, addForm, addModule, addProvider, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
-    mapModule, nameModule, nativeEnding, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
+    beginAutoImports, mapModule, nameModule, nativeEnding, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
 import { BrokerNames, ExecutorNames } from "@public/program";
@@ -286,7 +286,10 @@ export class Collecting {
     private open(this: mut<Collecting>, owner: uint32, instance: string): void {
         if (!this.opened.add(owner)) return;
         const settings: borrow<Settings> = this.libraries.packages[owner].settings;
-        for (const row of settings.uses.ambient) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
+        const span = settings.uses.list;
+        if (span === null) return;
+        beginAutoImports(this.project, instance, settings.file.path, span.start, span.end);
+        for (const row of settings.uses.autoImport) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
     }
 
     private rules(this: mut<Collecting>, ruled: owned<Ruled>, path: string, owner: uint32): void {

@@ -143,10 +143,10 @@ list or claim one of its roles.
 | `lang:arithmetic` | `checked`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
 | `lang:threads` | `Mutex`, `Atomic` |
 | `lang:unsafe` | `unsafe` |
-| [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `deprecated` |
+| [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
 | [`lang:ast`](lld/22-ast.md) | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
-| `lang:interop` | `Unknown`, `cname` |
+| `lang:interop` | `Unknown` |
 
 `lang:defaults` re-exports the first five modules except `bfloat16`.
 These 27 names are in scope when the package leaves out `autoImport`.
@@ -199,8 +199,8 @@ as in `attr(Table("users"), { name: Column("user_name") });`.
 Use the object for class members since a class body cannot contain a
 directive statement. Reject an absent or incompatible subject. A marker must apply to that
 function, class, record or named member. No target currently offers a loop marker.
-The core names `attr`, `inline`, `align`, `cname` and `deprecated` need no
-import. Write `deprecated("message")` with a text. Library markers use
+Import `attr`, `inline`, `align`, `cname` and `deprecated` from `lang:attributes`
+or include that module in `autoImport`. Write `deprecated("message")` with a text. Library markers use
 ordinary target imports. A directive never runs. Reject a request whose
 observable effect the target cannot supply. JavaScript accepts `inline`
 and `align` without output, emits deprecation documentation and rejects

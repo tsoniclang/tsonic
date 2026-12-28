@@ -46,6 +46,8 @@ A loop needs a marker that its target supports. No target supplies one.
 Report ATTR01 at a directive without a suitable subject, including a
 directive inside a function. There is no directive statement inside a class.
 
+The core markers `inline`, `align`, `cname` and `deprecated` belong to `lang:attributes` with `attr`. Bring them into scope by explicit or automatic import. Neither the parser nor a target supplies these names.
+
 Each argument requests a marker. One last object can instead map names to
 markers or nonempty arrays of markers. A name denotes an explicit class
 member, including `constructor`, a record field or a written function

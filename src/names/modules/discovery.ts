@@ -1,3 +1,7 @@
+import { TextIndex } from "../../base/text/text-index.js";
+import { compareScalars } from "../../base/text/text-order.js";
+import { PairIndex } from "../../base/identity/pair-index.js";
+import type { CoreCatalog } from "../declarations/core.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { OrderedPositions } from "../../base/order/order.js";
@@ -8,19 +12,19 @@ import { budgetWork, chargeResolution } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { maximumNesting, Reports } from "../../diagnostics/reports.js";
 import { is, move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, editRow, exchangeRow, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, popRow, rowAt, rowCount, swapRows, type List } from "../../platform/list.js";
 import type { Catalog } from "../../source/catalog.js";
 import type { Items } from "../../source/items.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../source/limits.js";
-import { type ModuleId, ModuleKey } from "../../source/project.js";
-import type { Span } from "../../source/span.js";
+import { languagePath, type ModuleId, ModuleKey, type UnitSource } from "../../source/project.js";
+import { Span } from "../../source/span.js";
 import { ModuleList } from "../../syntax/nodes/declaration.js";
 import { parseModule } from "../../syntax/declarations/declarations.js";
 import type { ParsedFile, SyntaxFile } from "../../syntax/events/file.js";
 import { compareUnits, Syntax } from "../../syntax/tree/tree.js";
 import { AmbientModule } from "../bindings/ambient.js";
 import type { Closure, ModuleTarget } from "../bindings/closure.js";
-import { languageModule, type LanguageParts, mentionedParts } from "../declarations/language.js";
+import { catalogModule, defaultImports, languageModule, mentionedParts } from "../declarations/language.js";
 import { Outline } from "../declarations/outline.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
 import { nativePath, relative, sourcePath, validPackagePath } from "./relative.js";
@@ -45,6 +49,49 @@ export class AmbientRequest implements ImplicitlyCopyable {
     }
 }
 
+// The catalog is closed. Only the requested lists need nodes, and no list is a module of the output.
+class LanguageModules {
+    private asked: TextIndex;
+    private placed: TextIndex;
+    private files: List<ParsedFile>;
+
+    constructor() {
+        this.asked = new TextIndex(0xffff_ffff);
+        this.placed = new TextIndex(0xffff_ffff);
+        this.files = createList<ParsedFile>();
+    }
+
+    request(this: mut<LanguageModules>, text: string): void { this.asked.intern(text); }
+
+    prepare(this: mut<LanguageModules>, core: CoreCatalog, start: uint32): void {
+        const order = new OrderedPositions(this.asked.count(), (a, b) => compareScalars(this.asked.key(a), this.asked.key(b)));
+        for (let i: uint32 = 0; i < this.asked.count(); i += 1) {
+            const name = this.asked.key(order.at(i));
+            const unit = catalogModule(core, name, start + rowCount(this.files));
+            if (unit === null) continue;
+            this.placed.intern(name);
+            appendRow(this.files, languageFile(move(unit)));
+        }
+    }
+
+    resolve(start: uint32, name: string, place: Span, reports: mut<Reports>): ModuleTarget {
+        const slot = this.placed.lookup(name);
+        if (slot !== null) return new Id<SyntaxFile>(start + slot);
+        reports.report(Finding.unavailable(issueLINK07, place, name, null));
+        return null;
+    }
+
+    append(this: mut<LanguageModules>, files: mut<List<ParsedFile>>, closure: mut<Closure>): void {
+        const count = rowCount(this.files);
+        for (let i: uint32 = 0; i < count / 2; i += 1) swapRows(this.files, i, count - 1 - i);
+        while (rowCount(this.files) !== 0) {
+            appendRow(files, popRow(this.files));
+            closure.add(createList<ModuleTarget>(), null);
+            closure.ambients.addFile(false);
+        }
+    }
+}
+
 // What is reached from the roots so far. It can go on whenever the caller has added modules. A file is parsed once.
 export class Discovery {
     private roots: IdList<ModuleKey>;
@@ -60,6 +107,10 @@ export class Discovery {
     private asked: Uint32Vector;
     private waiting: IdList<Address>;
     private ambients: List<AmbientRequest>;
+    private packages: TextIndex;
+    private specifiers: TextIndex;
+    private entries: PairIndex;
+    private language: LanguageModules;
 
     constructor() {
         this.roots = new IdList<ModuleKey>();
@@ -72,6 +123,10 @@ export class Discovery {
         this.asked = new Uint32Vector(0xffff_ffff);
         this.waiting = new IdList<Address>();
         this.ambients = createList<AmbientRequest>();
+        this.packages = new TextIndex(0xffff_ffff);
+        this.specifiers = new TextIndex(0xffff_ffff);
+        this.entries = new PairIndex();
+        this.language = new LanguageModules();
     }
 
     fileCount(): uint32 { return rowCount(this.files); }
@@ -139,10 +194,18 @@ export class Discovery {
     ambientAt(position: uint32): borrow<AmbientRequest, this> { return rowAt(this.ambients, position); }
 
     // A module that every file of a package can use. It is asked for even if none does.
-    ambient(this: mut<Discovery>, owner: string, specifier: string, place: Span, paths: mut<ModulePaths>, reports: mut<Reports>): void {
-        if (!validPackagePath(specifier)) {
+    ambient(this: mut<Discovery>, owner: string, specifier: string | null, place: Span, paths: mut<ModulePaths>, reports: mut<Reports>): void {
+        const instance = this.packages.intern(owner);
+        if (specifier === null) return;
+        const name = this.specifiers.intern(specifier);
+        if (instance === null || name === null || this.entries.insert(instance, name, 0) !== null || !validPackagePath(specifier)) {
             appendRow(this.ambients, new AmbientRequest(null, owner, specifier, place));
             reports.report(Finding.unavailable(issueLINK07, place, specifier, null));
+            return;
+        }
+        if (languagePath(specifier)) {
+            this.language.request(specifier);
+            appendRow(this.ambients, new AmbientRequest(null, owner, specifier, place));
             return;
         }
         const id = paths.address(new Address(owner, specifier, true));
@@ -222,6 +285,11 @@ export class Discovery {
                 continue;
             }
             const text = file.pathText(slot);
+            if (languagePath(text)) {
+                this.language.request(text);
+                appendRow<Request>(row, null);
+                continue;
+            }
             const address = addressed(file, text, site, paths.ending, reports);
             if (reports.stopped()) return null;
             if (address === null) {
@@ -245,10 +313,19 @@ export class Discovery {
     }
 
     // Puts the files in the order of their keys and gives each root and each import its file.
-    close(this: mut<Discovery>, catalog: Catalog, paths: ModulePaths, closure: mut<Closure>, items: owned<Items>,
+    close(this: mut<Discovery>, catalog: Catalog, paths: ModulePaths, core: CoreCatalog, closure: mut<Closure>, items: owned<Items>,
         reports: mut<Reports>): Syntax | null {
         const count = rowCount(this.files);
         if (count !== this.modules.count()) throw new Error("Unfinished discovery");
+        // A written empty list already has a package entry. Give the default only to the others.
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const key = this.file(i).unit().key();
+            if (this.file(i).unit().described() || this.packages.lookup(key.instance) !== null) continue;
+            this.packages.intern(key.instance);
+            this.language.request(defaultImports);
+            appendRow(this.ambients, new AmbientRequest(null, key.instance, defaultImports, new Span(key, 0, 0)));
+        }
+        this.language.prepare(core, catalog.count());
         const open = !reports.hasErrors();
         const order = new OrderedPositions(count, (first, second) => compareUnits(this.file(first).unit(), this.file(second).unit()));
         let ranks = new Uint32Vector(count);
@@ -258,6 +335,13 @@ export class Discovery {
             const from = order.at(position);
             let row = createList<ModuleTarget>();
             for (let slot: uint32 = 0; slot < rowCount(rowAt(this.edges, from)); slot += 1) {
+                const source = this.file(from);
+                const name = source.pathText(slot);
+                if (languagePath(name)) {
+                    appendRow<ModuleTarget>(row, this.language.resolve(count, name, source.pathSpan(slot), reports));
+                    if (reports.stopped()) return null;
+                    continue;
+                }
                 const target = this.target(from, slot, paths, open, reports);
                 if (target === null) appendRow<ModuleTarget>(row, null);
                 else if (this.allowed(from, slot, target, catalog, reports)) {
@@ -271,6 +355,12 @@ export class Discovery {
         for (let position: uint32 = 0; position < rowCount(this.ambients); position += 1) {
             const row = rowAt(this.ambients, position);
             const address = row.address;
+            if (languagePath(row.specifier)) {
+                const module = this.language.resolve(count, row.specifier, row.place, reports);
+                if (module === null) closure.ambients.miss(row.owner);
+                else closure.ambients.add(new AmbientModule(row.owner, row.specifier, row.place, module, false));
+                continue;
+            }
             const target = address === null ? null : paths.destination(address);
             if (target === null) {
                 if (address !== null && (open || paths.answered(address))) reports.report(paths.finding(address, row.place, row.specifier));
@@ -296,9 +386,11 @@ export class Discovery {
             if (chosen.at(position) === 2) closure.providers.append(position);
         }
         let files = ordered(this.files, order);
+        this.language.append(files, closure);
         if (!passNames(files, closure, reports)) return null;
         const parts = mentionedParts(files);
-        if (!parts.empty()) appendRow(files, languageFile(parts, catalog.count()));
+        const next = catalog.count() + (rowCount(files) - count);
+        if (!parts.empty()) appendRow(files, languageFile(languageModule(parts, next)));
         return new Syntax(move(files), move(items));
     }
 
@@ -333,12 +425,12 @@ export class Discovery {
 }
 
 // The limits of the project are about its own sources, and this one never changes.
-function languageFile(parts: LanguageParts, position: uint32): ParsedFile {
+function languageFile(source: owned<UnitSource>): ParsedFile {
     const most: uint32 = 10_000;
     const limits = new ProjectLimits(new SourceLimits(1, 0xffff_ffff, most, 0), new AnalysisLimits(maximumNesting, most, 0),
         new EvaluationLimits(0, 0, 0));
     let reports = new Reports(limits, new Counter(budgetWork, most));
-    const file = parseModule(languageModule(parts, position), reports);
+    const file = parseModule(move(source), reports);
     if (file === null || !file.complete()) throw new Error("Invalid source of the language");
     return move(file);
 }

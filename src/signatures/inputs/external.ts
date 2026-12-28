@@ -447,7 +447,7 @@ function linkedInput(types: Types, input: Input, stated: Stated, linked: boolean
     return input.access.read() || (writes !== null && writes.success.changes() && !writes.error.changes());
 }
 
-// Null if the declaration has no statements, or if they do not fit. The finding says where.
+// A reader can expose only a total, effect-free static operation of its exact closed owner as a value.
 function fixedMember(whole: Whole, bindings: Bindings, head: ExternalHead, types: Types, item: Item): boolean {
     if (!whole.fixed) return true;
     const syntax = bindings.syntax();
@@ -459,9 +459,10 @@ function fixedMember(whole: Whole, bindings: Bindings, head: ExternalHead, types
     const signature = head.signature;
     if (types.parameterCount(signature) !== 0 || !types.resultType(signature).same(owner)
         || !types.resultBinding(signature).access.value()) return false;
-    if (whole.fails || whole.reenters !== false || whole.independent !== true || whole.ends === false
-        || whole.requires === null || whole.requires.condition !== null || whole.link.stated()
-        || whole.runtime !== null || whole.device || whole.execution !== null || whole.close !== null) return false;
+    const requires = whole.requires;
+    if (whole.fails || (whole.reenters ?? true) || !(whole.independent ?? false) || !(whole.ends ?? true)
+        || requires === null || requires.condition !== null || whole.link.stated()
+        || whole.runtime !== null || whole.noResultCalls || whole.device || whole.execution !== null || whole.close !== null) return false;
     for (let i: uint32 = 0; i < item.count(); i += 1) {
         const row = item.at(i);
         if (!row.subject.same(subjectWhole) || is<MarkerFact | DeviceFact>(row.fact)) return false;

@@ -97,9 +97,8 @@ export class Calls {
     staticValue(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, request: Request, data: Member,
         reports: mut<Reports>): boolean {
         const root = this.stack.base;
-        const bindings = context.bindings;
-        if (root === null || !bindings.named(root)) return false;
-        const binding = bindings.value(root);
+        if (root === null || !context.bindings.named(root)) return false;
+        const binding = context.bindings.value(root);
         if (!is<ClassValue>(binding)) return false;
         const node = request.node;
         const name = data.name.of(node);

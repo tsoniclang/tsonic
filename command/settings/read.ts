@@ -119,7 +119,7 @@ class Reader {
 
     private word(this: mut<Reader>, word: string, value: boolean): TruthValue | null {
         const start = this.cursor.offset();
-        for (const code of word) if (!this.cursor.take(code)) return this.refuseFrom(start, "This word is not known.");
+        for (const character of word) if (!this.cursor.take(character.code)) return this.refuseFrom(start, "This word is not known.");
         return new TruthValue(value, new Span(start, this.cursor.offset()));
     }
 

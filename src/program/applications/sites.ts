@@ -50,9 +50,10 @@ import { Module, Site } from "../rows/boundary.js";
 // writes does not depend on the platform.
 export function sites(syntax: Syntax, offsets: List<Units>, texts: NodeList, modules: mut<Table<ModuleKey, Module>>): Table<Node, Site> {
     let rows = new Table<Node, Site>();
-    const count: uint32 = syntax.language() === null ? syntax.modules : syntax.modules + 1;
+    const language = syntax.language();
+    const count: uint32 = language === null ? syntax.modules : syntax.modules + 1;
     for (let i: uint32 = 0; i < count; i += 1) {
-        const position = i < syntax.modules ? i : syntax.formEnd();
+        const position = i < syntax.modules || language === null ? i : language;
         const file = syntax.file(position);
         const unit = file.parsed.unit();
         const key = unit.key();

@@ -10,7 +10,7 @@ test("the specification lists every name of the language, and no other", () => {
     const core = read("src/names/declarations/core.ts"), all = core + read("src/names/declarations/standard.ts") + read("src/names/declarations/language.ts");
     const spellings = new Map([...all.matchAll(/if \(\w+\.same\((\w+)\)\) return new (?:NumericSpelling|LibraryInfo)\("(\w+)"/g)]
         .map(([, name, spelling]) => [name, spelling]));
-    const compiler = [...core.matchAll(/this\.declare\((\w+)\);/g)].map(([, constant]) =>
+    const compiler = [...core.matchAll(/this\.declare\((\w+), "[^"]*"\);/g)].map(([, constant]) =>
         spellings.get(constant) ?? new RegExp(`const ${constant} = new \\w+\\("(\\w+)"`).exec(all)?.[1] ?? assert.fail(constant));
     // Those of the source of the language are in its lists, and each is exported there.
     compiler.push(/indexedName = "(\w+)"/.exec(all)[1]);

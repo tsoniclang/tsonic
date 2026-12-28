@@ -106,7 +106,7 @@ The compiler does not use this type for its own source positions. Its offsets co
 - Values that must be finished cannot be stored. An owner that can be dropped can.
 - A map and a set have one owner, like a list. They are moved or lent, never copied, and have no `===`.
 - `set`, `replace` and `add` take keys. `has`, `get`, indexing and `remove` read keys. The [steps of built-in calls](program/checked-program.md#steps-of-built-in-calls) define key retention on each path.
-- `Map` and `Set` are names of the language and need no import. `new Map<K, V>()` and `new Set<K>()` have no arguments and always their type arguments.
+- `Map` and `Set` come from `lang:collections`, included in the default imports. `new Map<K, V>()` and `new Set<K>()` have no arguments and always their type arguments.
 
 ## 4. The map of each platform
 

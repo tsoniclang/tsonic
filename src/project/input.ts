@@ -1,3 +1,4 @@
+import { TextIndex } from "../base/text/text-index.js";
 import { IdList } from "../base/identity/list.js";
 import { OrderedPositions } from "../base/order/order.js";
 import { PairIndex } from "../base/identity/pair-index.js";
@@ -17,7 +18,7 @@ import { decodeSource } from "../platform/utf8.js";
 import { Catalog, type Route } from "../source/catalog.js";
 import { Items } from "../source/items.js";
 import { type AnalysisLimits, type EvaluationLimits, ProjectLimits, type SourceLimits } from "../source/limits.js";
-import { FormUnit, type ModuleKey, validFlag } from "../source/project.js";
+import { FormUnit, languagePath, type ModuleKey, validFlag } from "../source/project.js";
 import { admitDescriptions } from "./descriptions.js";
 import type { AmbientInput, InputLimits, ProjectInput, SourceInput } from "./input-data.js";
 
@@ -88,7 +89,7 @@ function invalidRow(inputs: List<SourceInput>, start: uint32): InputIssue | null
 }
 
 function validRoute(route: Route): boolean {
-    return validLabel(route.owner) && validLabel(route.specifier) && route.destination.valid();
+    return validLabel(route.owner) && validLabel(route.specifier) && !languagePath(route.specifier) && route.destination.valid();
 }
 
 // The rows of the caller that were read, and what they say. One call of `admit` is one round. It reads every row that
@@ -110,6 +111,8 @@ export class Admitted {
     private restrictions: uint32;
     private refusals: uint32;
     private ambients: uint32;
+    private settings: TextIndex;
+    private lists: PairIndex;
 
     constructor() {
         this.catalog = new Catalog();
@@ -126,6 +129,8 @@ export class Admitted {
         this.restrictions = 0;
         this.refusals = 0;
         this.ambients = 0;
+        this.settings = new TextIndex(0xffff_ffff);
+        this.lists = new PairIndex();
     }
 
     // The keys of several roots are read only after the number of modules was admitted, because it bounds them.
@@ -279,8 +284,15 @@ export class Admitted {
         if (!problems.admitRows(count - this.ambients, reports)) return false;
         for (let position = this.ambients; position < count; position += 1) {
             const row = rowAt(rows, position);
-            if (!row.settings.valid() || !this.catalog.hasPackage(row.settings.instance) || !validLabel(row.specifier)
+            const owner = this.settings.intern(row.settings.instance);
+            const text = row.specifier;
+            if (owner === null || !row.settings.valid() || !this.catalog.hasPackage(row.settings.instance) || (text !== null && !validLabel(text))
                 || !isUint32(row.start) || !isUint32(row.end) || row.start > row.end) {
+                return this.refused(InputIssue.row("ambient"), problems);
+            }
+            const first = this.lists.lookup(owner, 0);
+            if (text === null && first === null) this.lists.insert(owner, 0, position);
+            else if (first === null || text === null || rowAt(rows, first).settings.module !== row.settings.module) {
                 return this.refused(InputIssue.row("ambient"), problems);
             }
         }

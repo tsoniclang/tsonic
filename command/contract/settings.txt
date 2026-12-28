@@ -212,7 +212,7 @@ $ check
     "files": "{path}",
     "native": "{path}.{other}",
     "output": "src",
-    "ambient": ["a", 1, "a"],
+    "autoImport": ["a", 1, "a"],
     "color": "red",
     "targets": ["x", "x", "X", 3]
 }
@@ -222,8 +222,8 @@ $ check
 ! tsonic.json:5:5 SET03 The field files is a path with the placeholders that it allows.
 ! tsonic.json:6:5 SET02 The field native is not known.
 ! tsonic.json:7:5 SET03 The field output is a folder that is apart from the package itself and its sources.
-! tsonic.json:8:22 SET03 Only texts that are not empty can stand here.
-! tsonic.json:8:25 SET03 The module a is there twice.
+! tsonic.json:8:25 SET03 Only texts that are not empty can stand here.
+! tsonic.json:8:28 SET03 The module a is there twice.
 ! tsonic.json:9:5 SET02 The field color is not known.
 ! tsonic.json:10:22 SET03 The target x is there twice.
 ! tsonic.json:10:27 SET03 The name of a target has small letters, digits and -, and begins with a letter.
@@ -295,7 +295,7 @@ $ check
     "files": "../{target}/{path}",
     "native": "{target}",
     "output": "../out",
-    "ambient": [{}, ""],
+    "autoImport": [{}, ""],
     "targets": []
 }
 $ check
@@ -305,8 +305,8 @@ $ check
 ! tsonic.json:5:5 SET03 The field files is a path with the placeholders that it allows.
 ! tsonic.json:6:5 SET02 The field native is not known.
 ! tsonic.json:7:5 SET03 The field output is a path with the placeholders that it allows.
-! tsonic.json:8:17 SET03 Only texts that are not empty can stand here.
-! tsonic.json:8:21 SET03 Only texts that are not empty can stand here.
+! tsonic.json:8:20 SET03 Only texts that are not empty can stand here.
+! tsonic.json:8:24 SET03 Only texts that are not empty can stand here.
 ! tsonic.json:9:5 SET03 A package has at least one target.
 = 1
 

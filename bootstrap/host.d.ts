@@ -117,6 +117,7 @@ export function addProvider(project: SourceProject, instance: string, module: st
 export function reservedLibraryReason(name: string): string | null;
 export function nativeEnding(project: SourceProject, extension: string): void;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;
+export function beginAutoImports(project: SourceProject, instance: string, path: string, start: number, end: number): void;
 export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
 export function restrictModule(project: SourceProject, instance: string, module: string): void;
 export function wantedModules(project: SourceProject): Wanted;

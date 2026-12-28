@@ -80,11 +80,13 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     readonly id: CoreId;
     readonly name: string;
     readonly meaning: Meaning;
+    readonly home: string;
 
-    constructor(id: CoreId, name: string, meaning: Meaning) {
+    constructor(id: CoreId, name: string, meaning: Meaning, home: string) {
         this.id = id;
         this.name = name;
         this.meaning = meaning;
+        this.home = home;
     }
 
     isCharacter(): boolean { return this.operation(character); }
@@ -193,7 +195,7 @@ function spelling(meaning: Meaning): string {
 // An accepted spelling in source. It has no declaration of its own.
 export const taskAlias = "Promise";
 
-// The names of the language. A lookup comes here after everything that the program declares and imports.
+// Each declaration has one identity, shared by every import. The string syntax has no home module.
 export class CoreCatalog {
     private names: TextIndex;
     private declarations: Arena<CoreDeclaration>;
@@ -201,77 +203,77 @@ export class CoreCatalog {
     constructor() {
         this.names = new TextIndex(0xffff_ffff);
         this.declarations = new Arena<CoreDeclaration>();
-        this.declare(domainInt8);
-        this.declare(domainInt16);
-        this.declare(domainInt32);
-        this.declare(domainInt64);
-        this.declare(domainUInt8);
-        this.declare(domainUInt16);
-        this.declare(domainUInt32);
-        this.declare(domainUInt64);
-        this.declare(domainFloat16);
-        this.declare(domainBFloat16);
-        this.declare(domainFloat32);
-        this.declare(domainFloat64);
-        this.declare(overflowScope);
-        this.declare(referenceDecorator);
-        this.declare(dropDecorator);
-        this.declare(finishDecorator);
-        this.declare(mutableAccess);
-        this.declare(movable);
-        this.declare(copyable);
-        this.declare(implicitlyCopyable);
-        this.declare(plainStorage);
-        this.declare(copyOperation);
-        this.declare(patternOperation);
-        this.declare(shapeOperation);
-        this.declare(constructorBound);
-        this.declare(operatorTable);
-        this.declare(comptimeOperation);
-        this.declare(codeOperation);
-        this.declare(moveOperation);
-        this.declare(replaceOperation);
-        this.declare(libraryIndex);
-        this.declare(librarySlice);
-        this.declare(ownedAccess);
-        this.declare(quotedAccess);
-        this.declare(borrowAccess);
-        this.declare(originContract);
-        this.declare(unsafeOperation);
-        this.declare(libraryShared);
-        this.declare(libraryWeak);
-        this.declare(libraryMutex);
-        this.declare(libraryAtomic);
-        this.declare(libraryTask);
-        this.declare(librarySequence);
-        this.declare(libraryAsyncSequence);
-        this.declare(libraryError);
-        this.declare(libraryPosition);
-        this.declare(libraryRegExp);
-        this.declare(libraryUnknown);
-        this.declare(libraryMatch);
-        this.declare(libraryMap);
-        this.declare(librarySet);
-        this.declare(textMembers);
-        this.declare(character);
-        this.declare(sendable);
-        this.declare(shareable);
+        this.declare(domainInt8, "lang:numbers");
+        this.declare(domainInt16, "lang:numbers");
+        this.declare(domainInt32, "lang:numbers");
+        this.declare(domainInt64, "lang:numbers");
+        this.declare(domainUInt8, "lang:numbers");
+        this.declare(domainUInt16, "lang:numbers");
+        this.declare(domainUInt32, "lang:numbers");
+        this.declare(domainUInt64, "lang:numbers");
+        this.declare(domainFloat16, "lang:numbers");
+        this.declare(domainBFloat16, "lang:numbers");
+        this.declare(domainFloat32, "lang:numbers");
+        this.declare(domainFloat64, "lang:numbers");
+        this.declare(overflowScope, "lang:arithmetic");
+        this.declare(referenceDecorator, "lang:classes");
+        this.declare(dropDecorator, "lang:classes");
+        this.declare(finishDecorator, "lang:classes");
+        this.declare(mutableAccess, "lang:ownership");
+        this.declare(movable, "lang:capabilities");
+        this.declare(copyable, "lang:capabilities");
+        this.declare(implicitlyCopyable, "lang:capabilities");
+        this.declare(plainStorage, "lang:capabilities");
+        this.declare(copyOperation, "lang:ownership");
+        this.declare(patternOperation, "lang:basics");
+        this.declare(shapeOperation, "lang:comptime");
+        this.declare(constructorBound, "lang:comptime");
+        this.declare(operatorTable, "lang:arithmetic");
+        this.declare(comptimeOperation, "lang:comptime");
+        this.declare(codeOperation, "lang:comptime");
+        this.declare(moveOperation, "lang:ownership");
+        this.declare(replaceOperation, "lang:ownership");
+        this.declare(libraryIndex, "lang:sequences");
+        this.declare(librarySlice, "lang:collections");
+        this.declare(ownedAccess, "lang:ownership");
+        this.declare(quotedAccess, "lang:ast");
+        this.declare(borrowAccess, "lang:ownership");
+        this.declare(originContract, "lang:ownership");
+        this.declare(unsafeOperation, "lang:unsafe");
+        this.declare(libraryShared, "lang:sharing");
+        this.declare(libraryWeak, "lang:sharing");
+        this.declare(libraryMutex, "lang:threads");
+        this.declare(libraryAtomic, "lang:threads");
+        this.declare(libraryTask, "lang:basics");
+        this.declare(librarySequence, "lang:sequences");
+        this.declare(libraryAsyncSequence, "lang:sequences");
+        this.declare(libraryError, "lang:basics");
+        this.declare(libraryPosition, "lang:text");
+        this.declare(libraryRegExp, "lang:text");
+        this.declare(libraryUnknown, "lang:interop");
+        this.declare(libraryMatch, "lang:text");
+        this.declare(libraryMap, "lang:collections");
+        this.declare(librarySet, "lang:collections");
+        this.declare(textMembers, "");
+        this.declare(character, "lang:basics");
+        this.declare(sendable, "lang:capabilities");
+        this.declare(shareable, "lang:capabilities");
         this.markers();
     }
 
     private markers(this: mut<CoreCatalog>): void {
-        this.declare(directive);
-        this.declare(attrInline);
-        this.declare(attrAlign);
-        this.declare(attrCname);
-        this.declare(attrDeprecated);
+        this.declare(directive, "lang:attributes");
+        this.declare(attrInline, "lang:attributes");
+        this.declare(attrAlign, "lang:attributes");
+        this.declare(attrCname, "lang:attributes");
+        this.declare(attrDeprecated, "lang:attributes");
     }
 
-    private declare(this: mut<CoreCatalog>, meaning: Meaning): void {
+    private declare(this: mut<CoreCatalog>, meaning: Meaning, home: string): void {
         const name = spelling(meaning);
         const slot = this.names.intern(name);
         if (slot === null || slot !== this.declarations.count()) throw new Error("Duplicate core declaration");
-        this.declarations.add(new CoreDeclaration(new Id<CoreDeclaration>(slot), name, meaning));
+        this.declarations.add(new CoreDeclaration(new Id<CoreDeclaration>(slot), name, meaning, home));
     }
 
     count(): uint32 { return this.declarations.count(); }

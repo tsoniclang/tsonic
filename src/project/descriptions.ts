@@ -19,7 +19,7 @@ import { appendScalar, appendText, createText, finishText, type TextPieces } fro
 import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact, InputThread, RuntimeRole, type Statement } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
-import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
+import { DescribedUnit, languagePath, type ModuleId, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
 import { Constructor, Contract, externalOperation, Field, ModuleConstant, Parameter, Routine, TypeAlias } from "../syntax/nodes/declaration.js";
 import type { NodeId } from "../syntax/nodes/node.js";
@@ -158,7 +158,7 @@ function omittedName(row: DescribedInput, omission: OmissionInput, items: Items)
 function register(row: DescribedInput, position: uint32, batch: mut<Batch>, items: mut<Items>): InputIssue | null {
     if (!row.key.valid()) return invalid(row, null, "key");
     const native = row.native;
-    if (native !== null && (!validLabel(native) || !validLabel(row.content))) return invalid(row, null, "module");
+    if (native !== null && (languagePath(native) || !validLabel(native) || !validLabel(row.content))) return invalid(row, null, "module");
     let start: uint32 = 0;
     let open = false;
     for (let slot: uint32 = 0; slot < rowCount(row.items); slot += 1) {

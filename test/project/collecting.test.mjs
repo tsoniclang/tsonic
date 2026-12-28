@@ -14,9 +14,18 @@ function start(text, limits = {}) {
 
 function add(project, path, text, instance = "app") { api.addModule(project, instance, path, Buffer.from(text)); }
 
+// Keep the byte budgets and offsets specific to the source under test.
+function checkCode(text, bytes) {
+    const project = start(text, { bytes });
+    api.beginAutoImports(project, "app", "tsonic.json", 0, 48);
+    api.useAmbient(project, "app", "lang:defaults", "tsonic.json", 16, 31);
+    api.useAmbient(project, "app", "lang:comptime", "tsonic.json", 32, 47);
+    return api.checkSource(project);
+}
+
 test("code pays for UTF-8 from the remaining source bytes", () => {
     const text = 'export function run(): int32 { return code<() => int32>({ text: "() => 1 /*λ😀*/", types: [] })(); }';
-    const check = bytes => api.checkSource(start(text, { bytes }));
+    const check = bytes => checkCode(text, bytes);
     assert.deepEqual(check(102).limit, {
         kind: "budget", dimension: "bytes", used: 0, requested: 103n, ceiling: 102, operation: "decode",
         trail: [{ instance: "app", module: "main.ts", start: null, end: null, text: null }],
@@ -34,7 +43,7 @@ test("code pays for UTF-8 from the remaining source bytes", () => {
 test("two code sites pay for their texts in source order", () => {
     const call = 'code<() => int32>({ text: "() => 1", types: [] })()';
     const text = 'export function run(): int32 { return ' + call + ' + ' + call + '; }';
-    const check = extra => api.checkSource(start(text, { bytes: text.length + extra }));
+    const check = extra => checkCode(text, text.length + extra);
     const place = text.lastIndexOf("code");
     assert.deepEqual(check(13).limit, {
         kind: "budget", dimension: "bytes", used: text.length + 7, requested: 7n, ceiling: text.length + 13, operation: "function",
@@ -52,7 +61,7 @@ test("an array size or a class constant does not move an earlier code site to a 
         ['function twice(n: uint32):uint32 {return n * 2;} function f<N extends comptime<uint32>>(): int32 { const items = new int32[twice(N)](); return ' + first + ' + items[0]; }', 'f<2>()'],
     ]) {
         const text = definition + ' export function run(): int32 { return ' + call + ' + ' + last + '; }';
-        const check = extra => api.checkSource(start(text, { bytes: text.length + extra }));
+        const check = extra => checkCode(text, text.length + extra);
         for (const [extra, requested, place] of [[0, 7n, text.indexOf("code")], [7, 9n, text.lastIndexOf("code")]]) {
             assert.deepEqual(check(extra).limit, {
                 kind: "budget", dimension: "bytes", used: text.length + extra, requested, ceiling: text.length + extra, operation: "function",
@@ -162,6 +171,7 @@ test("the compiler answers reserved names before asking for libraries", () => {
     map(both, "other");
     assert.deepEqual(codes(api.checkSource(both)), [["LINK07", "main.ts", "tsonic", reason]]);
     const ambient = start("export function a(): void {}");
+    api.beginAutoImports(ambient, "app", "tsonic.json", 0, 15);
     api.useAmbient(ambient, "app", "tsonic", "tsonic.json", 8, 14);
     assert.equal(stateOf(ambient), "complete");
     assert.deepEqual(codes(api.checkSource(ambient)), [["LINK07", "tsonic.json", "tsonic", reason]]);

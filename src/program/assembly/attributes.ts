@@ -9,7 +9,7 @@ import { Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { scalarAt, unitLength } from "../../platform/strings.js";
-import { attrClass, attrFunction, attrMethod, attrRecord } from "../../source/facts.js";
+import { attrClass, attrConstructor, attrFunction, attrMethod, attrRecord } from "../../source/facts.js";
 import { ArrayLiteral, Call, FieldValue, RecordLiteral } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
@@ -135,14 +135,25 @@ class Directives {
         return match !== null && this.publish(subject, node, null, match);
     }
 
+    // Only the last element on a method or constructor can name its written parameters.
+    private last(this: mut<Directives>, subject: AttributeSubject, node: NodeId): boolean {
+        const data = this.bindings.syntax().production(node);
+        if (!is<RecordLiteral>(data)) return this.request(subject, node);
+        if (!subject.place.same(attrMethod) && !subject.place.same(attrConstructor)) {
+            return this.refuse(node, null, "Only a method or constructor has parameters here");
+        }
+        return this.members(subject, node, data);
+    }
+
     private member(this: mut<Directives>, subject: AttributeSubject, node: NodeId): boolean {
         const syntax = this.bindings.syntax();
         const data = syntax.production(node);
-        if (!is<ArrayLiteral>(data)) return this.request(subject, node);
+        if (!is<ArrayLiteral>(data)) return this.last(subject, node);
         const list = data.elements;
         if (list.count === 0) return this.refuse(node, null, "Supply at least one marker for this name");
         for (let i: uint32 = 0; i < list.count; i += 1) {
             const element = this.bindings.syntax().child(node, list.first + i);
+            if (i + 1 === list.count) return this.last(subject, element);
             if (!this.request(subject, element)) return false;
         }
         return true;

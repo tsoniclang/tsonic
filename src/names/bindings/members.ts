@@ -1,3 +1,4 @@
+import type { CoreCatalog } from "../declarations/core.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -5,7 +6,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { issueBIND01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { Error, is, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, invalidRange, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { Constructor, Contract, Field, OperatorKey, Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import { contractInterface, routineRequirement } from "../../syntax/tokens/declaration-roles.js";
@@ -217,10 +218,10 @@ export class Declarations {
     members: Members;
     heads: Heads;
 
-    constructor(syntax: Syntax) {
+    constructor(syntax: Syntax, core: owned<CoreCatalog>) {
         this.rows = new Arena<Declaration>();
         this.members = new Members();
-        this.heads = new Heads(syntax);
+        this.heads = new Heads(syntax, move(core));
     }
 
     private insert(this: mut<Declarations>, syntax: Syntax, position: uint32): DeclarationId | null {

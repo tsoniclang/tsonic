@@ -15,11 +15,11 @@ import { ComputedFunction, Contract, ModuleConstant, Routine } from "../../synta
 import type { SlotOperator } from "../../syntax/tokens/operators.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { missingValue } from "../modules/ambient-names.js";
+import { ambientValue, missingValue } from "../modules/ambient-names.js";
 import type { CaptureUse } from "../declarations/captures.js";
 import type { Closure } from "../bindings/closure.js";
 import { astName, referenceName } from "../declarations/ast-source.js";
-import type { CoreDeclaration } from "../declarations/core.js";
+import type { CoreCatalog, CoreDeclaration } from "../declarations/core.js";
 import { type Declaration, type DeclarationId, beside, exported, nameId, spelling } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
 import { stateLanguage } from "../declarations/language.js";
@@ -177,7 +177,7 @@ export class Bindings {
         const name = this.tree.file(file).findName(label);
         const own = name !== null && (this.symbols.broken(name, false) || this.symbols.type(this.declared.heads, name) !== null
             || this.symbols.value(this.declared.heads, name, false) !== null || this.symbols.importedType(name) !== null);
-        return own || this.declared.heads.language(this.tree, label) !== null;
+        return own || label === "string" || this.symbols.ambient(this.tree, this.declared.heads, file, label, false) !== null;
     }
 
     // Whether a name leads to `ast` of the language, also under another name.
@@ -202,8 +202,7 @@ export class Bindings {
         const name = this.tree.nameId(site, data);
         const value = this.symbols.value(this.declared.heads, name, false);
         if (value !== null || this.symbols.broken(name, false) || this.symbols.importedType(name) !== null) return value;
-        const language = this.declared.heads.language(this.tree, spelling(this.tree, site));
-        return language === null ? null : language.value;
+        return ambientValue(this.tree, this.symbols, this.declared.heads, site);
     }
 
     attributeValue(site: NodeId): ValueBinding | null {
@@ -518,10 +517,10 @@ export class Bindings {
     }
 }
 
-export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null {
+export function bindProject(syntax: owned<Syntax>, closure: Closure, core: owned<CoreCatalog>, reports: mut<Reports>): Bindings | null {
     if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) return null;
     let tree = move(syntax);
-    let declared = new Declarations(tree);
+    let declared = new Declarations(tree, move(core));
     if (!declared.collect(tree, reports)) return null;
     const symbols = Links.bind(tree, closure, declared.heads, reports);
     if (symbols === null) return null;

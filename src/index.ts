@@ -78,6 +78,11 @@ export function mapModule(project: mut<SourceProject>, owner: string, specifier:
     project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module, 0)));
 }
 
+// The presence of an explicit list distinguishes no imports from the package default.
+export function beginAutoImports(project: mut<SourceProject>, instance: string, path: string, start: uint32, end: uint32): void {
+    project.input.ambient(new AmbientInput(new ModuleKey(instance, path, 0), null, start, end));
+}
+
 // Every file of the package can use the exports of this module without an import. The place is in the settings of the package.
 export function useAmbient(project: mut<SourceProject>, instance: string, specifier: string, path: string, start: uint32,
     end: uint32): void {

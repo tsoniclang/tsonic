@@ -1,13 +1,12 @@
 import { Id } from "../../base/identity/id.js";
 import { Table } from "../../base/identity/table.js";
-import { is, move, type mut, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
+import { is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { Contract, ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
 import type { NameId, NodeId } from "../../syntax/nodes/node.js";
 import { PartName } from "../../syntax/nodes/parts.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { CoreCatalog, CoreDeclaration, taskAlias, typeRole, valueRole } from "../declarations/core.js";
-import { type DeclarationId, definitionName, exported, spelling } from "../declarations/declaration.js";
+import { type CoreCatalog, CoreDeclaration, typeRole, valueRole } from "../declarations/core.js";
+import { type DeclarationId, exported } from "../declarations/declaration.js";
 import { ClassValue, ConstantValue, DeclaredType, Families, Family, firstSource, Targets,
     type SourceValue, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 
@@ -23,8 +22,8 @@ export class Heads {
     private values: Table<string, SourceValue | null>;
     private published: Table<string, SourceValue | null>;
 
-    constructor(syntax: Syntax) {
-        this.core = new CoreCatalog();
+    constructor(syntax: Syntax, core: owned<CoreCatalog>) {
+        this.core = move(core);
         this.families = new Families();
         this.indexed = null;
         this.arrow = null;
@@ -66,23 +65,6 @@ export class Heads {
         const written = this.direct(syntax, key, true);
         if (binding === null && written.type === null && written.value === null) return null;
         return new Targets(type ?? written.type, value ?? written.value);
-    }
-
-    // The names that `language` knows, each once.
-    languageNames(syntax: Syntax): List<string> {
-        let names = createList<string>();
-        for (let word: uint32 = 0; word < this.core.count(); word += 1) appendRow(names, this.core.at(word).name);
-        appendRow(names, taskAlias);
-        const file = syntax.language();
-        const first = file === null ? syntax.definitionCount() : syntax.firstDefinition(file);
-        for (let index = first; index < syntax.definitionCount(); index += 1) {
-            const node = syntax.definition(index);
-            if (syntax.containingDeclaration(index) !== null || !exported(syntax, node)) continue;
-            const name = spelling(syntax, definitionName(syntax, node));
-            // Several functions with one name stand together.
-            if (this.core.lookup(name) === null && rowAt(names, rowCount(names) - 1) !== name) appendRow(names, name);
-        }
-        return move(names);
     }
 
     // Whether a name leads to a declaration in the source of the language.

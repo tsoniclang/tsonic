@@ -131,11 +131,11 @@ export class SourceInput {
 // One entry of the ambient modules of a package. The place is in its settings.
 export class AmbientInput {
     readonly settings: ModuleKey;
-    readonly specifier: string;
+    readonly specifier: string | null;
     readonly start: uint32;
     readonly end: uint32;
 
-    constructor(settings: ModuleKey, specifier: string, start: uint32, end: uint32) {
+    constructor(settings: ModuleKey, specifier: string | null, start: uint32, end: uint32) {
         this.settings = settings;
         this.specifier = specifier;
         this.start = start;

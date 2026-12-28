@@ -422,7 +422,7 @@ $ check
 == ambient modules need no import, and a wrong one has its place in the settings
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"],
-  "ambient": ["acme"] }
+  "autoImport": ["acme"] }
 -- installed
 words@1 packages/words
 -- src/main.ts
@@ -436,9 +436,9 @@ $ check
 = 0
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"],
-  "ambient": ["acne"] }
+  "autoImport": ["acne"] }
 $ check
-! tsonic.json:2:15 LINK07 "acne" No installed library and no library of the target has this name. The platform x has no acne.
+! tsonic.json:2:18 LINK07 "acne" No installed library and no library of the target has this name. The platform x has no acne.
 = 1
 
 == system choice removes the Darwin import before asking the target

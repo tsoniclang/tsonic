@@ -209,7 +209,7 @@ const longest: uint32 = 80;
 function shownMessage(message: string): string {
     if (message.isEmpty) return "\"\"";
     let parts: string[] = [];
-    for (const code of message) parts.add(shownCode(code));
+    for (const character of message) parts.add(shownCode(character.code));
     return parts.join("");
 }
 
@@ -244,7 +244,8 @@ class Excerpt {
         this.first = 0;
         this.last = 0;
         let units: uint32 = 0;
-        for (const code of row.text) {
+        for (const character of row.text) {
+            const code = character.code;
             const ends = code === 10 || code === 13;
             if (ends && units >= row.end) break;
             if (units < row.start) this.first += 1;
@@ -303,7 +304,8 @@ function shownName(name: string): string {
     if (list === null) return name;
     let parts: string[] = [name.slice(name.start, list)];
     let count: uint32 = 0;
-    for (const code of name.slice(list)) {
+    for (const character of name.slice(list)) {
+        const code = character.code;
         if (count > longest) {
             parts.add("…");
             break;

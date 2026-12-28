@@ -11,12 +11,13 @@ export function newFolder(output: string): string { return `${output}.new`; }
 export function oldFolder(output: string): string { return `${output}.old`; }
 
 function isNumber(text: string): boolean {
-    for (const code of text) if (code < "0".code || code > "9".code) return false;
+    for (const character of text) if (character < char("0") || character > char("9")) return false;
     return !text.isEmpty;
 }
 
 function isWord(text: string): boolean {
-    for (const code of text) {
+    for (const character of text) {
+        const code = character.code;
         const letter = (code >= "a".code && code <= "z".code) || (code >= "A".code && code <= "Z".code);
         if (!letter && (code < "0".code || code > "9".code) && code !== "-".code) return false;
     }

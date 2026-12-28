@@ -12,8 +12,11 @@ export function validFlag(value: boolean): boolean {
     return value === true || value === false;
 }
 
+export function languagePath(text: string): boolean { return startsAt(text, 0, "lang:"); }
+
 // The names that cannot belong to a library, even when a caller offers a module for one of them.
 export function libraryReservation(name: string): string | null {
+    if (languagePath(name)) return "The language supplies lang: modules.";
     const reserved = name === "tsonic" || startsAt(name, 0, "tsonic/") || startsAt(name, 0, "tsonic:");
     return reserved ? "Names that begin with tsonic belong to no library." : null;
 }

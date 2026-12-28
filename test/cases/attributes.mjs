@@ -5,6 +5,7 @@ import { projectOf } from "./read.mjs";
 
 export function describedAttribute(api) {
     const source = [
+        'import { attr } from "lang:attributes";',
         'import { Table as Data } from "table-map";',
         'attr(Data("points", { schema: "public" }));',
         "class Point { x: int32; constructor(x: int32) { this.x = x; } }",

@@ -5,7 +5,6 @@ import { compareScalars } from "../base/text/text-order.js";
 import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { Extent } from "../base/text/units.js";
 import type { Discovery } from "../names/modules/discovery.js";
-import { CoreCatalog } from "../names/declarations/core.js";
 import { pointed } from "../names/declarations/declaration.js";
 import type { Address, AddressId, ModulePaths } from "../names/modules/paths.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -323,13 +322,11 @@ export class Requests {
         return false;
     }
 
-    // An ambient module is asked for everything that it could explain, and for the names of the language, which it cannot have.
+    // Ask for unresolved names of this package together with its explicit requests.
     private candidateNames(owner: string, imported: TextIndex): List<string> {
         const position = this.package(owner);
         if (position === null) throw new Error("Unread package");
         let names = new TextIndex(0xffff_ffff);
-        const core = new CoreCatalog();
-        for (let word: uint32 = 0; word < core.count(); word += 1) names.intern(core.at(word).name);
         for (let word: uint32 = 0; word < imported.count(); word += 1) names.intern(imported.key(word));
         const candidates: borrow<Candidates> = rowAt(this.candidates, position);
         for (let word: uint32 = 0; word < candidates.names.count(); word += 1) names.intern(candidates.names.key(word));

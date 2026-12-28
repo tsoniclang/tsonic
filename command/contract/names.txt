@@ -350,9 +350,9 @@ $ check
 export function main(): void { one(); }
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"],
-  "ambient": ["acme/deep/secret"] }
+  "autoImport": ["acme/deep/secret"] }
 $ check
-! tsonic.json:2:15 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
+! tsonic.json:2:18 LINK07 "acme/deep/secret" No installed library and no library of the target has this name. Only the library words@1 itself can import acme/deep/secret.
 = 1
 
 == another version of a package is another package for its modules

@@ -72,6 +72,11 @@ export class Resolver {
         this.patternEnd = 0;
     }
 
+    private internal(site: NodeId): boolean {
+        const source = this.syntax.language();
+        return (source !== null && this.syntax.homeOf(site) === source) || this.syntax.fileOf(site).parsed.unit().described();
+    }
+
     private moduleValue(site: NodeId): ValueBinding | null {
         const name = nameId(this.syntax, site);
         const value = this.links.value(this.declared.heads, name, false);
@@ -79,9 +84,11 @@ export class Resolver {
         if (this.links.broken(name, false) || this.links.importedType(name) !== null) return null;
         const label = spelling(this.syntax, site);
         if (label === "undefined") return new Absence();
-        const own = this.declared.heads.language(this.syntax, label);
-        return (own === null ? null : own.value)
-            ?? ambientValue(this.syntax, this.links, this.declared.heads, site);
+        if (label === "string" || this.internal(site)) {
+            const own = this.declared.heads.language(this.syntax, label);
+            return own === null ? null : own.value;
+        }
+        return ambientValue(this.syntax, this.links, this.declared.heads, site);
     }
 
     private operator(this: mut<Resolver>, method: DeclarationId, site: NodeId): boolean {
@@ -264,7 +271,6 @@ export class Resolver {
             }
         } else target = this.typeMeaning(owner, site);
         if (target === null && this.links.broken(name, false)) return true;
-        if (target === null) target = ambientType(this.syntax, this.links, this.declared.heads, site);
         if (target === null) {
             if (this.rows.inputs.pending(site)) this.missing.append(site);
             else if (this.rows.inputs.source(this.syntax, site) === null) return this.unknown(site);
@@ -281,6 +287,9 @@ export class Resolver {
         const name = nameId(this.syntax, site);
         const known = this.rows.inputs.variable(this.syntax, owner, name) ?? this.links.type(this.declared.heads, name);
         if (known !== null || this.links.broken(name, false)) return known;
+        if (!this.internal(site)) {
+            return ambientType(this.syntax, this.links, this.declared.heads, site);
+        }
         const own = this.declared.heads.language(this.syntax, spelling(this.syntax, site));
         return own === null ? null : own.type;
     }

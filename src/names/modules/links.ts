@@ -284,7 +284,6 @@ export class Links {
             const value = rowAt(links.groups, links.lists.at(slot).position).answer.value;
             if (is<Family>(value)) links.passed.insert(value.first.position, 0, slot);
         }
-        if (!links.admitAmbients(syntax, heads, reports)) return null;
         return move(links);
     }
 
@@ -377,7 +376,8 @@ export class Links {
                 continue;
             }
             editRow(this.groups, position).advance(null);
-            if (this.language === null && heads.ofLanguage(syntax, link.type, link.value)) this.language = edge.asked.requested;
+            if (this.language === null && heads.ofLanguage(syntax, link.type, link.value)
+                && !syntax.fileOf(edge.asked.requested).parsed.unit().key().language()) this.language = edge.asked.requested;
         }
         return true;
     }
@@ -393,9 +393,10 @@ export class Links {
         if (target === null && (available === null || (available.type === null && available.value === null))) {
             if (edge.external) {
                 if (this.unsure.lookup(source.position, 0) !== null) return null;
-            } else available = heads.language(syntax, asked.name);
+            } else if (syntax.file(source.position).parsed.unit().key().language()) available = heads.language(syntax, asked.name);
+            else available = null;
         }
-        // Only a local name that the file and the language do not give needs the ambient modules.
+        // A missing local export may come from an automatic import.
         const ambient = target === null && !edge.external && available === null;
         const dependency = ambient ? this.unread(syntax, source, asked.name) : target;
         if (dependency !== null) {
@@ -501,28 +502,6 @@ export class Links {
         if (is<Targets>(found)) return found;
         const left = syntax.items.left(syntax.file(row.module.position).parsed.unit().key(), name);
         return left === null ? null : new AmbientOmission(syntax.items.omission(left).reason);
-    }
-
-    // An ambient module cannot have a name of the language, unless it passes on what the language means by it.
-    private admitAmbients(syntax: Syntax, heads: Heads, reports: mut<Reports>): boolean {
-        if (this.ambients.count() === 0) return true;
-        const names = heads.languageNames(syntax);
-        for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
-            const row = this.ambients.at(position);
-            const file = syntax.file(row.module.position);
-            for (let word: uint32 = 0; word < rowCount(names); word += 1) {
-                const name = rowAt(names, word);
-                const found = this.offered(syntax, heads, row, name);
-                const own = heads.language(syntax, name);
-                if (found === null || is<AmbientFailure>(found)
-                    || (is<Targets>(found) && own !== null && shared(found, own) !== null)) continue;
-                const key = file.findName(name);
-                const site = key === null ? null : this.exportSite(syntax, heads, key);
-                const related = site === null ? null : syntax.span(site);
-                if (!reports.report(Finding.ambiguous(row.place, name, null, related))) return false;
-            }
-        }
-        return true;
     }
 
     type(heads: Heads, name: NameId): TypeTarget | null {

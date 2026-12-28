@@ -6,6 +6,7 @@ import { issueATTR02 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
+import { parameters } from "../../names/bindings/inputs.js";
 import { bodyOf } from "../../names/bindings/locals.js";
 import { type DeclarationId, spelling } from "../../names/declarations/declaration.js";
 import { DeclaredType } from "../../names/declarations/symbol.js";
@@ -76,8 +77,9 @@ function classMember(bindings: Bindings, owner: string, id: DeclarationId): Name
 function entry(syntax: Syntax, subject: AttributeSubject, index: uint32): Named | null {
     const id = subject.origin.node;
     const data = syntax.production(id);
-    if (is<Routine>(data)) {
-        const param = syntax.child(id, data.parameters.inputs.first + index);
+    const inputs = parameters(syntax, id);
+    if (inputs !== null) {
+        const param = syntax.child(id, inputs.first + index);
         const item = syntax.production(param);
         if (!is<Parameter>(item) || !is<Identifier>(syntax.production(item.name.of(param)))) return null;
         const name = spelling(syntax, item.name.of(param));
@@ -118,7 +120,8 @@ function length(bindings: Bindings, subject: AttributeSubject): uint32 {
     const syntax = bindings.syntax();
     const data = syntax.production(site);
     if (is<Contract>(data)) return data.members.count;
-    if (is<Routine>(data)) return data.parameters.inputs.count;
+    const inputs = parameters(syntax, site);
+    if (inputs !== null) return inputs.count;
     return is<TypeAlias>(data) ? syntax.childCount(data.target.of(site)) : 0;
 }
 
@@ -150,7 +153,7 @@ function suggestion(bindings: Bindings, subject: AttributeSubject, site: NodeId,
             match = candidate.name;
         }
     }
-    const relation = subject.place.same(attrFunction) ? " is not a parameter of " : " is not a member of ";
+    const relation = parameters(syntax, subject.origin.node) !== null ? " is not a parameter of " : " is not a member of ";
     const message = phrase(wanted, relation, subject.label);
     if (match === null) return message;
     const lengthA = unitLength(match);

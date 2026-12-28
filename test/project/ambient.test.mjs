@@ -24,12 +24,9 @@ function check(project) {
 
 const use = "export function f(): int32 { return now(); }";
 const names = rows => rows.map(row => [row.specifier, row.names]);
-// Every name of the language is asked for, because an ambient module cannot have one.
-const further = row => row.names.filter(name => !api.wantedModules(empty()).rows[0].names.includes(name));
-function empty() {
-    const project = begin("");
-    api.useAmbient(project, "app", "g", "tsonic.json", 0, 1);
-    return project;
+function openList(project, instance = "app", path = "tsonic.json") {
+    api.beginAutoImports(project, instance, path, 0, 60);
+    api.useAmbient(project, instance, "lang:defaults", path, 0, 1);
 }
 
 test("an ambient module is wanted with all names that a file does not explain", () => {
@@ -39,20 +36,22 @@ test("an ambient module is wanted with all names that a file does not explain", 
         "export class C { m(): A { own(n); a(); later(x); new Other(); return this.member; } }",
         "export function f(p: C, t: T, u: U, i: I): A { return A; }",
     ].join("\n"));
+    openList(project);
     api.useAmbient(project, "app", "g", "tsonic.json", 12, 15);
     const { state, rows } = api.wantedModules(project);
     assert.equal(state, "open");
     assert.deepEqual(rows.map(row => [row.instance, row.specifier, row.path, row.module, row.start, row.end]),
         [["app", "h", null, "a.ts", 26, 29], ["app", "g", null, "tsonic.json", 12, 15]].sort((x, y) => x[3] < y[3] ? -1 : 1));
     // `own` is a value of the file and not a type, and `A` is a type and not a value. `x` is an input.
-    assert.deepEqual(further(rows.find(row => row.specifier === "g")), ["A", "Free", "Other", "c", "later", "own", "x"]);
-    assert.ok(rows.find(row => row.specifier === "g").names.includes("Map"));
+    assert.deepEqual(rows.find(row => row.specifier === "g").names, ["A", "Free", "Other", "c", "int32", "later", "own", "x"]);
+    assert.ok(!rows.find(row => row.specifier === "g").names.includes("Map"));
     assert.deepEqual(rows.find(row => row.specifier === "h").names, ["T", "U", "a", "b"]);
 });
 
 test("the names of a package do not depend on the number of questions", () => {
     const project = begin("import { h } from \"./b\"; export function f(): int32 { return now() + h(); }");
     api.wantedModules(project);
+    openList(project);
     api.useAmbient(project, "app", "g", "tsonic.json", 0, 3);
     add(project, "b.ts", "export function h(): int32 { return other(); }");
     api.answerMissing(project, "app", "b");
@@ -64,15 +63,17 @@ test("each ambient module gets all names, and a library gives none", () => {
     const project = begin("import { h } from \"l\"; " + use);
     add(project, "l.ts", "export function h(): int32 { return hidden(); }", "lib");
     api.mapModule(project, "app", "l", "lib", "l.ts");
+    openList(project);
     api.useAmbient(project, "app", "g", "tsonic.json", 0, 3);
     api.useAmbient(project, "app", "k", "tsonic.json", 4, 7);
     const { rows } = api.wantedModules(project);
     assert.deepEqual(names(rows).map(([name]) => name), ["g", "k"]);
-    for (const row of rows) assert.deepEqual(further(row), ["now"]);
+    for (const row of rows) assert.deepEqual(row.names, ["int32", "now"]);
 });
 
 test("a place in the settings has no line", () => {
     const project = begin(use);
+    openList(project);
     api.useAmbient(project, "app", "g", "tsonic.json", 3, 6);
     api.answerUnknown(project, "app", "g", "no library has this name");
     const { diagnostics } = check(project);
@@ -85,6 +86,7 @@ test("only a file for this target uses a name of a module for this target", () =
         const project = begin(use);
         add(project, "g.ts", "export function now(): int32 { return 1; }", "lib");
         api.mapModule(project, "app", "g", "lib", "g.ts");
+        openList(project);
         api.useAmbient(project, "app", "g", "tsonic.json", 3, 6);
         api.restrictModule(project, "lib", "g.ts");
         if (restricted) api.restrictModule(project, "app", "a.ts");
@@ -98,6 +100,7 @@ test("only a file for this target uses a name of a module for this target", () =
 test("an entry that is no entry is refused", () => {
     const outcome = (...entry) => {
         const project = begin(use);
+        openList(project, entry[0], entry[2]);
         api.useAmbient(project, ...entry);
         return check(project).issue;
     };
@@ -108,6 +111,7 @@ test("an entry that is no entry is refused", () => {
     assert.deepEqual(outcome("app", "g", "a.ts", 0, 1), ["IN04", "key"]);
     const project = begin(use);
     api.describeModule(project, "lib", "g", "g", "1");
+    openList(project);
     api.useAmbient(project, "app", "g", "tsonic.json", 0, 1);
     assert.deepEqual(check(project).issue, ["IN10", "ambient"]);
 });
@@ -116,6 +120,7 @@ test("a path in the ambient list has just its settings finding, confined to its 
     const project = begin('import { h } from "l"; ' + use);
     add(project, "l.ts", "export function h(): int32 { return unknown(); }", "lib");
     api.mapModule(project, "app", "l", "lib", "l.ts");
+    openList(project);
     api.useAmbient(project, "app", "./own", "tsonic.json", 3, 10);
     const { diagnostics } = check(project);
     assert.deepEqual(diagnostics.map(({ code, site, spelling }) => [code, site.module, spelling]), [
@@ -129,14 +134,16 @@ test("a local export asks ambient modules only for a name the whole file cannot 
         'const now: int32 = 1; type earlier = int32; function later(): void {}',
         'import { other as imported } from "h";',
     ].join("\n"));
+    openList(project);
     api.useAmbient(project, "app", "g", "tsonic.json", 0, 3);
-    assert.deepEqual(further(api.wantedModules(project).rows.find(row => row.specifier === "g")), ["free"]);
+    assert.deepEqual(api.wantedModules(project).rows.find(row => row.specifier === "g").names, ["free", "int32"]);
 });
 
 function forwarded(order, source) {
     const project = begin(source);
     add(project, "p.ts", "export class C { static readonly size: uint32 = 3; } export function now(): int32 { return 1; }", "lib");
     add(project, "q.ts", "export function now(): int32 { return 2; }", "lib");
+    openList(project);
     order.forEach((name, i) => {
         const pass = name === "types" ? 'export type { C } from "./p.js";'
             : name === "other" ? 'export { now } from "./q.js";' : 'export { C, now } from "./p.js";';
@@ -170,6 +177,7 @@ test("an ambient type-only route cannot make the constructor available", () => {
 test("an ambient module never asks itself to explain a local export", () => {
     const project = begin("export { now };");
     api.mapModule(project, "app", "g", "app", "a.ts");
+    openList(project);
     api.useAmbient(project, "app", "g", "tsonic.json", 0, 3);
     assert.deepEqual(check(project).codes, ["LINK03"]);
 });

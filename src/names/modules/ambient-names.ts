@@ -1,4 +1,4 @@
-// Names that a file neither declares nor imports and that the language does not have.
+// Resolve names left after the declarations and explicit imports of a file.
 import { issueBIND02, issueBIND04, issueCODE06, issueLINK06 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -33,7 +33,7 @@ export function unknownName(syntax: Syntax, links: Links, heads: Heads, site: No
     const name = spelling(syntax, site);
     if (match !== null && !is<Targets>(match)) return ambientFinding(match, span, name);
     const later = syntax.computed(site) && links.describes(syntax, syntax.homeOf(site));
-    if (!later && name === taskAlias && !typeOnly && links.type(heads, nameId(syntax, site)) === null) {
+    if (!later && name === taskAlias && !typeOnly && is<Targets>(match) && match.type !== null && links.type(heads, nameId(syntax, site)) === null) {
         return Finding.explainedName(issueBIND04, span, name, "Promise means the type Task here. Use an async function to create a task and await to read its result.");
     }
     return Finding.named(later ? issueCODE06 : typeOnly ? issueBIND02 : issueBIND04, span, name, null);
