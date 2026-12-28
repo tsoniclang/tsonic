@@ -1174,3 +1174,12 @@ event reads. Keep the zero timeout, interruption retry and EV_ERROR
 checks. Give exactly the declared count for each initialized range.
 The original function name in the Darwin row is kevent. Keep the
 child registration on its ordinary program-only projection.
+
+#### S2.11.4. Selecting the socket accept operation
+
+Use a statement branch on system/host.linux() for the accept call.
+Only the Linux arm names accept4, SOCK_NONBLOCK and SOCK_CLOEXEC.
+Darwin calls accept and sets the descriptor flags in publish before
+exposing the socket. Preserve one lease, one writable address and
+length, one call and one shared result path. Return null only for
+a would-block error. Check resolution with both native descriptions.
