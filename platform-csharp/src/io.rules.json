@@ -4,6 +4,7 @@
     "Endpoint.acquire": {"runtime": "io.acquire", "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "receiver": {}, "inputs": []},
     "Lease": {"runtime": "io.lease", "category": "owner", "release": "platform", "sendable": true, "shareable": true},
     "Lease.file": {"runtime": "io.file", "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "receiver": {"escapes": "result"}, "inputs": []},
+    "standard": {"runtime": "io.standard", "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "close": {"runtime": "io.close", "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
     "ready": {"runtime": "io.ready", "failslater": true, "failsclose": true, "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
     "reference": {"runtime": "io.reference", "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
