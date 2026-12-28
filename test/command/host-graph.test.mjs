@@ -138,7 +138,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
     assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
     assert.doesNotMatch(emitted, /mod tsonic_driver|tsonic_runtime::start::require\(/);
-    const privateNames = ["enter", "stop", "port", "post", "run", "current", "subscribe", "cancel", "microtask", "uncaught"];
+    const privateNames = ["enter", "stop", "port", "post", "run", "current", "subscribe", "cancel", "microtask", "uncaught", "worker"];
     assert.ok(!operations.some(row => privateNames.includes(row.name)));
     const pair = operations.find(row => row.name === "pair");
     const guard = operations.find(row => row.name === "guard");
