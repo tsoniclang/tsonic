@@ -567,3 +567,25 @@ with its worker until completion. Reuse the signal, discard, random and
 child buffers. Keep a worker frame's partial bytes and handles together.
 Test short input with an untouched suffix, zero capacity, EOF, retry,
 empty datagrams, ancillary rights, truncated control and cancellation.
+
+## Target selection for platform demand
+
+A contract operation may specify targets as a nonempty list of distinct
+target names from js, mojo, csharp and rust. Omission keeps the existing
+requirement for every selected platform. Check the names and the actual
+consumer before filtering supplier obligations. Reject duplicate, empty,
+unknown and malformed selections. Never infer a selection from the name
+of a module. Report a missing supplier for every requested included
+platform. Continue checking the dependency direction for every source
+even outside a selection. An explicitly selected operation outside the
+Rust service does not create a Rust service export. Continue rejecting
+unexpected exports.
+
+Use the operation field in common/contracts/gpu.json. Device count is
+requested on mojo and js. Only mojo has a device, so all other device
+operations are requested there. The JS package provides its zero count
+directly in platform-js/src/gpu.ts. It has the private platform: prefix,
+only the js target, the common version and no dependencies. The JSON,
+memory and SIMD entries use ordinary language operations on JS. No
+dummy supplier or kernel execution path is required. Check included
+and excluded targets on the same fixture and preserve default coverage.
