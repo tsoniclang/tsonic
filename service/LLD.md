@@ -19,7 +19,7 @@ Keep the platform selection in this directory. In `selection.mjs` select
 `fileSystemNumbers`. Add `process/native.terminal` with a fixed optional
 result. Also select file open, statFile, truncateOpen and syncFile.
 Use the two checked branches of changeMode described below. Select standard,
-close, acquire, release, read, write and waitReady from bridge/io. Select
+close, acquire, release, descriptor, read, write and waitReady from bridge/io. Select
 open from bridge/transfer for the descriptor consumer.
 The source paths are relative to the Rust producer.
 Use the same roots for checking the emitted export list. The separate
@@ -79,7 +79,7 @@ first directory keyed by `linux` or `macos` to the second build's
 `stageService` method. This places the generated files beside this
 design. Keep both directories separate from the producer.
 
-On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-files --with-terminal`
+On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-files --with-terminal --with-endpoints`
 from the repository root with the service and independently built
 outside library. A failure in either form blocks release.
 
@@ -91,7 +91,8 @@ The Rust supplier opens each file once and keeps its File in Endpoint.
 Use the same service Endpoint on every module boundary. Each consumer
 sees a portable slot and turn. No native class crosses the boundary.
 Each service Lease also has its own slot and turn. The broker holds
-that lease throughout a wait. Release it exactly once. Never derive a
+that lease throughout a wait. Observe its descriptor only under that
+lease. Check that close leaves an existing lease usable until release. Release it exactly once. Never derive a
 Lease from the endpoint's slot. In `selection.mjs` declare two ordinary
 retirements, `bridge.io.close` for Endpoint and `bridge.io.release` for
 Lease. A stale token gives EBADF. Reject a token of the wrong resource
