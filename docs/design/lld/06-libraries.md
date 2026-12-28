@@ -500,3 +500,18 @@ selected program. A reached application uses that link directly.
 Checking the table creates no call, import in generated code or
 additional root. In particular an unused mismatch is a diagnostic
 at its declaration and an unused match contributes no executable code.
+
+### 17.2. The generic numeric projection
+
+The generic numeric form in §5 has one scalar type at width one.
+For every member of the declared numeric bound, substitute that
+member at every occurrence of the binder and check the complete
+projection. Require the same defining declaration, specialization
+rule and conversions for the full set. Two unrelated concrete
+overloads do not implement a generic declaration. The selected
+function infers the type at the call. An unbounded or Plain argument
+ranges beyond the numeric set. Reject it for a numeric function.
+
+Check a declaration admitting Float32 and Float64. A declaration also
+admitting Int32 must fail for a floating-only function even when every
+reached application uses Float64.
