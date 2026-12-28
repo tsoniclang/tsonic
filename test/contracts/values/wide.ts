@@ -1,3 +1,4 @@
+import { checked } from "lang:arithmetic";
 import { int128, uint128 } from "lang:numbers";
 
 function boundaries(low: int128, high: int128, all: uint128): void {
