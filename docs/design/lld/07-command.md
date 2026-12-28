@@ -113,8 +113,39 @@ Use shared output/json helpers and the reader’s package identities. Read `root
 | `utf8` | enforce the byte limit, call `string.fromBytes` and distinguish an oversized source from invalid UTF-8 | |
 | `strings` | UTF-8 byte positions as in part 2. Reading a scalar or slicing at an interior byte returns no result. | |
 | `ieee` | the pair of words and the exact-width bitcast of part 6 §19 | |
-| `wide` | the pair of words | whole numbers of any size: a sign and a `List[UInt32]`, the lowest word first. A conversion or a shift that computes the length in words allocates the result once. Division is the one of Knuth (volume 2, 4.3.1, algorithm D). |
+| `wide` | signed whole numbers with no fixed width, in Tsonic as below | |
 | `backend/format` | ordinary numeric conversion to text for source literals. Widen the rounded `float32` to `float64` before printing a single. | |
+
+**Whole numbers in the compiler.** Implement `platform/wide.ts`
+with the existing shared interface. A `Wide` owns its magnitude as
+an array of `uint32`, low word first, with no leading zero word.
+Only a nonzero magnitude can be negative. Every public result has
+this form. Append a digit into the existing array. Use `uint64` for
+each product with its incoming word and carry. Reserve each known
+result length before filling it.
+
+Read a finite binary64 by the equal-width cast of part 6 §19.
+Use the exponent to shift the integer significand. Drop fractional
+bits toward zero, including subnormal values. Return absence for
+a nonfinite number. Combine two unsigned input words as a positive
+magnitude. Project low and high output words from the low 64 bits
+in two's complement.
+
+Divide by one word from high to low. For a longer divisor use
+Knuth volume 2 §4.3.1 algorithm D. Normalize the divisor, retain
+one extra high word of the dividend, correct each estimate with
+the second divisor word and add back on a final borrow. Undo the
+normalization on the remainder. Divide toward zero and keep the
+dividend's sign on the remainder. Fail on zero before indexing.
+
+For bit operations sign extend through one extra word. For a
+width cut use the requested low bits and interpret the high bit
+only for a signed result. Width zero gives zero. Right shift of
+a negative value rounds down. Test the sign and word boundaries,
+carry, borrow, the quotient and remainder identity with both
+signs, the add-back case, bit operations, width zero, oversized
+right shifts, both word projections, and conversion of finite
+and nonfinite binary64 values against independent expected results.
 
 **Text and number operations of the compiler.** Build these three
 modules from Tsonic alone. Keep the existing compiler interfaces.
