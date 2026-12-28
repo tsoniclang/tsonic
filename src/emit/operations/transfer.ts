@@ -1,5 +1,5 @@
 import { fieldWidth } from "../values/number.js";
-import { readPassing } from "@types/rows/type-rows";
+import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { FieldStep, type Place, TargetStep } from "@core/storage/place";
 import { detached } from "../slots/space.js";
 import type { Constant } from "@core/storage/constant";
@@ -35,6 +35,11 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const id = is<Write>(row) ? row.place : is<Copy>(row) ? row.place : is<Move>(row) ? row.place : row.place;
     const path = code.body.place(id);
     if (is<Borrow>(row) && write && absence(program, path.type)) return absentLoan(tree, frame, row);
+    const from = path.root;
+    if (!is<Write>(row) && is<Id<Slot>>(from) && frame.uses.presenceOnly(from.position)) {
+        const to = is<Copy>(row) ? row.result : is<Move>(row) ? row.result : row.result;
+        return new Assign(frame.name(to), tree.read(frame.name(from)));
+    }
     const loan = is<Borrow>(row) ? row.access : is<Copy>(row) && frame.uses.original(row.result.position) ? readPassing : null;
     const view = loan !== null && loan.read() && program.types.kind(path.type).same(kindInterface);
     const variable = place(tree, frame, program, code, new Access(id, write, view));
@@ -57,17 +62,9 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         const target = nativeOwner(program, path.type) && held(code, path) ? tree.expressions.add(new Field(variable, "0")) : variable;
         return new Assign(result, tree.expressions.add(new Address(target, loan.mutable(), reference)));
     }
-    const kind = program.types.kind(path.type);
     if (is<Copy>(row)) {
-        const slot = code.body.slot(row.result);
-        if (!slot.content.owned() || kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) {
-            return new Assign(result, variable);
-        }
-        if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(path.type))) {
-            return new Assign(result, copyUnion(tree, frame, program, path.type, variable));
-        }
-        if (frame.layout.bitwise(path.type)) return new Assign(result, variable);
-        return new Assign(result, tree.expressions.add(new Cloned(variable)));
+        const owned = code.body.slot(row.result).content.owned();
+        return new Assign(result, owned ? copied(tree, frame, program, path.type, variable) : variable);
     }
     const root = path.root;
     const selected = tree.expressions.at(variable);
@@ -89,6 +86,16 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         return new Assign(result, detached(tree, frame, code, row.place, read));
     }
     return new Assign(result, variable);
+}
+
+function copied(tree: mut<Tree>, frame: Frame, program: Program, type: TypeId, variable: Id<Expression>): Id<Expression> {
+    const kind = program.types.kind(type);
+    if (kind.numeric() || kind.same(kindBoolean) || kind.same(kindIndex) || kind.same(kindEntry)) return variable;
+    if (kind.same(kindUnion) && (is<Lent>(tree.expressions.at(variable)) || !program.copies(type))) {
+        return copyUnion(tree, frame, program, type, variable);
+    }
+    if (frame.layout.bitwise(type)) return variable;
+    return tree.expressions.add(new Cloned(variable));
 }
 
 function initialized(tree: mut<Tree>, target: Id<Expression>, value: Id<Expression>): Initialize {

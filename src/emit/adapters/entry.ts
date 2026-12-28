@@ -1,4 +1,3 @@
-import { neverFails } from "@core/bodies/verified";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
 import { kindInterface, kindSlice, kindUnion } from "@types/domains/domains";
@@ -117,6 +116,6 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
     const run = tree.types.run(inputs);
     if (!wrap) return new Export(module, name, alias, run, null);
     const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, mode, release, contract);
-    const boundary = new Boundary(output, signature.content.mutable(), !instance.form.yields && !waits && !instance.code.effect().same(neverFails), gate);
+    const boundary = new Boundary(output, signature.content.mutable(), !instance.form.yields && !waits && forms.layout.selection.failures.body(entry.instance.position), gate);
     return new Export(module, name, alias, run, boundary);
 }

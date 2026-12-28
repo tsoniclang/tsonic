@@ -253,7 +253,10 @@ export class Rewrite implements ImplicitlyCopyable {
     readonly all: boolean;
     readonly fails: boolean;
 
-    constructor(inputs: Run<Expression>, all: boolean, fails: boolean) {
+    readonly plain: boolean;
+
+    constructor(inputs: Run<Expression>, all: boolean, fails: boolean, plain: boolean) {
+        this.plain = plain;
         this.inputs = inputs;
         this.all = all;
         this.fails = fails;

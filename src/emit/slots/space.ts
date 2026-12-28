@@ -52,15 +52,21 @@ function enqueue(actions: mut<IdList<Action>>, seen: mut<Uint32Vector>, id: Acti
     actions.append(id);
 }
 
-// Rust cannot relate a conditional move to a separate boolean.
+// Rust tracks native destruction through a conditional move. An explicit
+// end still needs separate storage because Rust cannot relate it to a flag.
 export function manualSlots(code: Verified, layout: Layout, uses: Uses): Uint32Vector {
     let manual = zeros(code.body.slotCount());
     resumed(code, layout, manual);
     for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
         const step = code.release(new Id<Release>(i));
         if (!is<ByFlag>(step.when)) continue;
-        const root = code.body.place(step.place).root;
-        if (is<Id<Slot>>(root)) manual.replace(root.position, 1);
+        const path = code.body.place(step.place);
+        const root = path.root;
+        if (!is<Id<Slot>>(root)) continue;
+        const slot = code.body.slot(root);
+        if (step.plain && path.steps.count === 0 && slot.content.owned() && slot.type.same(step.type)
+            && !layout.releasing.has(step.type) && !layout.selection.contents.finish(step.type)) continue;
+        manual.replace(root.position, 1);
     }
     for (let i: uint32 = 0; i < code.waitingCount(); i += 1) {
         const reason = code.waiting(new Id<Waiting>(i)).reason;

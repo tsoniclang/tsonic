@@ -1,5 +1,5 @@
 import { ready, type ReadyTasks } from "@program/targets/control/ready";
-import { type ClassLayout, Cleanup } from "@core/storage/layout";
+import { type ClassLayout, Cleanup, type Requirement } from "@core/storage/layout";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
@@ -10,7 +10,6 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
-import { Deliveries } from "./deliveries.js";
 import { Rounds } from "./rounds.js";
 import { Frames } from "@program/targets/control/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
@@ -98,13 +97,24 @@ export class Layout {
     }
     private readonly starts: Reached;
     private readonly registers: Reached | null;
+
+    // An adapter creating a Task must return the runtime startup Result.
+    plainArrow(program: Program, type: TypeId): boolean {
+        if (this.selection.failures.value(type)) return false;
+        return !program.types.kind(program.types.resultType(type)).same(kindTask) || !this.starts.value(type);
+    }
+
+    plainMethod(program: Program, key: Id<Requirement>): boolean {
+        if (this.selection.failures.requirement(key)) return false;
+        return !program.types.kind(program.requirement(key).signature.result).same(kindTask) || !this.starts.requirement(key);
+    }
+
     needsLoop(position: uint32): boolean {
         const registrations: borrow<Reached | null> = this.registers;
         return this.starts.body(position) || (registrations !== null && registrations.body(position));
     }
     readonly selection: borrow<Selection, selection>;
     readonly routines: borrow<RoutineNames, context>;
-    readonly deliveries: Deliveries;
     readonly rounds: Rounds;
     readonly frames: Frames;
     readonly immediate: ReadyTasks;
@@ -112,7 +122,6 @@ export class Layout {
     readonly releasing: origins<Releasing, selection>;
 
     constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
-        this.deliveries = new Deliveries(program, selection);
         this.routines = context.routines;
         this.fields = move(fields);
         let slices = zeros(program.types.count());

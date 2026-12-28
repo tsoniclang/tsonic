@@ -1,7 +1,8 @@
 import { optionalPayload } from "@program/types/type-contents";
 import { readPath } from "../../layout/view.js";
 import { Forms } from "../types/typing.js";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
 import type { TypeId } from "@types/rows/type-rows";
 import { IdList } from "@base/identity/list";
 import { kindUnion, kindInterface } from "@types/domains/domains";
@@ -16,7 +17,7 @@ import { pointer } from "../../layout/loan.js";
 import type { Program } from "@program/rows/program";
 import { armPath, pack } from "./arm.js";
 import { absence, nullable, tagged } from "../../layout/union.js";
-import { VerifiedAccess, Adapt, Extract, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, VariantPath } from "../../tree/expression.js";
+import { VerifiedAccess, Negated, Adapt, Extract, Lent, Mapping, Builtin, type Expression, Remap, Matches, Method, Optional, VariantPath } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -66,6 +67,12 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 export function test(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Test): Assign | null {
     const forms = new Forms(program, frame.layout);
     if (row.shape !== null) return null;
+    const root = code.body.place(row.place).root;
+    if (is<Id<Slot>>(root) && frame.uses.presenceOnly(root.position)) {
+        const bit = tree.read(frame.name(root));
+        const missing = absence(program, code.body.at(row.arms, 0));
+        return new Assign(frame.name(row.result), missing ? tree.expressions.add(new Negated(bit)) : bit);
+    }
     const type = code.body.place(row.place).type;
     const value = place(tree, frame, program, code, new Access(row.place, false, false));
     if (value === null) return null;

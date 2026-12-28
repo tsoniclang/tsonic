@@ -418,7 +418,7 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
     expression(out, tree, tree.expressions.item(row.inputs, 2));
     out.text("; tsonic_runtime::pattern::rewrite(text, pattern, ");
     out.text(row.all ? "true" : "false");
-    out.text(", |found| unsafe { (by.call())(by.environment(), found) }) }");
+    out.text(row.plain ? ", |found| Ok(unsafe { (by.call())(by.environment(), found) })) }" : ", |found| unsafe { (by.call())(by.environment(), found) }) }");
     if (!row.fails) out.text(".expect(\"verified infallible replacement\")");
     else if (propagate) out.text("?");
 }
@@ -493,7 +493,7 @@ function template(out: mut<Writer>, tree: Tree, row: Template): void {
     out.text("))");
 }
 
-// Trait slots and function values both return Result at the indirect edge.
+// A fallible table can contain a plain implementation.
 export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     if (is<TaskStart>(effect)) out.text("tsonic_runtime::task::begin(");
     else if (!effect) out.text("Ok(");

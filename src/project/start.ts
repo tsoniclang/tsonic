@@ -13,5 +13,6 @@ export function startModule(program: Program, main: InstanceId, layout: Layout):
     const tasks = layout.needsLoop(main.position);
     const task = program.types.kind(instance.signature.result).same(kindTask);
     const mode = instance.form.waits ? "future" : task ? "task" : tasks ? "loop" : "plain";
-    return new Start(item.scope(), item.name, !instance.code.effect().same(neverFails), mode);
+    const fails = instance.form.waits ? !instance.code.effect().same(neverFails) : layout.selection.failures.body(main.position);
+    return new Start(item.scope(), item.name, fails, mode);
 }

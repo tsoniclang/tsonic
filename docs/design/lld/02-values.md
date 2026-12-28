@@ -209,6 +209,17 @@ Use the prepared receiver of a native list or text method unchanged. Preserve th
 
 Use the ordinary methods `is_empty`, `contains`, `starts_with` and `ends_with` on a borrowed receiver. A single literal scalar is a char. Borrow any other needle as `&str`, including a combining sequence or the empty text. Use the generic Needle trait only for operations that must also keep positions, split or replace. Use `len()` for bytes and `chars().count()` for scalar count with the same checked width conversion as a list. Keep the language whitespace predicate for trim and preserve the owner when the full text survives.
 
+Ask part 24 §5 Nesting.presence at a two-input find or findLast.
+Only a granted position test can use a bool. Follow the existing
+Fillers links back from that test to give its whole holders, including
+read loans, the same physical bool. If the links cannot name all
+holders keep the position representation. At the original search
+emit contains with the same prepared arguments. Preserve each transfer
+and write. Test absence by negating the bit and presence by reading it.
+Any further negation stays at its own use. A start argument, another
+observer or an escaping position keeps the complete search and checks.
+This grant never licenses a byte offset for a walk.
+
 For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Preserve input rights through the last read.
 
 For `text.slice(a, b).byteCount`, require both sole-use placement grants from part 0, from slice to the read loan and from that loan to byteCount. Keep the three checked inputs, both source checks, the order check and the failure route at slice. Save only the UTF-8 byte count from that checked range. No text or view survives the call. Otherwise keep the ordinary Text. Compare success and both failure kinds with an escaping slice and check allocations on a long input.

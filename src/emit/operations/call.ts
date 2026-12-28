@@ -1,6 +1,6 @@
 import { roleAcknowledged } from "@core/storage/origin";
 import { releasedElement } from "@program/types/type-contents";
-import { neverFails } from "@core/bodies/verified";
+import { callableType, plainTable } from "../../layout/deliveries.js";
 import type { Instance } from "@core/bodies/function";
 import type { Taken } from "@core/storage/place";
 import { Id } from "@base/identity/id";
@@ -14,7 +14,7 @@ import type { Slot } from "@core/storage/slot";
 import { atomicCall, sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { builtByteCount, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
+import { builtByteCount, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction, textMethod } from "../values/text.js";
@@ -47,7 +47,8 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     if (is<BuiltInTarget>(target)) return builtin(tree, ending, program, code, id);
     let args = argumentsOf(tree, ending, program, code, row);
     if (args === null) return null;
-    const fails = frame.layout.deliveries.plain(program, code, row) ? null : code.fails(id);
+    const fails = plainTable(program, frame.layout, code, row)
+        ? null : frame.layout.selection.failures.operation(program, frame.uses.body, id);
     if (is<SlotTarget>(target)) {
         if (row.inputs.count === 0) return null;
         const run = tree.expressions.run(args);
@@ -91,7 +92,7 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
     const run = tree.expressions.run(args);
     const suspended = instance.form.waits || instance.form.yields;
     const contract = callerLoan(program, frame.layout, instance.signature, suspended);
-    const invocation = tree.expressions.add(new Invoke(item, run, !suspended && !instance.code.effect().same(neverFails), contract));
+    const invocation = tree.expressions.add(new Invoke(item, run, !suspended && frame.layout.selection.failures.body(target.position), contract));
     const result = row.result;
     if (result === null) return new Evaluate(invocation);
     return new Assign(frame.name(result), invocation);
@@ -171,8 +172,10 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
         if (target.operation.same(builtRewrite) || target.operation.same(builtRewriteAll)) {
             const result = row.result;
             if (result === null || row.inputs.count !== 3) return null;
-            const values = tree.expressions.run(args);
-            const rewrite = new Rewrite(values, target.operation.same(builtRewriteAll), code.fails(id));
+            const callback = callableType(program, code, code.body.taken(code.body.at(row.inputs, 2)));
+            if (callback === null) return null;
+            const plain = frame.layout.plainArrow(program, callback);
+            const rewrite = new Rewrite(tree.expressions.run(args), target.operation.same(builtRewriteAll), code.fails(id), plain);
             return new Assign(frame.name(result), tree.expressions.add(rewrite));
         }
         if (target.operation.same(builtRegExp) && row.inputs.count === 1) {
@@ -205,11 +208,12 @@ function libraryCall(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
     if (atomic !== null) return atomic;
     const direct = listMethod(tree, program, target, args, policy);
     if (direct !== null) return direct;
-    const method = textMethod(tree, target.operation, args);
+    const result = row.result;
+    const presence = result !== null && ending.frame.uses.presenceOnly(result.position);
+    const method = textMethod(tree, presence ? builtContains : target.operation, args);
     if (method !== null) return method;
     const pattern = patternFunction(target.operation, row.inputs.count);
     const path = pattern === null ? textFunction(target.operation, row.inputs.count) : pattern;
-    const result = row.result;
     const text = result !== null && ending.frame.uses.measured(result.position) ? "tsonic_runtime::position::slice_byte_count" : path;
     const resource = text === null ? sharedFunction(target.operation, policy !== 0, policy === 2) : text;
     const other = resource === null ? mapFunction(program, target, policy) : resource;

@@ -12,7 +12,7 @@ import type { Expression, Mapping, Initializer, Projection, VariantPath } from "
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import { Jump, localJump, repeatLoop, Visit, Depart, Resume, forwardRound, type MatchArm, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
+import { CatchError, Jump, localJump, type Pause, repeatLoop, Visit, Depart, Resume, forwardRound, type MatchArm, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -197,6 +197,7 @@ export class Tree {
         this.requests = new Rows<Request>();
         this.relay = null;
         this.active = new Uint32Vector(0xffff_ffff);
+        this.labels = new PairIndex();
         this.targets = new Uint32Vector(0xffff_ffff);
         this.transfers = new Rows<Resume>();
         this.localKeys = new Uint32Vector(0xffff_ffff);
@@ -235,7 +236,20 @@ export class Tree {
         return this.expressions.add(new VerifiedAccess(id));
     }
 
+    // Catch bindings are unique in this module. Waiting numbers are local to a body.
+    private labels: PairIndex;
+
+    caught(error: Id<Binding>): boolean { return this.labels.lookup(0, error.position) !== null; }
+
+    pause(this: mut<Tree>, body: uint32, row: Pause): Id<Statement> {
+        this.labels.insert(body + 1, row.number, 1);
+        return this.statements.add(row);
+    }
+
+    saved(body: uint32, number: uint32): boolean { return this.labels.lookup(body + 1, number) !== null; }
+
     addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
+        if (is<CatchError>(statement)) this.labels.insert(0, statement.target.position, 1);
         if (is<Jump>(statement)) {
             const label = statement.label;
             if (statement.target === "break 'outer") {

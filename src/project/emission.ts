@@ -1,5 +1,4 @@
 import type { OutputStructs } from "../selection/structs.js";
-import { neverFails } from "@core/bodies/verified";
 import { exposeTypes, Spellings } from "./exposure.js";
 import type { Instance } from "@core/bodies/function";
 import { kindTask } from "@types/domains/domains";
@@ -168,10 +167,10 @@ function plan(program: Program, selection: Selection, options: RustOptions): Lis
     return move(attributes);
 }
 
-function describe(tree: Tree, program: Program, entry: Entry, item: Export): RustExport {
+function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, item: Export): RustExport {
     const instance: borrow<Instance> = program.instance(entry.instance);
     const boundary = item.boundary;
-    const fails = boundary === null ? !instance.code.effect().same(neverFails) : boundary.fails || boundary.gate.site !== null;
+    const fails = boundary === null ? layout.selection.failures.body(entry.instance.position) : boundary.fails || boundary.gate.site !== null;
     const waits = boundary !== null && boundary.gate.waits;
     let row = new RustExport(entry.name, program.module(entry.root).name, item.alias, fails, waits);
     row.task = !waits && program.types.kind(instance.signature.result).same(kindTask);
@@ -200,7 +199,7 @@ function entriesOf(root: mut<Tree>, program: Program, layout: Layout, manifest: 
             const item = entryPoint(root, new Forms(program, layout), entry, alias);
             if (is<Refusal>(item)) return item;
             root.items.add(item);
-            appendRow(manifest.exports, describe(root, program, entry, item));
+            appendRow(manifest.exports, describe(root, program, layout, entry, item));
         }
     }
     return null;

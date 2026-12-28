@@ -68,3 +68,26 @@ test("a named loan stays a text and character literals use Unicode escapes", () 
     assert.doesNotMatch(code, /'\\u\{3bb\}'/);
     for (const escape of ["27", "1f600"]) assert.ok(code.includes("'\\u{" + escape + "}'"), escape);
 });
+
+test("a presence-only search keeps one contains at the original operation", () => {
+    const { project, diagnostic } = emit(`
+        export function has(s: string, t: string): boolean { return s.find(t) !== null; }
+        export function missing(s: string): boolean { const p = s.findLast("😀"); return p === null; }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.equal(body.match(/\.contains\(/g)?.length, 2);
+    assert.doesNotMatch(body, /position::find|Position|is_none|NonNull/);
+});
+
+test("an explicit start or an observed position keeps the full search", () => {
+    const { project, diagnostic } = emit(`
+        export function from(s: string, t: string): boolean { return s.find("x", t.end) === null; }
+        export function keep(s: string): Position | null { return s.findLast("x"); }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /position::find_from/);
+    assert.match(body, /position::find_last/);
+    assert.doesNotMatch(body, /\.contains\(/);
+});

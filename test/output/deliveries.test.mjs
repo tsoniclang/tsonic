@@ -98,3 +98,37 @@ export function main(): void {
     assert.match(types, /Function<unsafe fn\(\*mut \(\)\) -> i32>;/);
     run(project);
 });
+
+test("a plain private invocation stays plain through its ordinary callers", () => {
+    const { project, code } = checked(`
+function one(): int32 { return 1; }
+function apply(f: () => int32): int32 { return f(); }
+function outer(): int32 { return apply(one); }
+export function main(): void { if (outer() !== 1) throw new Error("outer"); }`);
+    assert.doesNotMatch(code, /-> Result<i32,/);
+    assert.doesNotMatch(code, /expect\("verified infallible call"\)/);
+    run(project);
+});
+
+test("a plain replacement callback adapts at the runtime call", () => {
+    const { project, code } = checked(`
+export function main(): void {
+    const text = "aa";
+    if (text.replaceAll(/a/, m => "b") !== "bb") throw new Error("pattern");
+}`);
+    assert.match(code, /\|found\| Ok\(/);
+    run(project);
+});
+
+test("plain calls leave no catch or finalizer arm for an impossible failure", () => {
+    const { project, code } = checked(`
+function one(): int32 { return 1; }
+function apply(f: () => int32): int32 {
+    try {
+        try { return f(); } finally { one(); }
+    } catch (error) { throw new Error("unreachable catch"); }
+}
+export function main(): void { if (apply(one) !== 1) throw new Error("outer"); }`);
+    assert.doesNotMatch(code, /'catch\d+|-> Result<i32,/);
+    run(project);
+});

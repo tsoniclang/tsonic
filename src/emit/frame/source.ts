@@ -14,13 +14,14 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { late, nesting, Site, type Original, type Nesting } from "@program/reads/nesting";
 import type { Action } from "@core/bodies/release";
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
-import { Arithmetic, Compare, Unary, Not, Convert } from "@core/operations/compute";
+import { Arithmetic, Compare, Unary, Not, Convert, Test } from "@core/operations/compute";
 import { Advance, Await, Choose, Produce } from "@core/operations/control";
 import { Begin, Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
-import { Borrow, Copy, Write } from "@core/operations/transfer";
+import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
 import type { Program } from "@program/rows/program";
 import { Callee, usePut, type Use, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
@@ -52,6 +53,29 @@ function lend(code: Verified, answers: Nesting, ends: Releasing, source: Origina
         const op = code.body.row(answers.via(source.via, i)).operation;
         if (is<Widen>(op)) slots.replace(op.result.position, origin);
         if (is<Borrow>(op)) slots.replace(op.result.position, origin);
+    }
+}
+
+// Presence is granted by shared. Walk the existing filler links backwards
+// only to assign the same Rust representation to all intervening bindings.
+function presenceSlots(code: Verified, fillers: Fillers, search: Id<Slot>, test: Test, slots: mut<Uint32Vector>): void {
+    let current = code.body.place(test.place).root;
+    let chain = new IdList<Slot>();
+    while (is<Id<Slot>>(current)) {
+        chain.append(current);
+        if (current.same(search)) {
+            for (let i: uint32 = 0; i < chain.count(); i += 1) slots.replace(chain.at(i).position, 1);
+            return;
+        }
+        const source = fillers.only(current);
+        if (is<Write>(source)) {
+            const input = source.value;
+            if (!is<Id<Slot>>(input)) return;
+            current = input;
+        } else if (is<Borrow | Copy | Move>(source)) {
+            const place = is<Borrow>(source) ? source.place : is<Copy>(source) ? source.place : source.place;
+            current = code.body.place(place).root;
+        } else return;
     }
 }
 
@@ -230,6 +254,7 @@ export class Uses {
 
     private readonly runs: PairIndex;
     private readonly placement: Nesting;
+    private readonly presence: Uint32Vector;
     private readonly consumers: Uint32Vector;
     private readonly slots: Operands;
 
@@ -238,9 +263,19 @@ export class Uses {
         const stays = new Stays(code);
         this.framesAt = framesAt(program, layout, body, code, stays);
         const receiver = layout.selection.bodies.form(program, body).receiver;
+        const placement = nesting(code, late);
+        let presence = zeros(code.body.slotCount());
         let runs = new PairIndex();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
+            if (is<Call>(op) && is<BuiltInTarget>(op.target)) {
+                const observer = placement.presence(program, code, id);
+                const result = op.result;
+                if (observer !== null && result !== null) {
+                    const test = code.body.row(observer).operation;
+                    if (is<Test>(test)) presenceSlots(code, fillers, result, test, presence);
+                }
+            }
             if (!is<Begin>(op) || (receiver !== null && receiver.same(op.result))) continue;
             const run = construction(program, code, stays.outline, id);
             if (run === null) continue;
@@ -253,7 +288,7 @@ export class Uses {
         this.runs = move(runs);
         this.stays = move(stays);
         this.fillers = fillers;
-        const placement = nesting(code, late);
+        this.presence = move(presence);
         this.choices = new Choices(program, code, this.stays.outline, placement);
         let slots = new Operands(code.body.slotCount(), body);
         this.consumers = inputs(code, placement, layout, program, slots);
@@ -340,6 +375,8 @@ export class Uses {
         }
         return root;
     }
+
+    presenceOnly(position: uint32): boolean { return this.presence.at(position) !== 0; }
 
     measured(position: uint32): boolean { return this.slots.measured.at(position) !== 0; }
 
