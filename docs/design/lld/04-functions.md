@@ -254,17 +254,11 @@ Closing with an error is a failing transfer. At the end of a finalizer resume ex
 
 `request(loop)` is the sole switch. Null uses §8 with the actual operations, including any count and at calls. Otherwise use the named Advance and its Item. Keep one prepared source per activation. The examples show rounds without extra exit actions. Element and Entry use addressable record payloads here. Scalar loans can use value bindings. The exhaustion break abbreviates the ended route into the end block and its Leave. A break in the body follows its own left edge. At each item emit completed before the supplied bindings. Run all actions of those routes. Fallthrough or a surviving local continue enters the empty step before another request.
 
-**Element.** For `for (const x of slice) use(x)` use the actual view, offset included. Keep at distinct from progress. Use a checked projection without another bound test.
+**Element.** For `for (const x of slice) use(x)` take the view including its offset. Apply [the read-round rule](../lowering.md#3-read-rounds-and-presence-1-3-7-12). Retain explicit progress when the frame needs a position or exhaustion has additional work. In that case save the position before advancing and use `view[Int(at)]` after the test.
 
 ```mojo
-var limit = len(view)
-var progress = 0
-while True:
-    if progress == limit: break
-    var at = UInt32(progress)
-    progress += 1
-    var x = lend(view.unsafe_get(Int(at)))
-    use(x[])
+for x in view:
+    use(x)
 ```
 
 **Entry.** For `for (const [k,v] of m) use(k,v)` skip holes in insertion order. A set omits the value. A finally uses the same at through the end of that round.
@@ -272,14 +266,14 @@ while True:
 ```mojo
 var progress = 0
 while True:
-    while progress < len(m.keys) and m.keys.unsafe_get(progress) is None:
+    while progress < len(m.keys) and m.keys[progress] is None:
         progress += 1
     if progress == len(m.keys): break
     var at = progress
     progress += 1
-    var k = lend(m.keyat(at))
-    var v = lend(m.valueat(at))
-    use(k[], v[])
+    ref k = m.keyat(at)
+    ref v = m.valueat(at)
+    use(k, v)
 ```
 
 **Scalar.** For `for (const c of text) use(c)` obtain a flat UTF-8 view once. Keep the private byte cursor separate from the uint32 result. Use native Int for byte offsets and lengths in the decoder.
@@ -299,8 +293,8 @@ while True:
 while True:
     var found = rows^.next(loop)
     if found is None: break
-    rows = Sequence_2(found.unsafe_value())
-    var row = takeitem[Row](found.unsafe_value())
+    rows = Sequence_2(found.value())
+    var row = takeitem[Row](found.value())
     use(row)
 ```
 
@@ -343,7 +337,7 @@ For `const [x]=move(xs)` with two strings, `takeelement` gives the first. Destro
     …                                      # the finalizer
     if error is not None:
         a^.release()                       # the scopes further out, up to the next finalizer
-        raise error.unsafe_take()
+        raise error.take()
     if way == 1:
         a^.release()
         return result^

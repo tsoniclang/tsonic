@@ -264,8 +264,8 @@ while True:
     resume = 0
     var found = arrived(frame.base.head, loop)
     if found is None: break
-    rows = AsyncSequence[Row](found.unsafe_value())
-    var row = takeitem[Row](found.unsafe_value())
+    rows = AsyncSequence[Row](found.value())
+    var row = takeitem[Row](found.value())
     use(row)
 ```
 
