@@ -58,7 +58,7 @@ export function textOfBytes(bytes: Slice<uint8>): string {
 
 export function encodeText(text: string, set: int32): string {
     let out: uint8[] = [];
-    for (const c of text) addEncoded(out, c, set);
+    for (const c of text) addEncoded(out, c.code, set);
     return textOfBytes(out);
 }
 

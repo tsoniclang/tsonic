@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { Atomic } from "lang:threads";
 import { ReadableSource, WritableSink } from "./contracts";
 
 export interface TransformEndpoint {

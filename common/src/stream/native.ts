@@ -1,3 +1,5 @@
+import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
+import { Mutex, Atomic } from "lang:threads";
 import { FileRequest } from "../fs/open";
 
 export { FileRequest } from "../fs/open";

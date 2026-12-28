@@ -1,7 +1,8 @@
 import { Command } from "std::process";
+import { prepare as prepareSpawn } from "./native.rs";
 
-export declare class Previous {}
+export { Previous, install, restore } from "./native.rs";
 
-export declare function install(n: int32, fd: int32): Previous;
-export declare function restore(n: int32, old: Previous): void;
-export declare function prepare(command: mut<Command>, source: int32, detached: boolean): void;
+export function prepare(command: mut<Command>, source: int32, detached: boolean): void {
+    prepareSpawn(command, source, detached);
+}

@@ -1,3 +1,4 @@
+import { bfloat16 } from "lang:numbers";
 import { Gpu, Vector } from "gpu:core";
 import { Vector as CpuVector } from "@tsonic/simd";
 

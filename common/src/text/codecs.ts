@@ -31,10 +31,10 @@ export class TextEncoder {
         let bytes: uint8[] = [];
         bytes.reserve(4);
         for (const c of text) {
-            const width = utf8Width(c);
+            const width = utf8Width(c.code);
             if (destination.count - written < width) break;
             bytes.clear();
-            addUtf8(bytes, c);
+            addUtf8(bytes, c.code);
             for (const b of bytes) {
                 destination[written] = b;
                 written += 1;

@@ -1,3 +1,7 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { AsyncSequence } from "lang:sequences";
+import { Mutex, Atomic } from "lang:threads";
 import { List, Entry } from "common:events/list";
 import { Queue } from "common:collections/queue";
 import { emitWarning } from "./events/warning";

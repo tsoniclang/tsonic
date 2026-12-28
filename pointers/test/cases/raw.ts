@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { pointer, Heap } from "@tsonic/pointers";
 
 export function main(): void {

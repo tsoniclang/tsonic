@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 export function characterCount(text: string): uint32 {
     let count: uint32 = 0;
     for (const scalar of text) count += 1;
@@ -13,7 +15,7 @@ export function utf8Width(code: uint32): uint32 {
 
 export function byteCount(text: string): uint32 {
     let count: uint32 = 0;
-    for (const scalar of text) count += utf8Width(scalar);
+    for (const scalar of text) count += utf8Width(scalar.code);
     return count;
 }
 

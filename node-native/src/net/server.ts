@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { Mutex, Atomic } from "lang:threads";
 import { hostFailure } from "common:host-failure";
 import {
     TooManyOpenFiles, SystemFileLimit, NoBuffers, OutOfMemory, FamilyUnsupported, AddressUnavailable

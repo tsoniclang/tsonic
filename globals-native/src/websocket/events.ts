@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { EventSubscription, SubscriptionHandle, closedSubscriptionHandle } from "../subscriptions/handle";
 import { reportError } from "../subscriptions/report";
 

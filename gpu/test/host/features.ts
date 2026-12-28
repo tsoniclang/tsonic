@@ -1,3 +1,4 @@
+import { bfloat16 } from "lang:numbers";
 import { Gpu } from "gpu:core";
 
 export async function main(): Task<void> {

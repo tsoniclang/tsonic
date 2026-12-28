@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import type { ReadableSource, WritableSink, StreamStage, StreamCompletion } from "./stream/contracts";
 import { EventSubscription } from "./events";
 import { ServerHandle, SocketHandle } from "./net/handles";

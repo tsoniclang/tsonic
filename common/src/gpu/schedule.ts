@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
 import {
     type NativeQueue, type Point, type Graph, recording, checkpoint, depend, capture,
     replayGraph, order, transferFaults, clearFaults, graphHome, pointInfo, properties

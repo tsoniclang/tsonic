@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 export class Address implements ImplicitlyCopyable {
     readonly family: int32;
     readonly text: string;

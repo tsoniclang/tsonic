@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+
 // A program cannot name or construct this internal input.
 export class FetchInput<T extends Copyable> {
     value: T | null;

@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { FetchInput } from "./handles";
 import { Blob, File, bytesOf } from "./blob";
 import { FormDataEntry } from "./model";

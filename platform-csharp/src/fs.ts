@@ -47,9 +47,9 @@ export function statFile(port: Endpoint): int64[8] {
 }
 
 function openMode(flags: uint32): FileMode {
-    if ((flags & 32) !== 0) return FileMode.CreateNew();
-    if ((flags & 8) !== 0) return (flags & 4) !== 0 ? FileMode.Create() : FileMode.Truncate();
-    return (flags & 4) !== 0 ? FileMode.OpenOrCreate() : FileMode.Open();
+    if ((flags & 32) !== 0) return FileMode.CreateNew;
+    if ((flags & 8) !== 0) return (flags & 4) !== 0 ? FileMode.Create : FileMode.Truncate;
+    return (flags & 4) !== 0 ? FileMode.OpenOrCreate : FileMode.Open;
 }
 
 export function open(path: string, flags: uint32, mode: uint32): Endpoint {
@@ -57,7 +57,7 @@ export function open(path: string, flags: uint32, mode: uint32): Endpoint {
     if (access === 0 || flags > 127 || (flags & 16) !== 0 || ((flags & 4) !== 0 && mode !== 438)) {
         return adopt(new SafeFileHandle(int64(hostOpen(path, flags, mode)), true));
     }
-    const options = (flags & 64) !== 0 ? FileOptions.WriteThrough() : FileOptions.None();
+    const options = (flags & 64) !== 0 ? FileOptions.WriteThrough : FileOptions.None;
     const file = File.OpenHandle(path, openMode(flags), new FileAccess(int32(access)), new FileShare(7), options);
     return adopt(file);
 }

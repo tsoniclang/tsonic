@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { quoteText } from "common:console/format";
 import { stripVTControlCharacters } from "./terminal";
 import type { ResolvedOptions } from "./options";

@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { slot } from "platform:loop";
 import { Marks } from "../stream";
 

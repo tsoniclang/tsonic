@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { slot } from "platform:loop";
 import { Waiters } from "../streams/wait";
 import { Pool, checkout, store, makeRoom, clearIdle } from "./pool";

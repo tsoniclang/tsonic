@@ -1,3 +1,10 @@
+import { bfloat16 } from "lang:numbers";
+import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+import { operators } from "lang:arithmetic";
+import { unsafe } from "lang:unsafe";
+import { comptime, code } from "lang:comptime";
+import { ast, TypeReference, TypeAst, BasicType } from "lang:ast";
+
 type Numeric = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float16 | bfloat16 | float32 | float64;
 
 declare class Packed<T extends Numeric, N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {}

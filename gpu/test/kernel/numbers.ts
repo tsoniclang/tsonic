@@ -1,3 +1,4 @@
+import { bfloat16 } from "lang:numbers";
 import { Float8, Gpu, Int4x2 } from "gpu:core";
 import { abs, ceil, cos, exp, exp2, floor, fma, log, log2, log10, max, min, pow, rsqrt, sin, sqrt, tanh, trunc } from "gpu:math";
 

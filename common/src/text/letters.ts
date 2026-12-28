@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { lowerData, upperData, ignoredData, casedData } from "./data";
 import { includes, words } from "./tables";
 

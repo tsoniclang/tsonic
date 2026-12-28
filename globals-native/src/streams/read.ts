@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { ByteQueue } from "common:streams/bytes";
 import type { NativeWritableStreamDefaultController } from "./write";
 import { Monitor, Waiters } from "./wait";

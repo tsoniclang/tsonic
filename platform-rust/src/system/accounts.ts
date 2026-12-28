@@ -1,3 +1,5 @@
+import { Plain } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
 import { CStr, CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";

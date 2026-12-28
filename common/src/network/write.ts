@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { Header, Format, requestLine, statusLine, checkTrailer } from "./headers";
 import { headLimit, fieldLimit, checkSize } from "./framing";
 import { Connection } from "./connection";
@@ -41,7 +42,7 @@ class HeadText {
         if (length === text.byteCount) return text.toBytes();
         let bytes: uint8[] = [];
         bytes.reserve(length);
-        for (const code of text) bytes.add(uint8(code));
+        for (const code of text) bytes.add(uint8(code.code));
         return move(bytes);
     }
 }

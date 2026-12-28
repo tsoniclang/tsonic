@@ -36,10 +36,10 @@ function mask(prefix: int32): string {
 
 function describe(info: UnicastIPAddressInformation, owner: uint32, mac: string, internal: boolean): InterfaceAddress {
     const ip = info.Address();
-    if (ip.AddressFamily() === AddressFamily.InterNetwork()) {
+    if (ip.AddressFamily() === AddressFamily.InterNetwork) {
         return { owner, family: 4, address: ip.ToString(), netmask: info.IPv4Mask().ToString(), mac, internal, scope: null };
     }
-    if (ip.AddressFamily() !== AddressFamily.InterNetworkV6()) throw new Error("Unknown address family");
+    if (ip.AddressFamily() !== AddressFamily.InterNetworkV6) throw new Error("Unknown address family");
     const address = ip.ToString().split("%")[0];
     const netmask = mask(info.PrefixLength());
     return { owner, family: 6, address, netmask, mac, internal, scope: uint32(ip.ScopeId()) };
@@ -53,7 +53,7 @@ export function networkSnapshot(): Interfaces {
         const item = devices.get(i);
         names.add(item.Name());
         const mac = physicalAddress(item);
-        const internal = item.NetworkInterfaceType() === NetworkInterfaceType.Loopback();
+        const internal = item.NetworkInterfaceType() === NetworkInterfaceType.Loopback;
         const entries = item.GetIPProperties().UnicastAddresses();
         for (let j: int32 = 0; j < entries.Count(); j += 1) {
             rows.add(describe(entries.get(j), uint32(i), mac, internal));

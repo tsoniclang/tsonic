@@ -1,16 +1,7 @@
 {
-    "Previous": {"category": "owner", "release": "platform", "sendable": true, "shareable": true},
-    "install": {
-        "fails": true, "reenters": false, "thread": "any", "requires": "nothing",
-        "inputs": [{}, {}]
-    },
     "prepare": {
-        "fails": false, "reenters": false, "thread": "any",
-        "requires": {"text": "Spawn the command once. Pass -1 or hold the exclusive close-on-exec duplicate above 3 open through spawn."},
-        "inputs": [{"writes": ["contents", "none"], "escapes": "no"}, {}, {}]
-    },
-    "restore": {
-        "fails": true, "reenters": false, "thread": "any", "requires": "nothing",
-        "inputs": [{}, {"escapes": "no"}]
+        "requires": {
+            "text": "Spawn the command once. Pass -1 or hold the exclusive close-on-exec duplicate above 3 open through spawn."
+        }
     }
 }

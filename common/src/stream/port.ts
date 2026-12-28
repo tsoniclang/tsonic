@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { Endpoint, close, standard } from "platform:io";
 import { ready } from "../executor/broker";
 import { read, write } from "../io";

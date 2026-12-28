@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex, Atomic } from "lang:threads";
+
 // Only the loop calls the handler. It may cancel or refresh itself.
 export class Registration implements Copyable {
     private readonly active: Shared<Atomic<boolean>>;

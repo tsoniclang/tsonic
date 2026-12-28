@@ -1,3 +1,5 @@
+import { bfloat16 } from "lang:numbers";
+import { Plain } from "lang:capabilities";
 import { type Buffer, type Gpu, line } from "../core";
 import { tileSize } from "common:gpu/memory";
 import { min as smaller, max as larger } from "../math";

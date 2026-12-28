@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { groupIndex, Pattern } from "./program";
 import { Span, Work } from "./work";
 import { Unicode } from "./unicode";

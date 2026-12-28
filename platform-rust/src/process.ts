@@ -1,3 +1,5 @@
+import { Mutex } from "lang:threads";
+import { unsafe } from "lang:unsafe";
 import { address } from "./pointers";
 import { adopt, Endpoint } from "./io";
 import { processSlot } from "./loop";

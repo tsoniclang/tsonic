@@ -1,3 +1,5 @@
+import { code } from "lang:comptime";
+import { ast, TypeReference, TypeAst, BasicType, ListType, ArrayType, MapType, UnionType, RecordType, ClassType, ConstructorAst } from "lang:ast";
 import { quote } from "./path";
 import { Document, Place, nullKind, booleanKind, numberKind, stringKind, objectKind, arrayKind } from "./reader";
 import { Writer } from "./writer";

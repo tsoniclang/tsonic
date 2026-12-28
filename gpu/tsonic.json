@@ -2,7 +2,7 @@
     "name": "gpu:",
     "targets": ["js", "mojo"],
     "internal": [
-        "small",
+        "small", "scalar",
         "algorithms/linear", "algorithms/order", "algorithms/matrix"
     ]
 }

@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { start } from "./timers/wait";
 import { now } from "platform:clock";
 import { background } from "./tasks";

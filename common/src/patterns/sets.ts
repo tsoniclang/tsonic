@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { CharacterClass, Member, Predicate, Range } from "./program";
 import { Unicode } from "./unicode";
 import { whiteSpace } from "../text/scalars";

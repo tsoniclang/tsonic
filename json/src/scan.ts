@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { Token, decoded, advance, endCode } from "./token";
 import { field, maxDepth, depthMessage } from "./path";
 

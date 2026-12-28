@@ -21,11 +21,11 @@ export function decimal(text: string): float64 {
     let point = false;
     let digits = false;
     for (const code of text) {
-        if (code === 46 && digits && !point) {
+        if (code.code === 46 && digits && !point) {
             point = true;
             digits = false;
         } else {
-            if (code < 48 || code > 57) malformed();
+            if (code.code < 48 || code.code > 57) malformed();
             digits = true;
         }
     }

@@ -1,3 +1,6 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+import { Position } from "lang:text";
+
 export class ParseArgsOption implements ImplicitlyCopyable {
     type: string;
     short: string | null;

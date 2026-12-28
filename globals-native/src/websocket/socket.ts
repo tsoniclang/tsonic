@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { checked } from "lang:arithmetic";
+import { Mutex } from "lang:threads";
 import { Connection } from "common:network/connection";
 import { Timer, setTimeout, clearTimeout, queueMicrotask } from "../timers";
 import { Waiters } from "../streams/wait";

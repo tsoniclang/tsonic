@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 // ISO 8601 parsing and writing for Date.
 
 import { inRange, signedYearDigits } from "./range";

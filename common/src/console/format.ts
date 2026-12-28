@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 export function indentConsoleText(text: string, indent: uint32): string {
     if (indent === 0) {
         return text;

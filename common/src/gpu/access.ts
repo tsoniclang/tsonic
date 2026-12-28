@@ -1,3 +1,4 @@
+import { Plain } from "lang:capabilities";
 import type { Fault } from "./cooperate";
 
 function valid(index: uint32, count: uint32, site: uint32, record: Fault): boolean {

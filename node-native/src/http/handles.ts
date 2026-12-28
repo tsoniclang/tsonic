@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex, Atomic } from "lang:threads";
 import { Listeners, emitError } from "../events/transport";
 import { Connection } from "common:network/connection";
 import { Decoder } from "common:network/framing";

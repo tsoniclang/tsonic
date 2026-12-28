@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import { EventSubscription } from "./subscriptions/handle";
 import { NativeAbortSignal } from "./abort/handles";
 import { setTimeout } from "./timers";

@@ -1,3 +1,6 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+import { Position } from "lang:text";
+
 // Pending actions link to their continuations by one-based index. A retry
 // keeps a link even after the preferred path has taken its actions.
 export class Span implements ImplicitlyCopyable {

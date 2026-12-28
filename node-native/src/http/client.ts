@@ -78,8 +78,8 @@ function methodName(method: string): string {
     if (method.isEmpty) return "GET";
     let bytes: uint8[] = [];
     for (const c of method) {
-        if (!token(c)) throw new Error("ERR_INVALID_HTTP_TOKEN: Invalid HTTP method");
-        bytes.add(uint8(c >= 97 && c <= 122 ? c - 32 : c));
+        if (!token(c.code)) throw new Error("ERR_INVALID_HTTP_TOKEN: Invalid HTTP method");
+        bytes.add(uint8(c.code >= 97 && c.code <= 122 ? c.code - 32 : c.code));
     }
     return string.fromBytes(bytes) ?? "";
 }
@@ -111,7 +111,7 @@ export function build(
     const method = methodName(options.method ?? "GET");
     const path = options.path ?? "/";
     for (const c of path) {
-        if (c <= 32 || c > 255) throw new Error("ERR_UNESCAPED_CHARACTERS: Request path contains unescaped characters");
+        if (c.code <= 32 || c.code > 255) throw new Error("ERR_UNESCAPED_CHARACTERS: Request path contains unescaped characters");
     }
     let headers = new Headers();
     if (supplied !== null) {

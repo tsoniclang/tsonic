@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { File } from "std::fs";
 import { OwnedFd } from "std::os::fd";
 import { Error as IoError, pipe } from "std::io";

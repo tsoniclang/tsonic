@@ -1,3 +1,4 @@
+import { checked } from "lang:arithmetic";
 import { Gpu } from "gpu:core";
 
 function calculate(which: uint32, x: int32): int32 {

@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { Compression, type Format, Gzip, Deflate, Raw, Brotli } from "common:compression";
 import { integrityDigest } from "common:network/integrity";
 import { encodeBytes } from "common:text/base64";

@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { AllocatedList } from "@tsonic/pointers";
 import { Arena } from "./arena";
 

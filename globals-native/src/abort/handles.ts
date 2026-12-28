@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { Mutex, Atomic } from "lang:threads";
 import { List, Entry } from "common:events/list";
 import { EventSubscription, closedSubscriptionHandle, SubscriptionHandle } from "../subscriptions/handle";
 import { reportError } from "../subscriptions/report";

@@ -1,3 +1,5 @@
+import { Plain } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
 import { Pointer, address as firstAddress, copyPrefix } from "../pointers";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";

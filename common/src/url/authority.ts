@@ -10,10 +10,10 @@ export function cleaned(text: string, trim: boolean): uint32[] {
     out.reserve(text.byteCount);
     let keep: uint32 = 0;
     for (const c of text) {
-        if (c === 9 || c === 10 || c === 13) continue;
-        if (trim && out.count === 0 && c <= 0x20) continue;
-        out.add(c);
-        if (c > 0x20) keep = out.count;
+        if (c.code === 9 || c.code === 10 || c.code === 13) continue;
+        if (trim && out.count === 0 && c.code <= 0x20) continue;
+        out.add(c.code);
+        if (c.code > 0x20) keep = out.count;
     }
     while (trim && out.count > keep) {
         const removed = out.pop();

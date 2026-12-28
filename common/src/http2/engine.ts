@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { Session } from "./session";
 import type { NativeEvent } from "./events";
 export { NativeEvent, eventKind, eventStream, eventCode, eventBytes, eventFields } from "./events";

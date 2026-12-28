@@ -1,3 +1,6 @@
+import { Plain } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
+import { comptime } from "lang:comptime";
 import { listMemory, arrayMemory } from "common:memory";
 
 export function unfilled<T extends Plain>(count: uint32): T[] {

@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { open } from "platform:fs";
 import { close, waitReady } from "platform:io";
 import { read } from "./io";

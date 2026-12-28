@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { Mutex, Atomic } from "lang:threads";
 import type { ReadableSource } from "../stream/contracts";
 import { Wake } from "../events/wake";
 import { Question, Lines, Writer, send } from "./state";

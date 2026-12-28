@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { EventSubscription } from "../events";
 import { emitUncaught, uncaught } from "../events/transport";
 import { background } from "common:tasks";

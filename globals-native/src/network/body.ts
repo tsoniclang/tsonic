@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
 import type { Upload } from "common:network/client";
 import { Connection } from "common:network/connection";
 import { Decoder } from "common:network/framing";

@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { RandomAccess } from "System.IO";
 import { Socket, SocketFlags } from "System.Net.Sockets";
@@ -44,7 +46,7 @@ export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | 
     }
     if (is<SafeFileHandle>(file(lease))) return readSome(lease.descriptor(), data);
     // The lease covers the synchronous call. Receive writes only the exclusive initialized slice.
-    return uint32(unsafe(() => socket(lease).Receive(data, SocketFlags.None())));
+    return uint32(unsafe(() => socket(lease).Receive(data, SocketFlags.None)));
 }
 
 export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 | null {
@@ -53,7 +55,7 @@ export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null
     if (position !== null) return writeAt(lease.descriptor(), data, position) ?? 0;
     if (is<SafeFileHandle>(file(lease))) return writeSome(lease.descriptor(), data) ?? 0;
     // The lease covers the synchronous call. Send reads the slice without retaining it.
-    return uint32(unsafe(() => socket(lease).Send(data, SocketFlags.None())));
+    return uint32(unsafe(() => socket(lease).Send(data, SocketFlags.None)));
 }
 
 export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milliseconds: int32): uint32[] {

@@ -42,7 +42,7 @@ function unixPath(address: SocketAddress): string {
 }
 
 function numeric(ip: IPAddress, port: uint16): Address {
-    if (ip.AddressFamily() === AddressFamily.InterNetwork()) return new Address(4, ip.ToString(), port, 0);
+    if (ip.AddressFamily() === AddressFamily.InterNetwork) return new Address(4, ip.ToString(), port, 0);
     const scope = uint32(ip.ScopeId());
     return new Address(6, ip.ToString().split("%")[0], port, scope);
 }
@@ -58,9 +58,9 @@ function scopeOf(value: SocketAddress): uint32 {
 
 export function unpack(value: SocketAddress): Address {
     const family = value.Family();
-    if (family === AddressFamily.Unix()) return new Address(0, unixPath(value), 0, 0);
-    const v6 = family === AddressFamily.InterNetworkV6();
-    if (!v6 && family !== AddressFamily.InterNetwork()) throw new Error("EAFNOSUPPORT: Unsupported endpoint");
+    if (family === AddressFamily.Unix) return new Address(0, unixPath(value), 0, 0);
+    const v6 = family === AddressFamily.InterNetworkV6;
+    if (!v6 && family !== AddressFamily.InterNetwork) throw new Error("EAFNOSUPPORT: Unsupported endpoint");
     if (value.Size() < (v6 ? 28 : 8)) throw new Error("EINVAL: Short socket address");
     const port = (uint16(value.get(2)) << 8) | uint16(value.get(3));
     let bytes: uint8[] = [];
@@ -77,8 +77,8 @@ export { resolveService } from "service:network/address";
 
 export function resolveHost(host: string, port: uint16, family: int32, datagram: boolean, flags: int32): Address[] {
     if (flags !== 0 || host.isEmpty) return hostLookup(host, port, family, datagram, flags);
-    const kind = family === 4 ? AddressFamily.InterNetwork() :
-        (family === 6 ? AddressFamily.InterNetworkV6() : AddressFamily.Unspecified());
+    const kind = family === 4 ? AddressFamily.InterNetwork :
+        (family === 6 ? AddressFamily.InterNetworkV6 : AddressFamily.Unspecified);
     const values = Dns.GetHostAddresses(host, kind);
     let result: Address[] = [];
     result.reserve(uint32(values.length()));

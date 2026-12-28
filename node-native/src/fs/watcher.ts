@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { EventSubscription } from "../events";
 import { FSWatcherHandle } from "./watch-handles";
 import { WatchOptions } from "./options";

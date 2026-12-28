@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { Listeners } from "../events/transport";
 import type { Watch } from "common:fs/watch";
 import { WatchEvent } from "./stats";

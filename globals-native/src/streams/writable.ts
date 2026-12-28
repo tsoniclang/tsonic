@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import { pipe } from "./pipe";
 import type { NativeReadableStream, NativeReadableStreamDefaultController } from "./read";
 import { PipeToOptions, StreamStrategy, WritableStreamSink } from "./model";

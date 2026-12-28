@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 // The rules of `path.win32` of Node. Nothing here reads the file system or depends on a platform.
 import { workingFolder as cwd, variable } from "../system/context";
 import { ParsedPath } from "./parts";

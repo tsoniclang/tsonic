@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { now } from "platform:clock";
 import { Endpoint, acquire, descriptor, close as closePort } from "platform:io";
 import { channelPair } from "platform:worker_threads/native";

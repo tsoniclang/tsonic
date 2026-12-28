@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { slot } from "platform:loop";
 import { defaultAttemptLimit } from "./connection";
 

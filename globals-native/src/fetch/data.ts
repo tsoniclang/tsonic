@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { URL } from "../url";
 import { percentBytes } from "../url/percent";
 import { decodeText } from "../text/base64";

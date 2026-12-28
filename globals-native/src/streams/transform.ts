@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import { Piping, pipe, retain } from "./pipe";
 import { PipeToOptions, StreamStrategy, TransformStreamTransformer } from "./model";
 import { NativeReadableStream, StreamLifetime } from "./read";

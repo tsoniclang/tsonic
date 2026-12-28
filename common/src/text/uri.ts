@@ -68,16 +68,16 @@ function addUnitEscape(out: mut<uint8[]>, unit: uint32): void {
 export function escape(text: string): string {
     let out: uint8[] = [];
     for (const c of text) {
-        if (isLetterOrDigit(c) || c === "@".code || c === "*".code || c === "_".code || c === "+".code
-            || c === "-".code || c === ".".code || c === "/".code) {
-            out.add(uint8(c));
-        } else if (c < 256) {
-            addEscape(out, uint8(c));
-        } else if (c < 0x10000) {
-            addUnitEscape(out, c);
+        if (isLetterOrDigit(c.code) || c.code === "@".code || c.code === "*".code || c.code === "_".code || c.code === "+".code
+            || c.code === "-".code || c.code === ".".code || c.code === "/".code) {
+            out.add(uint8(c.code));
+        } else if (c.code < 256) {
+            addEscape(out, uint8(c.code));
+        } else if (c.code < 0x10000) {
+            addUnitEscape(out, c.code);
         } else {
-            addUnitEscape(out, leadSurrogate(c));
-            addUnitEscape(out, trailSurrogate(c));
+            addUnitEscape(out, leadSurrogate(c.code));
+            addUnitEscape(out, trailSurrogate(c.code));
         }
     }
     return textOf(out);

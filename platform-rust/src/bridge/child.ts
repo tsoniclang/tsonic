@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { File } from "std::fs";
 import {
     Handle as Child, Files, Ports, startFiles, endpoints,

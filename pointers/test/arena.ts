@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { unsafe } from "lang:unsafe";
 import { Allocator, Heap, Pointer } from "@tsonic/pointers";
 
 // One thread uses the next available index stored in the first word.

@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { suspend } from "../tasks";
 
 type Resume = (error: owned<Error | null>) => void;

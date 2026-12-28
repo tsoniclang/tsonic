@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import { parse, stringify } from "@tsonic/json";
 
 function reject<T extends Copyable>(name: string, text: string): void {

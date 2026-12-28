@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex, Atomic } from "lang:threads";
 import { slot } from "platform:loop";
 import { readBytes } from "../../fs/handle";
 import { Address, literal } from "../address";
@@ -29,7 +31,7 @@ function invalid(): Error {
 
 function portNumber(text: string): uint16 {
     if (text.isEmpty) throw invalid();
-    for (const c of text) if (c < 48 || c > 57) throw invalid();
+    for (const c of text) if (c.code < 48 || c.code > 57) throw invalid();
     const port = uint32.parse(text);
     if (port === null || port > 65535) throw new Error("ERR_SOCKET_BAD_PORT: Port must be in range 0 to 65535");
     return port === 0 ? 53 : uint16(port);

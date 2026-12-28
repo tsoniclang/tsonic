@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { dispatch } from "../events/transport";
 import { Header } from "common:network/headers";
 import { setImmediate } from "../timers";

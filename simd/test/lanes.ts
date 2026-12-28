@@ -1,3 +1,5 @@
+import { unsafe } from "lang:unsafe";
+import { comptime } from "lang:comptime";
 import {
     Vector, Mask, bitAnd, bitOr, bitXor, bitNot, shiftLeft, shiftRight,
     shiftRightUnsigned, saturatingAdd, saturatingSubtract

@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { ReadableStreamSource } from "./model";
 import { NativeReadableStream, NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";
 

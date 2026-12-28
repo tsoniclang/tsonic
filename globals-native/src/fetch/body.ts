@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { AsyncSequence } from "lang:sequences";
+import { Mutex } from "lang:threads";
 import { joinBytes } from "../text/join";
 import { ReadableStream, ReadableStreamDefaultReader } from "../streams";
 import { Blob } from "./blob";

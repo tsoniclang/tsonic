@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import {
     sqrt as scalarSqrt, cbrt as scalarCbrt, exp as scalarExp, log as scalarLog,
     log2 as scalarLog2, log10 as scalarLog10, sin as scalarSin, cos as scalarCos,

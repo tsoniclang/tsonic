@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { SocketCalls } from "./SocketCalls.cs";
 import { BitConverter, OperatingSystem } from "System";
 import { IPAddress } from "System.Net";
@@ -23,18 +24,18 @@ function reuse(socket: Socket, port: boolean): void {
 }
 
 function keepAlive(socket: Socket, value: KeepAlive): void {
-    socket.SetSocketOption(SocketOptionLevel.Socket(), SocketOptionName.KeepAlive(), value.enabled);
+    socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, value.enabled);
     if (!value.enabled || value.milliseconds < 1000) return;
-    const level = SocketOptionLevel.Tcp();
-    socket.SetSocketOption(level, SocketOptionName.TcpKeepAliveTime(), int32(value.milliseconds / 1000));
-    socket.SetSocketOption(level, SocketOptionName.TcpKeepAliveInterval(), int32(1));
-    socket.SetSocketOption(level, SocketOptionName.TcpKeepAliveRetryCount(), int32(10));
+    const level = SocketOptionLevel.Tcp;
+    socket.SetSocketOption(level, SocketOptionName.TcpKeepAliveTime, int32(value.milliseconds / 1000));
+    socket.SetSocketOption(level, SocketOptionName.TcpKeepAliveInterval, int32(1));
+    socket.SetSocketOption(level, SocketOptionName.TcpKeepAliveRetryCount, int32(10));
 }
 
 function sameAddress(left: IPAddress, right: IPAddress): boolean {
     const family = left.AddressFamily();
     if (family !== right.AddressFamily()) return false;
-    if (family === AddressFamily.InterNetworkV6() && left.ScopeId() !== right.ScopeId()) return false;
+    if (family === AddressFamily.InterNetworkV6 && left.ScopeId() !== right.ScopeId()) return false;
     const a = left.GetAddressBytes();
     const b = right.GetAddressBytes();
     for (let i: int32 = 0; i < a.length(); i += 1) {
@@ -62,7 +63,7 @@ function ipv6Index(local: Address): int64 {
 }
 
 function membership(socket: Socket, request: Membership): void {
-    const option = request.add ? SocketOptionName.AddMembership() : SocketOptionName.DropMembership();
+    const option = request.add ? SocketOptionName.AddMembership : SocketOptionName.DropMembership;
     const group = ip(request.group);
     const local = request.local;
     if (request.group.family === 4) {
@@ -84,9 +85,9 @@ function size(socket: Socket, request: BufferSize): void {
 
 function lifetime(socket: Socket, request: TimeToLive): void {
     if (request.multicast) {
-        const ipv6 = socket.AddressFamily() === AddressFamily.InterNetworkV6();
-        const level = ipv6 ? SocketOptionLevel.IPv6() : SocketOptionLevel.IP();
-        socket.SetSocketOption(level, SocketOptionName.MulticastTimeToLive(), int32(request.hops));
+        const ipv6 = socket.AddressFamily() === AddressFamily.InterNetworkV6;
+        const level = ipv6 ? SocketOptionLevel.IPv6 : SocketOptionLevel.IP;
+        socket.SetSocketOption(level, SocketOptionName.MulticastTimeToLive, int32(request.hops));
     } else socket.Ttl(int16(request.hops));
 }
 

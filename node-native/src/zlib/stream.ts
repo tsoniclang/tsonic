@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { ByteQueue } from "../stream/state";
 import { getDefaultHighWaterMark, Duplex, ReadableSource, Transform, WritableSink } from "../stream";
 import { Wake } from "../events/wake";

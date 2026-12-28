@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { isatty } from "std.os";
 import { slot } from "../loop";
 import { terminal as hostTerminal, terminalState, updateRawMode, type Terminal, type TerminalState } from "service:process/native";

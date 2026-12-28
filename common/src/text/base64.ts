@@ -38,14 +38,14 @@ function decode(text: string, url: boolean, forgiving: boolean): uint8[] | null 
     let bits: uint32 = 0;
     let pad: uint32 = 0;
     for (const code of text) {
-        if (!url && (code === 9 || code === 10 || code === 12 || code === 13 || code === 32)) continue;
-        if (code === "=".code) {
+        if (!url && (code.code === 9 || code.code === 10 || code.code === 12 || code.code === 13 || code.code === 32)) continue;
+        if (code.code === "=".code) {
             if (forgiving) break;
             if (url || pad === 2) return null;
             pad += 1;
             continue;
         }
-        const d = digit(code, url, forgiving);
+        const d = digit(code.code, url, forgiving);
         if (forgiving && d === 64) continue;
         if (d === 64 || pad !== 0) return null;
         pending = (pending << 6) | d;

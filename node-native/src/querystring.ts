@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { ParseOptions, StringifyOptions } from "./querystring/options";
 import { QueryEntry } from "./url/parts";
 

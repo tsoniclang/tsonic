@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { Atomic } from "lang:threads";
 import { blocking } from "../tasks/blocking";
 import { close, type Endpoint } from "platform:io";
 import { read, write } from "../io";

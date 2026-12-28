@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { slot } from "platform:loop";
 import { Endpoint, close, waitReady } from "platform:io";
 import { ready } from "../executor/broker";

@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { uncaught } from "common:tasks";
 import {
     PerformanceEntry, MarkOptions, MeasureOptions, PerformanceObserverOptions,

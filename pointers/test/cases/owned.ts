@@ -1,3 +1,6 @@
+import { Plain } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { unsafe } from "lang:unsafe";
 import { AllocatedBox, AllocatedList, Allocator, Heap, Pointer } from "@tsonic/pointers";
 
 class Point implements Plain {

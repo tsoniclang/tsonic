@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import type { ReadableSource, StreamCompletion } from "../stream/contracts";
 import { valuesOf } from "../stream/values";
 import { EventSubscription } from "../events";

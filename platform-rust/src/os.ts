@@ -1,3 +1,5 @@
+import { Plain } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
 import { linux } from "./system/host";
 import { Pointer, address } from "./pointers";
 import { Interfaces, snapshot } from "./system/interfaces";

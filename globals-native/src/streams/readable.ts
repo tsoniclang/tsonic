@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { AsyncSequence } from "lang:sequences";
 import { branches } from "./branches";
 import { reportError } from "../subscriptions/report";
 import type { TransformStream } from "./transform";

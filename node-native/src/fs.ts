@@ -1,3 +1,4 @@
+import { Sequence } from "lang:sequences";
 import { fileTimes } from "common:fs/times";
 import {
     statNumbers, readBytes, writeBytes, copyContents, readLink, removeFile, accessPath,

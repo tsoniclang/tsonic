@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { Atomic } from "lang:threads";
+
 // Typed subscription cleanup handle shared by event sources.
 
 class CloseAction {

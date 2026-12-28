@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { localtime_r, strftime, tm } from "libc";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";

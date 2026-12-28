@@ -1,3 +1,4 @@
+import { Mutex, Atomic } from "lang:threads";
 import { Listeners, emitError } from "../events/transport";
 import { Deadline } from "../http/deadline";
 import { HeaderSnapshot, Headers } from "../http/headers";

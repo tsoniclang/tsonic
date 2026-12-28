@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { fileTimes } from "common:fs/times";
 import {
     statNumbersTask, statOptionalTask, readBytesTask, readTextTask, writeBytesTask, writeTextTask, cpNative,

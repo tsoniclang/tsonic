@@ -1,3 +1,7 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { AsyncSequence } from "lang:sequences";
+import { Mutex, Atomic } from "lang:threads";
 import { dispatch, Listeners, emitError, emitUncaught } from "../events/transport";
 import { Connection } from "common:network/connection";
 import { socketName, configure, ResetOnClose, KeepAlive, NoDelay } from "common:network/socket";

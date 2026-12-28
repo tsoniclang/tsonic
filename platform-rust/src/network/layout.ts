@@ -1,3 +1,5 @@
+import { Plain } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
 import { align_of, size_of, zeroed } from "std::mem";
 import { Ipv4Addr, Ipv6Addr } from "std::net";
 import {

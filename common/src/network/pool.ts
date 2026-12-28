@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
 import { now } from "platform:clock";
 import { slot } from "platform:loop";
 import { start } from "../timers/wait";

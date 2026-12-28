@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import { Wake } from "../events/wake";
 
 export function prematureCloseMessage(): string {

@@ -2,9 +2,9 @@ import { parseUint64 } from "../numbers/integer";
 function token(name: string): boolean {
     if (name.isEmpty) return false;
     for (const c of name) {
-        if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) continue;
-        if (c === 33 || c === 35 || c === 36 || c === 37 || c === 38 || c === 39 || c === 42 ||
-            c === 43 || c === 45 || c === 46 || c === 94 || c === 95 || c === 96 || c === 124 || c === 126) continue;
+        if ((c.code >= 97 && c.code <= 122) || (c.code >= 48 && c.code <= 57)) continue;
+        if (c.code === 33 || c.code === 35 || c.code === 36 || c.code === 37 || c.code === 38 || c.code === 39 || c.code === 42 ||
+            c.code === 43 || c.code === 45 || c.code === 46 || c.code === 94 || c.code === 95 || c.code === 96 || c.code === 124 || c.code === 126) continue;
         return false;
     }
     return true;
@@ -12,7 +12,7 @@ function token(name: string): boolean {
 
 function validValue(value: string): boolean {
     if (value.startsWith(" ") || value.endsWith(" ") || value.startsWith("\t") || value.endsWith("\t")) return false;
-    for (const c of value) if (c === 0 || c === 10 || c === 13) return false;
+    for (const c of value) if (c.code === 0 || c.code === 10 || c.code === 13) return false;
     return true;
 }
 
@@ -66,7 +66,7 @@ export function inspect(fields: Slice<string>, request: boolean, trailers: boole
         }
         if (name === "content-length") {
             if (trailers || value.isEmpty) return null;
-            for (const c of value) if (c < 48 || c > 57) return null;
+            for (const c of value) if (c.code < 48 || c.code > 57) return null;
             const count = parseUint64(value);
             if (count === null || (length !== null && length !== count)) return null;
             length = count;

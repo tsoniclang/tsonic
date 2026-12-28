@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { now } from "platform:clock";
 import { Line } from "./line";
 

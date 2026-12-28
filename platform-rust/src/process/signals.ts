@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { File } from "std::fs";
 import { Error as IoError } from "std::io";
 import { OwnedFd } from "std::os::fd";

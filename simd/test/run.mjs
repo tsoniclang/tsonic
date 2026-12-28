@@ -79,8 +79,10 @@ async function run(target, name) {
     mkdirSync(src, { recursive: true });
     cpSync(join(root, "test", name + ".ts"), join(src, "main.ts"));
     if (name === "cost") {
-        for (const ext of ["ts", "rules.json", target === "js" ? "mjs" : "mojo"]) {
-            cpSync(join(root, "test/control." + ext), join(src, "control." + ext));
+        const files = target === "js" ? ["measure.js.ts", "bench.js", "bench.d.ts"] :
+            ["control.ts", "control.mojo.ts", "control.mojo"];
+        for (const file of ["measure.ts", ...files]) {
+            cpSync(join(root, "test", file), join(src, file));
         }
         if (target === "mojo") writeFileSync(join(src, "__init__.mojo"), "");
     }

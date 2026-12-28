@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable, Plain } from "lang:capabilities";
 import { room } from "platform:gpu";
 import { done } from "./completion";
 import { Buffer, Room } from "./buffer";

@@ -50,7 +50,7 @@ export function checkPriority(value: string | null): string | null {
 
 export function normalizeMediaType(type: string): string {
     for (const code of type) {
-        if (code < 32 || code > 126) return "";
+        if (code.code < 32 || code.code > 126) return "";
     }
     return type.lower();
 }

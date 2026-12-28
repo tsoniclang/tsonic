@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { zeroed } from "std::mem";
 import { clock_gettime, timespec, CLOCK_REALTIME, CLOCK_MONOTONIC } from "libc";
 import { Error as IoError } from "std::io";

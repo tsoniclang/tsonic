@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 export const endCode: uint32 = 0x110000;
 
 export function advance(at: Position): Position {
@@ -149,7 +151,7 @@ export class Token {
         const c = this.current;
         if (c === 110 || c === 116 || c === 102) {
             const value = c === 110 ? "null" : c === 116 ? "true" : "false";
-            for (const letter of value) this.expect(letter);
+            for (const letter of value) this.expect(letter.code);
         } else this.number();
     }
 }

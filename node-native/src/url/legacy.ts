@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 // Node's legacy form keeps written ports, raw queries and relative paths.
 import { LegacyUrl } from "./parts";
 import { URLSearchParams, domainToASCII } from "../url";
@@ -80,7 +82,7 @@ function trim(text: string): string {
 }
 
 function digits(text: string): boolean {
-    for (const c of text) if (c < 48 || c > 57) return false;
+    for (const c of text) if (c.code < 48 || c.code > 57) return false;
     return true;
 }
 

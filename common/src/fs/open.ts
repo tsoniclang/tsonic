@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 // No descriptor, waker or borrowed storage crosses this boundary.
 export class FileRequest implements ImplicitlyCopyable {
     readonly path: string;

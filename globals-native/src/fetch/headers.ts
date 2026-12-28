@@ -1,10 +1,12 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { HeaderEntry, HeaderPair } from "./model";
 import { token, trimOWS } from "common:network/headers";
 
 export function validateToken(value: string): void {
     if (value === "") throw new Error("ERR_INVALID_ARG_VALUE: Empty HTTP token");
     for (const code of value) {
-        if (!token(code)) throw new Error("ERR_INVALID_ARG_VALUE: Invalid HTTP token");
+        if (!token(code.code)) throw new Error("ERR_INVALID_ARG_VALUE: Invalid HTTP token");
     }
 }
 
@@ -15,7 +17,7 @@ function fieldName(name: string): string {
 
 export function validateLine(value: string): void {
     for (const code of value) {
-        if (code === 0 || code === 10 || code === 13) throw new Error("ERR_INVALID_ARG_VALUE: Invalid HTTP field value");
+        if (code.code === 0 || code.code === 10 || code.code === 13) throw new Error("ERR_INVALID_ARG_VALUE: Invalid HTTP field value");
     }
 }
 

@@ -1,3 +1,5 @@
+import { Mutex, Atomic } from "lang:threads";
+
 // A Node emission uses a stable snapshot. Live delivery additionally checks id.
 export class Entry<F> {
     readonly id: Atomic<uint64>;

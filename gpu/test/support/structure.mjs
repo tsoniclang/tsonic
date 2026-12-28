@@ -12,7 +12,12 @@ const ts = createRequire(join(compiler, "package.json"))("typescript");
 const text = path => readFileSync(join(root, path), "utf8");
 const same = (got, expected, why) => assert.deepEqual([...got].sort(), [...expected].sort(), why);
 const paths = source => [...source.matchAll(/`([^`]+)`/g)].map(match => match[1]);
-const stem = path => path.replace(/\.(rules\.json|ts|mjs|mojo)$/, "");
+const stem = path => path.replace(/\.(rules\.json|(?:d\.|js\.|mojo\.)?ts|m?js|mojo)$/, "");
+function moduleName(path) {
+    const name = stem(path);
+    // A separately imported native file may share a basename with a public module.
+    return path.endsWith(".mojo") && files.has("src/" + name + ".ts") ? path : name;
+}
 const files = new Map();
 const documents = ["docs/design.md", "docs/kernel.md"];
 const owners = new Map();
@@ -49,12 +54,12 @@ function describe(page) {
         const [names, owner, links] = line.slice(2, -2).split(" | ");
         const list = paths(names);
         assert(owner && links && list.length, line);
-        const key = stem(list[0]);
+        const key = moduleName(list[0]);
         assert(!modules.has(key), "Duplicate module " + key);
         const imports = links === "none" ? [] : links.split(", ");
         modules.set(key, { imports, actual: new Set() });
         for (const name of list) {
-            assert.equal(stem(name), key, "Wrong companion in " + line);
+            assert.equal(moduleName(name), key, "Wrong module in " + line);
             claim("src/" + name, key);
         }
     }
@@ -67,7 +72,13 @@ function checkManifest() {
     const manifest = JSON.parse(text("tsonic.json"));
     assert.equal(manifest.name, "gpu:");
     assert.deepEqual(manifest.targets, ["js", "mojo"]);
-    const entries = [...files.keys()].filter(name => name.startsWith("src/") && name.endsWith(".ts"));
+    const entries = [];
+    for (const name of files.keys()) {
+        if (!name.startsWith("src/") || !name.endsWith(".ts")) continue;
+        if (name.endsWith(".d.ts")) assert(files.has(stem(name) + ".js"), "Missing JavaScript source for " + name);
+        else if (/\.(js|mojo)\.ts$/.test(name)) assert(files.has(stem(name) + ".ts"), "Missing shared form for " + name);
+        else entries.push(name);
+    }
     const roots = ["core", "math", "algorithms"];
     same(entries, [...roots, ...manifest.internal].map(name => "src/" + name + ".ts"), "Public and internal modules");
     const pkg = JSON.parse(text("package.json"));
@@ -95,7 +106,7 @@ function types(file, source, check) {
             ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : null;
         if (path && ts.isStringLiteralLike(path) && path.text.startsWith(".")) {
             const target = posix.join(posix.dirname(file), path.text);
-            links.add(/\.(mjs|ts)$/.test(target) ? target : target + ".ts");
+            links.add(/\.(m?js|mojo|ts)$/.test(target) ? target : target + ".ts");
         }
         ts.forEachChild(node, visit);
     }
@@ -141,7 +152,7 @@ claim("src/__init__.mojo", "package");
 same(owners.keys(), files.keys(), "Documented package inventory");
 checkManifest();
 for (const [file, source] of files) {
-    if (/\.(ts|mjs|mojo)$/.test(file)) inspect(file, source);
+    if (/\.(ts|m?js|mojo)$/.test(file)) inspect(file, source);
 }
 for (const name of modules.keys()) validate(name);
 console.log(modules.size + " GPU modules, " + files.size + " files checked");

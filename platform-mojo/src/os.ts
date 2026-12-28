@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { CompilationTarget } from "std.sys.info";
 
 export function targetArchitecture(): string {

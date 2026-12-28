@@ -1,3 +1,6 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+import { Position } from "lang:text";
+
 // Glob matching for the POSIX and Windows path syntaxes.
 
 export function matchesGlobFor(path: string, pattern: string, windows: boolean): boolean {

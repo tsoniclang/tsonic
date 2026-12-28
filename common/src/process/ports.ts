@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { Endpoint, close, waitReady } from "platform:io";
 import { ready } from "../executor/broker";
 import { channelPair } from "platform:worker_threads/native";

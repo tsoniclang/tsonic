@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { unfilled, unfilledArray } from "@tsonic/memory";
 import { hrtime, stdout } from "node:process";
 

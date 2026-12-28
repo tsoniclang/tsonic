@@ -1,3 +1,5 @@
+import { bfloat16 } from "lang:numbers";
+import { unsafe } from "lang:unsafe";
 import { Mask, Vector } from "@tsonic/simd";
 
 type NumberLane = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float16 | bfloat16 | float32 | float64;

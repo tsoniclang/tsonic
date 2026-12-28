@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
+
 class Contents {
     bytes: uint8[];
     fields: string[];

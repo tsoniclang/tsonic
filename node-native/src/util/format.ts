@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { FormatOptions, resolveOptions } from "./options";
 import type { ResolvedOptions } from "./options";
 import { inspectBytes, inspectNumber, inspectNumbers, inspectText, numericField } from "./inspect";

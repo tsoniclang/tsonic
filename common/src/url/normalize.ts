@@ -100,9 +100,9 @@ export class Normalization {
     domain(text: string): string | null {
         let expanded: uint32[] = [];
         for (const c of text) {
-            const offset = lookup(this.rules, c, 0xffffffff);
+            const offset = lookup(this.rules, c.code, 0xffffffff);
             if (offset === 1) return null;
-            if (offset === 0xffffffff) this.expand(expanded, c);
+            if (offset === 0xffffffff) this.expand(expanded, c.code);
             else for (let i: uint32 = 1; i <= this.values[offset]; i += 1) this.expand(expanded, this.values[offset + i]);
         }
         return this.compose(expanded);

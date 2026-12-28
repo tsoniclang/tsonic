@@ -60,7 +60,7 @@ export function encodeText(text: string, encoding: string): uint8[] {
     if (name === "hex") {
         let first: uint32 = 16;
         for (const c of text) {
-            const digit = hex(c);
+            const digit = hex(c.code);
             if (digit === 16) break;
             if (first === 16) first = digit;
             else {
@@ -69,7 +69,7 @@ export function encodeText(text: string, encoding: string): uint8[] {
             }
         }
     } else {
-        for (const code of text) emit(out, code, name, false);
+        for (const code of text) emit(out, code.code, name, false);
     }
     return move(out);
 }
@@ -123,7 +123,7 @@ export function transcodeBytes(data: Slice<uint8>, source: string, destination: 
     let out: uint8[] = [];
     if (from === "utf8") {
         const text = utf8(data, to === "utf16le");
-        for (const c of text) emit(out, c, to, true);
+        for (const c of text) emit(out, c.code, to, true);
     } else if (from === "utf16le") utf16(data, to, to === "utf8", out);
     else {
         for (const b of data) {

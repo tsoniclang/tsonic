@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { parseUrl, required, relative, origin } from "common:url/parser";
 import { Parameters, standalone } from "common:url/params";
 import { UrlRecord, hostText, pathText, serialize } from "common:url/record";

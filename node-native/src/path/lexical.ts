@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 // What the rules of both kinds of path share.
 import { ParsedPath } from "./parts";
 

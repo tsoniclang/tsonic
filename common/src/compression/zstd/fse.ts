@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
 import { corrupt } from "../input";
 import { high, power, Forward } from "./bits";
 

@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable, Plain } from "lang:capabilities";
 import { type Buffer, type Gpu, plane } from "../core";
 import type { Numeric } from "./linear";
 

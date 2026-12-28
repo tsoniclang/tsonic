@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 // The caller owns its queue. Only an admitted request may resume a producer.
 export class Admitted implements ImplicitlyCopyable {}
 export class Busy implements ImplicitlyCopyable {}

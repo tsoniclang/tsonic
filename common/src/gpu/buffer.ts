@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable, Plain } from "lang:capabilities";
 import type { NativeBuffer, NativeRoom } from "platform:gpu";
 import { subview, viewRange } from "platform:gpu";
 import { Staging, copyTo, fill, download, downloadInto, writeTo } from "./transfer";

@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { Completion } from "./completion";
 import { ReadableSource, StreamStage, WritableSink } from "./contracts";
 import { Duplex } from "./duplex";

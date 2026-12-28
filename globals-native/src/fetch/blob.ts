@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { AsyncSequence } from "lang:sequences";
 import { ReadableStream } from "../streams";
 import { FetchInput } from "./handles";
 import { decodeUtf8, encodeUtf8, normalizeMediaType, sliceBounds } from "./validation";

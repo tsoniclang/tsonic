@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { AsyncSequence } from "lang:sequences";
+import { Mutex } from "lang:threads";
 import { Completion } from "./completion";
 import {
     ReadableSource,

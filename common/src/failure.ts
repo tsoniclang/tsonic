@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 export class NotFound implements ImplicitlyCopyable {}
 export class NotDirectory implements ImplicitlyCopyable {}
 export class PermissionDenied implements ImplicitlyCopyable {}

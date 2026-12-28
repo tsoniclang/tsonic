@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { AsyncSequence } from "lang:sequences";
 import { decode, verified } from "./content";
 import { AbortSignal } from "../abort";
 import { EventSubscription } from "../events";

@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { Mutex, Atomic } from "lang:threads";
 import { setTimeout, Timeout } from "../timers";
 
 export class Deadline {

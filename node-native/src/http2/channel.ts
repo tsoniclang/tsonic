@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { EventSubscription } from "../events";
 import { busyReadMessage, prematureCloseMessage, writeAfterEndMessage } from "../stream/state";
 import { nativeHeaders, nativeData } from "./engine";

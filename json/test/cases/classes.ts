@@ -1,3 +1,4 @@
+import { drop } from "lang:classes";
 import { parse, stringify } from "@tsonic/json";
 class Entry {
     readonly note: string | null;

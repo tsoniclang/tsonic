@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 // Public prefix rules differ from the language's whole-string conversions.
 function space(code: uint32): boolean {
     return (code >= 9 && code <= 13) || code === 32 || code === 0xa0 || code === 0x1680

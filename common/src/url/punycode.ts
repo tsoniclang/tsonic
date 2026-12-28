@@ -35,7 +35,7 @@ function write(bytes: mut<uint8[]>, value: uint64, bias: uint64): void {
 
 export function encode(label: string): string {
     let bytes: uint8[] = [];
-    for (const c of label) if (c < 128) bytes.add(uint8(c));
+    for (const c of label) if (c.code < 128) bytes.add(uint8(c.code));
     const basic = uint64(bytes.count);
     let done = basic;
     const total = uint64(label.characterCount);
@@ -46,12 +46,12 @@ export function encode(label: string): string {
     let next: uint32 = 128;
     while (done < total) {
         let least: uint32 = 0x110000;
-        for (const c of label) if (c >= next && c < least) least = c;
+        for (const c of label) if (c.code >= next && c.code < least) least = c.code;
         delta += uint64(least - next) * (done + 1);
         next = least;
         for (const c of label) {
-            if (c < next) delta += 1;
-            if (c === next) {
+            if (c.code < next) delta += 1;
+            if (c.code === next) {
                 write(bytes, delta, bias);
                 bias = adapt(delta, done + 1, done === basic);
                 delta = 0;
@@ -77,8 +77,8 @@ export function decode(payload: string): string | null {
     if (delimiter !== null) {
         if (delimiter === at) return null;
         for (const c of payload.slice(at, delimiter)) {
-            if (c >= 128) return null;
-            values.add(c);
+            if (c.code >= 128) return null;
+            values.add(c.code);
         }
         at = delimiter.next() ?? payload.end;
     }

@@ -1,3 +1,4 @@
+import { Sendable, Shareable } from "lang:capabilities";
 import { Arena } from "./arena";
 
 function send<T extends Sendable>(value: T): void {}

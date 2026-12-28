@@ -1,3 +1,5 @@
+import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
+import { Mutex, Atomic } from "lang:threads";
 import { claim } from "../host-failure";
 import { List, Entry } from "./list";
 import { Queue } from "../collections/queue";

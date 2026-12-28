@@ -1,3 +1,4 @@
+import { Mutex, Atomic } from "lang:threads";
 import { dispatch, Entry, Listeners, emitError } from "../events/transport";
 import { SocketHandle } from "../net/socket";
 import { Decoder } from "common:network/framing";

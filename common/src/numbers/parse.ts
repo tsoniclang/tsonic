@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { Natural } from "./natural";
 import { Ratio } from "./ratio";
 

@@ -1,3 +1,6 @@
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
+import { unsafe } from "lang:unsafe";
 import {
     AllocatedList, Allocator, Heap, Pointer
 } from "@tsonic/pointers";

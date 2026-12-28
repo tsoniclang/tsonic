@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import { TimerHandle } from "common:timers";
 
 export class Timer implements Copyable {

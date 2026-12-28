@@ -1,3 +1,4 @@
+import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
 import type { AbortSignal } from "../abort";
 import type {
     ReadableStreamDefaultController,

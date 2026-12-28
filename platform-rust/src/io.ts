@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
 import { File } from "std::fs";
 import { receive, send, wait } from "./descriptor/calls";
 

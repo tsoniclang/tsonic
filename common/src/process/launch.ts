@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
 import { uncaught } from "../tasks";
 import { Plan, Launch, startChild as launch } from "platform:child_process/system";
 import { Endpoint } from "platform:io";

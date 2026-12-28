@@ -1,3 +1,4 @@
+import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
 import { AgentSlot } from "./http/handles";
 import { Manager, defaultManager } from "common:network/agent";
 import { createAgent } from "./http/pool";

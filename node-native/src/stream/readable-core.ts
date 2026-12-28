@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { Completion } from "./completion";
 import { ReadableSource, StreamCompletion } from "./contracts";
 import { ReadableEndpoint } from "./endpoint";

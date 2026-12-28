@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { standardStream, NativeStream } from "../stream/port";
 import { rawMode, terminal } from "platform:process/native";
 import { Utf8State, decodeUtf8, finishUtf8 } from "../text/utf8";

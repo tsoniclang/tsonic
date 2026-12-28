@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 // The root at the front of a Windows path: a drive, a share of a server or a device.
 
 export class Root {

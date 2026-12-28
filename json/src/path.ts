@@ -43,8 +43,8 @@ export function appendEscaped(text: mut<string>, s: string): void {
 export function field(name: string): string {
     let first = true;
     for (const c of name) {
-        if (!(c === 95 || c === 36 || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
-            || (!first && c >= 48 && c <= 57))) return "[" + quote(name) + "]";
+        if (!(c.code === 95 || c.code === 36 || (c.code >= 65 && c.code <= 90) || (c.code >= 97 && c.code <= 122)
+            || (!first && c.code >= 48 && c.code <= 57))) return "[" + quote(name) + "]";
         first = false;
     }
     return first ? '[""]' : "." + name;

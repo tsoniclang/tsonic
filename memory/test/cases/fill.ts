@@ -1,3 +1,5 @@
+import { Plain } from "lang:capabilities";
+import { unsafe } from "lang:unsafe";
 import { unfilled, unfilledArray } from "@tsonic/memory";
 
 class Point implements Plain {

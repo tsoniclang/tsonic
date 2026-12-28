@@ -1,3 +1,7 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
+import { unsafe } from "lang:unsafe";
 import { File } from "std::fs";
 import { Error as IoError, pipe } from "std::io";
 import { zeroed } from "std::mem";

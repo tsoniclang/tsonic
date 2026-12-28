@@ -29,7 +29,7 @@ export class Destination {
         let seen: string[] = [];
         for (const protocol of protocols) {
             if (protocol.isEmpty) throw invalid();
-            for (const code of protocol) if (!token(code)) throw invalid();
+            for (const code of protocol) if (!token(code.code)) throw invalid();
             for (const existing of seen) if (protocol === existing) throw invalid();
             seen.add(protocol);
         }

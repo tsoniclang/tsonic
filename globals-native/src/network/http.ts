@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { configure, NoDelay } from "common:network/socket";
 import { Connection } from "common:network/connection";
 import { Header, Head } from "common:network/headers";

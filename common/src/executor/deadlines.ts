@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 // The ticket doubles as a stable tie breaker and is never reused.
 class Alarm implements ImplicitlyCopyable {
     readonly due: int64;

@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import { Compression, Format, Gzip, Deflate, Raw, Brotli } from "common:compression";
 import { TransformStreamTransformer } from "./model";
 import { NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";

@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { List, Entry } from "common:events/list";
 export { Entry } from "common:events/list";
 import { uncaught } from "common:tasks";

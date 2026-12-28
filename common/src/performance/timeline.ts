@@ -1,3 +1,6 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { Mutex, Atomic } from "lang:threads";
 import { slot } from "platform:loop";
 import { timeoutWait } from "../timers";
 import { background, uncaught } from "../tasks";

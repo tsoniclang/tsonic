@@ -1,3 +1,5 @@
+import { Plain } from "lang:capabilities";
+import { Atomic } from "lang:threads";
 import {
     type NativeBuffer, type NativeQueue, type Pin,
     viewRange, properties, allocate, zero, recording, snapshot, sendPin, readPin, pin, clonePin, pinnedLoad, pinnedStore,

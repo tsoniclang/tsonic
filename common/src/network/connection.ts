@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { Mutex, Atomic } from "lang:threads";
 import { Address, lookup } from "./address";
 import {
     Port, connectTo, openSocket, socketIdle, closeSocket, retireSocket, bindSocket, endWriting, discard, readFrom, writeTo

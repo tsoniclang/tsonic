@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Sequence, AsyncSequence } from "lang:sequences";
 import { Completion } from "./completion";
 import {
     ReadableSource,

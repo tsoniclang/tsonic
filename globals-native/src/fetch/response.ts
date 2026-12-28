@@ -1,3 +1,4 @@
+import { AsyncSequence } from "lang:sequences";
 import { ReadableStream } from "../streams";
 import { URL } from "../url";
 import { Blob, blobFromBytes } from "./blob";

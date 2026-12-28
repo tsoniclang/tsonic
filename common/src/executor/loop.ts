@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { damaged } from "../host-failure";
 import { slot } from "platform:loop";
 import { now } from "platform:clock";

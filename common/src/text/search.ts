@@ -1,8 +1,11 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+import { Position } from "lang:text";
+
 export function after(at: Position, part: string): Position | null {
     let cursor = at;
     for (const scalar of part) {
         const current = cursor.code;
-        if (current === null || current !== scalar) return null;
+        if (current === null || current !== scalar.code) return null;
         cursor = cursor.next() ?? cursor;
     }
     return cursor;
@@ -44,9 +47,9 @@ class Needle {
         let prefixes: uint32[] = [];
         let length: uint32 = 0;
         for (const code of text) {
-            while (length !== 0 && codes[length] !== code) length = prefixes[length - 1];
-            if (codes.count !== 0 && codes[length] === code) length += 1;
-            codes.add(code);
+            while (length !== 0 && codes[length] !== code.code) length = prefixes[length - 1];
+            if (codes.count !== 0 && codes[length] === code.code) length += 1;
+            codes.add(code.code);
             prefixes.add(length);
         }
         this.codes = move(codes);

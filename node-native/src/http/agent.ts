@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
 import { Connection } from "common:network/connection";
 import { Port, configure, NoDelay, KeepAlive } from "common:network/socket";
 import { Manager } from "common:network/agent";

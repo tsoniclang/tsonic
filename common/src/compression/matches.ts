@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 export class Match implements ImplicitlyCopyable {
     readonly at: uint32;
     readonly length: uint32;

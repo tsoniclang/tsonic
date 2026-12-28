@@ -1,3 +1,6 @@
+import { Copyable } from "lang:capabilities";
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
 import { close, type Endpoint } from "platform:io";
 import { readyWhile } from "../executor/broker";
 import { uncaught } from "../tasks";

@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { CharacterClass, Member, Predicate, Range } from "./program";
 
 export class Cursor {

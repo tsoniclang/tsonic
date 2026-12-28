@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { Codec } from "./compression/codec";
 import { defaults } from "./compression/options";
 

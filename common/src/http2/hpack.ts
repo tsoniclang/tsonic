@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
 import { decodeBytes } from "../buffer";
 import { staticFields, prefixTree } from "./tables";
 

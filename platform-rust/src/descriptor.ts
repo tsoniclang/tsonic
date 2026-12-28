@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import { fstat, stat } from "libc";

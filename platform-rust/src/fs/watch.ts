@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { metadata, read_dir, Metadata } from "std::fs";
 import { adopt, Endpoint } from "../io";
 import { linux } from "../system/host";

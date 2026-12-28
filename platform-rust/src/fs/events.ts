@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { File, OpenOptions } from "std::fs";
 import { Error as IoError } from "std::io";
 import { CString } from "std::ffi";

@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { AllocatedList } from "@tsonic/pointers";
 import { hrtime, stdout } from "node:process";
 import { Arena } from "./arena";

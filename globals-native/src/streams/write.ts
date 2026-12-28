@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { ByteQueue, capacityLeft } from "common:streams/bytes";
 import { AbortController, AbortSignal } from "../abort";
 import { Driver, NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";

@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
 import { nativeNow, nativeTimeOrigin } from "common:performance/clock";
 import { nativeRecord, nativeClear, Observer, Entry, nativeTimeline,
     entries as select, markTime as lastMark } from "common:performance/timeline";

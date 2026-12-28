@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { mkdir, unlink, rmdir, symlink, link } from "std.os";
 
 export function createDirectory(path: string, mode: uint32): void {

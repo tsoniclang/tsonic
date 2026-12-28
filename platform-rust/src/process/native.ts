@@ -1,3 +1,6 @@
+import { drop } from "lang:classes";
+import { Mutex } from "lang:threads";
+import { unsafe } from "lang:unsafe";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import {

@@ -21,7 +21,7 @@ function part(text: string): uint64 | null {
     }
     let value: uint64 = 0;
     for (const c of digits) {
-        const digit = hexValue(c);
+        const digit = hexValue(c.code);
         if (digit < 0 || uint64(digit) >= radix) return null;
         value = value * radix + uint64(digit);
         if (value > tooLarge) value = tooLarge;

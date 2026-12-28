@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+
 export class Triple implements Plain, ImplicitlyCopyable {
     readonly x: uint32;
     readonly y: uint32;

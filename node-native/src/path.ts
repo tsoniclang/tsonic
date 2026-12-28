@@ -1,3 +1,5 @@
+import { Position } from "lang:text";
+
 // The rules of Node for paths with "/". Nothing here reads the file system or depends on a platform.
 import { ParsedPath } from "./path/parts";
 import { extensionOf, formatted, reduced, withoutSuffix } from "./path/lexical";

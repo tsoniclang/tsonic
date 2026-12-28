@@ -1,3 +1,5 @@
+import { RegExp } from "lang:text";
+
 export function assert(value: boolean): void {
     assert(value, null);
 }

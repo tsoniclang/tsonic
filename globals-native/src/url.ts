@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { parseUrl, required, relative, origin } from "common:url/parser";
 import { URLSearchParamsEntry, parseForm } from "common:url/query";
 import { Parameters, standalone } from "common:url/params";

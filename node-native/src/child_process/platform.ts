@@ -1,3 +1,4 @@
+import { Mutex, Atomic } from "lang:threads";
 import { EventSubscription } from "../events";
 import { Listeners, emitError, uncaught } from "../events/transport";
 import { Readable } from "../stream/readable";

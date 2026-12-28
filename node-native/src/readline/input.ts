@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { Reader, pump } from "./engine";
 
 class Active {

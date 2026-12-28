@@ -22,7 +22,7 @@ function isForbiddenDomain(c: uint32): boolean {
 }
 
 function isPlainDomain(domain: string): boolean {
-    for (const c of domain) if (c > 0x7F) return false;
+    for (const c of domain) if (c.code > 0x7F) return false;
     return true;
 }
 
@@ -54,7 +54,7 @@ function encodedDomain(input: Slice<uint32>): string | null {
     for (const c of input) addUtf8(bytes, c);
     const domain = toAscii(decodeText(bytes));
     if (domain === null || domain.isEmpty) return null;
-    for (const c of domain) if (isForbiddenDomain(c)) return null;
+    for (const c of domain) if (isForbiddenDomain(c.code)) return null;
     return endsInNumber(domain.toBytes()) ? parseIpv4(domain) : domain;
 }
 

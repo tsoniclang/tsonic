@@ -1,3 +1,4 @@
+import { Copyable } from "lang:capabilities";
 import { Completion } from "./completion";
 import { StreamCompletion, WritableSink } from "./contracts";
 import { WritableCore } from "./writable-core";

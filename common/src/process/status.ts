@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { slot } from "platform:loop";
 import { finishProgram } from "platform:process";
 import type { Owner } from "../events/registry";

@@ -1,3 +1,4 @@
+import { finish } from "lang:classes";
 import { parse } from "@tsonic/json";
 class Obligated {
     id: int32;

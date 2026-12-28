@@ -1,3 +1,5 @@
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { slot } from "platform:loop";
 import { Wire, payloadCopy } from "./frames";
 import { takeWorkerChannel } from "./greeting";

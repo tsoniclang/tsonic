@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 // Syntax shared by HTTP messages and the names and trimming of Fetch fields.
 import { hexValue } from "../text/hex";
 import { token } from "./token";
@@ -19,13 +21,13 @@ export function trimOWS(value: string): string {
 function checkToken(text: string): void {
     if (text.isEmpty) throw new Error("HPE_INVALID_HEADER_TOKEN: Empty token");
     for (const code of text) {
-        if (!token(code)) throw new Error("HPE_INVALID_HEADER_TOKEN: Invalid token");
+        if (!token(code.code)) throw new Error("HPE_INVALID_HEADER_TOKEN: Invalid token");
     }
 }
 
 function checkText(text: string): void {
     for (const code of text) {
-        if ((code < 32 && code !== 9) || code === 127 || code > 255) {
+        if ((code.code < 32 && code.code !== 9) || code.code === 127 || code.code > 255) {
             throw new Error("HPE_INVALID_HEADER_TOKEN: Invalid field value");
         }
     }
@@ -67,7 +69,7 @@ function checkRequest(method: string, target: string, version: string): void {
     checkToken(method);
     if (target.isEmpty) throw new Error("HPE_INVALID_URL: Empty target");
     for (const code of target) {
-        if (code <= 32 || code >= 127) throw new Error("HPE_INVALID_URL: Invalid target");
+        if (code.code <= 32 || code.code >= 127) throw new Error("HPE_INVALID_URL: Invalid target");
     }
     verifyVersion(version);
 }
@@ -92,8 +94,8 @@ function statusCode(value: string): uint32 {
     if (value.byteCount !== 3) throw new Error("HPE_INVALID_STATUS: Expected three digits");
     let result: uint32 = 0;
     for (const c of value) {
-        if (c < 48 || c > 57) throw new Error("HPE_INVALID_STATUS: Expected three digits");
-        result = result * 10 + (c - 48);
+        if (c.code < 48 || c.code > 57) throw new Error("HPE_INVALID_STATUS: Expected three digits");
+        result = result * 10 + (c.code - 48);
     }
     return result;
 }
@@ -139,8 +141,8 @@ function contentLength(text: string): uint64 {
     if (text.isEmpty) throw new Error("HPE_INVALID_CONTENT_LENGTH: Empty length");
     let length: uint64 = 0;
     for (const code of text) {
-        if (code < 48 || code > 57) throw new Error("HPE_INVALID_CONTENT_LENGTH: Invalid length");
-        length = extend(length, uint64(code - 48), 10);
+        if (code.code < 48 || code.code > 57) throw new Error("HPE_INVALID_CONTENT_LENGTH: Invalid length");
+        length = extend(length, uint64(code.code - 48), 10);
     }
     return length;
 }

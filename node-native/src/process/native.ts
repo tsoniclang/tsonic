@@ -1,3 +1,4 @@
+import { Atomic } from "lang:threads";
 import { standardStream } from "common:stream/port";
 import { Signal, prepareSignal, releaseSignal } from "common:process/signals";
 import { nextSignal } from "common:process/signal-wait";

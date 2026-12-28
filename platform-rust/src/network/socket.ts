@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import { Error as IoError } from "std::io";
 import { File } from "std::fs";
 import { size_of, zeroed } from "std::mem";

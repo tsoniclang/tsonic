@@ -32,8 +32,8 @@ class Checks {
         if (lookup(this.mark, text.start.code ?? 0, 0) !== 0 || text.startsWith("xn--")) return false;
         let label: uint32[] = [];
         for (const c of text) {
-            if (c === ".".code || !this.normalization.valid(c)) return false;
-            label.add(c);
+            if (c.code === ".".code || !this.normalization.valid(c.code)) return false;
+            label.add(c.code);
         }
         for (let i: uint32 = 0; i < label.count; i += 1) {
             const c = label[i];
@@ -47,7 +47,7 @@ class Checks {
     // L, R, AL, AN, EN, ES, CS, ET, ON, BN, NSM in table order.
     bidirectional(label: string): boolean {
         for (const c of label) {
-            const kind = lookup(this.bidi, c, 0);
+            const kind = lookup(this.bidi, c.code, 0);
             if (kind >= 1 && kind <= 3) return true;
         }
         return false;
@@ -62,7 +62,7 @@ class Checks {
         let arabic = false;
         let last = first;
         for (const c of label) {
-            const kind = lookup(this.bidi, c, 0);
+            const kind = lookup(this.bidi, c.code, 0);
             if (kind > 10 || (rtl ? kind === 0 : kind >= 1 && kind <= 3)) return false;
             if (kind === 3) arabic = true;
             if (kind === 4) european = true;

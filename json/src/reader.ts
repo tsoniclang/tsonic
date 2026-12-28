@@ -1,3 +1,4 @@
+import { Position } from "lang:text";
 import { Token, plainEnd, advance, endCode } from "./token";
 import { Jump, validate, locate } from "./scan";
 import { field } from "./path";

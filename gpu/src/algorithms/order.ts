@@ -1,3 +1,4 @@
+import { Plain } from "lang:capabilities";
 import type { Buffer, Gpu } from "../core";
 import { scan } from "./linear";
 

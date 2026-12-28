@@ -72,7 +72,7 @@ class Edit {
         const next = index === 0 ? this.saved : this.history[this.history.count - index];
         this.left.clear();
         this.right.clear();
-        for (const c of next) this.left.add(c);
+        for (const c of next) this.left.add(c.code);
     }
 
     private sequence(this: mut<Edit>, c: uint32): boolean {
@@ -137,7 +137,7 @@ class Columns {
         let column: uint32 = 0;
         let escape: uint32 = 0;
         let input: uint32[] = [];
-        for (const c of prompt) input.add(c);
+        for (const c of prompt) input.add(c.code);
         for (const c of left) input.add(c);
         for (const c of input) {
             if (c === 27) escape = 1;
@@ -228,17 +228,17 @@ export class Line {
         let redraw = false;
         for (const c of text) {
             const cr = replace(this.cr, null);
-            if (cr !== null && c === 10 && time - cr <= this.delay) continue;
-            if (c === 13 || c === 10) {
-                if (c === 13) this.cr = time;
+            if (cr !== null && c.code === 10 && time - cr <= this.delay) continue;
+            if (c.code === 13 || c.code === 10) {
+                if (c.code === 13) this.cr = time;
                 if (redraw) this.render();
                 redraw = false;
                 this.finish(lines);
-            } else if (!this.terminal) this.edit.left.add(c);
-            else if (c === 3 || (c === 4 && this.edit.left.count === 0 && this.edit.right.count === 0)) {
+            } else if (!this.terminal) this.edit.left.add(c.code);
+            else if (c.code === 3 || (c.code === 4 && this.edit.left.count === 0 && this.edit.right.count === 0)) {
                 this.ended = true;
                 break;
-            } else if (this.edit.key(c)) redraw = true;
+            } else if (this.edit.key(c.code)) redraw = true;
         }
         if (redraw) this.render();
         if (end) {

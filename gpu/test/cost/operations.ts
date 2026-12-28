@@ -1,3 +1,4 @@
+import { Plain } from "lang:capabilities";
 import { console } from "js:globals";
 import { performance } from "js:performance";
 import { Gpu, type Buffer } from "gpu:core";

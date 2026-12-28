@@ -1,3 +1,6 @@
+import { bfloat16 } from "lang:numbers";
+import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+import { comptime } from "lang:comptime";
 import type { Grid, Triple } from "./shape";
 import type { Buffer, Room } from "./buffer";
 

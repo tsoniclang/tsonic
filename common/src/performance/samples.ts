@@ -1,3 +1,4 @@
+import { Mutex } from "lang:threads";
 import { now } from "platform:clock";
 import { TimerHandle } from "../timers";
 import { Math } from "../numbers/math";

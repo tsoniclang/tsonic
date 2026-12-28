@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
+
 // Owns application/x-www-form-urlencoded, the form of a query with names and values.
 import { addEncoded, decodeText, formSet, textOfBytes } from "./percent";
 
@@ -41,8 +43,8 @@ export function parseForm(query: string): URLSearchParamsEntry[] {
 
 function addFormText(out: mut<uint8[]>, text: string): void {
     for (const c of text) {
-        if (c === 0x20) out.add(0x2B);
-        else addEncoded(out, c, formSet);
+        if (c.code === 0x20) out.add(0x2B);
+        else addEncoded(out, c.code, formSet);
     }
 }
 

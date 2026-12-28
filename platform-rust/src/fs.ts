@@ -1,3 +1,4 @@
+import { unsafe } from "lang:unsafe";
 import {
     metadata, symlink_metadata, Metadata, read_link, read_dir, FileType,
     remove_file, remove_dir, remove_dir_all, hard_link, rename as renamePath, DirBuilder,

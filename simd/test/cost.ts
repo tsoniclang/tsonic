@@ -1,5 +1,7 @@
+import { unsafe } from "lang:unsafe";
+import { comptime } from "lang:comptime";
 import { Mask, Vector, saturatingAdd } from "@tsonic/simd";
-import { now, report, handDot, handAdd, handLanes } from "./control";
+import { now, report, products, integers } from "./measure";
 
 function load(data: Slice<float32>, i: uint32, checked: boolean): Vector<float32, 8> {
     if (checked) return Vector.load<float32, 8>(data, i);
@@ -24,12 +26,12 @@ function add(a: Slice<float32>, b: Slice<float32>, z: mut<Slice<float32>>, check
     }
 }
 
-function sample(a: Slice<float32>, b: Slice<float32>, checked: boolean, hand: boolean): void {
-    const kind = (hand ? "hand-" : "vector-") + (checked ? "checked-" : "raw-");
+function vectorProducts(a: Slice<float32>, b: Slice<float32>, checked: boolean): float32[] {
+    const kind = checked ? "vector-checked-" : "vector-raw-";
     let total: float32 = 0;
     const start = now();
     for (let k = 0; k < 8; k += 1) {
-        total += hand ? handDot(a, b, checked) : dot(a, b, checked);
+        total += dot(a, b, checked);
     }
     report(kind + "dot", now() - start);
     if (total !== 114688) throw new Error("dot result");
@@ -38,10 +40,15 @@ function sample(a: Slice<float32>, b: Slice<float32>, checked: boolean, hand: bo
     for (let i: uint32 = 0; i < a.count; i += 1) output.add(0);
     const next = now();
     for (let k = 0; k < 8; k += 1) {
-        if (hand) handAdd(a, b, output, checked);
-        else add(a, b, output, checked);
+        add(a, b, output, checked);
     }
     report(kind + "add", now() - next);
+    return output;
+}
+
+function sample(a: Slice<float32>, b: Slice<float32>, checked: boolean, hand: boolean): void {
+    const output = hand ? products(a, b, checked) : vectorProducts(a, b, checked);
+    if (output.count !== a.count) throw new Error("multiply-add count");
     for (let i: uint32 = 0; i < a.count; i += 1) {
         if (output[i] !== float32(i % 8) * 0.5) throw new Error("multiply-add result");
     }
@@ -67,18 +74,20 @@ function lanes(a: Slice<int16>, output: mut<Slice<int16>>, operation: uint32): v
     }
 }
 
-function laneSample(a: Slice<int16>, hand: boolean, operation: uint32): void {
+function vectorIntegers(a: Slice<int16>, operation: uint32, name: string): int16[] {
     let output: int16[] = [];
     output.reserve(a.count);
     for (let i: uint32 = 0; i < a.count; i += 1) output.add(0);
     const start = now();
-    for (let k = 0; k < 8; k += 1) {
-        if (hand) handLanes(a, output, operation);
-        else lanes(a, output, operation);
-    }
-    const elapsed = now() - start;
+    for (let k = 0; k < 8; k += 1) lanes(a, output, operation);
+    report("vector-" + name, now() - start);
+    return output;
+}
+
+function laneSample(a: Slice<int16>, hand: boolean, operation: uint32): void {
     const name = operation === 0 ? "shuffle" : operation === 1 ? "saturate" : "masked";
-    report((hand ? "hand-" : "vector-") + name, elapsed);
+    const output = hand ? integers(a, operation, name) : vectorIntegers(a, operation, name);
+    if (output.count !== a.count) throw new Error("lane count");
     const order: uint32[8] = [2, 0, 1, 5, 7, 4, 6, 3];
     for (let i: uint32 = 0; i < a.count; i += 1) {
         const source = operation === 0 ? i - i % 8 + order[i % 8] : i;

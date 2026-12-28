@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+
 export class Float8 implements Plain, ImplicitlyCopyable {
     readonly bits: uint8;
 

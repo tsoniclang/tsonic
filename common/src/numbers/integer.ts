@@ -10,10 +10,10 @@ function digits(text: string, positive: uint64, negative: uint64): uint64 | null
     for (const code of text) {
         if (first) {
             first = false;
-            if (code === 43 || code === 45) continue;
+            if (code.code === 43 || code.code === 45) continue;
         }
-        if (code < 48 || code > 57) return null;
-        const digit = uint64(code - 48);
+        if (code.code < 48 || code.code > 57) return null;
+        const digit = uint64(code.code - 48);
         if (value > quotient || (value === quotient && digit > remainder)) return null;
         value = value * 10 + digit;
         seen = true;

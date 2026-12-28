@@ -1,3 +1,5 @@
+import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+
 export declare class Pointer<T extends Plain> implements ImplicitlyCopyable {
     cast<U extends Plain>(): Pointer<U>;
     offset(delta: int64): Pointer<T>;

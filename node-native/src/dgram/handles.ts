@@ -1,3 +1,5 @@
+import { drop } from "lang:classes";
+import { Mutex, Atomic } from "lang:threads";
 import { Listeners } from "../events/transport";
 import { Port, closeSocket } from "common:network/socket";
 import { Turns } from "common:network/turns";
