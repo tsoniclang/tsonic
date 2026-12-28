@@ -13,10 +13,11 @@ function first(name: string): uint32[8] {
     return [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0, 0, 0, 0];
 }
 
-function processBlock(name: string, small: mut<uint32[8]>, large: mut<uint64[8]>, data: Slice<uint8>): void {
+// The input contains a whole number of blocks at the selected width.
+function processBlocks(name: string, small: mut<uint32[8]>, large: mut<uint64[8]>, data: Slice<uint8>): void {
     if (name === "md5") md5(small, data);
     else if (name === "sha1") sha1(small, data);
-    else if (data.count === 64) shaSmall(small, data);
+    else if (name === "sha256") shaSmall(small, data);
     else shaLarge(large, data);
 }
 
@@ -50,7 +51,7 @@ export class Engine {
     }
 
     private drain(this: mut<Engine>): void {
-        processBlock(this.algorithm, this.small, this.large, this.tail);
+        processBlocks(this.algorithm, this.small, this.large, this.tail);
         this.tail.clear();
     }
 
@@ -66,9 +67,10 @@ export class Engine {
             }
             if (this.tail.count === this.block) this.drain();
         }
-        while (data.count - at >= this.block) {
-            processBlock(this.algorithm, this.small, this.large, data.slice(at, at + this.block));
-            at += this.block;
+        const end = data.count - (data.count - at) % this.block;
+        if (at < end) {
+            processBlocks(this.algorithm, this.small, this.large, data.slice(at, end));
+            at = end;
         }
         while (at < data.count) {
             this.tail.add(data[at]);

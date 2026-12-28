@@ -14,35 +14,37 @@ export function md5(state: mut<uint32[8]>, data: Slice<uint8>): void {
         0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391
     ];
     let words = new uint32[16]();
-    for (let i: uint32 = 0; i < 16; i += 1) words[i] = littleWord(data, i * 4);
-    let a = state[0];
-    let b = state[1];
-    let c = state[2];
-    let d = state[3];
-    for (let i: uint32 = 0; i < 64; i += 1) {
-        let term: uint32 = 0;
-        let index = i;
-        if (i < 16) term = (b & c) | (~b & d);
-        else if (i < 32) {
-            term = (b & d) | (c & ~d);
-            index = (5 * i + 1) & 15;
-        } else if (i < 48) {
-            term = b ^ c ^ d;
-            index = (3 * i + 5) & 15;
-        } else {
-            term = c ^ (b | ~d);
-            index = (7 * i) & 15;
+    for (let start: uint32 = 0; start < data.count; start += 64) {
+        for (let i: uint32 = 0; i < 16; i += 1) words[i] = littleWord(data, start + i * 4);
+        let a = state[0];
+        let b = state[1];
+        let c = state[2];
+        let d = state[3];
+        for (let i: uint32 = 0; i < 64; i += 1) {
+            let term: uint32 = 0;
+            let index = i;
+            if (i < 16) term = (b & c) | (~b & d);
+            else if (i < 32) {
+                term = (b & d) | (c & ~d);
+                index = (5 * i + 1) & 15;
+            } else if (i < 48) {
+                term = b ^ c ^ d;
+                index = (3 * i + 5) & 15;
+            } else {
+                term = c ^ (b | ~d);
+                index = (7 * i) & 15;
+            }
+            const n = shifts[((i >> 4) << 2) | (i & 3)];
+            const value = a + term + constants[i] + words[index];
+            const next = b + ((value << n) | (value >> (32 - n)));
+            a = d;
+            d = c;
+            c = b;
+            b = next;
         }
-        const n = shifts[((i >> 4) << 2) | (i & 3)];
-        const value = a + term + constants[i] + words[index];
-        const next = b + ((value << n) | (value >> (32 - n)));
-        a = d;
-        d = c;
-        c = b;
-        b = next;
+        state[0] += a;
+        state[1] += b;
+        state[2] += c;
+        state[3] += d;
     }
-    state[0] += a;
-    state[1] += b;
-    state[2] += c;
-    state[3] += d;
 }

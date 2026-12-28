@@ -73,8 +73,10 @@ export function shaSmall(state: mut<uint32[8]>, bytes: Slice<uint8>): void {
         0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
     ];
     let words = new uint32[16]();
-    for (let i: uint32 = 0; i < 16; i += 1) words[i] = bigWord(bytes, i * 4);
-    compress<uint32>(state, words, constants);
+    for (let start: uint32 = 0; start < bytes.count; start += 64) {
+        for (let i: uint32 = 0; i < 16; i += 1) words[i] = bigWord(bytes, start + i * 4);
+        compress<uint32>(state, words, constants);
+    }
 }
 
 export function initial(short: boolean): uint64[8] {
@@ -112,9 +114,11 @@ export function shaLarge(state: mut<uint64[8]>, bytes: Slice<uint8>): void {
         0x4cc5d4becb3e42b6, 0x597f299cfc657e2a, 0x5fcb6fab3ad6faec, 0x6c44198c4a475817
     ];
     let words = new uint64[16]();
-    for (let i: uint32 = 0; i < 16; i += 1) {
-        const pos = i * 8;
-        words[i] = (uint64(bigWord(bytes, pos)) << 32) | uint64(bigWord(bytes, pos + 4));
+    for (let start: uint32 = 0; start < bytes.count; start += 128) {
+        for (let i: uint32 = 0; i < 16; i += 1) {
+            const pos = start + i * 8;
+            words[i] = (uint64(bigWord(bytes, pos)) << 32) | uint64(bigWord(bytes, pos + 4));
+        }
+        compress<uint64>(state, words, constants);
     }
-    compress<uint64>(state, words, constants);
 }
