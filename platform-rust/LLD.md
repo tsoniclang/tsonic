@@ -615,7 +615,7 @@ ordering before sigaction. A failed syscall returns its OS error.
 
 In process.ts validate 0 < number < 128 before indexing or calling
 install. The OS rejects uncatchable numbers. In process/signals.ts
-serialize registration with a process-wide OnceLock and mutex. Keep
+serialize registration with a process slot and mutex. Keep
 one slot per number. Create its pipe on first use. Keep both ends
 nonblocking, close-on-exec and live until process exit. No write can
 reach a recycled descriptor. Reject a second owner with EBUSY. Use
@@ -698,3 +698,16 @@ call. Check for a missing raw error code before testing EINTR and
 WouldBlock. On both hosts use the projected statfs type for storage
 and statfs_ for the operation. The separate type and operation names
 follow Rust 6C §4. Preserve OS failure before reading the output.
+
+### S4.3. Process lifetime storage
+
+Use the process.slot runtime provision beside loop.slot. Initialize
+one shared value per closed type for the process. Publish only a
+successful construction. Serialize initialization across executors.
+Do not release that reference on executor exit. A module-level runtime
+constructor is invalid. Use a private signal table type and a private
+Darwin host type so no other caller can select either slot by accident.
+The former owns the mutex and permanent pipe ends. The latter keeps one
+Mach host port for the VM snapshot and per-processor tick counts. Keep
+sysctl for physical memory, boot time, processor model and frequency.
+Verify runtime selection and the lifetime across two executors.
