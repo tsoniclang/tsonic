@@ -332,6 +332,53 @@ function withSystem(body, declaration = "export declare function linux(): boolea
     return project;
 }
 
+test("native imports have a single canonical address per installation and exact extension", () => {
+    const project = start(`import { a } from "./native/items.cs";
+        import { b } from "./x/../native/items.cs";
+        import { c } from "./reader";
+        export function sum(): int32 { return a + b + c; }`);
+    add(project, "reader.ts", 'export { b as c } from "../native/items.cs";');
+    api.nameModule(project, "reader.ts", "x/reader.cs.ts", "src/x/reader.cs.ts");
+    api.nativeEnding(project, ".cs");
+    assert.deepEqual(open(project), ["app ./native/items.cs: a b"]);
+    api.describeModule(project, "imported", "items", "native/items.cs", "1");
+    for (const name of ["a", "b"]) api.declareItem(project, name, name, name, `export const ${name}: int32 = 3;`);
+    api.mapModule(project, "app", "./native/items.cs", "imported", "items");
+    const result = api.checkSource(project);
+    assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));
+    const missing = start('import { f } from "./sub/file.rs";');
+    api.nativeEnding(missing, ".rs");
+    assert.deepEqual(open(missing), ["app ./sub/file.rs: f"]);
+    api.answerUnknown(missing, "app", "./sub/file.rs", "missing file");
+    assert.deepEqual(codes(api.checkSource(missing)), [["LINK07", "main.ts", "./sub/file.rs", "missing file"]]);
+});
+
+test("only active native file imports reach the reader on a fixed system", () => {
+    const body = `import { run } from "./dir/task.rs";
+        import { other } from "./dir/unused.rs";
+        export function check(): void { if (!os()) run(); }`;
+    for (const linux of [false, true]) {
+        const project = withSystem(body);
+        api.nativeEnding(project, ".rs");
+        assert.deepEqual(open(project), ["app ./dir/task.rs: run", "app ./dir/unused.rs: other"]);
+        const selected = api.activeModules(project, linux);
+        assert.deepEqual(selected.rows.map(x => x.specifier), linux ? [] : ["./dir/task.rs"]);
+        if (linux) assert.ok(api.checkSource(project).program);
+    }
+});
+
+test("a native suffix is a single valid extension fixed before collection", () => {
+    for (const suffix of ["", ".", "cs", ".ts", "../rs", ".a.b", ".x/y", ".x\\y"]) {
+        const project = start("export function run(): void {}");
+        api.nativeEnding(project, suffix);
+        assert.equal(api.checkSource(project).issue?.code, "IN03", suffix);
+    }
+    const fixed = start('import { a } from "./x.cs";');
+    assert.deepEqual(open(fixed), ["app x.cs.ts: a"]);
+    api.nativeEnding(fixed, ".cs");
+    assert.equal(api.checkSource(fixed).issue?.code, "IN10");
+});
+
 test("system selection only requests the active imports and their members", () => {
     const body = `import { darwin, unix, unused } from "x:c";
 export function read(thread: boolean): void {

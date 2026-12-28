@@ -81,10 +81,17 @@ export function locate(owner: Package, module: string, target: string): Located 
     if (!module.endsWith(ending) || original(owner.settings, module) !== null) return null;
     const folder = owner.sources();
     const common = join(folder, module);
+    if (declaration(common)) return null;
     const own = join(folder, patterned(owner.settings.layout.patterns.files, target, withoutEnding(module)) + ending);
     const present = isFile(common);
     if (!isFile(own)) return present ? new Located(common, false, null) : null;
     return new Located(own, true, present ? common : null);
+}
+
+// A declaration beside a JavaScript implementation belongs to its reader.
+function declaration(path: string): boolean {
+    const stem = between(path, "", ".d.ts");
+    return stem !== null && isFile(`${stem}.js`);
 }
 
 // Each entry of `internal` has a file, for all targets or for one of them.
@@ -116,7 +123,7 @@ export function modulesOf(owner: Package, target: string): string[] {
                 if (name !== "node_modules" && !name.startsWith(".") && path !== written) folders.add(local);
                 continue;
             }
-            if (!name.endsWith(ending)) continue;
+            if (!name.endsWith(ending) || declaration(path)) continue;
             const stand = original(owner.settings, local);
             if (stand !== null && stand.target !== target) continue;
             const module = stand === null ? local : stand.module;

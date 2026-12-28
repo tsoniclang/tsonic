@@ -180,6 +180,7 @@ export class Refusal {
 }
 
 export class ProjectInput {
+    ending: string | null;
     readonly application: boolean;
     limits: InputLimits;
     inputs: List<SourceInput>;
@@ -201,6 +202,7 @@ export class ProjectInput {
     late: string | null;
 
     constructor(application: boolean) {
+        this.ending = null;
         this.application = application;
         this.limits = new InputLimits();
         this.inputs = createList<SourceInput>();
@@ -217,6 +219,11 @@ export class ProjectInput {
         this.settled = 0;
         this.begun = false;
         this.late = null;
+    }
+
+    nativeEnding(this: mut<ProjectInput>, extension: string): void {
+        this.fixed("native ending");
+        this.ending = this.ending === null ? extension : "";
     }
 
     // True for the first time.

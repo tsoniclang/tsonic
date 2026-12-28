@@ -7,7 +7,7 @@ import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, bud
 import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Address, ModulePaths } from "../names/modules/paths.js";
-import { validPackagePath } from "../names/modules/relative.js";
+import { validEnding, validMapping } from "../names/modules/relative.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { type borrow, isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
@@ -135,6 +135,10 @@ export class Admitted {
         const late = input.late;
         if (late !== null) return this.refused(InputIssue.late(late, null), problems);
         const first = this.round === 0;
+        if (first && input.ending !== null) {
+            if (!validEnding(input.ending)) return this.refused(InputIssue.row("native ending"), problems);
+            this.paths.ending = input.ending;
+        }
         this.round += 1;
         const count = rowCount(input.inputs) - this.modules;
         const roots = rowCount(input.roots);
@@ -240,7 +244,7 @@ export class Admitted {
             const key = route.destination;
             const destination = this.catalog.module(key);
             if (destination === null || !this.catalog.hasPackage(route.owner)
-                || !validPackagePath(route.specifier)) return this.refused(InputIssue.mapping(key), problems);
+                || !validMapping(route.specifier, this.paths.ending)) return this.refused(InputIssue.mapping(key), problems);
             // The catalog contains all files before the described modules, even if discovery took a file.
             if (boundary !== null && position >= boundary && destination.position < rowCount(input.inputs)) {
                 return this.refused(InputIssue.late("mapping", key), problems);

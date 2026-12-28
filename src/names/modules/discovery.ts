@@ -23,7 +23,7 @@ import type { Closure, ModuleTarget } from "../bindings/closure.js";
 import { languageModule, type LanguageParts, mentionedParts } from "../declarations/language.js";
 import { Outline } from "../declarations/outline.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
-import { relative, sourcePath, validPackagePath } from "./relative.js";
+import { nativePath, relative, sourcePath, validPackagePath } from "./relative.js";
 import { passNames } from "./stars.js";
 
 // The text of an import has an address, leads to a module that a description names, or has a finding (null).
@@ -222,7 +222,7 @@ export class Discovery {
                 continue;
             }
             const text = file.pathText(slot);
-            const address = addressed(file, text, site, reports);
+            const address = addressed(file, text, site, paths.ending, reports);
             if (reports.stopped()) return null;
             if (address === null) {
                 appendRow<Request>(row, null);
@@ -343,12 +343,13 @@ function languageFile(parts: LanguageParts, position: uint32): ParsedFile {
     return move(file);
 }
 
-function addressed(file: ParsedFile, text: string, site: Span, reports: mut<Reports>): Address | null {
+function addressed(file: ParsedFile, text: string, site: Span, ending: string | null, reports: mut<Reports>): Address | null {
     const unit = file.unit();
     const owner = unit.key().instance;
     if (relative(text)) {
-        const path = sourcePath(unit.physicalPath(), text);
-        if (path !== null) return new Address(owner, path, false);
+        const native = nativePath(text, ending);
+        const path = sourcePath(unit.physicalPath(), text, native);
+        if (path !== null) return new Address(owner, path, native);
         reports.report(Finding.named(issueLINK01, site, text, null));
         return null;
     }

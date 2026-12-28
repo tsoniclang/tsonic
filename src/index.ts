@@ -23,6 +23,11 @@ export function createProject(application: boolean): SourceProject {
     return new SourceProject(application);
 }
 
+// An explicit relative import with this ending goes to the platform reader.
+export function nativeEnding(project: mut<SourceProject>, extension: string): void {
+    project.input.nativeEnding(extension);
+}
+
 export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void {
     project.input.limit().source = new SourceLimits(modules, bytes, nodes, diagnostics);
 }

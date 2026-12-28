@@ -22,6 +22,7 @@ const library = "lib@1";
 export class Invented<Backend extends Target> implements Target {
     private readonly backend: Backend;
     private flag: boolean;
+    private suffix: string;
     private unavailable: boolean;
     // Whether the output links to the native files of each package that has the module `native.ts`.
     private links: boolean;
@@ -36,6 +37,7 @@ export class Invented<Backend extends Target> implements Target {
     constructor(backend: owned<Backend>) {
         this.backend = move(backend);
         this.flag = false;
+        this.suffix = ".native";
         this.unavailable = false;
         this.links = false;
         this.more = null;
@@ -46,10 +48,13 @@ export class Invented<Backend extends Target> implements Target {
 
     name(): string { return "x"; }
     program(): string { return "tsonic-x 1.0.0"; }
+    sourceEnding(): string { return this.suffix; }
     ending(): string { return ".native"; }
     input(content: owned<uint8[]>): InputBytes { return this.backend.input(move(content)); }
 
     configure(this: mut<Invented<Backend>>, own: mut<Fields>, plan: mut<Plan>): void {
+        const suffix = own.text("suffix");
+        if (suffix !== null) this.suffix = suffix.text;
         const unavailable = own.truth("unavailable");
         this.unavailable = unavailable !== null && unavailable.value;
         const flag = own.truth("flag");
@@ -99,7 +104,16 @@ export class Invented<Backend extends Target> implements Target {
         let known = false;
         let row: uint32 = 0;
         for (const use of question.uses) {
-            if (use.specifier === "lib:math") {
+            const path = use.source;
+            if (path !== null) {
+                const name = readFileSync(path, "utf8").trim();
+                const instance = `file@${use.instance}`;
+                const id = `${instance}/${use.specifier}`;
+                answer.module(instance, use.specifier, path, name);
+                answer.item(id, name, name, `export declare function ${name}(): int32;`);
+                operation(answer, id);
+                answer.found(row, instance, use.specifier);
+            } else if (use.specifier === "lib:math") {
                 if (!known) math(answer);
                 known = true;
                 answer.found(row, library, "math");

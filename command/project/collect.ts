@@ -1,18 +1,19 @@
 // Makes a project from the roots and from everything that they import, in rounds of questions and answers.
 import { activeModules, addForm, addModule, addProvider, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
-    mapModule, nameModule, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
+    mapModule, nameModule, nativeEnding, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
 import { BrokerNames, ExecutorNames } from "@public/program";
 import type { WantedRow } from "@public/wanted";
 import { realpathSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { Findings } from "../output/finding";
 import { Located, Package, locate, withoutEnding } from "../package/files";
 import { Libraries, Meaning, Meant, NoMeaning } from "../package/libraries";
 import { jsonOf, ObjectValue } from "../package/metadata";
 import { installedAt } from "../package/npm";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
+import { between, forward, staysInside } from "../settings/paths";
 import { Settings, settingsName } from "../settings/package";
 import { Span } from "../settings/value";
 import type { Target } from "../target";
@@ -166,6 +167,7 @@ export class Collecting {
 
     // Answers until nothing is open.
     run<T extends Target>(this: mut<Collecting>, target: mut<T>, linux: boolean | null): void {
+        nativeEnding(this.project, target.sourceEnding());
         while (this.findings.none()) {
             const wanted = wantedModules(this.project);
             if (wanted.state === "stopped") return;
@@ -193,10 +195,47 @@ export class Collecting {
             if (!this.found(owner, path, target)) answerMissing(this.project, row.instance, path);
             return true;
         }
+        if (row.specifier.startsWith("./")) return this.sourceAlias(owner, row, target);
         const meaning = this.libraries.find(owner, row.specifier, target, this.findings);
         if (meaning === null) return false;
         this.mean(row, meaning, target);
         return true;
+    }
+
+    // An explicit .js with only a Tsonic source still denotes that source (part 13 N1).
+    // Defer a collision until the fixed system choice has retained the import.
+    private sourceAlias<T extends Target>(this: mut<Collecting>, owner: uint32, row: WantedRow, target: T): boolean {
+        const stem = between(row.specifier, "./", ".js");
+        if (stem === null || isFile(join(this.libraries.packages[owner].sources(), row.specifier))) return false;
+        const module = `${stem}.ts`;
+        if (!this.found(owner, module, target)) return false;
+        mapModule(this.project, row.instance, row.specifier, row.instance, module);
+        return true;
+    }
+
+    private source(this: mut<Collecting>, owner: uint32, row: WantedRow, target: string): string | null {
+        const pkg: borrow<Package> = this.libraries.packages[owner];
+        const root = pkg.sources();
+        const path = join(root, row.specifier);
+        if (!isFile(path)) {
+            answerUnknown(this.project, row.instance, row.specifier, `There is no native source file at ${shown(path)}.`);
+            return null;
+        }
+        const real = realpathSync(path);
+        if (!staysInside(forward(relative(realpathSync(root), real)))) {
+            answerUnknown(this.project, row.instance, row.specifier, "The native file leaves the source folder.");
+            return null;
+        }
+        const stem = between(row.specifier, "./", ".js");
+        if (stem !== null) {
+            const other = locate(pkg, `${stem}.ts`, target);
+            if (other !== null) {
+                answerSeveral(this.project, row.instance, row.specifier, `Both ${shown(path)} and ${shown(other.path)} exist.`);
+                return null;
+            }
+        }
+        this.sources.files.add(real);
+        return real;
     }
 
     private mean<T extends Target>(this: mut<Collecting>, row: WantedRow, meaning: Meaning, target: T): void {
@@ -265,7 +304,10 @@ export class Collecting {
         for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
             const row: borrow<WantedRow> = rowAt(rows, position);
             const owner = this.libraries.position(row.instance) ?? 0;
-            uses.add(new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, listOf(row.names)));
+            const file = row.specifier.startsWith("./");
+            const path = file ? this.source(owner, row, target.name()) : null;
+            if (file && path === null) continue;
+            uses.add(new Use(row.instance, this.libraries.packages[owner].folder, row.specifier, path, listOf(row.names)));
         }
         const members = listOf(spelledMembers(this.project));
         let libraries: string[] = [];

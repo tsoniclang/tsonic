@@ -128,6 +128,42 @@ function failureProvider(command, folder) {
             assert.match(result.errors, /functions\.rules\.json/);
         }
     });
+    test("explicit native sources use the active importer, canonical file and owning package", async () => {
+        const at = join(folder, "native-imports");
+        const config = (x = {}) => JSON.stringify({ main: "src/main.ts", targets: { x } });
+        const check = async (files, reason = null) => {
+            await write(at, files);
+            const result = await command(at, ["check"]);
+            assert.equal(result.code, reason === null ? 0 : 1, result.errors);
+            if (reason !== null) assert.match(result.errors, reason);
+        };
+        const main = path => `import { first } from "${path}"; export function main(): void { first(); }`;
+        await check({
+            "tsonic.json": config(),
+            "src/main.ts": `import { first as a } from "./one/values.native";
+                import { first as b } from "./two/../one/values.native";
+                import { value } from "./two/api";
+                export function main(): void { a(); b(); value(); }`,
+            "src/one/values.native": "first",
+            "src/two/values.native": "second",
+            "src/two/api.ts": 'export { second as value } from "./values.native";',
+        });
+        await check({ "src/main.ts": main("./missing.native") }, /LINK07.*missing.native/);
+        await check({ "src/main.ts": main("../beyond.native"), "beyond.native": "first" }, /LINK01/);
+        await symlink(join(at, "beyond.native"), join(at, "src/outside.native"));
+        await check({ "src/main.ts": main("./outside.native") }, /leaves the source folder/);
+        await check({ "tsonic.json": config({ system: "linux" }),
+            "src/main.ts": 'import { first } from "./unneeded.native"; export function main(): void {}' });
+        await check({ "tsonic.json": config({ suffix: ".js" }), "src/main.ts": main("./a.js"),
+            "src/a.ts": "export function first(): int32 { return 1; }" });
+        await check({ "src/a.js": "first" }, /LINK02.*a\.js.*a\.ts/);
+        await check({ "src/main.ts": main("./a") });
+        await check({ "src/main.ts": main("./local.js"), "src/local.js": "first",
+            "src/local.d.ts": "export function first(): number;" });
+        await check({ "tsonic.json": JSON.stringify({ targets: { x: { suffix: ".js" } } }),
+            "src/two/api.ts": "export function value(): int32 { return 1; }" });
+    });
+
     test("a private failure factory supplies checked kinds from the selected installation", async () => {
         const at = join(folder, "failure-provider");
         const first = "node_modules/compiler", second = first + "/node_modules/diagnostics";

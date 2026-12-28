@@ -5,12 +5,15 @@ export class Use {
     readonly instance: string;
     readonly folder: string;
     readonly specifier: string;
+    // Exact native source in this installation, or null for an installed module.
+    readonly source: string | null;
     readonly names: string[];
 
-    constructor(instance: string, folder: string, specifier: string, names: owned<string[]>) {
+    constructor(instance: string, folder: string, specifier: string, source: string | null, names: owned<string[]>) {
         this.instance = instance;
         this.folder = folder;
         this.specifier = specifier;
+        this.source = source;
         this.names = move(names);
     }
 }
