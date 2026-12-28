@@ -56,8 +56,8 @@ buffer shared by successive jobs on a worker is a thread example.
 ## Scope and predicate waits
 
 Expose the declarations from `platform:threads` through `common:threads`.
-Use the provider roles scope.run, scope.spawn, condition.create,
-condition.wait, condition.signal and condition.signalAll. Pass an
+Bind ordinary native symbols by module and export. Keep guard access
+inside the wait operation. Never export raw unlock. Pass an
 `owned<() => void>` job to spawn. A body's `region: "fresh"`
 in `scope(body)` introduces a Group for that synchronous call only.
 `s.spawn(job)` uses the receiver's region. It launches the job once,
