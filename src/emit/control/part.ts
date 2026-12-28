@@ -1,12 +1,19 @@
+import type { Constant } from "@core/storage/constant";
+import type { Chain } from "@program/reads/chain";
+import { Binary, type Expression } from "../../tree/expression.js";
+import { operatorEqual } from "../../tree/operator.js";
+import type { Source } from "../frame/source.js";
+import { constantOperand } from "../values/constant.js";
+import type { Scopes } from "./scope.js";
 import type { OperationId } from "@core/operations/operation";
 import type { Block } from "@core/storage/block";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import { is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { runtimeUnreached } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { AbsentLiteral } from "../../tree/literal.js";
-import { Assign, Evaluate, type Statement, Variable } from "../../tree/statement.js";
+import { AbsentLiteral, IntegerLiteral } from "../../tree/literal.js";
+import { Assign, Evaluate, Match, MatchCase, type Statement, Variable } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { branch, choice } from "./control.js";
@@ -116,4 +123,75 @@ function missing(link: mut<Link>, type: Id<Type>, value: ExpressionId): Expressi
 // A value that got a name goes out of it.
 function handed(tree: mut<Tree>, open: Open, value: ExpressionId): ExpressionId {
     return open.moves && temporaryName(tree, value) ? take(tree, value) : value;
+}
+
+// The shared proof supplies the order, observations and exits. Mojo also needs integer patterns.
+export function cases(frame: mut<Frame>, source: Source, scopes: Scopes, id: OperationId, test: ExpressionId): Cases | null {
+    if (frame.link.gpu.device !== null) return null;
+    const row = frame.link.tree.expressions.at(test);
+    if (!is<Binary>(row) || !row.operator.same(operatorEqual)) return null;
+    const left = is<IntegerLiteral>(frame.link.tree.expressions.at(row.left));
+    if (!left && !is<IntegerLiteral>(frame.link.tree.expressions.at(row.right))) return null;
+    const proof = source.cases(id);
+    if (proof === null) return null;
+    let keys = new IdList<Expression>();
+    for (let i: uint32 = 0; i < proof.count(); i += 1) {
+        const branch = proof.at(i);
+        const key = branch.key;
+        if (scopes.singleWay(branch.choice) !== null || !is<Id<Constant>>(key)) return null;
+        const value = constantOperand(frame.link, source.program, key);
+        if (!is<IntegerLiteral>(frame.link.tree.expressions.at(value))) return null;
+        keys.append(value);
+    }
+    return new Cases(move(proof), left ? row.right : row.left, move(keys));
+}
+
+export class Cases {
+    readonly proof: Chain;
+    private readonly subject: ExpressionId;
+    private readonly keys: IdList<Expression>;
+    private entries: IdList<MatchCase>;
+    private result: Open | null;
+
+    constructor(proof: owned<Chain>, subject: ExpressionId, keys: owned<IdList<Expression>>) {
+        this.proof = move(proof);
+        this.subject = subject;
+        this.keys = move(keys);
+        this.entries = new IdList<MatchCase>();
+        this.result = null;
+    }
+
+    private store(this: mut<Cases>, frame: mut<Frame>, part: mut<Part>): void {
+        const open = part.value;
+        if (open === null) return;
+        if (this.result === null) {
+            const binding = frame.link.tree.bindings.add(new Binding(null));
+            frame.statement(new Variable(binding, open.type, null));
+            const target = reference(frame.link.tree, binding);
+            this.result = new Open(target, open.type, open.held, true, open.moves);
+        }
+        const result = this.result;
+        if (result === null) throw new Error("Missing match binding");
+        const value = holding(frame.link, open.value, open.held);
+        const input = handed(frame.link.tree, open, value);
+        part.statements.append(frame.link.tree.addStatement(new Assign(result.value, input)));
+    }
+
+    add(this: mut<Cases>, frame: mut<Frame>, part: mut<Part>): void {
+        this.store(frame, part);
+        const body = frame.link.tree.block(part.statements);
+        const key = this.keys.at(this.entries.count());
+        this.entries.append(frame.link.tree.cases.add(new MatchCase(key, body)));
+    }
+
+    finish(this: mut<Cases>, frame: mut<Frame>, part: mut<Part>): void {
+        this.store(frame, part);
+        const body = frame.link.tree.block(part.statements);
+        const arms = frame.link.tree.cases.run(this.entries);
+        frame.statement(new Match(this.subject, arms, body));
+        const result = this.result;
+        if (result === null) return;
+        const value = behind(frame.link.tree, result.value, result.held);
+        frame.push(new Open(value, result.type, result.held, true, result.moves));
+    }
 }

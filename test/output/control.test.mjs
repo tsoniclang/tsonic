@@ -332,3 +332,52 @@ export function main(): void {
     assert.match(code, /var (\w+): Int32\n    try:\n        \1 = number\(x\)/);
     assert.equal(runOutput(files, "private-handler"), "");
 });
+
+test("only a shared ordered choice becomes a native match", () => {
+    const source = `
+function choose(n: int32, count: mut<int32>): int32 {
+    if (1 === n) return 12;
+    else if (n === 2) return 19;
+    else { count += 1; return 20; }
+}
+function duplicate(n: int32): int32 {
+    if (n === 4) return 10;
+    else if (n === 4) return 11;
+    return 1;
+}
+function changed(n: mut<int32>): int32 {
+    if (n === 1) return 7;
+    n += 3;
+    if (n === 2) return 9;
+    return 3;
+}
+function nested(n: int32): int32 {
+    return n === 1 ? 9 : n === 2 ? 2 : 8;
+}
+function assigned(n: int32): int32 {
+    let result: int32 = 4;
+    if (n === 1) result = 9;
+    else if (n === 2) result = 2;
+    else result *= 2;
+    return result;
+}
+export function main(): void {
+    let n: int32 = 0;
+    if (choose(1, n) !== 12 || choose(2, n) !== 19 || n !== 0) throw new Error("order");
+    if (choose(9, n) !== 20 || n !== 1) throw new Error("suffix");
+    n = -1;
+    if (changed(n) !== 9 || n !== 2) throw new Error("change");
+    if (duplicate(4) !== 10 || duplicate(3) !== 1) throw new Error("repeat");
+    if (nested(1) !== 9 || nested(2) !== 2 || nested(3) !== 8) throw new Error("nested");
+    if (assigned(1) !== 9 || assigned(2) !== 2 || assigned(3) !== 8) throw new Error("write");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    const body = name => code.split("def " + name + "(")[1].split("\ndef ")[0];
+    assert.match(body("choose"), /match n:\s+case 1:[\s\S]*case 2:[\s\S]*case _:\s+count \+= 1/);
+    assert.match(body("assigned"), /match n:/);
+    assert.doesNotMatch(body("changed"), /match /);
+    assert.doesNotMatch(body("duplicate"), /match /);
+    assert.equal(runOutput(files, "ordered-cases"), "");
+});

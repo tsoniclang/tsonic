@@ -1,3 +1,4 @@
+import { chain, type Chain } from "@program/reads/chain";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { readSlot } from "../slots/access.js";
@@ -151,6 +152,8 @@ export class Source {
             else if (is<Borrow>(operation) && fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
         }
     }
+
+    cases(choice: OperationId): Chain | null { return chain(this.program, this.code, this.placements.nesting, choice); }
 
     header(loop: OperationId): boolean {
         const answer = guard(this.code, this.placements.nesting, loop);

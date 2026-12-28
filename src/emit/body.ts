@@ -34,7 +34,7 @@ import { guardedBody, resumeError, waiting } from "./values/guard.js";
 import { Jumps, OpenLoop } from "./control/jump.js";
 import { nativeHandler } from "./adapters/library.js";
 import { operand, takeInputs, taken } from "./slots/operand.js";
-import { Arm, ended, goOn, merge, type Part, unreached } from "./control/part.js";
+import { Arm, cases, ended, goOn, merge, type Part, unreached } from "./control/part.js";
 import { takeApart } from "./operations/parts.js";
 import type { Plan } from "./slots/plan.js";
 import { PointRange } from "./slots/point.js";
@@ -122,7 +122,9 @@ export class Writer {
         if (is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)) {
             this.scopes.close(this.frame);
             this.take(operation);
-            this.structured(id, operation);
+            if (is<Choose>(operation)) this.choose(id, operation);
+            else if (is<Loop>(operation)) this.loop(id, operation);
+            else this.protect(id, operation);
             this.scopes.completed(this.frame, id);
             return;
         }
@@ -163,11 +165,6 @@ export class Writer {
             this.simple(id, operation);
         }
         this.scopes.completed(this.frame, id);
-    }
-    private structured(this: mut<Writer>, id: OperationId, operation: Choose | Loop | Protect): void {
-        if (is<Choose>(operation)) this.choose(id, operation);
-        else if (is<Loop>(operation)) this.loop(id, operation);
-        else this.protect(id, operation);
     }
     private simple(this: mut<Writer>, id: OperationId, operation: Operation): void {
         const source: borrow<Source> = this.source;
@@ -237,6 +234,17 @@ export class Writer {
             if (this.selected(id, current, test)) {
                 if (!id.same(first)) this.scopes.completed(this.frame, id);
                 break;
+            }
+            let ordered = id.same(first) && !this.plan.points.within(id).any() ? cases(this.frame, this.source, this.scopes, id, test) : null;
+            if (ordered !== null) {
+                for (let i: uint32 = 0; i < ordered.proof.count(); i += 1) {
+                    const item = ordered.proof.at(i);
+                    let body = this.part(item.choice, wayYes, item.body);
+                    ordered.add(this.frame, body);
+                }
+                const last = ordered.proof.at(ordered.proof.count() - 1);
+                let rest = this.part(last.choice, wayNo, ordered.proof.otherwise);
+                return ordered.finish(this.frame, rest);
             }
             const height = this.frame.height;
             const yes = this.part(id, wayYes, current.yes);

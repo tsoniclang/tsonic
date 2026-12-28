@@ -152,4 +152,23 @@ export class Inferred implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Capturing | Inferred | Evaluate | Variable | Assign | Return | Raise | If | For | While | Protect | Jump;
+export class MatchCase implements ImplicitlyCopyable {
+    readonly key: Id<Expression>;
+    readonly body: Block;
+
+    constructor(key: Id<Expression>, body: Block) { this.key = key; this.body = body; }
+}
+
+export class Match implements ImplicitlyCopyable {
+    readonly subject: Id<Expression>;
+    readonly cases: Run<MatchCase>;
+    readonly otherwise: Block;
+
+    constructor(subject: Id<Expression>, cases: Run<MatchCase>, otherwise: Block) {
+        this.subject = subject;
+        this.cases = cases;
+        this.otherwise = otherwise;
+    }
+}
+
+export type Statement = Match | Capturing | Inferred | Evaluate | Variable | Assign | Return | Raise | If | For | While | Protect | Jump;

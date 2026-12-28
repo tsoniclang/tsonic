@@ -14,8 +14,8 @@ import { accessStrength, choiceStrength, orStrength } from "../tree/precedence.j
 import { decimal } from "../platform/format.js";
 import { type Deprecation, Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
-import { Assign, Capturing, Inferred, Evaluate, For, If, Protect, Raise, Return, Variable, While, type Statement } from "../tree/statement.js";
-import { type Match, matching, type Tree } from "../tree/tree.js";
+import { Assign, Capturing, Inferred, Evaluate, For, If, Match, Protect, Raise, Return, Variable, While, type Statement } from "../tree/statement.js";
+import type { Tree } from "../tree/tree.js";
 import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
 import { structHead } from "./struct.js";
@@ -347,6 +347,7 @@ export class Code {
         }
         if (is<Variable>(row)) return this.variable(row);
         if (is<Assign>(row)) return this.assign(row);
+        if (is<Match>(row)) return this.cases(row);
         if (is<If>(row)) return this.branch(row);
         if (is<For>(row)) {
             const mark = this.text.names.enter();
@@ -407,8 +408,6 @@ export class Code {
 
     // An else that holds only another if continues the chain.
     private branch(this: mut<Code>, first: If): void {
-        const cases = matching(this.tree, first);
-        if (cases !== null) return this.cases(cases);
         let row = first;
         // Only a test that always holds is written as a literal.
         this.text.out.text(is<TruthLiteral>(this.tree.expressions.at(first.test)) ? "comptime if " : "if ");
@@ -431,30 +430,20 @@ export class Code {
 
     private cases(this: mut<Code>, cases: Match): void {
         this.text.out.text("match ");
-        this.name(cases.subject);
+        this.expression(cases.subject, choiceStrength);
         this.text.out.text(":");
         this.text.out.depth += 1;
-        let row = cases.first;
-        for (let i: uint32 = 0; i < cases.count; i += 1) {
-            const test = this.tree.expressions.at(row.test);
-            if (!is<Binary>(test)) throw new Error("Missing a literal case");
+        for (let i: uint32 = 0; i < cases.cases.count; i += 1) {
+            const item = this.tree.cases.at(this.tree.cases.item(cases.cases, i));
             this.text.out.line();
             this.text.out.text("case ");
-            this.expression(test.right, choiceStrength);
+            this.expression(item.key, choiceStrength);
             this.text.out.text(":");
-            this.block(row.yes);
-            const no = row.no;
-            if (no === null) break;
-            if (i + 1 === cases.count) {
-                this.text.out.line();
-                this.text.out.text("case _:");
-                this.block(no);
-                break;
-            }
-            const next = this.tree.statement(no, 0);
-            if (!is<If>(next)) throw new Error("Missing the rest of a match");
-            row = next;
+            this.block(item.body);
         }
+        this.text.out.line();
+        this.text.out.text("case _:");
+        this.block(cases.otherwise);
         this.text.out.depth -= 1;
     }
 
