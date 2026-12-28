@@ -1,6 +1,1 @@
-{
-    "CopyLinks": {"category": "owner", "release": "platform"},
-    "CopyLinks.constructor": {"fails": false, "thread": "any", "reenters": false, "requires": "nothing", "inputs": [{}, {}]},
-    "CopyPolicy": {"category": "owner", "release": "platform"},
-    "CopyPolicy.constructor": {"fails": false, "thread": "any", "reenters": false, "requires": "nothing", "inputs": [{}, {}, {}, {}, {}]}
-}
+{}

@@ -1,4 +1,1 @@
-{
-  "nativeDomainToAscii": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] },
-  "nativeDomainToUnicode": { "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] }
-}
+{}

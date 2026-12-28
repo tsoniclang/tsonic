@@ -1,17 +1,10 @@
+import {
+    nativeSegments, nativeSegmentCount, nativeSegmentText, nativeSegmentStart, nativeSegmentWord
+} from "platform:intl/segmenter";
 // Segment indices are UTF-16 offsets.
-import { NativeIntl, intl } from "./icu";
+import { intl } from "./icu";
 import { emptyLocales, oneLocale } from "./options";
 import { selected } from "./values";
-
-declare class NativeSegments implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeSegments(service: NativeIntl, locale: string, granularity: string, text: string): NativeSegments;
-declare function nativeSegmentCount(values: NativeSegments): uint32;
-declare function nativeSegmentText(values: NativeSegments, index: uint32): string;
-declare function nativeSegmentStart(values: NativeSegments, index: uint32): uint32;
-declare function nativeSegmentWord(values: NativeSegments, index: uint32): boolean | null;
 
 export class SegmenterOptions {
     localeMatcher: string | null;

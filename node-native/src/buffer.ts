@@ -1,12 +1,8 @@
+import {
+    byteLengthText, encodeText, transcodeBytes, isAsciiBytes, isUtf8Bytes, maxLengthNative, stringMaxLengthNative
+} from "platform:buffer";
 import { joinBytes } from "./text/join";
 import { normalizeEncoding } from "./buffer/encoding";
-declare function byteLengthText(text: string, encoding: string): uint32;
-declare function encodeText(text: string, encoding: string): uint8[];
-declare function transcodeBytes(source: Slice<uint8>, from: string, to: string): uint8[];
-declare function isAsciiBytes(data: Slice<uint8>): boolean;
-declare function isUtf8Bytes(data: Slice<uint8>): boolean;
-declare function maxLengthNative(): uint64;
-declare function stringMaxLengthNative(): uint32;
 
 export class Buffer {
     private constructor() {}

@@ -1,5 +1,10 @@
-import type { DirectoryPage } from "./directory";
-import { CopyPolicy, copyPolicy } from "./copy";
+import {
+    statNumbersTask, statOptionalTask, readBytesTask, readTextTask, writeBytesTask, writeTextTask, cpNative,
+    copyContentsTask, makeFolderTask, makeTemporaryTask, listFolderTask, renameEntryTask, makeLinkTask,
+    removeFileTask, removeEntryTask, accessPathTask, changeModeTask, changeOwnerTask, changeTimesTask,
+    makeHardLinkTask, readLinkTask, removeFolderTask, truncateFileTask, fileSystemNumbersTask, directoryTask
+} from "platform:fs/promises";
+import { copyPolicy } from "./copy";
 import { Walk } from "./walk";
 import { FileHandleHandle } from "./handle";
 import { dirent, fileEncoding, toStats, validateLength } from "./from-native";
@@ -7,31 +12,6 @@ import { validateTime } from "./options";
 import { CopyOptions, Dirent, FileHandle, GlobOptions, OpenOptions, MakeDirectoryOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions, RmOptions, StatFs, StatOptions, Stats } from "../fs";
 
 export { watchAsync as watch } from "./watcher";
-
-declare function statNumbersTask(path: string, follow: boolean): Task<int64[4]>;
-declare function statOptionalTask(path: string, follow: boolean, required: boolean): Task<int64[4] | null>;
-declare function readBytesTask(path: string): Task<uint8[]>;
-declare function readTextTask(path: string, encoding: string): Task<string>;
-declare function writeBytesTask(path: string, data: owned<uint8[]>, append: boolean): Task<void>;
-declare function writeTextTask(path: string, data: string, append: boolean): Task<void>;
-declare function cpNative(from: string, to: string, policy: owned<CopyPolicy>): Task<void>;
-declare function copyContentsTask(source: string, target: string): Task<void>;
-declare function makeFolderTask(path: string, parents: boolean): Task<string | null>;
-declare function makeTemporaryTask(prefix: string): Task<string>;
-declare function listFolderTask(path: string): Task<string[]>;
-declare function renameEntryTask(source: string, target: string): Task<void>;
-declare function makeLinkTask(target: string, path: string): Task<void>;
-declare function removeFileTask(path: string): Task<void>;
-declare function removeEntryTask(path: string, force: boolean, recursive: boolean): Task<void>;
-declare function accessPathTask(path: string, mode: uint32): Task<void>;
-declare function changeModeTask(path: string, mode: uint32): Task<void>;
-declare function changeOwnerTask(path: string, uid: int32, gid: int32, follow: boolean): Task<void>;
-declare function changeTimesTask(path: string, atime: float64, mtime: float64, follow: boolean): Task<void>;
-declare function makeHardLinkTask(path: string, destination: string): Task<void>;
-declare function readLinkTask(path: string): Task<string>;
-declare function removeFolderTask(path: string): Task<void>;
-declare function truncateFileTask(path: string, length: int64): Task<void>;
-declare function fileSystemNumbersTask(path: string): Task<int64[7]>;
 
 export function access(path: string): Task<void> { return accessPathTask(path, 0); }
 export function access(path: string, mode: uint32): Task<void> { return accessPathTask(path, mode); }
@@ -118,8 +98,6 @@ export async function utimes(path: string, atimeSeconds: float64, mtimeSeconds: 
 export function writeFile(path: string, data: string): Task<void> { return writeTextTask(path, data, false); }
 export function writeFile(path: string, data: owned<uint8[]>): Task<void> { return writeBytesTask(path, move(data), false); }
 
-declare function directoryTask(path: string): Task<DirectoryPage>;
-
 async function* directory(path: owned<string>, recursive: owned<boolean>): AsyncSequence<Dirent> {
     let walk = new Walk(path, recursive);
     while (true) {
@@ -159,7 +137,7 @@ async function* paths(walk: owned<Walk>, exclude: owned<string[] | null>): Async
             names = page.takeNames();
             kinds = page.takeKinds();
         } catch (error) {
-            if (walk.ignore(error.message)) continue;
+            if (walk.ignore(error)) continue;
             throw move(error);
         }
         if (walk.rootMatch(parent)) yield parent.isEmpty ? "." : parent;
@@ -196,7 +174,6 @@ export function open(path: string, options: OpenOptions): Task<FileHandle> {
     }
     return openTask(path, options.flags, false, 0);
 }
-
 
 async function openTask(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandle> {
     const handle = await FileHandleHandle.openTask(path, flags, hasMode, mode);

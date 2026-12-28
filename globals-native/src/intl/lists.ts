@@ -1,9 +1,8 @@
+import { nativeList } from "platform:intl/lists";
 import { IntlPart, selected } from "./values";
 import { NativeParts, parts, text } from "./parts";
-import { NativeIntl, intl } from "./icu";
+import { intl } from "./icu";
 import { emptyLocales, oneLocale } from "./options";
-
-declare function nativeList(service: NativeIntl, locale: string, type: string, style: string, items: Slice<string>): NativeParts;
 
 export class ListFormatOptions {
     localeMatcher: string | null;

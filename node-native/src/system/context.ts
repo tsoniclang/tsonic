@@ -1,5 +1,1 @@
-export declare function workingFolder(): string;
-export declare function variable(name: string): string | null;
-
-export declare function workerIdentity(): int32;
-export declare function takeWorkerChannel(): int32;
+export { workingFolder, variable, workerIdentity, takeWorkerChannel } from "platform:system/context";

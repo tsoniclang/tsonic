@@ -1,13 +1,10 @@
-import { NativeIntl, intl } from "./icu";
+import {
+    nativePluralLocale, nativePlural, nativeSelect, nativeSelectRange, NativePlural
+} from "platform:intl/plurals";
+import { intl } from "./icu";
 import { emptyLocales, oneLocale } from "./options";
 import { selected } from "./values";
 import { Digits } from "./digits";
-
-declare class NativePlural implements ImplicitlyCopyable { private constructor(); }
-declare function nativePluralLocale(service: NativeIntl, locale: string): string;
-declare function nativePlural(service: NativeIntl, locale: string, type: string, skeleton: string): NativePlural;
-declare function nativeSelect(handle: NativePlural, value: float64): string;
-declare function nativeSelectRange(handle: NativePlural, start: float64, end: float64): string;
 
 export class PluralRulesOptions {
     localeMatcher: string | null;

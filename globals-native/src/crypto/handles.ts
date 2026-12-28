@@ -1,11 +1,7 @@
-// The opaque platform Web Crypto handles shared by the crypto wrappers.
-export declare class NativeSubtleCrypto implements ImplicitlyCopyable {
-    private constructor();
-}
+import { NativeCryptoKey } from "platform:crypto/handles";
+export { NativeSubtleCrypto, NativeCryptoKey } from "platform:crypto/handles";
 
-export declare class NativeCryptoKey implements ImplicitlyCopyable {
-    private constructor();
-}
+// The opaque platform Web Crypto handles shared by the crypto wrappers.
 
 export class KeyInput {
     value: NativeCryptoKey | null;

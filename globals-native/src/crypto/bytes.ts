@@ -1,9 +1,7 @@
-import type { NativeSubtleCrypto } from "./handles";
+import { fillRandom } from "platform:crypto/bytes";
 import { hexDigit } from "../text/hex";
 
-export declare function nativeSubtle(): NativeSubtleCrypto;
-export declare function fillRandom(bytes: mut<Slice<uint8>>): void;
-export declare function digestBytes(algorithm: string, data: owned<uint8[]>): Task<uint8[]>;
+export { nativeSubtle, fillRandom, digestBytes } from "platform:crypto/bytes";
 
 export function randomUUID(): string {
     let data: uint8[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];

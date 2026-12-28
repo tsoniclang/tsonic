@@ -1,13 +1,7 @@
+import { CopyLinks, CopyPolicy } from "common:fs/types";
 import { CopyOptions, copySettings } from "./options";
 
-declare class CopyLinks {
-    constructor(follow: boolean, verbatim: boolean);
-}
-
-export declare class CopyPolicy {
-    constructor(recursive: boolean, force: boolean, errorOnExist: boolean, timestamps: boolean,
-        links: owned<CopyLinks>);
-}
+export { CopyPolicy } from "common:fs/types";
 
 export function copyPolicy(options: CopyOptions): CopyPolicy {
     const settings = copySettings(options);

@@ -1,20 +1,13 @@
+import {
+    nativeFormat, nativeRange, nativeCalendar, nativeSystem, nativeZone, nativeCycle, nativeStyle, nativePattern,
+    NativeDate
+} from "platform:intl/dates";
 import { nativeOptions } from "./tags";
 import { repeat } from "./digits";
 import { NativeIntl, intl } from "./icu";
 import { selected, IntlPart } from "./values";
-import { text, parts, NativeParts } from "./parts";
+import { text, parts } from "./parts";
 import { emptyLocales, oneLocale } from "./options";
-
-declare class NativeDate implements ImplicitlyCopyable {
-    private constructor();
-}
-
-declare function nativeFormat(handle: NativeDate, value: int64): NativeParts;
-declare function nativeRange(handle: NativeDate, start: int64, end: int64): NativeParts;
-declare function nativeCalendar(handle: NativeDate): string;
-declare function nativeSystem(handle: NativeDate): string;
-declare function nativeZone(handle: NativeDate): string;
-declare function nativeCycle(handle: NativeDate): string | null;
 
 export class DateTimeFormatOptions {
     localeMatcher: string | null;
@@ -177,9 +170,6 @@ function validate(options: DateTimeFormatOptions): void {
     checkTimeZoneName(options.timeZoneName);
     checkFormatMatcher(options.formatMatcher);
 }
-
-declare function nativeStyle(service: NativeIntl, locale: string, zone: owned<string | null>, date: string, time: string): NativeDate;
-declare function nativePattern(service: NativeIntl, locale: string, zone: owned<string | null>, skeleton: string): NativeDate;
 
 function token(letter: string, width: string | null): string {
     if (width === null) return "";

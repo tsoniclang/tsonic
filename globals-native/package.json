@@ -16,5 +16,11 @@
     "scripts": {
         "check:native": "node ../test/architecture/native-files.test.mjs",
         "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish"
+    },
+    "dependencies": {
+        "@tsonic/common": "0.3.0",
+        "@tsonic/platform-csharp": "0.3.0",
+        "@tsonic/platform-rust": "0.3.0",
+        "@tsonic/platform-mojo": "0.3.0"
     }
 }

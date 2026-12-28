@@ -1,7 +1,6 @@
+import { asciiRun } from "platform:network/framing";
 import { Header, Head, Format, field, chunkSize } from "./headers";
 import { addUtf8 } from "../text/utf8";
-
-declare function asciiRun(data: Slice<uint8>, mark: uint8): uint32;
 
 export const headLimit: uint32 = 16384;
 export const fieldLimit: uint32 = 1000;

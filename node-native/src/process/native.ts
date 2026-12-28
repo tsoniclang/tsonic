@@ -1,3 +1,4 @@
+import { outputStream, terminalSize, writeDescriptor, isTerminal } from "platform:process/native";
 import type { NativeStream } from "../stream/native";
 import { signals } from "../os/constants";
 import { variable } from "../system/context";
@@ -7,17 +8,8 @@ import {
     waitSignal, dispatchSignal, removal, reportStream
 } from "../events/registry";
 
-export declare class ReadStreamHandle implements ImplicitlyCopyable {
-    constructor();
-    stream(): NativeStream;
-    decodeWrite(data: Slice<uint8>): string;
-    decodeEnd(): string;
-}
+export { isTerminal, ReadStreamHandle } from "platform:process/native";
 
-declare function outputStream(fd: int32): NativeStream;
-declare function terminalSize(fd: int32): uint32 | null;
-declare function writeDescriptor(fd: int32, text: string): void;
-export declare function isTerminal(fd: int32): boolean;
 export { stdinIsRaw, setStdinRawMode } from "../events/registry";
 
 export function stdoutStream(): NativeStream { return outputStream(1); }

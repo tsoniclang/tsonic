@@ -1,3 +1,5 @@
+import { hostFailure } from "common:host-failure";
+import { NotDirectory, NotFound, PermissionDenied } from "common:failure";
 import { join, matchesGlob } from "../path";
 
 function excluded(name: string, patterns: string[] | null): boolean {
@@ -80,9 +82,11 @@ export class Walk {
         return matchesGlob(name, pattern);
     }
 
-    ignore(message: string): boolean {
-        return this.pattern !== null && (message.startsWith("ENOENT:") || message.startsWith("ENOTDIR:") ||
-            message.startsWith("EACCES:"));
+    ignore(error: Error): boolean {
+        if (this.pattern === null) return false;
+        const detail = hostFailure(error);
+        return detail !== null && (is<NotFound>(detail.kind) || is<NotDirectory>(detail.kind) ||
+            is<PermissionDenied>(detail.kind));
     }
 
     include(this: mut<Walk>, parent: string, name: string, kind: uint8, exclude: string[] | null): string | null {

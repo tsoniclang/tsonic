@@ -1,3 +1,10 @@
+import {
+    programArguments, onFirstThread, programStatus, setProgramStatus, processNumber, parentNumber, userNumber,
+    groupNumber, groupNumbers, monotonicTime, processAge, cpuNumbers, resourceNumbers, memoryNumbers, memoryLimit,
+    availableBytes, executablePath, changeDirectory, environmentNames, setVariable, unsetVariable, currentTitle,
+    updateTitle, abortProgram, signalProcess, readMask, writeMask, accountNumber, accountName, setNumber,
+    setSupplementary, initializeGroups
+} from "platform:process";
 import { ReadStream, WriteStream } from "./process/streams";
 import { ReadStreamHandle, onSignalNative } from "./process/native";
 import { EventSubscription } from "./events";
@@ -11,40 +18,6 @@ import {
 } from "./process/values";
 import { arch as architecture, platform as systemPlatform } from "./os";
 export { CpuUsage, MemoryUsage, ResourceUsage, WarningOptions } from "./process/values";
-
-declare function programArguments(): string[];
-declare function onFirstThread(): boolean;
-declare function programStatus(): int32 | null;
-declare function setProgramStatus(code: int32 | null): void;
-declare function processNumber(): int32;
-
-declare function parentNumber(): int32;
-declare function userNumber(effective: boolean): uint32;
-declare function groupNumber(effective: boolean): uint32;
-declare function groupNumbers(): uint32[];
-declare function monotonicTime(): int64;
-declare function processAge(): float64;
-declare function cpuNumbers(thread: boolean): int64[2];
-declare function resourceNumbers(): int64[16];
-declare function memoryNumbers(): int64[5];
-declare function memoryLimit(): int64;
-declare function availableBytes(): int64;
-declare function executablePath(): string;
-declare function changeDirectory(path: string): void;
-declare function environmentNames(): string[];
-declare function setVariable(name: string, value: string): void;
-declare function unsetVariable(name: string): void;
-declare function currentTitle(): string;
-declare function updateTitle(text: string): void;
-declare function abortProgram(): never;
-declare function signalProcess(pid: int32, number: int32): boolean;
-declare function readMask(): uint32;
-declare function writeMask(mask: uint32): uint32;
-declare function accountNumber(name: string, user: boolean): uint32;
-declare function accountName(number: uint32): string;
-declare function setNumber(user: boolean, effective: boolean, number: uint32): void;
-declare function setSupplementary(groups: uint32[]): void;
-declare function initializeGroups(user: string, group: uint32): void;
 
 export function stdin(): ReadStream { return new ReadStream(new ReadStreamHandle()); }
 

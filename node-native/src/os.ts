@@ -1,3 +1,8 @@
+import {
+    targetArchitecture, processors, accountFolder, machineName, kernelMachine, releaseName, versionName,
+    systemName, freeMemory, totalMemory, systemUptime, loadAverages, cpuSnapshot, networkSnapshot, accountDetails,
+    processPriority, setProcessPriority
+} from "platform:os";
 import { linux } from "./system/host";
 import { sortedOrder } from "./text/order";
 import { variable as env } from "./system/context";
@@ -17,53 +22,6 @@ export {
     OsConstants,
     UserInfo
 } from "./os/values";
-
-declare function targetArchitecture(): string;
-declare function processors(): uint32;
-declare function accountFolder(): string;
-declare function machineName(): string;
-declare function kernelMachine(): string;
-declare function releaseName(): string;
-declare function versionName(): string;
-declare function systemName(): string;
-declare function freeMemory(): int64;
-declare function totalMemory(): int64;
-declare function systemUptime(): float64;
-declare function loadAverages(): float64[];
-declare class CpuPage {
-    private constructor();
-    models(): string[];
-    speeds(): uint32[];
-    times(): float64[];
-}
-declare function cpuSnapshot(): CpuPage;
-declare class NetworkRow {
-    private constructor();
-    owner(): uint32;
-    address(): string;
-    netmask(): string;
-    family(): int32;
-    mac(): string;
-    internal(): boolean;
-    scope(): uint32 | null;
-}
-declare class Interfaces {
-    private constructor();
-    names(): string[];
-    rows(): NetworkRow[];
-}
-declare function networkSnapshot(): Interfaces;
-declare class Account {
-    private constructor();
-    username(): string;
-    uid(): int64;
-    gid(): int64;
-    shell(): string;
-    home(): string;
-}
-declare function accountDetails(): Account;
-declare function processPriority(pid: int32): int32;
-declare function setProcessPriority(pid: int32, priority: int32): void;
 
 export function EOL(): string { return "\n"; }
 

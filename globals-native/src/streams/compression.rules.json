@@ -1,7 +1,1 @@
-{
-    "NativeCodec": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
-    "NativeCodec.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
-    "nativeCodec": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
-    "nativePut": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
-    "nativeNext": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
-}
+{}

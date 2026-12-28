@@ -1,4 +1,5 @@
-import { common, ICU } from "../intl/icu";
+import { nativeDomainToAscii, nativeDomainToUnicode } from "platform:url/host";
+import { common } from "../intl/icu";
 // Owns the host parser of the URL Standard.
 import { endsInNumber, parseIpv4 } from "./ipv4";
 import { parseIpv6 } from "./ipv6";
@@ -6,8 +7,6 @@ import { addEncoded, controlSet, decodeText, textOfBytes } from "./percent";
 import { addUtf8 } from "../text/utf8";
 
 // The ASCII form of a domain by UTS 46, or null. Only for names outside ASCII.
-declare function nativeDomainToAscii(service: ICU, domain: string): string | null;
-declare function nativeDomainToUnicode(service: ICU, domain: string): string | null;
 
 // The caller passes the ASCII hostname after parsing it.
 export function unicodeHost(domain: string): string {
