@@ -2,7 +2,7 @@ import type { Addressed } from "../layout/address.js";
 import { addressType } from "./pointer.js";
 import { attributes } from "./attribute.js";
 import { typeName } from "./types.js";
-import type { Struct } from "../tree/item.js";
+import type { Placement, Struct } from "../tree/item.js";
 
 export function printTypes(declarations: Struct[], widths: Set<uint32>, rawAddress: boolean, views: Addressed, compare: boolean): string {
     let lines: string[] = ["#pragma warning disable CS0649"];
@@ -20,12 +20,18 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>, rawAddre
         }
     }
     for (const item of declarations) {
+        const placement: borrow<Placement | null> = item.placement;
+        if (placement !== null) {
+            const abi = "global::System.Runtime.InteropServices";
+            lines.add(`[${abi}.StructLayout(${abi}.LayoutKind.Explicit, Size = ${placement.size}, Pack = ${placement.alignment})]`);
+        }
         const stored = item.type.retained && item.type.copyMethod();
         const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";
         const modifier = item.stack ? "ref " : "";
         lines.add(`${attributes(item.attributes, null)}internal ${modifier}partial struct ${item.type.keyword}${policy}`);
         lines.add("{");
-        if (item.tags.count !== 0) variant(lines, item);
+        if (placement !== null) packedFields(lines, item, placement);
+        else if (item.tags.count !== 0) variant(lines, item);
         else if (item.type.separate) backing(lines, item);
         else for (let i: uint32 = 0; i < item.fields.count; i += 1) {
             const prefix = "    " + attributes(item.attributes, i);
@@ -33,7 +39,7 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>, rawAddre
             else if (item.properties.has(i)) lines.add(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }`);
             else lines.add(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]};`);
         }
-        if (!item.type.separate && item.alignment > 1) {
+        if (placement === null && !item.type.separate && item.alignment > 1) {
             const width = item.alignment === 8 ? "ulong" : item.alignment === 4 ? "uint" : "ushort";
             lines.add(`    private ${width} alignment;`);
         }
@@ -47,6 +53,19 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>, rawAddre
 
     }
     return lines.join("\n") + "\n";
+}
+
+function packedFields(lines: mut<string[]>, item: Struct, placement: Placement): void {
+    const offset = "global::System.Runtime.InteropServices.FieldOffset";
+    for (let physical: uint32 = 0; physical < placement.order.count; physical += 1) {
+        const i = placement.order[physical];
+        lines.add(`    [${offset}(${placement.offsets[physical]})]`);
+        lines.add(`    ${attributes(item.attributes, i)}internal ${typeName(item.fields[i])} ${item.names[i]};`);
+    }
+    if (!placement.anchor.isEmpty) {
+        const width = placement.alignment === 8 ? "ulong" : placement.alignment === 4 ? "uint" : "ushort";
+        lines.add(`    [${offset}(0)] private ${width} ${placement.anchor};`);
+    }
 }
 
 // Only live data arms have fields. A large payload group is a single

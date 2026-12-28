@@ -22,6 +22,10 @@ export class Addressed {
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const item = rowAt(selected.demand, i);
             const key = item.subject;
+            if (item.reason === "Type" && is<Id<TypeRow>>(key) && program.packed(key) !== null) {
+                pending.add(key);
+                continue;
+            }
             if (item.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
             const row = program.external(key);
             const role = row.rules.effects.runtime ?? "";

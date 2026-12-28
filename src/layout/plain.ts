@@ -6,7 +6,7 @@ import { fieldAt, fieldRun, ownStruct, identity } from "./class.js";
 import { armType } from "./shape.js";
 import type { Layout } from "./layout.js";
 import { type Adapter, PlainRow } from "../tree/binding.js";
-import type { Struct } from "../tree/item.js";
+import type { Placement, Struct } from "../tree/item.js";
 
 function width(kind: Kind): uint32 {
     if (kind.same(kindInt128) || kind.same(kindUInt128)) return 16;
@@ -39,6 +39,15 @@ function describe(layout: Layout, types: Struct[], indices: Map<uint32, uint32>,
         if (index === null || !ownStruct(layout.shapes.program, id) || identity(layout.shapes.program, id)) return null;
         const item: borrow<Struct> = types[index];
         const fields = fieldRun(layout.shapes.program, id);
+        const placement: borrow<Placement | null> = item.placement;
+        if (placement !== null) {
+            // A packed product is one unmanaged value. Never form a typed
+            // pointer to a field which may start at an odd byte offset.
+            row.leaf = true;
+            row.alignment = placement.alignment;
+            row.stride = placement.size;
+            return move(row);
+        }
         if (item.names.count !== fields.count || item.alignment > 8) return null;
         if (layout.shapes.table.addressed.inline.has(key) && (item.type.separate || item.alignment > 1)) return null;
         row.alignment = item.alignment;

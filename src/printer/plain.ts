@@ -2,7 +2,7 @@ import type { PlainRow } from "../tree/binding.js";
 
 function dimensions(lines: mut<string[]>, row: PlainRow): void {
     let align = `${row.alignment}U`;
-    let end = row.leaf ? align : "0U";
+    let end = row.stride !== 0 ? `${row.stride}U` : row.leaf ? align : "0U";
     const count = row.count;
     if (count !== null) {
         align = `L${row.children[0]}.Alignment`;

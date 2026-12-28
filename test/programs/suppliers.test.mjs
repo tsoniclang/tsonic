@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -112,5 +112,49 @@ export function main(): void {
     if (!overflow(high) || Wide.Bits(-1) + 1 !== 0) throw new Error("add");
 }`);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 30000});
+});
+
+test("closed packed classes retain logical fields, odd offsets and array strides", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp packed "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main: "src/main.ts", targets: ["csharp"]}));
+    writeFileSync(join(cwd, "src/main.ts"), `import { attr, packed as cap, align } from "lang:attributes";
+import { Plain } from "lang:capabilities";
+import { borrow } from "lang:ownership";
+
+attr(cap(1));
+class Header implements Plain {
+    tag: uint8;
+    length: uint32;
+    constructor(tag: uint8, length: uint32) { this.tag = tag; this.length = length; }
+}
+attr(cap(2));
+class Pair implements Plain {
+    marker: uint8;
+    count: uint32;
+    constructor(n: uint32) { this.marker = 5; this.count = n; }
+}
+attr(cap(1), align(4));
+class Aligned implements Plain {
+    value: uint32;
+    tag: uint8;
+    constructor(n: uint32) { this.value = n; this.tag = 2; }
+}
+function first(h: Aligned): borrow<uint32, h> { return h.value; }
+export function main(): void {
+    let rows: Header[2] = [new Header(1, 2), new Header(3, 4)];
+    rows[1].length = 4294967295;
+    if (rows[1].tag !== 3 || rows[1].length !== 4294967295 || rows[0].length !== 2) throw new Error("stride");
+    const p = new Pair(27);
+    const a = new Aligned(p.count);
+    if (p.marker !== 5 || first(a) !== 27 || a.tag !== 2) throw new Error("offset");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
+    const types = readFileSync(join(cwd, "out/csharp/generated/Types0.cs"), "utf8");
+    assert.match(types, /Size = 5, Pack = 1\)[^}]*FieldOffset\(1\)\]\s+internal uint length;/);
+    assert.match(types, /Size = 6, Pack = 2\)[^}]*FieldOffset\(2\)\]\s+internal uint count;/);
+    assert.match(types, /Size = 8, Pack = 4\)[^}]*FieldOffset\(4\)\]\s+internal byte tag;/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 30000});
 });

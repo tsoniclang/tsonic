@@ -116,6 +116,7 @@ export class PlainRow {
     readonly id: uint32;
     readonly name: string;
     alignment: uint32;
+    stride: uint32;
     leaf: boolean;
     inline: boolean;
     count: uint32 | null;
@@ -127,6 +128,7 @@ export class PlainRow {
         this.id = id;
         this.name = name;
         this.alignment = 1;
+        this.stride = 0;
         this.leaf = false;
         this.inline = false;
         this.count = null;

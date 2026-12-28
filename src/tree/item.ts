@@ -1,7 +1,24 @@
 import type { Attribute } from "./attribute.js";
 import type { Type } from "./type.js";
 
+// Indexed in written order. All operations on the body retain logical indices.
+export class Placement {
+    readonly size: uint32;
+    readonly alignment: uint32;
+    order: uint32[];
+    offsets: uint32[];
+    anchor: string;
+    constructor(size: uint32, alignment: uint32) {
+        this.size = size;
+        this.alignment = alignment;
+        this.order = [];
+        this.offsets = [];
+        this.anchor = "";
+    }
+}
+
 export class Struct {
+    placement: Placement | null;
     readonly type: Type;
     attributes: Attribute[];
     properties: Set<uint32>;
@@ -15,6 +32,7 @@ export class Struct {
 
     constructor(type: Type) {
         this.type = type;
+        this.placement = null;
         this.stack = false;
         this.alignment = 1;
         this.attributes = [];

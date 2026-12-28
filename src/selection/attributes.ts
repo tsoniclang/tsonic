@@ -5,13 +5,14 @@ import { identifier, qualified } from "../layout/platform.js";
 import { needsAddress } from "./properties.js";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";
-import { type Attribute as Request, attrField, attrClass, attrRecord, attrParameter, attrConstructor, attrAlign, attrCname, attrInline, attrDeprecated } from "@program/rows/attributes";
+import { type Attribute as Request, attrField, attrClass, attrRecord, attrParameter, attrConstructor, attrPacked, attrAlign, attrCname, attrInline, attrDeprecated } from "@program/rows/attributes";
 import { Refusal, siteOf } from "@program/targets/refusal";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../layout/layout.js";
 import { fieldAt, fieldRun } from "../layout/class.js";
 import { scalarLiteral } from "../layout/shape.js";
 import { Argument, Attribute, Deprecation } from "../tree/attribute.js";
+import { packedTypes } from "./packed.js";
 import type { Struct } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import type { CSharpOptions } from "./options.js";
@@ -150,7 +151,12 @@ function declarations(program: Program, options: CSharpOptions, row: Request, su
             }
         } else if (!source.origin.node.same(row.subject.node)) continue;
         const marker = row.core;
+        if (marker !== null && marker.same(attrPacked)) {
+            if (program.packed(type) === null) return false;
+            continue;
+        }
         if (marker !== null && marker.same(attrAlign)) {
+            if (program.packed(type) !== null) continue;
             const bytes = program.attributes.alignment(row);
             if (!source.form.reference && !aligned(types[i], bytes)) {
                 if (bytes > 8) return false;
@@ -197,5 +203,5 @@ export function applyAttributes(program: Program, options: CSharpOptions, layout
             return new Refusal("CSHARP_ATTRIBUTE", `${row.label} ${why} for ${row.marker}. Use a named class and a supported attribute target.`, siteOf(program, row.site));
         }
     }
-    return null;
+    return packedTypes(program, layout, types);
 }
