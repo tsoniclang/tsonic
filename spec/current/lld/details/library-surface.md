@@ -11,8 +11,7 @@ each listed domain. Private helpers stay private. Use real ets bodies for
 everything except a stated machine or platform operation.
 
 `common:prelude` re-exports the ordinary value and receiver bindings
-of `common:text`, `common:pattern`, `common:collections`, `common:index`,
-and the error message receiver from `common:failure`. Resolve text and pattern overloads
+of `common:text`, `common:pattern`, `common:collections` and `common:index`. Resolve text and pattern overloads
 in the same declaring module before re-export. Keep the order tags,
 raw functions, checked arithmetic, graph vocabulary, concurrency and
 explicit ownership families as named imports. Automatic imports use
@@ -607,7 +606,8 @@ function freeBlock<T extends Plain>(first: Pointer<T>, count: uint32): void;
 and optional host detail across rethrow. Terminal installation failure
 cannot be caught. A stack belongs to the calling execution.
 
-`platform:diagnostics` supplies message, hostFailure, damaged and stack
+Read `error.message` as [part 8](../08-failure.md) specifies.
+`platform:diagnostics` supplies hostFailure, damaged and stack
 with the types below and `claim(error: mut<Error>): boolean` for the
 single delivery of the payload. `platform:interop` supplies the opaque
 ThreadBound class Handle with a private constructor. Its explicit
@@ -617,7 +617,6 @@ Unknown delegates cloning to that operation. It grants no implicit copy
 or thread transfer.
 
 ```ts
-function message(this: Error): string;
 function hostFailure(e: Error): HostFailure | null;
 function damaged(message: string): never;
 function stack(): string;

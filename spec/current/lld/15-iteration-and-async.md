@@ -128,7 +128,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 
 ## 5. The text of an error
 
-Read `error.message()` through the [library receiver](details/library-surface.md#7-failure-unknown-values-and-reflection).
+Read `error.message` as the built-in [error text operation](08-failure.md).
 The original text survives rethrow and cleanup.
 
 ## 6. Unknown values
