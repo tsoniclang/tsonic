@@ -95,6 +95,7 @@ function statfsNative(path: string): StatFsRecord {
     return readStatFsRecord(jsStatfsNative(path));
 }
 function globOptionsNative(pattern: string, cwd: string | null, exclude: string[] | null): string[] {
+    if (exclude === null) return jsGlobOptionsNative(pattern, cwd);
     return jsGlobOptionsNative(pattern, cwd, exclude);
 }
 

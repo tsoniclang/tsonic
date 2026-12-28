@@ -59,7 +59,7 @@ export function execFileNative(file, args, options) {
     });
 }
 
-export function spawnSyncProcess(file, args, options, input) {
+export function spawnSyncProcess(file, args, options, input = null) {
     const native = optionsFor(options);
     if (input !== null) native.input = input;
     let result;

@@ -83,7 +83,7 @@ function optionsFor(options, execArgv, argv, workerData) {
     return result;
 }
 
-export function createWorker(filename, options, execArgv, argv, data) {
+export function createWorker(filename, options, { execArgv, argv, data }) {
     try {
         const worker = new Worker(filename, optionsFor(options, execArgv, argv, data));
         const handle = { worker, terminating: false, terminated: false };

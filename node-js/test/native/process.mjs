@@ -63,7 +63,7 @@ if (isMainThread) {
     const { handle } = createWorker(new URL(import.meta.url), {
         env: null, stdin: null, stdout: null, stderr: null, name: null,
         maxOldGenerationSizeMb: null, maxYoungGenerationSizeMb: null, codeRangeSizeMb: null, stackSizeMb: null,
-    }, null, null, bytes);
+    }, { execArgv: null, argv: null, data: bytes });
     const received = [];
     const stop = onWorkerMessage(handle, (data, ports) => {
         if (typeof data === "string") received.push(data);

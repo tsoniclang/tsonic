@@ -56,7 +56,7 @@ export function statfsNative(path) {
     };
 }
 
-export function globOptionsNative(pattern, cwd, exclude) {
+export function globOptionsNative(pattern, cwd, exclude = null) {
     return globSync(pattern, { cwd: cwd ?? undefined, exclude: exclude ?? undefined });
 }
 

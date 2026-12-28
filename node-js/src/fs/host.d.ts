@@ -41,7 +41,7 @@ export declare function statNative(path: string, follow: boolean, throwIfNoEntry
 export declare function readdirNamesNative(path: string, recursive: boolean): string[];
 export declare function readdirEntriesNative(path: string, recursive: boolean): HostEntryRecord[];
 export declare function statfsNative(path: string): HostStatFsRecord;
-export declare function globOptionsNative(pattern: string, cwd: string | null, exclude: string[] | null): string[];
+export declare function globOptionsNative(pattern: string, cwd: string | null, exclude?: string[]): string[];
 export declare function readBytesNative(path: string): Uint8Array;
 export declare function writeBytesNative(path: string, data: Uint8Array): void;
 export declare function appendBytesNative(path: string, data: Uint8Array): void;

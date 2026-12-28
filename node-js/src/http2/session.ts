@@ -24,6 +24,7 @@ type RequestFlags = {
 };
 
 export function sendPing(session: SessionPlatform, payload: owned<uint8[] | null>): Task<void> {
+    if (payload === null) return jsSendPing(session);
     return jsSendPing(session, payload);
 }
 export function localSettings(session: SessionPlatform): SettingsSnapshot {

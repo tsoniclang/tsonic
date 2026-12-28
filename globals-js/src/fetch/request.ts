@@ -57,6 +57,7 @@ type RequestOptions = {
 };
 type RequestBody = { text: string | null, form: NativeFormData | null };
 function nativeRequestCreate(base: NativeRequest | null, url: string, options: RequestOptions, body: RequestBody, bytes: uint8[] | null): NativeRequest {
+    if (bytes === null) return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body));
     return jsNativeRequestCreate(base, url, sendRequestOptions(options), sendRequestBody(body), bytes);
 }
 declare function nativeRequestCreateStream(

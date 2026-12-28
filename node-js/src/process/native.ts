@@ -147,10 +147,10 @@ export function setGroupIds(ids: uint32[]): void {
 }
 
 export function initGroups(user: string | uint32, group: string | uint32): void {
-    if (typeof user === "string") {
-        if (typeof group === "string") jsInitGroups(user, group);
+    if (is<string>(user)) {
+        if (is<string>(group)) jsInitGroups(user, group);
         else jsInitGroups(user, float64(group));
-    } else if (typeof group === "string") jsInitGroups(float64(user), group);
+    } else if (is<string>(group)) jsInitGroups(float64(user), group);
     else jsInitGroups(float64(user), float64(group));
 }
 

@@ -39,7 +39,7 @@ export interface HostRequestDetails {
     referrerPolicy: string;
 }
 
-export declare function nativeRequestCreate(base: NativeRequest | null, url: string, options: HostRequestOptions, body: HostRequestBody, bytes: Uint8Array | null): NativeRequest;
+export declare function nativeRequestCreate(base: NativeRequest | null, url: string, options: HostRequestOptions, body: HostRequestBody, bytes?: Uint8Array): NativeRequest;
 export declare function nativeRequestDetails(request: NativeRequest): HostRequestDetails;
 export declare function nativeRequestHeaderPairs(request: NativeRequest): HostHeaderRecord[];
 export declare function nativeRequestUsed(request: NativeRequest): boolean;

@@ -1,10 +1,9 @@
 import type { NativeStream } from "../stream/native-host.js";
 
-export interface HostWorkerStart {
-    handle: WorkerHandle;
-    stdin: NativeStream | null;
-    stdout: NativeStream;
-    stderr: NativeStream;
+export interface HostWorkerArguments {
+    execArgv: string[] | null;
+    argv: string[] | null;
+    data: string | Uint8Array | null;
 }
 
 export interface HostWorkerCreateOptions {
@@ -22,6 +21,13 @@ export interface HostWorkerCreateOptions {
 export interface HostEnvironmentEntry {
     name: string;
     value: string;
+}
+
+export interface HostWorkerStart {
+    handle: WorkerHandle;
+    stdin: NativeStream | null;
+    stdout: NativeStream;
+    stderr: NativeStream;
 }
 
 export interface HostWorkerLimits {
@@ -45,7 +51,7 @@ export declare class MessagePortHandle {
 export declare class BroadcastChannelHandle {
     private constructor();
 }
-export declare function createWorker(filename: string, options: HostWorkerCreateOptions, execArgv: string[] | null, argv: string[] | null, workerData: string | Uint8Array | null): HostWorkerStart;
+export declare function createWorker(filename: string, options: HostWorkerCreateOptions, inputs: HostWorkerArguments): HostWorkerStart;
 export declare function terminateWorker(handle: WorkerHandle): Promise<number>;
 export declare function postWorkerMessage(handle: WorkerHandle, data: string | Uint8Array, transferPort: MessagePortHandle | null): void;
 export declare function onWorkerMessage(handle: WorkerHandle, listener: (message: string | Uint8Array, ports: MessagePortHandle[]) => void): () => void;

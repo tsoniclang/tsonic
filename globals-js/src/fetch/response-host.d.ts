@@ -19,8 +19,8 @@ export interface HostChunkResult {
     value: Uint8Array | null;
 }
 
-export declare function nativeResponseCreate(bodyText: string | null, bodyForm: NativeFormData | null, status: number, statusText: string, headerPairs: HostHeaderRecord[] | null): NativeResponse;
-export declare function nativeResponseCreateBytes(body: Uint8Array, status: number, statusText: string, headerPairs: HostHeaderRecord[] | null): NativeResponse;
+export declare function nativeResponseCreate(bodyText: string | null, bodyForm: NativeFormData | null, status: number, statusText: string, headerPairs?: HostHeaderRecord[]): NativeResponse;
+export declare function nativeResponseCreateBytes(body: Uint8Array, status: number, statusText: string, headerPairs?: HostHeaderRecord[]): NativeResponse;
 export declare function nativeResponseRedirect(url: string, status: number): NativeResponse;
 export declare function nativeResponseError(): NativeResponse;
 export declare function nativeResponseDetails(response: NativeResponse): HostResponseDetails;

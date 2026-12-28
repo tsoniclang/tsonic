@@ -17,7 +17,7 @@ export interface HostRequestFlags {
 
 export declare function guardSession(session: SessionPlatform): void;
 export declare function closeSession(session: SessionPlatform): Promise<void>;
-export declare function sendPing(session: SessionPlatform, payload: Uint8Array | null): Promise<void>;
+export declare function sendPing(session: SessionPlatform, payload?: Uint8Array): Promise<void>;
 export declare function localSettings(session: SessionPlatform): HostSettingsSnapshot;
 export declare function remoteSettings(session: SessionPlatform): HostSettingsSnapshot;
 export declare function requestStream(session: SessionPlatform, names: string[], values: string[][], fields: HostRequestFlags): StreamPlatform;

@@ -100,6 +100,6 @@ export async function* directoryEntries(path) {
     for await (const entry of directory) yield entryRecord(entry);
 }
 
-export function globEntries(pattern, cwd, exclude) {
+export function globEntries(pattern, cwd, exclude = null) {
     return nodeGlob(pattern, { cwd: cwd ?? undefined, exclude: exclude ?? undefined });
 }

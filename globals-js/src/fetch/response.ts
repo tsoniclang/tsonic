@@ -42,10 +42,12 @@ type ResponseDetails = {
 type ChunkResult = { done: boolean, value: uint8[] | null };
 
 function nativeResponseCreate(bodyText: string | null, bodyForm: NativeFormData | null, status: int32, statusText: string, headerPairs: HeaderRecord[] | null): NativeResponse {
-    return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText, sendHeaderRecordListOrNull(headerPairs));
+    if (headerPairs === null) return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText);
+    return jsNativeResponseCreate(bodyText, bodyForm, float64(status), statusText, sendHeaderRecordList(headerPairs));
 }
 function nativeResponseCreateBytes(body: Slice<uint8>, status: int32, statusText: string, headerPairs: HeaderRecord[] | null): NativeResponse {
-    return jsNativeResponseCreateBytes(body, float64(status), statusText, sendHeaderRecordListOrNull(headerPairs));
+    if (headerPairs === null) return jsNativeResponseCreateBytes(body, float64(status), statusText);
+    return jsNativeResponseCreateBytes(body, float64(status), statusText, sendHeaderRecordList(headerPairs));
 }
 declare function nativeResponseCreateStream(
     sequence: owned<AsyncSequence<uint8[]>>, blobType: string,
@@ -400,11 +402,6 @@ function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     result.reserve(items.count);
     for (const item of items) result.add(sendHeaderRecord(item));
     return move(result);
-}
-
-function sendHeaderRecordListOrNull(item: HeaderRecord[] | null): HostHeaderRecord[] | null {
-    if (item === null) return null;
-    return sendHeaderRecordList(item);
 }
 
 function readResponseDetails(item: HostResponseDetails_Object): ResponseDetails {

@@ -19,6 +19,7 @@ export class Editor implements ImplicitlyCopyable {
     }
 
     read(data: owned<uint8[] | null>): string[] {
+        if (data === null) return this.handle.read();
         return this.handle.read(data);
     }
 

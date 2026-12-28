@@ -37,6 +37,7 @@ export async function execFileNative(file: string, args: owned<string[]>, option
     return readNativeExecFileOutcome(result);
 }
 export function spawnSyncProcess(file: string, args: Slice<string>, options: NativeOptions, input: uint8[] | null): NativeSpawnSyncOutcome {
+    if (input === null) return readNativeSpawnSyncOutcome(jsSpawnSyncProcess(file, args, sendNativeOptions(options)));
     return readNativeSpawnSyncOutcome(jsSpawnSyncProcess(file, args, sendNativeOptions(options), input));
 }
 export async function waitChild(completion: ChildCompletion): Task<NativeWaitOutcome> {

@@ -37,7 +37,7 @@ export class Editor {
         return lines;
     }
 
-    read(data) {
+    read(data = null) {
         if (data === null) this.#input.emit("end");
         else this.#input.emit("data", data);
         return this.#takeLines();

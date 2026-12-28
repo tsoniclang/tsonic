@@ -21,7 +21,7 @@ export function closeSession(session) {
     });
 }
 
-export function sendPing(session, payload) {
+export function sendPing(session, payload = null) {
     return new Promise((resolve, reject) => {
         const cancelled = () => reject(new Error("ERR_HTTP2_PING_CANCEL: Ping cancelled"));
         if (session.destroyed || session.closed) return cancelled();

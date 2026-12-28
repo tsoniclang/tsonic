@@ -316,7 +316,7 @@ function requestInitFrom(options, body, defaultDuplex) {
     return init;
 }
 
-export function nativeRequestCreate(base, url, options, body, bytes) {
+export function nativeRequestCreate(base, url, options, body, bytes = null) {
     try {
         let value = null;
         if (body.text !== null) value = body.text;
@@ -400,7 +400,7 @@ function responseInitFrom(status, statusText, headerPairs) {
     return init;
 }
 
-export function nativeResponseCreate(bodyText, bodyForm, status, statusText, headerPairs) {
+export function nativeResponseCreate(bodyText, bodyForm, status, statusText, headerPairs = null) {
     try {
         let body = null;
         if (bodyText !== null) body = bodyText;
@@ -411,7 +411,7 @@ export function nativeResponseCreate(bodyText, bodyForm, status, statusText, hea
     }
 }
 
-export function nativeResponseCreateBytes(body, status, statusText, headerPairs) {
+export function nativeResponseCreateBytes(body, status, statusText, headerPairs = null) {
     try {
         return wrapResponse(new Response(
             body, responseInitFrom(status, statusText, headerPairs)));
@@ -420,7 +420,7 @@ export function nativeResponseCreateBytes(body, status, statusText, headerPairs)
     }
 }
 
-export function nativeResponseCreateStream(sequence, blobType, status, statusText, headerPairs) {
+export function nativeResponseCreateStream(sequence, blobType, status, statusText, headerPairs = null) {
     try {
         const response = new Response(ReadableStream.from(sequence),
             responseInitFrom(status, statusText, headerPairs));

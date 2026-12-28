@@ -9,7 +9,7 @@ export interface HostEditorOptions {
 
 export declare class Editor {
     constructor(options: HostEditorOptions);
-    read(data: Uint8Array | null): string[];
+    read(data?: Uint8Array): string[];
     write(text: string): string[];
     output(): string;
     closed(): boolean;

@@ -56,7 +56,7 @@ export declare class ChildCompletion {
 }
 export declare function spawnProcess(file: string, args: string[], options: HostNativeOptions): HostChildProcessHandle;
 export declare function execFileNative(file: string, args: string[], options: HostNativeOptions): Promise<HostNativeExecFileOutcome>;
-export declare function spawnSyncProcess(file: string, args: string[], options: HostNativeOptions, input: Uint8Array | null): HostNativeSpawnSyncOutcome;
+export declare function spawnSyncProcess(file: string, args: string[], options: HostNativeOptions, input?: Uint8Array): HostNativeSpawnSyncOutcome;
 export declare function waitChild(completion: ChildCompletion): Promise<HostNativeWaitOutcome>;
 export declare function killChild(handle: NodeChildProcess, signal: string): boolean;
 export declare function onChildExit(handle: NodeChildProcess, listener: (code: number | null, signal: string | null) => void): () => void;

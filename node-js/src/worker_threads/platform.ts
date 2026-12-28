@@ -3,6 +3,7 @@ import type { EnvironmentEntry } from "../process/environment";
 import {
     HostEnvironmentEntry,
     HostPortPair_Object,
+    HostWorkerArguments,
     HostWorkerCreateOptions,
     HostWorkerLimits_Object,
     HostWorkerStart_Object,
@@ -52,14 +53,14 @@ import type {
 } from "./native";
 
 export function createWorker(filename: string, options: WorkerCreateOptions, execArgv: string[] | null, argv: string[] | null, workerData: string | uint8[] | null): WorkerStart {
-    return readWorkerStart(jsCreateWorker(filename, sendWorkerCreateOptions(options), execArgv, argv, workerData));
+    return readWorkerStart(jsCreateWorker(filename, sendWorkerCreateOptions(options), new HostWorkerArguments(execArgv, argv, workerData)));
 }
 export async function terminateWorker(handle: WorkerHandle): Task<int32> {
     const result = await jsTerminateWorker(handle);
     return int32From(result);
 }
 export function postWorkerMessage(handle: WorkerHandle, data: string | uint8[], transferPort: MessagePortHandle | null): void {
-    if (typeof data === "string") jsPostWorkerMessage(handle, data, transferPort);
+    if (is<string>(data)) jsPostWorkerMessage(handle, data, transferPort);
     else jsPostWorkerMessage(handle, data, transferPort);
 }
 
@@ -82,12 +83,12 @@ export function createMessageChannel(): PortPair {
     return readPortPair(jsCreateMessageChannel());
 }
 export function portPostMessage(handle: MessagePortHandle, data: string | uint8[], transferPort: MessagePortHandle | null): void {
-    if (typeof data === "string") jsPortPostMessage(handle, data, transferPort);
+    if (is<string>(data)) jsPortPostMessage(handle, data, transferPort);
     else jsPortPostMessage(handle, data, transferPort);
 }
 
 export function channelPost(handle: BroadcastChannelHandle, data: string | uint8[]): void {
-    if (typeof data === "string") jsChannelPost(handle, data);
+    if (is<string>(data)) jsChannelPost(handle, data);
     else jsChannelPost(handle, data);
 }
 
