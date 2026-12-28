@@ -79,8 +79,8 @@ Use the service for sequential and append endpoints when a managed
 offset operation cannot supply their semantics. Preserve a real open-file
 identity through stat and close. Never seek then read or reopen by path.
 All currently mixed-direction synchronous waits over several child
-descriptors are service operations. A socket-only set uses the managed
-socket selector. Do not sequentially poll disjoint parts of a mixed set.
+descriptors are service operations. Use the same wait for socket-only sets under §6.
+Do not sequentially poll disjoint parts of a mixed set.
 
 The network records follow [the exact common shapes](../common/LLD-network.md#63-contract-records).
 Convert a validated numeric Address to IPAddress and IPEndPoint with
@@ -106,7 +106,7 @@ An exception during Close cannot restore ownership. Preserve the
 underlying cause, including a would-block result. Never infer success
 from an earlier poll. For the common poll mixed file and socket sets
 must use the same deadline. A thread-blocking wait is not asynchronous
-readiness. Wait and reference belong to the executor.
+readiness. The common broker owns readiness.
 
 Use managed options for IPv6-only, NoDelay, reset on close, buffer
 directions, broadcast, TTL, multicast loopback, keepalive and membership.
@@ -164,9 +164,6 @@ and aliases are irrelevant. A mismatch fails under the common rules.
 * loop.idle returns accumulated dispatcher wait nanoseconds.
 * timer.start owns one cancellable deadline. Reference it only when
   requested. A zero delay resumes on a later turn.
-* io.ready registers one direction with the executor and retains the
-  underlying owner until retirement. io.reference controls the lifetime
-  of waits on that endpoint without changing their results.
 * diagnostics.stack returns the calling target's stack text.
 
 All targets use the same keys. Preserve the checked callback, close
@@ -179,7 +176,13 @@ Common handles pending progress. After readiness read SO_ERROR once
 with GetSocketOption and throw the native SocketException on failure.
 The normal projection of a thrown native value preserves kind and code.
 
-Use one descriptor wait for every set, including only sockets.
+For asynchronous readiness use the common executor broker. Its tickets
+retain leases through cancellation or completion. The owner queries an
+ordinary reference flag with the optional third input of suspend. Changing
+the flag affects executor liveness independently of the operation result.
+The platform supplies no readiness or reference runtime role.
+
+For a synchronous call use one descriptor wait for every set, including only sockets.
 Keep a lease on each position until completion, even for duplicate
 entries. Preserve order, independent directions and terminal events.
 The service owns the one millisecond deadline, retries on interruption
@@ -320,8 +323,8 @@ The io.close operation seals admission and invalidates registrations.
 An outstanding lease postpones disposal until the last user leaves.
 A repeated close cannot release another identity. The lease is an opaque
 platform owner. It is released on ordinary, failed and cancelled exits.
-Its one backing resource is closed exactly once by the runtime. Ready
-and reference use the same identity. Inactive handles reject new leases.
+Its one backing resource is closed exactly once by the runtime.
+Inactive handles reject new leases.
 Use io.descriptor only when lending to a service operation.
 
 ### 10.1. Handoff from the service
