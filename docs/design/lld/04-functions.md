@@ -255,6 +255,14 @@ other use of the same function. Preserve independent shortening and
 release failures, handlers, control transfers and delayed execution.
 The Rust writer must not scan suppliers to infer a failure contract.
 
+A protected block precedes its handler and finalizer in the Rust tree.
+Record the catch destinations and waiting numbers actually written into
+the block, including those reached through a failed end. Emit a handler
+only if a jump names it. Emit resume arms only for numbers saved by that
+routine. A missing invocation edge cannot leave a stray error return in
+an ordinary function with a plain result. This is a use of Rust labels,
+without a second analysis of control flow.
+
 Check the private chain through a function value, both orders of mixed
 deliveries, boundary values, captures, method slots, task starts and
 release failures in `test/output/deliveries.test.mjs`.
