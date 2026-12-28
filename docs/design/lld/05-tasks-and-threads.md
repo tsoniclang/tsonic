@@ -122,3 +122,43 @@ Call `both` from JavaScript with a rejected first argument and a pending second.
 2. `test/programs/start.test.mjs` runs programs with each form of `main`.
 3. `test/runtime/sharing/worker-locks.test.mjs` and `test/runtime/sharing/shared.test.mjs` use several threads. `test/runtime/sharing/mutex.test.mjs` has several owners of a list, a map and functions in one thread, with and without `worker`.
 4. 100,000 items and tasks that are ready do not grow the stack.
+
+## 13. Completion on the Node loop
+
+Use the checked runtime keys of shared part 9. The runtime catalog
+maps a key to one export, for selection and emission alike. Bind both
+task.suspend signatures to suspend in async/suspension.mjs. Keep the
+ordinary Promise result. Retain the callbacks only for this subscription.
+
+Register synchronously. Accept the first signal, even during entry.
+Deliver by queueMicrotask after successful registration. A throwing
+register invalidates the signal and releases all callbacks without
+calling detach. Retire the entry before detach on delivery or close.
+Closing a pending task also suppresses a queued result. End all owned
+callbacks once. Preserve the incoming failure on delivery unless cleanup
+replaces it. A second resume or a recursive close does nothing.
+
+Use one set of pending subscriptions on the owner. At Node beforeExit
+ask each still pending question. Omission means true. On a throw offer
+the failure through the same resume. Recheck membership after each
+call. Give newly queued work its turn before deciding again. When no
+claim remains close the pending subscriptions. A false answer alone
+never closes a wait while another claim remains.
+
+While idle with a claim, reference one quiet MessagePort. Release this
+claim on the next asynchronous callback with a temporary before hook.
+Only beforeExit may ask again. Run no user code in the hook. Remove
+the hook, reference and listener when empty. Do no polling or periodic
+wake. A referenced Node operation keeps its own claim throughout.
+
+Use the existing background observer for task.background. Return an
+idempotent stop that invokes the pending suspension's own close. Use
+the same close on abandonment. Preserve the native Promise limits in
+§6. Observe late errors and never cancel an independent host operation.
+Use the existing thread failure path for task.uncaught. Schedule
+task.microtask with queueMicrotask. Release the callback on all exits.
+
+Run the shared six suspension programs in fresh projects. Check exit
+status, exact trace and timeout. Check registration failure, duplicate
+and reentrant signals, close before delivery, release failure, a change
+on a later unreferenced turn and two independent subscriptions.
