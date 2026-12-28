@@ -2,7 +2,7 @@ import { Endpoint } from "./io";
 import { processSlot } from "./loop";
 import { register as registerSignal, unregister } from "./process/signals";
 import { EINVAL } from "libc";
-import { read_to_string } from "std::fs";
+import { File, read_to_string } from "std::fs";
 import { umask } from "libc";
 import { linux } from "./system/host";
 import { size_of, zeroed } from "std::mem";
@@ -203,9 +203,13 @@ export function fileMask(mask: uint32 | null): uint32 {
     return uint32(old);
 }
 
-export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
+export function signalFile(number: int32, nativeCode: (error: Error) => int32 | null): File {
     if (number <= 0 || number >= 128) throw IoError.from_raw_os_error(EINVAL);
-    return new Endpoint(registerSignal(number, nativeCode));
+    return registerSignal(number, nativeCode);
+}
+
+export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
+    return new Endpoint(signalFile(number, nativeCode));
 }
 
 export function releaseSignal(number: int32): void {

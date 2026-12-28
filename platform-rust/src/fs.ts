@@ -1,7 +1,7 @@
 import {
     metadata, symlink_metadata, Metadata, read_link, read_dir, FileType,
     remove_file, remove_dir, remove_dir_all, hard_link, rename as renamePath, DirBuilder,
-    OpenOptions, Permissions, set_permissions
+    File, OpenOptions, Permissions, set_permissions
 } from "std::fs";
 import { chown, lchown, symlink } from "std::os::unix::fs";
 import { CString } from "std::ffi";
@@ -81,7 +81,7 @@ export function directoryEntries(path: string): Entries {
     return { names: move(names), kinds: move(kinds) };
 }
 
-export function open(path: string, flags: uint32, mode: uint32): Endpoint {
+export function openFile(path: string, flags: uint32, mode: uint32): File {
     let options = new OpenOptions();
     options.read((flags & 1) !== 0);
     options.write((flags & 2) !== 0);
@@ -91,8 +91,11 @@ export function open(path: string, flags: uint32, mode: uint32): Endpoint {
     options.create_new((flags & 32) !== 0);
     if ((flags & 64) !== 0) options.custom_flags(O_SYNC);
     options.mode(mode);
-    const file = options.open(path);
-    return new Endpoint(move(file));
+    return options.open(path);
+}
+
+export function open(path: string, flags: uint32, mode: uint32): Endpoint {
+    return new Endpoint(openFile(path, flags, mode));
 }
 
 export function statFile(port: Endpoint): int64[8] {
