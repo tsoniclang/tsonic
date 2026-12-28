@@ -7,6 +7,14 @@
         "requires": "nothing",
         "inputs": [{"escapes": "no"}]
     },
+    "claim": {
+        "runtime": "failure.claim",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "inputs": [{"escapes": "no"}]
+    },
     "damaged": {
         "runtime": "failure.damaged",
         "fails": false,

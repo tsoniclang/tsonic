@@ -1,3 +1,4 @@
+import { claim } from "../host-failure";
 import { List, Entry } from "./list";
 import { Queue } from "../collections/queue";
 import type { Notice } from "./types";
@@ -177,10 +178,23 @@ export class Owner implements Copyable {
         return this.deliver("failure", 0, value, false);
     }
 
+    // The caller has already claimed the report for this delivery.
+    offer(report: owned<Error>, task: boolean): void {
+        try {
+            if (this.uncaught(report.message, task)) return;
+        } catch (failure) {
+            claim(failure);
+            throw move(failure);
+        }
+        throw move(report);
+    }
+
     private guarded(channel: string, number: int32, notice: Warning | null): void {
         try { this.deliver(channel, number, notice, false); }
         catch (error) {
-            if (!this.uncaught(error.message, false)) throw move(error);
+            const report = claim(error);
+            if (report === null) throw move(error);
+            this.offer(move(report), false);
         }
     }
 

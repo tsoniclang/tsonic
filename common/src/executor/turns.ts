@@ -78,7 +78,8 @@ export class Turns {
     running: uint64;
     stopping: boolean;
     awaitingPost: boolean;
-    failed: boolean;
+    failure: Error | null;
+    started: boolean;
     ended: boolean;
     revision: uint64;
 
@@ -97,7 +98,8 @@ export class Turns {
         this.running = 0;
         this.stopping = false;
         this.awaitingPost = false;
-        this.failed = false;
+        this.failure = null;
+        this.started = false;
         this.ended = false;
         this.revision = 0;
     }

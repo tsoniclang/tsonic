@@ -1,5 +1,8 @@
 import { slot } from "platform:loop";
 import { now } from "platform:clock";
+import { claim } from "../host-failure";
+import { eventOwner } from "../events/program";
+import { notifyEnding } from "../process/status";
 import { arm, wait, shutdown } from "./broker";
 import { Port } from "./posts";
 import { Turns, Job, Frame, Subscription, Question, Action, Poll, Deliver } from "./turns";
@@ -7,23 +10,14 @@ import { Turns, Job, Frame, Subscription, Question, Action, Poll, Deliver } from
 export { Port, post } from "./posts";
 
 type Register = (resume: owned<Deliver>) => void;
-type Offer = (error: Error, task: boolean) => boolean;
-
-class Listener {
-    readonly offer: origins<Offer, offer>;
-
-    constructor(offer: owned<Offer>) { this.offer = move(offer); }
-}
 
 class Loop {
     readonly port: Port;
     readonly state: Mutex<Turns>;
-    readonly listener: Mutex<Shared<Listener> | null>;
 
     constructor() {
         this.port = new Port(arm());
         this.state = new Mutex<Turns>(new Turns());
-        this.listener = new Mutex<Shared<Listener> | null>(null);
     }
 
     ticket(): uint64 {
@@ -31,32 +25,25 @@ class Loop {
         return guard.value.issue();
     }
 
-    fail(): void {
+    private fail(error: owned<Error>): void {
         using guard = this.state.lock();
-        guard.value.failed = true;
+        guard.value.failure = move(error);
     }
 
     failed(): boolean {
         using guard = this.state.lock();
-        return guard.value.failed;
+        return guard.value.failure !== null;
     }
 
-    private currentListener(): Shared<Listener> | null {
-        using guard = this.listener.lock();
-        if (guard.value === null) return null;
-        return copy(guard.value);
+    offer(report: owned<Error>, task: boolean): void {
+        try { eventOwner().offer(move(report), task); }
+        catch (error) { this.fail(move(error)); }
     }
 
-    report(error: Error, task: boolean): void {
-        const listener = this.currentListener();
-        try {
-            if (listener !== null && listener.value.offer(error, task)) return;
-        } catch (failure) {
-            // The target reports the listener failure. Never reenter that listener.
-            this.fail();
-            return;
-        }
-        this.fail();
+    private report(error: owned<Error>, task: boolean): void {
+        const report = claim(error);
+        if (report === null) this.fail(move(error));
+        else this.offer(move(report), task);
     }
 
     take(id: uint64): Subscription | null {
@@ -199,49 +186,72 @@ class Loop {
         return true;
     }
 
-    finishTurn(): boolean {
+    private drain(): void {
+        let notified = false;
         while (true) {
-            const action = this.micro();
-            if (action === null) break;
-            if (this.failed()) continue;
-            try { action.value.invoke(); }
-            catch (error) { this.report(error, false); }
-        }
-        if (!this.failed()) {
-            const depth = this.admit();
-            if (depth !== 0) {
-                wait(0, depth);
-                this.admit();
-                const id = this.next();
-                if (id !== 0) this.dispatch(id);
-                return false;
+            try {
+                const action = this.micro();
+                if (action !== null) {
+                    if (this.failed()) continue;
+                    notified = false;
+                    try { action.value.invoke(); }
+                    catch (error) { this.report(move(error), false); }
+                    continue;
+                }
+                if (!this.failed()) {
+                    const depth = this.admit();
+                    if (depth !== 0) {
+                        wait(0, depth);
+                        this.admit();
+                        const id = this.next();
+                        if (id !== 0) {
+                            notified = false;
+                            this.dispatch(id);
+                        }
+                        continue;
+                    }
+                    const delay = this.timeout();
+                    if (this.port.pending()) continue;
+                    if (delay !== null) {
+                        if (delay !== 0) wait(delay, 0);
+                        continue;
+                    }
+                    if (!notified) {
+                        notified = true;
+                        try { notifyEnding(eventOwner(), true, 0); }
+                        catch (error) { this.report(move(error), false); }
+                        continue;
+                    }
+                }
+                if (this.retireOne()) continue;
+                if (this.port.retire(this.failed())) return;
+            } catch (error) {
+                this.report(move(error), true);
             }
-            const delay = this.timeout();
-            if (this.port.pending()) return false;
-            if (delay !== null) {
-                if (delay !== 0) wait(delay, 0);
-                return false;
-            }
         }
-        if (this.retireOne()) return false;
-        return this.port.retire(this.failed());
     }
 
     drive(): int32 {
-        while (true) {
-            try {
-                if (this.finishTurn()) break;
-            } catch (error) {
-                this.report(error, true);
-            }
+        {
+            using guard = this.state.lock();
+            if (guard.value.started) throw new Error("Executor already started");
+            guard.value.started = true;
         }
+        this.drain();
         {
             using guard = this.state.lock();
             guard.value.ended = true;
         }
         try { shutdown(); }
-        catch (error) { this.report(error, true); }
-        return this.failed() ? 1 : 0;
+        catch (error) { this.report(move(error), true); }
+        const code = notifyEnding(eventOwner(), false, this.failed() ? 1 : 0);
+        let finalError: Error | null = null;
+        {
+            using guard = this.state.lock();
+            finalError = replace(guard.value.failure, null);
+        }
+        if (finalError !== null) throw move(finalError);
+        return code;
     }
 }
 
@@ -281,8 +291,10 @@ export function stop(ticket: uint64): void {
 }
 
 export function uncaught(error: Error): void {
+    const report = claim(error);
+    if (report === null) return;
     const owner = slot<Loop>(create);
-    owner.value.report(error, false);
+    owner.value.offer(move(report), false);
 }
 
 export function microtask(action: owned<Action>): void {
@@ -356,20 +368,7 @@ export function timer(delay: uint32, referenced: boolean, deliver: owned<Deliver
     return id;
 }
 
-export function run(offer: owned<Offer>): int32 {
+export function run(): int32 {
     const owner = slot<Loop>(create);
-    const listener = new Shared<Listener>(new Listener(move(offer)));
-    {
-        using guard = owner.value.listener.lock();
-        if (guard.value !== null) throw new Error("Executor already running");
-        guard.value = move(listener);
-    }
-    try { return owner.value.drive(); }
-    finally {
-        let retired: Shared<Listener> | null = null;
-        {
-            using guard = owner.value.listener.lock();
-            retired = replace(guard.value, null);
-        }
-    }
+    return owner.value.drive();
 }
