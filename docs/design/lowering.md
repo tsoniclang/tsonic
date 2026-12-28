@@ -21,6 +21,7 @@ These are the Rust decisions in the common register `12-lowering/unsafe-exceptio
 |---|---|---|
 | Rust | row 24: device, given address, declared C call | asked for by the program or an exact required boundary, small part of its own, proof beside it |
 | Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
+| Rust | row 24: unsafe(() => host()) for a native unsafe fn | the user writes unsafe around exactly this call, the linked declaration carries its safety premise, only the invocation stands inside; Ada A-2221, Claude, Jeswin by the standing yes for deliberate unsafe |
 | Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
 
 ## Selection rules
@@ -433,7 +434,7 @@ A type, subject, state or origin row can constrain another row without emitting 
 | `AggregateConstant` | `const a = [1, 2]` | Ordered components | `[1,2]` |
 | `FilledConstant` | `const a = new uint8[16]()` | Extent, zeros and changed positions | `[0u8; 16]` |
 | `CallableConstant` | `const f = twice` | Selected instance or external | `twice` |
-| `Origin.Acknowledged` | `unsafe(() => host())` | Acknowledged use | `provider::read(x)` |
+| `Origin.Acknowledged` | `unsafe(() => host())` | Only the exact linked call whose checked safety premise this acknowledgement covers | `unsafe { provider::read(x) }` |
 | `Origin.Written` | `f()` | Written site | `f(x)` |
 | `Origin.Transfer` | `move(x)` | Explicit transfer | `let y = x` |
 | `Origin.ImplicitCopy` | `const y = n` | Implicit copy proof | `x.clone()` |
