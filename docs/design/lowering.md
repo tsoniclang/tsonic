@@ -742,3 +742,19 @@ empty stack after the last number. The enclosing type cannot end the
 same child a second time. Do not split a group between this traversal
 and an enclosing release that still depends on stable addresses.
 Check a chain, siblings, taking an arm, and a read before the end.
+
+### 30.4.1. Pass a typed union read by value
+
+A read of a stored union is a small copyable view. Pass that view
+by value at a call. Its tag and the selected loan travel together.
+The callee owns only the view and never the value it names. Retain
+the origin and read-only rights of the referenced arm. A stored
+view can be used again. Do not change a mutable or owning input.
+
+Mojo 1.3 can report an abandoned owner when a temporary read view
+is itself borrowed by a call, the owner is consumed and an unrelated
+operation returns a pointer with an unrestricted mutable origin.
+This occurs even with a single integer and no recursion. Giving the
+callee its own view ends that temporary at the call. Check a read,
+transfer and subsequent state access in that order. Do not extend
+the owner lifetime, cast a loan or add a heap allocation.
