@@ -1,3 +1,4 @@
+import { Lock as HostLock, WaitSet as HostWaitSet } from "./native/threads.js";
 import { attr, native } from "lang:attributes";
 import { Send, Sync } from "lang:capabilities";
 import { once } from "lang:ownership";
@@ -39,7 +40,7 @@ export declare function scope(body: (s: Group) => void): void;
 
 // Each Lock tracks the actual execution holding it. enter returns false
 // only for reentry. Another execution waits until the grant is returned.
-attr(native({ category: "owner", release: "platform" }), {
+attr(native({ binds: HostLock, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     enter: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     leave: native({ thread: "any", fails: false, reenters: false,
@@ -54,7 +55,7 @@ export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
 // The first wait records the lock identity. Return false for another
 // lock without releasing it. Otherwise enroll and release atomically,
 // then reacquire before returning true or throwing. Never save a signal.
-attr(native({ category: "owner", release: "platform" }), {
+attr(native({ binds: HostWaitSet, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     wait: [native({ thread: "any", fails: true, reenters: false,
         requires: { text: "Hold the current grant with no content loans." } }),
