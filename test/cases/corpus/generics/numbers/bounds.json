@@ -17,11 +17,11 @@
       ]
     },
     {
-      "rule": "every other union is no bound",
+      "rule": "a bound needs at least two distinct scalars and excludes other unions",
       "cases": [
         {
           "name": "a-text-or-one-type", "library": true,
-          "refused": [{ "code": "KIND01", "at": "int32 | string", "start": 21, "end": 35, "related": [] }, { "code": "SYN03", "at": "(", "start": 73, "end": 74, "related": [] }, { "code": "KIND01", "at": "int32 | int32", "start": 139, "end": 152, "related": [] }, { "code": "KIND01", "at": "int32", "start": 190, "end": 195, "related": [] }]
+          "refused": [{ "code": "SYN03", "at": "(", "start": 73, "end": 74, "related": [] }, { "code": "KIND01", "at": "int32 | int32", "start": 139, "end": 152, "related": [] }, { "code": "KIND01", "at": "int32", "start": 190, "end": 195, "related": [] }]
         },
         { "name": "null", "library": true, "refused": [{ "code": "KIND01", "at": "int32 | null", "start": 28, "end": 40, "related": [] }] },
         {
