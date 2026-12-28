@@ -17,9 +17,16 @@ a transferred state. Each update reuses one schedule for consecutive
 complete blocks. For SHA-384 and SHA-512, only the compression loop
 splits the 64-bit words into high and low halves. See [the hash contract](LLD-crypto.md#2-hash-state).
 
+## Working with common:threads
+
+* [Keep state in a slot](docs/slot.md) for a process, a thread or an executor.
+* [Send items through a bounded channel](docs/channel.md) between tasks or workers.
+* [Borrow data in scoped threads](docs/scope.md) and join every job before returning.
+* [Wait on a condition](docs/wait.md) until a protected value meets a test.
+
 ## Running work on another thread
 
-Use `common:threads` on Rust, C# or Mojo. Both operations take one job
+On Rust, C# or Mojo, `spawn` and `pooled` each take one job
 that can run at most once. Its captured owners and its result must be
 safe to send to another thread.
 
@@ -28,7 +35,7 @@ import { spawn, pooled } from "common:threads";
 
 export async function main(): Task<void> {
     const thread = spawn<int32>(() => 21);
-    const first = thread.join();
+    const first = move(thread).join();
     const sum = await pooled<int32>(() => first + 21);
     if (sum !== 42) throw new Error("thread result");
 }
