@@ -247,8 +247,20 @@ buffer is insufficient. Never manufacture function pointers at a call.
 
 ## 6. Approval boundary
 
-The signed list in part 8 permits no C# unsafe context. A native address
-or special alignment requested explicitly by the program needs a proved
-safe managed representation or a separate decision by core. Never route
-that case through an unchecked helper. Package ownership alone grants
-no permission to use an unapproved operation.
+Ordinary code, foreign projections under shared part 14, cast and
+identity stay under the zero-unsafe rule in part 8. The separate core
+decision for shared part 30 admits only these generated operations for
+selected explicit storage uses. No handwritten implementation is admitted.
+
+| Selected role | Projection and proof |
+| --- | --- |
+| heapAllocate | Zero gives the zero sentinel. Otherwise check native count times stride before NativeMemory.Alloc. The checked layout needs at most the natural alignment of a 64-bit numeric leaf on supported targets. Translate overflow and unavailable storage to a checked fault. |
+| freeBlock | Skip the sentinel. The caller promises the original typed block and count once, with no further access. Use NativeMemory.Free of that original base. |
+| offset | Check signed displacement times stride and address addition before use. Zero preserves the original address. The explicit obligation covers one live allocation through one past its end. |
+| read | Only numeric leaf loads with the CLR unmanaged constraint. The caller proves lifetime, alignment, complete initialization and no conflict. |
+| write | Read the input before replacing each numeric leaf. Plain has no managed claim. Require a complete source and exclusive, live, aligned target. |
+| copyPrefix | Check byte count as for allocation. Skip zero. Use NativeMemory.Copy in source to target order only under the explicit initialized, disjoint, sufficient-storage obligation. |
+
+No operation here accepts a movable interior address. Unknown alignment
+must fail selection. Arithmetic violations in a nonfailing unsafe operation
+are broken caller conditions. Never wrap and access a different address.

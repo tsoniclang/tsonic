@@ -230,6 +230,19 @@ an assembly behind `File.ReadAllText(path)`, check and generate again.
 The SDK consumes the user's project directly. Shared part 13 B8 requires
 a record of the checked inputs in the manifest.
 
+### Isolated raw storage projection
+
+Only if part 10 §6 selects a raw primitive, include the exact generated
+unit as a separate compiler input. The existing Tsonic.targets also carries
+the isolated compilation when no package image is required. Verify the
+unit against its emitted SHA-256 before compiling it. Use the SDK Csc task
+with the platform references, no project sources, no default response
+file and unsafe support only on that task. Reference its result locally.
+Keep the application, runtime, providers and foreign imports compiled
+under their ordinary settings. Do not set a project-wide unsafe switch.
+Verify a client still rejects an unsafe source and a changed unit before
+running a program. Exercise an ordinary application without this target.
+
 ## 5. Manifest
 
 Use part 1’s manifest, including `types`. Give the framework and `runtimeId`

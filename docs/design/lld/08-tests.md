@@ -453,7 +453,15 @@ and comments in emitted C#. Check qualified, escaped, aliased and static
 imports. Include negative controls for each forbidden family. A package
 decision never widens this ordinary-output boundary.
 
-Require zero forbidden sites in templates and generated output.
+Require zero forbidden sites in ordinary templates and generated output.
+The core decision for part 10 §6 is restricted to a separate compiler
+projection for explicit raw storage. At its exact path check the entire
+generated unit including operation order, signatures and bodies. Admit
+only the selected allocation, release, copy, load and store templates.
+Check the printer and the isolated build task independently. Mutate a
+site, add an extra method, change the source path and add handwritten
+unsafe application code. All must fail. Cast, identity, unused imports
+and unreachable closed operations must require no such unit or flag.
 Recheck ordinary projects with compiler unsafe support disabled.
 The signed C# row in 12-lowering/unsafe-exceptions.md has no unsafe
 exception. Pin this empty set in the test and verify the external row
