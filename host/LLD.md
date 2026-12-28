@@ -123,7 +123,12 @@ ImplicitlyCopyable and keep its explicit retirement operation. Otherwise
 generate an owned class with one @drop method. Move the selected
 retirement reader into the internal handles module as a private function
 and call it from @drop with the live token. Generate the same argument
-encoding, status checks and failure path as for an explicit retirement.
+encoding and status checks as for an explicit retirement. Require a
+non-failing retirement operation for an owned resource. Only the hook
+can retire a live owned token. An expired token during that call means
+the service is damaged. Consume the failure report and call the same
+non-failing stop operation as for a damaged reply. No error escapes a
+hook. Explicit retirement can still report an ordinary closed resource.
 Never offer both forms of retirement. Loaning an owned token does not
 move it. A returned owner moves once. Pending owners remain subject to
 the same take, finish and discard rules until their publication commits.
