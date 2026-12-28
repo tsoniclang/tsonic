@@ -133,6 +133,32 @@ comparison in §7 and complete messages in §9 independent of this choice.
 For a zero-byte input key use common HKDF because .NET 11
 HKDF.DeriveKey can reject a default empty span on Linux.
 
+### JavaScript incremental state
+
+Use the transferable common state. On Node 26.13.1 a worker receiving
+a posted Hash cannot call update, copy or digest on it. A transfer list
+containing the handle raises DataCloneError. A mutex can serialize access
+but cannot transport the handle. An input log for replay would grow with
+the message. Node supplies the complete-message operations in §9.
+
+Within each update fill any existing tail first. Pass all following
+whole blocks as one borrowed range, beginning exactly after that tail.
+Choose the compression function once for that range using the algorithm,
+including when the range length is a multiple of both block widths.
+Allocate the schedule and constant tables once per range. Overwrite
+all schedule positions before reusing them. Read words by byte offset
+from the same borrowed range. Carry forward the chaining state between
+blocks. Save only the final partial block. A drained tail or padding
+block takes the same path. No scratch storage belongs to the snapshot.
+
+Compare each algorithm on 64 updates of a guarded 1,000,000-byte window.
+Include construction and the final digest of a snapshot on both paths.
+Prepare data and compare results outside the interval. In a Node worker,
+continue a posted common state after an incomplete block and compare
+the result with the same prefix and suffix on the original thread.
+Exercise independent copies, repeated digest and updates after digest
+with the common vectors.
+
 ### C# incremental state
 
 On Linux x64 in Release, processing a single 64,000,000-byte SHA-256

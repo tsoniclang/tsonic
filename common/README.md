@@ -8,3 +8,10 @@ operations that require the host.
 The compiler and library packages bring in this dependency. Applications
 use the public modules. The [contracts](contracts) describe the operations
 that the platform packages supply.
+
+## Hashing
+
+On JavaScript, a complete message uses Node. Incremental hashing keeps
+the chaining state and a partial block in Tsonic so a worker can continue
+a transferred state. Each update reuses one schedule for consecutive
+complete blocks. See [the hash contract](LLD-crypto.md#2-hash-state).
