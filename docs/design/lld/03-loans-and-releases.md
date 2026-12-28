@@ -365,3 +365,15 @@ The release of recursive data uses a list of continuations instead of a native c
 | 300,000 values inside each other: through the last part and the first, a list, a map, a union, an interface value, an environment and a `Shared` | programs: `deep` |
 | `if(c) take(move(x))`, two guards where the first writes the second's input, empty finalizer, and replacement with a failing hook | inspect state and action trace on success, failure and close |
 | `const w=x.weak()` then upgrade, a native backing with only wildcard users and mixed captures under dynamic dispatch | compare order and last failure at both optimization levels |
+
+### Recursive owners held by the traversal
+
+[Lowering §30.4](../lowering.md#304-recursive-owners-with-inline-fields)
+uses the shared recursive group as the unit of selection. For a group
+which can transfer all pending values, enter the typed traversal once
+with the root. Each step removes a value from its typed stack and
+moves its children into their own stacks. Preserve reverse field order.
+Pass the corresponding loop through to each hook. The work stacks have
+no pending owners on return. Keep failures, outstanding loans and
+work from an enclosing traversal outside this selection until their
+continuations can be represented with their owners.

@@ -693,3 +693,31 @@ a mutable, fallibly initialized owner. Reject this selected role in
 link selection at its use site before emitting files. An unused
 declaration has no effect. A mere spelling such as `processSlot` does
 not identify the role. Signal handling belongs to the service.
+
+### 30.4. Recursive owners with inline fields
+
+Use the shared recursive ownership groups and the inline storage
+edges. When a closed group consists of ordinary classes or records
+and tagged unions, a cycle through a union needs a finite size. Store
+the inline recursive arm as an Optional of OwnedPointer to its actual
+type. Read through that owner. Its read origin is the interior of
+the pointed-to value. Transfer the arm with `into_inner` exactly once.
+Never separate the allocation from its owner.
+
+For a group with no borrowed fields, no failing end, and no other
+planned work entering or leaving it, the release traversal can own
+all pending values. Use one stack of type numbers and one stack of
+typed values per member. Each number corresponds to exactly one
+unconsumed owner in its stack. Pop a number, consume its owner, run
+the hook before touching fields and put the owned children on the
+stacks in declaration order. The last field therefore ends first,
+including its descendants. A union sends only its selected child
+onward. Absence and native leaves schedule nothing. Preserve the loop
+argument if the hook needs it.
+
+Each entry gives the traversal one owner. No recursive native call,
+saved address, untyped payload or delayed free is needed. Consume each
+empty stack after the last number. The enclosing type cannot end the
+same child a second time. Do not split a group between this traversal
+and an enclosing release that still depends on stable addresses.
+Check a chain, siblings, taking an arm, and a read before the end.

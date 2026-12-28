@@ -91,6 +91,8 @@ For like word layouts copy only the occupied representation, through equal-lengt
 
 **Recursive release without an inline cycle.** [Lowering §30.3](../lowering.md#303-typed-fields-in-a-release-traversal) keeps the typed fields and supplies the active one to the work list. A list of the same union does not require a box for the union arm.
 
+**Inline recursion.** [Lowering §30.4](../lowering.md#304-recursive-owners-with-inline-fields) keeps the typed optional. The extra owner at a recursive edge is an OwnedPointer. Use the origin of the value behind that owner. Take the owner and consume it when moving the arm out.
+
 **Other unions with a recursive box or device layout.**
 
     struct Union_1(Movable):
