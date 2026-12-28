@@ -1,130 +1,105 @@
-// Owns the console class and its native declarations.
-declare function nativeLog(text: string): void;
-declare function nativeError(text: string): void;
-declare function nativeWarn(text: string): void;
-declare function nativeInfo(text: string): void;
-declare function nativeDebug(text: string): void;
-declare function nativeTrace(text: string): void;
-declare function nativeTraceEmpty(): void;
-declare function nativeAssert(condition: boolean): void;
-declare function nativeAssertText(condition: boolean, text: string): void;
-declare function nativeCount(): void;
-declare function nativeCountLabel(label: string): void;
-declare function nativeCountReset(): void;
-declare function nativeCountResetLabel(label: string): void;
-declare function nativeTime(): void;
-declare function nativeTimeLabel(label: string): void;
-declare function nativeTimeLog(): void;
-declare function nativeTimeLogLabel(label: string): void;
-declare function nativeTimeEnd(): void;
-declare function nativeTimeEndLabel(label: string): void;
-declare function nativeGroup(text: string): void;
-declare function nativeGroupEmpty(): void;
-declare function nativeGroupCollapsed(text: string): void;
-declare function nativeGroupCollapsedEmpty(): void;
-declare function nativeGroupEnd(): void;
-declare function nativeDir(text: string): void;
+import { output } from "./console/output.js";
 
 export class console {
     private constructor() {}
 
     static log(...parts: Slice<string>): void {
-        nativeLog(parts.join(" "));
+        output().log(parts.join(" "));
     }
 
     static error(...parts: Slice<string>): void {
-        nativeError(parts.join(" "));
+        output().error(parts.join(" "));
     }
 
     static warn(...parts: Slice<string>): void {
-        nativeWarn(parts.join(" "));
+        output().warn(parts.join(" "));
     }
 
     static info(...parts: Slice<string>): void {
-        nativeInfo(parts.join(" "));
+        output().info(parts.join(" "));
     }
 
     static debug(...parts: Slice<string>): void {
-        nativeDebug(parts.join(" "));
+        output().debug(parts.join(" "));
     }
 
     static trace(...parts: Slice<string>): void {
         if (parts.count === 0) {
-            nativeTraceEmpty();
+            output().trace();
         } else {
-            nativeTrace(parts.join(" "));
+            output().trace(parts.join(" "));
         }
     }
 
     static assert(condition: boolean): void {
-        nativeAssert(condition);
+        output().assert(condition);
     }
 
     static assert(condition: boolean, text: string): void {
-        nativeAssertText(condition, text);
+        output().assert(condition, text);
     }
 
     static count(): void {
-        nativeCount();
+        output().count();
     }
 
     static count(label: string): void {
-        nativeCountLabel(label);
+        output().count(label);
     }
 
     static countReset(): void {
-        nativeCountReset();
+        output().countReset();
     }
 
     static countReset(label: string): void {
-        nativeCountResetLabel(label);
+        output().countReset(label);
     }
 
     static time(): void {
-        nativeTime();
+        output().time();
     }
 
     static time(label: string): void {
-        nativeTimeLabel(label);
+        output().time(label);
     }
 
     static timeLog(): void {
-        nativeTimeLog();
+        output().timeLog();
     }
 
     static timeLog(label: string): void {
-        nativeTimeLogLabel(label);
+        output().timeLog(label);
     }
 
     static timeEnd(): void {
-        nativeTimeEnd();
+        output().timeEnd();
     }
 
     static timeEnd(label: string): void {
-        nativeTimeEndLabel(label);
+        output().timeEnd(label);
     }
 
     static group(...parts: Slice<string>): void {
         if (parts.count === 0) {
-            nativeGroupEmpty();
+            output().group();
         } else {
-            nativeGroup(parts.join(" "));
+            output().group(parts.join(" "));
         }
     }
 
     static groupCollapsed(...parts: Slice<string>): void {
         if (parts.count === 0) {
-            nativeGroupCollapsedEmpty();
+            output().groupCollapsed();
         } else {
-            nativeGroupCollapsed(parts.join(" "));
+            output().groupCollapsed(parts.join(" "));
         }
     }
 
     static groupEnd(): void {
-        nativeGroupEnd();
+        output().groupEnd();
     }
 
     static dir(text: string): void {
-        nativeDir(text);
+        output().dir(text);
     }
 }

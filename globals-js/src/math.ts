@@ -1,41 +1,15 @@
 import { isFinite as finiteValue, isNaN as nanValue } from "./number";
-
-// Owns the Math class and its native declarations.
-declare function nativeAbs(x: float64): float64;
-declare function nativeCeil(x: float64): float64;
-declare function nativeFloor(x: float64): float64;
-declare function nativeTrunc(x: float64): float64;
-declare function nativeRound(x: float64): float64;
-declare function nativeSign(x: float64): float64;
-declare function nativeSqrt(x: float64): float64;
-declare function nativeCbrt(x: float64): float64;
-declare function nativeHypot(values: Slice<float64>): float64;
-declare function nativeMin(values: Slice<float64>): float64;
-declare function nativeMax(values: Slice<float64>): float64;
-declare function nativePow(x: float64, y: float64): float64;
-declare function nativeExp(x: float64): float64;
-declare function nativeLog(x: float64): float64;
-declare function nativeLog2(x: float64): float64;
-declare function nativeLog10(x: float64): float64;
-declare function nativeSin(x: float64): float64;
-declare function nativeCos(x: float64): float64;
-declare function nativeTan(x: float64): float64;
-declare function nativeAsin(x: float64): float64;
-declare function nativeAcos(x: float64): float64;
-declare function nativeAtan(x: float64): float64;
-declare function nativeAtan2(y: float64, x: float64): float64;
-declare function nativeSinh(x: float64): float64;
-declare function nativeCosh(x: float64): float64;
-declare function nativeTanh(x: float64): float64;
-declare function nativeAcosh(x: float64): float64;
-declare function nativeAsinh(x: float64): float64;
-declare function nativeAtanh(x: float64): float64;
-declare function nativeClz32(x: int32): int32;
-declare function nativeExpm1(x: float64): float64;
-declare function nativeFround(x: float64): float64;
-declare function nativeImul(x: int32, y: int32): int32;
-declare function nativeLog1p(x: float64): float64;
-declare function nativeRandom(): float64;
+import {
+    abs as nativeAbs, ceil as nativeCeil, floor as nativeFloor, trunc as nativeTrunc,
+    round as nativeRound, sign as nativeSign, sqrt as nativeSqrt, cbrt as nativeCbrt,
+    hypot as nativeHypot, min as nativeMin, max as nativeMax, pow as nativePow,
+    exp as nativeExp, log as nativeLog, log2 as nativeLog2, log10 as nativeLog10,
+    sin as nativeSin, cos as nativeCos, tan as nativeTan, asin as nativeAsin,
+    acos as nativeAcos, atan as nativeAtan, atan2 as nativeAtan2, sinh as nativeSinh,
+    cosh as nativeCosh, tanh as nativeTanh, acosh as nativeAcosh, asinh as nativeAsinh,
+    atanh as nativeAtanh, clz32 as nativeClz32, expm1 as nativeExpm1, log1p as nativeLog1p,
+    random as nativeRandom
+} from "./math/operations.js";
 
 export class Math {
     private constructor() {}
@@ -78,10 +52,14 @@ export class Math {
     static acosh(x: float64): float64 { return nativeAcosh(x); }
     static asinh(x: float64): float64 { return nativeAsinh(x); }
     static atanh(x: float64): float64 { return nativeAtanh(x); }
-    static clz32(x: int32): int32 { return nativeClz32(x); }
+    static clz32(x: int32): int32 {
+        const count = nativeClz32(float64(x));
+        if (!(count >= 0.0 && count <= 32.0) || float64(int32(count)) !== count) throw new Error("Invalid bit count");
+        return int32(count);
+    }
     static expm1(x: float64): float64 { return nativeExpm1(x); }
-    static fround(x: float64): float64 { return nativeFround(x); }
-    static imul(x: int32, y: int32): int32 { return nativeImul(x, y); }
+    static fround(x: float64): float64 { return float64(float32(x)); }
+    static imul(x: int32, y: int32): int32 { return x * y; }
     static log1p(x: float64): float64 { return nativeLog1p(x); }
     static random(): float64 { return nativeRandom(); }
 }

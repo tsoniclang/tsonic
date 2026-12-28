@@ -1,30 +1,27 @@
-import type { StringDecoder as NodeStringDecoder } from "string_decoder";
-
-declare function createDecoder(encoding: string): NodeStringDecoder;
-declare function decoderWrite(decoder: NodeStringDecoder, data: Slice<uint8>): string;
-declare function decoderEnd(decoder: NodeStringDecoder): string;
-declare function decoderEndWith(decoder: NodeStringDecoder, data: Slice<uint8>): string;
+import { NativeDecoder } from "common:buffer";
+import { normalizeEncoding } from "./buffer/encoding";
 
 export class StringDecoder {
-    private readonly decoder: NodeStringDecoder;
+    private decoder: NativeDecoder;
 
     constructor() {
-        this.decoder = createDecoder("utf8");
+        this.decoder = new NativeDecoder("utf8");
     }
 
     constructor(encoding: string) {
-        this.decoder = createDecoder(encoding);
+        this.decoder = new NativeDecoder(encoding === "" ? "utf8" : normalizeEncoding(encoding));
     }
 
     write(this: mut<StringDecoder>, data: Slice<uint8>): string {
-        return decoderWrite(this.decoder, data);
+        return this.decoder.read(data, false);
     }
 
     end(this: mut<StringDecoder>): string {
-        return decoderEnd(this.decoder);
+        const empty: uint8[] = [];
+        return this.decoder.read(empty, true);
     }
 
     end(this: mut<StringDecoder>, data: Slice<uint8>): string {
-        return decoderEndWith(this.decoder, data);
+        return this.decoder.read(data, true);
     }
 }
