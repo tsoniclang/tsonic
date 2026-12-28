@@ -1,3 +1,4 @@
+import { assemble, emptyValue } from "./values/build.js";
 import { Literal } from "../tree/literal.js";
 import type { Prefixes } from "./operations/prefix.js";
 import { internal } from "../selection/diagnostic.js";
@@ -25,7 +26,7 @@ import { LoopBody } from "@core/bodies/release";
 import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { Assign, FilledObject, EmptyObject, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, LoopHead, type Statement } from "../tree/statement.js";
+import { Assign, FilledObject, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, LoopHead, type Statement } from "../tree/statement.js";
 import { Address, type Expression } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
@@ -92,13 +93,8 @@ export class Writer {
             const row = code.body.row(id);
             const op = row.operation;
             if (is<Leave>(op)) {
-                const exit = op.exit;
-                if (is<ThrowExit>(exit)) {
-                    const value = taken(tree, this.frame, program, exit.error);
-                    if (value === null) return internal("thrown value", siteOf(program, row.origin));
-                    out.append(tree.addStatement(new ErrorValue(value)));
-                }
-                this.ending.paths(tree, starts(code, id, wayLeft), false, out);
+                const reason = this.leave(tree, id, op, out);
+                if (reason !== null) return reason;
                 continue;
             }
             if (is<Advance>(op)) {
@@ -122,11 +118,17 @@ export class Writer {
                 if (grow !== null) out.append(grow);
                 this.ending.paths(tree, replacements(code, id), false, out);
             } else if (is<Begin>(op)) {
-                const fields = program.fieldsOf(op.type);
-                if (fields === null) return internal("object fields", siteOf(program, row.origin));
-                if (fields.count === 0 && !(this.frame.assembled && this.frame.building(op.result))) {
-                    out.append(tree.addStatement(new EmptyObject(this.frame.name(op.result))));
+                const count = this.frame.uses.fieldsAt(id);
+                if (count !== null && count > 0) {
+                    this.ending.paths(tree, starts(code, id, wayCompleted), false, out);
+                    let stores = new IdList<Statement>();
+                    const reason = this.rows(tree, block, i + 1, i + count + 1, stores);
+                    if (reason !== null) return reason;
+                    out.append(assemble(tree, program, this.frame, op, stores));
+                    i += count;
+                    continue;
                 }
+                this.empty(tree, program, op, out);
             } else if (is<Complete>(op)) {
                 const name = this.frame.name(op.object);
                 if (tree.bindings.at(name).guarded !== 0) out.append(tree.addStatement(new FilledObject(name)));
@@ -139,6 +141,25 @@ export class Writer {
             this.ending.paths(tree, starts(code, id, wayCompleted), false, out);
         }
         return null;
+    }
+
+    private leave(tree: mut<Tree>, id: OperationId, op: Leave, out: mut<IdList<Statement>>): Refusal | null {
+        const exit = op.exit;
+        const code: borrow<Verified> = this.ending.code;
+        if (is<ThrowExit>(exit)) {
+            const value = taken(tree, this.frame, this.ending.program, exit.error);
+            if (value === null) return internal("thrown value", siteOf(this.ending.program, code.body.row(id).origin));
+            out.append(tree.addStatement(new ErrorValue(value)));
+        }
+        this.ending.paths(tree, starts(code, id, wayLeft), false, out);
+        return null;
+    }
+
+    private empty(tree: mut<Tree>, program: Program, op: Begin, out: mut<IdList<Statement>>): void {
+        const fields = program.fieldsOf(op.type);
+        if (fields === null || fields.count !== 0 || this.frame.assembled && this.frame.building(op.result)) return;
+        const value = emptyValue(tree, program, op);
+        out.append(tree.addStatement(new Assign(this.frame.name(op.result), value)));
     }
 
     private delivery(tree: mut<Tree>, program: Program, id: OperationId): Id<Statement> {

@@ -1,3 +1,4 @@
+import type { Uses } from "../frame/source.js";
 import { IdList } from "@base/identity/list";
 import { type Action, type ActionId, ByFlag, Possible, type Release, RunEnd, Select, type Waiting } from "@core/bodies/release";
 import type { TypeId } from "@types/rows/type-rows";
@@ -52,7 +53,7 @@ function enqueue(actions: mut<IdList<Action>>, seen: mut<Uint32Vector>, id: Acti
 }
 
 // Rust cannot relate a conditional move to a separate boolean.
-export function manualSlots(code: Verified, layout: Layout): Uint32Vector {
+export function manualSlots(code: Verified, layout: Layout, uses: Uses): Uint32Vector {
     let manual = zeros(code.body.slotCount());
     resumed(code, layout, manual);
     for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
@@ -69,7 +70,7 @@ export function manualSlots(code: Verified, layout: Layout): Uint32Vector {
     }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
-        if (is<Begin>(op)) manual.replace(op.result.position, 2);
+        if (is<Begin>(op) && uses.fieldsAt(id) === null) manual.replace(op.result.position, 2);
     }
     return move(manual);
 }

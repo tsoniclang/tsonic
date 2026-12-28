@@ -41,9 +41,6 @@ libraries/packages/simd/src/vector.rs	store	unsafe { values.as_mut_ptr().add(sta
 libraries/packages/simd/src/vector.rs	tail_and_slice	let a = Packed::<f32, 5>::new(unsafe { loaded(&source[1..], 1, 5, 10) }, 10);
 libraries/packages/simd/src/vector.rs	tail_and_slice	unsafe { Packed::<f32, 0>::new([], 10).store(&mut dest, 6) };
 libraries/packages/simd/src/vector.rs	tail_and_slice	unsafe { c.store(&mut dest, 1) };
-output/tsonic_program/m0.rs	f0	_v2 = (unsafe { (_v5).read() });
-output/tsonic_program/m0.rs	f0	unsafe { fields_v5.write(0, &raw mut (*_v5).field0, _v3) };
-output/tsonic_program/m0.rs	f0	unsafe { fields_v5.write(1, &raw mut (*_v5).field1, _v4) };
 runtime/async/poller.rs	change	fflags: 0, data: 0, udata: id as *mut _,
 runtime/async/poller.rs	change	let n = unsafe {
 runtime/async/poller.rs	change	let n = unsafe { libc::epoll_ctl(self.queue.as_raw_fd(), operation, fd, &mut event) };
@@ -313,7 +310,6 @@ src/printer/module.ts	routine	out.text(row.effects.contract ? "unsafe fn " : "fn
 src/printer/module.ts	storage	if (row.fixed) out.text("unsafe { tsonic_runtime::Fixed::new(");
 src/printer/names.ts	binding	if (tree.bindings.at(id).manual) return concat("(&raw mut ", concat(field, ")"));
 src/printer/parts.ts	initialize	out.text("unsafe { (&raw mut ");
-src/printer/parts.ts	initialize	out.text("unsafe { (*");
 src/printer/parts.ts	install	out.text(", &raw mut ");
 src/printer/parts.ts	install	out.text("unsafe { fields");
 src/printer/parts.ts	store	if (raw) out.text("unsafe { ");

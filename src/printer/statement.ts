@@ -6,7 +6,7 @@ import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
 import { grow, store, decompose, initialize, install, hold } from "./parts.js";
 import { quote } from "./words.js";
-import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, EmptyObject, Initialize, Hold, Assign, Branch, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
+import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Selection, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { printType } from "./types.js";
@@ -67,7 +67,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     } else if (is<Attempt>(row)) collecting(out, tree, row);
     else if (is<Installed | FilledObject>(row)) install(out, tree, row);
     else if (is<Decompose>(row)) decompose(out, tree, row);
-    else if (is<Storage | Destroy | EmptyObject | Initialize>(row)) initialize(out, tree, row);
+    else if (is<Storage | Destroy | Initialize>(row)) initialize(out, tree, row);
     else if (is<Declare>(row)) {
         if (tree.inlined(row.variable.name)) return;
         out.text("let ");

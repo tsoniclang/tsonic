@@ -21,6 +21,14 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     }
     out.text("pub struct ");
     out.text(row.name);
+    if (row.fields.count === 0 && !row.form.identity) out.text(";");
+    else fields(out, tree, row);
+    const access = row.form.access;
+    if (access !== null) record(out, tree, row, access);
+    releaseImpl(out, tree, row.name, row.release);
+}
+
+function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.text(" {");
     out.depth += 1;
     if (row.fields.count === 0) {
@@ -47,9 +55,6 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.depth -= 1;
     out.line();
     out.text("}");
-    const access = row.form.access;
-    if (access !== null) record(out, tree, row, access);
-    releaseImpl(out, tree, row.name, row.release);
 }
 
 function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanup | null): void {
@@ -206,14 +211,14 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
         printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
         out.text(",");
     }
-    out.text(") -> Self { Self { ");
-    if (row.fields.count === 0) out.text("empty: 0");
+    out.text(") -> Self { Self");
+    if (row.fields.count !== 0) out.text(" { ");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.text("field");
         out.text(decimal(i));
         out.text(",");
     }
-    out.text(" } }");
+    out.text(row.fields.count === 0 ? " }" : " } }");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
         out.text("pub fn get_");

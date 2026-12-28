@@ -144,9 +144,9 @@ function object(out: mut<Writer>, tree: Tree, row: Field | ObjectValue): void {
         return;
     }
     out.text(row.name);
+    if (row.fields.count === 0) return out.text(row.identity ? " { empty: 0 }" : "");
     out.text(" { ");
-    if (row.fields.count === 0) out.text("empty: 0");
-    else if (row.identity) out.text("stride: [core::mem::MaybeUninit::uninit(); _], ");
+    if (row.identity) out.text("stride: [core::mem::MaybeUninit::uninit(); _], ");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         if (i !== 0) out.text(", ");
         const field = tree.initializers.at(tree.initializers.item(row.fields, i));

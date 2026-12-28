@@ -5,7 +5,7 @@ import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
 import type { Decompose, Remainder, Grow, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { Storage, Destroy, EmptyObject, Initialize, FilledObject, Installed, type Hold } from "../tree/statement.js";
+import { Storage, Destroy, Initialize, FilledObject, Installed, type Hold } from "../tree/statement.js";
 import { printType } from "./types.js";
 import { rawPlace } from "./access.js";
 import { expression, plain } from "./code.js";
@@ -117,14 +117,10 @@ function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
     guardFields(out, name, tree.bindings.at(row.variable.name).guarded);
 }
 
-export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | EmptyObject | Initialize): void {
+export function initialize(out: mut<Writer>, tree: Tree, row: Storage | Destroy | Initialize): void {
     if (is<Storage>(row)) storage(out, tree, row);
     else if (is<Destroy>(row)) {
         destroy(out, tree, row);
-    } else if (is<EmptyObject>(row)) {
-        out.text("unsafe { (*");
-        out.text(binding(tree, row.name));
-        out.text(").empty = 0 }");
     } else if (is<Initialize>(row)) {
         out.text("unsafe { (&raw mut ");
         plain(out, tree, row.place, true);

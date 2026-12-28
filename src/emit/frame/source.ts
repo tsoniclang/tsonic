@@ -1,3 +1,5 @@
+import { PairIndex } from "@base/identity/pair-index";
+import { construction } from "@program/reads/construction";
 import { guard, type LoopGuard } from "@program/reads/guard";
 import { kindBoolean } from "@types/domains/domains";
 import { compareText, PlainSubject } from "@types/domains/operators";
@@ -13,7 +15,7 @@ import type { Action } from "@core/bodies/release";
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
 import { Arithmetic, Compare, Unary, Not, Convert } from "@core/operations/compute";
 import { Advance, Await, Choose, Produce } from "@core/operations/control";
-import { Widen } from "@core/operations/build";
+import { Begin, Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
 import { Borrow, Copy, Write } from "@core/operations/transfer";
 import { BuiltInTarget, Call } from "@core/operations/call";
@@ -218,6 +220,7 @@ export class Uses {
     private readonly framesAt: Uint32Vector;
     private readonly fillers: borrow<Fillers, fillers>;
 
+    private readonly runs: PairIndex;
     private readonly placement: Nesting;
     private readonly consumers: Uint32Vector;
     private readonly slots: Operands;
@@ -226,6 +229,15 @@ export class Uses {
         this.body = body;
         const stays = new Stays(code);
         this.framesAt = framesAt(program, layout, body, code, stays);
+        const receiver = layout.selection.bodies.form(program, body).receiver;
+        let runs = new PairIndex();
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const op = code.body.row(id).operation;
+            if (!is<Begin>(op) || (receiver !== null && receiver.same(op.result))) continue;
+            const run = construction(program, code, stays.outline, id);
+            if (run !== null) runs.insert(id.position, 0, run.count());
+        }
+        this.runs = move(runs);
         this.stays = move(stays);
         this.fillers = fillers;
         const placement = nesting(code, late);
@@ -240,6 +252,8 @@ export class Uses {
     localFrame(position: uint32): uint32 { return this.framesAt.count() === 0 ? 0 : this.framesAt.at(position); }
 
     producer(slot: Id<Slot>): boolean { return this.slots.producers.at(slot.position) !== 0; }
+
+    fieldsAt(begin: OperationId): uint32 | null { return this.runs.lookup(begin.position, 0); }
 
     condition(code: Verified, loop: OperationId): LoopGuard | null {
         return guard(code, this.placement, loop);

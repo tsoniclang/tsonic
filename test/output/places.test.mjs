@@ -199,3 +199,54 @@ test("an unconditional loop keeps the return type of its exits", () => {
     assert.doesNotMatch(body, /while true/);
     checkClient(project, "assert_eq!(library::positive(-1), 1); assert_eq!(library::positive(3), 3);");
 });
+
+test("a checked record of two texts is built and lent without raw storage", () => {
+    const { project, body } = example(`
+        type Pair = { x: string, y: string };
+        function same(x: string, y: string): boolean { return x === y; }
+        export function run(x: string, y: string): boolean {
+            const a: Pair = { x, y };
+            return same(a.x, a.y);
+        }`);
+    assert.match(body, /= crate::tsonic_types::T\d+ \{ field0: \w+, field1: \w+ \}/);
+    assert.match(body, /&(\w+)\.field0, &\1\.field1/);
+    assert.doesNotMatch(body, /Space::|unsafe|&raw|\.write\(|\.read\(/);
+    checkClient(project, `let a = Text::literal("a"); let b = Text::literal("b");
+        assert!(library::run(&a, &a)); assert!(!library::run(&a, &b));`);
+});
+
+test("record stores keep source order through failure of the second argument", () => {
+    const { project, body } = example(`
+        type Pair = { x: int32, y: int32 };
+        function mark(log: mut<int32>, v: int32, fail: boolean): int32 {
+            log = log * 10 + v;
+            if (fail) throw new Error("stop");
+            return v;
+        }
+        export function run(bad: boolean): int32 {
+            let log: int32 = 0;
+            try {
+                const p: Pair = { y: mark(log, 2, false), x: mark(log, 1, bad) };
+                return log * 100 + p.x * 10 + p.y;
+            } catch (e) { return log; }
+        }`);
+    assert.match(body, /= crate::tsonic_types::T\d+ \{ field\d: \w+, field\d: \w+ \}/);
+    assert.doesNotMatch(body, /Space::|\.write\(|\.read\(/);
+    checkClient(project, "assert_eq!(library::run(false), 2112); assert_eq!(library::run(true), 21);");
+});
+
+test("an empty reference retains its identity beside a plain unit value", () => {
+    const { project } = example(`
+        @reference class Cell { constructor() {} }
+        class Unit { constructor() {} }
+        export function run(): boolean {
+            const a = new Cell();
+            const b = new Cell();
+            const u = new Unit();
+            return a === a && a !== b;
+        }`);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /pub struct T\d+;/);
+    assert.match(text, /pub\(crate\) empty: u8/);
+    checkClient(project, "assert!(library::run());");
+});
