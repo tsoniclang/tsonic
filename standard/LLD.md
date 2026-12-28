@@ -24,7 +24,7 @@ Use these operations from the runtime contract. Only platform bindings supply th
 
 Bind platform leaves under one closed identity. Keep dependencies acyclic including synthesized cleanup, conversion and failure. Never use the collection being implemented as a dependency. A platform operation can replace the common part only for its full contract. Check paired runs against current and native references before replacing a runtime facility.
 
-A catch can ask the private binding `hostFailure(e): HostFailure | null` for a kind, native code when available and text. Map it once at the origin of the failure. Preserve the original failure when it does not belong to this operation. Never parse a displayed message.
+The private declaration `hostFailure(e: Error): HostFailure | null` reads the immutable detail attached at a host boundary. It returns null for ordinary errors. An owned detail contains a closed union of nominal kinds including Other, and `nativeCode: int32 | string | null`. Text stays in `e.message`. Map once at the origin. Preserve the exact native code through suspension, rethrow and cleanup. Distinguish NotFound and NotDirectory. Rethrow an unrelated failure intact. The library retains path and public labels. Never parse a displayed message.
 
 ## Transport
 
