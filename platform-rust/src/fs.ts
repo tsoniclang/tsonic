@@ -3,16 +3,18 @@ import {
     remove_dir, remove_dir_all, remove_file, rename as renamePath, set_permissions, symlink_metadata
 } from "std::fs";
 import { chown, lchown, symlink } from "std::os::unix::fs";
-import { CopyPolicy, DirectoryPage } from "common:fs/types";
+import { DirectoryPage } from "common:fs/types";
+import { ignoreRemoval } from "common:fs/removal";
+import { decodeBytes } from "common:buffer";
 import { entries, parents as createParents, temporary } from "./fs/directories";
 import { status, missing, numbers } from "./fs/metadata";
-import { contents, tree } from "./fs/copy";
+import { contents } from "./fs/copy";
 
-export function statNumbers(path: string, follow: boolean): int64[4] {
+export function statNumbers(path: string, follow: boolean): int64[8] {
     return numbers(status(path, follow));
 }
 
-export function statOptional(path: string, follow: boolean, required: boolean): int64[4] | null {
+export function statOptional(path: string, follow: boolean, required: boolean): int64[8] | null {
     try {
         return statNumbers(path, follow);
     } catch (error) {
@@ -28,6 +30,11 @@ export function pathExists(path: string): boolean {
 
 export function readBytes(path: string): uint8[] { return read(path); }
 
+export function readText(path: string, encoding: string): string {
+    const bytes = readBytes(path);
+    return decodeBytes(bytes, encoding);
+}
+
 export function writeBytes(path: string, data: Slice<uint8>, append: boolean): void {
     let options = new OpenOptions();
     options.write(true);
@@ -41,10 +48,6 @@ export function writeBytes(path: string, data: Slice<uint8>, append: boolean): v
 export function writeText(path: string, data: string, append: boolean): void {
     const bytes = data.toBytes();
     writeBytes(path, bytes, append);
-}
-
-export function cpNative(from: string, to: string, policy: owned<CopyPolicy>): void {
-    tree(from, to, policy);
 }
 
 export function copyContents(source: string, target: string): void {
@@ -82,7 +85,7 @@ export function removeEntry(path: string, force: boolean, recursive: boolean): v
         else if (recursive) remove_dir_all(path);
         else throw new Error("Recursive removal is required for a directory");
     } catch (error) {
-        if (!force || !missing(error)) throw move(error);
+        if (!ignoreRemoval(error, force)) throw move(error);
     }
 }
 
