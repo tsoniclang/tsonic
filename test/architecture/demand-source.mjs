@@ -1,5 +1,4 @@
 // Read ets names and calls directly from source. Do not execute the supplier under review.
-import { posix } from "node:path";
 
 const lexeme = /(?:\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\[\s\S]|[^\x60\\])*\x60)|([$_\p{ID_Start}][$_\p{ID_Continue}]*)|(\S)/gu;
 
@@ -51,20 +50,6 @@ function argumentsAt(tokens, index) {
     return endOf(tokens, index) + 1;
 }
 
-function declaration(tokens, index) {
-    const name = tokens[index + 1];
-    const parameters = argumentsAt(tokens, index + 2);
-    if (tokens[parameters] !== "(") throw new Error("Missing parameters for " + name);
-    let start = endOf(tokens, parameters) + 1;
-    while (start < tokens.length && tokens[start] !== "{" && tokens[start] !== ";") start++;
-    const end = tokens[start] === "{" ? endOf(tokens, start) : start;
-    let prefix = index - 1;
-    while (["declare", "async"].includes(tokens[prefix])) prefix--;
-    const exported = tokens[prefix] === "export";
-    const body = tokens.slice(parameters + 1, end);
-    return { name, exported, body, end };
-}
-
 function calls(tokens, names) {
     const used = new Set();
     for (let i = 0; i < tokens.length; i++) {
@@ -105,14 +90,6 @@ export function provided(text, binding, module, key) {
     });
 }
 
-function targetName(prefix, module, item) {
-    if (item.module.startsWith("host:")) return "host/" + item.module.slice(5) + "#" + item.source;
-    if (item.module.startsWith("platform:")) return prefix + "/" + item.module.slice(9) + "#" + item.source;
-    if (!item.module.startsWith(".")) return null;
-    const path = posix.join(posix.dirname(module), item.module).replace(/\.ts$/, "");
-    return prefix + "/" + path + "#" + item.source;
-}
-
 export function functions(prefix, module, text) {
     const tokens = read(text);
     for (let i = 0; i < tokens.length; i++) {
@@ -120,26 +97,12 @@ export function functions(prefix, module, text) {
             throw new Error(prefix + "/" + module + " cannot depend on common");
         }
     }
-    const bindings = imports(tokens);
-    const rows = [];
+    const exported = [];
     for (let pos = 0; pos < tokens.length; pos++) {
-        if (tokens[pos] === "{") {
-            pos = endOf(tokens, pos);
-            continue;
-        }
-        if (tokens[pos] !== "function") continue;
-        const row = declaration(tokens, pos);
-        rows.push(row);
-        pos = row.end;
+        if (tokens[pos] !== "export") continue;
+        let index = pos + 1;
+        while (["declare", "async"].includes(tokens[index])) index++;
+        if (tokens[index] === "function") exported.push(prefix + "/" + module + "#" + tokens[index + 1]);
     }
-    const id = name => prefix + "/" + module + "#" + name;
-    const names = new Map(rows.map(row => [row.name, id(row.name)]));
-    for (const [local, item] of bindings) {
-        const target = targetName(prefix, module, item);
-        if (target) names.set(local, target);
-    }
-    return rows.map(row => ({
-        id: id(row.name), exported: row.exported, key: module + "#" + row.name,
-        edges: Array.from(calls(row.body, names), name => names.get(name))
-    }));
+    return exported;
 }

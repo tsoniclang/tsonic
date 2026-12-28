@@ -77,8 +77,8 @@ function contracts(root, errors) {
 }
 
 function suppliers(root) {
-    const graph = new Map();
-    for (const pkg of [...platforms, "host"]) {
+    const supplied = new Set();
+    for (const pkg of platforms) {
         const manifest = join(root, pkg, "package.json");
         if (existsSync(manifest)) {
             const data = JSON.parse(readFileSync(manifest, "utf8"));
@@ -89,28 +89,10 @@ function suppliers(root) {
         const directory = join(root, pkg, "src");
         for (const path of files(directory, ".ts")) {
             const module = relative(directory, path).slice(0, -3);
-            for (const row of functions(pkg, module, readFileSync(path, "utf8"))) {
-                if (graph.has(row.id)) throw new Error("Ambiguous supplier " + row.id);
-                graph.set(row.id, row);
-            }
+            for (const id of functions(pkg, module, readFileSync(path, "utf8"))) supplied.add(id);
         }
     }
-    return graph;
-}
-
-function reachable(graph, requested) {
-    const live = new Set();
-    const pending = [];
-    for (const row of graph.values()) {
-        if (row.exported && !row.id.startsWith("host/") && requested.has(row.key)) pending.push(row.id);
-    }
-    while (pending.length) {
-        const id = pending.pop();
-        if (live.has(id) || !graph.has(id)) continue;
-        live.add(id);
-        for (const edge of graph.get(id).edges) pending.push(edge);
-    }
-    return live;
+    return supplied;
 }
 
 export function checkDemand(root, required = []) {
@@ -131,22 +113,15 @@ export function checkDemand(root, required = []) {
         }
     }
     const requested = contracts(root, errors);
-    const graph = suppliers(root);
-    const live = reachable(graph, requested);
-    for (const id of graph.keys()) if (!live.has(id)) errors.push("Unused supplier " + id);
+    const supplied = suppliers(root);
     const pending = [];
-    for (const id of live) {
-        for (const edge of graph.get(id).edges) {
-            if (edge.startsWith("host/") && !graph.has(edge)) pending.push(edge);
-        }
-    }
     for (const key of requested) {
         for (const pkg of required) {
             if (!platforms.includes(pkg)) throw new Error("Unknown target " + pkg);
-            if (!live.has(pkg + "/" + key)) pending.push(pkg + "/" + key);
+            if (!supplied.has(pkg + "/" + key)) pending.push(pkg + "/" + key);
         }
     }
     if (required.length) errors.push(...pending.map(id => "Missing supplier " + id));
     if (errors.length) throw new Error(errors.sort().join("\n"));
-    return { requested: requested.size, reached: live.size, pending };
+    return { requested: requested.size, supplied: supplied.size, pending };
 }

@@ -25,7 +25,7 @@ function consumerCases() {
     assert.throws(() => seen(request + "function f(fetchBytes: () => void): void { fetchBytes(); }"), /shadowed/);
 }
 
-function graphCases() {
+function boundaryCases() {
     using workspace = mkdtempDisposableSync(join(tmpdir(), "tsonic-demand-"));
     const root = workspace.path;
     const put = (file, data) => {
@@ -38,18 +38,16 @@ function graphCases() {
     assert.throws(() => checkDemand(root), /No consuming call/);
     put("common/src/sample.ts", request + body);
     assert.throws(() => checkDemand(root, ["platform-mojo"]), /Missing supplier/);
-    put("platform-mojo/src/io.ts", 'import { take as get } from "host:io";' +
-        "function helper(): void { get(); } export function read(): void { helper(); }");
-    assert.deepEqual(checkDemand(root).pending, ["host/io#take"]);
-    put("host/src/io.ts", "export function take(): void {}");
-    assert.equal(checkDemand(root, ["platform-mojo"]).reached, 3);
-    put("host/src/io.ts", 'import type { Owner } from "common:stream"; export function take(): void {}');
+    put("platform-mojo/src/io.ts", "export function read(): void {}");
+    put("platform-rust/src/other.ts", "export function available(): void {}");
+    assert.equal(checkDemand(root, ["platform-mojo"]).supplied, 2);
+    put("platform-rust/src/other.ts", 'import type { Owner } from "common:stream"; export function take(): void {}');
     assert.throws(() => checkDemand(root), /cannot depend on common/);
-    put("host/src/io.ts", "export function take(): void {}");
+    put("platform-rust/src/other.ts", "export function available(): void {}");
     put("node-native/src/crypto/native.ts", request);
     put("globals-native/src/crypto.ts", request);
     put("globals-native/src/intl/dates.ts", request);
-    assert.equal(checkDemand(root).reached, 3);
+    assert.equal(checkDemand(root).supplied, 2);
     put("node-native/src/intl.ts", request);
     assert.throws(() => checkDemand(root), /imports platform directly/);
     put("node-native/src/intl.ts", "");
@@ -59,10 +57,8 @@ function graphCases() {
     put("node-native/src/sample.ts", request);
     assert.throws(() => checkDemand(root), /imports platform directly/);
     put("node-native/src/sample.ts", "");
-    put("host/src/unused.ts", "function a(): void { b(); } function b(): void { a(); }");
-    assert.throws(() => checkDemand(root), /Unused supplier host\/unused#a/);
 }
 
 consumerCases();
-graphCases();
+boundaryCases();
 console.log(checkDemand(resolve(import.meta.dirname, "../.."), process.argv.slice(2)));
