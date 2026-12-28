@@ -11,7 +11,7 @@ import type { Machine } from "../../evaluate/state/machine.js";
 import { Produced } from "../../evaluate/state/outcome.js";
 import { ObjectMark, type ObjectId, TextValue, type Value } from "../../evaluate/state/value.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Error, is, type mut, type uint32 } from "../../platform/core.js";
+import { Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { scalarAt, sliceUnits, unitLength } from "../../platform/strings.js";
 import { unitWidth, width16 } from "../../platform/text.js";
 import { Span } from "../../source/span.js";
@@ -48,7 +48,8 @@ function problem(machine: Machine, types: Types, type: TypeId, object: ObjectId,
     const offset = field(machine, types, type, object, "offset");
     const reason = field(machine, types, type, object, "reason");
     if (!is<Scalar>(flags) || !is<Scalar>(offset) || !is<TextValue>(reason) || unitLength(reason.text) === 0) return null;
-    const flag = flags.booleanValue() === true;
+    const flag = flags.booleanValue();
+    if (flag === null) return null;
     const text = flag ? data.flags : data.text;
     const range = flag ? data.flagsSpan : data.patternSpan;
     const at = location(range, text, offset.bits.word3);
@@ -74,7 +75,7 @@ export function projectSlash(bindings: Bindings, site: NodeId, machine: Machine,
         if (is<Id<ObjectMark>>(detail)) {
             const finding = problem(machine, types, type, detail, data);
             if (finding !== null) {
-                reports.report(finding);
+                reports.report(move(finding));
                 return null;
             }
         }
