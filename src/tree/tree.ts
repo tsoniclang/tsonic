@@ -93,7 +93,7 @@ export class Tree {
     }
 
     // Only an unlabelled local exit can use Rust's implicit destination.
-    // Counts are per label. A new function can reuse the same numbers.
+    // Step state is per label. A new function can reuse the same numbers.
     directLoop: uint32;
     private exits: Uint32Vector;
     private continues: Uint32Vector;
@@ -111,18 +111,6 @@ export class Tree {
     outer(label: uint32): boolean { return this.exits.at(label) !== 0; }
 
     step(label: uint32): boolean { return this.continues.at(label) > 1; }
-
-    body(this: mut<Tree>, label: uint32, rows: mut<IdList<Statement>>): Block {
-        if (rows.count() !== 0) {
-            const last = this.statementAt(rows.at(rows.count() - 1));
-            if (is<Jump>(last) && last.label === label && (last.target === "break 'step" || last.target === "continue")) {
-                rows.pop();
-                const count = this.continues.at(label);
-                if (last.target === "break 'step") this.continues.replace(label, count - 1);
-            }
-        }
-        return this.block(rows);
-    }
 
     private patterns: PairIndex;
 
@@ -240,7 +228,7 @@ export class Tree {
                     this.exits.replace(label, 1);
                     return this.statements.add(repeatLoop(label));
                 }
-                this.continues.replace(label, count + 1);
+                this.continues.replace(label, 2);
             }
         }
         return this.statements.add(statement);

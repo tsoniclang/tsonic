@@ -258,7 +258,7 @@ export class Writer {
         const right = this.write(tree, op.step, this.sibling(number), second);
         if (right !== null) return right;
         tree.directLoop = enclosing;
-        const a = traversalLoop ? tree.block(first) : tree.body(label, first);
+        const a = tree.block(first);
         const b = tree.block(second);
         const head = new LoopHead(tree.block(prepare), condition, tree.outer(label), tree.step(label));
         const loop = new Repeat(label, a, b, traversal(tree, this.frame, program, code, id), head);

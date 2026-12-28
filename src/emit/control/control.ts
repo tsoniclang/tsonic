@@ -1,16 +1,18 @@
+import type { Outline } from "@program/rows/outline";
 import { type ActionId, type Context, Empty, EnterBody, FailedEnd, Possible, Replace, type StartId, Start, Suspend } from "@core/bodies/release";
-import { Advance, Element, Entry, Produce, Scalar } from "@core/operations/control";
+import { Advance, Element, Entry, Loop, Produce, Scalar, Scope } from "@core/operations/control";
 import type { Program } from "@program/rows/program";
 import { pointer } from "../../layout/loan.js";
 import { Address, Builtin, type Expression, Method } from "../../tree/expression.js";
 import { Traversal } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
-import { Edge, type EdgeWay, wayClosed } from "@core/bodies/edge";
+import { Edge, type EdgeWay, wayClosed, wayCompleted, wayLeft } from "@core/bodies/edge";
 import type { Verified } from "@core/bodies/verified";
-import type { OperationId } from "@core/operations/operation";
+import { Id } from "@base/identity/id";
+import type { OperationId, OperationRow } from "@core/operations/operation";
 import type { ScopeId } from "@core/storage/marks";
-import { Error, is, move, type mut, type uint32 } from "@platform/core";
+import { Error, is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import { IdList } from "@base/identity/list";
 
 // Keep the original ids. In particular an empty block has an occurrence id,
@@ -109,4 +111,29 @@ export function traversal(tree: mut<Tree>, frame: Frame, program: Program, code:
     if (!is<Element>(item)) throw new Error("Expected checked element traversal");
     const items = tree.expressions.add(new Method(source, "iter"));
     return new Traversal(request.position, tree.expressions.add(new Method(items, "enumerate")));
+}
+
+// The checked actions still run. Only a destination at the natural end
+// of this body needs no jump. An intervening arm may have a rejoin.
+export function fallsThrough(code: Verified, frame: Frame, start: Start | Context | null, label: uint32): boolean {
+    if (start === null || !is<Start>(start)) return false;
+    const site = start.site;
+    const outline: borrow<Outline> = frame.uses.stays.outline;
+    let block: uint32 = 0;
+    if (is<Empty>(site)) block = site.block.position;
+    else if (is<Edge>(site) && (site.way.same(wayCompleted) || site.way.same(wayLeft))) {
+        const spot = outline.spot(site.operation);
+        if (spot.position + 1 !== outline.size(spot.block)) return false;
+        block = spot.block;
+    } else return false;
+    while (block !== 0) {
+        const owner = new Id<OperationRow>(outline.owner(block) - 1);
+        const op = code.body.row(owner).operation;
+        if (is<Loop>(op)) return op.mark.position === label && outline.inside(owner) === block && code.request(owner) === null;
+        if (!is<Scope>(op)) return false;
+        const spot = outline.spot(owner);
+        if (spot.position + 1 !== outline.size(spot.block)) return false;
+        block = spot.block;
+    }
+    return false;
 }

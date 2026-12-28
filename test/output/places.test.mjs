@@ -347,3 +347,28 @@ test("a fixed C name isolates the attribute and keeps Rust calls on the implemen
     assert.match(body, /export_name = "reset_score"[^}]*fn entry\(\) -> \(\) \{ super::\w+\(\) \}/);
     assert.doesNotMatch(body, /unsafe \{|::entry\(/);
 });
+
+test("a scoped loop tail falls through to its step and an outer continue keeps its destination", () => {
+    const { project, body } = example(`
+        export function direct(n: int32): int32 {
+            let sum: int32 = 0;
+            for (let i: int32 = 0; i < n; i += 1) {
+                { sum += i; }
+            }
+            return sum;
+        }
+        export function outer(n: int32): int32 {
+            let sum: int32 = 0;
+            top: for (let i: int32 = 0; i < n; i += 1) {
+                for (let j: int32 = 0; j < n; j += 1) {
+                    if (j === i) continue top;
+                    sum += 1;
+                }
+                sum += 100;
+            }
+            return sum;
+        }`);
+    assert.equal(body.match(/break 'step\d+;/g)?.length, 1, body);
+    assert.doesNotMatch(body, /continue;/);
+    checkClient(project, "assert_eq!(library::direct(4), 6); assert_eq!(library::outer(4), 6);");
+});

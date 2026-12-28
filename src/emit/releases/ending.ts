@@ -21,7 +21,7 @@ import { fieldName, identity, structPath } from "../../layout/class.js";
 import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
 import { Branch, CatchError, Destroy, End, Endings, Hold, Initialize, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import { failedEnd } from "../control/control.js";
+import { failedEnd, fallsThrough } from "../control/control.js";
 import { Arms, save } from "../control/finalizer.js";
 import type { Frame } from "../frame/frame.js";
 import { transfer } from "../operations/transfer.js";
@@ -249,14 +249,14 @@ export class Ending {
             let rows = new IdList<Statement>();
             let failed = new IdList<Statement>();
             this.actions(tree, first, new Position(at.context, at.closed, at.held, true), rows, null);
-            this.destination(tree, failure, failed);
+            this.destination(tree, failure, failed, null);
             const ends = new Endings(tree.block(rows), tree.block(failed));
             out.append(tree.addStatement(ends));
         }
-        this.destination(tree, id, out);
+        this.destination(tree, id, out, at.context);
     }
 
-    private destination(tree: mut<Tree>, id: RouteId, out: mut<IdList<Statement>>): void {
+    private destination(tree: mut<Tree>, id: RouteId, out: mut<IdList<Statement>>, start: Start | Context | null): void {
         const to = this.code.route(id).to;
         if (is<First | Next | Completed | Paused>(to)) return;
         if (is<ResumeWaiting>(to)) {
@@ -265,7 +265,9 @@ export class Ending {
         }
         if (is<Finalizer>(to)) out.append(tree.addStatement(save(this.code, to.waiting)));
         else if (is<AfterLoop>(to)) out.append(tree.addStatement(exitLoop(to.loop.position)));
-        else if (is<LoopStep>(to)) out.append(tree.addStatement(nextIteration(to.loop.position)));
+        else if (is<LoopStep>(to)) {
+            if (!fallsThrough(this.code, this.frame, start, to.loop.position)) out.append(tree.addStatement(nextIteration(to.loop.position)));
+        }
         else if (is<LoopBody>(to)) return;
         else if (is<Handler>(to)) out.append(tree.addStatement(new CatchError(this.frame.name(to.error))));
         else if (is<CallerError>(to)) {
