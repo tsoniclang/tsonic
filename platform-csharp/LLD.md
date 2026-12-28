@@ -56,3 +56,65 @@ local slots, alarm references and lifetime, never a static program-wide
 singleton. A value of a .NET enum is compared by value. Unsupported
 members, virtual dispatch, enum equality and error projection are
 compiler responsibilities. Preserve the full operating system failure.
+
+## 3. Endpoints and network
+
+The value of an Endpoint is the managed identity of its live resource.
+Use a Socket for network endpoints, a FileStream with its SafeFileHandle
+for open files, and the managed standard stream for a standard descriptor.
+Use the same identity across copies. A standard adoption disposes only
+its wrapper. Never convert a pointer, a descriptor number or the hash of
+an object to an identity. File operations that require a file use its
+SafeFileHandle. Do not close and reopen by path.
+
+The network records follow [the exact common shapes](../common/LLD-network.md#63-contract-records).
+Convert a validated numeric Address to IPAddress and IPEndPoint with
+its scope or to UnixDomainSocketEndPoint with the exact path. Remove
+the scope from numeric text when returning an IPv6 address, preserving
+it in scope. The interface name lookup uses the system interfaces and
+their IPv6 index. System reverse resolution with service names and
+forward resolution with the full hint set need system resolver semantics.
+Do not substitute managed DNS for only a subset of the hints.
+
+Publish only a configured nonblocking Socket. Dispose an unreturned
+socket after setup failure. Keep listener and accepted identities
+separate. Bind, Listen, ConnectAsync, Shutdown(Send), Connect and
+Disconnect(true) operate on that same socket. Stream connect cancellation
+retires the pending connect. The common owner closes a failed attempt.
+An exception during Close cannot restore ownership. Preserve the
+underlying cause, including a would-block result. Never infer success
+from an earlier poll. For the common poll mixed file and socket sets
+must use the same deadline. A thread-blocking wait is not asynchronous
+readiness. Wait and reference belong to the executor.
+
+Use managed options for IPv6-only, NoDelay, reset on close, buffer
+directions, broadcast, TTL, multicast loopback, keepalive and membership.
+Pass the correct address family and interface index. A named IPv6
+interface needs its actual index. Use SetRawSocketOption only to set the
+two independent address and port reuse flags on the two supported
+Unix families. Its payload is the managed native-endian encoding of the
+integer 1. No native pointers. Preserve option failures.
+
+For each packet receive, let the BCL write the sender into SocketAddress.
+Construct the corresponding endpoint from the filled address. Transfer
+exactly the received bytes, including an empty datagram. A short packet
+write is a failure. Use a bounded synchronous Span or ReadOnlySpan only
+at a checked call with a proven non-retained buffer. No loan survives
+the call. Until the reader and writer supply this evidence the binding
+is open. The same rule applies to stream and positioned file transfers.
+
+## 4. File operations and environment
+
+Resize and flush an open file via its managed handle. Read a symbolic
+link via FileInfo.LinkTarget, preserving relative text. Change permissions
+on the path or on the exact open file via File.SetUnixFileMode. Use
+File.CreateSymbolicLink and File.CreateHardLink where the operating system
+defines those operations. For removal never substitute recursive deletion
+or success on a missing path for an operation that requires the original
+error. No check followed by an unprotected operation can implement
+exclusive directory creation, anchored removal or an atomic rename.
+
+The initial environment is a single ordered sequence of name=value
+entries acquired before user code. An unordered map cannot supply that
+order. Never change the process environment to implement per-executor
+changes. A worker inherits the parent's current values.
