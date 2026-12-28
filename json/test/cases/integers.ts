@@ -1,7 +1,7 @@
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import { parse, stringify } from "@tsonic/json";
 
-function reject<T extends Copyable>(name: string, text: string): void {
+function reject<T extends Clone>(name: string, text: string): void {
     try { parse<T>(text); }
     catch (error) {
         if (error.message === "$ — expected " + name + " at UTF-16 offset 0") return;
@@ -10,7 +10,7 @@ function reject<T extends Copyable>(name: string, text: string): void {
     throw new Error(name + " accepted " + text);
 }
 
-function limits<T extends Copyable>(name: string, signed: boolean, max: string, overflow: string): void {
+function limits<T extends Clone>(name: string, signed: boolean, max: string, overflow: string): void {
     if (stringify<T>(parse<T>("-0")) !== "0") throw new Error(name + " negative zero");
     if (signed) {
         if (stringify<T>(parse<T>("-1")) !== "-1") throw new Error(name + " negative one");

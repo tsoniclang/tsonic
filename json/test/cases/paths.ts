@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { parse, stringify } from "@tsonic/json";
 
 class Positive {
@@ -32,7 +33,7 @@ export function main(): void {
         if (e.message !== '$["a\\"b"][1] — nonfinite number') throw move(e);
         seen = true;
     }
-    if (!seen || data.count !== 2) throw new Error("failed write must leave the map with its owner");
+    if (!seen || data.len() !== 2) throw new Error("failed write must leave the map with its owner");
 
     try { parse<{ nodes: Positive[] }>('{"nodes":[{"id":0}]}'); }
     catch (e) {

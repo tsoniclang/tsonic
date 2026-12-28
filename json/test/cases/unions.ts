@@ -1,3 +1,5 @@
+import { find } from "common:text";
+import { Map } from "common:collections";
 import { parse, stringify } from "@tsonic/json";
 
 type A = { a: int32 };

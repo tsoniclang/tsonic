@@ -1,8 +1,9 @@
+import { fromCode, slice, start } from "common:text";
 export const maxDepth: uint32 = 1000;
 export const depthMessage: string = "nested more than 1000 deep";
 
 function hex(n: uint32): string {
-    const digit = string.fromCode(n < 10 ? 48 + n : 87 + n);
+    const digit = fromCode(n < 10 ? 48 + n : 87 + n);
     if (digit === null) throw new Error("A JSON escape digit must be ASCII");
     return digit;
 }
@@ -16,10 +17,10 @@ export function quote(s: string): string {
 
 export function appendEscaped(text: mut<string>, s: string): void {
     text += '"';
-    let from = s.start;
+    let from = s.start();
     let at = from;
     while (true) {
-        const c = at.code;
+        const c = at.code();
         const next = at.next();
         if (c === null || next === null) break;
         if (c < 32 || c === 34 || c === 92) {

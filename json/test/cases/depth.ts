@@ -1,3 +1,4 @@
+import { endsWith, join, startsWith } from "common:text";
 import { parse, stringify } from "@tsonic/json";
 
 class Link {
@@ -7,8 +8,8 @@ class Link {
 
 function text(count: int32): string {
     let parts: string[] = [];
-    for (let i = 0; i < count; i += 1) parts.add('{"items":[');
-    for (let i = 0; i < count; i += 1) parts.add("]}");
+    for (let i = 0; i < count; i += 1) parts.push('{"items":[');
+    for (let i = 0; i < count; i += 1) parts.push("]}");
     return parts.join("");
 }
 
@@ -20,9 +21,9 @@ function chain(count: int32): Link {
 
 function check(failure: Error, rootList: boolean): void {
     let path: string[] = ["$"];
-    if (rootList) path.add("[0]");
-    for (let k = 0; k < 499; k += 1) path.add(".items[0]");
-    path.add(rootList ? ".items" : ".items[0]");
+    if (rootList) path.push("[0]");
+    for (let k = 0; k < 499; k += 1) path.push(".items[0]");
+    path.push(rootList ? ".items" : ".items[0]");
     if (!failure.message.startsWith(path.join("") + " ") || !failure.message.endsWith("nested more than 1000 deep")) {
         throw new Error(failure.message);
     }

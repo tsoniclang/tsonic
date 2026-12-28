@@ -34,7 +34,7 @@ export async function bench(name: string): Task<void> {
     } else if (name === "parseList") {
         for (let i: uint32 = 0; i < 256; i += 1) {
             const values = parse<Item[]>(document);
-            if (values.count !== 128) throw new Error("list count");
+            if (values.len() !== 128) throw new Error("list count");
             for (const entry of values) total += check(entry);
         }
     } else if (name === "writeList") {

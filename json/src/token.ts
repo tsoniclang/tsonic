@@ -1,5 +1,4 @@
-import { Position } from "lang:text";
-
+import { Position, fromCode, slice } from "common:text";
 export const endCode: uint32 = 0x110000;
 
 export function advance(at: Position): Position {
@@ -11,7 +10,7 @@ export function advance(at: Position): Position {
 export function plainEnd(start: Position): Position {
     let at = start;
     while (true) {
-        const c = at.code;
+        const c = at.code();
         if (c === null || c < 32 || c > 127 || c === 34 || c === 92) return at;
         at = advance(at);
     }
@@ -33,14 +32,14 @@ export class Token {
     constructor(source: string, at: Position) {
         this.source = source;
         this.at = at;
-        this.current = at.code ?? endCode;
+        this.current = at.code() ?? endCode;
         this.escaped = false;
     }
 
     take(this: mut<Token>): uint32 {
         const c = this.current;
         this.at = advance(this.at);
-        this.current = this.at.code ?? endCode;
+        this.current = this.at.code() ?? endCode;
         return c;
     }
     expect(this: mut<Token>, c: uint32): void {
@@ -88,7 +87,7 @@ export class Token {
         const start = advance(this.at);
         this.escaped = false;
         this.at = plainEnd(start);
-        this.current = this.at.code ?? endCode;
+        this.current = this.at.code() ?? endCode;
         if (this.current !== 34) return this.rest(start, read);
         const end = this.at;
         this.take();
@@ -114,7 +113,7 @@ export class Token {
                 const scalar = this.escape();
                 if (scalar >= 56320 && scalar <= 57343) throw new Error("unpaired low surrogate");
                 if (read) {
-                    const ch = string.fromCode(scalar);
+                    const ch = fromCode(scalar);
                     if (ch === null) throw new Error("unpaired low surrogate");
                     value += ch;
                 }
@@ -124,7 +123,7 @@ export class Token {
                 this.take();
             }
             this.at = plainEnd(this.at);
-            this.current = this.at.code ?? endCode;
+            this.current = this.at.code() ?? endCode;
         }
     }
 

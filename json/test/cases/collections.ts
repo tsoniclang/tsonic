@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { parse, stringify } from "@tsonic/json";
 export function main(): void {
     if (stringify<int32[0]>(parse<int32[0]>("[]")) !== "[]") throw new Error("round int32[0]");

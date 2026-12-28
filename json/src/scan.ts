@@ -1,4 +1,5 @@
-import { Position } from "lang:text";
+import { Set } from "common:collections";
+import { Position, join, start } from "common:text";
 import { Token, decoded, advance, endCode } from "./token";
 import { field, maxDepth, depthMessage } from "./path";
 
@@ -20,7 +21,7 @@ function equal(source: string, left: Name, right: Name): boolean {
     let a = left.start;
     let b = right.start;
     while (a !== left.end && b !== right.end) {
-        if ((a.code ?? endCode) !== (b.code ?? endCode)) return false;
+        if ((a.code() ?? endCode) !== (b.code() ?? endCode)) return false;
         a = advance(a);
         b = advance(b);
     }
@@ -46,7 +47,7 @@ class Names {
             for (let i = base; i < this.used; i += 1) {
                 if (equal(source, this.small[i], key)) throw new Error("duplicate name");
             }
-            if (this.used === this.small.count) this.small.add(move(key));
+            if (this.used === this.small.len()) this.small.push(move(key));
             else this.small[this.used] = move(key);
             this.used += 1;
             return;
@@ -54,14 +55,14 @@ class Names {
         if (count === 8) {
             let names = new Set<string>();
             for (let i = this.used - 8; i < this.used; i += 1) {
-                names.add(decoded(source, this.small[i].start));
+                names.insert(decoded(source, this.small[i].start));
             }
-            this.large.add(move(names));
+            this.large.push(move(names));
         }
-        const last = this.large.count - 1;
+        const last = this.large.len() - 1;
         const name = decoded(source, key.start);
-        if (this.large[last].has(name)) throw new Error("duplicate name");
-        this.large[last].add(name);
+        if (this.large[last].contains(name)) throw new Error("duplicate name");
+        this.large[last].insert(name);
     }
 
     close(this: mut<Names>, count: uint32): void {
@@ -79,7 +80,7 @@ class Scanner {
     stop: Position | null;
 
     constructor(source: string, stop: Position | null) {
-        this.token = new Token(source, source.start);
+        this.token = new Token(source, source.start());
         this.open = [];
         this.jumps = [];
         this.names = new Names();
@@ -87,8 +88,8 @@ class Scanner {
     }
 
     done(this: mut<Scanner>): void {
-        if (this.open.count === 0) return;
-        const p = this.open.count - 1;
+        if (this.open.len() === 0) return;
+        const p = this.open.len() - 1;
         this.open[p].count += 1;
         if (this.stop !== null) this.open[p].name = null;
     }
@@ -101,10 +102,10 @@ class Scanner {
             this.done();
             return;
         }
-        if (this.open.count === maxDepth) throw new Error(depthMessage);
-        const id = this.jumps.count;
-        if (this.stop === null) this.jumps.add({ end: this.token.at, after: 0 });
-        this.open.add({ object: c === 123, id, count: 0, name: null });
+        if (this.open.len() === maxDepth) throw new Error(depthMessage);
+        const id = this.jumps.len();
+        if (this.stop === null) this.jumps.push({ end: this.token.at, after: 0 });
+        this.open.push({ object: c === 123, id, count: 0, name: null });
         this.token.take();
     }
 
@@ -114,7 +115,7 @@ class Scanner {
             if (this.open[p].object) this.names.close(this.open[p].count);
             const id = this.open[p].id;
             this.jumps[id].end = this.token.at;
-            this.jumps[id].after = this.jumps.count;
+            this.jumps[id].after = this.jumps.len();
         }
         this.open.pop();
         this.done();
@@ -140,10 +141,10 @@ class Scanner {
         this.token.space();
         if (this.reached()) return;
         this.value();
-        while (this.open.count !== 0) {
+        while (this.open.len() !== 0) {
             this.token.space();
             if (this.reached()) return;
-            const p = this.open.count - 1;
+            const p = this.open.len() - 1;
             const obj = this.open[p].object;
             const close: uint32 = obj ? 125 : 93;
             if (this.token.current === close) {
@@ -171,10 +172,10 @@ class Scanner {
     path(): string {
         let parts: string[] = ["$"];
         for (const frame of this.open) {
-            if (!frame.object) parts.add(`[${frame.count}]`);
+            if (!frame.object) parts.push(`[${frame.count}]`);
             else {
                 const name = frame.name;
-                if (name !== null) parts.add(field(decoded(this.token.source, name)));
+                if (name !== null) parts.push(field(decoded(this.token.source, name)));
             }
         }
         return parts.join("");
@@ -189,9 +190,9 @@ export function locate(source: string, at: Position): Location {
         if (s.token.at !== at) throw move(error);
     }
     let offset: uint32 = 0;
-    let p = source.start;
+    let p = source.start();
     while (p !== at) {
-        offset += (p.code ?? 0) > 65535 ? 2 : 1;
+        offset += (p.code() ?? 0) > 65535 ? 2 : 1;
         p = advance(p);
     }
     return { path: s.path(), offset };

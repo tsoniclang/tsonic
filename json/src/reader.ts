@@ -1,4 +1,4 @@
-import { Position } from "lang:text";
+import { Position, end, slice, start } from "common:text";
 import { Token, plainEnd, advance, endCode } from "./token";
 import { Jump, validate, locate } from "./scan";
 import { field } from "./path";
@@ -22,7 +22,7 @@ export class Document {
         this.jumps = move(jumps);
     }
 
-    code(at: Position): uint32 { return at.code ?? endCode; }
+    code(at: Position): uint32 { return at.code() ?? endCode; }
     advance(at: Position): Position { return advance(at); }
 
     // Outside validated strings, only whitespace has a code at most 32.
@@ -32,10 +32,10 @@ export class Document {
         return p;
     }
 
-    root(): Place { return { at: this.space(this.source.start), id: 0 }; }
+    root(): Place { return { at: this.space(this.source.start()), id: 0 }; }
 
     kind(p: Place): uint32 {
-        if (p.at === this.source.end) return nullKind;
+        if (p.at === this.source.end()) return nullKind;
         const c = this.code(p.at);
         if (c === 123) return objectKind;
         if (c === 91) return arrayKind;
@@ -139,7 +139,7 @@ export class Document {
         return n;
     }
 
-    present(p: Place): boolean { return p.at !== this.source.end; }
+    present(p: Place): boolean { return p.at !== this.source.end(); }
 
     // Compare the raw range when the name is plain. The syntax pass
     // proved that the colon and value follow the closing quote.
@@ -178,7 +178,7 @@ export class Document {
             }
             child = this.next(child);
         }
-        p.at = this.source.end;
+        p.at = this.source.end();
     }
 
     error(p: Place, message: string): Error {

@@ -1,3 +1,4 @@
+import { find, fromBytes, join } from "common:text";
 import { parse, stringify } from "@tsonic/json";
 
 type Items = { items: { id: int64 }[] };
@@ -60,19 +61,19 @@ export function main(): void {
     if (stringify<string>(embeddedNul) !== '"a\\u0000b\\u0000c"') throw new Error("embedded NUL write");
     if (parse<string>(stringify<string>(embeddedNul)) !== embeddedNul) throw new Error("embedded NUL roundtrip");
     let bytes: uint8[] = [192, 175];
-    if (string.fromBytes(bytes) !== null) throw new Error("overlong UTF-8");
+    if (fromBytes(bytes) !== null) throw new Error("overlong UTF-8");
     bytes = [226, 130];
-    if (string.fromBytes(bytes) !== null) throw new Error("truncated UTF-8");
+    if (fromBytes(bytes) !== null) throw new Error("truncated UTF-8");
     bytes = [237, 160, 128];
-    if (string.fromBytes(bytes) !== null) throw new Error("surrogate UTF-8");
+    if (fromBytes(bytes) !== null) throw new Error("surrogate UTF-8");
     bytes = [226, 40, 161];
-    if (string.fromBytes(bytes) !== null) throw new Error("invalid continuation UTF-8");
+    if (fromBytes(bytes) !== null) throw new Error("invalid continuation UTF-8");
     let brackets: string[] = [];
-    for (let k = 0; k < 999; k += 1) brackets.add("[");
+    for (let k = 0; k < 999; k += 1) brackets.push("[");
     const left = brackets.join("");
     brackets.clear();
-    for (let k = 0; k < 999; k += 1) brackets.add("]");
+    for (let k = 0; k < 999; k += 1) brackets.push("]");
     const doc = parse<Items>('{"unknown":' + left + 'true' + brackets.join("") + ',"items":[]}');
-    if (doc.items.count !== 0) throw new Error("skip");
+    if (doc.items.len() !== 0) throw new Error("skip");
     malformed('{"unknown":[' + left + 'true' + brackets.join("") + '],"items":[]}', "nested more than 1000 deep");
 }

@@ -1,3 +1,5 @@
+import { find } from "common:text";
+import { Map } from "common:collections";
 import { parse, stringify } from "@tsonic/json";
 export function main(): void {
     let fixed = false;

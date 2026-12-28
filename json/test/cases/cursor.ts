@@ -1,3 +1,4 @@
+import { contains } from "common:text";
 import { parse, stringify } from "@tsonic/json";
 
 type Data = { id: uint32, amount: float64 };
@@ -54,7 +55,7 @@ export function main(): void {
     reject('[{"id":1,"text":"prefix😀\\q"}]', '$[0].text at UTF-16 offset 27 — invalid escape');
 
     const rows = parse<Row[]>('[{"text":"é茶😀","id":1},{"\\u0069d":2,"tag":"a","text":"b\\nc"}]');
-    if (rows.count !== 2 || rows[0].tag !== null || rows[0].text !== "é茶😀") throw new Error("offsets");
+    if (rows.len() !== 2 || rows[0].tag !== null || rows[0].text !== "é茶😀") throw new Error("offsets");
     if (stringify<Row[]>(rows) !== '[{"id":1,"tag":null,"text":"é茶😀"},{"id":2,"tag":"a","text":"b\\nc"}]') {
         throw new Error("labels");
     }

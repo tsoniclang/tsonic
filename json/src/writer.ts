@@ -1,3 +1,4 @@
+import { end as textEnd, join, start } from "common:text";
 import { depthMessage, maxDepth, appendEscaped } from "./path";
 import { locate } from "./scan";
 import { plainEnd } from "./token";
@@ -16,7 +17,7 @@ export class Writer {
     }
 
     error(message: string): Error {
-        const here = locate(this.out, this.out.end);
+        const here = locate(this.out, this.out.textEnd());
         return new Error(here.path + " — " + message);
     }
 
@@ -27,8 +28,8 @@ export class Writer {
     }
 
     quoted(this: mut<Writer>, s: string): void {
-        const end = plainEnd(s.start);
-        if (end === s.end) {
+        const end = plainEnd(s.start());
+        if (end === s.textEnd()) {
             this.out += '"';
             this.out += s;
             this.out += '"';
@@ -47,7 +48,7 @@ export class Writer {
         this.out += "\n";
         if (this.unit === "" && this.depth !== 0) {
             let spaces: string[] = [];
-            for (let j: uint32 = 0; j < this.indent; j += 1) spaces.add(" ");
+            for (let j: uint32 = 0; j < this.indent; j += 1) spaces.push(" ");
             this.unit = spaces.join("");
         }
         for (let i: uint32 = 0; i < this.depth; i += 1) this.out += this.unit;

@@ -1,3 +1,4 @@
+import { find } from "common:text";
 import { drop } from "lang:classes";
 import { parse, stringify } from "@tsonic/json";
 class Entry {
@@ -24,7 +25,7 @@ export function main(): void {
     if ((present.note ?? "") !== "set" || stringify<Entry>(present) !== '{"note":"set","empty":null}') throw new Error("present");
     const many = parse<Many>('{"items":[1,2,3]}');
     if (stringify<Many>(many) !== '{"items":[1,2,3]}') throw new Error("rest output");
-    if (many.items.count !== 3 || many.items[2] !== 3) throw new Error("rest");
+    if (many.items.len() !== 3 || many.items[2] !== 3) throw new Error("rest");
     const all = parse<Clean[]>('[{"id":2},{"id":3}]');
     if (stringify<Clean[]>(all) !== '[{"id":2},{"id":3}]') throw new Error("drop");
     try { parse<Clean[]>('[{"id":1},{"id":false}]'); }
