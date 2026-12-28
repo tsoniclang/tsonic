@@ -325,6 +325,22 @@ function checkClass(reader: Reader, item: Item): void {
     }
 }
 
+function checkPrimitives(reader: mut<Reader>): void {
+    const types: string[] = ["f32", "f64"];
+    const lib = reader.select(".", "std::primitive", types);
+    if (!lib.error.isEmpty) throw new Error(lib.error);
+    let signatures = new Set<string>();
+    for (const item of lib.items) {
+        if (item.name !== "sqrt" && item.name !== "atan2") continue;
+        if (item.link.receiver || !item.text.startsWith("static ")) throw new Error("primitive receiver");
+        const width = item.owner.endsWith("::f32") ? "float32" : "float64";
+        if (item.link.result !== width || item.link.inputs[0] !== width) throw new Error(item.text);
+        if (item.name === "atan2" && item.link.inputs[1] !== width) throw new Error("binary scalar");
+        signatures.add(item.link.path);
+    }
+    if (signatures.count !== 4 || !signatures.has("std::primitive::f64::sqrt")) throw new Error("primitive methods");
+}
+
 function checkConversions(reader: mut<Reader>): void {
     const names: string[] = ["Ipv4Addr", "Ipv6Addr"];
     const net = reader.select(".", "core::net", names);
@@ -350,6 +366,7 @@ function checkConversions(reader: mut<Reader>): void {
 
 function checkMarkers(reader: mut<Reader>): void {
     checkConversions(reader);
+    checkPrimitives(reader);
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
     if (!core.error.isEmpty) { throw new Error(core.error); }

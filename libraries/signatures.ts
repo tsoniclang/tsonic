@@ -125,7 +125,13 @@ export function projection(doc: Document, owner: uint32, row: uint32): uint32 {
 // Rustdoc also indexes implementations on the trait's argument types.
 export function onType(doc: Document, implementation: uint32, item: uint32): boolean {
     const j: borrow<Json> = doc.json;
-    const path = j.get(j.get(implementation, "for"), "resolved_path");
+    const target = j.get(implementation, "for");
+    const primitive = j.field(target, "primitive");
+    if (!primitive.isEmpty) {
+        const inner = doc.inner(item);
+        return j.key(inner) === "primitive" && j.field(inner, "name") === primitive;
+    }
+    const path = j.get(target, "resolved_path");
     return path !== 0 && doc.item(j.field(path, "id")) === item;
 }
 

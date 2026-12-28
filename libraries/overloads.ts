@@ -40,7 +40,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
     let seen = new Set<string>();
     let position: uint32 = 0;
     for (const pair of j.children(list)) {
-        const name = nameOf(j, pair, position);
+        const name = forms.scalarOwner && j.text(j.first(pair)) === "self" ? "arg0" : nameOf(j, pair, position);
         const receiver = name === "this";
         if (!seen.add(name)) { item.reason = "duplicate input name " + name; return ""; }
         const input = forms.argument(parameter(j, pair));
@@ -76,7 +76,7 @@ function signature(forms: Forms, sig: uint32): InputShape[] | null {
     if (j.field(sig, "is_c_variadic") === "true") return null;
     let inputs: InputShape[] = [];
     for (const pair of j.children(j.get(sig, "inputs"))) {
-        if (j.text(j.first(pair)) === "self") continue;
+        if (!forms.scalarOwner && j.text(j.first(pair)) === "self") continue;
         const input = forms.argument(parameter(j, pair));
         const text = input.text;
         const plain = text === "string" || text === "boolean" || text === "int8" || text === "int16" ||

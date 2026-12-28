@@ -7,7 +7,7 @@ import { Json } from "./json";
 import { Fact, Item, Library, Reference } from "./links";
 import { ioError, standardMembers } from "./standard";
 import { overload } from "./overloads";
-import { argumentsOf, nativePath, onType, parameter, qualifiedTrait, Form, spelling } from "./signatures";
+import { argumentsOf, nativePath, onType, parameter, qualifiedTrait, Form, scalar, spelling } from "./signatures";
 
 function availableTrait(doc: Document, homes: Homes, trait: uint32): boolean {
     const j: borrow<Json> = doc.json;
@@ -28,6 +28,7 @@ function methods(doc: Document, homes: Homes, owner: uint32, traits: mut<Map<uin
         if (!onType(doc, impl, owner)) { continue; }
         const trait = j.get(impl, "trait");
         const inherent = j.kind(trait) === "null";
+        if (!inherent && j.key(doc.inner(owner)) === "primitive") continue;
         if (!inherent) {
             const path = nativePath(doc, trait);
             if (path === "core::ops::drop::Drop" || !availableTrait(doc, homes, trait)) continue;
@@ -60,7 +61,7 @@ function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, pl
     for (const row of list) {
         if (!seen.add(j.field(row, "name"))) { repeated.add(j.field(row, "name")); }
     }
-    standardMembers(lib, doc, owner, type, seen);
+    if (j.key(doc.inner(owner.item)) !== "primitive") standardMembers(lib, doc, owner, type, seen);
     let groups = new Map<string, uint32>();
     let pending: Item[] = [];
     let direct = new Set<uint32>();
@@ -337,6 +338,11 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     if (kind === "module") { return; }
     if (kind === "trait") { describeTrait(lib, doc, homes, home); return; }
     if (kind === "enum" && union(lib, doc, homes, home)) { return; }
+    if (kind === "primitive" && (home.module === "std::primitive" || home.module === "core::primitive") &&
+        !scalar(home.name).isEmpty) {
+        classShape(lib, doc, homes, home);
+        return;
+    }
     if (kind === "struct" || kind === "enum") { classShape(lib, doc, homes, home); return; }
     const id = name === spelling(home.name) ? home.path : home.path + "#value";
     let item = new Item(lib.instance, name, id, "");
