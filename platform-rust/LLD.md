@@ -1183,3 +1183,12 @@ Darwin calls accept and sets the descriptor flags in publish before
 exposing the socket. Preserve one lease, one writable address and
 length, one call and one shared result path. Return null only for
 a would-block error. Check resolution with both native descriptions.
+
+#### S2.11.5. Detached child result
+
+Pass the abandoned process number by value into the reaper. Return
+that int32 after blocking collection or an already collected child.
+Builder.spawn then produces a JoinHandle<int32>. End the handle
+immediately to detach the thread. A failed spawn still runs collection
+on the current thread. Preserve the interrupted wait retry and the
+damaged path for any unexpected collection failure.
