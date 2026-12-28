@@ -43,8 +43,6 @@ function partsOf({ kind, empty, of, inputs, rest, result }) {
     if (kind === "nullable") return [empty === "undefined" ? "undefined" : "null", [of]];
     if (kind === "union") return [kind, of.map(row => row.form)];
     if (kind === "function") return [rest ? "rest" : kind, [...inputs, result]];
-    // The library passes on what it got from the program.
-    if (kind === "type") return ["same", []];
     return [kind, ["list", "spread", "task", "promise"].includes(kind) ? [of] : []];
 }
 

@@ -1,8 +1,8 @@
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import type { TypeId } from "@types/rows/type-rows";
-import { Error, move, type mut, type owned, type uint32 } from "@platform/core";
-import { type ObjectShape, replaceable } from "../../layout/model/shape.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
+import { ArrayShape, ListShape, type ObjectShape, replaceable } from "../../layout/model/shape.js";
 import { accessMember, accessObject, type FieldLink, formMake, formNativeNew, formNew, formRead, formWrite, type FunctionLink } from "../../selection/library.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
@@ -16,6 +16,8 @@ import { present } from "../../selection/conversion.js";
 import { answered, converted, guarded, Passage, protect } from "./convert.js";
 import { binary, create, type ExpressionId, invoke, member, nothing, object, reference, returning } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { emptyArray, emptyList } from "../values/array.js";
+import { runtimeGatherLanes, runtimeLoadLanes } from "../../runtime/catalog.js";
 
 function stored(link: mut<Link>, target: ExpressionId, value: ExpressionId): Block {
     const write = link.tree.expressions.add(new Assign(target, value));
@@ -241,13 +243,43 @@ export function writeRecord(link: mut<Link>, types: Closed, type: TypeId, taking
     link.item(new FunctionItem(binding, plainRoutine, new Routine(run, body)));
 }
 
+// Supply the result shape here so a function value and a direct call
+// have the same arity and allocate fresh storage on every use.
+function allocate(link: mut<Link>, types: Closed, id: ExternalId, key: string): Routine {
+    const external = types.program.external(id);
+    const shape = types.layout.shapes.at(external.signature.result);
+    let parameters = new IdList<Binding>();
+    let value: ExpressionId;
+    if (is<ListShape>(shape)) {
+        const count = parameter(link, parameters);
+        value = emptyList(link, shape, count);
+    } else {
+        if (!is<ArrayShape>(shape)) throw new Error("Expected a fixed array result");
+        value = emptyArray(link.tree, shape);
+        if (key === "simd.load" || key === "simd.gather") {
+            let inputs = new IdList<Expression>();
+            inputs.append(value);
+            inputs.append(parameter(link, parameters));
+            inputs.append(parameter(link, parameters));
+            value = link.invoke(key === "simd.load" ? runtimeLoadLanes : runtimeGatherLanes, inputs);
+        }
+    }
+    const body = returning(link.tree, value);
+    const run = link.tree.bindings.run(parameters);
+    return new Routine(run, external.rules.effects.mayFail ? protect(link, body) : body);
+}
+
 // The function of this module for a function without a body.
 export function writeLibrary(link: mut<Link>, types: Closed, id: ExternalId): void {
-    const row = link.links.functions.at(id);
+    const key = types.program.external(id).rules.effects.runtime;
     let routine: Routine;
-    if (row.form.native) routine = passed(link, types, id, row);
-    else if (row.form.same(formMake)) routine = made(link, types, id);
-    else routine = carried(link, types, id, row);
+    if (key !== null) routine = allocate(link, types, id, key);
+    else {
+        const row = link.links.functions.at(id);
+        if (row.form.native) routine = passed(link, types, id, row);
+        else if (row.form.same(formMake)) routine = made(link, types, id);
+        else routine = carried(link, types, id, row);
+    }
     const binding = link.external(types.program, id);
     link.item(new FunctionItem(binding, plainRoutine, routine));
 }

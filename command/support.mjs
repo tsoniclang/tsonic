@@ -3,7 +3,7 @@ export const support = {
     // Plain data with parts that are not copied, and a list of values for a field.
     data: false,
     // What the text of a declaration can use besides the types of the answer.
-    names: ["string", "float64", "boolean", "void", "never", "null", "owned", "Slice", "uint8", "[]", "Error", "Task", "Unknown"],
+    names: ["string", "float64", "boolean", "void", "never", "null", "owned", "Slice", "uint8", "uint16", "uint32", "uint64", "int8", "int16", "int32", "int64", "float16", "float32", "[]", "Error", "Task", "Unknown"],
 };
 
 export const allKinds = ["text", "number", "truth", "list", "function", "object"];

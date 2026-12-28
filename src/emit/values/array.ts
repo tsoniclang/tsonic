@@ -23,6 +23,12 @@ export function arrayOf(link: mut<Link>, shape: ArrayShape | ListShape, items: I
     return is<ListShape>(shape) ? link.invoke1(runtimeMakeBytes, data) : data;
 }
 
+// A list whose elements will be written before their first read.
+export function emptyList(link: mut<Link>, shape: ListShape, size: ExpressionId): ExpressionId {
+    const array = create1(link.tree, shape.packed ? intrinsicUint8Array : intrinsicArray, size);
+    return shape.packed ? link.invoke1(runtimeMakeBytes, array) : array;
+}
+
 // An array of this length whose elements are written later. One of bytes begins with zeros.
 export function emptyArray(tree: mut<Tree>, shape: ArrayShape): ExpressionId {
     const length = integer(tree, shape.length);

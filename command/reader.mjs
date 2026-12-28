@@ -224,7 +224,15 @@ export function readLibraries(folder, requests, members, inputs) {
     const found = findAll(requests, inputs);
     const uses = requests.map(({ names }, position) => ({ library: found[position], names })).filter(row => row.library.found);
     const modules = uses.length === 0 ? [] : supported(load("../libraries/describe.mjs").describe(folder, uses, members, inputs), support);
-    return { modules, found };
+    // Reject a requested, unsupported export at the import itself. A bad
+    // sibling in the same package cannot hide a usable name.
+    const answers = found.map((library, index) => {
+        if (!library.found) return library;
+        const home = modules.find(row => row.libraries.includes(library));
+        const absent = home.omitted.find(item => item.owner === null && requests[index].names.includes(item.name));
+        return absent ? { found: false, reason: absent.reason } : library;
+    });
+    return { modules, found: answers };
 }
 
 export function libraryLinks(folder, requests, sites, modules, inputs = new Set()) {

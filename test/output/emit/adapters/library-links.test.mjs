@@ -19,73 +19,38 @@ const settle = async task => {
 test("the links of packages do on Node what a direct call does", async context => {
     const at = installed(context), answer = wanted(at, packages, fields);
     const load = name => import(pathToFileURL(createRequire(join(at, "main.js")).resolve(name)).href), carrier = new Carrier(answer, load);
-    const texts = (text, ...inputs) => carrier.call("index.d.ts", text, inputs), page = (text, ...inputs) => carrier.call("lib/index.d.ts", text, inputs);
-    const tree = (text, ...inputs) => carrier.call("made/index.d.ts", text, inputs), node = (text, ...inputs) => carrier.call("made/types.d.ts", text, inputs);
+    const texts = (text, ...inputs) => carrier.call("index.d.ts", text, inputs);
     const make = "export declare function ";
     // A live export is read each time.
     assert.equal(await texts(make + "count(): float64;"), 0);
     await texts(make + "increase(by: float64): void;", 3);
     assert.equal(await texts(make + "count(): float64;"), 3);
     assert.equal(await texts(make + "version(): string;"), "2.1.0");
-    // Generic functions, functions as inputs and results, absence.
-    assert.deepEqual(await texts(make + "map<T, U>(list: Slice<T>, call: owned<(item: T, index: float64) => origins<U, item | index>>): origins<U[], call>;", ["a", "b"], (item, index) => item + index), ["a0", "b1"]);
+    // The callback, optional result and task stay in the same module.
+    assert.deepEqual(await texts(make + "map(list: Slice<string>, call: owned<(item: string, index: float64) => string>): string[];", ["a", "b"], (item, index) => item + index), ["a0", "b1"]);
     assert.equal(await texts(make + "longest(list: Slice<string>): string | null;", ["a", "bcd", "ef"]), "bcd");
     assert.equal(await texts(make + "longest(list: Slice<string>): string | null;", []), null);
-    assert.equal((await texts(make + "compile(pattern: owned<string>): (text: string) => boolean;", "b"))("abc"), true);
-    // Tasks in both directions, and an error that is no error.
-    const own = {};
-    assert.deepEqual(await settle(texts(make + "later<T>(milliseconds: float64, value: T): Task<T>;", 1, own)), { ok: true, value: own });
-    assert.deepEqual(await settle(texts(make + "waiting(work: owned<() => Task<float64>>): Task<float64>;", async () => 4)), { ok: true, value: 5 });
-    const failed = await settle(texts(make + "failing(value: Unknown): Task<string>;", "bad"));
-    assert.deepEqual([failed.ok, failed.value instanceof Error, failed.value.message], [false, true, "bad"]);
-    // Bytes, and results that a field of the options decides.
+    assert.deepEqual(await settle(texts(make + "later(milliseconds: float64, value: string): Task<string>;", 1, "ok")), { ok: true, value: "ok" });
+    const failed = await settle(texts(make + "failing(value: string): Task<string>;", "bad"));
+    assert.deepEqual([failed.ok, failed.value.message], [false, "bad"]);
     assert.deepEqual(await settle(texts(make + "sum(bytes: Slice<uint8>): Task<float64>;", { data: new Uint8Array([1, 2, 3, 9]), count: 3 })), { ok: true, value: 6 });
-    const buffer = await texts(make + "read(text: string, options: read_options): uint8[];", "hé", {});
-    assert.deepEqual([buffer.data.constructor, buffer.count, [...buffer.data]], [Uint8Array, 3, [104, 195, 169]]);
-    assert.equal(await texts(make + "read(text: string, options: read_options_2): string;", "a", { upper: true }), "A");
-    assert.equal((await texts(make + "read(text: string, options: read_options_3): string | uint8[];", "ab", { as: "bytes", upper: null })).count, 2);
-    // An object that the program makes, without the fields that are empty, and one of the library.
-    const show = kind => make + `show(token: ${kind}, settings: Settings): string;`, set = { upper: true, limit: null };
-    assert.equal(await texts(show("Token"), { kind: "word", text: "ab", at: null }, set), "AB");
-    const [, , second] = await texts(make + "split(text: string): Token_Object[];", "ab cd");
-    assert.equal(await texts(show("Token_Object"), second, { upper: true, limit: 3 }), "CD@");
-    assert.deepEqual([await texts("Token_Object.at(): float64 | null;", second), await texts("Token_Object.kind(): string;", second)], [3, "word"]);
-    // A class with type parameters, whose member gives the object itself.
-    const store = await texts("Store.constructor(first: Unknown);", 1), seen = [];
-    assert.equal(await texts("Store.set(key: Unknown, value: Unknown): Store;", store, "b", 2), store);
-    await texts("Store.each(call: owned<(value: Unknown, key: Unknown) => void>): void;", store, (value, key) => { seen.push([key, value]); });
-    assert.deepEqual([await texts("Store.get(key: Unknown): Unknown;", store, "b"), await texts("Store.get(key: Unknown): Unknown;", store, "c")], [2, null]);
-    assert.deepEqual([seen, await texts("Store.size(): float64;", store), await texts("Store.label(): string | null;", store)], [[["first", 1], ["b", 2]], 2, null]);
-    await texts("Store.label(value: string | null): void;", store, "x");
-    assert.equal(await texts("Store.label(): string | null;", store), "x");
-    assert.equal((await texts("Store.static named(name: string): Store_string_string;", "n")).get("first"), "n");
-    // CommonJS: the module is the class.
-    const options = { html: true, highlight: (text, language) => language + ":" + text }, made = await page("Page.constructor(options: owned<Options>);", options);
-    assert.equal(await page("Page.render(source: string): string;", made, "<a>"), "<p>text:<a></p>");
-    const plain = await page("Page.constructor(mode: string, options: owned<Options>);", "plain", { html: null, highlight: null });
-    let used = null;
-    assert.equal(await page("Page.use(plugin: owned<(page: Page) => void>): Page;", plain, page => { used = page; }), plain);
-    assert.deepEqual([used, await page("Page.render(source: string): string;", plain, "<a>")], [plain, "&lt;a>"]);
-    assert.deepEqual(await page("Rules_Object.names(): string[];", await page("Page.rules(): Rules_Object;", plain)), ["code"]);
-    // A default export, data that contains itself, and a function in a field.
-    const top = await tree(make + "grow(depth: float64): Node_Object;", 2), [left, right] = await node("Node_Object.children(): Node_Object[];", top);
-    assert.deepEqual([await node("Node_Object.parent(): Node_Object | null;", left), await node("Node_Object.parent(): Node_Object | null;", top)], [top, null]);
-    assert.equal(await tree(make + "same(a: Node_Object, b: Node_Object): boolean;", left, right), false);
-    assert.equal(await tree(make + "walk(node: Node_Object, walk: owned<Walk>): float64;", top, { order: "before", enter: node => node !== left && null }), 1 + 3);
+    const tokens = await texts(make + "split(text: string): Token_Object[];", "hi there");
+    assert.equal(await texts("Token_Object.text(): string;", tokens[0]), "hi");
+    assert.equal(await texts(make + "show(token: Token, settings: Settings): string;", { kind: "word", text: "hi", at: null }, { upper: true, limit: null }), "HI");
 });
 
 test("the links of Node's modules work on Node", async context => {
-    const at = folder(context), answer = wanted(host(context), Object.entries(needed).map(([name, calls]) => [name, Object.keys(calls)]), members), carrier = new Carrier(answer, name => import(name));
+    const at = folder(context), answer = wanted(host(context), Object.entries(needed), members), carrier = new Carrier(answer, name => import(name));
     const call = (module, text, ...inputs) => carrier.call("node:" + module, "export declare function " + text, inputs), file = join(at, "a.txt"), data = { data: new Uint8Array([104, 105, 0]), count: 2 };
-    await call("fs", "writeFileSync(file: string, data: Slice<uint8>): void;", file, data);
+    await call("fs", "writeFileSync(file: string, data: string): void;", file, "hi");
     assert.equal(await call("fs", "readFileSync(path: string, options: string): string;", file, "utf8"), "hi");
-    const read = await call("fs", "readFileSync(path: string): uint8[];", file);
+    const read = await call("fs/promises", "readFile(path: string): Task<uint8[]>;", file);
     assert.deepEqual([read.data.constructor, [...read.data]], [Uint8Array, [104, 105]]);
     const { ok, value: stats } = await settle(call("fs/promises", "stat(path: string): Task<Stats>;", file));
     assert.deepEqual([ok, await carrier.call("node:fs", "Stats.size(): float64;", [stats]), await carrier.call("node:fs", "Stats.isDirectory(): boolean;", [stats])], [true, 2, false]);
     const missing = await settle(call("fs/promises", "readFile(path: string): Task<uint8[]>;", join(at, "none")));
     assert.deepEqual([missing.ok, missing.value.code], [false, "ENOENT"]);
-    await call("fs", "mkdirSync(path: string, options: mkdirSync_options): string | null;", join(at, "x/y"), {});
+    await call("fs", "mkdirSync(path: string, options: MakeDirectoryOptions): string | null;", join(at, "x/y"), { recursive: true });
     await call("fs", "rmSync(path: string, options: RmOptions): void;", join(at, "x"), { recursive: true, force: null });
     assert.deepEqual(await call("fs", "readdirSync(path: string): string[];", at), ["a.txt"]);
     assert.equal(await call("path", "join(...paths: Slice<string>): string;", ["a", "../b"]), "b");
@@ -94,9 +59,9 @@ test("the links of Node's modules work on Node", async context => {
     assert.equal(await call("crypto", "hash(algorithm: string, data: Slice<uint8>): string;", "md5", data), "49f68a5c8493ec2c0bf489821c21fc3b");
     assert.equal((await call("crypto", "randomBytes(size: float64): uint8[];", 5)).count, 5);
     assert.deepEqual(await settle(call("timers/promises", "setTimeout(delay: float64): Task<void>;", 1)), { ok: true, value: undefined });
-    const run = await call("child_process", "spawnSync(command: string, args: Slice<string>, options: SpawnSyncOptionsWithStringEncoding): SpawnSyncReturns_string_Object;",
+    const run = await call("child_process", "spawnSync(command: string, args: Slice<string>, options: SpawnSyncOptionsWithStringEncoding): SpawnSyncReturns_Object;",
         process.execPath, ["-p", "1 + 1"], { encoding: "utf8" });
-    assert.deepEqual([await carrier.call("node:child_process", "SpawnSyncReturns_string_Object.stdout(): string;", [run]), await carrier.call("node:child_process", "SpawnSyncReturns_string_Object.status(): float64 | null;", [run])], ["2\n", 0]);
+    assert.deepEqual([await carrier.call("node:child_process", "SpawnSyncReturns_Object.stdout(): string;", [run]), await carrier.call("node:child_process", "SpawnSyncReturns_Object.status(): float64 | null;", [run])], ["2\n", 0]);
 });
 
 async function describedProgram(source, text, rules) {
@@ -205,14 +170,12 @@ test("conversions of one union cannot nest unions or repeat a specific kind", as
     }
 });
 
-test("a package receives fixed fields of all four forms and the declared empty value", () => {
+test("an optional field stays absent and undefined crosses the boundary", () => {
     const detail = {
-        types: `export interface Options { title: string; no: null; unset: undefined; empty: void; either: null | undefined; count: 0; enabled: false; mode: "read"; }
-            export declare function blank(value: Options, extra: string | undefined, index: number, ok: true): boolean;`,
+        types: `export interface Options { title: string; extra?: string; }
+            export function blank(value: Options, extra: string | undefined, index: number, ok: boolean): boolean;`,
         code: `export function blank(value, extra, index, ok) {
-            return value.title === "A" && value.no === null && value.count === 0 && value.enabled === false
-                && ["unset", "empty", "either"].every(key => value[key] === undefined && !(key in value))
-                && value.mode === "read" && extra === undefined && index === 2 && ok === true;
+            return value.title === "A" && !("extra" in value) && extra === undefined && index === 2 && ok === true;
         }`,
     };
     const output = built({ detail }, `

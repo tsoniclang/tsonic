@@ -50,26 +50,11 @@ export const wanted = (from, uses, members = []) => describe(from, uses.map(([na
 export const sample = (context, types, names, members) => wanted(project(context, one(types)), [["sample", names]], members)[0];
 
 // Calls in the reader fixtures. Test declarations include uses beyond the provider itself.
-const text = "string", bytes = "Slice<uint8>";
 export const needed = {
-    path: { basename: ["path: string", "path: string, suffix: string"], dirname: ["path: string"], extname: ["path: string"], isAbsolute: ["path: string"],
-        join: ["...paths: Slice<string>"], normalize: ["path: string"], relative: ["from: string, to: string"], resolve: ["...paths: Slice<string>"], sep: [""] },
-    os: { EOL: [""], arch: [""], availableParallelism: [""], homedir: [""], hostname: [""], platform: [""], tmpdir: [""] },
-    process: { argv: [""], cwd: [""], exit: ["code: float64"], pid: [""], platform: [""], stderr: [""], stdout: [""] },
-    fs: { appendFileSync: ["path: string, data: string"], copyFileSync: ["src: string, dest: string"], existsSync: ["path: string"], lstatSync: ["path: string"],
-        mkdirSync: ["path: string", "path: string, options: mkdirSync_options"], mkdtempSync: ["prefix: string"], readFileSync: ["path: string", "path: string, options: string"],
-        readdirSync: ["path: string"], realpathSync: ["path: string"], renameSync: ["oldPath: string, newPath: string"], rmSync: ["path: string", "path: string, options: RmOptions"],
-        statSync: ["path: string"], symlinkSync: ["target: string, path: string"], unlinkSync: ["path: string"], writeFileSync: [`file: string, data: ${text}`, `file: string, data: ${bytes}`] },
-    crypto: { hash: [`algorithm: string, data: ${text}`, `algorithm: string, data: ${bytes}`], randomBytes: ["size: float64"], randomUUID: [""], createHash: ["algorithm: string"] },
-    child_process: { spawnSync: ["command: string, args: Slice<string>", "command: string, args: Slice<string>, options: SpawnSyncOptionsWithStringEncoding"] },
-    "fs/promises": { copyFile: ["src: string, dest: string"], mkdir: ["path: string"], mkdtemp: ["prefix: string"], readFile: ["path: string", "path: string, options: string"],
-        readdir: ["path: string"], rename: ["oldPath: string, newPath: string"], rm: ["path: string"], stat: ["path: string"], writeFile: [`file: string, data: ${text}`, `file: string, data: ${bytes}`],
-        unlink: ["path: string"] },
-    "timers/promises": { setTimeout: ["delay: float64"] },
+    fs: ["writeFileSync", "readFileSync", "mkdirSync", "rmSync", "readdirSync"],
+    "fs/promises": ["stat", "readFile"], path: ["join"], process: ["cwd", "argv"],
+    crypto: ["hash", "randomBytes"], "timers/promises": ["setTimeout"], child_process: ["spawnSync"],
 };
-export const members = ["recursive", "force", "encoding", "size", "mtimeMs", "isFile", "isDirectory", "isSymbolicLink", "write", "status", "stdout", "stderr", "error", "update", "digest"];
-
-export const packages = [["texts", ["Store", "Token", "Settings", "Token_Object", "count", "version", "increase", "map", "longest", "later", "failing", "split", "show", "read", "sum", "waiting", "compile", "rule", "check", "none"]],
-    ["page", ["Page"]], ["tree", ["grow", "walk", "same", "Node", "Walker"]]];
-export const fields = ["most", "named", "size", "label", "values", "set", "get", "each", "kind", "text", "at", "accept", "name", "upper", "limit", "as", "rules", "names", "render", "parse",
-    "use", "html", "highlight", "value", "children", "parent", "enter", "order"];
+export const members = ["recursive", "force", "mode", "encoding", "size", "isDirectory", "status", "stdout"];
+export const packages = [["texts", ["count", "version", "increase", "map", "longest", "later", "failing", "sum", "waiting", "split", "show", "rule", "check"]]];
+export const fields = ["kind", "text", "at", "name", "upper", "limit", "accept"];

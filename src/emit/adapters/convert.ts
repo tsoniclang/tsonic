@@ -4,10 +4,10 @@ import type { TypeId } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { ArrayShape, formNull, HandleShape, ListShape, replaceable, ResourceShape, type Shape, SliceShape } from "../../layout/model/shape.js";
 import { type RuntimeFunction, runtimeBytesFrom, runtimeBytesOfNumbers, runtimeCopyNumbers, runtimeCopyPart, runtimeElementsOf, runtimeItemsOf, runtimeKeepRelease,
-    runtimeObserved, runtimePartOf, runtimePlainBytes, runtimeAsyncItems, runtimeTakeBytes, runtimeTextFrom, runtimeViewOf } from "../../runtime/catalog.js";
+    runtimeObserved, runtimePartOf, runtimePlainBytes, runtimeAsyncItems, runtimeTakeBytes, runtimeTextFrom, runtimeViewOf, runtimeListFrom, runtimeTypedArray } from "../../runtime/catalog.js";
 import { type ConversionForm, convertAsyncSequence, convertBytes, convertData, convertError, convertFunction, convertList, convertNull, convertPromise, convertRecord,
     convertRest, type Conversions, convertSame, convertSequence, convertSlice, convertSpread, convertTask, convertText, convertUndefined, convertUnion, convertUnknown,
-    convertView, present } from "../../selection/conversion.js";
+    convertView, present, typedElement } from "../../selection/conversion.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { Arrow, Choice, type Expression, Spread } from "../../tree/expression.js";
@@ -194,6 +194,19 @@ function bytes(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId
     return link.invoke(plain ? runtimeCopyPart : runtimeCopyNumbers, inputs);
 }
 
+function typedList(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
+    const shape = types.layout.shapes.at(way.type);
+    if (way.taking) return link.invoke1(packed(shape) ? runtimeBytesOfNumbers : runtimeListFrom, value);
+    let elements = value;
+    if (is<SliceShape>(shape)) elements = link.invoke1(runtimeElementsOf, value);
+    else if (packed(shape)) elements = bytes(link, types, way, value);
+    let inputs = new IdList<Expression>();
+    const label = kindOf(link, way).label;
+    inputs.append(text(link.tree, label));
+    inputs.append(elements);
+    return link.invoke(runtimeTypedArray, inputs);
+}
+
 // Keep the native promise when the representation of its result is unchanged.
 function later(link: mut<Link>, types: Closed, way: Passage, value: ExpressionId): ExpressionId {
     const item = inner(link, types, way);
@@ -377,6 +390,7 @@ export function converted(link: mut<Link>, types: Closed, way: Passage, value: E
     if (kind.same(convertUnion)) return chosen(link, types, way, value);
     if (kind.same(convertNull) || kind.same(convertUndefined)) return optional(link, types, way, value);
     if (kind.same(convertBytes) || (kind.same(convertList) && packed(types.layout.shapes.at(way.type)))) return bytes(link, types, way, value);
+    if (typedElement(kind.label) !== null) return typedList(link, types, way, value);
     if (kind.same(convertView)) return view(link, types, way, value);
     if (kind.same(convertList)) return listed(link, types, way, value);
     if (kind.same(convertSpread)) return spread(link, types, way, value);

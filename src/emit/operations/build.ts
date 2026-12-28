@@ -7,10 +7,8 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { ArrayShape, ListShape } from "../../layout/model/shape.js";
 import { type Expression, FieldValue } from "../../tree/expression.js";
 import { keywordEmpty, keywordThis } from "../../tree/literal.js";
-import { intrinsicArray, intrinsicUint8Array } from "../../tree/intrinsic.js";
-import { runtimeMakeBytes } from "../../runtime/catalog.js";
-import { arrayOf, emptyArray, zeroArray } from "../values/array.js";
-import { create1, type ExpressionId, integer, object } from "../frame/expression.js";
+import { arrayOf, emptyArray, emptyList, zeroArray } from "../values/array.js";
+import { type ExpressionId, integer, object } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
 import { fieldKeyed, fieldRow, incoming, keyField, Stored } from "../values/place.js";
@@ -107,8 +105,7 @@ export function build(frame: mut<Frame>, source: Source, homes: Homes, id: Opera
         let value: ExpressionId;
         if (count !== 0 && is<ListShape>(shape)) {
             const size = integer(frame.link.tree, count);
-            const array = create1(frame.link.tree, shape.packed ? intrinsicUint8Array : intrinsicArray, size);
-            value = shape.packed ? frame.link.invoke1(runtimeMakeBytes, array) : array;
+            value = emptyList(frame.link, shape, size);
         } else value = elements(frame, source, operation);
         give(frame, source, homes, operation.result, new Stored(value, null));
     } else if (is<ArrayFill>(operation)) {

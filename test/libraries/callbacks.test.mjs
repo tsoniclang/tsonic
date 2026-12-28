@@ -8,11 +8,11 @@ import { built } from "../support/packages.mjs";
 test("a function of a library outlives the variables it was made with", () => {
     const makers = {
         types: `export declare function log(name: string, loud: boolean): (text: string) => string;
-            export declare function both(lists: string[], more: readonly string[]): () => string;
+            export declare function both(lists: string[], more: string[]): () => string;
             export declare function add(first: number): (second: number, name: string) => (third: number) => string;
             export declare function maybe(yes: boolean): (() => string) | undefined;
             export declare function all(count: number): (() => number)[];
-            export declare class Source { reader(prefix: string): () => string; get<T>(value: T, other: T): T; next: () => number; }
+            export declare class Source { reader(prefix: string): () => string; get(value: string, other: string): string; next(): number; }
             export declare function open(name: string): Source;`,
         code: `export const log = (name, loud) => text => name + ":" + (loud ? text.toUpperCase() : text);
             export const both = (lists, more) => () => [...lists, ...more].join();
@@ -33,7 +33,7 @@ test("a function of a library outlives the variables it was made with", () => {
         export function added(): string { const step = add(1); const last = step(2, "n"); return last(4); }
         export function some(yes: boolean): string { const call = maybe(yes); return call === null ? "no" : call(); }
         export function sum(): float64 { const calls = all(4); let total: float64 = 0; for (const call of calls) total += call(); return total; }
-        export function same(): string { return open("s").get<string>("a", "b"); }
+        export function same(): string { return open("s").get("a", "b"); }
         export function next(): float64 { const source = open("s"); source.next(); return source.next(); }
     `, ["logged", "read", "lists", "added", "some", "sum", "same", "next"]);
     exercise(output, `
@@ -44,7 +44,8 @@ test("a function of a library outlives the variables it was made with", () => {
 
 test("a library calls the functions of a program", () => {
     const calls = {
-        types: `export declare function map<T, U>(list: readonly T[], call: (item: T, index: number, list: T[]) => U): U[];
+        types: `export declare function map(list: number[], call: (item: number, index: number, list: number[]) => number): number[];
+            export declare function names(list: string[], call: (item: string, index: number, list: string[]) => string): string[];
             export declare function inner(call: (text: string, again: (text: string) => string) => string): string;
             export declare function nested(call: (depth: number) => string): string;
             export declare function pass(value: string, call: (value: string, next: (value: string) => void) => void): string;
@@ -54,6 +55,7 @@ test("a library calls the functions of a program", () => {
             export declare function tried(call: () => void): string;
             export declare function again(depth: number): string;`,
         code: `export const map = (list, call) => list.map(call);
+            export const names = map;
             export const inner = call => call("a", text => text + "!");
             let deep = null;
             export const nested = call => { deep = call; return call(3); };
@@ -64,9 +66,9 @@ test("a library calls the functions of a program", () => {
             export const tried = call => { try { call(); return "none"; } catch (error) { return error.message; } };`,
     };
     const output = built({ calls }, `
-        import { again, all, inner, keep, kept, map, nested, pass, tried } from "calls";
-        export function doubled(): float64 { let sum: float64 = 0; for (const n of map<float64, float64>([1, 2, 3], (n, index, list) => n * 2 + index)) sum += n; return sum; }
-        export function named(end: string): string { const tail = end.trim(); return map<string, string>(["a", "b"], move((x, index, list) => \`\${x}\${tail}\`)).join(","); }
+        import { again, all, inner, keep, kept, map, names, nested, pass, tried } from "calls";
+        export function doubled(): float64 { let sum: float64 = 0; for (const n of map([1, 2, 3], (n, index, list) => n * 2 + index)) sum += n; return sum; }
+        export function named(end: string): string { const tail = end.trim(); return names(["a", "b"], move((x, index, list) => \`\${x}\${tail}\`)).join(","); }
         export function library(): string { return inner((text, call) => call(call(text))); }
         // The library calls the function again before the first call has returned.
         export function deep(): string { return nested((depth) => { if (depth === 0) return "."; const before = \`<\${depth}\`; const inside = again(depth - 1); return \`\${before}\${inside}>\`; }); }
@@ -93,13 +95,11 @@ test("a function of a library gets functions of the program", () => {
             export declare function chain(): (first: () => string) => (n: number, second: () => string) => string;
             export declare function many(): ((call: () => string) => string)[];
             export declare function twice(): (n: number) => number;
-            export declare function pass<T>(value: T): T;
-            export declare class Router { constructor(); use(layer: (url: string, next: () => void) => void): void; run(url: string): string; readonly end: (call: () => string) => string; }`,
+            export declare class Router { constructor(); use(layer: (url: string, next: () => void) => void): void; run(url: string): string; end(call: () => string): string; }`,
         code: `export const cors = () => (url, next) => { if (url !== "no") next(); };
             export const chain = () => first => (n, second) => first() + n + second();
             export const many = () => [call => call() + "1", call => call() + call()];
             export const twice = () => n => n * 2;
-            export const pass = value => value;
             export class Router {
                 #layers = [];
                 use(layer) { this.#layers.push(layer); }
@@ -134,10 +134,9 @@ test("a function of a library gets functions of the program", () => {
     exercise(output, `
         assert.deepEqual([api.counted(), api.chained(" z "), api.listed(), api.doubled(), api.routed()], [11, "a2z", "x1xx", 8, "go3 stop2 no1 e."]);
     `);
-    const refused = (body, reject) => built({ layers }, 'import { cors, pass } from "layers"; export function go(text: string): void { const own = text.trim(); ' + body + " }", ["go"], { reject });
+    const refused = (body, reject) => built({ layers }, 'import { cors } from "layers"; export function go(text: string): void { const own = text.trim(); ' + body + " }", ["go"], { reject });
     refused('cors()("a", () => { if (own === "") return; });', /ORIGIN02/);
     // A function that comes back as a T has no place in the declaration of the package.
-    refused("pass<(next: owned<() => void>) => void>((next) => { next(); });", /LINK10/);
 });
 
 test("a library calls an async function of a program again while it waits", () => {

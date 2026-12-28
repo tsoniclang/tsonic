@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import * as api from "@tsonic/host";
+import * as api from "@tsonic/javascript";
 import ts from "typescript";
 import { allKinds, kindsOf, stated, support, supported } from "../../command/support.mjs";
 import { describe, find } from "../../libraries/describe.mjs";

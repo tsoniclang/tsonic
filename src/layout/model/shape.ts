@@ -257,6 +257,8 @@ function shapeOf(program: Program, type: TypeId): Shape | null {
     if (!is<ClassType>(shape)) return null;
     const layout = program.classLayout(type);
     if (layout === null) return null;
+    // Packed lanes are immutable between the two copying boundaries.
+    if (layout.form.runtime === "simd.Packed") return new HandleShape();
     const category = layout.form.category;
     return category === null || category.same(categoryValue) ? new ObjectShape(layout.fields, layout.form) : new HandleShape();
 }

@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { libraryAsyncSequence, libraryError, librarySequence, libraryTask } from "@names/declarations/standard";
 import type { Program } from "@program/rows/program";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { ArrayShape, formNull, formString, FunctionShape, HandleShape, ListShape, ObjectShape, PlainShape,
+import { ArrayShape, formNull, formString, FunctionShape, HandleShape, ListShape, NumberShape, ObjectShape, PlainShape,
     ResourceShape, type Shape, type Shapes, SliceShape, UnionShape } from "../layout/model/shape.js";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "@platform/list";
@@ -57,7 +57,23 @@ export const convertAsyncSequence = new ConversionForm("async sequence", 1, fals
 
 export function unknown(what: string, text: string): Error { return new Error(concat(concat("Unknown ", what), concat(": ", text))); }
 
+// The label on a public conversion must agree with the closed lane type.
+export function typedElement(label: string): string | null {
+    if (label === "Uint8ClampedArray") return "uint8";
+    if (label === "Int8Array") return "int8";
+    if (label === "Int16Array") return "int16";
+    if (label === "Uint16Array") return "uint16";
+    if (label === "Int32Array") return "int32";
+    if (label === "Uint32Array") return "uint32";
+    if (label === "BigInt64Array") return "int64";
+    if (label === "BigUint64Array") return "uint64";
+    if (label === "Float16Array") return "float16";
+    if (label === "Float32Array") return "float32";
+    return label === "Float64Array" ? "float64" : null;
+}
+
 function formNamed(text: string): ConversionForm {
+    if (typedElement(text) !== null) return new ConversionForm(text, 0, false);
     if (text === convertSame.label) return convertSame;
     if (text === convertText.label) return convertText;
     if (text === convertError.label) return convertError;
@@ -279,6 +295,12 @@ export class ConversionCheck {
                 this.add(arm, child);
             }
             return true;
+        }
+        const lane = typedElement(kind.label);
+        if (lane !== null) {
+            if (!is<ListShape | SliceShape>(shape)) return false;
+            const element = shapes.at(is<ListShape>(shape) ? shape.element : shape.element);
+            return is<NumberShape>(element) && element.domain.name() === lane;
         }
         if (!belongs(shape, kind)) return false;
         if (kind.same(convertData)) this.object(type);

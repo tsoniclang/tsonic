@@ -61,8 +61,20 @@ const startBackground = new RuntimeFunction(libraryFile, "startBackground");
 const uncaught = new RuntimeFunction(libraryFile, "uncaught");
 const microtask = new RuntimeFunction(libraryFile, "microtask");
 
+const copyLanes = new RuntimeFunction(arrayFile, "copyLanes");
+const storeLanes = new RuntimeFunction(arrayFile, "storeLanes");
+export const runtimeLoadLanes = new RuntimeFunction(arrayFile, "loadLanes");
+export const runtimeGatherLanes = new RuntimeFunction(arrayFile, "gatherLanes");
+
+// These operations allocate storage of the closed result shape.
+export function allocatesResult(key: string): boolean {
+    return key === "memory.list" || key === "memory.array" || key === "simd.load" || key === "simd.gather";
+}
+
 // The command and the emitter both use the checked operation key.
 export function provided(key: string): RuntimeFunction | null {
+    if (key === "simd.pack" || key === "simd.lanes") return copyLanes;
+    if (key === "simd.store") return storeLanes;
     if (key === "failure.detail") return detail;
     if (key === "failure.claim") return claim;
     if (key === "task.suspend") return suspend;
@@ -89,6 +101,8 @@ export const runtimePower = new RuntimeFunction(powerFile, "power");
 export const runtimePowerWide = new RuntimeFunction(powerFile, "powerWide");
 export const runtimeExactPower = new RuntimeFunction(powerFile, "exactPower");
 export const runtimeExactPowerWide = new RuntimeFunction(powerFile, "exactPowerWide");
+export const runtimeTypedArray = new RuntimeFunction(arrayFile, "typedArray");
+export const runtimeListFrom = new RuntimeFunction(arrayFile, "listFrom");
 export const runtimeChange = new RuntimeFunction(arrayFile, "change");
 export const runtimeCutList = new RuntimeFunction(arrayFile, "cutList");
 export const runtimeResizeList = new RuntimeFunction(arrayFile, "resizeList");
