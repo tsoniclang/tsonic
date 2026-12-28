@@ -57,9 +57,7 @@ per method. Start with part 2 operators and the part 16 rounding rule.
   Each is a direct scalar operation on the platform. Keep atan2 in y,x
   order. Use the available high-accuracy log1p and expm1 primitives.
   No call takes a loan across return, reenters or accepts a callback.
-  The unit random sample must be in [0,1) and safe on any thread. A
-  shared unsynchronized generator is inadmissible. Keep the operation
-  open on a target without evidence. It is unrelated to secure entropy.
+  For random use the common operation of §3.
 
 The Mojo supplier in `platform-mojo/src/math.ts` calls the corresponding
 pinned `std.math` overload on float64 inputs and returns one float64.
@@ -69,3 +67,26 @@ worked around in a binding. For the joint run check the two zero signs,
 NaN, infinities, the two sides of both half ties, the 2^52 boundary,
 negative and wrapped products, tiny and huge norms, subnormal fround
 and the unit sample interval.
+
+## 3. Random bytes and Math.random
+
+One operation supplies bytes. In `common/src/random.ts`, `fillRandom`
+takes a mutable byte slice and calls `platform:random.fill`. The system
+fills every requested byte from its secure random source or reports a
+failure. An empty slice succeeds. The slice belongs to the caller, may
+be partially written on failure and never escapes. Never substitute
+clock time, an uninitialized buffer or the math generator on failure.
+Use this operation directly for random bytes and unpredictable suffixes.
+
+Math.random is a separate, nonsecure use. Keep one SplitMix64 state per
+executor in `platform:loop.slot`. Seed it once with eight system bytes
+in big-endian order. All seeds, including zero, are valid. A failed
+seed must leave the slot uninitialized. No entropy call occurs while
+holding the state lock. Add the fixed odd increment in uint64 arithmetic
+and mix the new word with the two SplitMix64 multipliers. Keep the top
+53 bits and divide by 2^53. Every such integer and its scaled value
+are exact in binary64. The result can be zero and cannot be one.
+
+The joint run covers empty and interior slices, failure before slot
+publication, repeated draws, independent slots, a fixed seed including
+wraparound, and both ends of the output interval.
