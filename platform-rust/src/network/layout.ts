@@ -15,9 +15,14 @@ export function domain(family: int32, lookup: boolean): int32 {
 }
 
 export type NativeAddress = {
-    value: sockaddr_in | sockaddr_in6 | sockaddr_un,
+    storage: sockaddr_storage,
     length: uint32
 };
+
+function emptyStorage(length: uint32): sockaddr_storage {
+    if (length > storageSize()) return badLength();
+    return unsafe(() => zeroed<sockaddr_storage>());
+}
 
 function unixName(text: string): NativeAddress {
     const bytes = text.toBytes();
@@ -27,7 +32,7 @@ function unixName(text: string): NativeAddress {
     }
     if (abstractName && !linux()) throw new Error("EAFNOSUPPORT: Abstract socket name");
     let value = unsafe(() => zeroed<sockaddr_un>());
-    const capacity = value.sun_path.count;
+    const capacity = value.sun_path.slice(0).count;
     if (bytes.count > capacity || (!abstractName && bytes.count === capacity)) {
         throw new Error("ENAMETOOLONG: Unix socket name");
     }
@@ -37,7 +42,9 @@ function unixName(text: string): NativeAddress {
     else value.sun_family = uint8(AF_UNIX);
     if (!linux()) value.sun_len = uint8(length);
     unsafe(() => memcpy(value.sun_path.slice(0), bytes.slice(), uint64(bytes.count)));
-    return { value: move(value), length };
+    let storage = emptyStorage(length);
+    unsafe(() => memcpy(storage, value, uint64(length)));
+    return { storage: move(storage), length };
 }
 
 export function nativeAddress(address: Address): NativeAddress {
@@ -50,7 +57,9 @@ export function nativeAddress(address: Address): NativeAddress {
         if (!linux()) value.sin_len = uint8(length);
         value.sin_port = htons(address.port);
         value.sin_addr.s_addr = htonl(Ipv4Addr.from_str(address.text).to_bits());
-        return { value: move(value), length };
+        let storage = emptyStorage(length);
+        unsafe(() => memcpy(storage, value, uint64(length)));
+        return { storage: move(storage), length };
     }
     if (address.family !== 6) throw new Error("EAFNOSUPPORT: Invalid IP family");
     let value = unsafe(() => zeroed<sockaddr_in6>());
@@ -61,7 +70,9 @@ export function nativeAddress(address: Address): NativeAddress {
     value.sin6_port = htons(address.port);
     value.sin6_addr.s6_addr = Ipv6Addr.from_str(address.text).octets();
     value.sin6_scope_id = address.scope;
-    return { value: move(value), length };
+    let storage = emptyStorage(length);
+    unsafe(() => memcpy(storage, value, uint64(length)));
+    return { storage: move(storage), length };
 }
 
 export function storageSize(): uint32 { return uint32(size_of<sockaddr_storage>()); }
@@ -90,7 +101,7 @@ export function addressFrom(storage: sockaddr_storage, length: uint32): Address 
     if (family !== AF_UNIX) throw new Error("EAFNOSUPPORT: Unknown socket family");
     let local = unsafe(() => zeroed<sockaddr_un>());
     const size = uint32(size_of<sockaddr_un>());
-    const header = size - local.sun_path.count;
+    const header = size - local.sun_path.slice(0).count;
     // Linux may append a zero just past a full pathname on output.
     if (length < header || length > size + 1) return badLength();
     const used = length > size ? size : length;

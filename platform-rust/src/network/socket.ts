@@ -52,7 +52,7 @@ export function bind(port: Endpoint, address: Address): void {
     const native = nativeAddress(address);
     const lease = port.acquire();
     const fd = lease.descriptor();
-    if (unsafe(() => bindFd(fd, native.value, native.length)) < 0) throw IoError.last_os_error();
+    if (unsafe(() => bindFd(fd, native.storage, native.length)) < 0) throw IoError.last_os_error();
 }
 
 export function listen(port: Endpoint, backlog: int32): void {
@@ -84,7 +84,7 @@ export function connect(port: Endpoint, address: Address): boolean {
     const native = nativeAddress(address);
     const lease = port.acquire();
     const fd = lease.descriptor();
-    if (unsafe(() => connectFd(fd, native.value, native.length)) === 0) return true;
+    if (unsafe(() => connectFd(fd, native.storage, native.length)) === 0) return true;
     const error = IoError.last_os_error();
     const code = error.raw_os_error();
     if (code === null) throw move(error);
@@ -103,14 +103,14 @@ export function datagramPeer(port: Endpoint, address: Address | null): void {
     const fd = lease.descriptor();
     if (address !== null) {
         const native = nativeAddress(address);
-        if (unsafe(() => connectFd(fd, native.value, native.length)) < 0) throw IoError.last_os_error();
+        if (unsafe(() => connectFd(fd, native.storage, native.length)) < 0) throw IoError.last_os_error();
         return;
     }
-    let empty = unsafe(() => zeroed<sockaddr>());
-    if (linux()) empty.sa_family = uint16(AF_UNSPEC);
-    else empty.sa_family = uint8(AF_UNSPEC);
+    let empty = unsafe(() => zeroed<sockaddr_storage>());
+    if (linux()) empty.ss_family = uint16(AF_UNSPEC);
+    else empty.ss_family = uint8(AF_UNSPEC);
     const length = uint32(size_of<sockaddr>());
-    if (!linux()) empty.sa_len = uint8(length);
+    if (!linux()) empty.ss_len = uint8(length);
     if (unsafe(() => connectFd(fd, empty, length)) < 0) throw IoError.last_os_error();
 }
 
@@ -166,7 +166,7 @@ export function send(port: Endpoint, data: Slice<uint8>, destination: Address | 
     if (destination === null) count = unsafe(() => sendFd(fd, data, length, MSG_NOSIGNAL));
     else {
         const native = nativeAddress(destination);
-        count = unsafe(() => sendto(fd, data, length, MSG_NOSIGNAL, native.value, native.length));
+        count = unsafe(() => sendto(fd, data, length, MSG_NOSIGNAL, native.storage, native.length));
     }
     if (count < 0) {
         const error = IoError.last_os_error();

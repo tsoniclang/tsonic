@@ -84,7 +84,7 @@ export function resolveService(address: Address): string[2] {
     host.resize(hostCount, 0);
     service.resize(serviceCount, 0);
     const code = unsafe(() => getnameinfo(
-        source.value, source.length, host.slice(0), hostCount, service.slice(0), serviceCount, NI_NAMEREQD
+        source.storage, source.length, host.slice(0), hostCount, service.slice(0), serviceCount, NI_NAMEREQD
     ));
     if (code !== 0) return resolverError(code);
     return [decoded(host), decoded(service)];
