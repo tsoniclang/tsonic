@@ -51,8 +51,10 @@ Use the same query for find and each advance. Copy the group names
 into the existing capture slots on success. A Match can therefore
 outlive both the input expression and the cursor.
 
-The JavaScript supplier keeps one engine per literal spelling and
-flag set. A dynamic constructor makes its own engines without that
+The JavaScript supplier keeps up to 256 entries by literal spelling
+and flags. Evict the earliest inserted entry on a miss at capacity.
+An evicted expression can be prepared again. Keep the bound even
+if a caller invokes the pure factory with runtime strings. A dynamic constructor makes its own engines without that
 cache. Use a plain engine for tests and the indices variant for
 capture queries.
 Reset the cursor even after a failed call. A suspended sequence holds
@@ -64,6 +66,9 @@ an empty match at the piece start and never seeks a start at the end.
 
 ## Failure and graph boundaries
 
+The platform diagnostics declaration owns HostFailure, its immutable
+typed kind and its optional native code. No target must construct a class
+from common. Both common failure modules pass through the same type.
 Error delivery owns the report. A read of the message or host detail
 preserves that report and its delivery state. Stack and terminal failure
 belong to the platform. Unknown owns the selected scalar or a retained
