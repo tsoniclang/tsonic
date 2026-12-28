@@ -18,6 +18,7 @@ import {
     setResponseStatusCode,
     guardResponse,
     destroyResponse,
+    outgoing,
     sendBytes,
     sendText,
     endOutgoing,
@@ -39,31 +40,31 @@ export class ServerResponse implements WritableSink, StreamCompletion {
     }
 
     setStatusCode(code: uint32): void {
-        checkHeaderWritable(this.handle.native());
+        checkHeaderWritable(outgoing(this.handle.native()));
         setResponseStatusCode(this.handle.native(), code);
     }
 
     statusCode(): uint32 { return responseStatusCode(this.handle.native()); }
-    setHeader(name: string, value: string): void { applyHeaderValue(this.handle.native(), name, value); }
-    setHeaderValues(name: string, values: string[]): void { applyHeaderValues(this.handle.native(), name, values); }
-    appendHeader(name: string, value: string): void { applyAppendHeader(this.handle.native(), name, value); }
-    getHeader(name: string): string | null { return readHeaderFirst(this.handle.native(), name); }
-    getHeaderValues(name: string): string[] { return readHeaderValues(this.handle.native(), name); }
-    removeHeader(name: string): void { removeHeaderValue(this.handle.native(), name); }
-    headersSent(): boolean { return readOutgoingFields(this.handle.native()).headersSent; }
-    writableEnded(): boolean { return readOutgoingFields(this.handle.native()).writableEnded; }
+    setHeader(name: string, value: string): void { applyHeaderValue(outgoing(this.handle.native()), name, value); }
+    setHeaderValues(name: string, values: string[]): void { applyHeaderValues(outgoing(this.handle.native()), name, values); }
+    appendHeader(name: string, value: string): void { applyAppendHeader(outgoing(this.handle.native()), name, value); }
+    getHeader(name: string): string | null { return readHeaderFirst(outgoing(this.handle.native()), name); }
+    getHeaderValues(name: string): string[] { return readHeaderValues(outgoing(this.handle.native()), name); }
+    removeHeader(name: string): void { removeHeaderValue(outgoing(this.handle.native()), name); }
+    headersSent(): boolean { return readOutgoingFields(outgoing(this.handle.native())).headersSent; }
+    writableEnded(): boolean { return readOutgoingFields(outgoing(this.handle.native())).writableEnded; }
 
     writeHead(statusCode: uint32, headers: Headers): void {
         const snapshot = snapshotOutgoingHeaders(headers);
         const native = this.handle.native();
-        checkHeaderWritable(native);
+        checkHeaderWritable(outgoing(native));
         const { names, values } = move(snapshot);
         writeHead(native, statusCode, names, values);
     }
 
     writeHead(statusCode: uint32): void {
         const native = this.handle.native();
-        checkHeaderWritable(native);
+        checkHeaderWritable(outgoing(native));
         let names: string[] = [];
         let values: string[][] = [];
         writeHead(native, statusCode, move(names), move(values));
@@ -78,13 +79,13 @@ export class ServerResponse implements WritableSink, StreamCompletion {
     }
 
     flushHeaders(): void { this.handle.native().flushHeaders(); }
-    addTrailers(headers: Headers): void { applyTrailers(this.handle.native(), headers); }
+    addTrailers(headers: Headers): void { applyTrailers(outgoing(this.handle.native()), headers); }
 
-    write(data: owned<uint8[]>): Task<void> { return sendBytes(this.handle.native(), move(data), false); }
-    write(data: string): Task<void> { return sendText(this.handle.native(), data, false); }
-    end(): Task<void> { return endOutgoing(this.handle.native()); }
-    end(data: string): Task<void> { return sendText(this.handle.native(), data, true); }
-    end(data: owned<uint8[]>): Task<void> { return sendBytes(this.handle.native(), move(data), true); }
+    write(data: owned<uint8[]>): Task<void> { return sendBytes(outgoing(this.handle.native()), move(data), false); }
+    write(data: string): Task<void> { return sendText(outgoing(this.handle.native()), data, false); }
+    end(): Task<void> { return endOutgoing(outgoing(this.handle.native())); }
+    end(data: string): Task<void> { return sendText(outgoing(this.handle.native()), data, true); }
+    end(data: owned<uint8[]>): Task<void> { return sendBytes(outgoing(this.handle.native()), move(data), true); }
 
     close(): void { destroyResponse(this.handle.native()); }
     setTimeout(milliseconds: uint32): void { this.handle.native().setTimeout(float64(milliseconds)); }
@@ -113,5 +114,5 @@ export class ServerResponse implements WritableSink, StreamCompletion {
         return new EventSubscription(move(remove));
     }
 
-    finished(): Task<void> { return finishedOutgoing(this.handle.native()); }
+    finished(): Task<void> { return finishedOutgoing(outgoing(this.handle.native())); }
 }

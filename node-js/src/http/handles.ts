@@ -3,14 +3,14 @@ import type {
     Server as NodeServer,
     IncomingMessage as NodeIncomingMessage,
     ServerResponse as NodeServerResponse,
-    ClientRequest as NodeClientRequest
+    ClientRequest as NodeClientRequest,
+    OutgoingMessage as NodeOutgoingMessage
 } from "http";
 import type { Duplex as NodeDuplex } from "stream";
 import { StringDecoder } from "../string_decoder";
 import { NativeStream, StreamReader, adoptNative } from "../stream/platform";
 import type { AddressFields } from "../net/addresses";
 
-export type NodeOutgoingMessage = NodeClientRequest | NodeServerResponse;
 export type HttpStatusCodeEntry = { code: uint32, message: string };
 export type HttpIncomingFields = {
     method: string | null,
@@ -127,6 +127,8 @@ export declare function onServerClose(server: NodeServer, sink: owned<() => void
 export declare function readIncomingFields(message: NodeIncomingMessage): HttpIncomingFields;
 export declare function headerNames(message: NodeIncomingMessage, trailers: boolean): string[];
 export declare function headerValues(message: NodeIncomingMessage, trailers: boolean, name: string): string[];
+export declare function outgoing(message: NodeClientRequest): NodeOutgoingMessage;
+export declare function outgoing(message: NodeServerResponse): NodeOutgoingMessage;
 export declare function setOutgoingHeader(message: NodeOutgoingMessage, name: string, values: string[]): void;
 export declare function appendOutgoingHeader(message: NodeOutgoingMessage, name: string, value: string): void;
 export declare function removeOutgoingHeader(message: NodeOutgoingMessage, name: string): void;

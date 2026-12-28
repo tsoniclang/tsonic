@@ -17,3 +17,5 @@ export function messageStream(message) {
 export function duplexStream(socket) {
     return socket;
 }
+
+export function outgoing(message) { return message; }

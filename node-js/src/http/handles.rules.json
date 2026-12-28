@@ -38,6 +38,8 @@
     "readIncomingFields": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "headerNames": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
     "headerValues": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },
+    "outgoing(NodeClientRequest)": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
+    "outgoing(NodeServerResponse)": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}] },
     "setOutgoingHeader": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, { "escapes": "no" }] },
     "appendOutgoingHeader": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}] },
     "removeOutgoingHeader": { "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}] },
