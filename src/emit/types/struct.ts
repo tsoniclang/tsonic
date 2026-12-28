@@ -1,8 +1,8 @@
 import { Cleanup, type Field } from "@core/storage/layout";
-import type { Id } from "@base/identity/id";
+import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { InstanceId } from "@core/storage/key";
-import { is, move, type mut, type uint32 } from "@platform/core";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
+import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { attrAlign, attrDeprecated } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -14,7 +14,7 @@ import { receiver } from "../../tree/expression.js";
 import { copyNever, copyWritten, Method, StructField, StructItem, StructLabels } from "../../tree/item.js";
 import { Deprecation, Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
-import { Parameter, conventionEnd, conventionMake, conventionOwn, conventionRead, Outcome, type Type } from "../../tree/type.js";
+import { Parameter, conventionChange, conventionEnd, conventionMake, conventionOwn, conventionRead, Outcome, type Type } from "../../tree/type.js";
 import { reportConstructor } from "../adapters/fault.js";
 import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
@@ -132,6 +132,16 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
     let methods = new IdList<Method>();
     for (let next = link.names.constructors.first(type); next !== null; next = link.names.constructors.after(next)) {
         const method = making(link, program, layout, next, type);
+        methods.append(link.tree.methods.add(method));
+    }
+    for (let i = link.names.methods.first(type); i !== 0; i = link.names.methods.after(i)) {
+        const id = new Id<InstanceKey>(i - 1);
+        const name = link.names.methods.name(id);
+        if (name === null) throw new Error("A selected method must have a name");
+        const inputs = program.instance(id).signature.inputs;
+        const access = program.input(program.at(inputs, 0)).content;
+        const body = instanceBody(link, program, layout, id, new IdList<Parameter>());
+        const method = new Method(name, access.mutable() ? conventionChange : conventionRead, null, body);
         methods.append(link.tree.methods.add(method));
     }
     const factory = link.names.report;

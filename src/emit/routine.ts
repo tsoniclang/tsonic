@@ -10,7 +10,7 @@ import { kindNever } from "@types/domains/domains";
 import { ownedPassing, type TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { runtimeFailure } from "../runtime/catalog.js";
-import { intrinsicUInt32 } from "../tree/intrinsic.js";
+import { intrinsicUInt32, intrinsicUInt64 } from "../tree/intrinsic.js";
 import { ElementVariant } from "../selection/elements.js";
 import { reference } from "./frame/expression.js";
 import { receiver, Subscript } from "../tree/expression.js";
@@ -28,7 +28,10 @@ import { contentType } from "./types/typing.js";
 
 // The type of the result, or null if there is none. `output` is the one in the source.
 function given(frame: mut<Frame>, source: Source, output: TypeId): Id<Type> | null {
-    if (source.returnsPosition) return frame.link.plain(intrinsicUInt32);
+    if (source.returnsPosition) {
+        const paths = frame.link.names.elements.positions.returns.paths(source.body);
+        return frame.link.plain(paths.wide() ? intrinsicUInt64 : intrinsicUInt32);
+    }
     const result = source.code.body.result;
     if (result !== null) return contentType(frame.link, result.type, result.content);
     // Mojo has to know that nothing goes on after a call of a function that never returns.
@@ -57,14 +60,19 @@ export function instanceBody(link: mut<Link>, program: Program, layout: Layout, 
         else source.elements = extra.pair;
         return writeBody(frame, source, result, new IdList<Parameter>());
     }
+    source.method = frame.link.gpu.device === null && frame.link.names.methods.name(id) !== null;
     return writeBody(frame, source, result, extra);
 }
 
 // The same input conventions serve ordinary functions and consuming producers.
 export function bindInputs(frame: mut<Frame>, source: Source, incoming: Incoming): void {
     frame.loop = incoming.loop;
+    if (source.method) {
+        const self = frame.link.tree.expressions.add(receiver);
+        frame.settle(inputSlot(source, 0), self);
+    }
     for (let position: uint32 = 0; position < incoming.bindings.count(); position += 1) {
-        const slot = inputSlot(source, position);
+        const slot = inputSlot(source, source.method ? position + 1 : position);
         const row = source.slot(slot);
         const held = inputHeld(frame.link, row.type, row.content);
         const name = incoming.bindings.at(position);

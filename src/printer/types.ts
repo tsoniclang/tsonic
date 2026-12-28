@@ -46,7 +46,13 @@ export class TypePrinter {
             this.intrinsic("Pointer");
             this.out.text("(to=self.");
             identifier(this.out, name.field);
-            this.out.text(name.indirect ? ".value()[])).origin" : ".value())).origin");
+            const arm = name.arm;
+            if (arm === null) this.out.text(name.indirect ? ".value()[])).origin" : ".value())).origin");
+            else {
+                this.out.text("[");
+                this.type(arm);
+                this.out.text("])).origin");
+            }
         }
         else if (is<ComputedName>(name)) this.name(name.callee);
         else if (is<CountName>(name)) this.out.text(decimal(name.value));

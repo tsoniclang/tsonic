@@ -169,7 +169,7 @@ export function emitModule(program: Program, layout: Layout, names: OutputNames,
     }
     for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
         const id = module.functions.at(position);
-        if (names.constructors.type(id) === null) writeFunction(link, program, layout, id);
+        if (names.constructors.type(id) === null && names.methods.name(id) === null) writeFunction(link, program, layout, id);
     }
     for (let position: uint32 = 0; position < module.closures.count(); position += 1) {
         writeClosure(link, program, layout, module.closures.at(position));

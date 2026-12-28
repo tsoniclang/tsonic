@@ -4,7 +4,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { operatorEqual } from "../../tree/operator.js";
-import { absence, armTag, scalarUnion, tagged, wrappedArm } from "../../layout/union.js";
+import { absence, armTag, scalar, scalarUnion, tagged, wrappedArm } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
 import { Choice, Subscript, Take } from "../../tree/expression.js";
 import { type AbsentLiteral, absent } from "../../tree/literal.js";
@@ -21,7 +21,21 @@ export function nativeChoice(link: Link, type: TypeId): boolean {
     return tagged(link.program, type) && scalarUnion(link.program, type);
 }
 
-function choiceArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
+// §36. A native owner with a separate, typed read view. Permit only
+// distinct local value types whose copy cannot run a release operation.
+export function recordChoice(link: Link, type: TypeId): boolean {
+    if (!fieldChoice(link, type) || !link.program.copies(type) || link.layout.releasing.has(type)
+        || link.layout.reads(type) || link.layout.changes(type)) return false;
+    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
+        const arm = link.program.types.member(type, i);
+        if (absence(link.program, arm) || scalar(link.program.types.kind(arm))) continue;
+        const layout = link.program.classLayout(arm);
+        if (layout === null || layout.form.external !== null || !link.program.copies(arm) || link.layout.boxes.has(arm)) return false;
+    }
+    return true;
+}
+
+export function choiceArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
     if (!wrappedArm(link.program, union, arm)) return valueType(link, arm);
     const binding = link.struct(arm);
     return link.plain(binding);
@@ -98,7 +112,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     const input = link.tree.bindings.add(new Binding("value"));
     const value = reference(link.tree, input);
     const fields = fieldChoice(link, from);
-    const typed = fieldChoice(link, to);
+    const typed = fieldChoice(link, to) && !recordChoice(link, to);
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
@@ -113,7 +127,7 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
         if (result === null) result = one;
         else {
             let test = value;
-            if (fields) {
+            if (fields && !recordChoice(link, from)) {
                 const tag = member(link.tree, value, "tag");
                 const code = armTag(link.program, arm);
                 const expected = integer(link.tree, code);

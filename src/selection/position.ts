@@ -1,126 +1,53 @@
-// Lowering §33.2–3. A producer returning a selected position of one input.
+// Lowering §33. Bind every producer path to the actual owner at this call.
 import { Id } from "@base/identity/id";
-import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { PairIndex } from "@base/identity/pair-index";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Fillers, wholeSlot } from "@core/bodies/fillers";
+import type { Support } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
-import type { Instance } from "@core/bodies/function";
 import { Call } from "@core/operations/call";
-import { Leave, Protect, ReturnExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
-import { Borrow, Write } from "@core/operations/transfer";
-import type { Constant } from "@core/storage/constant";
-import type { InstanceId, InstanceKey } from "@core/storage/key";
-import { ElementStep, TargetStep } from "@core/storage/place";
-import { InputSlot, isTemporary, type Slot, type SlotId } from "@core/storage/slot";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import type { InstanceKey } from "@core/storage/key";
+import type { Run } from "@core/storage/run";
+import type { Slot, SlotId } from "@core/storage/slot";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindList, kindUInt32 } from "@types/domains/domains";
+import { initialized, type Paths, Returns, supports } from "./paths.js";
 
-class Selected implements ImplicitlyCopyable {
-    readonly input: uint32;
-    readonly index: SlotId | Id<Constant>;
-
-    readonly forward: OperationId | null;
-
-    constructor(input: uint32, index: SlotId | Id<Constant>, forward: OperationId | null) {
-        this.forward = forward;
-        this.input = input;
-        this.index = index;
+export class Landing implements ImplicitlyCopyable {
+    readonly paths: Paths;
+    readonly base: uint32;
+    constructor(paths: Paths, base: uint32) {
+        this.paths = paths;
+        this.base = base;
     }
 }
 
-// Follow this return's support, never a representative from the other returns.
-export function returnedPosition(code: Verified, id: OperationId): Selected | null {
-    const op = code.body.row(id).operation;
-    if (!is<Leave>(op) || !is<ReturnExit>(op.exit) || op.exit.value === null) return null;
-    const uses = code.uses(id);
-    if (uses.count !== 1) return null;
-    const rights = code.use(code.at(uses, 0)).support;
-    if (rights.count !== 1) return null;
-    const right = code.support(code.at(rights, 0));
-    const result = wholeSlot(code.body, right.at);
-    if (right.grant === null || right.parent !== null || result === null || !result.same(op.exit.value)) return null;
-    const grant = code.body.row(right.grant).operation;
-    if (is<Call>(grant) && is<Id<InstanceKey>>(grant.target) && grant.result !== null) {
-        const backing = wholeSlot(code.body, right.backing);
-        if (backing === null || !isTemporary(code.body.slot(grant.result))) return null;
-        const input = code.body.slot(backing).role;
-        return is<InputSlot>(input) ? new Selected(input.position, grant.result, right.grant) : null;
-    }
-    if (!is<Borrow>(grant)) return null;
-    const place = code.body.place(grant.place);
-    const root = place.root;
-    if (!is<Id<Slot>>(root) || place.steps.count !== 2) return null;
-    const input = code.body.slot(root).role;
-    if (!is<InputSlot>(input) || !is<TargetStep>(code.body.step(code.body.at(place.steps, 0)))) return null;
-    const last = code.body.step(code.body.at(place.steps, 1));
-    return is<ElementStep>(last) ? new Selected(input.position, last.index, null) : null;
-}
-
-// A summary is valid only for a finite chain of checked returns. Zero is unseen,
-// one is in progress or unsupported. A complete summary holds the input plus two.
-function ownerOf(program: Program, target: InstanceId, owners: mut<Uint32Vector>): uint32 | null {
-    const prior = owners.at(target.position);
-    if (prior !== 0) return prior === 1 ? null : prior - 2;
-    owners.replace(target.position, 1);
-    const item: borrow<Instance> = program.instance(target);
-    if (item.application.owner !== null || item.form.waits || item.form.yields || item.signature.content.owned()) return null;
-    const code: borrow<Verified> = item.code;
-    let owner: uint32 | null = null;
-    let fillers: Fillers | null = null;
-    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
-        const op = code.body.row(id).operation;
-        // A result crossing a finalizer needs its position carried through the pending exit.
-        if (is<Protect>(op) && op.finalizer !== null) return null;
-        if (!is<Leave>(op) || !is<ReturnExit>(op.exit) || op.exit.value === null) continue;
-        const selected = returnedPosition(code, id);
-        if (selected === null || (owner !== null && owner !== selected.input)) return null;
-        owner = selected.input;
-        const key = selected.index;
-        const forwarded = selected.forward;
-        if (forwarded === null) {
-            if (is<Id<Slot>>(key) && !program.types.kind(code.body.slot(key).type).same(kindUInt32)) return null;
-            continue;
-        }
-        const call = code.body.row(forwarded).operation;
-        if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) return null;
-        if (fillers === null) fillers = new Fillers(code.body);
-        if (!initialized(code, fillers, op.exit.value, forwarded)) return null;
-        const input = ownerOf(program, call.target, owners);
-        if (input === null || input >= call.inputs.count) return null;
-        const actual = code.body.taken(code.body.at(call.inputs, input));
-        if (!is<Id<Slot>>(actual)) return null;
-        const loan = fillers.lent(actual);
-        if (loan === null) return null;
-        const place = code.body.place(loan.place);
-        if (!is<Id<Slot>>(place.root) || place.steps.count !== 1 || !is<TargetStep>(code.body.step(code.body.at(place.steps, 0)))) return null;
-        const before = code.body.slot(place.root).role;
-        if (!is<InputSlot>(before) || before.position !== selected.input) return null;
-    }
-    if (owner !== null) owners.replace(target.position, owner + 2);
-    return owner;
-}
-
-function initialized(code: Verified, fillers: Fillers, slot: SlotId, call: OperationId): boolean {
-    const by = fillers.source(slot);
-    if (by === null) return false;
-    if (by.same(call)) return true;
-    const write = code.body.row(by).operation;
-    if (!is<Write>(write) || !is<Id<Slot>>(write.value)) return false;
-    const source = fillers.source(write.value);
-    return source !== null && source.same(call);
+function backing(code: Verified, fillers: Fillers, call: Call, input: uint32, rights: Run<Support>): SlotId | null {
+    if (input >= call.inputs.count) return null;
+    const actual = code.body.taken(code.body.at(call.inputs, input));
+    if (!is<Id<Slot>>(actual)) return null;
+    const loan = fillers.lent(actual);
+    if (loan === null) return null;
+    const root = wholeSlot(code.body, loan.place);
+    if (root === null || !code.body.slot(root).content.owned() || !supports(code, rights, root)) return null;
+    return root;
 }
 
 export class Positions {
-    private inputs: Uint32Vector;
+    returns: Returns;
     private holders: PairIndex;
-    private owners: PairIndex;
+    private slots: PairIndex;
+    private landings: List<Landing>;
+    private owners: Uint32Vector;
 
     constructor(program: Program) {
-        this.inputs = zeros(program.instances());
+        this.returns = new Returns(program);
         this.holders = new PairIndex();
-        this.owners = new PairIndex();
+        this.slots = new PairIndex();
+        this.landings = createList<Landing>();
+        this.owners = zeros(0);
     }
 
     collect(this: mut<Positions>, program: Program, body: uint32, code: Verified): void {
@@ -129,28 +56,30 @@ export class Positions {
             const live = code.live(id);
             for (let i: uint32 = 0; i < live.count; i += 1) {
                 const rights = code.livePlace(code.at(live, i)).supports;
-                if (rights.count !== 1) continue;
+                if (rights.count === 0) continue;
                 const right = code.support(code.at(rights, 0));
                 const grant = right.grant;
                 if (grant === null || this.holders.lookup(body, grant.position) !== null) continue;
                 const call = code.body.row(grant).operation;
                 if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) continue;
                 const holder = wholeSlot(code.body, right.at);
-                const backing = wholeSlot(code.body, right.backing);
-                if (holder === null || backing === null || !code.body.slot(backing).content.owned()) continue;
-                const kind = program.types.kind(code.body.slot(backing).type);
-                if (!kind.same(kindList) && !kind.same(kindArray)) continue;
+                if (holder === null || code.body.slot(holder).content.owned()) continue;
                 if (fillers === null) fillers = new Fillers(code.body);
                 if (!initialized(code, fillers, holder, grant)) continue;
-                const owner = ownerOf(program, call.target, this.inputs);
-                if (owner === null || owner >= call.inputs.count) continue;
-                const actual = code.body.taken(code.body.at(call.inputs, owner));
-                if (!is<Id<Slot>>(actual)) continue;
-                const input = fillers.lent(actual);
-                const root = input === null ? null : wholeSlot(code.body, input.place);
-                if (root === null || !root.same(backing)) continue;
+                if (!singleGrant(code, rights, holder, grant)) continue;
+                const paths = this.returns.collect(program, call.target);
+                if (paths === null) continue;
+                const base = this.owners.count();
+                for (let tag: uint32 = 0; tag < paths.count; tag += 1) {
+                    const route = this.returns.route(paths, tag);
+                    const owner = backing(code, fillers, call, route.input, rights);
+                    if (owner === null) break;
+                    this.owners.append(owner.position);
+                }
+                if (this.owners.count() !== base + paths.count) continue;
                 this.holders.insert(body, grant.position, holder.position);
-                this.owners.insert(body, holder.position, backing.position);
+                this.slots.insert(body, holder.position, rowCount(this.landings));
+                appendRow(this.landings, new Landing(paths, base));
             }
         }
     }
@@ -160,8 +89,21 @@ export class Positions {
         return at === null ? null : new Id<Slot>(at);
     }
 
-    owner(body: uint32, slot: SlotId): SlotId | null {
-        const at = this.owners.lookup(body, slot.position);
-        return at === null ? null : new Id<Slot>(at);
+    landing(body: uint32, slot: SlotId): Landing | null {
+        const at = this.slots.lookup(body, slot.position);
+        return at === null ? null : rowAt(this.landings, at);
     }
+
+    owner(landing: Landing, tag: uint32): SlotId {
+        return new Id<Slot>(this.owners.at(landing.base + tag));
+    }
+}
+
+function singleGrant(code: Verified, rights: Run<Support>, holder: SlotId, grant: OperationId): boolean {
+    for (let i: uint32 = 0; i < rights.count; i += 1) {
+        const right = code.support(code.at(rights, i));
+        const at = wholeSlot(code.body, right.at);
+        if (at === null || !at.same(holder) || right.grant === null || !right.grant.same(grant) || right.parent !== null) return false;
+    }
+    return true;
 }

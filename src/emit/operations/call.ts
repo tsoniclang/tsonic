@@ -7,13 +7,13 @@ import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { builtError, builtRegExp, builtUnknown, familyList, familyMap, familyPlace, familyText } from "@types/builtins/operations";
 import { runtimeExchangeplace, runtimeLendmut, runtimeMakefailure } from "../../runtime/catalog.js";
-import { intrinsicUInt32 } from "../../tree/intrinsic.js";
-import { Evaluate } from "../../tree/statement.js";
+import { intrinsicOptional, intrinsicUInt32, intrinsicUInt64 } from "../../tree/intrinsic.js";
+import { Assign } from "../../tree/statement.js";
 import { type Expression, Reference, Subscript } from "../../tree/expression.js";
 import { runtimeCall, runtimeCall2, whichConstructor } from "../adapters/apply.js";
 import { deviceCall } from "../adapters/device.js";
 import { valueCall } from "./closure.js";
-import { type ExpressionId, invoke, load, method1, reference, typeValue } from "../frame/expression.js";
+import { type ExpressionId, invoke, invoke1, load, member, reference, typeValue } from "../frame/expression.js";
 import { giveFrame } from "../frame/placement.js";
 import type { Frame } from "../frame/frame.js";
 import { libraryCall } from "../adapters/library.js";
@@ -76,8 +76,7 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
         : frame.link.names.elements.selected(source.body, frame.current);
     const form = elements === null ? null : frame.link.names.elements.form(elements).pair;
     const binding = elements !== null ? frame.link.elementFunction(id, elements) : null;
-    const callee = binding !== null ? reference(frame.link.tree, binding)
-        : selected === null ? calledInstance(frame.link, id) : specialized(frame.link, selected);
+    const method = frame.link.gpu.device === null ? frame.link.names.methods.name(id) : null;
     let inputs = new IdList<Expression>();
     const number: uint32 = object === null ? 0 : frame.link.names.constructors.number(id);
     if (number !== 0) inputs.append(whichConstructor(frame.link, number));
@@ -110,6 +109,15 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
     }
     let given = apart(frame, inputs, changes);
     giveFrame(frame, source, operation, given);
+    if (method !== null) {
+        const at: uint32 = source.layout.looped(source.layout.bodies.instance(id)) ? 1 : 0;
+        const callee = member(frame.link.tree, given.at(at), method);
+        let args = new IdList<Expression>();
+        for (let i: uint32 = 0; i < given.count(); i += 1) if (i !== at) args.append(given.at(i));
+        return invoke(frame.link.tree, callee, args);
+    }
+    const callee = binding !== null ? reference(frame.link.tree, binding)
+        : selected === null ? calledInstance(frame.link, id) : specialized(frame.link, selected);
     return invoke(frame.link.tree, callee, given);
 }
 
@@ -154,7 +162,8 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
         const value = direct(frame, source, operation, target);
         const result = operation.result;
         if (result !== null && source.forwardsPosition(result)) {
-            const type = frame.link.plain(intrinsicUInt32);
+            const paths = frame.link.names.elements.positions.returns.paths(target.position);
+            const type = frame.link.plain(paths.wide() ? intrinsicUInt64 : intrinsicUInt32);
             const saved = frame.keep(value, type);
             return frame.settle(result, saved);
         }
@@ -162,8 +171,9 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
         if (holder !== null) {
             const field = frame.space(holder);
             if (field === null) throw new Error("A returned position without a frame field");
-            const save = method1(frame.link.tree, field, "fill", value);
-            return frame.statement(new Evaluate(save, true));
+            const wrap = frame.link.tree.expressions.add(intrinsicOptional);
+            const save = invoke1(frame.link.tree, wrap, value);
+            return frame.statement(new Assign(field, save));
         }
         return finish(frame, source, variables, id, value);
     }

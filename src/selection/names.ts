@@ -16,6 +16,7 @@ import { type Driver, entryDriver } from "./driver.js";
 import { ElementCalls } from "./elements.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
+import { Methods } from "./methods.js";
 import { Constructors } from "./constructors.js";
 import { FrameNames } from "./frames.js";
 import type { FunctionLinks } from "./links.js";
@@ -36,6 +37,7 @@ export class OutputNames {
     readonly driver: Driver | null;
     readonly executor: borrow<ExecutorPlan | null, executor>;
     readonly constructors: Constructors;
+    readonly methods: Methods;
     readonly closures: ClosureNames;
     readonly callables: Callables;
     readonly elements: ElementCalls;
@@ -109,6 +111,7 @@ export class OutputNames {
             appendRow(this.hosts, names.free(homeOf(program, body).position, "launch"));
         }
         this.elements = new ElementCalls(program, order, names, this.variants);
+        this.methods = new Methods(program, order, layout, this.structs, this.variants, this.elements);
         this.constructors = move(constructors);
     }
 

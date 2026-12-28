@@ -197,7 +197,7 @@ export class OutputStructs {
         const count = rowCount(this.rows);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = this.row(i).type;
-            if (!tagged(program, type) || !scalarUnion(program, type)) continue;
+            if (!tagged(program, type)) continue;
             for (let a: uint32 = 0; a < program.types.memberCount(type); a += 1) {
                 const arm = program.types.member(type, a);
                 if (this.positions.at(arm.position) !== 0 || !wrappedArm(program, type, arm)) continue;

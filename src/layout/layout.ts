@@ -20,7 +20,7 @@ import { Bits } from "./constant.js";
 import { Environments } from "./environment.js";
 import { Loans } from "./loan.js";
 import { Releasing } from "./release.js";
-import { releaseMethod, Steps } from "./step.js";
+import { insideOf, releaseMethod, Steps } from "./step.js";
 import { Threads } from "./thread.js";
 import { Views } from "./view.js";
 
@@ -142,13 +142,14 @@ export class Layout {
 
     // §32. Strong and weak handles must agree even when only a weak one is in scope.
     nativeShared(program: Program, payload: TypeId): boolean {
-        return !this.releasing.has(payload) || (!this.releasing.throws(payload) && this.standaloneEnd(program, payload));
+        return !this.releasing.has(payload) || (!this.releasing.throws(payload)
+            && (this.releasing.whole(payload) || this.standaloneEnd(program, payload)));
     }
 
     // §32.3. A cell can hand off a whole, acyclic payload to its checked end.
     sharedCell(program: Program, payload: TypeId): boolean {
         return this.releasing.requiresPlan(payload) && this.releasing.group(payload) === null
-            && ownStruct(program, payload) && !this.nativeShared(program, payload);
+            && (ownStruct(program, payload) || insideOf(program, payload) !== null) && !this.nativeShared(program, payload);
     }
 
     releaseLooped(type: TypeId): boolean { return this.tasks.release(type) || this.kept.release(type); }

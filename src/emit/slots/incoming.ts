@@ -38,7 +38,7 @@ export class Incoming {
         this.loop = link.gpu.device === null && source.looped ? loopParameter(link, this.parameters) : null;
         const elements = source.elements;
         let owner: ExpressionId | null = null;
-        for (let position: uint32 = 0; position < source.code.body.inputs.count; position += 1) {
+        for (let position: uint32 = source.method ? 1 : 0; position < source.code.body.inputs.count; position += 1) {
             const id = inputSlot(source, position);
             const slot = source.slot(id);
             if (elements !== null && elements.projects(position)) {

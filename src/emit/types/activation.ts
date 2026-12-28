@@ -21,11 +21,12 @@ import type { Layout } from "../../layout/layout.js";
 import { runtimeAddressof, runtimeHead, runtimeStoredcell, runtimeUnopened, runtimeAddress, runtimeBase, runtimeBeginsequence, runtimeFailure, runtimeMakeframe, runtimePlaceas, runtimePlaceat, runtimeRunframe,
     runtimeStep, runtimeStepped, runtimeSuspended, runtimeValueas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
+import { absent } from "../../tree/literal.js";
 import { type Expression, receiver } from "../../tree/expression.js";
 import { copyNever, FunctionItem, Method, StructEnd, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
-import { intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { intrinsicOptional, intrinsicUInt32, intrinsicUInt64 } from "../../tree/intrinsic.js";
 import { Parameter, conventionChange, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { applied, applied2, runtimeCall, runtimeCall3 } from "../adapters/apply.js";
 import { ending } from "../releases/ending.js";
@@ -75,7 +76,7 @@ function storedOrigins(link: mut<Link>, source: Source, plan: Plan, origins: mut
     for (let i: uint32 = 0; i < source.code.body.slotCount(); i += 1) {
         const slot = new Id<Slot>(i);
         if (!plan.homes.field(slot)) continue;
-        if (link.names.elements.positions.owner(source.body, slot) !== null) continue;
+        if (link.names.elements.positions.landing(source.body, slot) !== null) continue;
         const row = source.slot(slot);
         const type = contentType(link, row.type, row.content);
         includeType(origins, step, link, type);
@@ -118,18 +119,28 @@ function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
         const slot = new Id<Slot>(position);
         if (!plan.homes.field(slot)) continue;
         const row = source.slot(slot);
-        const index = frame.link.names.elements.positions.owner(source.body, slot) !== null;
+        const landing = frame.link.names.elements.positions.landing(source.body, slot);
+        if (landing !== null) {
+            const width = frame.link.plain(landing.paths.wide() ? intrinsicUInt64 : intrinsicUInt32);
+            const optional = typeOf1(frame.link, intrinsicOptional, width);
+            const none = frame.link.tree.expressions.add(absent);
+            const saved = frame.field(inputName(source.wanted(slot)) ?? "position", optional, none);
+            if (saved === null) throw new Error("A position needs its waiting frame");
+            frame.bindPosition(slot, saved);
+            frame.fields.stores(slot);
+            continue;
+        }
         frame.link.inside = true;
-        const kept = index ? frame.link.plain(intrinsicUInt32) : contentType(frame.link, row.type, row.content);
+        const kept = contentType(frame.link, row.type, row.content);
         const inside = storeType(frame.link, kept, plan.homes.keeps(slot));
         frame.link.inside = false;
-        const given = index ? kept : contentType(frame.link, row.type, row.content);
+        const given = contentType(frame.link, row.type, row.content);
         const outside = storeType(frame.link, given, plan.homes.keeps(slot));
         const callee = typeValue(frame.link.tree, outside);
         const empty = invoke0(frame.link.tree, callee);
         const field = frame.field(inputName(source.wanted(slot)) ?? "part", inside, empty);
         if (field === null) throw new Error("A body that waits without a frame");
-        const held = index ? heldValue : heldAs(frame.link, row.type, row.content);
+        const held = heldAs(frame.link, row.type, row.content);
         frame.bindSpace(slot, field, held, plan.homes.keeps(slot));
         frame.fields.stores(slot);
     }

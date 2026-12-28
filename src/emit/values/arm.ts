@@ -11,7 +11,7 @@ import { type ExpressionId, integer, invoke0, invoke1, method0, reference, typeV
 import { bare, type Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { fieldChoice, insertField, takeName } from "./fields.js";
-import { makeChoice, nativeChoice, presentChoice, readChoice } from "./choice.js";
+import { makeChoice, nativeChoice, presentChoice, readChoice, recordChoice } from "./choice.js";
 import { armType, valueType } from "../types/typing.js";
 
 // Union_a1b2c3d4(parts)
@@ -55,7 +55,7 @@ export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: Expre
 export function widenValue(link: mut<Link>, from: TypeId, to: TypeId, value: ExpressionId): ExpressionId {
     if (fieldChoice(link, to)) {
         if (fieldChoice(link, from) || nativeChoice(link, from)) return presentChoice(link, from, to, value);
-        return insertField(link, to, false, from, value);
+        return recordChoice(link, to) ? makeChoice(link, to, from, value) : insertField(link, to, false, from, value);
     }
     if (nativeChoice(link, to)) {
         if (nativeChoice(link, from)) return presentChoice(link, from, to, value);

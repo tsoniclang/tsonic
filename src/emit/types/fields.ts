@@ -20,6 +20,7 @@ import { runtimeCall } from "../adapters/apply.js";
 import { damaged } from "../adapters/runtime.js";
 import { binary, type ExpressionId, integer, invoke0, invoke1, load, member, method0, take, text, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { choiceArm, choiceType, makeChoice, readChoice, recordChoice, testChoice } from "../values/choice.js";
 import { fieldValue, itemName, makeFields, ownedPointer, readField, takeName } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
 import { loanType, loopParameter, typeOf1, typeOf2, valueType } from "./typing.js";
@@ -51,6 +52,9 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
     if (none) {
         const make = typeValue(link.tree, result);
         value = invoke0(link.tree, make);
+    } else if (recordChoice(link, type)) {
+        const place = readChoice(link, type, self, arm);
+        value = plainType(link.program, arm) ? place : method0(link.tree, place, "copy");
     } else {
         const field = member(link.tree, self, itemName(arm));
         if (link.layout.releasing.requiresPlan(arm)) {
@@ -94,9 +98,9 @@ function releaseFields(link: mut<Link>, type: TypeId): Method {
 }
 
 // Copying a loan is legal only on the copyable alternatives of the checked view.
-function transfer(link: mut<Link>, arm: TypeId, self: ExpressionId, read: boolean): ExpressionId {
+function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId, read: boolean): ExpressionId {
     if (absence(link.program, arm)) return link.tree.expressions.add(absent);
-    const place = fieldValue(link, self, arm);
+    const place = read && recordChoice(link, type) ? readChoice(link, type, self, arm) : fieldValue(link, self, arm);
     if (read) {
         const child = link.layout.boxes.has(arm) ? load(link.tree, place, null) : place;
         const value = readField(link, arm, child);
@@ -114,14 +118,14 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, read: boolean)
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
         if (!read && !absence(link.program, arm) && !link.program.copies(arm)) continue;
-        const value = transfer(link, arm, self, read);
-        const output = makeFields(link, type, result, arm, value);
+        const value = transfer(link, type, arm, self, read);
+        const output = !read && recordChoice(link, type) ? makeChoice(link, type, arm, value) : makeFields(link, type, result, arm, value);
         let yes = new IdList<Statement>();
         yes.append(link.tree.addStatement(new Return(output)));
         const one = link.tree.block(yes);
         const number = armTag(link.program, arm);
         const other = integer(link.tree, number);
-        const test = binary(link.tree, operatorEqual, tag, other);
+        const test = read && recordChoice(link, type) ? testChoice(link, type, self, arm) : binary(link.tree, operatorEqual, tag, other);
         body.append(link.tree.addStatement(new If(test, one, null)));
     }
     if (body.count() === 0) return null;
@@ -133,8 +137,9 @@ function convert(link: mut<Link>, type: TypeId, result: Id<Type>, read: boolean)
 
 function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, companion: Id<Binding>, read: boolean): void {
     let fields = new IdList<StructField>();
-    const tag = link.plain(intrinsicUInt32);
-    fields.append(link.tree.fields.add(new StructField("tag", tag)));
+    const native = !read && recordChoice(link, type);
+    const payload = native ? choiceType(link, type) : link.plain(intrinsicUInt32);
+    fields.append(link.tree.fields.add(new StructField(native ? "payload" : "tag", payload)));
     let methods = new IdList<Method>();
     let origins = new IdList<Type>();
     let count: uint32 = 0;
@@ -146,8 +151,16 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             methods.append(link.tree.methods.add(transfer));
         }
         if (none) continue;
-        link.inside = true;
         const pointer = !loanForm(link.program, arm, false).whole;
+        if (native) {
+            if (pointer) {
+                const child = choiceArm(link, type, arm);
+                origins.append(link.plain(new InteriorOrigin("payload", false, child)));
+                count += 1;
+            }
+            continue;
+        }
+        link.inside = true;
         const boxed = link.layout.boxes.has(arm);
         let content = !read && boxed ? ownedPointer(link, arm) : valueType(link, arm);
         if (read && pointer) {
@@ -155,7 +168,7 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
             content = typeOf2(link, intrinsicPointer, content, from);
         } else if (read) content = loanType(link, arm, false);
         if (pointer) {
-            if (!read) origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed)));
+            if (!read) origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed, null)));
             count += 1;
         }
         const optional = typeOf1(link, intrinsicOptional, content);

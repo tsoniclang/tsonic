@@ -89,7 +89,7 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
     const root = place.root;
     if (is<Id<Slot>>(root) && place.steps.count === 0) {
         if (is<Id<Slot>>(operation.value) && source.forwardsPosition(operation.value)) return;
-        if (source.named(root) !== null || frame.link.names.elements.positions.owner(source.body, root) !== null) return;
+        if (source.named(root) !== null || frame.link.names.elements.positions.landing(source.body, root) !== null) return;
         const row = source.slot(root);
         const value = forStorage(frame, source, operation.value, row.type, row.content);
         // A capture is a slot behind a pointer. After the move there is no value for assignment to end.

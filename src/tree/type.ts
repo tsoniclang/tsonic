@@ -129,13 +129,16 @@ export class TraitPair implements ImplicitlyCopyable {
     }
 }
 
-// The lifetime of an optional payload inside the method receiver.
+// The lifetime of an optional or variant payload inside the method receiver.
 export class InteriorOrigin implements ImplicitlyCopyable {
     readonly field: string;
 
     readonly indirect: boolean;
 
-    constructor(field: string, indirect: boolean) {
+    readonly arm: Id<Type> | null;
+
+    constructor(field: string, indirect: boolean, arm: Id<Type> | null) {
+        this.arm = arm;
         this.field = field;
         this.indirect = indirect;
     }

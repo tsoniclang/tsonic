@@ -37,7 +37,7 @@ function typeOf(source: Source, value: Taken): TypeId {
     return source.slot(value).type;
 }
 
-// var one = value; a = takefrom(one.a); b = takefrom(one.b); forget(one^). If all parts are numbers, they are read, and nothing is moved.
+// Native field moves suffice for complete, ordinary decompositions. A planned end still owns the shell.
 function fields(frame: mut<Frame>, source: Source, variables: Variables, operation: Unpack): void {
     const type = typeOf(source, operation.value);
     const form = valueType(frame.link, type);
@@ -45,16 +45,16 @@ function fields(frame: mut<Frame>, source: Source, variables: Variables, operati
     const object = frame.keep(value, form);
     // A register-passable callable is read by value. Its enclosing planned
     // record still has to be consumed once its parts have been handed off.
-    let empties = frame.link.layout.releasing.has(type);
+    const planned = frame.link.layout.releasing.has(type);
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
         const slot = source.code.body.at(operation.parts, position);
         const spot = field(frame.link, source, new Spot(object, type, ownedPassing), position);
         const moves = spot.content.owned() && !still(source.program, spot.type);
-        if (moves) empties = true;
-        const part = moves ? runtimeCall(frame.link, runtimeTakefrom, spot.value) : spot.value;
+        let part = spot.value;
+        if (moves) part = planned ? runtimeCall(frame.link, runtimeTakefrom, spot.value) : movedOut(frame.link, spot.type, spot.value);
         give(frame, source, variables, slot, new Result(part, false));
     }
-    if (!empties) return;
+    if (!planned) return;
     const gone = movedOut(frame.link, type, object);
     const end = runtimeCall(frame.link, runtimeForget, gone);
     frame.statement(new Evaluate(end, true));

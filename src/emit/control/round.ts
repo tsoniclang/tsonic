@@ -7,21 +7,21 @@ import type { OperationId } from "@core/operations/operation";
 import type { Slot, SlotId } from "@core/storage/slot";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, editRow, type List, popRow, rowCount } from "@platform/list";
-import { returnedPosition } from "../../selection/position.js";
+import { returnedPosition } from "../../selection/paths.js";
 import { slotValue } from "../values/place.js";
 import { constantValue } from "../values/constant.js";
 import { raises } from "../../layout/raising.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeWalk } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { intrinsicBool, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { intrinsicBool, intrinsicOptional, intrinsicUInt32, intrinsicUInt64 } from "../../tree/intrinsic.js";
 import type { Expression } from "../../tree/expression.js";
 import { absent } from "../../tree/literal.js";
-import { operatorEqual, operatorIsNot } from "../../tree/operator.js";
+import { operatorBitOr, operatorEqual, operatorIsNot, operatorShiftLeft } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Capturing, Evaluate, Handler, If, jumpContinue, Protect, Raise, Return, type Statement, Variable, While } from "../../tree/statement.js";
 import { conventionOwn, Outcome, Parameter, type Type } from "../../tree/type.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke2, invoke3, member, method0, method1, reference, take, truth, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, member, method0, method1, reference, take, truth, typeValue } from "../frame/expression.js";
 import { Delivery, type Frame, heldAs, Result, type Stop } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { infallible } from "../releases/handler.js";
@@ -416,7 +416,25 @@ export function leaveBody(frame: mut<Frame>, source: Source, variables: Variable
         if (path === null) throw new Error("A position return without its granting borrow");
         if (path.forward === null && variables.returned(result)) frame.pop();
         const index = path.index;
-        const saved = is<Id<Slot>>(index) ? slotValue(frame, source, index) : constantValue(frame.link, source.program, index);
+        if (path.forward !== null && is<Id<Slot>>(index)) {
+            const forwarded = slotValue(frame, source, index);
+            return complete(frame, source, id, forwarded, result);
+        }
+        const paths = frame.link.names.elements.positions.returns.paths(source.body);
+        const tag = frame.link.names.elements.positions.returns.tag(source.body, id);
+        let saved = integer(frame.link.tree, paths.indexed ? 0 : tag);
+        if (index !== null) {
+            saved = is<Id<Slot>>(index) ? slotValue(frame, source, index) : constantValue(frame.link, source.program, index);
+        }
+        if (paths.wide()) {
+            const width = frame.link.tree.expressions.add(intrinsicUInt64);
+            const number = integer(frame.link.tree, tag);
+            const high = invoke1(frame.link.tree, width, number);
+            const bits = integer(frame.link.tree, 32);
+            const shifted = binary(frame.link.tree, operatorShiftLeft, high, bits);
+            const low = invoke1(frame.link.tree, width, saved);
+            saved = binary(frame.link.tree, operatorBitOr, shifted, low);
+        }
         return complete(frame, source, id, saved, result);
     }
     const value = result === null || source.object !== null ? null : resultValue(frame, source, variables, result);

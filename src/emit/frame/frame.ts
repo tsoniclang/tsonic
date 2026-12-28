@@ -313,6 +313,13 @@ export class Frame {
         this.settle(slot, place);
     }
 
+    // The checked producer initializes only the position, never a pointer.
+    bindPosition(this: mut<Frame>, slot: SlotId, field: ExpressionId): void {
+        this.spaces.replace(slot.position, field.position + 1);
+        const position = method0(this.link.tree, field, "value");
+        this.settle(slot, position);
+    }
+
     // The `Space` or the `Keep` of a slot, or null.
     space(slot: SlotId): ExpressionId | null {
         const space = this.spaces.at(slot.position);

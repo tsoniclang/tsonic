@@ -23,7 +23,8 @@ import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
 import type { OutputOrder } from "./exports.js";
 import type { HostInstances } from "./kernels.js";
-import { Positions, returnedPosition } from "./position.js";
+import { Positions } from "./position.js";
+import { returnedPosition } from "./paths.js";
 import type { TakenNames } from "./taken.js";
 
 // One signature per collection type and pair of input positions. The actual indices belong to the call.
@@ -121,6 +122,17 @@ function pair(program: Program, rows: Body, fillers: Fillers, op: Call): Pair | 
         else second = value;
     }
     return first === null || second === null ? null : new Pair(first, second);
+}
+
+function directPair(program: Program, rows: Body, fillers: Fillers, call: Call, item: Instance): Pair | null {
+    const both = pair(program, rows, fillers, call);
+    if (both === null || !item.signature.receiver) return both;
+    const self = rows.taken(rows.at(call.inputs, 0));
+    if (!is<Id<Slot>>(self)) return null;
+    const loan = fillers.lent(self);
+    const root = loan === null ? self : rows.place(loan.place).root;
+    if (!is<Id<Slot>>(root) || root.same(both.first.owner)) return null;
+    return both;
 }
 
 // An ordinary checked subscript first reads the list length. That temporary is
@@ -230,14 +242,14 @@ export class ElementCalls {
                 if (order.selection.index.entry(target) || program.attributes.find(item.origin, attrCname) !== null) this.regular.replace(target.position, 1);
                 continue;
             }
-            if (ordinary || call.inputs.count < 2 || item.application.owner !== null || item.form.waits || item.form.yields ||
+            if (ordinary || call.inputs.count < 2 || item.form.receiver !== null || item.form.waits || item.form.yields ||
                 !item.signature.content.owned() || !changesTwo(program, item) || hosts.at(target.position, 0) !== null ||
                 program.attributes.find(item.origin, attrCname) !== null) {
                 this.regular.replace(target.position, 1);
                 continue;
             }
             if (fillers === null) fillers = new Fillers(rows);
-            const both = pair(program, rows, fillers, call);
+            const both = directPair(program, rows, fillers, call, item);
             if (both === null || order.selection.index.entry(target)) this.regular.replace(target.position, 1);
             if (both === null) continue;
             const type = rows.slot(both.first.owner).type;

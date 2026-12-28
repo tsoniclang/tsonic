@@ -22,7 +22,7 @@ import { give, stored } from "../slots/operand.js";
 import { arm, lentSpot, placeSpot, Spot } from "./place.js";
 import type { Source } from "../frame/source.js";
 import { fieldChoice, insertField, readField } from "./fields.js";
-import { nativeChoice, testChoice } from "./choice.js";
+import { nativeChoice, recordChoice, testChoice } from "./choice.js";
 import { loanType, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
 
@@ -51,7 +51,7 @@ export function test(frame: mut<Frame>, source: Source, variables: Variables, op
         const value = presence(frame.link, spot.value, arm);
         return give(frame, source, variables, operation.result, new Result(value, false));
     }
-    const variant = nativeChoice(frame.link, spot.type);
+    const variant = nativeChoice(frame.link, spot.type) || (!spot.content.read() && recordChoice(frame.link, spot.type));
     let tag = variant ? spot.value : member(frame.link.tree, spot.value, "tag");
     if (operation.arms.count > 1 && !is<Reference>(frame.link.tree.expressions.at(tag))) {
         const type = variant ? valueType(frame.link, spot.type) : frame.link.plain(intrinsicUInt32);
@@ -117,7 +117,7 @@ function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
 }
 
 function selected(link: mut<Link>, row: Conversion, value: ExpressionId, type: TypeId): ExpressionId {
-    if (nativeChoice(link, row.from)) return testChoice(link, row.from, value, type);
+    if (nativeChoice(link, row.from) || (!row.access.read() && recordChoice(link, row.from))) return testChoice(link, row.from, value, type);
     if (!tagged(link.program, row.from)) return presence(link, value, type);
     const tag = member(link.tree, value, "tag");
     return testArm(link, null, tag, type);

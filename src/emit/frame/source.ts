@@ -27,7 +27,7 @@ import { LoopBody } from "@core/bodies/release";
 import { late, nesting, type Nesting, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList, kindSequence } from "@types/domains/domains";
-import { returnedPosition } from "../../selection/position.js";
+import { returnedPosition } from "../../selection/paths.js";
 import type { ElementForm } from "../../selection/elements.js";
 import type { Layout } from "../../layout/layout.js";
 import { plainType } from "../../layout/shape.js";
@@ -100,6 +100,7 @@ export class Source {
     // Temporaries that a union takes over.
     private arms: Uint32Vector;
     elements: ElementForm | null;
+    method: boolean;
     returnsPosition: boolean;
     private forwards: Uint32Vector;
     // Results of a `Pin`. They hold nothing.
@@ -125,6 +126,7 @@ export class Source {
         this.kept = zeros(count);
         this.arms = zeros(count);
         this.elements = null;
+        this.method = false;
         this.returnsPosition = false;
         this.forwards = zeros(0);
         this.pins = zeros(count);
