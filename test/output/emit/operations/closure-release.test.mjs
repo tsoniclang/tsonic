@@ -4,6 +4,7 @@ import { run } from "../../../support/source.mjs";
 
 async function owners(source) {
     const { api, text, locate } = await run(`
+        import { drop } from "lang:classes";
         declare function record(number: int32): void;
         class File {
             number: int32;

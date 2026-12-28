@@ -54,9 +54,9 @@ test("element positions are relative to the slice and scalar iteration keeps who
         export function points(s: string): string {
             let result = "";
             for (const c of s) {
-                if (c === " ".code) continue;
-                if (c === "!".code) break;
-                result += \`\${c} \`;
+                if (c === char(" ")) continue;
+                if (c === char("!")) break;
+                result += \`\${c.code} \`;
             }
             return result;
         }

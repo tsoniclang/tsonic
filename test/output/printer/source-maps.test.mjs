@@ -319,7 +319,7 @@ test("nested calls retain their own columns across a saved input, an indirect ca
 test("a native loop reports its item request on the source header", () => {
     const source = `export function main(): void {
     for (const c of "ab") {
-        if (c === "b".code) throw new Error("end");
+        if (c === char("b")) throw new Error("end");
     }
 }`;
     const { cwd } = compile({ "main.ts": source });

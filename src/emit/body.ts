@@ -301,7 +301,7 @@ class Writer {
         const inside = new Source(source.program, source.layout, code, source.layout.bodies.closure(operation.body), source.program.closure(operation.body).form);
         const plan = new Plan(inside);
         const captures = captured(this.frame, source, inside, plan.homes, operation);
-        const end = captureEnd(this.frame, inside, captures, source.slot(operation.result).type);
+        const end = captureEnd(this.frame, inside, captures, source.program.closure(operation.body).type);
         let made: ExpressionId;
         if (source.program.kernels.deviceOnly(inside.body)) {
             made = end !== null ? object(this.frame.link.tree, new IdList<FieldValue>()) : integer(this.frame.link.tree, 0);

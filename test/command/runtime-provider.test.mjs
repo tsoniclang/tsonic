@@ -161,9 +161,9 @@ for (const { name, source, code, trace } of suspension) {
 }
 
 const operations = [
-    ["thread.spawn", "const thread = spawn<int32>(() => 42); thread.join();"],
+    ["thread.spawn", "const thread = spawn<int32>(() => 42); move(thread).join();"],
     ["task.spawn", "const answer = pooled<int32>(() => 42);"],
-    ["thread.join", "let list: Thread<int32>[] = []; const thread = list.pop(); if (thread !== null) thread.join();"],
+    ["thread.join", "let list: Thread<int32>[] = []; const thread = list.pop(); if (thread !== null) move(thread).join();"],
 ];
 const threads = 'import { Thread, spawn, pooled } from "common:threads";\n';
 
@@ -180,7 +180,7 @@ test("unreached thread operations do not demand a JavaScript provider", () => {
     const cwd = project(threads + `
         function unused(): Task<int32> {
             const thread = spawn<int32>(() => 42);
-            const result = thread.join();
+            const result = move(thread).join();
             return pooled<int32>(() => result);
         }
         export function main(): void {}`);
