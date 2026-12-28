@@ -92,7 +92,8 @@ Use the same nominal Address for both .NET resolution and the system
 resolver. Pass its results directly to the platform socket calls.
 Convert a validated numeric Address to IPAddress and IPEndPoint with
 its scope or to UnixDomainSocketEndPoint with the exact path.
-Widen each to EndPoint by asBase, retaining the original object.
+Return the resulting EndPoint from a typed CLR function. Keep the
+original instance and perform any reference widening inside .NET.
 For the reverse direction serialize an EndPoint once. Use the same
 SocketAddress reader on the result of ReceiveFrom. Select by Family
 and check Size before reading. On Linux and macOS, read the two-byte
@@ -126,7 +127,8 @@ readiness. The common broker owns readiness.
 
 Use managed options for IPv6-only, NoDelay, reset on close, buffer
 directions, broadcast, TTL, multicast loopback, keepalive and membership.
-Pass the correct address family and interface index. A named IPv6
+Perform IPAddress equality and the IPv4 and IPv6 membership operations
+in typed CLR functions. Pass the correct address family and interface index. A named IPv6
 interface needs its actual index. Use SetRawSocketOption only to set the
 two independent address and port reuse flags on the two supported
 Unix families. Its payload is the managed native-endian encoding of the
@@ -193,8 +195,8 @@ and failure facts. No runtime operation goes through a foreign service.
 A nonblocking Socket.Connect either completes or reports its exception.
 Common handles pending progress. After readiness read SO_ERROR once
 with GetSocketOption and throw the native SocketException on failure.
-Use ExceptionDispatchInfo.Throw on the exception widened to Exception
-through its declared bases. The normal projection of a thrown native
+Throw directly inside the typed CLR function taking the error number.
+The normal projection of a thrown native
 value preserves kind and code.
 
 For asynchronous readiness use the common executor broker. Its tickets
