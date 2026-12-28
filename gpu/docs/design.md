@@ -288,6 +288,23 @@ retired with the device binding. No frozen file is cleared for release.
 | `transfer.mojo` | Frozen MAX pinned storage and device copy bindings | memory |
 | `schedule.mojo` | Frozen MAX event clock and graph bindings | memory |
 
+### 3.3 Opaque handle observations
+
+A handle has no Tsonic fields. Keep NativeQueue, NativeBuffer, Graph,
+Point and allocation identity opaque. Return the physical device number
+with queue properties. Read viewRange once per operation where possible.
+It supplies home, allocation, start and count from the encoded view.
+Read the graph home from the graph. Obtain the clock flag and device
+from pointInfo. Never accept a separately supplied stream for a graph or
+a caller-supplied clock flag on an existing mark. These observations read
+immutable host metadata. They never submit work.
+
+Pin is an owner of typed storage. Keep its element ownership private.
+Mark.until starts both observations before it moves each task to await.
+The pool owns both pending events even if the first observation fails.
+Check with opaque declarations and both same-stream and cross-stream
+code reachable. Do not relax the external class or ownership checks.
+
 ### Memory, ordering and errors
 
 A buffer of Plain T owns aligned device storage in the target layout.
