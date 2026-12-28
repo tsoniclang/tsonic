@@ -1,4 +1,5 @@
 // LLD-crypto §6. A handle is created or cloned here and never lent out.
+import { Console } from "System";
 import { HashAlgorithmName, IncrementalHash } from "System.Security.Cryptography";
 import { Sendable } from "lang:capabilities";
 import { drop } from "lang:classes";
@@ -37,7 +38,14 @@ class State implements Unsafe<Sendable> {
     digest(): uint8[] { return this.hash.GetCurrentHash().toList(); }
 
     @drop
-    dispose(this: mut<State>): void { this.hash.Dispose(); }
+    dispose(this: mut<State>): void {
+        try { this.hash.Dispose(); }
+        catch (error) {
+            // A worker cannot call the program thread's uncaught handler.
+            try { Console.Error().WriteLine("IncrementalHash.Dispose failed. " + error.message); }
+            catch { return; }
+        }
+    }
 }
 
 export class Engine {
