@@ -109,21 +109,14 @@ function verifyInstall(folder) {
         } else verifyPackage(folder, name);
     }
     const common = installed(folder, "@tsonic/common");
-    const platforms = runtimePackages.slice(1).filter(name => packages.includes(name));
-    for (const name of platforms) runtimeDependency(installed(folder, name), "@tsonic/common", common);
+    for (const name of runtimePackages.slice(1)) runtimeDependency(common, name, installed(folder, name));
     for (const name of ["@tsonic/node-native", "@tsonic/globals-native"]) {
         if (!packages.includes(name)) continue;
-        const provider = installed(folder, name);
-        runtimeDependency(provider, "@tsonic/common", common);
-        for (const supplier of platforms) {
-            if (supplier !== "@tsonic/platform-js") runtimeDependency(provider, supplier, installed(folder, supplier));
-        }
+        runtimeDependency(installed(folder, name), "@tsonic/common", common);
     }
     for (const key of keys) {
         const backend = installed(folder, targets.get(key));
         runtimeDependency(backend, "@tsonic/common", common);
-        const supplier = "@tsonic/platform-" + key;
-        runtimeDependency(backend, supplier, installed(folder, supplier));
         const table = Object.fromEntries(hosts.map(row => [targets.get(key) + "-" + suffix(row), version]));
         assert.deepEqual(backend.data.optionalDependencies, table);
         const binary = executable(backend, host);

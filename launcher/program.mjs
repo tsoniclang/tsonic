@@ -63,11 +63,13 @@ export function runtimeDependency(owner, name, previous) {
     return dependency;
 }
 
-// Check both paths even for a single backend. The platform may resolve its own copy.
+// Wrappers share common. Each target follows its platform edge from that exact installation.
 export function runtimeFor(backend, key, previous) {
     const common = runtimeDependency(backend, "@tsonic/common", previous);
-    const platform = runtimeDependency(backend, "@tsonic/platform-" + key);
-    runtimeDependency(platform, "@tsonic/common", common);
+    const platform = runtimeDependency(common, "@tsonic/platform-" + key);
+    if (platform.data.dependencies?.["@tsonic/common"] !== undefined) {
+        throw new Error(platform.data.name + " must not depend on @tsonic/common.");
+    }
     return common;
 }
 

@@ -24,7 +24,7 @@ test("native providers are staged once per release and cover all three targets",
     assert.deepEqual(libraries(["rust", "mojo", "csharp"]), libraries(["mojo"]));
     for (const family of ["node", "globals"]) {
         const path = "libs/" + family + "-native";
-        const dependencies = Object.fromEntries(runtimePackages.filter(name => name !== "@tsonic/platform-js").map(name => [name, version]));
+        const dependencies = { "@tsonic/common": version };
         const manifest = { name: "@tsonic/" + family + "-native", version, dependencies, files: ["src", "tsonic.json"] };
         const settings = { name: family === "node" ? "node:" : "js:", targets: ["mojo", "rust", "csharp"] };
         assert.ok(libraries(["rust"]).includes(path));
@@ -33,7 +33,7 @@ test("native providers are staged once per release and cover all three targets",
         checkLibrary(path, manifest, settings, version);
         const bad = changes => checkLibrary(path, { ...manifest, ...changes }, settings, version);
         assert.throws(() => bad({ dependencies: {} }));
-        assert.throws(() => bad({ dependencies: { "@tsonic/common": version } }));
+        assert.throws(() => bad({ dependencies: { ...dependencies, "@tsonic/platform-rust": version } }));
         assert.throws(() => bad({ dependencies: { ...dependencies, "@tsonic/platform-js": version } }));
         assert.throws(() => bad({ dependencies: { other: version } }), /asks for/);
         assert.throws(() => bad({ files: [...manifest.files, "../other"] }), /unexpected file/);
@@ -45,8 +45,8 @@ test("native providers are staged once per release and cover all three targets",
 test("runtime dependencies are private and selected by target", () => {
     const suppliers = [...targets.keys()].map(key => "@tsonic/platform-" + key);
     assert.deepEqual(runtimePackages, ["@tsonic/common", ...suppliers]);
-    const dependencies = { "@tsonic/common": version };
-    const manifest = { name: "@tsonic/common", version, files: ["src", "tsonic.json"] };
+    const dependencies = Object.fromEntries(suppliers.map(name => [name, version]));
+    const manifest = { name: "@tsonic/common", version, dependencies, files: ["src", "tsonic.json"] };
     const settings = { name: "common:", targets: [...targets.keys()] };
     checkLibrary("libs/common", manifest, settings, version);
     for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
@@ -57,15 +57,17 @@ test("runtime dependencies are private and selected by target", () => {
     assert.throws(() => checkLibrary("libs/common", manifest, { ...settings, name: "platform:" }, version));
     for (const key of targets.keys()) {
         const path = "libs/platform-" + key;
-        const supplier = { name: "@tsonic/platform-" + key, version, dependencies, files: manifest.files };
+        const supplier = { name: "@tsonic/platform-" + key, version, files: manifest.files };
         const check = fields => checkLibrary(path, supplier, { name: "platform:", targets: [key], ...fields }, version);
         check({});
         assert.throws(() => check({ name: "node:" }));
         assert.throws(() => check({ targets: settings.targets }));
         assert.throws(() => check({ ambient: ["fs"] }));
-        assert.throws(() => checkLibrary(path, { ...supplier, dependencies: {} }, { name: "platform:", targets: [key] }, version));
-        assert.equal(libraries(["js"]).includes(path), key === "js");
-        assert.equal(libraries(["rust"]).includes(path), key !== "js");
+        assert.throws(() => checkLibrary(path, { ...supplier, dependencies: { "@tsonic/common": version } }, { name: "platform:", targets: [key] }, version));
+        for (const target of targets.keys()) {
+            const order = libraries([target]);
+            assert.ok(order.includes(path) && order.indexOf(path) < order.indexOf("libs/common"));
+        }
     }
 });
 
@@ -108,7 +110,8 @@ const js = packages("js"), mojo = packages("mojo");
 function runtimeArchive(name) {
     const folder = join(work, name.split("/")[1]);
     mkdirSync(folder);
-    const dependencies = name === "@tsonic/common" ? {} : { "@tsonic/common": version };
+    const dependencies = name === "@tsonic/common"
+        ? Object.fromEntries(runtimePackages.slice(1).map(key => [key, version])) : {};
     writeFileSync(join(folder, "package.json"), JSON.stringify({ name, version, dependencies }));
     return [name, "file:" + pack(folder, work)];
 }
@@ -322,14 +325,14 @@ test("a mismatched supplier or a second physical runtime stops the build before 
     assert.equal(existsSync(join(cwd, "mojo.out")), false);
 });
 
-test("one wrapper cannot use a platform with a second private common installation", () => {
+test("a selected platform cannot depend back on common", () => {
     const cwd = project(mojo);
     configure(cwd, ["mojo"]);
-    const root = join(cwd, "node_modules/@tsonic");
-    const second = join(root, "platform-mojo/node_modules/@tsonic/common");
-    mkdirSync(second, { recursive: true });
-    writeFileSync(join(second, "package.json"), read(join(root, "common/package.json")));
-    assert.match(run(cwd, ["build"]).stderr, /Two installed instances of @tsonic\/common/);
+    const path = join(cwd, "node_modules/@tsonic/platform-mojo/package.json");
+    const manifest = JSON.parse(read(path));
+    manifest.dependencies = { "@tsonic/common": version };
+    writeFileSync(path, JSON.stringify(manifest));
+    assert.match(run(cwd, ["build"]).stderr, /platform-mojo must not depend on @tsonic\/common/);
     assert.equal(existsSync(join(cwd, "mojo.out")), false);
 });
 
@@ -339,7 +342,7 @@ test("one table sets dependency versions, host filters and selection errors", ()
         stageBackend(folder, key, version);
         const data = JSON.parse(read(join(folder, "package.json")));
         assert.deepEqual(data.optionalDependencies, Object.fromEntries(hosts.map(row => [name + "-" + suffix(row), version])));
-        assert.deepEqual(data.dependencies, { "@tsonic/common": version, ["@tsonic/platform-" + key]: version });
+        assert.deepEqual(data.dependencies, { "@tsonic/common": version });
     }
     for (const row of hosts) assert.equal(select(row.os, row.cpu, row.libc), row);
     assert.deepEqual(hosts.map(suffix), ["linux-x64", "darwin-arm64"]);

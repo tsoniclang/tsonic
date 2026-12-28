@@ -24,7 +24,7 @@ export function stageBackend(folder, target, version) {
     const optionalDependencies = Object.fromEntries(hosts.map(host => [data.name + "-" + suffix(host), version]));
     mkdirSync(folder);
     for (const name of ["program.mjs", "LICENSE"]) copyFileSync(join(import.meta.dirname, name), join(folder, name));
-    const dependencies = { "@tsonic/common": version, ["@tsonic/platform-" + target]: version };
+    const dependencies = { "@tsonic/common": version };
     write(folder, { ...data, type: "module", exports: "./program.mjs", files: ["program.mjs"], dependencies, optionalDependencies });
 }
 
@@ -251,16 +251,16 @@ export function checkLibrary(path, manifest, settings, version) {
         }
     }
     if (supplied) {
-        const required = name === "common" ? {} : { "@tsonic/common": version };
+        const required = name === "common"
+            ? Object.fromEntries(runtimePackages.slice(1).map(supplier => [supplier, version])) : {};
         assert.deepEqual(manifest.dependencies ?? {}, required, path);
         assert.deepEqual(manifest.peerDependencies ?? {}, {}, path);
         assert.deepEqual(manifest.optionalDependencies ?? {}, {}, path);
     }
     if (provider?.[2] === "native") {
         assert.equal(manifest.dependencies?.["@tsonic/common"], version, path);
-        for (const key of targets.keys()) {
-            const supplier = "@tsonic/platform-" + key;
-            assert.equal(manifest.dependencies?.[supplier], key === "js" ? undefined : version, path + " " + supplier);
+        for (const supplier of runtimePackages.slice(1)) {
+            assert.equal(manifest.dependencies?.[supplier], undefined, path + " " + supplier);
         }
     }
     for (const field of ["bundledDependencies", "bundleDependencies", "overrides", "workspaces"]) {
@@ -276,8 +276,7 @@ export function checkLibrary(path, manifest, settings, version) {
 
 export function libraries(keys) {
     const providers = new Set([...keys].map(providerSuffix));
-    const bindings = [...targets.keys()].filter(key => providers.has(providerSuffix(key)));
-    return ["libs/common", ...bindings.map(key => "libs/platform-" + key)]
+    return [...runtimePackages.slice(1), runtimePackages[0]].map(name => "libs/" + name.slice("@tsonic/".length))
         .concat([...providers].flatMap(suffix => ["libs/node-" + suffix, "libs/globals-" + suffix]))
         .concat("libs/json", "libs/simd", "libs/gpu", "libs/memory", "libs/pointers");
 }
