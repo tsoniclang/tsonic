@@ -1036,3 +1036,43 @@ no installed driver to request.
 Check a program with no explicit call to the loop. Its selected
 driver and dependencies must reach Mojo even when application
 code names none of them. Check the public entry list separately.
+
+### 34.2. The one-turn coroutine at the entry
+
+The first binding is an async main that needs one turn. It has
+no inputs, no reached suspension, sequence advance or independent
+task and returns void. Use the common driver when it is present.
+The generated entry registers one main, then calls the selected
+run function. Ordinary calls to the source function retain the
+ordinary task result. Keep the existing launch for forms whose
+wake and close paths still belong to the native loop. Do not run
+both schedulers to advance one task.
+
+Use three private, zero-capture function values of the exact
+incoming types in §34.1. In each type take the next local number
+after the selected program suppliers, before native dispatch.
+There is no object to recover from an address. Invocation and
+release use the ordinary function table. The incoming answers
+supply the loop and the physical failure channel even when the
+source supplied no function of this type.
+
+Resume constructs the checked main frame and steps it once with
+the owning loop. Its typed result and storage stay local to the
+turn. On normal completion reclaim the void result. Propagate a
+body failure through resume. No frame exists before invocation
+or survives its return, so end has no captured value to release.
+Cancellation before the first turn must not execute main.
+
+Offer the original failure to the program's installed listener
+once with the task flag. If refused or replaced, retain that
+failure in a typed owner slot and return false to the common
+loop. Deliver it to the existing final sink after the common
+loop drains and releases its handlers. A refusal already offered
+must not reenter the listener. Propagate startup failure without
+reporting completion. Keep the final exit status from the driver.
+
+Check a successful and a failing main through the installed
+wrapper. Check that no source call is needed for the callback
+types to receive the owning loop. Check a normal caller of the
+same callback type. The common loop alone controls admission,
+dispatch and retirement.
