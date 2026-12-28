@@ -9,7 +9,7 @@ import { ambientFinding, type AmbientMatch } from "../bindings/ambient.js";
 import { nameId, spelling } from "../declarations/declaration.js";
 import type { Heads } from "../bindings/heads.js";
 import type { Links } from "./links.js";
-import { Absence, Targets, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
+import { Targets, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 
 function matched(syntax: Syntax, links: Links, heads: Heads, site: NodeId, typeOnly: boolean): AmbientMatch | null {
     return links.ambient(syntax, heads, syntax.homeOf(site), spelling(syntax, site), typeOnly);
@@ -27,7 +27,6 @@ export function internalName(syntax: Syntax, site: NodeId): boolean {
 
 export function implicitValue(syntax: Syntax, links: Links, heads: Heads, site: NodeId): ValueBinding | null {
     const label = spelling(syntax, site);
-    if (label === "undefined") return new Absence();
     if (label === "string" || internalName(syntax, site)) {
         const own = heads.language(syntax, label);
         return own === null ? null : own.value;
@@ -47,9 +46,6 @@ export function unknownName(syntax: Syntax, links: Links, heads: Heads, site: No
     if (match !== null && !is<Targets>(match)) return ambientFinding(match, span, name);
     const later = syntax.computed(site) && links.describes(syntax, syntax.homeOf(site));
     const code = later ? issueCODE06 : typeOnly ? issueBIND02 : issueBIND04;
-    if (!later && name === "Promise") {
-        return Finding.explainedName(code, span, name, "Promise is called Task in ets. Write Task<T>.");
-    }
     return Finding.named(code, span, name, null);
 }
 

@@ -390,8 +390,10 @@ export class Substitutions {
                     if (!this.expand(types, step.target, pending, reports, site)) return null;
                     continue;
                 }
-                const result = this.rebuild(types, step, reports, site);
-                if (result === null) return null;
+                const rebuilt = this.rebuild(types, step, reports, site);
+                if (rebuilt === null) return null;
+                const contract = types.at(step.target.type).contract;
+                const result = contract === null ? rebuilt : types.qualify(rebuilt, contract.sends, contract.shares, contract.once);
                 // Enclosing images can depend on field positions not yet available to a callable.
                 if (keep === null && is<Signature>(types.at(result).shape) && types.resultBinding(result).needsProjection()) keep = this.cache.count();
                 this.cache.insert(step.target.context.scope, step.target.type.position, result.position);

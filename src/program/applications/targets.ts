@@ -1,3 +1,4 @@
+import { contractConversion } from "../../types/relations/relations.js";
 import { EvaluationTarget, RequirementTarget, SlotTarget, type Target } from "../../core/operations/call.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant } from "../../core/storage/constant.js";
 import type { DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../../core/storage/key.js";
@@ -89,6 +90,8 @@ export class ResolvedTargets implements Targets {
         return passing(this.headers.types(), operation, type, position);
     }
 
+    convertsContract(from: TypeId, to: TypeId): boolean { return contractConversion(this.headers.types(), to, from); }
+    callableOnce(type: TypeId): boolean { return this.headers.types().callableOnce(type); }
     input(type: TypeId, position: uint32): Input { return this.headers.types().input(type, position); }
     output(type: TypeId): PassingMode { return new PassingMode(this.headers.types().resultBinding(type).access); }
 

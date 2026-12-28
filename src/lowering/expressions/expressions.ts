@@ -37,7 +37,7 @@ import { show } from "../calls/interfaces.js";
 import { binary, unary } from "../values/operators.js";
 import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
-import { test, tested, widen } from "../places/unions.js";
+import { converts, test, tested, widen } from "../places/unions.js";
 import { constant, stored } from "../values/values.js";
 import { Arm, Computed, ConvertInput, CopiedInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
@@ -228,7 +228,7 @@ class Expressions {
     private input(this: mut<Expressions>, frame: Frame, rows: TypedRows, given: ConvertInput): void {
         const copied = rows.copies(given.input);
         if (copied) this.push(new CopiedInput(given.input, given.to));
-        else if (frame.targets.kind(given.to).same(kindUnion)) this.push(given);
+        else if (converts(frame, rows.expressions.at(given.input).type, given.to)) this.push(given);
         this.push(Visit.value(given.input, copied ? ownedPassing : given.mode));
     }
 
@@ -239,7 +239,7 @@ class Expressions {
             const id = rows.argument(call.first, i - 1);
             const to = frame.targets.parameter(call.target, i - 1);
             if (held && i === 1) {
-                if (to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
+                if (to !== null && converts(frame, rows.expressions.at(id).type, to)) this.push(new ConvertInput(id, to, mode));
             } else if (to === null) this.push(Visit.value(id, mode));
             else this.input(frame, rows, new ConvertInput(id, to, mode));
         }
@@ -250,7 +250,7 @@ class Expressions {
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const id = rows.argument(call.first, i - 1);
             const mode = frame.targets.passing(call.operation, call.type, i - 1);
-            if (to !== null && i === call.count && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
+            if (to !== null && i === call.count && converts(frame, rows.expressions.at(id).type, to)) this.push(new ConvertInput(id, to, mode));
             this.push(Visit.value(id, mode));
         }
     }
@@ -263,7 +263,7 @@ class Expressions {
             const id = rows.argument(call.first, i - 1);
             this.input(frame, rows, new ConvertInput(id, input.type, input.access));
         }
-        this.push(Visit.callee(rows, call.callee, call.exclusive));
+        this.push(frame.targets.callableOnce(type) ? Visit.value(call.callee, ownedPassing) : Visit.callee(rows, call.callee, call.exclusive));
     }
 
     private choose(this: mut<Expressions>, rows: TypedRows, choice: Choice, mode: PassingMode): void {

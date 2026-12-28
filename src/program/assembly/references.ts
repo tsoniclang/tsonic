@@ -57,6 +57,7 @@ export function validClosure(program: Program, owner: InstanceId, body: Body, op
     if (op.body.position >= program.closures()) return false;
     const closure = program.closure(op.body);
     const inner: borrow<Body> = closure.code.body;
+    if (!closure.type.same(body.slot(op.result).type)) return false;
     if (!closure.owner.same(owner) || !matchesCallable(program, body.slot(op.result).type, closure.signature)) return false;
     if (op.captures.count !== inner.captures.count) return false;
     for (let i: uint32 = 0; i < op.captures.count; i += 1) {

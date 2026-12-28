@@ -4,7 +4,7 @@ import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
 import type { InstanceKey } from "../../../src/core/storage/key.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Delivery } from "../../../src/core/storage/delivery.js";
-import { Application, asyncSequenceForm, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../../src/core/bodies/function.js";
+import { Application, asyncSequenceForm, type BodyForm, Closure, ClosureSite, Instance, ordinaryForm, sequenceForm, taskForm } from "../../../src/core/bodies/function.js";
 import { ProgramRows } from "../../../src/program/rows/program.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { CallSignature, Input } from "../../../src/core/storage/signature.js";
@@ -68,7 +68,7 @@ export function closure(builder: mut<Builder>, draft: owned<Draft>, result: uint
     const header = signature(builder, draft, functionResult(type, mode));
     const position = builder.rows.closures.count();
     const code = finish(move(draft), result, builder.rows);
-    builder.rows.closures.append(new Closure(new Id<InstanceKey>(0), origin(), form, header, move(code)));
+    builder.rows.closures.append(new Closure(new Id<InstanceKey>(0), new ClosureSite(origin(), typeAt(type)), form, header, move(code)));
     return position;
 }
 

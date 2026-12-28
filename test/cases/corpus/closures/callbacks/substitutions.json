@@ -38,14 +38,14 @@
       ]
     },
     {
-      "rule": "written and substituted callback origins agree for undefined",
+      "rule": "written and substituted callback origins agree for absence",
       "cases": [
         {
           "name": "written-substituted-callback-origins-agree-more-more-more-more-more-more-more-more-more-more-more-more-more",
           "accepted": true
         },
         {
-          "name": "pass-a-undefined-through-both-callbacks", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }]
+          "name": "pass-null-through-both-callbacks", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }]
         }
       ]
     }

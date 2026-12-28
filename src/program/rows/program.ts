@@ -332,6 +332,14 @@ export class Program {
     requirementAt(type: TypeId, position: uint32): Id<Requirement> { return this.rows.requirementAt(type, position); }
     name(id: DeclarationId): borrow<string, this> { return this.rows.nameOfDeclaration(id); }
 
+    threadBound(type: TypeId): boolean {
+        return this.types.kind(type).same(kindNominal) && this.types.bounds.threadBoundClass(this.types.nominalOwner(type));
+    }
+
+    callableOnce(type: TypeId): boolean { return this.types.callableOnce(type); }
+
+    threadQualified(type: TypeId, capability: ThreadCapability): boolean { return this.types.threadQualified(type, capability); }
+
     threadPromise(type: TypeId, capability: ThreadCapability): borrow<ThreadPromise | null, this> {
         const owner = this.types.kind(type).same(kindNominal) ? this.types.nominalOwner(type) : null;
         return this.types.bounds.promise(owner, capability);

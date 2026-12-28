@@ -30,6 +30,7 @@ export class TypeBounds {
     private staticDomains: PairIndex;
     private sends: PairIndex | null;
     private shares: PairIndex | null;
+    private confined: PairIndex;
     private trusted: PairIndex;
     private promises: List<ThreadPromise>;
     private copyRights: PairIndex;
@@ -51,6 +52,7 @@ export class TypeBounds {
         this.staticDomains = new PairIndex();
         this.sends = null;
         this.shares = null;
+        this.confined = new PairIndex();
         this.trusted = new PairIndex();
         this.promises = createList<ThreadPromise>();
         this.copyRights = new PairIndex();
@@ -156,6 +158,10 @@ export class TypeBounds {
         const index = this.defaults.lookup(owner.position, slot);
         return index === null ? null : new Id<TypeRow>(index);
     }
+
+    confine(this: mut<TypeBounds>, owner: DeclarationId): void { this.confined.insert(owner.position, 0, 0); }
+
+    threadBoundClass(owner: DeclarationId): boolean { return this.confined.lookup(owner.position, 0) !== null; }
 
     trust(this: mut<TypeBounds>, owner: DeclarationId, capability: ThreadCapability, conditions: owned<PairIndex>): void {
         if (this.trusted.insert(owner.position, capability.send ? 1 : 0, rowCount(this.promises)) !== null) {

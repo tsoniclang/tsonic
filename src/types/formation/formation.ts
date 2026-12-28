@@ -5,7 +5,7 @@ import { OrderedPositions } from "../../base/order/order.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import type { NumericDomain, TransferCapability } from "../../names/declarations/standard.js";
+import type { NumericDomain, ThreadCapability, TransferCapability } from "../../names/declarations/standard.js";
 import { move, Error, is, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
@@ -19,7 +19,7 @@ import { type FieldNames, type RecordFields, Records } from "../rows/records.js"
 import { Sequences } from "../rows/sequences.js";
 import { nameRow, type RecordNames, recordPosition, type StepId } from "../domains/steps.js";
 import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature,
-    StaticCalculation, StaticValue, TypeRow, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
+    StaticCalculation, StaticValue, TypeRow, Contracts, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
     type PassingMode, type Type, type TypeId, type TypeList, type TypeRange } from "../rows/type-rows.js";
 import { admitOrdering, normalized } from "../rows/unions.js";
 import { Scalar } from "../domains/value.js";
@@ -46,6 +46,7 @@ export class Types {
     private bitPatterns: PairIndex;
     private constants: PairIndex;
     calculations: Calculations;
+    private qualified: Contracts;
     private signatures: PairIndex;
     private results: PairIndex;
     private classes: PairIndex;
@@ -75,6 +76,7 @@ export class Types {
         this.bitPatterns = new PairIndex();
         this.constants = new PairIndex();
         this.calculations = new Calculations();
+        this.qualified = new Contracts();
         this.signatures = new PairIndex();
         this.results = new PairIndex();
         this.classes = new PairIndex();
@@ -98,14 +100,12 @@ export class Types {
         const domain = numeric(this.kind(type));
         return domain === null ? null : NumberSet.of(domain);
     }
-
     // The type has to be known as numeric.
     numericDomain(type: TypeId): NumericDomain {
         const domain = numeric(this.kind(type));
         if (domain === null) throw new Error("Expected a numeric type");
         return domain;
     }
-
     // The numeric types of a type parameter that has them as its bound.
     openNumbers(type: TypeId): NumberSet | null { return this.kind(type).numeric() ? null : this.numbers(type); }
 
@@ -115,7 +115,7 @@ export class Types {
         const index = this.count();
         const known = this.selves.insert(contract.position, 0, index);
         if (known !== null) return new Id<TypeRow>(known);
-        return this.rows.add(new TypeRow(new SelfType(contract), true, false));
+        return this.rows.add(new TypeRow(new SelfType(contract), true, false, null));
     }
 
     selfOwner(id: TypeId): DeclarationId {
@@ -173,18 +173,17 @@ export class Types {
             && !kind.same(kindVoid) && !kind.same(kindNever) && !kind.same(kindEntry)) throw new Error("Expected primitive");
         const known = this.knownPrimitive(kind);
         if (known !== null) return known;
-        const id = this.rows.add(new TypeRow(new Primitive(kind), false, false));
+        const id = this.rows.add(new TypeRow(new Primitive(kind), false, false, null));
         this.primitives.append(id);
         return id;
     }
-
     // Each calculation belongs to one source site. Only the application supplies its value.
     computation(this: mut<Types>, owner: DeclarationId, site: uint32, domain: TypeId): TypeId {
         const known = this.calculations.bySite.lookup(site, domain.position);
         if (known !== null) return new Id<TypeRow>(known);
         let slot: uint32 = 0;
         while (this.calculations.computations.lookup(owner.position, slot) !== null) slot += 1;
-        const term = this.rows.add(new TypeRow(new StaticCalculation(owner, site, domain, slot, null), true, false));
+        const term = this.rows.add(new TypeRow(new StaticCalculation(owner, site, domain, slot, null), true, false, null));
         this.calculations.bySite.insert(site, domain.position, term.position);
         this.calculations.computations.insert(owner.position, slot, term.position);
         return term;
@@ -193,14 +192,14 @@ export class Types {
     projected(this: mut<Types>, shape: StaticCalculation, receiver: TypeId): TypeId {
         const term = this.computation(shape.declaration, shape.site, shape.domain);
         const next = this.count();
-        return this.calculations.project(term, receiver, next) ?? this.rows.add(new TypeRow(shape, true, false));
+        return this.calculations.project(term, receiver, next) ?? this.rows.add(new TypeRow(shape, true, false, null));
     }
 
     converted(this: mut<Types>, source: TypeId, parameter: Variable, domain: TypeId): TypeId {
         const known = this.calculations.conversions.lookup(source.position, domain.position);
         if (known !== null) return new Id<TypeRow>(known);
         const shape = new StaticCalculation(parameter.declaration, source.position, domain, parameter.position, parameter);
-        const term = this.rows.add(new TypeRow(shape, true, false));
+        const term = this.rows.add(new TypeRow(shape, true, false, null));
         this.calculations.conversions.insert(source.position, domain.position, term.position);
         return term;
     }
@@ -238,11 +237,11 @@ export class Types {
         const index = this.count();
         const prior = this.constants.insert(domain.position, key, index);
         if (prior !== null) return new Id<TypeRow>(prior);
-        return this.rows.add(new TypeRow(new StaticValue(domain, value.bits), false, false));
+        return this.rows.add(new TypeRow(new StaticValue(domain, value.bits), false, false, null));
     }
 
     wildcard(this: mut<Types>): TypeId {
-        if (this.hole === null) this.hole = this.rows.add(new TypeRow(new Wildcard(), false, true));
+        if (this.hole === null) this.hole = this.rows.add(new TypeRow(new Wildcard(), false, true, null));
         return this.hole;
     }
 
@@ -256,7 +255,7 @@ export class Types {
         const index = this.count();
         const prior = this.constructors.insert(owner.position, arity, index);
         if (prior !== null) return new Id<TypeRow>(prior);
-        return this.rows.add(new TypeRow(new ConstructorType(owner, arity, template), false, false));
+        return this.rows.add(new TypeRow(new ConstructorType(owner, arity, template), false, false, null));
     }
 
     constructorInfo(type: TypeId): ConstructorType {
@@ -273,7 +272,7 @@ export class Types {
         const known = this.applications.insert(head.position, domain, index);
         if (known !== null) return new Id<TypeRow>(known);
         const range = this.sequences.retain(this.rows, domain, argumentsList);
-        return this.rows.add(new TypeRow(new Application(head, range), true, range.patterned));
+        return this.rows.add(new TypeRow(new Application(head, range), true, range.patterned, null));
     }
 
     applicationHead(type: TypeId): TypeId {
@@ -286,9 +285,8 @@ export class Types {
         const index = this.count();
         const known = this.variables.insert(declaration.position, position, index);
         if (known !== null) return new Id<TypeRow>(known);
-        return this.rows.add(new TypeRow(new Variable(declaration, position, false), true, false));
+        return this.rows.add(new TypeRow(new Variable(declaration, position, false), true, false, null));
     }
-
     // Null if no type has it.
     parameterAt(declaration: DeclarationId, position: uint32): TypeId | null {
         const known = this.variables.lookup(declaration.position, position);
@@ -300,7 +298,7 @@ export class Types {
         const index = this.count();
         const known = this.questions.insert(declaration.position, position, index);
         if (known !== null) return new Id<TypeRow>(known);
-        return this.rows.add(new TypeRow(new Variable(declaration, position, true), true, false));
+        return this.rows.add(new TypeRow(new Variable(declaration, position, true), true, false, null));
     }
 
     variable(id: TypeId): Variable {
@@ -352,6 +350,15 @@ export class Types {
         return this.sequences.argument(environment.actuals, position);
     }
 
+    hasContracts(): boolean { return this.qualified.any(); }
+    baseType(type: TypeId): TypeId { const contract = this.at(type).contract; return contract === null ? type : contract.base; }
+    callableOnce(type: TypeId): boolean { return this.at(type).once(); }
+    threadQualified(type: TypeId, capability: ThreadCapability): boolean { return this.at(type).qualified(capability); }
+
+    qualify(this: mut<Types>, type: TypeId, sends: boolean, shares: boolean, once: boolean): TypeId {
+        return this.qualified.qualify(this.rows, type, sends, shares, once);
+    }
+
     callable(this: mut<Types>, parameters: ParameterList, result: TypeId, binding: ResultBindingId): TypeId {
         const open = this.open(result);
         const patterned = this.patterned(result);
@@ -365,7 +372,7 @@ export class Types {
         if (known !== null) return new Id<TypeRow>(known);
         const range = this.sequences.retain(this.rows, domain, referents);
         const signature = new Signature(range, this.sequences.passing(parameters), result, binding);
-        return this.rows.add(new TypeRow(signature, range.open || open, range.patterned || patterned));
+        return this.rows.add(new TypeRow(signature, range.open || open, range.patterned || patterned, null));
     }
 
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId {
@@ -383,7 +390,7 @@ export class Types {
         const prior = this.libraries.insert(family.position, domain, index);
         if (prior !== null) return new Id<TypeRow>(prior);
         const range = this.sequences.retain(this.rows, domain, actuals);
-        return this.rows.add(new TypeRow(new LibraryType(family, range), range.open, range.patterned));
+        return this.rows.add(new TypeRow(new LibraryType(family, range), range.open, range.patterned, null));
     }
 
     extent(type: TypeId): TypeId {
@@ -426,10 +433,10 @@ export class Types {
         if (known !== null) return new Id<TypeRow>(known);
         const range = this.sequences.retain(this.rows, domain, actuals);
         if (kind.same(kindInterface)) {
-            return this.rows.add(new TypeRow(new InterfaceType(declaration, range), range.open, range.patterned));
+            return this.rows.add(new TypeRow(new InterfaceType(declaration, range), range.open, range.patterned, null));
         }
         const fixed = this.specialized(range);
-        const type = this.rows.add(new TypeRow(new ClassType(declaration, range, fixed), range.open, range.patterned));
+        const type = this.rows.add(new TypeRow(new ClassType(declaration, range, fixed), range.open, range.patterned, null));
         if (fixed) this.storageInstances.append(type);
         return type;
     }
@@ -534,7 +541,7 @@ export class Types {
         const known = this.recordTypes.insert(names.set, domain, index);
         if (known !== null) return new Id<TypeRow>(known);
         const range = this.sequences.retain(this.rows, domain, types);
-        return this.rows.add(new TypeRow(new RecordType(names, range), range.open, range.patterned));
+        return this.rows.add(new TypeRow(new RecordType(names, range), range.open, range.patterned, null));
     }
 
     recordNames(id: TypeId): borrow<RecordNames, this> {
@@ -585,6 +592,6 @@ export class Types {
         const known = this.unions.insert(domain, unique.count(), index);
         if (known !== null) return new Id<TypeRow>(known);
         const range = this.sequences.retain(this.rows, domain, unique);
-        return this.rows.add(new TypeRow(new UnionType(range), range.open, range.patterned));
+        return this.rows.add(new TypeRow(new UnionType(range), range.open, range.patterned, null));
     }
 }

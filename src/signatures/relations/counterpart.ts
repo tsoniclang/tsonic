@@ -111,6 +111,9 @@ export class Comparison {
     private decide(this: mut<Comparison>, sides: Sides, pair: Pair, site: Span, reports: mut<Reports>): uint32 {
         const left = sides.headers.types().at(pair.left).shape;
         const right = sides.headers.types().at(pair.right).shape;
+        const a = sides.headers.types().at(pair.left).contract;
+        const b = sides.headers.types().at(pair.right).contract;
+        if (a === null ? b !== null : b === null || a.key() !== b.key()) return different;
         if (!this.head(sides, pair)) return different;
         if (is<UnionType>(left)) return this.union(sides, pair, left.alternatives.count, site, reports);
         let result = alike;

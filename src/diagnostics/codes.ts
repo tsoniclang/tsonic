@@ -14,6 +14,7 @@ export const issueSYN10 = new DiagnosticCode("SYN10", 9);
 export const issueSYN11 = new DiagnosticCode("SYN11", 124);
 export const issueSYN12 = new DiagnosticCode("SYN12", 125);
 export const issueSYN13 = new DiagnosticCode("SYN13", 136);
+export const issueSYN14 = new DiagnosticCode("SYN14", 184);
 export const issueREG01 = new Code<Unavailable>("REG01", 137);
 export const issueREG02 = new Code<Unavailable>("REG02", 138);
 export const issueBIND01 = new DiagnosticCode("BIND01", 10);

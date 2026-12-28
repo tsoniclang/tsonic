@@ -140,8 +140,8 @@ function targetName(name: string): boolean {
     let first = true;
     for (const character of name) {
         const code = character.code;
-        const letter = code >= "a".code && code <= "z".code;
-        if (!letter && (first || (code !== "-".code && (code < "0".code || code > "9".code)))) return false;
+        const letter = code >= char("a").code && code <= char("z").code;
+        if (!letter && (first || (code !== char("-").code && (code < char("0").code || code > char("9").code)))) return false;
         first = false;
     }
     return !first;

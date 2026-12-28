@@ -7,12 +7,11 @@ import { type DeclarationId, pointed, spelling } from "../../names/declarations/
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Family } from "../../names/declarations/symbol.js";
 import { domainUInt8, domainUInt16, domainUInt32 } from "../../names/declarations/standard.js";
-import { oneCharacter } from "../values/conversions.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { FieldHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
-import { kindChar, kindInterface, kindNominal, kindRecord, kindString, kindVariable } from "../../types/domains/domains.js";
+import { kindChar, kindInterface, kindNominal, kindRecord, kindVariable } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
@@ -160,11 +159,10 @@ export class SelectField implements ImplicitlyCopyable {
         const types = context.headers.types();
         if (hasPayload(types, value.type, written)) return payload(context, rows, this.node, this.name, base);
         const kind = types.kind(value.type);
-        if ((written === "code" || written === "code8" || written === "code16") && (kind.same(kindString) || kind.same(kindChar))) {
+        if ((written === "code" || written === "code8" || written === "code16") && kind.same(kindChar)) {
             const known = rows.known.constant(rows.expressions, base);
-            if (kind.same(kindString) || is<Scalar>(known)) {
-                const code = is<string>(known) ? oneCharacter(known) : is<Scalar>(known) && known.kind.same(kindChar) ? known : null;
-                const result = code === null ? null : knownCode(context, rows, this.node, code, written);
+            if (is<Scalar>(known)) {
+                const result = knownCode(context, rows, this.node, known, written);
                 if (result === null) reports.report(Finding.plain(issueTEXT01, context.bindings.syntax().span(this.name), null));
                 return result;
             }

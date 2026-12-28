@@ -1,3 +1,4 @@
+import { contractConversion } from "../../types/relations/relations.js";
 import { matchesCallable, validClosure, validConstant, validDeclarations, validSignature } from "./references.js";
 import { validPlaces } from "./bounds.js";
 import { bodyOfTarget, type Call, ValueTarget, externalOfTarget, openTarget } from "../../core/operations/call.js";
@@ -178,6 +179,9 @@ export function matchesConversion(program: Program, code: Verified, id: Operatio
     }
     const arms = row.possible;
     if (!fits(arms.first, arms.count, code.facts.pool.count()) || arms.count === 0) return false;
+    if (contractConversion(program.types, op.to, op.from)) {
+        return arms.count === 1 && code.at(arms, 0).same(op.from) && !row.absent && sameTypeId(row.payload, op.from);
+    }
     const end = program.types.memberCount(op.to);
     let j: uint32 = 0;
     let used: uint32 = 0;
@@ -339,7 +343,7 @@ function validSlot(program: Program, body: Body, signature: CallSignature, id: S
     return true;
 }
 
-function validOwners(closed: ClosedConditions, signature: CallSignature): boolean {
+function validOwners(closed: ClosedConditions, signature: CallSignature, consuming: boolean): boolean {
     const program: borrow<Program> = closed.program;
     const code: borrow<Verified> = closed.code;
     const form = closed.form;
@@ -371,7 +375,7 @@ function validOwners(closed: ClosedConditions, signature: CallSignature): boolea
         if (!slot.content.same(ownedPassing)) continue;
         const cleanup = program.cleanup(slot.type);
         if (is<NoEnd>(cleanup)) continue;
-        duties.owner(id, is<Storage>(cleanup));
+        duties.owner(id, is<Storage>(cleanup), consuming);
         if (!narrow && closed.narrows(slot.type)) narrow = true;
     }
     if (inputs !== body.inputs.count || captures !== body.captures.count) return false;
@@ -423,13 +427,13 @@ export function validateProgram(program: Program): boolean {
         program.module(instance.module);
         if (instance.code.body.captures.count !== 0) return false;
         const closed = new ClosedConditions(program, contents, instance.code, instance.form, id);
-        if (!validOwners(closed, instance.signature)) return false;
+        if (!validOwners(closed, instance.signature, false)) return false;
     }
     for (let i: uint32 = 0; i < rows.closures.count(); i += 1) {
         const closure = rows.closures.at(new Id<ClosureKey>(i));
         if (!program.validOrigin(closure.origin) || closure.owner.position >= program.instances()) return false;
         const closed = new ClosedConditions(program, contents, closure.code, closure.form, closure.owner);
-        if (!validOwners(closed, closure.signature)) return false;
+        if (!validOwners(closed, closure.signature, program.callableOnce(closure.type))) return false;
     }
     return true;
 }

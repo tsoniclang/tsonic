@@ -198,6 +198,7 @@ class Derivation {
         const syntax: borrow<Syntax> = bounds.syntax;
         const annotations: borrow<Annotations> = bounds.annotations;
         const target = types.nominalOwner(demand.type);
+        if (types.bounds.threadBoundClass(target)) return false;
         const promise: borrow<ThreadPromise | null> = types.bounds.promise(target, demand.capability);
         if (promise !== null) {
             if (!reports.admitWork(chargeRelation, promise.count(), site)) return false;
@@ -297,7 +298,9 @@ class Derivation {
                 this.demand(receiver, types.argument(type, 0), shareable);
             } else if (kind.same(kindMutex)) {
                 this.demand(receiver, types.argument(type, 0), sendable);
-            } else if (produces(kind) || kind.same(kindGuard) || kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindSelf) || kind.same(kindWildcard)
+            } else if (kind.same(kindCallable) || kind.same(kindInterface)) {
+                if (!types.threadQualified(type, capability)) return false;
+            } else if (produces(kind) || kind.same(kindGuard) || kind.same(kindSelf) || kind.same(kindWildcard)
                 || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)
                 || kind.same(kindUnknown)) {
                 return false;

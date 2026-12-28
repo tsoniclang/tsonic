@@ -1,6 +1,6 @@
 import { type borrow, is, move, Error, type mut, type uint32 } from "../../platform/core.js";
 import { appendText, createText, finishText } from "../../platform/unicode.js";
-import { TypeApplication, TypeSequence, GroupedType, UnionType, FunctionType } from "../../syntax/nodes/type-syntax.js";
+import { TypeApplication, TypeSequence, GroupedType, QualifiedType, UnionType, FunctionType } from "../../syntax/nodes/type-syntax.js";
 import { type Primitive, typeNameRole, primitiveSelfType } from "../../syntax/tokens/leaves.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Arrow } from "../../syntax/nodes/expression.js";
@@ -279,7 +279,7 @@ class Providers {
             for (let position = term.position; position < end; position += 1) {
                 const leaf = new Id<Node>(position);
                 const kind = syntax.production(leaf);
-                if (is<GroupedType>(kind) || is<UnionType>(kind)) continue;
+                if (is<GroupedType | QualifiedType>(kind) || is<UnionType>(kind)) continue;
                 const parameter = (is<Identifier>(kind) && kind.role.same(typeNameRole)) ? bindings.originParameter(signature, leaf) : null;
                 if (parameter === null && is<Identifier>(kind) && kind.role.same(typeNameRole) && this.absent(leaf)) continue;
                 const slot: uint32 = parameter === null ? 0 : parameter + 1;

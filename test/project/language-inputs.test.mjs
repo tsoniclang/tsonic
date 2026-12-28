@@ -155,15 +155,14 @@ characters(true, {
   bytes:'export function a(c: char): uint8 {return c.code8;}',
   shorts:'export function a(c: char): uint16 {return c.code16;}',
   charWord:'export function a(): uint16 {return char("é").code16;}',
-  textWord:'export function a(): uint16 {return "é".code16;}',
-  oldCast:'export function a(): uint16 {return uint16("😀".code);}',
-  oldPosition:'import { Position } from "lang:text"; export function a(p: Position): uint32 | null {return p.code;}',
+  narrowedCode:'export function a(): uint16 {return uint16(char("😀").code);}',
+  position:'import { Position } from "lang:text"; export function a(p: Position): uint32 | null {return p.code;}',
   generic:'function same<T>(n: owned<T>): T {return move(n);} export function a(): char {return same<char>(char("界"));}',
   alone:'export function a(): string {return ",";}',
   overload:'function show(c: char): int32 { return 1; } function show(t: string): int32 { return 2; } export function a():int32 {return show(",")+show(char(","));}',
-  widths:'function check(): boolean { if ("\\u007f".code8 !== 127 || "\\uffff".code16 !== 65535 || char("😀").code !== 128512) throw new Error("width"); return true;} const ok=check(); export function a():boolean{return ok;}',
+  widths:'function check(): boolean { if (char("\\u007f").code8 !== 127 || char("\\uffff").code16 !== 65535 || char("😀").code !== 128512) throw new Error("width"); return true;} const ok=check(); export function a():boolean{return ok;}',
   evalLoop:'function check(): boolean {let n:uint32=0;for(const c of "a😀,"){ if(c===char(",")) continue; n+=c.code; } if(n!==128609) throw new Error("sum"); return true; } const ok=check(); export function a():boolean{return ok;}',
-  evalCast:'function check(): boolean {if (uint16("😀".code) !== 62976) throw new Error("cast");return true;}const ok=check(); export function a():boolean{return ok;}',
+  evalCast:'function check(): boolean {if (uint16(char("😀").code) !== 62976) throw new Error("cast");return true;}const ok=check(); export function a():boolean{return ok;}',
   evalLabel:'function which(c:char):int32 {switch(c){case char(","):return 1;case char("😀"):return 2;default:return 0;}} function check():boolean {if(which(char("😀"))!==2 || which(char("é"))!==0) throw new Error("label"); return true;} const ok = check(); export function a():boolean{return ok;}',
   evalOrder:'function check():boolean {if(!(char("\\uFFFF")<char("😀")) || char("😀")===char("é")) throw new Error("order"); return true;} const ok = check(); export function a():boolean{return ok;}',
   evalOverload:'function show(c:char):int32{return 1;} function show(s:string):int32{return 2;} function check():boolean {if(show(",")!==2 || show(char(","))!==1)throw new Error("choice"); return true;}const ok=check();export function a():boolean{return ok;}',
@@ -188,16 +187,15 @@ characters(false, {
   two:'export function a():char{return char("ab");}',
   combined:'export function a():char{return char("e\\u0301");}',
   nonliteral:'export function a(s:string):char{return char(s);}',
-  byteOverflow:'export function a():uint8{return "é".code8;}',
-  shortOverflow:'export function a():uint16{return "😀".code16;}',
+  byteOverflow:'export function a():uint8{return char("é").code8;}',
+  shortOverflow:'export function a():uint16{return char("😀").code16;}',
   fixedByte:'export function a():uint8{return char("\\u0080").code8;}',
   fixedShort:'export function a():uint16{const c=char("😀"); return c.code16;}',
   badLabel:'export function a(c:char):int32{switch(c){case ",":return 1;default:return 0;}}',
   duplicate:'export function a(c:char):int32{switch(c){case char(","):return 1;case char("\\u002c"):return 2;default:return 0;}}',
   charParameter:'function f(c:char):char{return c;} export function a():char{return f("x");}',
-  invalidBytes:'export function a():uint8{return "".code8;}',
-  invalidShorts:'export function a():uint16{return "ab".code16;}',
-  unknownText:'export function a(s:string):uint16{return s.code16;}',
+  invalidBytes:'export function a():uint8{return char("").code8;}',
+  invalidShorts:'export function a():uint16{return char("ab").code16;}',
   invalidRange:'export function a():char{return char("\\uD800");}',
   wrongKind:'export function a(c:char):boolean{return c<char("a").code;}',
   wrongLabel:'export function a(n:uint32):int32{switch(n){case char("a"):return 0;default:return 1;}}',
@@ -257,20 +255,14 @@ test("trusted claims are independent and stop exactly the promised method proof"
         ${share} function use(x:Job):void { need<Job>(x); }`, "BOUND01");
 });
 
-test("Task has one export and a local Promise is an ordinary name", () => {
+test("the task type is exported and other names use ordinary lookup", () => {
     for (const home of ["lang:basics", "lang:defaults", "lang:all"]) {
-        check(begin(`import { Promise as Wait } from "${home}"; export function run(): void {}`), "LINK03");
-        check(begin("type Promise<T> = T; export function run(x:Promise<string>):string { return x; }", [home]));
+        check(begin(`import { OtherJob as Wait } from "${home}"; export function run(): void {}`), "LINK03");
+        check(begin("type OtherJob<T> = T; export function run(x:OtherJob<string>):string { return x; }", [home]));
     }
-    for (const [source, code] of [
-        ["export async function load(): Promise<string> { return 'ok'; }", "BIND02"],
-        ["export function run(): void { Promise.all(); }", "BIND04"],
-    ]) {
-        const result = api.checkSource(begin(source));
-        assert.equal(result.program, null);
-        assert.ok(result.diagnostics.some(d => d.code === code && d.spelling === "Promise"
-            && d.reason === "Promise is called Task in ets. Write Task<T>."), JSON.stringify(result.diagnostics));
-    }
+    const result = api.checkSource(begin("export async function load(): Promise<string> { return 'ok'; }"));
+    assert.equal(result.program, null);
+    assert.ok(result.diagnostics.some(d => d.code === "BIND02" && d.spelling === "Promise" && !d.reason));
 });
 
 test("each conditional promise requires all of its own arguments, including nested and method demands", () => {
@@ -301,4 +293,60 @@ test("each conditional promise requires all of its own arguments, including nest
         probe(`class Bad<T extends ${bound}> implements Unsafe<Sendable, Sendable<T>> {} export function main():void {}`, "CAP01");
     }
     probe("class Bad<T> implements Sendable<T> {} export function main():void {}", "SIG04");
+});
+
+test("a reserved name is refused and a character supplies its code", () => {
+    check(begin("export function read():null{return undefined;}"), "SYN14");
+    check(begin('export function read():uint32{return "A".code;}'), "FIELD04");
+    check(begin('export function read():uint32{return char("A").code;}'));
+});
+
+const shape = `interface Shape { area():int32; }
+    class Box implements Shape { area():int32{return 5;} }
+    class Local implements Shape, ThreadBound { area():int32{return 6;} }
+    type Mobile = Shape & Sendable;`;
+
+function contract(source, expected) {
+    check(begin(source, ["lang:all"]), expected);
+}
+
+test("qualified interfaces retain only the guarantees proved at delivery", () => {
+    contract(shape + `export function make():Mobile { return new Box(); }`);
+    contract(shape + `export function read(s:Mobile):int32 {return s.area();}`);
+    contract(shape + `export function make():Mobile { return new Local(); }`, "SEND01");
+    contract(shape + `export function erase(x:owned<Mobile>):Shape { return move(x); }`);
+    contract(shape + `export function invent(x:owned<Shape>):Mobile { return move(x); }`, "BODY02");
+    contract(shape + `export function both(x:owned<Shape & Shareable & Sendable>):Shape & Sendable & Shareable {return move(x);}`);
+    contract(shape + `export function items():Mobile[] {return [new Box()];}`);
+});
+
+test("thread-bound claims conflict in either order and stop field derivation", () => {
+    for (const clause of ["Sendable, ThreadBound", "ThreadBound, Unsafe<Shareable>"]) {
+        contract(`class A implements ${clause} {} export function run():void{}`, "CAP03");
+    }
+    contract(`class A implements ThreadBound {} class Box implements Sendable {
+        a:A; constructor(){this.a=new A();} } export function run():void{}`, "CAP03");
+});
+
+test("consuming calls take a receiver once and permit owning captures", () => {
+    contract(`export function call(f:owned<once<() => int32>>):int32{return f();}`);
+    contract(`export function call(f:owned<once<() => int32>>):int32{f();return f();}`, "LOCAL01");
+    contract(`export function call(f:once<() => int32>):int32{return f();}`, "MOVE01");
+    contract(`export function run():int32{const f:once<() => int32> = () => 3;return f();}`);
+    contract(`class Value {} export function make():Value{
+        const v = new Value(); const f:once<() => Value> = () => move(v); return f();}`);
+    contract(`function consume(f:owned<once<() => int32>>):int32{return f();}
+        export function forward(g:owned<() => int32>):int32 {return consume(move(g));}`);
+    contract(`type Job = once<() => int32>;
+        export function jobs(g:owned<() => int32>):Job[] {return [move(g)];}`);
+    contract(`export function lift(f:owned<() => int32>):once<() => int32>{return move(f);}`);
+    contract(`export function clone(f:owned<once<() => int32>>):() => int32{return move(f);}`, "BODY02");
+});
+
+test("transferable callables prove captures and cannot regain erased guarantees", () => {
+    const job = "type Job = once<() => int32> & Sendable;";
+    contract(job + `export function f():Job {const n:int32=5;return () => n;}`);
+    contract(job + `function get():int32{return 3;} export function f():Job {return get;}`);
+    contract(job + `export function f(x:owned<() => int32>):Job {return move(x);}`, "BODY02");
+    contract(shape + job + `export function f():Job {const b=new Local();return () => b.area();}`, "SEND01");
 });

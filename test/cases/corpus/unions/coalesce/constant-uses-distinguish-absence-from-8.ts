@@ -1,1 +1,1 @@
-function f():void{if(undefined ?? true)return;}export function main(): void {}
+function f():void{if(null ?? true)return;}export function main(): void {}

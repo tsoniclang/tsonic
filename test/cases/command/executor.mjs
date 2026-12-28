@@ -51,16 +51,15 @@ export async function checkDriver(at, command, write, settings, { file, second, 
         "src/waits.ts": `
             type Register = (resume: owned<(error: owned<Error | null>) => void>) => void;
             export declare function wait(register: owned<Register>, detach: owned<() => void>): Task<void>;
-            export declare function spawn<I extends Sendable, T extends Sendable>(
-                input: owned<I>, operation: owned<(input: owned<I>) => T>): Task<T>;
+            export declare function spawn<T extends Sendable>(job: owned<once<() => T> & Sendable>): Task<T>;
             export declare function send(action: owned<() => void>): void;
             export declare function warn(error: owned<Error>): void;`,
         "src/waits.rules.json": JSON.stringify({
             wait: { ...task, runtime: "task.suspend", failslater: true, failsclose: true,
                 inputs: [{ keeps: false, calls: ["during"], accepts: "native" }, later] },
             spawn: { ...task, runtime: "task.spawn", thread: "any", failslater: true, failsclose: true, reenters: false,
-                types: [{ takes: "any" }, { takes: "any" }],
-                inputs: [{ keeps: true }, { keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] },
+                types: [{ takes: "any" }],
+                inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] },
             send: { ...task, runtime: "task.microtask", reenters: false, inputs: [later] },
             warn: { ...task, runtime: "task.uncaught", fails: false, inputs: [{ keeps: true }] }
         })
@@ -71,7 +70,7 @@ export async function checkDriver(at, command, write, settings, { file, second, 
         }`, "private", "CSXD");
     await check(`import { spawn } from "./waits";
         export async function main(): Task<void> {
-            await spawn<int32, int32>(1, (input: owned<int32>): int32 => input);
+            await spawn<int32>((): int32 => 1);
         }`, "private", "CW");
     await check('import { send } from "./waits"; export function main(): void { send((): void => {}); }', "private", "M");
     await check('import { warn } from "./waits"; export function main(): void { warn(new Error("err")); }', "private", "U");

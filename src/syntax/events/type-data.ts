@@ -1,7 +1,7 @@
 import { Siblings } from "../nodes/children.js";
 import type { SequenceRole } from "../tokens/declaration-roles.js";
 import type { Children } from "./events.js";
-import { ArrayType, FunctionType, GroupedType, NegativeArgument, TypeApplication, TypeParameter, TypeSequence, UnionType } from "../nodes/type-syntax.js";
+import { ArrayType, FunctionType, GroupedType, NegativeArgument, QualifiedType, TypeApplication, TypeParameter, TypeSequence, UnionType } from "../nodes/type-syntax.js";
 
 export function application(parts: Children): TypeApplication { return new TypeApplication(parts.at(0), parts.from(1)); }
 
@@ -16,6 +16,8 @@ export function typeParameter(parts: Children, defaulted: boolean): TypeParamete
 export function signature(parts: Children): FunctionType {
     return new FunctionType(new Siblings(0, parts.count - 1), parts.last());
 }
+
+export function qualifiedType(parts: Children): QualifiedType { return new QualifiedType(parts.at(0)); }
 
 export function unionType(parts: Children): UnionType { return new UnionType(parts.from(0)); }
 

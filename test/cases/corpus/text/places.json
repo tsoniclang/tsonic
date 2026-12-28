@@ -80,12 +80,12 @@
       ]
     },
     {
-      "rule": "`.code` takes a text of one character",
+      "rule": "`char` takes one Unicode scalar",
       "cases": [
         { "name": "one-character", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 137109 }] },
         {
           "name": "two-characters", "library": true,
-          "refused": [{ "code": "TEXT01", "at": "code", "start": 44, "end": 48, "related": [] }, { "code": "TEXT01", "at": "code", "start": 56, "end": 60, "related": [] }, { "code": "TEXT01", "at": "code", "start": 69, "end": 73, "related": [] }]
+          "refused": [{"code": "TEXT01", "at": "\"éa\"", "start": 44, "end": 48}, {"code": "TEXT01", "at": "\"€a\"", "start": 62, "end": 66}, {"code": "TEXT01", "at": "\"😀a\"", "start": 80, "end": 85}]
         }
       ]
     }

@@ -1,9 +1,9 @@
 import { NameRole, valueNameRole, typeNameRole, typeHeadName, Primitive, primitiveSelfType, primitiveVoidType,
-    primitiveBooleanType, primitiveStringType, primitiveNeverType, primitiveNullType, primitiveUndefinedType,
+    primitiveBooleanType, primitiveStringType, primitiveNeverType, primitiveNullType,
     StaticAtom, openExtent, staticIntegerArgument, staticMagnitude, staticTrueArgument, staticFalseArgument } from "../tokens/leaves.js";
 import { signatureParameter, sequenceEntries, sequenceEntry, sequenceTypeParameters, sequenceRecord, sequenceRecordField } from "../tokens/declaration-roles.js";
 import { parameter as signatureInput } from "../events/declaration-data.js";
-import { sequence, signature, groupedType, application, arrayType, negativeArgument, unionType, typeParameter } from "../events/type-data.js";
+import { sequence, signature, groupedType, application, arrayType, negativeArgument, qualifiedType, unionType, typeParameter } from "../events/type-data.js";
 import { FunctionType } from "../nodes/type-syntax.js";
 import { issueSYN03, issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeParameter, chargeType } from "../../diagnostics/dimensions.js";
@@ -26,7 +26,6 @@ export function builtin(scanner: Scanner): Primitive | null {
     if (scanner.wordIs("string")) return primitiveStringType;
     if (scanner.wordIs("never")) return primitiveNeverType;
     if (scanner.wordIs("null")) return primitiveNullType;
-    if (scanner.wordIs("undefined")) return primitiveUndefinedType;
     return null;
 }
 
@@ -354,10 +353,25 @@ class TypeParser {
         return this.arms(beginning, depth, read, union);
     }
 
+    private qualify(this: mut<TypeParser>, first: uint32, start: uint32): boolean {
+        if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
+        while (this.scanner.kind().same(tokenAmp)) {
+            if (!this.next() || !this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
+            const name = readPointedName(this.scanner, this.reports, this.production);
+            if (name === null) return false;
+            this.events.text(typeHeadName, name.span, name.text);
+        }
+        const data = qualifiedType(new Children(this.events, first));
+        const end = this.events.lastEnd();
+        this.events.close(data, this.scanner.range(start, end), first);
+        return true;
+    }
+
     // The members from here on. `begun` says whether it is a union already.
     private arms(this: mut<TypeParser>, beginning: Beginning, depth: uint32, read: AtomReader, begun: boolean): boolean {
         let union = begun;
         while (true) {
+            const first = this.events.count();
             const head = this.scanner.span();
             const primitive = read(this.scanner);
             const sized = !is<StaticAtom | Negative>(primitive);
@@ -366,6 +380,7 @@ class TypeParser {
                 this.reports.report(Finding.difference(issueSYN03, head, null, "Type", "LParen"));
                 return false;
             }
+            if (sized && this.scanner.kind().same(tokenAmp) && !this.qualify(first, head.start())) return false;
             if (!this.scanner.kind().same(tokenPipe)) break;
             if (!this.reports.admitNodes(chargeType, union ? 1 : 2, this.scanner.span()) || !this.next()) return false;
             union = true;

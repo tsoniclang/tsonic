@@ -3,7 +3,6 @@ import { issueAST04 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { NumericDomain } from "../../names/declarations/standard.js";
-import { Absence } from "../../names/declarations/symbol.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { Field } from "../../syntax/nodes/declaration.js";
@@ -125,7 +124,7 @@ function literal(context: Context, node: NodeId): boolean {
     const data = syntax.production(node);
     if (is<TextLiteral>(data) || writtenNumber(syntax, node) !== null) return true;
     if (is<Literal>(data)) return data.same(trueLiteral) || data.same(falseLiteral) || data.same(nullLiteral);
-    return context.bindings.named(node) && is<Absence>(context.bindings.value(node));
+    return false;
 }
 
 // Follows the rows of one body. A step gives null, or why no AST has the expression.

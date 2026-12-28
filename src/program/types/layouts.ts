@@ -304,7 +304,8 @@ export class Layouts {
         if (hidden(kind)) {
             // Only the value knows what it owns.
             this.releases.mark(type);
-            this.conceals.mark(type);
+            const contract = types.at(type).contract;
+            if (contract === null || (!contract.sends && !contract.shares)) this.conceals.mark(type);
             return this.mention(headers, type, site, reports);
         }
         if (resource(kind)) {

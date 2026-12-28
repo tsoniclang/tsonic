@@ -74,13 +74,22 @@ export class NamedTypes {
         return null;
     }
 
+    private consuming(node: NodeId, head: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const item = !node.same(head) && syntax.childCount(node) === 2 ? this.annotations.get(syntax.child(node, 1)) : null;
+        if (item !== null && types.kind(item).same(kindCallable)) return types.qualify(item, false, false, true);
+        reports.report(Finding.hinted(issueCAP01, syntax.span(head), null, "Use once with one function type."));
+        return null;
+    }
+
     private standard(this: mut<NamedTypes>, node: NodeId, target: CoreDeclaration,
         types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const syntax = this.bindings.syntax();
         const data = syntax.production(node);
         const application = is<TypeApplication>(data);
         const head = is<TypeApplication>(data) ? data.head.of(node) : node;
-        if (target.isComptimeOperation() || target.isConstructorBound() || target.isUnsafeClaim() || target.isCapability()) {
+        if (target.isOnce()) return this.consuming(node, head, types, reports);
+        if (target.isComptimeOperation() || target.isConstructorBound() || target.isUnsafeClaim() || target.isThreadBound() || target.isCapability()) {
             reports.report(Finding.plain(issueCAP01, syntax.span(head), null));
             return null;
         }

@@ -242,14 +242,14 @@ export class RuntimeSignature implements ImplicitlyCopyable {
             return callback(types, create, 0) && this.parameter(types, types.resultType(create), 0)
                 && this.range(types, result, kindShared) && calls(item, 0, calledDuring, true);
         }
-        if (key === "task.spawn") {
-            if (this.arity !== 2 || count !== 2 || !types.bounds.threadBound(this.declaration, 0, sendable)
-                || !types.bounds.threadBound(this.declaration, 1, sendable)) return false;
-            const run = types.parameterType(this.type, 1);
-            return this.parameter(types, types.parameterType(this.type, 0), 0) && callback(types, run, 1)
-                && this.parameter(types, types.parameterType(run, 0), 0) && this.parameter(types, types.resultType(run), 1)
-                && types.kind(result).same(kindTask) && this.parameter(types, types.argument(result, 0), 1)
-                && calls(item, 1, calledForeign, false);
+        if (key === "task.spawn" || key === "thread.spawn") {
+            if (this.arity !== 1 || count !== 1 || !types.bounds.threadBound(this.declaration, 0, sendable)) return false;
+            const job = types.parameterType(this.type, 0);
+            if (!callback(types, job, 0) || !types.callableOnce(job) || !types.threadQualified(job, sendable)
+                || types.threadQualified(job, shareable) || !this.parameter(types, types.resultType(job), 0)
+                || !calls(item, 0, calledForeign, false)) return false;
+            const handle = key === "task.spawn" ? types.kind(result).same(kindTask) : nominal(bindings, types, result, "thread.handle");
+            return handle && this.parameter(types, types.argument(result, 0), 0);
         }
         if (this.arity !== 0) return false;
         if (key === "failure.claim") return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindBoolean);
@@ -295,6 +295,9 @@ export class RuntimeSignature implements ImplicitlyCopyable {
                 && nominal(bindings, types, owner, "pointer.Pointer") && this.address(bindings, types, this.result)
                 && types.nominalOwner(owner).same(types.nominalOwner(this.result));
             if (this.arity !== 0) return false;
+            if (key === "thread.join") return count === 0 && receiver !== null && receiver.owned()
+                && nominal(bindings, types, owner, "thread.handle") && types.argumentCount(owner) === 1
+                && types.argument(owner, 0).same(this.result);
             if (pointer(key)) {
                 if (receiver === null || !receiver.read() || !nominal(bindings, types, owner, "pointer.Pointer")
                     || types.argumentCount(owner) !== 1) return false;
@@ -327,7 +330,7 @@ function access(key: string, types: Types, signature: TypeId): boolean {
     } else if (!result.access.value() || result.count() !== 0) return false;
     for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
         const mode = types.parameterAccess(signature, index);
-        const take = key === "task.suspend" || key === "task.spawn" || key === "task.background"
+        const take = key === "task.suspend" || key === "task.spawn" || key === "thread.spawn" || key === "task.background"
             || key === "task.microtask" || key === "task.uncaught" || slotOperation(key) || key === "io.adopt";
         if (key === "pointer.address" && index === 0 && mode.read()) continue;
         const change = (index === 0 && (key === "failure.claim" || key === "pointer.address" || key === "pointer.edit"))
@@ -339,7 +342,8 @@ function access(key: string, types: Types, signature: TypeId): boolean {
 
 export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {
     const stops = key === "failure.host" || key === "failure.damaged";
-    const independent = stops || key === "process.slot" || key === "failure.detail" || key === "failure.claim" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
+    const independent = stops || key === "thread.spawn" || key === "thread.join"
+        || key === "process.slot" || key === "failure.detail" || key === "failure.claim" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
         || key === "io.descriptor" || key === "io.standard" || key === "io.close"
         || pointer(key) || unfilled(key) || vectorOperation(key);
     const unsafe = (pointer(key) && key !== "pointer.heapAllocate" && key !== "pointer.cast") || unfilled(key) || key === "simd.load"

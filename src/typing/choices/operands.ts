@@ -5,7 +5,7 @@ import { issueAST05, issueBODY05, issueCODE01, issueLOCAL01 } from "../../diagno
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
-import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue, QuotedValue } from "../../names/declarations/symbol.js";
+import { BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue, QuotedValue } from "../../names/declarations/symbol.js";
 import { PatternText } from "../../patterns/pattern.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { type Binary, type Unary } from "../../syntax/nodes/expression.js";
@@ -114,7 +114,6 @@ export class Request implements ImplicitlyCopyable {
             return faulty(context, rows, this.node);
         }
         if (is<Family>(value)) return this.function(context, rows, value, reports);
-        if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
         if (is<ConstantValue>(value)) return this.constant(context, rows, value);
         if (is<BinderValue>(value)) {
             const term = context.headers.typeAt(value.site);

@@ -41,11 +41,11 @@ function collectionLiteralTests(facts) {
 function collectionFlowTests(facts) {
     const { ok, diagnostics, codes } = facts;
 
-    test("null and undefined tests narrow either way, across short circuits and continuing paths", () => {
+    test("null tests narrow either way, across short circuits and continuing paths", () => {
         for (const body of [
             "if(x===null)return 0;return x;",
             "if(null!==x && x>0)return x;return 0;",
-            "if(undefined===x || x<0)return 0;return x;",
+            "if(null===x || x<0)return 0;return x;",
             "return x===null ? y??2 : x;",
             "return x??y??4;",
             "if(!(x===null))return x;return 0;",

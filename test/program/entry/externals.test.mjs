@@ -415,20 +415,6 @@ test("a no-call promise conflicts with positive result calls", () => {
         refused: ["EXTERNAL02"] });
 });
 
-test("a worker preserves the owned argument as a possible origin of its generic result", () => {
-    const native = `export declare function start<I extends Sendable, T extends Sendable>(
-        input: owned<I>, operation: owned<(input: owned<I>) => T>
-    ): Task<T>;`;
-    const entry = 'import { start } from "./native.ts"; export function run(): void {}';
-    const facts = { ...whole, runtime: "task.spawn", fails: true, failslater: true, failsclose: true, reenters: false,
-        types: [{ takes: "any" }, { takes: "any" }],
-        inputs: [{ keeps: true }, { keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] };
-    const named = [{ name: "start", id: "worker", facts }];
-    compile(entry, { native, named });
-    compile(entry, { native: native.replace("=> T", "=> I"), named, refused: ["EXTERNAL02"] });
-    compile(entry, { native: native.replace("I extends Sendable", "I"), named, refused: ["EXTERNAL02"] });
-});
-
 suspensionTests(compile, whole);
 
 test("the target query is a typed imported operation and never a reserved identifier", () => {

@@ -1,3 +1,4 @@
+import type { Syntax } from "../../syntax/tree/tree.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Annotations } from "../inputs/type-syntax.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../../platform/core.js";
@@ -89,7 +90,7 @@ function capability(bindings: Bindings, claim: NodeId, reports: mut<Reports>): C
         reports.report(Finding.plain(issueCAP01, syntax.span(name), null));
         return null;
     }
-    if (role !== null && role.isCapability()) {
+    if (role !== null && (role.isCapability() || role.isThreadBound())) {
         if (name.position === claim.position) return role;
         reports.report(Finding.difference(issueSIG04, syntax.span(name), null, "TypeConstructor", "Type"));
         return null;
@@ -100,6 +101,40 @@ function capability(bindings: Bindings, claim: NodeId, reports: mut<Reports>): C
     const origin = source === null ? null : syntax.span(typeSource(source).site);
     reports.report(Finding.plain(issueCAP01, syntax.span(name), origin));
     return null;
+}
+
+class ThreadClaims {
+    private affinity: NodeId | null;
+    private positive: NodeId | null;
+
+    constructor() {
+        this.affinity = null;
+        this.positive = null;
+    }
+
+    record(this: mut<ThreadClaims>, syntax: Syntax, confined: boolean, name: NodeId, reports: mut<Reports>): boolean {
+        const other = confined ? this.positive : this.affinity;
+        if (confined) this.affinity = name;
+        else this.positive = name;
+        return other === null || reports.report(Finding.plain(issueCAP03, syntax.span(name), syntax.span(other)));
+    }
+}
+
+function threadClaim(bindings: Bindings, types: mut<Types>, claim: Claim, site: NodeId, reports: mut<Reports>): boolean {
+    const thread = claim.requirement;
+    if (!is<ThreadCapability>(thread)) throw new Error("Expected a thread capability");
+    const owner = bindings.declarationAt(claim.owner);
+    if (!site.same(claim.name)) {
+        const needs = conditions(bindings, owner, site, reports);
+        if (needs === null) return false;
+        types.bounds.trust(owner, thread, move(needs));
+        return true;
+    }
+    const syntax = bindings.syntax();
+    if (!externalClass(syntax.production(bindings.definition(owner)))) return true;
+    const hint = thread.send ? "Write implements Unsafe<Sendable> for a native guarantee."
+        : "Write implements Unsafe<Shareable> for a native guarantee.";
+    return reports.report(Finding.hinted(issueCAP03, syntax.span(claim.name), null, hint));
 }
 
 export function declareCapabilities(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): List<Claim> | null {
@@ -113,6 +148,7 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
         if (!is<Aggregate>(declaration) || declaration.header.implementations === null) continue;
         const list = declaration.header.implementations.of(definition);
         let copySite: NodeId | null = null;
+        let threads = new ThreadClaims();
         let permission: CopyRequirement | null = null;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const claimSite = syntax.child(list, slot);
@@ -125,13 +161,14 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
                 continue;
             }
-            const thread = role.threadRequirement();
-            if (thread !== null) {
-                if (claimSite.position !== name.position) {
-                    const needs = conditions(bindings, owner, claimSite, reports);
-                    if (needs === null) return null;
-                    types.bounds.trust(owner, thread, move(needs));
-                } else appendRow(claims, new Claim(index, name, thread));
+            if (role.isThreadBound() || role.threadRequirement() !== null) {
+                if (!threads.record(syntax, role.isThreadBound(), name, reports)) return null;
+                if (role.isThreadBound()) types.bounds.confine(owner);
+                const thread = role.threadRequirement();
+                if (thread === null) continue;
+                const claim = new Claim(index, name, thread);
+                if (!threadClaim(bindings, types, claim, claimSite, reports)) return null;
+                if (claimSite.same(name) && !externalClass(declaration)) appendRow(claims, move(claim));
                 continue;
             }
             const requirement = role.transferRequirement();

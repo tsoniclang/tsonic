@@ -8,8 +8,8 @@ export function quoted(text: string): string {
     let parts: string[] = [];
     for (const character of text) {
         const code = character.code;
-        if (code === "\"".code) parts.add("\\\"");
-        else if (code === "\\".code) parts.add("\\\\");
+        if (code === char("\"").code) parts.add("\\\"");
+        else if (code === char("\\").code) parts.add("\\\\");
         else if (code >= 32) parts.add(string.fromCode(code) ?? "");
         else parts.add(`\\u00${code >= 16 ? "1" : "0"}${digits[code % 16]}`);
     }

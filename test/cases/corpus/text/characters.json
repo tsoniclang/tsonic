@@ -40,10 +40,10 @@
           "name": "known-characters", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": "97 39 128512 10" }]
         },
-        { "name": "a-constant-of-a-module", "library": true, "refused": [{ "code": "TEXT01", "at": "code", "start": 64, "end": 68 }] },
-        { "name": "two-characters", "library": true, "refused": [{ "code": "TEXT01", "at": "code", "start": 44, "end": 48 }] },
-        { "name": "no-character", "library": true, "refused": [{ "code": "TEXT01", "at": "code", "start": 42, "end": 46 }] },
-        { "name": "a-text-that-is-not-known", "library": true, "refused": [{ "code": "TEXT01", "at": "code", "start": 56, "end": 60 }] },
+        { "name": "a-constant-of-a-module", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 39 }] },
+        { "name": "two-characters", "library": true, "refused": [{"code": "TEXT01", "at": "\"ab\"", "start": 44, "end": 48}] },
+        { "name": "no-character", "library": true, "refused": [{"code": "TEXT01", "at": "\"\"", "start": 44, "end": 46}] },
+        { "name": "a-text-that-is-not-known", "library": true, "refused": [{ "code": "FIELD04", "at": "code", "start": 56, "end": 60 }] },
         {
           "name": "a-text-from-a-number", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [128512], "gives": "😀" }, { "call": "run", "with": [55357], "gives": null }, { "call": "run", "with": [1114112], "gives": null }]

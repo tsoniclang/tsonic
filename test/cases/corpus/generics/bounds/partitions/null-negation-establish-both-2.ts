@@ -1,0 +1,1 @@
+export function get(value:int32|null|null):int32{if(null===value)return 0;return value;}export function main(): void {}

@@ -18,8 +18,8 @@ function isNumber(text: string): boolean {
 function isWord(text: string): boolean {
     for (const character of text) {
         const code = character.code;
-        const letter = (code >= "a".code && code <= "z".code) || (code >= "A".code && code <= "Z".code);
-        if (!letter && (code < "0".code || code > "9".code) && code !== "-".code) return false;
+        const letter = (code >= char("a").code && code <= char("z").code) || (code >= char("A").code && code <= char("Z").code);
+        if (!letter && (code < char("0").code || code > char("9").code) && code !== char("-").code) return false;
     }
     return !text.isEmpty;
 }

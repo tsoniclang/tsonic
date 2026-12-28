@@ -11,7 +11,7 @@
       "rule": "absence is one arm, distinct from zero, false and empty text",
       "cases": [{
         "name": "absence-not-false", "library": true, "accepted": true,
-        "calls": [{ "call": "numberOr", "with": [0], "gives": 0 }, { "call": "numberOr", "with": [null], "gives": 17 }, { "call": "textOr", "with": [""], "gives": "" }, { "call": "fromNoText", "gives": "fallback" }, { "call": "truthOr", "with": [false], "gives": false }, { "call": "fromNull", "gives": true }, { "call": "fromUndefined", "gives": true }]
+        "calls": [{ "call": "numberOr", "with": [0], "gives": 0 }, { "call": "numberOr", "with": [null], "gives": 17 }, { "call": "textOr", "with": [""], "gives": "" }, { "call": "fromNoText", "gives": "fallback" }, { "call": "truthOr", "with": [false], "gives": false }, { "call": "fromNull", "gives": true }, { "call": "fromMissingFlag", "gives": true }]
       }]
     },
     {

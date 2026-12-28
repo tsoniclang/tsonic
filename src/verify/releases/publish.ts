@@ -80,6 +80,12 @@ function conversion(records: Records, facts: mut<Facts>, id: OperationId): Id<Co
     let j: uint32 = 0;
     const incoming: uint32 = from === 0 ? 1 : from;
     const outgoing: uint32 = to === 0 ? 1 : to;
+    if (from === 0 && to === 0) {
+        arms.append(op.from);
+        payload = op.from;
+        count = 1;
+        i = 1;
+    }
     while (i < incoming && j < outgoing) {
         const left = from === 0 ? op.from : records.evidence.arm(op.from, i);
         const right = to === 0 ? op.to : records.evidence.arm(op.to, j);

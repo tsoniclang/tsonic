@@ -26,8 +26,19 @@ export function grantsTransfer(offered: TransferCapability | null, required: Tra
     return offered !== null && (required.moveOnly() || offered.implicit() || offered.same(required));
 }
 
+// A checked loss of guarantees changes the allowed uses, preserving the original supplier.
+export function contractConversion(types: Types, expected: TypeId, actual: TypeId): boolean {
+    if (expected.same(actual) || !types.baseType(expected).same(types.baseType(actual))) return false;
+    const wanted = types.at(expected).contract;
+    const given = types.at(actual).contract;
+    if (given !== null && given.once && (wanted === null || !wanted.once)) return false;
+    return wanted === null || ((!wanted.sends || (given !== null && given.sends))
+        && (!wanted.shares || (given !== null && given.shares)));
+}
+
 export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     if (expected.position === actual.position || types.kind(actual).same(kindNever)) return true;
+    if (contractConversion(types, expected, actual)) return true;
     if (!types.kind(expected).same(kindUnion)) return false;
     const total = types.alternativeCount(expected);
     const union = types.kind(actual).same(kindUnion);

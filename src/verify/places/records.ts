@@ -40,7 +40,7 @@ export class Records {
 
     constructor(body: Body, evidence: Evidence, judges: boolean) {
         const subjects = new Subjects(body, evidence, judges);
-        this.scopes = new Scopes(body, subjects);
+        this.scopes = new Scopes(body, subjects, evidence.singleUseRoot());
         this.body = body;
         this.evidence = evidence;
         this.judges = judges;
@@ -57,7 +57,7 @@ export class Records {
 
     needsFrame(id: SlotId): boolean {
         const row = this.body.rows.slots.at(id);
-        if (is<CaptureSlot>(row.role)) return false;
+        if (is<CaptureSlot>(row.role) && !this.evidence.singleUseRoot()) return false;
         const implicit = row.name === null && (!isTemporary(row) || !row.content.owned());
         return implicit || this.subjects.lenient(this.subjects.slot(id)).same(dutyRelease);
     }

@@ -1,4 +1,4 @@
-import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, issueSYN13 } from "../../diagnostics/codes.js";
+import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, issueSYN13, issueSYN14 } from "../../diagnostics/codes.js";
 import type { DiagnosticCode } from "../../diagnostics/detail.js";
 import { type Terminal, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
     tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLParen,
@@ -273,7 +273,9 @@ export class Scanner {
             if (floating === null) return issueSYN08;
             this.current = floating ? tokenFloat : tokenInteger;
         } else if (scalar === 0x5c || identifierStart(scalar)) {
-            return this.readIdentifier(scalar);
+            const failure = this.readIdentifier(scalar);
+            if (failure !== null) return failure;
+            if (this.wordIs("undefined")) return issueSYN14;
         } else {
             this.current = punctuation(this.source, this.cursor, scalar);
         }

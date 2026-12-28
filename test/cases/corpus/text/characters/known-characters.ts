@@ -1,1 +1,1 @@
-export function run(): string { const quote = "'"; const local = "😀"; return `${"a".code} ${quote.code} ${local.code} ${"\n".code}`; }
+export function run(): string { const quote = char("'"); const local = char("😀"); return `${char("a").code} ${quote.code} ${local.code} ${char("\n").code}`; }

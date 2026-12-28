@@ -1,1 +1,1 @@
-function widen(input:string | boolean):Answer {return input}type Answer = null | string | boolean;function pick(flag:boolean, other:boolean, undefined:string):Answer {return flag ? (undefined) : other ? false : null}export function main(): void {}
+function widen(input:string | boolean):Answer {return input}type Answer = null | string | boolean;function pick(flag:boolean, other:boolean, null:string):Answer {return flag ? (null) : other ? false : null}export function main(): void {}

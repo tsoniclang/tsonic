@@ -1,1 +1,1 @@
-function f(x: null): void {}function f(y: (undefined)): boolean {}export function main(): void {}
+function f(x: null): void {}function f(y: (null)): boolean {}export function main(): void {}

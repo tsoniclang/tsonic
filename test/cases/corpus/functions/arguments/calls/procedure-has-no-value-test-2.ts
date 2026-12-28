@@ -1,1 +1,1 @@
-function action():void {} function run():boolean {return undefined !== action();}export function main(): void {}
+function action():void {} function run():boolean {return null !== action();}export function main(): void {}

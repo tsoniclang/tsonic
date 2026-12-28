@@ -18,7 +18,7 @@
         { "name": "overload-identity-uses-ordered-input-1", "accepted": true },
         {
           "name": "overload-identity-uses-ordered-input-2",
-          "refused": [{ "code": "BIND01", "at": "f", "start": 37, "end": 38, "related": [{ "at": "f", "start": 9, "end": 10 }] }, { "code": "BODY01", "at": "}", "start": 65, "end": 66, "related": [{ "at": "boolean", "start": 56, "end": 63 }] }]
+          "refused": [{ "code": "BIND01", "at": "f", "start": 37, "end": 38, "related": [{ "at": "f", "start": 9, "end": 10 }] }, { "code": "BODY01", "at": "}", "start": 60, "end": 61, "related": [{ "at": "boolean", "start": 51, "end": 58 }] }]
         },
         { "name": "ordered-input-overload-identity", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }] }
       ]

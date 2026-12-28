@@ -12,7 +12,7 @@
         },
         {
           "name": "call-of-name-5", "library": true,
-          "refused": [{ "code": "CALL01", "at": "undefined", "start": 28, "end": 37, "related": [] }]
+          "refused": [{ "code": "CALL01", "at": "comptime", "start": 28, "end": 36, "related": [] }]
         },
         {
           "name": "call-of-name-6", "library": true,
@@ -37,7 +37,7 @@
         },
         {
           "name": "new-of-name-4", "library": true,
-          "refused": [{ "code": "CALL05", "at": "undefined", "start": 32, "end": 41, "related": [] }]
+          "refused": [{ "code": "CALL05", "at": "copy", "start": 32, "end": 36, "related": [] }]
         },
         {
           "name": "new-of-name-5", "library": true, "refused": [{ "code": "CALL05", "at": "comptime", "start": 32, "end": 40, "related": [] }]

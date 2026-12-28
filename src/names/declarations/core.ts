@@ -62,6 +62,8 @@ const ownedAccess = new Qualifier("owned");
 const quotedAccess = new Qualifier("ast");
 const constructorBound = new Qualifier("typefn");
 const unsafeClaim = new Qualifier("Unsafe");
+const threadAffinity = new Qualifier("ThreadBound");
+const onceCallable = new Qualifier("once");
 
 class Decoration implements ImplicitlyCopyable {
     readonly name: string;
@@ -156,6 +158,8 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isQuotedAccess(): boolean { return this.qualifier(quotedAccess); }
     isConstructorBound(): boolean { return this.qualifier(constructorBound); }
     isUnsafeClaim(): boolean { return this.qualifier(unsafeClaim); }
+    isThreadBound(): boolean { return this.qualifier(threadAffinity); }
+    isOnce(): boolean { return this.qualifier(onceCallable); }
 
     private decoration(expected: Decoration): boolean {
         const meaning = this.meaning;
@@ -247,6 +251,8 @@ export class CoreCatalog {
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");
+        this.declare(threadAffinity, "lang:capabilities");
+        this.declare(onceCallable, "lang:ownership");
         this.markers();
     }
 

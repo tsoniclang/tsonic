@@ -436,7 +436,7 @@ class Body {
     }
 
     private asked(this: mut<Body>, depth: uint32): boolean {
-        const absent = keyword(this.scanner, "null") || keyword(this.scanner, "undefined");
+        const absent = keyword(this.scanner, "null");
         if (!absent && !beginsTest(this.scanner)) return this.expression(depth);
         if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return false;
         if (!absent) return readTest(this.scanner, this.events, this.reports, depth);

@@ -252,7 +252,8 @@ class Reader {
         }
         const body = source === null || is<EvaluationTarget>(source) ? null : this.course.evidence.supplied(source);
         if (body !== null) return this.runs(body, site);
-        if (is<Id<Slot>>(callee) && this.transferred(callee)) return false;
+        if (is<Id<Slot>>(callee) && (this.transferred(callee)
+            || !this.course.evidence.conceals(this.course.body.rows.slots.at(callee).type))) return false;
         this.threads.tie(this.owner, site);
         return false;
     }

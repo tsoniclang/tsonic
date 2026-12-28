@@ -193,7 +193,7 @@
         },
         {
           "name": "procedure-has-no-value-test-2",
-          "refused": [{ "code": "BODY03", "at": "action()", "start": 71, "end": 79, "actual": "Void" }]
+          "refused": [{ "code": "BODY03", "at": "action()", "start": 66, "end": 74, "actual": "Void" }]
         }
       ]
     },

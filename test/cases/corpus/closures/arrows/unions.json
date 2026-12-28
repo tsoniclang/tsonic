@@ -6,7 +6,7 @@
         { "name": "closure-keeps-own-callable-type-1", "accepted": true },
         { "name": "closure-keeps-own-callable-type-2", "accepted": true },
         {
-          "name": "closure-type-injection-undefined-absence", "library": true, "accepted": ["run"],
+          "name": "closure-type-injection-null-absence", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": [4], "gives": 5 }]
         }
       ]
@@ -60,7 +60,7 @@
         { "name": "one-structural-callable-head-exposes-1", "accepted": true },
         {
           "name": "one-structural-callable-head-exposes-2",
-          "refused": [{ "code": "CALL06", "at": "accept(x=>int8(1))", "start": 70, "end": 88, "related": [{ "at": "T", "start": 16, "end": 17 }] }]
+          "refused": [{ "code": "CALL06", "at": "accept(x=>int8(1))", "start": 65, "end": 83, "related": [{ "at": "T", "start": 16, "end": 17 }] }]
         },
         {
           "name": "infer-the-argument-of-an-optional-callable", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 9 }]

@@ -67,7 +67,7 @@ export class ScalarCall implements ImplicitlyCopyable {
     }
 }
 
-export function oneCharacter(value: string): Scalar | null {
+function oneCharacter(value: string): Scalar | null {
     const scalar = scalarAt(value, 0);
     return scalar !== null && unitLength(value) === unitWidth(scalar) ? Scalar.character(scalar) : null;
 }

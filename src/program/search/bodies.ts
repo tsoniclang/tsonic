@@ -227,7 +227,7 @@ export class Bodies {
         demand.publish(headers, rows);
         if (reports.hasErrors()) return true;
         let workers = new Workers(headers, this.bonds, reports);
-        return workers.prove(this.pending, rows, demand.bindings.syntax());
+        return workers.prove(this.pending, rows, demand);
     }
 
     collect(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,

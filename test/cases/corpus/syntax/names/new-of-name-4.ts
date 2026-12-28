@@ -1,1 +1,1 @@
-export function f(): void { new undefined(); }
+export function f(): void { new copy(); }

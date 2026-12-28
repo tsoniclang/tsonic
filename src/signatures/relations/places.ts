@@ -17,7 +17,7 @@ import { primitiveSelfType, type Primitive, typeNameRole } from "../../syntax/to
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { ArrayType, FunctionType, GroupedType, TypeApplication, TypeSequence, UnionType } from "../../syntax/nodes/type-syntax.js";
+import { ArrayType, FunctionType, GroupedType, TypeApplication, TypeSequence, QualifiedType, UnionType } from "../../syntax/nodes/type-syntax.js";
 import type { Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
 import { mutableMode, valueMode } from "../../types/rows/origins.js";
@@ -180,6 +180,7 @@ class Reader {
         if (is<TypeApplication>(form) || (is<Identifier>(form) && form.role.same(typeNameRole))) return this.named(bindings, headers, cursor, reports);
         if (is<Primitive>(form) && form.same(primitiveSelfType)) return this.rest(headers, cursor, false, reports);
         if (is<GroupedType>(form)) this.push(form.inner.of(node), cursor.use);
+        else if (is<QualifiedType>(form)) this.push(form.base.of(node), cursor.use);
         else if (is<ArrayType>(form)) this.push(form.element.of(node), cursor.use);
         else if (is<TypeSequence>(form) && form.role.same(sequenceRecord)) this.fields(syntax, cursor);
         else if (is<UnionType>(form)) this.pushAll(syntax, cursor, form.members.first, form.members.count);

@@ -70,6 +70,16 @@ export class Explicit implements ImplicitlyCopyable {
     }
 }
 
+// The invocation itself takes the owner. A producer that already returns an owner needs no second move.
+export function takeCallee(context: Context, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    const value: TypedExpression = rows.expressions.at(id);
+    const form = value.meaning;
+    if (is<Present>(form)) {
+        if (form.temporary) return id;
+    } else if (!is<Read | Element | Projection | View | Payload>(form) && rights(context, rows, value).content.owned()) return id;
+    return new Explicit(value.node, value.node, value.node, true).select(context, rows, id, reports);
+}
+
 // What to write if a value is used where one of its own is needed.
 function handing(context: Context, value: TypedExpression, movable: boolean, reports: mut<Reports>): string {
     const site = context.bindings.syntax().span(value.node);

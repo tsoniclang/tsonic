@@ -306,6 +306,8 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     const accepts = stated.accepts;
     if (input.position === null) return calls === null && accepts === null;
     if (calls !== null && !calls.consistent()) return false;
+    if (types.callableOnce(types.parameterType(input.signature, input.position))
+        && (calls === null || calls.repeated || calls.overlapping || (!access.owned() && (calls.during || calls.later)))) return false;
     if (accepts !== null && accepts.kernel) {
         if (calls === null || !calls.during || !calls.repeated || calls.later || calls.foreign || calls.overlapping) return false;
         if (access.mutable() || (stated.keeps ?? false) || (stated.escapes ?? false)) return false;

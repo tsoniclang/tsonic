@@ -410,8 +410,11 @@ export class ArrowSite implements ImplicitlyCopyable {
     check(context: mut<Context>, rows: mut<TypedRows>, expected: Expectation, reports: mut<Reports>): ExpressionId {
         const own = this.expect(context, rows, expected, reports);
         const body = own === null ? null : this.checked(context, rows, own, reports);
-        const type = own === null || body === null ? null : this.typeOf(context, own, body, reports);
-        if (body === null || type === null) return faulty(context, rows, this.node);
+        const actual = own === null || body === null ? null : this.typeOf(context, own, body, reports);
+        if (body === null || actual === null) return faulty(context, rows, this.node);
+        const type = expected !== null && context.headers.types().baseType(expected).same(actual) ? expected : actual;
+        const once = context.headers.types().callableOnce(type);
+        const source = once && !this.moving ? new ArrowSite(this.arrow, this.node, true) : this;
         let uses = new Uses();
         uses.collect(body.rows);
         const places = uses.merged(body.rows, this.arrow, context, reports);
@@ -420,13 +423,13 @@ export class ArrowSite implements ImplicitlyCopyable {
         for (let i: uint32 = 0; i < rowCount(places); i += 1) {
             const use = rowAt(places, i);
             if (rank(use.access) !== 0) changing = true;
-            const capture = this.capture(context, rows, body.rows, use, reports);
+            const capture = source.capture(context, rows, body.rows, use, reports);
             if (capture !== null) appendRow(captures, capture);
         }
         if (rowCount(captures) !== rowCount(places) || reports.stopped()) return faulty(context, rows, this.node);
-        const value = rows.arrow(move(body), captures, this.arrow, this.moving);
+        const value = rows.arrow(move(body), captures, this.arrow, source.moving);
         const id = rows.expression(this.node, type, value);
-        if (changing) rows.change(id);
+        if (changing && !once) rows.change(id);
         return id;
     }
 }

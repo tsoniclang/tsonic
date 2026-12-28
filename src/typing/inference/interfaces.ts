@@ -1,3 +1,7 @@
+import { issueSEND01 } from "../../diagnostics/codes.js";
+import { Finding } from "../../diagnostics/finding.js";
+import { sendable, shareable } from "../../names/declarations/standard.js";
+import { ThreadClaim } from "../../signatures/types/threads.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
@@ -9,7 +13,7 @@ import { hasElements, kindInterface, kindNominal, kindUnion, kindVariable } from
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import type { Context } from "../context/context.js";
-import { type ExpressionId, Faulty, Shown, type TypedExpression } from "../rows/expressions.js";
+import { type ExpressionId, Faulty, FunctionReference, Shown, type TypedExpression } from "../rows/expressions.js";
 import { covers, viewed } from "../values/slices.js";
 import { Requirement } from "../rows/targets.js";
 import type { Grant } from "../places/transfers.js";
@@ -116,8 +120,20 @@ export function shown(context: mut<Context>, rows: mut<TypedRows>, grant: Grant,
     const value: TypedExpression = rows.expressions.at(id);
     if (is<Faulty>(value.meaning)) return id;
     const site = context.bindings.syntax().span(value.node);
+    const reference = value.meaning;
+    if (is<FunctionReference>(reference) && context.headers.types().baseType(grant.type).same(value.type)
+        && !grant.type.same(value.type)) return rows.expression(value.node, grant.type, reference);
     const fit = interfaceOf(context, grant.type, value.type, site, reports);
     if (fit === null) return viewed(context, rows, grant, id, reports);
+    const contract = context.headers.types().at(fit.seen).contract;
+    if (contract !== null) {
+        const syntax = context.bindings.syntax();
+        if ((contract.sends && !context.headers.requireThread(syntax, new ThreadClaim(site, value.type, sendable), reports))
+            || (contract.shares && !context.headers.requireThread(syntax, new ThreadClaim(site, value.type, shareable), reports))) {
+            if (!reports.stopped()) reports.report(Finding.plain(issueSEND01, site, null));
+            return id;
+        }
+    }
     const result = rows.expression(value.node, fit.seen, new Shown(id, fit.head));
     if (rows.fails(id)) rows.fail(result);
     return result;

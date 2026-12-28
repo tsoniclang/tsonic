@@ -311,7 +311,9 @@ export class BodyEvidence implements Evidence {
 
     singleUseRoot(): boolean {
         const self = this.self;
-        return is<Id<InstanceKey>>(self) && this.demand.answers.operand(self) !== null;
+        if (self === null) return false;
+        return is<Id<InstanceKey>>(self) ? this.demand.answers.operand(self) !== null
+            : this.headers.types().callableOnce(this.demand.arrows.type(self));
     }
 
     constantType(id: ConstantId): TypeId {
@@ -319,7 +321,8 @@ export class BodyEvidence implements Evidence {
     }
 
     truth(constant: ConstantId): boolean | null {
-        if (this.singleUseRoot()) return null;
+        const self = this.self;
+        if (is<Id<InstanceKey>>(self) && this.demand.answers.operand(self) !== null) return null;
         const row = this.constants.at(constant);
         return is<ScalarConstant>(row) ? row.value.booleanValue() : null;
     }

@@ -155,7 +155,7 @@ export class TypeWriter<S extends TypeSource> {
         let element = type;
         while (types.kind(element).same(kindArray) || types.kind(element).same(kindList)) element = types.argument(element, 0);
         const kind = types.kind(element);
-        const grouped = kind.same(kindCallable) || kind.same(kindUnion);
+        const grouped = kind.same(kindCallable) || kind.same(kindUnion) || types.at(element).contract !== null;
         if (grouped) this.text("(");
         this.type(source, element);
         if (grouped) this.text(")");
@@ -174,6 +174,18 @@ export class TypeWriter<S extends TypeSource> {
             return;
         }
         this.left -= 1;
+        const contract = source.types().at(type).contract;
+        if (contract !== null) {
+            const callable = source.types().kind(contract.base).same(kindCallable);
+            if (contract.once) this.text("once<");
+            else if (callable) this.text("(");
+            this.type(source, contract.base);
+            if (contract.once) this.text(">");
+            else if (callable) this.text(")");
+            if (contract.sends) this.text(" & Sendable");
+            if (contract.shares) this.text(" & Shareable");
+            return;
+        }
         const shape = source.types().at(type).shape;
         if (is<ConstructorType>(shape)) {
             this.text(source.nameOf(shape.declaration));

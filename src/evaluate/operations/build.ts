@@ -130,6 +130,10 @@ function widen(machine: mut<Machine>, source: Source, account: mut<Account>, cod
     const content = code.body.rows.slots.at(operation.result).content;
     const cell = lentConstant(operation.value, content) ?? take(machine, source, account, code, operation.value);
     if (cell === null) return;
+    if (!isUnion(source.types(), operation.to)) {
+        give(machine, operation.result, cell);
+        return;
+    }
     if (!isUnion(source.types(), operation.from)) {
         give(machine, operation.result, new Cell(cell.value, operation.from));
         return;

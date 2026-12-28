@@ -522,14 +522,14 @@ export class ReplayDuties {
         this.duties.replace(this.code.body.slotCount() + position, owned ? localDuty : marker);
     }
 
-    owner(this: mut<ReplayDuties>, id: SlotId, plain: boolean): void {
+    owner(this: mut<ReplayDuties>, id: SlotId, plain: boolean, consuming: boolean): void {
         const role = this.code.body.slot(id).role;
         const receiver = this.form.receiver;
         if (receiver !== null && receiver.same(id)) {
             this.duties.replace(id.position, plain ? plainReceiver : receiverDuty);
         } else {
             const terminal = this.form.same(terminalForm) && is<InputSlot>(role) && role.position === 0;
-            this.duties.replace(id.position, terminal || is<CaptureSlot>(role) ? retainedDuty : plain ? storageDuty : localDuty);
+            this.duties.replace(id.position, terminal || (!consuming && is<CaptureSlot>(role)) ? retainedDuty : plain ? storageDuty : localDuty);
         }
     }
 

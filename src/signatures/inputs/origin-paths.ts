@@ -1,5 +1,5 @@
 import { type borrow, is, move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { ArrayType, TypeSequence, UnionType } from "../../syntax/nodes/type-syntax.js";
+import { ArrayType, TypeSequence, QualifiedType, UnionType } from "../../syntax/nodes/type-syntax.js";
 import { declaredStep, type LoanStep, namedStep, type StepId, type StepList } from "../../types/domains/steps.js";
 import type { Types } from "../../types/formation/formation.js";
 import { expandOrigins } from "../../types/relations/origin-projection.js";
@@ -257,7 +257,7 @@ class PathRequest {
         const node = cursor.node;
         const actuals = cursor.actuals;
         const data = syntax.production(node);
-        if (is<ArrayType>(data) || is<UnionType>(data) || insideOf(bindings, node) !== null) return this.contents(cursor, walk, paths, reports);
+        if (is<ArrayType | QualifiedType>(data) || is<UnionType>(data) || insideOf(bindings, node) !== null) return this.contents(cursor, walk, paths, reports);
         if (is<TypeSequence>(data)) return this.fields(cursor, walk, reports);
         let parts = new IdList<Node>();
         const meeting = meet(bindings, this.layouts, node, parts);

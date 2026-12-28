@@ -1,1 +1,1 @@
-export function f(): void { undefined(); }
+export function f(): void { comptime(); }

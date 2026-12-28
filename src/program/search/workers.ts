@@ -15,7 +15,7 @@ import { issueSEND01 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { sendable } from "../../names/declarations/standard.js";
+import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
@@ -24,6 +24,7 @@ import type { Span } from "../../source/span.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { kindCallable, kindVoid } from "../../types/domains/domains.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
+import type { Demand } from "../applications/demand.js";
 import type { Pending } from "../applications/pending.js";
 import type { Entry } from "../rows/boundary.js";
 import { argument, buildAt, functionSource } from "../rows/function-source.js";
@@ -56,7 +57,10 @@ class Supply implements ImplicitlyCopyable {
     readonly value: Taken;
     readonly transfer: Span;
 
-    constructor(owner: Owner, value: Taken, transfer: Span) {
+    readonly capability: ThreadCapability;
+
+    constructor(owner: Owner, value: Taken, transfer: Span, capability: ThreadCapability) {
+        this.capability = capability;
         this.owner = owner;
         this.value = value;
         this.transfer = transfer;
@@ -157,7 +161,16 @@ export class Workers {
                     const id = new Id<OperationRow>(k);
                     const row = body.operations.at(id);
                     const op = row.operation;
-                    if (is<ClosureBuild>(op)) callers.build(new Site(owner, id), op);
+                    if (is<ClosureBuild>(op)) {
+                        callers.build(new Site(owner, id), op);
+                        const type = body.slots.at(op.result).type;
+                        const contract = this.headers.types().at(type).contract;
+                        if (contract !== null) {
+                            const site = syntax.span(row.origin.node);
+                            if (contract.sends && !this.closure(syntax, new Supply(owner, op.result, site, sendable), body, op)) return false;
+                            if (contract.shares && !this.closure(syntax, new Supply(owner, op.result, site, shareable), body, op)) return false;
+                        }
+                    }
                     if (!is<Call>(op)) continue;
                     const target = bodyOfTarget(op.target);
                     if (is<Id<InstanceKey>>(target)) callers.add(new Site(owner, id), target.position);
@@ -169,7 +182,7 @@ export class Workers {
                         const site = syntax.span(row.origin.node);
                         const type = rows.inputs.at(rows.pool.at(external.signature.inputs, n)).type;
                         this.signature(type, site);
-                        appendRow(this.supplies, new Supply(owner, argument(body, op, n), site));
+                        appendRow(this.supplies, new Supply(owner, argument(body, op, n), site, sendable));
                     }
                 }
             }
@@ -183,13 +196,14 @@ export class Workers {
         if (owner.position !== 0 || callers.unknown.lookup(group, 0) !== null || callers.incoming.first(group) === 0) {
             return this.refuse(supply.transfer, null);
         }
-        if (this.inputs.insert(group, position, 0) !== null) return true;
+        const bit: uint32 = supply.capability.send ? 1 : 0;
+        if (this.inputs.insert(group, position * 2 + bit, 0) !== null) return true;
         for (let edge = callers.incoming.first(group); edge !== 0; edge = callers.incoming.next(edge)) {
             const site: Site = rowAt(callers.sites, callers.incoming.target(edge));
             const body = code(pending, site.owner);
             const op = body.operations.at(site.operation).operation;
             if (!is<Call>(op)) throw new Error("Expected the supplying call");
-            appendRow(this.supplies, new Supply(site.owner, argument(body, op, position), supply.transfer));
+            appendRow(this.supplies, new Supply(site.owner, argument(body, op, position), supply.transfer, supply.capability));
         }
         return true;
     }
@@ -204,12 +218,13 @@ export class Workers {
         const build = buildAt(body, site.operation);
         const capture = body.captures.at(body.pool.at(build.captures, position));
         if (!body.slots.at(capture.value).content.owned()) return this.refuse(supply.transfer, null);
-        appendRow(this.supplies, new Supply(site.owner, capture.value, supply.transfer));
+        appendRow(this.supplies, new Supply(site.owner, capture.value, supply.transfer, supply.capability));
         return true;
     }
 
     private closure(this: mut<Workers>, syntax: Syntax, supply: Supply, body: BodyRows, build: ClosureBuild): boolean {
-        if (this.arrows.insert(build.body.position, 0, 0) !== null) return true;
+        if (this.arrows.insert(build.body.position, supply.capability.send ? 1 : 0, 0) !== null) return true;
+        if (!supply.capability.send && build.exclusive) return this.refuse(supply.transfer, null);
         this.bonds.worker(supply.transfer, build.body);
         for (let i: uint32 = 0; i < build.captures.count; i += 1) {
             const capture = body.captures.at(body.pool.at(build.captures, i));
@@ -218,10 +233,10 @@ export class Workers {
             if (!slot.content.owned()) return this.refuse(supply.transfer, site);
             if (this.headers.types().kind(slot.type).same(kindCallable)) {
                 this.bonds.captured(build.body, i);
-                appendRow(this.supplies, new Supply(supply.owner, capture.value, supply.transfer));
+                appendRow(this.supplies, new Supply(supply.owner, capture.value, supply.transfer, supply.capability));
                 continue;
             }
-            const claim = new ThreadClaim(site, slot.type, sendable);
+            const claim = new ThreadClaim(site, slot.type, supply.capability);
             if (!this.headers.requireThread(syntax, claim, this.reports)) return this.refuse(supply.transfer, site);
         }
         return true;
@@ -230,6 +245,8 @@ export class Workers {
     private check(this: mut<Workers>, pending: Pending, rows: ProgramRows, syntax: Syntax, callers: Callers, supply: Supply): boolean {
         const body = code(pending, supply.owner);
         if (!this.reports.admitWork(chargePublication, 1 + body.operations.count() + body.slots.count(), supply.transfer)) return false;
+        const value = supply.value;
+        if (is<Id<Slot>>(value) && this.headers.types().threadQualified(body.slots.at(value).type, supply.capability)) return true;
         const fillers = new Fillers(body);
         const source = functionSource(rows, body, fillers, supply.value);
         if (is<Id<InstanceKey>>(source)) {
@@ -247,19 +264,38 @@ export class Workers {
         return this.refuse(supply.transfer, null);
     }
 
-    prove(this: mut<Workers>, pending: Pending, rows: ProgramRows, syntax: Syntax): boolean {
+    private needed(rows: ProgramRows): boolean {
+        if (this.headers.types().hasContracts()) return true;
         for (let i: uint32 = 0; i < rows.externals.count(); i += 1) {
             const external = rows.externals.at(new Id<ExternalKey>(i));
             for (let j: uint32 = 0; j < external.rules.parameterCount(); j += 1) {
-                if (!external.rules.parameter(j).calls.foreign) continue;
-                let callers = new Callers(rows, pending.published);
-                if (!this.index(pending, rows, syntax, callers)) return false;
-                for (let n: uint32 = 0; n < rowCount(this.supplies); n += 1) {
-                    const supply: Supply = rowAt(this.supplies, n);
-                    if (!this.check(pending, rows, syntax, callers, supply)) return false;
-                }
-                return true;
+                if (external.rules.parameter(j).calls.foreign) return true;
             }
+        }
+        return false;
+    }
+
+    prove(this: mut<Workers>, pending: Pending, rows: ProgramRows, demand: Demand): boolean {
+        const syntax = demand.bindings.syntax();
+        if (!this.needed(rows)) return true;
+        for (let i: uint32 = 0; i < rows.constants.count(); i += 1) {
+            const value = rows.constants.at(new Id<Constant>(i));
+            if (!is<CallableConstant>(value)) continue;
+            const contract = this.headers.types().at(value.type).contract;
+            if (contract === null || (!contract.sends && !contract.shares)) continue;
+            const target = value.target;
+            if (is<Id<InstanceKey>>(target)) {
+                this.bonds.worker(syntax.span(demand.bindings.nameNode(demand.key(target.position).declaration)), target);
+            } else {
+                const external = rows.externals.at(target);
+                if (!external.rules.effects.independent) return this.refuse(syntax.span(external.origin.node), null);
+            }
+        }
+        let callers = new Callers(rows, pending.published);
+        if (!this.index(pending, rows, syntax, callers)) return false;
+        for (let n: uint32 = 0; n < rowCount(this.supplies); n += 1) {
+            const supply: Supply = rowAt(this.supplies, n);
+            if (!this.check(pending, rows, syntax, callers, supply)) return false;
         }
         return true;
     }

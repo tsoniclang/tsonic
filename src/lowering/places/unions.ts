@@ -14,11 +14,15 @@ import type { Frame } from "../frame/frame.js";
 import { through } from "./places.js";
 import { constant, install } from "../values/values.js";
 
+export function converts(frame: Frame, from: TypeId, to: TypeId): boolean {
+    return !from.same(to) && (frame.targets.kind(to).same(kindUnion) || frame.targets.convertsContract(from, to));
+}
+
 // The proof of which arms are possible is in the checked body. Keep the actual source storage type.
 export function widen(frame: mut<Frame>, row: TypedExpression, from: TypeId, to: TypeId, value: Taken | null): Taken | null {
-    if (value === null || from.same(to) || !frame.targets.kind(to).same(kindUnion)) return value;
+    if (value === null || !converts(frame, from, to)) return value;
     const mode: PassingMode | null = is<Id<Slot>>(value) ? frame.builder.rows.slots.at(value).content : null;
-    if (mode !== null && mode.mutable()) throw new Error("Cannot change through a converted union");
+    if (mode !== null && mode.mutable()) throw new Error("Cannot change through a converted value");
     const scope = frame.scope();
     const result = mode === null || mode.owned() ? frame.temporary(to) : frame.builder.loan(to, mode, scope);
     frame.emit(new Origin(row.node, roleWritten), new Widen(result, from, to, value));

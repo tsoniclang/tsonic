@@ -190,7 +190,7 @@ test("leading delimiters retain ordered obligations and exact paid union spans",
     const limited = reportsFor(unit, syntax.count() - 1);
     assert.equal(parseModule(unit, limited) === null, true);
     assert.equal(limited.limit(new Catalog()).usage.dimension.name, "nodes");
-    const call = expression("read<| Box<| A | B> | undefined>(item)");
+    const call = expression("read<| Box<| A | B> | null>(item)");
     const inputs = call.syntax.typeArguments(call.root);
     assert.ok(inputs);
     assert.ok(call.syntax.isUnionType(call.syntax.child(inputs, 0)));

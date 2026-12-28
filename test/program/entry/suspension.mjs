@@ -1,6 +1,39 @@
 import { test } from "node:test";
 
 export function suspensionTests(compile, whole) {
+    test("a pool job is one owned transferable consuming call with the task result", () => {
+        const native = "export declare function start<T extends Sendable>(job: owned<once<() => T> & Sendable>): Task<T>;";
+        const entry = 'import { start } from "./native.ts"; export function run(): void { start<int32>(() => 4); }';
+        const facts = { ...whole, runtime: "task.spawn", fails: true, failslater: true, failsclose: true, reenters: false,
+            types: [{ takes: "any" }],
+            inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] };
+        const named = [{ name: "start", id: "worker", facts }];
+        compile(entry, { native, named });
+        for (const wrong of [native.replace("=> T", "=> int32"), native.replace("T extends Sendable", "T"),
+            native.replace("once<() => T>", "(() => T)"), native.replace(" & Sendable", "")]) {
+            compile('import { start } from "./native.ts"; export function run(): void {}', { native: wrong, named, refused: ["EXTERNAL02"] });
+        }
+    });
+
+    test("the thread handle stores one result and join consumes it", () => {
+        const native = `export declare class Thread<T extends Sendable> implements Unsafe<Sendable> {
+            join(this: owned<Thread<T>>): T;
+        }
+        export declare function spawn<T extends Sendable>(job: owned<once<() => T> & Sendable>): Thread<T>;`;
+        const named = [
+            { name: "Thread", id: "thread", facts: { runtime: "thread.handle", category: "owner",
+                release: "platform", types: [{ takes: "any" }] } },
+            { name: "Thread.join", id: "join", facts: { ...whole, runtime: "thread.join", fails: true, reenters: false, receiver: {}, inputs: [] } },
+            { name: "spawn", id: "spawn", facts: { ...whole, runtime: "thread.spawn", fails: true, reenters: false,
+                types: [{ takes: "any" }], inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] } }
+        ];
+        const prefix = 'import { spawn } from "./native.ts"; ';
+        compile(prefix + "export function run():int32 {const t=spawn<int32>(()=>42);return move(t).join();}", { native, named });
+        compile(prefix + "export function run():void {const t=spawn<void>(()=>{});move(t).join();}", { native, named });
+        compile(prefix + "export function run():void {const t=spawn<void>(()=>{});move(t).join();move(t).join();}",
+            { native, named, refused: ["LOCAL01"] });
+    });
+
     test("readiness and reference are library operations, outside the runtime roles", () => {
         for (const runtime of ["io.ready", "io.reference"]) {
             const native = "export declare function wait(): void;";

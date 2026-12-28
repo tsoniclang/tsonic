@@ -1,1 +1,1 @@
-function factory(): () => string { return undefined; }function undefined():string {return 'ok'}export function main(): void {}
+function factory(): () => string { return provideIt; }function provideIt():string {return 'ok'}export function main(): void {}

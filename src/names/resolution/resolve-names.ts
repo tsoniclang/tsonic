@@ -32,7 +32,7 @@ import { ClassConstants } from "./class-constants.js";
 import { BehindModule } from "../modules/namespaces.js";
 import { ungroup, variableName, type Resolution } from "../modules/resolution.js";
 import { modeName, takesQuotes } from "../bindings/quoted.js";
-import { Absence, BinderValue, ClassValue, ConstantValue, DeclaredType, Family, LocalValue, NamespaceValue, ParameterValue,
+import { BinderValue, ClassValue, ConstantValue, DeclaredType, Family, LocalValue, NamespaceValue, ParameterValue,
     firstSource, type TypeTarget, type ValueBinding } from "../declarations/symbol.js";
 
 // The cursor visits each node once in preorder. Only the resolution tables
@@ -117,7 +117,7 @@ export class Resolver {
         if (this.links.broken(name, false)) return true;
         const first = firstSource(value);
         const origin = first !== null ? this.declared.rows.at(first).name
-            : is<Absence>(value) ? null : this.links.importedType(name);
+            : this.links.importedType(name);
         return this.reports.report(Finding.invalidDecorator(syntax.span(site), spelling(syntax, site),
             origin === null ? null : syntax.span(origin)));
     }

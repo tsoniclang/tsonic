@@ -25,7 +25,7 @@ import { Overloads } from "../inference/overloads.js";
 import { Pattern } from "../values/patterns.js";
 import { takeQuotes } from "./quoting.js";
 import { ResourceUse } from "../resources/resources.js";
-import { copiesInput, Explicit, type Grant } from "../places/transfers.js";
+import { copiesInput, Explicit, type Grant, takeCallee } from "../places/transfers.js";
 import { Wrapping } from "../resources/unknowns.js";
 import type { Destination } from "../places/findings.js";
 
@@ -237,7 +237,13 @@ export class Apply implements ImplicitlyCopyable {
         const site = context.bindings.syntax().span(node);
         let inputs = new IdList<TypedExpression>();
         let valid = true;
-        if (rows.changes(target.callee)) context.flow.exclusive(rows, target.callee, site, reports);
+        let callee = target.callee;
+        if (context.headers.types().callableOnce(target.type)) {
+            const taken = takeCallee(context, rows, callee, reports);
+            if (taken === null) return faulty(context, rows, node);
+            if (!taken.same(callee)) emptied(context, rows, callee, site, reports);
+            callee = taken;
+        } else if (rows.changes(callee)) context.flow.exclusive(rows, callee, site, reports);
         for (let i: uint32 = 0; i < invocation.count(); i += 1) {
             const argument = invocation.argument(context.bindings, i);
             const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), true, argument);
@@ -249,7 +255,7 @@ export class Apply implements ImplicitlyCopyable {
         }
         if (!valid) return faulty(context, rows, node);
         const result = context.headers.types().resultType(target.type);
-        const call = rows.valueCall(target.callee, inputs);
+        const call = rows.valueCall(callee, inputs);
         const id = rows.expression(node, result, call);
         return noteFunction(context, rows, id);
     }

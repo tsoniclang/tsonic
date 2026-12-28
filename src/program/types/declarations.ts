@@ -6,7 +6,7 @@ import type { OperationRow } from "../../core/operations/operation.js";
 import { Begin } from "../../core/operations/build.js";
 import { isResult } from "../../core/storage/slot.js";
 import type { Body } from "../../core/bodies/body.js";
-import { Application, asyncSequenceForm, type BodyForm, Closure, constructorForm, Instance,
+import { Application, asyncSequenceForm, type BodyForm, Closure, ClosureSite, constructorForm, Instance,
     ordinaryForm, sequenceForm, taskForm, terminalForm } from "../../core/bodies/function.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
 import { CallSignature, Definition, Input } from "../../core/storage/signature.js";
@@ -112,7 +112,7 @@ export function publishClosure(headers: Headers, arrows: Arrows, code: owned<Ver
     const contract = signature(headers, row.type, code.body, form, rows);
     // The arrows follow their function.
     const owner = new Id<InstanceKey>(rows.instances.count() - 1);
-    rows.closures.append(new Closure(owner, new Origin(row.node, roleWritten), form, contract, move(code)));
+    rows.closures.append(new Closure(owner, new ClosureSite(new Origin(row.node, roleWritten), row.type), form, contract, move(code)));
 }
 
 // A declaration without a body, including an interface requirement.

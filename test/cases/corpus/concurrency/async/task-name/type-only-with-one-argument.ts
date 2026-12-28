@@ -1,4 +1,4 @@
-export function construct(): void { new Promise<int32>(); }
-export function member(): void { Promise.all(); }
-export function none(v: Promise): void {}
-export function two(v: Promise<int32, string>): void {}
+export function construct(): void { new WorkJob<int32>(); }
+export function member(): void { WorkJob.all(); }
+export function none(v: WorkJob): void {}
+export function two(v: WorkJob<int32, string>): void {}

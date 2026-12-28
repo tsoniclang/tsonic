@@ -98,6 +98,8 @@ export interface Targets {
     // How an operation on a value of this type gets the input at this position.
     passing(operation: BuiltIn, type: TypeId, position: uint32): PassingMode;
     // The inputs and the result of a function type.
+    convertsContract(from: TypeId, to: TypeId): boolean;
+    callableOnce(type: TypeId): boolean;
     input(type: TypeId, position: uint32): Input;
     output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;
