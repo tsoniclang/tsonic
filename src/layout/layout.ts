@@ -1,14 +1,14 @@
 import { ready, type ReadyTasks } from "@program/targets/control/ready";
 import type { ClassLayout } from "@core/storage/layout";
 import type { Selection } from "@program/targets/selection/selection";
-import type { DeliveryKey } from "@core/storage/key";
+import type { DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
-import { is, move, type origins, type borrow, type owned, type uint32 } from "@platform/core";
+import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
 import { Rounds } from "./rounds.js";
 import { Frames } from "@program/targets/control/frames";
@@ -19,12 +19,31 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
+import { Rows } from "../tree/rows.js";
+import type { RoutineName } from "../tree/routine.js";
+
+export class RoutineNames {
+    private positions: Uint32Vector;
+    private entries: Rows<RoutineName>;
+    constructor(count: uint32) {
+        this.positions = zeros(count);
+        this.entries = new Rows<RoutineName>();
+    }
+    add(this: mut<RoutineNames>, id: InstanceId, name: RoutineName): void {
+        this.positions.replace(id.position, this.entries.add(name).position + 1);
+    }
+    at(id: InstanceId): RoutineName {
+        return this.entries.row(this.positions.at(id.position) - 1);
+    }
+}
 
 export class EntryContext {
     readonly test: boolean;
     readonly timers: Uint32Vector;
     readonly iterators: List<uint32>;
-    constructor(program: Program, test: boolean, sites: List<uint32>, iterators: owned<List<uint32>>) {
+    readonly routines: RoutineNames;
+    constructor(program: Program, test: boolean, sites: List<uint32>, iterators: owned<List<uint32>>, routines: owned<RoutineNames>) {
+        this.routines = move(routines);
         this.iterators = move(iterators);
         this.test = test;
         let timers = zeros(rowCount(sites) === 0 ? 0 : program.externals());
@@ -67,6 +86,7 @@ export class Layout {
         return this.starts.body(position) || (registrations !== null && registrations.body(position));
     }
     readonly selection: borrow<Selection, selection>;
+    readonly routines: borrow<RoutineNames, context>;
     readonly rounds: Rounds;
     readonly frames: Frames;
     readonly immediate: ReadyTasks;
@@ -74,6 +94,7 @@ export class Layout {
     readonly releasing: origins<Releasing, selection>;
 
     constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
+        this.routines = context.routines;
         this.fields = move(fields);
         let slices = zeros(program.types.count());
         for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {

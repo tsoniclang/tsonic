@@ -217,9 +217,9 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
         out.text(path);
     } else {
         out.text("crate::");
-        out.text(row.module);
+        out.text(row.item.scope());
         out.text("::");
-        out.text(row.name);
+        out.text(row.item.name);
     }
     out.text("(");
     const inputs = is<Foreign>(row) ? row.inputs : is<Builtin>(row) ? row.inputs : row.inputs;

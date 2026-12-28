@@ -8,8 +8,6 @@ import type { Report } from "../selection/report.js";
 import type { Layout } from "../layout/layout.js";
 import { structName } from "../layout/class.js";
 import { partName, unionName } from "../layout/union.js";
-import { moduleName } from "../selection/modules.js";
-import { functionName } from "../selection/names.js";
 import { Fault, FaultCase } from "../tree/report.js";
 import { concat } from "../platform/format.js";
 
@@ -57,8 +55,8 @@ export function faultOf(program: Program, layout: Layout, report: Report): Fault
     const kind = program.field(program.at(fields, 0)).type;
     const code = program.field(program.at(fields, 1)).type;
     if (!program.types.kind(code).same(kindUnion) || program.types.memberCount(code) !== 3) return null;
-    const module = moduleName(program.instance(report.factory).module);
-    const factory = concat(concat(module, "::"), functionName(report.factory));
+    const item = layout.routines.at(report.factory);
+    const factory = concat(concat(item.scope(), "::"), item.name);
     let out = new Fault(structName(report.type), structName(report.detail), unionName(kind), unionName(code), factory);
     if (!kinds(program, layout, kind, out)) return null;
     let absent = false;

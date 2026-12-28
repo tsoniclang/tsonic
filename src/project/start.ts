@@ -4,13 +4,14 @@ import type { Instance } from "@core/bodies/function";
 import { kindTask } from "@types/domains/domains";
 import type { InstanceId } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
-import { moduleName } from "../selection/modules.js";
-import { functionName } from "../selection/names.js";
+import type { Layout } from "../layout/layout.js";
 import { Start } from "../tree/item.js";
 
-export function startModule(program: Program, main: InstanceId, tasks: boolean): Start {
+export function startModule(program: Program, main: InstanceId, layout: Layout): Start {
     const instance: borrow<Instance> = program.instance(main);
+    const item = layout.routines.at(main);
+    const tasks = layout.needsLoop(main.position);
     const task = program.types.kind(instance.signature.result).same(kindTask);
     const mode = instance.form.waits ? "future" : task ? "task" : tasks ? "loop" : "plain";
-    return new Start(moduleName(instance.module), functionName(main), !instance.code.effect().same(neverFails), mode);
+    return new Start(item.scope(), item.name, !instance.code.effect().same(neverFails), mode);
 }

@@ -22,6 +22,14 @@ import { ioFactory } from "./report.js";
 
 function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.yields && !row.effects.waits && row.effects.entries === walkOnly) return walker(out, tree, row);
+    const owner = row.item.owner;
+    if (owner !== null) {
+        out.text("impl crate::");
+        out.text(owner);
+        out.text(" {");
+        out.depth += 1;
+        out.line();
+    }
     if (row.effects.callsSelf) {
         out.text("#[allow(unconditional_recursion)]");
         out.line();
@@ -31,13 +39,17 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         out.text("#[inline]");
         out.line();
     }
-    out.text(row.effects.waits && !row.effects.yields ? "pub async " : "pub ");
+    out.text(owner === null ? "pub " : "pub(crate) ");
+    if (row.effects.waits && !row.effects.yields) out.text("async ");
     out.text(row.effects.contract ? "unsafe fn " : "fn ");
-    out.text(row.name);
+    out.text(row.item.name);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
-        parameter(out, tree, tree.parameters.at(tree.parameters.item(row.inputs, i)));
+        const input = tree.parameters.at(tree.parameters.item(row.inputs, i));
+        if (tree.receiver(input.name)) {
+            out.text(input.type.name === "&" ? "&self" : input.type.name === "&mut" ? "&mut self" : "mut self");
+        } else parameter(out, tree, input);
     }
     out.text(") -> ");
     const task = row.effects.waits && !row.effects.yields;
@@ -46,12 +58,19 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     printType(out, tree, row.result);
     if (task) out.text(">");
     else if (row.effects.fails) out.text(", tsonic_runtime::Failure>");
-    if (row.effects.yields) {
-        producer(out, tree, row);
-        if (!row.effects.waits && row.effects.entries === bothEntries) walker(out, tree, row);
-    } else {
+    if (row.effects.yields) producer(out, tree, row);
+    else {
         out.text(" ");
         block(out, tree, row.body);
+    }
+    if (owner !== null) {
+        out.depth -= 1;
+        out.line();
+        out.text("}");
+    }
+    if (row.effects.yields) {
+        producerBody(out, tree, row);
+        if (!row.effects.waits && row.effects.entries === bothEntries) walker(out, tree, row);
     }
     if (symbol !== null) fixedExport(out, tree, row, symbol);
 }
@@ -59,7 +78,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
 function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string): void {
     out.line();
     out.text("mod ts0_export_");
-    out.text(row.name);
+    out.text(row.item.worker);
     out.text(" {");
     out.depth += 1;
     out.line();
@@ -74,8 +93,14 @@ function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string)
     }
     out.text(") -> ");
     printType(out, tree, row.result);
-    out.text(" { super::");
-    out.text(row.name);
+    const owner = row.item.owner;
+    if (owner === null) out.text(" { super::");
+    else {
+        out.text(" { crate::");
+        out.text(owner);
+        out.text("::");
+    }
+    out.text(row.item.name);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
@@ -91,8 +116,6 @@ function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string)
 // Both storage forms enter the very same future. Only the adapter
 // returning an independent sequence needs a type-erased allocation.
 function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
-    const item = row.result.inner;
-    if (item === null) throw new Error("Missing producer item type");
     const mixed = !row.effects.waits && row.effects.entries === bothEntries;
     out.text(" { ");
     if (mixed) {
@@ -107,7 +130,7 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     } else out.text("tsonic_runtime::sequence::");
     out.text(row.effects.waits ? "async_sequence" : "sequence");
     out.text("(move |items| produce_");
-    out.text(row.name);
+    out.text(row.item.worker);
     out.text("(items");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         out.text(", ");
@@ -115,9 +138,14 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
     }
     out.text(row.effects.contract ? ")) }" : "))");
     out.text(mixed ? ") }" : " }");
+}
+
+function producerBody(out: mut<Writer>, tree: Tree, row: Routine): void {
+    const item = row.result.inner;
+    if (item === null) throw new Error("Missing producer item type");
     out.line();
     out.text(row.effects.contract ? "pub(crate) async unsafe fn produce_" : "pub(crate) async fn produce_");
-    out.text(row.name);
+    out.text(row.item.worker);
     out.text("(items: tsonic_runtime::sequence::Items<'_, ");
     printType(out, tree, tree.types.at(item));
     out.text(">");
@@ -131,7 +159,7 @@ function producer(out: mut<Writer>, tree: Tree, row: Routine): void {
 
 function argumentsOf(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text("Walk_");
-    out.text(row.name);
+    out.text(row.item.worker);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         out.text(binding(tree, tree.parameters.at(tree.parameters.item(row.inputs, i)).name));
@@ -225,7 +253,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
 // preserving the original visibility of a routine containing an index.
 function boundary(out: mut<Writer>, tree: Tree, row: Routine, native: boolean): void {
     out.text(native ? "mod ts0_native_" : "mod ts0_index_");
-    out.text(row.name);
+    out.text(row.item.worker);
     out.text(" {");
     out.depth += 1;
     out.line();
@@ -238,9 +266,10 @@ function boundary(out: mut<Writer>, tree: Tree, row: Routine, native: boolean): 
     out.depth -= 1;
     out.line();
     out.text("}");
+    if (row.item.owner !== null && !row.effects.yields) return;
     out.line();
     out.text(native ? "use ts0_native_" : "pub use ts0_index_");
-    out.text(row.name);
+    out.text(row.item.worker);
     out.text("::*;");
 }
 

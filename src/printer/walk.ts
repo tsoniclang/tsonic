@@ -13,7 +13,7 @@ export function walker(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (item === null) throw new Error("Missing item of a direct traversal");
     out.line();
     out.text("pub(crate) struct Walk_");
-    out.text(row.name);
+    out.text(row.item.worker);
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         out.text("pub(crate) ");
@@ -23,7 +23,7 @@ export function walker(out: mut<Writer>, tree: Tree, row: Routine): void {
     out.text(");");
     out.line();
     out.text("impl tsonic_runtime::sequence::Walk for Walk_");
-    out.text(row.name);
+    out.text(row.item.worker);
     out.text(" {");
     out.depth += 1;
     out.line();

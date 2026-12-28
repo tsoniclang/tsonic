@@ -25,8 +25,7 @@ import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/c
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { moduleName } from "../../selection/modules.js";
-import { externalName, externalWalk, functionName } from "../../selection/names.js";
+import { externalName, externalWalk } from "../../selection/names.js";
 import { NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, directSequence, Evaluate, runningIndependent, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -87,11 +86,11 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
     }
     if (!is<Id<InstanceKey>>(target)) return null;
     const instance: borrow<Instance> = program.instance(target);
-    const module = moduleName(instance.module);
+    const item = frame.layout.routines.at(target);
     const run = tree.expressions.run(args);
     const suspended = instance.form.waits || instance.form.yields;
     const contract = callerLoan(program, frame.layout, instance.signature, suspended);
-    const invocation = tree.expressions.add(new Invoke(module, functionName(target), run, !suspended && !instance.code.effect().same(neverFails), contract));
+    const invocation = tree.expressions.add(new Invoke(item, run, !suspended && !instance.code.effect().same(neverFails), contract));
     const result = row.result;
     if (result === null) return new Evaluate(invocation);
     return new Assign(frame.name(result), invocation);

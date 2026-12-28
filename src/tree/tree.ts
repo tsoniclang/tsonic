@@ -147,6 +147,16 @@ export class Tree {
     }
 
     private references: Uint32Vector;
+    private receivers: Uint32Vector;
+
+    markReceiver(this: mut<Tree>, id: Id<Binding>): void {
+        this.receivers.extend(id.position + 1);
+        this.receivers.replace(id.position, 1);
+    }
+
+    receiver(id: Id<Binding>): boolean {
+        return id.position < this.receivers.count() && this.receivers.at(id.position) !== 0;
+    }
 
     // The checked position is private to this round and names one
     // element of one source. Keep the iterator's reference beside it.
@@ -195,6 +205,7 @@ export class Tree {
         this.patterns = new PairIndex();
         this.nested = new Uint32Vector(0xffff_ffff);
         this.references = new Uint32Vector(0xffff_ffff);
+        this.receivers = new Uint32Vector(0xffff_ffff);
         this.elements = new Uint32Vector(0xffff_ffff);
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();
