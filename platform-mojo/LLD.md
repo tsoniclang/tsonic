@@ -126,7 +126,8 @@ boundary, including a failing host observation.
 
 Use the single opaque `Pointer<T extends Plain>` of
 [the pointer package](../pointers/docs/design.md#3-machine-operations)
-for the three range bindings and all six machine operations. Keep the
+for the three range bindings and all six machine operations. Identify
+the type by the checked `pointer.Pointer` runtime role. Keep the
 receiver a read input. Copy the address with identity, without a loan,
 owner, integer constructor or cross-thread capability. Use the exact
 preconditions in `common/contracts/pointers.json`. No operation
