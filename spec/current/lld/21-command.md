@@ -216,7 +216,6 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 
     export interface Target {
         name(): string;                                                 // "js"
-        providerSuffix(): string;                                       // "js" or "native"
         program(): string;                                              // "tsonic-js 0.3.0"
         ending(): string;                                               // of native files: ".mjs"
         input(content: owned<uint8[]>): InputBytes;                     // bytes for the frontend
@@ -269,7 +268,7 @@ Require the actual wrapper identity and target, the exact installed runtime name
 
 **Executor provider.** Call `plan.executor(wrapper)` for a native executor that also needs the [wait set](09-concurrency.md#6-threads). This includes the failure request once. Reserve both modules through the same verified installation. The additional `runtime.wait` object identifies one private module and the five export names. Resolve only a requested provider. Reject a missing, ambiguous or incompatible requested set with FILE05. See [provider selection](24-native-targets.md#runtime-providers).
 
-Stage every compiler wrapper with its own target key and the matching direct dependency on `@tsonic/common` at the release version. Set `runtime.package` to that package and `runtime.failure` to `{"module":"common:failure","factory":"makeReport"}`. Stage this additional entry for Rust, Mojo and C#.
+Stage every compiler wrapper with its own target key and the matching direct dependency on `@tsonic/common` at the release version. Set `runtime.package` to that package, `runtime.platform` to its direct supplier for this target, and `runtime.failure` to `{"module":"common:failure","factory":"makeReport"}`. Stage this additional entry for Rust, Mojo and C#.
 
 ```json
 "wait": {
@@ -390,7 +389,9 @@ Before creating a library, require a nonempty `plainName` for the command argume
 
 The shared command writes all three files. The editor chooses files with
 the target suffix before unsuffixed ones, e.g. `"moduleSuffixes": [".js", ""]`.
-The suffix is a dot followed by `Target.name()`. The editor paths for `node:*` and `js:*` use `Target.providerSuffix()` for the package name. JavaScript supplies `js`, C#, Rust and Mojo supply `native`, and the contract target supplies `x`. This setting has no effect on import resolution. Never replace existing
+The suffix is a dot followed by `Target.name()`. Derive library paths from
+the installed packages of the project. This setting has no effect on
+compiler import resolution. Never replace existing
 editor settings. The author sets up the platform project separately.
 `new` invokes no platform tool and neither writes nor updates package
 manifests, platform settings or tasks.
@@ -410,12 +411,15 @@ are later work. The current packages supply declarations.
 Set `useUnknownInCatchVariables` to false so the editor permits access to
 the caught error. The Tsonic checker enforces the error type.
 Use no emit, modern module syntax and bundler resolution so source imports
-may omit the suffix. Preserve the selected target suffix first. Map
-`node:*` to the target's installed node declarations, `js:*` to its
-globals package and `gpu:*` to the GPU package. Map installed source
-packages to their types entry, with source fallback for unpackaged projects. Give package subpaths their explicit source
-mapping where needed. A package whose import name differs from its npm
-name needs its own mapping. Never add an ambient wildcard module, guess a
+may omit the suffix. Preserve the selected target suffix first. Ask `Target.installed` for the
+project's direct dependencies. Use each library's name in `tsonic.json` and
+its declared targets, following the same rules as module resolution. Map
+a prefix such as `node:` to `node:*`. For an ordinary package map the name
+to its index and `name/*` to its subpaths. Give the paths relative to the
+project through the installation link when present, including hoisted
+installations. Try `types` before `src`. Include only a unique compatible
+provider for a name. Skip a package without usable library settings.
+Keep the default index lookup for other packages. Never add an ambient wildcard module, guess a
 runtime operation or change compiler lookup to make TypeScript accept a
 program. Keep existing user settings unchanged.
 
@@ -672,6 +676,19 @@ No step publishes or signs in.
 ### Proposed compiler selection
 
 Under this proposal a project could choose an installed compiler using an ordinary direct dependency and `{"targets":{"rust":{"compiler":"@example/rust"}}}`. Resolve the exact wrapper from that dependency. Check that its metadata declares the selected target and a compatible executable for the chosen host. Follow its declared runtime dependencies, verifying exact pins, shared instances and the absence of a dependency cycle. Obtain provider modules, exports and editor paths from the selected installation's metadata. No spelling confers a role. Reject ambiguous, missing or incompatible selections before starting a process. A project can replace the initial defaults. The wrapper and launcher must agree about the installation. This proposal does not change current settings acceptance.
+
+### Installed runtime identity
+
+Use the wrapper's `package.json` fields `tsonic.target`, `tsonic.runtime.package`
+and `tsonic.runtime.platform` for both launcher and direct backend entry.
+The first must match the selected target. Resolve the runtime from the wrapper
+and the supplier from the runtime. Require npm package names, direct edges
+pinned to the exact version of their owner, matching installed manifests and
+one physical runtime across selected targets. Verify the supplier's library
+settings name the selected target alone. Reject a dependency back to the
+runtime. Check before invoking any binary. The staging code chooses the package
+names for this distribution. The launcher derives no library identity from
+a target key or an import prefix.
 
 ### Command selection
 
