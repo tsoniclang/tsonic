@@ -109,6 +109,7 @@ export class Item {
     pointer: boolean;
     dependencies: string[];
     facts: Fact[];
+    nativeFile: boolean;
     link: Link;
     reason: string;
     signature: InputShape[] | null;
@@ -126,6 +127,7 @@ export class Item {
         this.pointer = false;
         this.dependencies = [];
         this.facts = [];
+        this.nativeFile = false;
         this.link = new Link(path);
         this.reason = "";
         this.signature = null;
@@ -162,6 +164,8 @@ export class Item {
 
     operation(this: mut<Item>, fails: boolean): void {
         this.whole("fails", fails ? "yes" : "no");
+        if (this.nativeFile) return;
+        for (const fact of this.facts) if (fact.name === "guard" || fact.name === "region") return;
         this.whole("reenters", this.closedFileOperation() ? "no" : "yes");
         this.whole("thread", "any");
         if (!this.link.unsafe) { this.whole("requires", "nothing"); }

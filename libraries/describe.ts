@@ -60,6 +60,7 @@ export function installedSource(folder: string, alias: string, file: string, rea
     for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
     const doc = new Document(new Json(move(rows), offset));
     let homes = new Homes(doc, alias);
+    homes.nativeFile = true;
     const path = sourceModule(doc, homes, alias, folder, file);
     if (path === null) {
         lib.code = "RUST_LINK";
@@ -119,6 +120,7 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
     for (let i: uint32 = 7; i < offset; i += 1) reader.files.add(rows[i]);
     const doc = new Document(new Json(move(rows), offset));
     let homes = new Homes(doc, root);
+    homes.nativeFile = root === "crate";
     inspect(doc, homes, requested, reader, result);
     return move(result);
 }

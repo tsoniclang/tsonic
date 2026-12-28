@@ -3,17 +3,25 @@ import { Forms, inputText } from "./forms";
 import { Json } from "./json";
 import { Form, nameOf, parameter } from "./signatures";
 
-function effects(item: mut<Item>, input: Form, position: uint32, receiver: boolean, escapes: boolean): void {
-    const subject = receiver ? "receiver" : "input";
+function effects(item: mut<Item>, input: Form, position: uint32, subject: string, escapes: boolean): void {
     const conversion = input.conversion;
-    if (conversion === "job" || conversion === "fresh") {
-        if (conversion === "job" && (!item.link.receiver || receiver)) item.reason = "a bounded job needs a receiver";
+    if (conversion === "job" || conversion === "fresh" || input.lock === "Guard") {
+        if (subject !== "input" || position !== 0 || escapes) {
+            item.reason = "a bounded input must be the first parameter and cannot escape in the result";
+        } else if (conversion === "job" && (!item.link.receiver || item.link.conversions[0] !== "&")) {
+            item.reason = "a bounded job needs a shared receiver";
+        } else if (conversion === "fresh" && item.link.immediate === "none") {
+            item.reason = "a fresh call needs a failure result";
+        } else if (input.lock === "Guard") {
+            item.facts.add(new Fact(subject, position, "guard", "exclusive", ""));
+            item.facts.add(new Fact(subject, position, "escapes", "no", ""));
+        } else item.facts.add(new Fact(subject, position, "region", conversion === "job" ? "receiver" : "fresh", ""));
         return;
     }
     if (conversion === "copy" || conversion.startsWith("raw-") || conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
         item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
     } else if (inputText(input).startsWith("owned<")) {
-        if (!receiver) item.facts.add(new Fact(subject, position, "keeps", "yes", ""));
+        if (subject === "input" && !item.nativeFile) item.facts.add(new Fact(subject, position, "keeps", "yes", ""));
         if (escapes) { item.facts.add(new Fact(subject, position, "escapes", "result", "")); }
     }
     if (!input.callback.isEmpty) {
@@ -86,7 +94,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>):
                 item.facts.add(new Fact(receiver ? "receiver" : "input", position, "writes", mode, item.link.immediate === "none" ? "none" : mode));
             }
         }
-        effects(item, input, position, receiver, carried || (" | " + result.origin + " | ").contains(" | " + name + " | "));
+        effects(item, input, position, receiver ? "receiver" : "input", carried || (" | " + result.origin + " | ").contains(" | " + name + " | "));
         if (!receiver) { position += 1; }
     }
     if (providers.count !== 0 && item.link.inputs.count > 1) {
@@ -143,11 +151,23 @@ function promoted(item: mut<Item>, address: boolean): string {
     return name + ": " + type;
 }
 
+function boundedResult(item: mut<Item>, result: Form): boolean {
+    for (const fact of item.facts) {
+        if (fact.name !== "region" && fact.name !== "guard") continue;
+        if (item.link.inputs.count !== (item.link.receiver ? 2 : 1) || result.text !== "void" || result.waits) {
+            item.reason = "a bounded call needs exactly one parameter and a synchronous void result";
+            return false;
+        }
+    }
+    return true;
+}
+
 export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: string): void {
     const j: borrow<Json> = forms.doc.json;
     const fn = forms.doc.inner(row);
     const sig = j.get(fn, "sig");
     const header = j.get(fn, "header");
+    item.nativeFile = forms.homes.nativeFile;
     item.signature = signature(forms, sig);
     if (j.field(sig, "is_c_variadic") === "true" &&
         (!item.owner.isEmpty || !forms.bounds.declaration.isEmpty || j.get(j.get(header, "abi"), "C") === 0 || j.field(header, "is_unsafe") !== "true")) {
@@ -182,6 +202,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     item.link.result = result.text;
     const args = extra(item, fixed, tail);
     if (!item.reason.isEmpty) { return; }
+    if (!boundedResult(item, result)) return;
     item.link.conversions.add(forms.leaf(result));
     for (const fact of forms.bounds.proven) item.link.proven.add(fact);
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }

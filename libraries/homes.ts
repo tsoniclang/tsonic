@@ -47,6 +47,7 @@ export class Homes {
     aliases: Map<string, string>;
     members: Set<string>;
     partial: boolean;
+    nativeFile: boolean;
     names: Map<uint32, string>;
     modules: Set<string>;
     derives: Set<string>;
@@ -63,6 +64,7 @@ export class Homes {
         this.aliases = new Map<string, string>();
         this.members = new Set<string>();
         this.partial = false;
+        this.nativeFile = false;
         this.derives = new Set<string>();
         this.redirects = new Map<string, string>();
         this.imported = new Map<string, string>();

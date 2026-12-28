@@ -161,6 +161,7 @@ export class Form {
     payload: string;
     waits: boolean;
     copy: boolean;
+    lock: string;
     callback: string;
     staticBound: boolean;
     sendBound: boolean;
@@ -180,6 +181,7 @@ export class Form {
         this.payload = "";
         this.waits = false;
         this.copy = false;
+        this.lock = "";
         this.callback = "";
         this.staticBound = false;
         this.sendBound = false;
@@ -205,6 +207,7 @@ export function lockInput(identity: string, payload: owned<Form>): Form {
         return missing("the lock must borrow its original payload representation");
     }
     const label = identity === "tsonic_runtime::mutex::Mutex" ? "Mutex" : "Guard";
+    payload.lock = label;
     payload.text = label + "<" + payload.text + ">";
     payload.binder = "";
     payload.copy = false;

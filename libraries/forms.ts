@@ -223,6 +223,7 @@ export class Forms {
         const slice = j.get(type, "slice");
         let child = this.read(slice === 0 ? type : slice, input ? "read-owner" : "inner");
         if (!child.error.isEmpty) { return move(child); }
+        if (!child.lock.isEmpty && (slice !== 0 || write !== (child.lock === "Guard"))) return missing("expected a shared mutex or an exclusive guard");
         if (!write && slice === 0 && child.conversion === "direct" && this.copyable(type)) { child.copy = true; }
         if (!write && slice === 0 && (child.conversion === "copy" || child.conversion === "copy-str")) {
             child.conversion = converted(input ? "ref-copy" : "deref", child);

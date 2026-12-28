@@ -13,9 +13,8 @@ use tsonic_runtime::Failure;
 
 pub struct Job { pub number: u32 }
 pub fn ordinary(item: &Job) -> u32 { item.number }
-pub fn observe(_lock: &Lock<u32>, held: &mut Held<'_, u32>) -> u32 {
-    *held.payload()
-}
+pub fn observe(_lock: &Lock<u32>) {}
+pub fn update(held: &mut Held<'_, u32>) { *held.payload_mut() = 7; }
 
 pub struct Workers<'s, 'e> { group: &'s Group<'s, 'e> }
 impl<'s, 'e> Workers<'s, 'e> {
@@ -52,19 +51,32 @@ export function main(): void {
     if (modules.count !== 1 || !modules[0].error.isEmpty) throw new Error("native inputs");
     let sawJob = false;
     let sawGuard = false;
+    let sawMutex = false;
     let ordinary = false;
     for (const item of modules[0].items) {
         const link: borrow<Link> = item.link;
+        let evidence = new Set<string>();
+        for (const fact of item.facts) {
+            if (fact.subject === "input" && fact.position === 0) evidence.add(fact.name + "=" + fact.value);
+            if (item.name !== "offer" && item.name !== "update" && item.name !== "observe") continue;
+            if (fact.name === "requires" || fact.name === "thread" || fact.name === "reenters" || fact.name === "keeps") {
+                throw new Error("unsupported native claim");
+            }
+        }
         if (item.name === "offer") {
             sawJob = link.receiver && link.inputs[1] === "owned<() => void>" &&
-                link.conversions.join(",") === "&,job,direct" && link.error === "failure";
+                link.conversions.join(",") === "&,job,direct" && link.error === "failure" && evidence.has("region=receiver");
         }
         if (item.name === "observe") {
-            sawGuard = link.inputs.join(",") === "Mutex<uint32>,mut<Guard<uint32>>" &&
-                link.conversions.join(",") === "&,&mut,direct";
+            sawMutex = link.inputs.join(",") === "Mutex<uint32>" && link.conversions.join(",") === "&,direct" &&
+                !evidence.has("guard=exclusive") && evidence.has("escapes=no");
+        }
+        if (item.name === "update") {
+            sawGuard = link.inputs.join(",") === "mut<Guard<uint32>>" && link.conversions.join(",") === "&mut,direct" &&
+                evidence.has("guard=exclusive") && evidence.has("escapes=no");
         }
         if (item.name === "ordinary") ordinary = link.inputs[0] === "Job" && link.conversions[0] === "&";
     }
-    if (!sawJob || !sawGuard || !ordinary) throw new Error("missing or misclassified native input");
+    if (!sawJob || !sawGuard || !sawMutex || !ordinary) throw new Error("missing or misclassified native input");
 }
 `;
