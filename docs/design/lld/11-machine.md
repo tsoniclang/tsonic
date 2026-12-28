@@ -144,6 +144,19 @@ resembling a job nor a list of completion classes establishes this
 contract. For other delivery protocols the author must describe the
 pending positions. Storage facts grant neither Send nor Sync.
 
+For native entry use effects.needsExecutor for the whole call. Read
+rules.input(i).executor in call operand order, including the receiver.
+A declared parameter position instead uses rules.parameter(i). A null
+rule keeps the ordinary callback convention. Keep the current executor
+for an ordinary callback that needs it. For receiver entry the native
+enter call passes the evaluated receiver to the once-only body. Ignore
+this hidden input only if the body has no demand. For fresh entry pass
+a plain job through directly. A job with executor demand instead goes
+through the selected closed launch wrapper once. Never capture the
+submitting executor in that job or call the program start as launch.
+Rejection retains the submitter’s original cleanup. These rules are
+independent of the bounded region tokens of part 6.
+
 The S1 selection supplies the driver and executor demand. Use the
 selected instance's BodyList position for body demand and the checked
 external effect for native calls. An empty driver selects no additional
