@@ -1490,6 +1490,36 @@ retired the waiters. Dropping a job still in that queue therefore
 requires no post and must release its input exactly once. Do not
 publish through the old native inbox on this path.
 
+### 34.9. Sequence requests, admission and worker ownership
+
+The checked point chooses the wait. A task body may contain both
+`Await` and `Advance`. Only `Await` owns the handle in `awaited`.
+For `Advance` retain the checked sequence request and test its
+answer in the producer head. A ready item or end continues directly
+through `arrived`. Do not read an empty task slot at an advance,
+on a wake, or during cancellation. A suspended sequence request
+cannot be resumed by a task ticket without its own producer adapter.
+
+Distinguish the core `Background` transfer from the callable
+`task.background`. The former has no failure edge. Keep a failed
+admission or its replacing end out of the caller's catch and offer
+it through the checked uncaught entry. A task failure after transfer
+remains a task failure in the common executor. Take the failed
+handle once. On success let its consumed release discard any unread
+typed result. The callable operation still propagates an admission
+failure to its caller and returns a stop right only on success.
+
+At worker entry move the publication resources and the complete
+Work out of the job before branching. No handler can read a
+partially consumed receiver. Use the owned local once on the chosen
+path. Copy a caught report's message for the native Error conversion
+of LLD 5 §13. The source failure remains whole through destruction.
+
+Run the two stream cases, HTTP/2, console, both DNS programs and
+filesystem promises with the compiled command and its corresponding
+runtime. Include worker refusal, failure, late success after
+cancellation and close with work still queued.
+
 ## 35. Mixed functions and tasks (16)
 
 ### 35.1. Function alternatives without captures
