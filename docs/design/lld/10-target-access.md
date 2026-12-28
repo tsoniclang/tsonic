@@ -161,6 +161,14 @@ where a provider owns nontrivial elements. Never take their addresses.
 
 The pointer package owns physical address arithmetic and any native
 element operations. Use its typed handle for an explicit raw allocation.
+For the checked pointer.Pointer role, use a readonly RawAddress<T> with
+one System.IntPtr field. Keep the closed Plain element type on the CLR
+handle. Identity compares the two addresses. The pointer.cast adapter
+takes the receiver by in and constructs the result with its address
+unchanged, even at zero. No pointer arithmetic, element access, pin,
+allocation or integer conversion is involved. The caller gains no proof
+for a subsequent access. Include this handle only when selected.
+
 For a pointer into managed storage carry its actual backing and index.
 Reproject per access. Never export an untracked interior address.
 The package owns offset, extent, alignment and overlapping copy proofs.
