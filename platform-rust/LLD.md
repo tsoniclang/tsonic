@@ -1119,3 +1119,14 @@ visible to checking. Do not grant permission to a library or a name.
 * Compare both selected reader projections. Reject wrong widths, a
   record of the same shape, a lost writable input, or a different
   overload. Check that unrelated imports retain their thread limit.
+
+#### S2.11.1. Reentry at worker calls
+
+For each bound operation in system/worker.ts warrant no reentry into
+Tsonic during that call. These forms take no callback. A transfer,
+poll of terminal size, time conversion, path or process query and
+child wait return synchronously. The same holds for name, account and
+interface lookups and their paired releases. Their providers must not
+call back into Tsonic. Native signal delivery only posts to the owner.
+Keep this premise local to the selected declarations. Test that no
+other form receives it and keep the existing unsafe checks.
