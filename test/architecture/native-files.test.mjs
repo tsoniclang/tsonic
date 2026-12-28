@@ -10,6 +10,8 @@ const moduleFile = join(compiler, "test/architecture/native-files.mjs");
 const { checkNativeFiles } = await import(pathToFileURL(moduleFile).href);
 
 const approved = [
+    ["platform-csharp/src/network/SocketCalls.cs", 18, "49b012596b377874f53081d82f0f3b97a8f1abb88a74c417849fe4d6ee8238af",
+        "Claude and Ada, 28 December 2026, 260 and A-2468. Platform C# LLD §3. Two address constructors, two membership options and the typed socket error."],
     ["platform-rust/src/native.rs", 61, "6aafb971d51594462df9808158eae47df34665f64fd5a4376c75e63b23b550d5",
         "Owner approval 2026-12-28, platform-rust LLD §S4.2 and child-service.md. Signal handler, install, Previous, restore and the prepare hook for setsid and dup2."],
 ];

@@ -1,7 +1,8 @@
+import { SocketCalls } from "./SocketCalls.cs";
 import { BitConverter } from "System";
-import { Dns, EndPoint, IPAddress, IPEndPoint, SocketAddress } from "System.Net";
+import { Dns, EndPoint, IPAddress, SocketAddress } from "System.Net";
 import { NetworkInterface } from "System.Net.NetworkInformation";
-import { AddressFamily, UnixDomainSocketEndPoint } from "System.Net.Sockets";
+import { AddressFamily } from "System.Net.Sockets";
 import { Address } from "./types";
 import { resolveHost as hostLookup } from "service:network/address";
 
@@ -23,8 +24,8 @@ export function ip(value: Address): IPAddress {
 }
 
 export function endpoint(value: Address): EndPoint {
-    if (value.family === 0) return new UnixDomainSocketEndPoint(value.text).asBase();
-    return new IPEndPoint(ip(value), int32(value.port)).asBase();
+    if (value.family === 0) return SocketCalls.UnixAddress(value.text);
+    return SocketCalls.InternetAddress(ip(value), int32(value.port));
 }
 
 function unixPath(address: SocketAddress): string {
