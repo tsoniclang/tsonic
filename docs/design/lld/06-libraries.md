@@ -402,3 +402,62 @@ Check one and two independent paths, a shadow trait, an extra bound, a
 missing required argument, both import orders, a method with an omitted
 size, failure after a write, and use after a consuming close. Keep the
 separate limit checks of §6.
+
+## 15. Foreign calls
+
+Apply [part 14 §4](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md#foreign-calls)
+at the declaration and again at the selected link. An installed module
+uses its defining type, overload, calling convention and origins from
+§§3–7 and 14. A typed native provider uses §8. A direct C call needs
+an independent description of the symbol and how arguments and results
+cross the binary boundary. A module description alone cannot certify a
+C layout. Apply the same rules to every library.
+
+The table distinguishes what the module reader accepts today from the
+proof needed for a C projection. A required proof describes an admission
+condition. It does not supply a binding. There is no general C declaration
+reader today. Keep an unsupported form out of the description with its
+reason. A false fact or conflicting link is an error. Every remaining
+caller obligation requires `unsafe` at the use. It cannot repair a
+missing layout, lifetime, error boundary or call convention.
+
+| Form | Mojo module today | Required facts for a projection or reason to refuse |
+| --- | --- | --- |
+| Numbers and booleans | §5 fixed scalar widths, Bool, scalar SIMD and top-level Int or UInt | Match sign and width. Validate Boolean encodings. Refuse implicit narrowing or treating Int as Int64 behind a mutable reference. |
+| Read pointer | Read input or immutable Span with checked element and origin | Keep the initialized range stable and readable for the loan. Reject a retained address or a concurrent write. |
+| Write pointer | Mutable initialized inputs. No general uninitialized output pointer. | Require exclusive storage and the initialized extent on success and failure. Never construct a reference to uninitialized bytes. |
+| Read and write pointer | Mutable input of the same type | Read initialized storage. Record writes on both exits. Reject overlap with a live incompatible loan. |
+| Null pointer | Supported Optional values only. No inferred raw nullable address. | Give the null alternative, its meaning and permitted count separately from an empty live span. |
+| Buffer and length | Read Slice through §5. A mutable Span in an explicit provider needs its own checked link. | State count slot, units, element size, alignment and direction. Check products and returned count before exposing data. |
+| Record by value | A described library struct can hide fields. §8 checks fields of an explicit provider. | Verify field order, size, alignment, padding and scalar validity for the selected call convention. Hidden layout blocks a C value. |
+| Record by pointer | A verified owner can lend its receiver. No inferred pointer to a C record. | Check the complete layout and lifetime, input initialization and exclusive writes. Never let temporary storage escape. |
+| Result through output | Ordinary result or checked mutable input. No automatic C out conversion. | Test the status first. Load only the initialized part. Give partial writes and cleanup for each exit. |
+| Zero-terminated text | String and StringSpan carry a length. Neither promises a terminator. | Supply the encoding, reject interior zero where required and hold terminated storage through the call. Check returned text before constructing a string. |
+| Borrowed pointer result | Explicit provider loan with the checked input origin. A returned StringSpan is copied. | Require the actual owner, extent and access mode. Reject temporary storage, a missing origin or a result that outlives the input. |
+| Owned pointer result | §14 can carry an opaque owner. An address alone is no owner. | Adopt once with its actual release operation. Handle null, failure and all early exits. Refuse an unknown destructor. |
+| Constant or static | No general import of a module variable by its spelling | Require exact type and initialization. Copy a constant. Mutable state needs verified synchronization and thread restrictions. |
+| Variable arguments | §5 defaulted parameters have fixed known types. Open variadic declarations are omitted. | Fix selector, promoted widths, argument count and fixed prefix per shape. Reject a call to open, fcntl or ioctl without those facts. |
+| Callback | Explicit provider callback with checked invocation facts. No arbitrary C callback from a closure. | Require a live context, calling convention, repetition, overlap, thread, failure route and final revocation. Never unwind across C. |
+| Error number | A raising module call reports failure. Its displayed text does not identify an error code. | State the precise failure predicate. Save the documented code immediately before allocation, cleanup or another call. Preserve an unknown code. |
+
+Mojo 1.3.0 `std/ffi/__init__.mojo` lines 1166–1217 take a static
+callee, a register-passable return type and the actual argument types.
+For a variadic C function use the verified `num_fixed_args` even at a
+site with constant arity. For example, a three-argument open has two
+fixed arguments. Apple arm64 passes the trailing argument differently.
+A fixed arity at the source alone does not prove this convention.
+
+### Evidence and remaining cases
+
+- `test/libraries/libraries.test.mjs` lines 26–38, 91, 151 and
+  381–423 cover unknown obligations, omission reasons, writes on
+  failure, defaults, nested types and accepted and rejected span origins.
+- `test/libraries/native-fields.test.mjs` lines 17–82, 129, 163 and
+  216 cover provider fields and type arguments, alias identity,
+  alignment, origin selection and destruction of nullable owners.
+- These are module and provider cases. They do not establish a general
+  C link. For each new projection require a valid case and a refusal
+  for every missing fact in its row. Include null versus empty, short
+  output and failure after a write, callback revocation, an overwritten
+  error number and the variadic calling convention on both supported
+  hosts. No coverage of these C cases is claimed here.
