@@ -4,7 +4,7 @@ import { Error, type mut, type uint32 } from "@platform/core";
 import { ownedPassing, readPassing, type TypeId } from "@types/rows/type-rows";
 import { loanForm, loanWide } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
-import { absence, armTag, scalarUnion } from "../../layout/union.js";
+import { absence, armTag } from "../../layout/union.js";
 import { runtimeArmloan, runtimeDroparm, runtimeFailure, runtimeLoanarm, runtimeLoanwide, runtimePartsof, runtimePutarm, runtimePutbits, runtimeUnpackarm,
     runtimeUnionarm, runtimeUnionLoan, runtimeUnionParts, runtimeUnionwords, runtimeWidearm, runtimeWideLoan,
     runtimeWordsin } from "../../runtime/catalog.js";
@@ -25,7 +25,7 @@ import { binary, type ExpressionId, integer, invoke1, invoke2, load, member, met
 import { heldAs, holding } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { lentSpot, Spot } from "../values/place.js";
-import { armType, loanType, loopParameter, typeOf1, typeOf2 } from "./typing.js";
+import { armType, loanType, loopParameter, typeOf1, typeOf2, valueType } from "./typing.js";
 
 function own(link: mut<Link>, name: string): ExpressionId {
     const self = link.tree.expressions.add(receiver);
@@ -251,8 +251,18 @@ export function writeUnion(link: mut<Link>, type: TypeId): void {
     const binding = link.struct(type);
     if (!nativeChoice(link, type)) return variant(link, type, binding, false);
     const payload = choiceType(link, type);
+    oneField(link, binding, "payload", payload);
+}
+
+export function writeScalarArm(link: mut<Link>, type: TypeId): void {
+    const binding = link.struct(type);
+    const field = valueType(link, type);
+    oneField(link, binding, "value", field);
+}
+
+function oneField(link: mut<Link>, binding: Id<Binding>, name: string, field: Id<Type>): void {
     let fields = new IdList<StructField>();
-    fields.append(link.tree.fields.add(new StructField("payload", payload)));
+    fields.append(link.tree.fields.add(new StructField(name, field)));
     const all = link.tree.fields.run(fields);
     const methods = link.tree.methods.run(new IdList<Method>());
     const form = new StructForm(false, false, copySilent, null, null);
@@ -266,11 +276,10 @@ export function deviceUnion(link: mut<Link>, type: TypeId): Id<Type> {
 }
 
 function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: boolean): void {
-    const scalar = device || scalarUnion(link.program, type);
     const bits = device || link.layout.bitsOnly(type);
     const copies = link.program.copies(type);
     const form = device ? new StructForm(false, false, copySilent, null, null)
-        : structForm(link, type, scalar ? copySilent : copies ? copyWritten : copyNever);
+        : structForm(link, type, copies ? copyWritten : copyNever);
     const count = wordCount(link, type, device);
     const word = link.plain(intrinsicUInt64);
     let fields = new IdList<StructField>();
@@ -281,12 +290,12 @@ function variant(link: mut<Link>, type: TypeId, binding: Id<Binding>, device: bo
     let methods = new IdList<Method>();
     const make = making(link, count);
     methods.append(link.tree.methods.add(make));
-    // The words are Copyable but never ImplicitlyCopyable. Mojo needs the two assignments for the scalar convention.
-    if (scalar || (!bits && copies)) {
+    // The words are Copyable but never ImplicitlyCopyable. Mojo needs the two assignments for the device convention.
+    if (device || (!bits && copies)) {
         const copy = copying(link, type, device);
         methods.append(link.tree.methods.add(copy));
     }
-    if (!scalar) {
+    if (!device) {
         const copy = copyingLoan(link, type);
         methods.append(link.tree.methods.add(copy));
     }

@@ -37,7 +37,7 @@ export function typedNumber(link: mut<Link>, arm: TypeId): ExpressionId { return
 
 // The value of an arm out of its union, which is gone afterwards.
 export function armOut(link: mut<Link>, union: TypeId, arm: TypeId, value: ExpressionId): ExpressionId {
-    if (nativeChoice(link, union)) return readChoice(link, value, arm);
+    if (nativeChoice(link, union)) return readChoice(link, union, value, arm);
     let inside = value;
     if (onlyArm(link.program, union) !== null) inside = runtimeCall(link, runtimeTakeOption, value);
     else {

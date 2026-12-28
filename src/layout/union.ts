@@ -1,7 +1,7 @@
 import { optionalPayload } from "@program/types/type-contents";
 import type { uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { type Kind, kindAbsence, kindBoolean, kindCallable, kindEntry, kindIndex, kindInterface, kindUnion } from "@types/domains/domains";
+import { type Kind, kindAbsence, kindBoolean, kindCallable, kindEntry, kindIndex, kindInterface, kindUInt32, kindUnion } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 
 // Mojo gets the value itself of such a type, and nobody sees an address of it.
@@ -24,7 +24,7 @@ export function tagged(program: Program, type: TypeId): boolean {
 // The tag of an arm is the same in every union of the program. Zero is absence.
 export function armTag(program: Program, arm: TypeId): uint32 { return absence(program, arm) ? 0 : arm.position + 1; }
 
-// Whether the bits of the union are its whole value: every arm is a number, a truth value or `null`.
+// Whether the bits of the union are its whole value: every arm is a scalar or `null`.
 export function scalarUnion(program: Program, type: TypeId): boolean {
     if (!program.types.kind(type).same(kindUnion)) return false;
     for (let position: uint32 = 0; position < program.types.memberCount(type); position += 1) {
@@ -32,4 +32,17 @@ export function scalarUnion(program: Program, type: TypeId): boolean {
         if (!absence(program, arm) && !scalar(program.types.kind(arm))) return false;
     }
     return true;
+}
+
+// An alternative selected by its Mojo type must differ from every other alternative in this union.
+export function wrappedArm(program: Program, union: TypeId, arm: TypeId): boolean {
+    const kind = program.types.kind(arm);
+    if (!kind.same(kindIndex) && !kind.same(kindEntry)) return false;
+    for (let i: uint32 = 0; i < program.types.memberCount(union); i += 1) {
+        const other = program.types.member(union, i);
+        if (other.same(arm)) continue;
+        const next = program.types.kind(other);
+        if (next.same(kind) || (kind.same(kindIndex) && next.same(kindUInt32))) return true;
+    }
+    return false;
 }

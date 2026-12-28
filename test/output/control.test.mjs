@@ -381,3 +381,49 @@ export function main(): void {
     assert.doesNotMatch(body("duplicate"), /match /);
     assert.equal(runOutput(files, "ordered-cases"), "");
 });
+
+test("an index alternative keeps its extent beside another index and its native number", () => {
+    const source = `
+export type Index_2 = boolean | int32;
+type Both = Index<2> | Index<4> | uint32 | null;
+export function read(x: Both): int32 {
+    if (x === null) return 0;
+    if (is<Index<2>>(x)) {
+        const xs: int32[2] = [10, 11];
+        return xs[x];
+    }
+    if (is<Index<4>>(x)) {
+        const ys: int32[4] = [20, 21, 22, 23];
+        return ys[x];
+    }
+    return x === 1 ? 31 : 32;
+}
+function widen(x: Index<2> | int32): Index<2> | uint32 | int32 { return x; }
+function back(x: Index<2> | uint32 | int32): Index<2> | int32 {
+    if (is<uint32>(x)) return -1;
+    return x;
+}
+function pair(x: Index<2> | Index<4>): Both { return x; }
+export function flag(x: Index_2): boolean { return is<boolean>(x); }
+export function main(): void {
+    const a = Index.from<2>(1);
+    const b = Index.from<4>(1);
+    const number: uint32 = 1;
+    if (read(a) !== 11 || read(b) !== 21 || read(number) !== 31 || read(null) !== 0) throw new Error("arms");
+    if (a === null || b === null) throw new Error("bad");
+    if (read(pair(a)) !== 11 || read(pair(b)) !== 21) throw new Error("pair");
+    if (!is<Index<2>>(back(widen(a))) || !flag(true)) throw new Error("back");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /\.payload\.isa\[Index_2\]\(\)/);
+    assert.match(code, /\.payload\[Index_4\]\.value/);
+    assert.equal(code.match(/struct Index_2\(/g)?.length, 1);
+    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|\.tag|Pointer\[|Unsafe/);
+    assert.equal(runOutput(files, "index-alternatives"), "");
+    const library = projectsOf({ source, library: true }).projects[0];
+    const types = library.files.find(f => f.path === "tsonic_types.mojo").text;
+    assert.match(types, /struct Index_2\(.*\):\s+var payload: Variant\[/);
+    assert.match(types, /struct Index_2_1\(.*\):\s+var value: UInt32/);
+});

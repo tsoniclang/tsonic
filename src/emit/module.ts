@@ -6,7 +6,7 @@ import { type borrow, is, move, type mut, type owned, type uint32 } from "@platf
 import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { kindCallable, kindSequence, kindUnion } from "@types/domains/domains";
+import { kindCallable, kindEntry, kindIndex, kindSequence, kindUnion } from "@types/domains/domains";
 import { homeKept } from "../layout/constant.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched } from "../layout/union.js";
@@ -33,7 +33,7 @@ import { writeSequence } from "./types/sequence.js";
 import { writeSteps } from "./releases/step.js";
 import { writeStruct } from "./types/struct.js";
 import { valueType } from "./types/typing.js";
-import { writeUnion } from "./types/variant.js";
+import { writeScalarArm, writeUnion } from "./types/variant.js";
 
 function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
     const body = layout.bodies.instance(id);
@@ -106,6 +106,7 @@ function writeStructs(link: mut<Link>, program: Program, layout: Layout, names: 
         } else if (dispatched(kind)) writeDispatch(link, row.type, callbacks);
         else if (kind.same(kindSequence)) writeSequence(link, row.type);
         else if (kind.same(kindUnion)) writeUnion(link, row.type);
+        else if (kind.same(kindIndex) || kind.same(kindEntry)) writeScalarArm(link, row.type);
         else writeStruct(link, program, layout, row.type);
         for (let i: uint32 = 0; i < rowCount(row.aliases); i += 1) {
             const alias = link.common(rowAt(row.aliases, i));

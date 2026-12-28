@@ -175,7 +175,7 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
         const arm = link.program.types.member(type, i - 1);
         if (absence(link.program, arm)) continue;
         const number = integer(link.tree, armTag(link.program, arm));
-        const test = tag === null ? testChoice(link, value, arm) : binary(link.tree, operatorEqual, tag, number);
+        const test = tag === null ? testChoice(link, type, value, arm) : binary(link.tree, operatorEqual, tag, number);
         const part = selected(link, spot, arm);
         const child = at.part(link, launch, arm.position);
         const item = encode(link, launch, child, part);

@@ -31,8 +31,8 @@ function presence(link: mut<Link>, union: ExpressionId, arm: TypeId): Expression
     return binary(link.tree, absence(link.program, arm) ? operatorIs : operatorIsNot, union, none);
 }
 
-function testArm(link: mut<Link>, variant: boolean, value: ExpressionId, arm: TypeId): ExpressionId {
-    if (variant) return testChoice(link, value, arm);
+function testArm(link: mut<Link>, variant: TypeId | null, value: ExpressionId, arm: TypeId): ExpressionId {
+    if (variant !== null) return testChoice(link, variant, value, arm);
     const number = integer(link.tree, armTag(link.program, arm));
     return binary(link.tree, operatorEqual, value, number);
 }
@@ -56,9 +56,9 @@ export function test(frame: mut<Frame>, source: Source, variables: Variables, op
         const type = variant ? valueType(frame.link, spot.type) : frame.link.plain(intrinsicUInt32);
         tag = frame.keep(tag, type);
     }
-    let result = testArm(frame.link, variant, tag, source.code.body.at(operation.arms, 0));
+    let result = testArm(frame.link, variant ? spot.type : null, tag, source.code.body.at(operation.arms, 0));
     for (let position: uint32 = 1; position < operation.arms.count; position += 1) {
-        const one = testArm(frame.link, variant, tag, source.code.body.at(operation.arms, position));
+        const one = testArm(frame.link, variant ? spot.type : null, tag, source.code.body.at(operation.arms, position));
         result = binary(frame.link.tree, operatorOr, result, one);
     }
     give(frame, source, variables, operation.result, new Result(result, false));
@@ -115,10 +115,10 @@ function noLoan(link: mut<Link>, to: TypeId, wanted: LoanForm): ExpressionId {
 }
 
 function selected(link: mut<Link>, row: Conversion, value: ExpressionId, type: TypeId): ExpressionId {
-    if (nativeChoice(link, row.from)) return testChoice(link, value, type);
+    if (nativeChoice(link, row.from)) return testChoice(link, row.from, value, type);
     if (!tagged(link.program, row.from)) return presence(link, value, type);
     const tag = member(link.tree, value, "tag");
-    return testArm(link, false, tag, type);
+    return testArm(link, null, tag, type);
 }
 
 // Only scalar arms can cross this boundary. A consumed non-scalar source opens in the selected branch only.

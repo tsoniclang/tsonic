@@ -1,9 +1,8 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
-import { kindBoolean } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { absence, tagged } from "../../layout/union.js";
+import { absence, scalarUnion, tagged, wrappedArm } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
 import { Choice, Subscript, Take } from "../../tree/expression.js";
 import { FunctionItem } from "../../tree/item.js";
@@ -15,15 +14,19 @@ import { bare } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
-// The nominal type of an index or entry can coincide with another native arm.
 export function nativeChoice(link: Link, type: TypeId): boolean {
-    if (link.gpu.device !== null || !tagged(link.program, type)) return false;
-    for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
-        const arm = link.program.types.member(type, i);
-        const kind = link.program.types.kind(arm);
-        if (!kind.numeric() && !kind.same(kindBoolean) && !absence(link.program, arm)) return false;
-    }
-    return true;
+    return tagged(link.program, type) && scalarUnion(link.program, type);
+}
+
+function choiceArm(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
+    if (!wrappedArm(link.program, union, arm)) return valueType(link, arm);
+    const binding = link.struct(arm);
+    return link.plain(binding);
+}
+
+function selector(link: mut<Link>, union: TypeId, arm: TypeId): ExpressionId {
+    const type = choiceArm(link, union, arm);
+    return typeValue(link.tree, type);
 }
 
 export function choiceType(link: mut<Link>, type: TypeId): Id<Type> {
@@ -31,7 +34,7 @@ export function choiceType(link: mut<Link>, type: TypeId): Id<Type> {
     let arms = new IdList<Type>();
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
-        arms.append(valueType(link, arm));
+        arms.append(choiceArm(link, type, arm));
     }
     const inputs = link.tree.types.run(arms);
     return link.tree.types.add(new Type(binding, inputs));
@@ -51,6 +54,10 @@ export function makeChoice(link: mut<Link>, type: TypeId, arm: TypeId, value: Ex
         const width = nativeType(link, arm);
         item = invoke1(link.tree, width, value);
     }
+    if (wrappedArm(link.program, type, arm)) {
+        const make = selector(link, type, arm);
+        item = invoke1(link.tree, make, item);
+    }
     const payload = choiceType(link, type);
     const variant = typeValue(link.tree, payload);
     const inside = invoke1(link.tree, variant, item);
@@ -64,18 +71,19 @@ function payload(link: mut<Link>, value: ExpressionId): ExpressionId {
     return member(link.tree, place, "payload");
 }
 
-export function testChoice(link: mut<Link>, value: ExpressionId, arm: TypeId): ExpressionId {
+export function testChoice(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
     const inside = payload(link, value);
     const isa = member(link.tree, inside, "isa");
-    const type = nativeType(link, arm);
+    const type = selector(link, union, arm);
     const callee = link.tree.expressions.add(new Subscript(isa, type));
     return invoke0(link.tree, callee);
 }
 
-export function readChoice(link: mut<Link>, value: ExpressionId, arm: TypeId): ExpressionId {
+export function readChoice(link: mut<Link>, union: TypeId, value: ExpressionId, arm: TypeId): ExpressionId {
     const inside = payload(link, value);
-    const type = nativeType(link, arm);
-    return link.tree.expressions.add(new Subscript(inside, type));
+    const type = selector(link, union, arm);
+    const item = link.tree.expressions.add(new Subscript(inside, type));
+    return wrappedArm(link.program, union, arm) ? member(link.tree, item, "value") : item;
 }
 
 // A conditional pop must stay inside the present branch. Bind the result as one argument there.
@@ -89,11 +97,11 @@ function present(link: mut<Link>, from: TypeId, to: TypeId): Id<Binding> {
     let result: ExpressionId | null = null;
     for (let i = link.program.types.memberCount(from); i > 0; i -= 1) {
         const arm = link.program.types.member(from, i - 1);
-        const item = readChoice(link, value, arm);
+        const item = readChoice(link, from, value, arm);
         const one = makeChoice(link, to, arm, item);
         if (result === null) result = one;
         else {
-            const test = testChoice(link, value, arm);
+            const test = testChoice(link, from, value, arm);
             result = link.tree.expressions.add(new Choice(test, one, result));
         }
     }

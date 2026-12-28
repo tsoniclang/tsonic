@@ -1,5 +1,6 @@
 import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents, WeakPart } from "@program/types/type-contents";
+import { scalar } from "../layout/union.js";
 import { raises } from "../layout/raising.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -109,7 +110,7 @@ function definitions(program: Program, contents: TypeContents, names: OutputName
     if (program.main !== null) return move(result);
     for (let i: uint32 = 0; i < names.structs.count(); i += 1) {
         const source = names.structs.row(i);
-        if (visible.at(source.type.position) === 0) continue;
+        if (scalar(program.types.kind(source.type)) || visible.at(source.type.position) === 0) continue;
         const home = source.module;
         const module = home === null ? typesModule : names.modules.path(home);
         const origin = source.origin;
