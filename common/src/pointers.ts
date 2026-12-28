@@ -3,8 +3,16 @@ import { Plain } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { unsafe } from "lang:unsafe";
 import { type Pointer, heapAllocate, freeBlock, copyPrefix } from "platform:pointers";
+import { mappedAddress } from "platform:words";
 export { Pointer } from "platform:pointers";
 export { readVolatile, writeVolatile } from "platform:words";
+
+attr(native({ requires: { text: "Supply a mapped address aligned for T and permitted for the intended access. Keep the mapping live and stationary through every use of the pointer and its derivatives." } }));
+export function pointerAt<T extends Plain>(address: uint64): Pointer<T> {
+    if (address === 0) throw new Error("A mapped address cannot be zero");
+    const bytes = unsafe(() => mappedAddress(address));
+    return bytes.cast<T>();
+}
 
 attr(native({ runtime: "pointer.address", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice." } }), { source: native({ escapes: "no", writes: ["none", "none"] }) });
 export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;

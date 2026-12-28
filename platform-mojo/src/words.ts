@@ -1,6 +1,7 @@
 import { attr, native } from "lang:attributes";
 import { type Pointer } from "./pointers";
 import {
+    from_address,
     read_i8, write_i8,
     read_u8, write_u8,
     read_i16, write_i16,
@@ -11,6 +12,11 @@ import {
     read_u64, write_u64,
     fence_acquire, fence_release, fence_acquire_release, fence_sequential
 } from "./word_ops.mojo";
+
+attr(native({ binds: from_address, thread: "any", fails: false, reenters: false,
+    requires: { text: "Supply a nonzero mapped address with permission to recover the pointer. Keep its storage live and stationary through every use." } }),
+    { address: native({ escapes: "no" }) });
+export declare function mappedAddress(address: uint64): Pointer<uint8>;
 
 attr(native({ binds: read_i8, thread: "any", fails: false, reenters: false, requires: { text: "Read one initialized, readable naturally aligned word of exactly this width at a live stationary address. Respect the device protocol and prevent conflicting access." } }), { p: native({ escapes: "no" }) });
 export declare function readVolatile(p: Pointer<int8>): int8;

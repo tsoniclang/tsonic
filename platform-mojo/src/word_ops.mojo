@@ -1,6 +1,9 @@
 from std.atomic import Ordering, fence
 
 
+def from_address(address: UInt64) -> Pointer[UInt8, MutUntrackedOrigin]:
+    return Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(address))
+
 def read_i8(p: Pointer[Int8, ImmUntrackedOrigin]) -> Int8:
     return p.unsafe_load[volatile=True, invariant=False]()
 

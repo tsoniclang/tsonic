@@ -1,5 +1,9 @@
 use std::sync::atomic::{fence, Ordering};
 
+pub fn from_address(address: u64) -> *mut u8 {
+    std::ptr::with_exposed_provenance_mut::<u8>(address as usize)
+}
+
 // Each caller supplies a valid aligned word for exactly this access.
 pub unsafe fn read_i8(p: *const i8) -> i8 { unsafe { std::ptr::read_volatile(p) } }
 pub unsafe fn write_i8(p: *mut i8, value: i8) { unsafe { std::ptr::write_volatile(p, value) } }

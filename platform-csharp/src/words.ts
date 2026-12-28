@@ -3,6 +3,11 @@ import { unsafe } from "lang:unsafe";
 import { type Pointer } from "./pointers";
 import { WordAccess } from "./WordAccess.cs";
 
+attr(native({ binds: WordAccess.FromAddress, thread: "any", fails: false, reenters: false,
+    requires: { text: "Supply a nonzero mapped address with permission to recover the pointer. Keep its storage live and stationary through every use." } }),
+    { address: native({ escapes: "no" }) });
+export declare function mappedAddress(address: uint64): Pointer<uint8>;
+
 attr(native({ binds: WordAccess, category: "handle" }), {
     ReadInt8: [native({ thread: "any", fails: false, reenters: false, requires: { text: "Read one initialized, readable naturally aligned word of exactly this width at a live stationary address. Respect the device protocol and prevent conflicting access." } }), { p: native({ escapes: "no" }) }],
     WriteInt8: [native({ thread: "any", fails: false, reenters: false, requires: { text: "Hold exclusive permission to write one naturally aligned word of exactly this width at a live stationary address. Respect the device protocol and prevent conflicting access." } }), { p: native({ escapes: "no" }), value: native({ escapes: "no" }) }],

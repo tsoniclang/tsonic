@@ -4,6 +4,8 @@ namespace Tsonic.Platform;
 
 public static class WordAccess
 {
+    public static unsafe byte* FromAddress(ulong address) => (byte*)(nuint)address;
+
     public static unsafe sbyte ReadInt8(sbyte* p) => Volatile.Read(ref *p);
     public static unsafe void WriteInt8(sbyte* p, sbyte value) => Volatile.Write(ref *p, value);
     public static unsafe byte ReadUInt8(byte* p) => Volatile.Read(ref *p);
