@@ -77,8 +77,6 @@
         "net/options",
         "net/server",
         "net/socket",
-        "network/context",
-        "network/pool",
         "os/constants",
         "os/values",
         "path/glob",

@@ -1,6 +1,6 @@
-import { Endpoint, read, write, ready, close } from "platform:io";
+import { Endpoint, read, write, ready, close, waitReady } from "platform:io";
 import {
-    open, bind, listen, connect, accept, name, idle, halfClose, datagramPeer,
+    open, bind, listen, connect, accept, name, halfClose, datagramPeer,
     receive, send, setOption, bufferSize
 } from "platform:network/socket";
 import {
@@ -23,7 +23,7 @@ export function openSocket(family: int32, datagram: boolean): Port {
 export function bindSocket(socket: Port, address: Address): void { bind(socket, address); }
 export function socketName(socket: Port, peer: boolean): Address { return name(socket, peer); }
 export function closeSocket(socket: Port): void { close(socket); }
-export function socketIdle(socket: Port): boolean { return idle(socket); }
+export function socketIdle(socket: Port): boolean { return waitReady([socket], [false], 0).count === 0; }
 export function listenOn(socket: Port, backlog: int32): void { listen(socket, backlog); }
 
 export function configure(socket: Port, request: Option): void {
