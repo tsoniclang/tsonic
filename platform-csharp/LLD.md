@@ -117,3 +117,52 @@ Reject invalid kinds, lengths, Unicode and trailing partial entries before
 publishing either vector. Do not expose a Rust allocation or retain the
 caller's buffer. Validate ranges and platform sizes at the ABI boundary.
 A host call needs its own approved description and generated binding.
+
+## 6. Processes and system information
+
+Use the process, process/native, os, system/context, system/host and
+child_process/system contracts. Keep validation and public result types in
+node-native. Use one observation per result. A failed query cannot supply
+a successful zero reading. Propagate host failures and dispose temporary
+Process handles on both exits. Acquire no privilege to read a metric.
+
+* Environment owns the process identifier, arguments, machine name, working
+  directory and environment. Keep missing distinct from empty. Snapshot
+  keys before iteration. Give child creation a private environment copy.
+  An ordinary launch exposes the executable followed by the full argument
+  vector. A managed worker needs its verified entry identity before stripping
+  launch arguments. Keep the worker channel single-use. Never trust a string
+  in the environment or an argument alone to establish worker identity.
+* Process.GetCurrentProcess supplies start time, CPU time and resident bytes.
+  Use Stopwatch ticks and Frequency for monotonic nanoseconds. Scale the
+  remainder separately. Anchor process age once to the UTC start time and
+  advance on the monotonic clock. CPU times use microseconds. A request for
+  thread time needs its own clock. Report the larger of committed GC memory
+  and live bytes as heap capacity. External and array-buffer counters cover
+  allocations held outside the managed heap.
+* Use OperatingSystem and RuntimeInformation for OS and architecture.
+  Report process and OS architecture separately, including a translated
+  process. Use Environment.ProcessorCount for available parallelism and
+  TickCount64 for uptime in seconds. Use kernel information for exact
+  release and version strings. On Linux read kernel text, memory and load
+  counters in procfs. Parse checked, bounded fields, convert KiB once and
+  use common:process/memory for cgroup membership and ancestor limits.
+  Preserve the distinct finite-zero and unlimited cases.
+* Write a complete UTF-8 sequence to the selected standard stream through
+  Console.OpenStandardOutput or OpenStandardError. Close only the acquired
+  wrapper. Observe redirection separately on each standard descriptor.
+  Console dimensions alone cannot implement descriptor-specific queries.
+* Use ProcessStartInfo.ArgumentList without a shell for child setup.
+  Keep the plan local, distinguish an empty environment from inheritance
+  and stage all redirects before Start. A successful child owns its process
+  and pipes through draining and exit. Preserve binary output and limits.
+  Drain both pipes concurrently with input. Completion, cancellation and
+  launch failure each retire their own resources once. Keep termination
+  by signal distinct from ordinary exit. A forced kill cannot implement a
+  request for another signal.
+
+Still open are POSIX credentials, process masks, exact system and thread
+resource usage, worker entry and status, signal and error tables, OS title,
+priority, terminal size, detached sessions and pipe ownership with the stream
+provider. Use the selected service for each missing operation only after its
+individual decision. Never add a local native method to bridge a gap.
