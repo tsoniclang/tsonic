@@ -533,49 +533,37 @@ release binaries to exercise both first resume and first close.
 
 ## 16. Consuming calls, threads and pooled jobs
 
-Use part 6 of the shared design for invocation and part 9 for transfer.
-In layout and tree keep callableOnce separate from the native callback
-time contract. Carry threadQualified through storage, including the Send
-and Sync bounds of erased functions and interfaces. A threadBound
-owner cannot supply either guarantee. Preserve the checked type at every
-producer and consumer. Rust also checks the concrete job, result and
-failure at the handoff. No assertion on an erased address proves transfer.
+Use part 6 of the shared design for invocation and part 9 for transfer. In layout and tree keep
+callableOnce separate from the native callback time contract. Carry threadQualified through storage,
+including the Send and Sync bounds of erased functions and interfaces. A threadBound owner cannot supply
+either guarantee. Preserve the checked type at every producer and consumer. Rust also checks the concrete
+job, result and failure at the handoff. No assertion on an erased address proves transfer.
 
-For a checked Widen between interfaces apply the trait row of part 4
-§7. In layout record the reached supplier edges. The weaker trait is a
-supertrait of the supplier. Each concrete delivery supplies each reached
-weaker trait once, with the same methods in slot order and the same
-concrete end. Adapt the result to each requirement's failure convention.
-Qualify calls and ends that have an inherited name. Rust upcasts the
-existing box or reference at the checked conversion. It keeps the backing
-allocation and lifetime. No union, wrapper allocation or new loan is
-needed. Check a qualified shape passed on as an ordinary shape when only
-the weaker method returns a Result.
+For a checked Widen between interfaces apply the trait row of part 4 §7. In layout record the reached
+supplier edges. The weaker trait is a supertrait of the supplier. Each concrete delivery supplies each
+reached weaker trait once, with the same methods in slot order and the same concrete end. Adapt the result
+to each requirement's failure convention. Qualify calls and ends that have an inherited name. Rust upcasts
+the existing box or reference at the checked conversion. It keeps the backing allocation and lifetime. No
+union, wrapper allocation or new loan is needed. Check a qualified shape passed on as an ordinary shape
+when only the weaker method returns a Result.
 
-In emit/operations take a consuming callee into the checked preparation
-slot before evaluating further arguments. Its planned end releases the
-environment on preparation failure. Invoke by value. For an owned capture
-environment use the typed binding of part 4 with a consuming receiver
-and FnOnce. In emit/routine move the fields into the body capture slots.
-Their checked moves and exits end just the remainder, including on failure.
-A job never called ends its whole environment through TryRelease.
-Use Closure.type for each body. At a checked Widen between callable
-contracts keep the source in a typed case of the destination. The
-contract can only lose rights, so these cases cannot form a cycle.
-Invoke the original callable with its own receiver and failure form.
-A repeatable supplier keeps its environment until the prepared end.
-A consuming literal takes its fields and leaves an empty case at that
-end. In both cases the checked caller still ends the preparation slot.
-A worker does the equivalent at its boundary. A failing end displaces
-the result and runs its end before publishing the resulting failure.
+In emit/operations take a consuming callee into the checked preparation slot before evaluating further
+arguments. Its planned end releases the environment on preparation failure. Invoke by value. For an owned
+capture environment use the typed binding of part 4 with a consuming receiver and FnOnce. In emit/routine
+move the fields into the body capture slots. Their checked moves and exits end just the remainder,
+including on failure. A job never called ends its whole environment through TryRelease. Use Closure.type
+for each body. At a checked Widen between callable contracts keep the source in a typed case of the
+destination. The contract can only lose rights, so these cases cannot form a cycle. Invoke the original
+callable with its own receiver and failure form. A repeatable supplier keeps its environment until the
+prepared end. A consuming literal takes its fields and leaves an empty case at that end. In both cases the
+checked caller still ends the preparation slot. A worker does the equivalent at its boundary. A failing
+end displaces the result and runs its end before publishing the resulting failure.
 
-In emit/adapters/runtime and printer/runtime use the checked runtime
-roles. Both starts take the one nullary job at input zero. Preserve its
-failure bit and the result end operation, including for unit. A refused
-start takes back and ends the unstarted job once before raising the
-start error subject to cleanup. Convert the OS message to runtime Text at
-this boundary and retain the source site. Never retry. Keep invocation, release
-and wake outside locks.
+In emit/adapters/runtime and printer/runtime use the checked runtime roles. Both starts take the one
+nullary job at input zero. Preserve its failure bit and the result end operation, including for unit. A
+refused start takes back and ends the unstarted job once before raising the start error subject to
+cleanup. Convert the OS message to runtime Text at this boundary and retain the source site. Never retry.
+Keep invocation, release and wake outside locks.
 
 * thread.spawn uses std::thread::Builder and a shared locked optional
   job so a refused spawn can recover it. The worker takes it once.
