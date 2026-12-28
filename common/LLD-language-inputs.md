@@ -17,7 +17,11 @@ time operations. Preserve local bindings, native imports and field names.
 Convert a single-character text literal with `char` before reading its
 numeric code, including escaped characters. For example, compare the
 digit with `char("0").code`. Keep the selected width and preserve the
-existing cursor behavior.
+existing cursor behavior. At a position keep the null check and compare
+its numeric code to the full scalar, including delimiters and digits.
+For a named Thread owner pass the owner to join with an explicit move.
+Do this in an unselected function too. Its body still has to type-check
+before a writer decides which operations the entry reaches.
 
 Each step over text supplies one `char`. Read `.code` when the consumer
 takes a scalar number. Keep the original order, one advance per character,
