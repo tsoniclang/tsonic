@@ -170,3 +170,22 @@ export function main(): void {
     assert.doesNotMatch(code, /environment\d+: & Captures_/);
     run(project);
 });
+
+test("only the stored environment ends on each exit of a mixed callable scope", () => {
+    const { project } = checked(`
+function one(): int32 { return 1; }
+function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
+function call(f: () => int32): int32 { return f(); }
+export function main(): void {
+    const a: () => int32 = one;
+    const b = (): int32 => 4;
+    const c = make(6);
+    if (call(a) !== 1 || call(b) !== 4 || call(c) !== 6) throw new Error("mixed");
+}`);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    const ends = [...body.matchAll(/TryRelease::try_release\((\w+)\)/g)];
+    assert.equal(ends.length, 2);
+    assert.equal(ends[0][1], ends[1][1]);
+    assert.doesNotMatch(body, /expect\("infallible end"\)/);
+    run(project);
+});

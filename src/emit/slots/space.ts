@@ -19,6 +19,12 @@ import type { Retained } from "@program/targets/control/releases";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 
+// This is an occupant proof, independent of the other values of its type.
+function emptyEnvironment(code: Verified, place: PlaceId): boolean {
+    const supplier = code.end(place);
+    return supplier !== null && supplier.closure === null;
+}
+
 // A match on the saved continuation cannot prove which earlier move ran.
 // Walk only the supplied cleanup suffixes, once per action. The selected
 // arm still owns the end. The other arms need no initialized Rust value.
@@ -41,7 +47,7 @@ function resumed(code: Verified, layout: Layout, manual: mut<Uint32Vector>): voi
         } else if (is<RunEnd>(work)) {
             const release = code.release(work.step);
             const root = code.body.place(release.place).root;
-            if (is<Id<Slot>>(root) && layout.releasing.has(release.type)) manual.replace(root.position, 1);
+            if (is<Id<Slot>>(root) && layout.releasing.has(release.type) && !emptyEnvironment(code, release.place)) manual.replace(root.position, 1);
         }
     }
 }
@@ -59,7 +65,7 @@ export function manualSlots(code: Verified, layout: Layout, uses: Uses): Uint32V
     resumed(code, layout, manual);
     for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {
         const step = code.release(new Id<Release>(i));
-        if (!is<ByFlag>(step.when)) continue;
+        if (!is<ByFlag>(step.when) || emptyEnvironment(code, step.place)) continue;
         const path = code.body.place(step.place);
         const root = path.root;
         if (!is<Id<Slot>>(root)) continue;
@@ -88,7 +94,8 @@ export function keptStorage(code: Verified, frame: Frame, tree: Tree): List<Reta
         const root = code.body.place(step.place).root;
         if (!is<Id<Slot>>(root)) continue;
         if (frame.building(root) && frame.assembled) continue;
-        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual || frame.layout.releasing.has(step.type)) {
+        const explicit = frame.layout.releasing.has(step.type) && !emptyEnvironment(code, step.place);
+        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual || explicit) {
             appendRow<Retained>(kept, step.place);
         }
     }
