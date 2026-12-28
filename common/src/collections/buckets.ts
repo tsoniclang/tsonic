@@ -1,5 +1,6 @@
 import { Key, hash, keyed, Integers } from "./hash";
 import { seed } from "./seed";
+import { Rows, Placement } from "./rows";
 
 export { hash } from "./hash";
 export type { Key, Integers } from "./hash";
@@ -8,76 +9,80 @@ function mixed(key: string, salt: uint64): uint32 { return keyed(key, salt); }
 function mixed(key: boolean, salt: uint64): uint32 { return hash(key); }
 function mixed<I extends Integers>(key: I, salt: uint64): uint32 { return hash(key); }
 
-type Link<K> = { key: K, hash: uint32, slot: uint32 };
-
 export class KeyIndex<K extends Key> {
     private readonly salt: uint64;
-    private rows: Link<K>[][];
+    private heads: uint32[];
     private size: uint32;
 
     constructor() {
         this.salt = seed();
-        this.rows = [];
+        this.heads = [];
         this.size = 0;
     }
 
     len(): uint32 { return this.size; }
 
-    find(key: K): uint32 | null {
+    find<V>(key: K, rows: Rows<K, V>): uint32 | null {
         if (this.size === 0) return null;
         const h = mixed(key, this.salt);
-        for (const link of this.rows[h % this.rows.len()]) {
-            if (link.hash === h && link.key === key) return link.slot;
+        let link = this.heads[h & (this.heads.len() - 1)];
+        while (link !== 0) {
+            if (rows.hash(link) === h && rows.row(link).key === key) return link;
+            link = rows.chain(link);
         }
         return null;
     }
 
-    private grow(this: mut<KeyIndex<K>>): void {
-        const count = this.rows.len();
-        if (count === 4294967295) throw new Error("The result does not fit the type");
-        const next: uint32 = count === 0 ? 8 : count > 2147483647 ? 4294967295 : count * 2;
-        let rows: Link<K>[][] = [];
-        rows.reserve(next);
-        while (rows.len() < next) rows.push([]);
-        for (const row of this.rows) {
-            for (const link of row) {
-                rows[link.hash % next].push({ key: link.key, hash: link.hash, slot: link.slot });
-            }
+    reserve<V>(this: mut<KeyIndex<K>>, needed: uint32, rows: mut<Rows<K, V>>): void {
+        // The largest power of two has at most two entries per head on
+        // average even at the maximum possible uint32 element count.
+        if (needed <= this.heads.len() || this.heads.len() === 2147483648) return;
+        let n: uint32 = 8;
+        while (n < needed && n < 2147483648) n *= 2;
+        let heads: uint32[] = [];
+        heads.resize(n, 0);
+        let link = rows.first();
+        while (link !== 0) {
+            const at = rows.hash(link) & (n - 1);
+            rows.connect(link, heads[at]);
+            heads[at] = link;
+            link = rows.next(link);
         }
-        this.rows = move(rows);
+        this.heads = move(heads);
     }
 
-    set(this: mut<KeyIndex<K>>, key: K, slot: uint32): void {
+    // The owner has checked absence and reserved both tables.
+    set(this: mut<KeyIndex<K>>, key: K, slot: uint32): Placement {
         const h = mixed(key, this.salt);
-        if (this.rows.len() !== 0) {
-            const bucket = h % this.rows.len();
-            for (let i: uint32 = 0; i < this.rows[bucket].len(); i++) {
-                if (this.rows[bucket][i].key === key) {
-                    this.rows[bucket][i].slot = slot;
-                    return;
-                }
-            }
-        }
-        if (this.size === this.rows.len()) this.grow();
-        const dest = h % this.rows.len();
-        this.rows[dest].push({ key, hash: h, slot });
-        this.size++;
+        const at = h & (this.heads.len() - 1);
+        const chain = this.heads[at];
+        this.heads[at] = slot;
+        this.size += 1;
+        return { hash: h, chain };
     }
 
-    remove(this: mut<KeyIndex<K>>, key: K): void {
-        if (this.size === 0) return;
-        const bucket = mixed(key, this.salt) % this.rows.len();
-        for (let i: uint32 = 0; i < this.rows[bucket].len(); i++) {
-            if (this.rows[bucket][i].key === key) {
-                this.rows[bucket].remove(i);
-                this.size--;
-                return;
+    remove<V>(this: mut<KeyIndex<K>>, key: K, rows: mut<Rows<K, V>>): uint32 | null {
+        if (this.size === 0) return null;
+        const h = mixed(key, this.salt);
+        const at = h & (this.heads.len() - 1);
+        let previous: uint32 = 0;
+        let link = this.heads[at];
+        while (link !== 0) {
+            const next = rows.chain(link);
+            if (rows.hash(link) === h && rows.row(link).key === key) {
+                if (previous === 0) this.heads[at] = next;
+                else rows.connect(previous, next);
+                this.size -= 1;
+                return link;
             }
+            previous = link;
+            link = next;
         }
+        return null;
     }
 
     clear(this: mut<KeyIndex<K>>): void {
-        this.rows.clear();
+        this.heads.clear();
         this.size = 0;
     }
 }
