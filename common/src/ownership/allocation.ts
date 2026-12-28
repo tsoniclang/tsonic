@@ -1,3 +1,4 @@
+import { UnsafeCell, enclose } from "lang:cell";
 import { Block, allocate, put, read, end } from "lang:storage";
 import { drop } from "lang:classes";
 import { unsafe } from "lang:unsafe";
@@ -29,5 +30,19 @@ export class Slot<T> {
 
     @drop close(this: mut<Slot<T>>): void {
         this.retire();
+    }
+}
+
+// Weak operations touch only the two counts. Only a strong claim can
+// inspect the slot. Its last release excludes all future inspections.
+export class Control<T, C> {
+    readonly strong: C;
+    readonly weak: C;
+    readonly slot: UnsafeCell<Slot<T>>;
+
+    constructor(value: owned<T>, strong: owned<C>, weak: owned<C>) {
+        this.strong = move(strong);
+        this.weak = move(weak);
+        this.slot = enclose(new Slot<T>(move(value)));
     }
 }
