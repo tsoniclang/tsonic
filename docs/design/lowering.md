@@ -214,7 +214,12 @@ A device capture retains this type when its alternatives need no projection. Sec
 
 ## 16. Shared native providers (21)
 
-The shared command owns the two editor paths for a new package or a newly added target. The Mojo target supplies the provider suffix `native`. Keep the target name `mojo` for configuration, command names and generated files. Check both editor paths without adding a platform installation step. Neither `@types/node` nor `undici-types` is a dependency or an exception to section 9, including in linked lock records.
+The shared command owns editor paths under part 21 §§8 and 12.
+It uses the import names of compatible direct installations in their
+installation order, with declarations before source. The target
+supplies `mojo` as its name and `.mojo` as the module suffix. It
+does not choose an editor package from a target suffix. Check both
+application and library creation with no platform installation. Neither `@types/node` nor `undici-types` is a dependency or an exception to section 9, including in linked lock records.
 
 ## 17. Declarations at a private handler (6)
 

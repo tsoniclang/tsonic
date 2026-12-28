@@ -42,6 +42,12 @@ For both `check` and `build` pass the command test setting to the Mojo options. 
 
 The shared command creates `tsonic.json`, an initial source and a
 missing `tsconfig.json`. Its editor settings use `"moduleSuffixes": [".mojo", ""]`.
+Part 21 derives editor paths from compatible direct installations.
+The shared fallback for an empty installation maps `*` to
+`./node_modules/*/types/index.d.ts` followed by
+`./node_modules/*/src/index.ts`. Installed schemes add `scheme:*`.
+An ordinary named package contributes its name and `name/*`. There
+is no target selection of providers for editor paths.
 The target supplies `mojo` for the handbook link and the Pixi and npm
 commands of the build chapter for `new` and `help`. A missing or
 incompatible compiler names the `pixi add` command and the same page.
@@ -54,7 +60,6 @@ manifest or task and invokes no platform command.
 | Function of `Target` | Here |
 | --- | --- |
 | `name`, `program`, `ending` | `mojo`, `tsonic-mojo` with its version, `.mojo` |
-| `providerSuffix` | `native` for editor paths to `@tsonic/node-native` and `@tsonic/globals-native` under [Lowering §16](../lowering.md#16-shared-native-providers-21) |
 | `input` | transfer owned file bytes to the platform’s `InputBytes` |
 | `configure` | the fields of section 2 |
 | `installed` | the shared npm resolver of part 13 returns each direct dependency with its identity and real folder |
