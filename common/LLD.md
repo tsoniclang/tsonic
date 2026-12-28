@@ -459,3 +459,7 @@ Warnings schedule a zero-delay turn and use the program registry, pid and standa
 #### Queued timer callbacks
 
 For queueMicrotask, start an ordinary async call and await common:tasks.suspend with an immediate successful resume and an empty detach. The resume queues delivery after registration returns, unlike a synchronous callback. The call owns the callback through that wait. Route a thrown callback through ordinary background failure. No clock or zero-delay timer participates. Check FIFO order for two such calls and one queued from the first, including a pending turn. Confirmation of ordering against a ready timer remains open for the executor.
+
+### Modules outside the current review
+
+Leave node:crypto, js:crypto and js:intl and their own submodules unchanged while their designs are deferred. Omit only those provider paths from the direct-import check. They grant no demand, exemption for a sibling or right to add suppliers. Continue checking all common calls, manifests and suppliers. Remove each exclusion with that module's conversion.
