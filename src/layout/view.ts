@@ -9,6 +9,7 @@ import { ClosureBuild, InterfaceBuild, Widen } from "@core/operations/build";
 import type { Verified } from "@core/bodies/verified";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
+import type { Suppliers } from "@program/targets/suppliers";
 import type { Selection } from "@program/targets/selection/selection";
 import type { Outside } from "@program/types/outside";
 import type { CallSignature } from "@core/storage/signature";
@@ -45,6 +46,7 @@ export class Alternatives {
     readonly outside: borrow<Outside, selected>;
     readonly bodies: borrow<BodyList, selected>;
     stack: Set<uint32>;
+    jobs: Suppliers | null;
     consuming: Set<uint32>;
     functions: Map<uint32, Set<uint32>>;
     suppliers: Map<uint32, Set<uint32>>;
@@ -52,6 +54,7 @@ export class Alternatives {
 
     constructor(program: Program, selected: Selection) {
         this.stack = new Set<uint32>();
+        this.jobs = null;
         this.consuming = new Set<uint32>();
         this.functions = new Map<uint32, Set<uint32>>();
         this.suppliers = new Map<uint32, Set<uint32>>();
@@ -97,7 +100,7 @@ export class Alternatives {
         propagate(this.deliveries, edges);
     }
 
-    private add(this: mut<Alternatives>, type: uint32, id: uint32): void {
+    add(this: mut<Alternatives>, type: uint32, id: uint32): void {
         if (!this.functions.has(type)) this.functions.set(type, new Set<uint32>());
         this.functions[type].add(id);
     }

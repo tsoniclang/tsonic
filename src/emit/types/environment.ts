@@ -1,3 +1,4 @@
+import type { Suppliers } from "@program/targets/suppliers";
 import type { ClosureBuild } from "@core/operations/build";
 import type { OperationId } from "@core/operations/operation";
 import type { Slot } from "@core/storage/slot";
@@ -14,7 +15,9 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
     const program: borrow<Program> = plan.program;
     const bodies: borrow<BodyList> = plan.shapes.selected.bodies;
     const method = bodies.closure(row.body);
-    const local = plan.localCells.has(id.position) ? id.position : null;
+    const jobs: borrow<Suppliers | null> = plan.choices.jobs;
+    const handoff = jobs !== null && jobs.carriesJob(routine.method, row.result);
+    const local = !handoff && plan.localCells.has(id.position) ? id.position : null;
     let closure = new Environment(method, local);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const capture = plan.code.body.capture(plan.code.body.at(row.captures, i));

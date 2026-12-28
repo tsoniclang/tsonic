@@ -1,5 +1,6 @@
 import { optionalName, selectNullable } from "./slots/nullable.js";
 import { ordinary } from "./slots/forms.js";
+import { workerTargets } from "./slots/jobs.js";
 import { localClosures } from "./slots/local-closure.js";
 import { Cleanup } from "@core/storage/layout";
 import { Assign, ReleaseValue } from "../tree/statement.js";
@@ -157,6 +158,8 @@ function missingReceiver(choices: Alternatives, row: Adapter): boolean {
 
 export function emitModule(program: Program, selected: Selection, layout: mut<Layout>, tree: mut<Tree>): Refusal | null {
     let choices = new Alternatives(program, selected);
+    const jobs = workerTargets(program, selected, tree, choices);
+    if (jobs !== null) return jobs;
     for (let i: uint32 = 0; i < tree.adapters.count; i += 1) {
         if (missingReceiver(choices, tree.adapters[i])) tree.adapters[i].impossible = true;
     }

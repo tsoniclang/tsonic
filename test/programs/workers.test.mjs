@@ -141,7 +141,8 @@ export function main(): void {
 
 test("user source supplies a bounded job and a generic wait by SDK identity", () => {
     const cwd = processApplication();
-    writeFileSync(join(cwd, "src/Other.cs"), `using System;
+    writeFileSync(join(cwd, "src/Other.cs"), `#nullable enable
+using System;
 using Tsonic.Native;
 namespace Outside;
 
@@ -154,7 +155,7 @@ public static class Router {
 }
 
 public sealed class Batch : Owner {
-    private Action join;
+    private Action? join;
     internal Batch() { }
     public void submit(BoundedJob work) {
         if (join != null) throw new InvalidOperationException();
@@ -206,8 +207,18 @@ export declare class Bell<T> implements Unsafe<Sendable>, Unsafe<Shareable> {
 attr(native({ binds: Host.open, thread: "any", requires: "nothing", types: [{ takes: "any" }] }),
     { source: native({ escapes: "no" }) });
 export declare function open<T>(source: Mutex<T>): Bell<T>;`);
-    writeFileSync(join(cwd, "src/main.ts"), `import { open, visit } from "./provider";
+    writeFileSync(join(cwd, "src/main.ts"), `import { Batch, open, visit } from "./provider";
+import { once, owned } from "lang:ownership";
 import { Mutex } from "lang:threads";
+function named(): void {}
+function invokeOnce(action: owned<once<() => void>>): void { action(); }
+function throughCapture(batch: Batch, job: owned<() => void>): void {
+    invokeOnce(() => { batch.submit(move(job)); });
+}
+function forward(batch: Batch, job: owned<() => void>, other: owned<() => void>): void {
+    other();
+    batch.submit(move(job));
+}
 class State {
     ready: boolean;
     constructor() { this.ready = false; }
@@ -216,16 +227,17 @@ export function main(): void {
     const m = new Mutex<State>(new State());
     const bell = open<State>(m);
     visit(batch => {
-        batch.submit(() => {
+        forward(batch, () => {
             using guard = m.lock();
             guard.value.ready = true;
             bell.notify();
-        });
+        }, named);
         using guard = m.lock();
         while (!guard.value.ready) bell.pause(guard);
     });
+    visit(batch => { forward(batch, named, named); });
     let failed = false;
-    try { visit(batch => { batch.submit(() => { throw new Error("job"); }); }); }
+    try { visit(batch => { throughCapture(batch, () => { throw new Error("job"); }); }); }
     catch { failed = true; }
     if (!failed) throw new Error("join did not report failure");
     const other = new Mutex<State>(new State());
