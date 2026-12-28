@@ -1,0 +1,38 @@
+import type { Reference } from "../tree/expression.js";
+import { typeName, type Symbols } from "./types.js";
+
+// Capture a descriptor and its evaluated position at each out-of-line
+// boundary. Inline fields follow the actual slot of their surviving owner.
+export function retainedPlace(symbols: Symbols, value: Reference): string {
+    let place = value.constant ? `Loan.Of(static () => ref ${symbols.constants.get(value.slot) ?? `C${value.slot}.Storage`})` : `loan${value.slot}`;
+    let choice = "";
+    for (let i: uint32 = 0; i < value.fields.count; i += 1) {
+        const part = value.fields[i];
+        const name = part.name;
+        const n = part.position ?? 0;
+        const index = part.index;
+        const type = part.armType;
+        if (name === "object") place = `${place}.Value.Place<T${n}>()`;
+        else if (name === "Value") place += ".Value";
+        else if (name === "payload" && type !== null) place = `${place}.Value.Place<${typeName(type)}>()`;
+        else if (name === "absence" || name === "emptyArm") place = "Loan.Snapshot((byte)0)";
+        else if (name === "common") {
+            let arm = type === null ? `Loan.Field(${place}, static p => ref p.Value.Data.a${n})` : `${place}.Value.Place<${typeName(type)}>()`;
+            if (part.payload !== null) arm += `.Value.Place<T${part.payload ?? 0}>()`;
+            const field = `Loan.Field(${arm}, static p => ref p.Value.f${index ?? 0})`;
+            choice = choice === "" ? field : `(${place}.Value.Tag == ${n}U ? ${field} : ${choice})`;
+        } else if (name === "selected") {
+            place = choice;
+            choice = "";
+        } else if (index !== null) {
+            const key = name === "literal" ? `${index}U` : `v${index}`;
+            const access = name === "KeyAt" || name === "ValueAt" ? name : "Element";
+            place = `Loan.Index(${place}.Value, ${key}, static (p, n) => ref p.${access}(n))`;
+        } else if (name === "Data" && i + 1 < value.fields.count && value.fields[i + 1].name === "a") {
+            i += 1;
+            place = `Loan.Field(${place}, static p => ref p.Value.Data.a${value.fields[i].position ?? 0})`;
+        } else if (name === "Data") place = `Loan.From(${place}.Value, static p => ref p.Data)`;
+        else place = `Loan.Field(${place}, static p => ref p.Value.${name}${n})`;
+    }
+    return place;
+}

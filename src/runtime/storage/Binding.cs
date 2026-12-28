@@ -40,6 +40,7 @@ internal struct Binding : PendingAction
     }
 
     internal readonly T Function<T>() where T : Delegate => (T)payload!;
+    internal readonly Loan<T> Place<T>() => new((Location<T>)payload!);
     internal readonly ref T Data<T>() => ref ((Location<T>)payload!).Value;
     internal static Binding Borrow<T>(uint delivery, Loan<T> value) => new(delivery, value.Source);
 

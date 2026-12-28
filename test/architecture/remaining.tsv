@@ -1,10 +1,4 @@
-command/setup.ts	const unsafeLine = "<AllowUnsafeBlocks>true</AllowUnsafeBlocks>";
-scripts/pattern-reader.mjs	<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-scripts/target.mjs	<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-src/printer/module.ts	lines.add(`    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = ${quoted(name)},`);
 src/printer/native.ts	"unsafe { /* Static policy addresses live for the program. */ " + statement + "; }";
 src/printer/publication.ts	output.calls.add("        unsafe {");
 src/printer/publication.ts	this.pins.add(`        fixed (${slot.scalar.keyword}* p${i} = a${i})`);
 src/printer/publication.ts	this.pins.add(`        fixed (${slot.type.keyword}* p${i} = &a${i})`);
-src/printer/types.ts	lines.add(`        scoped ${mode} ${type} v${slot} = ref global::System.Runtime.CompilerServices.Unsafe.NullRef<${type}>();`);
-test/support/project.mjs	<AllowUnsafeBlocks>true</AllowUnsafeBlocks>

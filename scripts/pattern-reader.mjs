@@ -42,7 +42,6 @@ async function sourceProject(folder) {
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Features>$(Features);runtime-async=on</Features>
   </PropertyGroup>
   <ItemGroup><Compile Remove="node_modules/**/*.cs" /></ItemGroup>

@@ -325,3 +325,22 @@ export function main(): void {
     if (check(message) !== 3 || check(number) !== 17 || empty !== null) throw new Error("arm");
 }`);
 });
+
+test("a returned record field keeps its selected position across a wait", () => {
+    run(`type Row = { value: int32, name: string };
+function source(other: int32, n: int32): borrow<int32, n> { return n; }
+function forward(n: int32): borrow<int32, n> { return source(7, n); }
+function identity(input: string): borrow<string, input> { return input; }
+function first(input: Row[]): borrow<string, input> { return input[0].name; }
+async function later(n: int32): Task<int32> { return n; }
+export async function main(): Task<void> {
+    let n: int32 = 9;
+    let rows: Row[] = [{value:n, name:"test"}];
+    const nine: borrow<int32> = forward(n);
+    const word: borrow<string> = first(rows);
+    const changed = await later(n);
+    const text: borrow<string> = identity(word);
+    if (nine !== changed || text !== "test") throw new Error("retained loan");
+}
+`);
+});

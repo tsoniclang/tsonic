@@ -20,7 +20,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     for (const command of ["help", "new"]) {
         const report = invoke(cwd, command, 0);
         assert.match(report, /dotnet new console/);
-        assert.match(report, /AllowUnsafeBlocks/);
+        assert.doesNotMatch(report, /AllowUnsafeBlocks/);
         for (const name of ["Trim","Aot","SingleFile"]) assert.ok(report.includes(`<Enable${name}Analyzer>false</Enable${name}Analyzer>`));
         assert.match(report, /handbook\/csharp\/build/);
     }
@@ -31,7 +31,7 @@ test("new, check, build, source finding and refusal preserve the last good outpu
     assert.match(invoke(cwd, "build", 1), /dotnet new console/);
     writeFileSync(join(cwd, "Example.csproj"), '<Project Sdk="Microsoft.NET.Sdk" />');
     const setup = invoke(cwd, "build", 1);
-    for (const line of ["CSHARP_PROJECT", "AllowUnsafeBlocks", "runtime-async=on", "node_modules", "/handbook/csharp/build/"]) {
+    for (const line of ["CSHARP_PROJECT", "runtime-async=on", "node_modules", "/handbook/csharp/build/"]) {
         assert.ok(setup.includes(line), setup);
     }
     application(cwd);
@@ -295,13 +295,15 @@ test("cname emits a separate unmanaged stub for a nonfailing library function", 
     const file = join(cwd,"src/main.ts");
     writeFileSync(file,'attr(cname("twice_i32")); export function twice(n: int32): int32 { return n + n; }');
     invoke(cwd,"build",0);
-    const module = moduleSource(cwd);
+    assert.doesNotMatch(moduleSource(cwd), /UnmanagedCallersOnly/);
+    const symbol = join(cwd,"out/csharp/generated/NativeSymbols.cs");
+    const module = readFileSync(symbol,"utf8");
     assert.match(module,/UnmanagedCallersOnly\(EntryPoint = "twice_i32"/);
     assert.match(module,/CallConvCdecl/);
     assert.match(module,/public static int Symbol\d+\(int v\d+\) => F\d+\(/);
     writeFileSync(file,'attr(cname("invert")); export function twice(n: boolean): boolean { return !n; }');
     invoke(cwd,"build",0);
-    assert.match(moduleSource(cwd),
+    assert.match(readFileSync(symbol,"utf8"),
         /public static byte Symbol\d+\(byte v\d+\) => F\d+\(v\d+ != 0\) \? \(byte\)1 : \(byte\)0;/);
     writeFileSync(file,'attr(cname("twice_text")); export function twice(n: string): string { return n + n; }');
     assert.match(invoke(cwd,"build",1),/CSHARP_ATTRIBUTE.*cname.*scalar bridge/);

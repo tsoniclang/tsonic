@@ -32,8 +32,25 @@ internal readonly struct Loan<T>
     internal ref T Value => ref Source.Value;
 }
 
+internal delegate ref T Project<in P, T>(P owner);
+internal delegate ref T Indexed<in P, T>(P owner, uint index);
+
 internal static class Loan
 {
+    private sealed class Path<P,T>(P owner, Project<P,T> project) : Location<T>
+    {
+        internal override ref T Value => ref project(owner);
+    }
+
+    private sealed class Item<P,T>(P owner, uint index, Indexed<P,T> project) : Location<T>
+    {
+        internal override ref T Value => ref project(owner, index);
+    }
+
+    internal static Loan<T> Field<P,T>(Loan<P> place, Project<Location<P>,T> project) =>
+        new(new Path<Location<P>,T>(place.Source, project));
+    internal static Loan<T> From<P,T>(P owner, Project<P,T> project) => new(new Path<P,T>(owner, project));
+    internal static Loan<T> Index<P,T>(P owner, uint index, Indexed<P,T> project) => new(new Item<P,T>(owner, index, project));
     internal static Loan<T> Of<T>(Location<T> source) => new(source);
     internal static Loan<T> Of<T>(Getter<T> read) => new(read);
     internal static Loan<T> Snapshot<T>(T value) => new(new Cell<T>(value));
@@ -41,7 +58,7 @@ internal static class Loan
 
 // Only an immutable scalar with no observable origin uses Scalar.
 // An arm loan always carries the actual typed field, never a layout cast.
-internal readonly struct UnionLoan
+internal readonly partial struct UnionLoan
 {
     internal static readonly byte Absent = 0;
     internal readonly uint Tag;
@@ -50,6 +67,7 @@ internal readonly struct UnionLoan
     internal static UnionLoan Of<T>(uint tag, Loan<T> place) => new(tag, place.Source);
     internal static UnionLoan Scalar<T>(uint tag, T value) => new(tag, value!);
     internal T Read<T>() => payload is Location<T> location ? location.Value : (T)payload;
+    internal Loan<T> Place<T>() => new((Location<T>)payload);
     internal ref T As<T>() => ref ((Location<T>)payload).Value;
 }
 
@@ -59,6 +77,7 @@ internal struct Owner
 {
     internal object? Identity { get; private set; }
     internal static Owner Create<T>() where T : struct => new() { Identity = new Cell<T>(new T()) };
+    internal readonly Loan<T> Place<T>() => new((Cell<T>)Identity!);
     internal readonly ref T Data<T>() => ref ((Cell<T>)Identity!).Value;
     internal readonly bool Same(in Owner other) => ReferenceEquals(Identity, other.Identity);
     internal Owner Take()

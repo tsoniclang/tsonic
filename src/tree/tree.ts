@@ -18,6 +18,8 @@ export class Receiver {
 export class Dispatch {
     slot: uint32 | null;
     receivers: Receiver[];
+    kept: Set<uint32>;
+    receiversKept: Set<uint32>;
     readonly id: uint32;
     readonly result: Type;
     optionalTexts: Map<uint32, uint32>;
@@ -30,6 +32,8 @@ export class Dispatch {
     constructor(id: uint32, result: Type) {
         this.slot = null;
         this.receivers = [];
+        this.kept = new Set<uint32>();
+        this.receiversKept = new Set<uint32>();
         this.id = id;
         this.result = result;
         this.optionalTexts = new Map<uint32, uint32>();

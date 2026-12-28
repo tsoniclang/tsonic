@@ -233,6 +233,7 @@ export class Runtime {
             for (const field of type.fields) this.type(field);
         }
         for (const method of tree.methods) {
+            if (method.kept.count !== 0) this.addresses = true;
             if (method.fallible) this.faults = true;
             this.type(method.result);
             const outcome = method.outcome;

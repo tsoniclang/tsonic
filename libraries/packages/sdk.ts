@@ -7,27 +7,25 @@ export const referenceVersion = "11.0.0";
 export class Project implements ImplicitlyCopyable {
     readonly root: string;
     readonly tools: string;
-    readonly unsafeCode: boolean;
     readonly asynchronous: boolean;
     readonly runtimeId: string;
     readonly evaluation: string;
     readonly dependency: string;
 
     constructor(values: string[]) {
-        this.evaluation = values[8];
-        this.runtimeId = values[9];
+        this.evaluation = values[7];
+        this.runtimeId = values[8];
         this.root = values[3];
         this.tools = values[4];
-        this.unsafeCode = values[5].trim().lower() === "true";
         let enabled = false;
-        const flags = values[6].replaceAll(",", ";").replaceAll(" ", ";").replaceAll("\t", ";");
+        const flags = values[5].replaceAll(",", ";").replaceAll(" ", ";").replaceAll("\t", ";");
         for (const flag of flags.split(";")) {
             if (flag.startsWith("runtime-async=")) enabled = flag === "runtime-async=on";
         }
         this.asynchronous = enabled;
-        const prefix = values[7].replaceAll("\\", "/") + "/";
+        const prefix = values[6].replaceAll("\\", "/") + "/";
         let dependency = "";
-        for (let i: uint32 = 10; i < values.count && !values[i].isEmpty; i += 1) {
+        for (let i: uint32 = 9; i < values.count && !values[i].isEmpty; i += 1) {
             if (values[i].replaceAll("\\", "/").startsWith(prefix)) {
                 dependency = values[i];
                 break;
@@ -56,7 +54,7 @@ export function selectedPack(project: string, sources: mut<string[]>, references
     if (nearest === null && (values[0] !== targetFramework || values[1] !== sdkVersion || values[2] !== referenceVersion)) {
         throw new Error(`Expected SDK ${sdkVersion}, target ${targetFramework}, reference pack ${referenceVersion}. Found SDK ${values[1]}, target ${values[0]}, reference pack ${values[2]}.`);
     }
-    let index: uint32 = 10;
+    let index: uint32 = 9;
     while (index < values.count && !values[index].isEmpty) {
         sources.add(values[index]);
         index += 1;

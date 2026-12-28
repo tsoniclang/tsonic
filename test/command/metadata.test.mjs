@@ -533,7 +533,7 @@ test("a missing SDK project gives the same setup with and without a CLR import",
     writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
     for (const prefix of ["", 'import { File } from "System.IO";']) {
         const report = build(cwd,prefix + "export function main(): void {}",1);
-        assert.match(report,/CSHARP_PROJECT.*dotnet new console.*AllowUnsafeBlocks.*dotnet restore/s);
+        assert.match(report,/CSHARP_PROJECT.*dotnet new console.*runtime-async=on.*dotnet restore/s);
     }
     writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({name:"geometry",targets:{csharp:{exports:{"src/main.ts":["area"]}}}}));
     for (const prefix of ["", 'import { File } from "System.IO";']) {
@@ -566,7 +566,7 @@ test("an evaluated SDK input inside marked output prevents its replacement", () 
     build(cwd,client);
     const app = join(cwd,"Example.csproj");
     const props = join(cwd,"out/csharp/local.props");
-    const setting = "<AllowUnsafeBlocks>true</AllowUnsafeBlocks>";
+    const setting = "<Features>$(Features);runtime-async=on</Features>";
     writeFileSync(app,readFileSync(app,"utf8").replace(setting,"").replace("</Project>",
         '<Import Project="out/csharp/local.props"/></Project>'));
     const source = "<Project><PropertyGroup>"+setting+"</PropertyGroup></Project>";

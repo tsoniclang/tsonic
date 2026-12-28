@@ -20,7 +20,6 @@ Set these properties and exclude package sources from SDK compilation.
 
 ```xml
 <PropertyGroup>
-  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   <Features>$(Features);runtime-async=on</Features>
 </PropertyGroup>
 <ItemGroup>

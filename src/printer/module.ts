@@ -6,33 +6,23 @@ import { work, policy } from "./work.js";
 import { type Expression, Invoke, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
 import { invocation, operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
-import { Symbols, typeName, localsByType } from "./types.js";
+import { Symbols, typeName, localsByType, cell } from "./types.js";
 import { type Type } from "../tree/type.js";
 import { opensBlock, closesBlock, If, Else, End, type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, Wait, RequestItem, Assign, Finalize } from "../tree/statement.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
 import { label, statement } from "./statement.js";
 
-function nativeSymbol(lines: mut<string[]>, row: Routine, name: string): void {
-    let parameters: string[] = [];
-    let args: string[] = [];
-    for (const id of row.inputs) {
-        const slot = row.slots[id];
-        const truth = slot.type.keyword === "bool";
-        parameters.add(`${truth ? "byte" : typeName(slot.type)} v${id}`);
-        args.add(truth ? `v${id} != 0` : `${slot.mode}v${id}`);
-    }
-    lines.add(`    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = ${quoted(name)},`);
-    lines.add("        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]");
-    const truth = row.result.keyword === "bool";
-    const convert = truth ? " ? (byte)1 : (byte)0" : "";
-    lines.add(`    public static ${truth ? "byte" : typeName(row.result)} Symbol${row.method}(${parameters.join(", ")}) => F${row.method}(${args.join(", ")})${convert};`);
+function forwarded(row: Routine, id: uint32): string {
+    const mode = row.slots[id].mode;
+    if (row.kept.has(id)) return mode === "" ? `input${id}` : `loan${id}`;
+    return `${mode}v${id}`;
 }
 
 // Only an escaping result needs a task and an observation right.
 function wrapper(lines: mut<string[]>, row: Routine, result: Type, signature: string): void {
     let args: string[] = [];
-    for (const id of row.inputs) args.add(`${row.slots[id].mode}v${id}`);
+    for (const id of row.inputs) args.add(forwarded(row, id));
     const type = typeName(result);
     const task = "global::System.Threading.Tasks.Task";
     lines.add(`        var flow = new ${row.result.runner}();`);
@@ -83,8 +73,6 @@ function finalTail(row: Routine): uint32 {
 }
 
 function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
-    const symbol = row.symbol;
-    if (symbol !== null) nativeSymbol(lines, row, symbol);
     let args: string[] = [];
     let inputs = new Set<uint32>();
     if (row.captures.count !== 0) {
@@ -94,7 +82,11 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     for (const id of row.inputs) {
         inputs.add(id);
         const position: uint32 = row.captures.count === 0 ? args.count : args.count - 1;
-        args.add(`${attributes(row.attributes, position)}${row.slots[id].mode}${typeName(row.slots[id].type)} v${id}`);
+        const mode = row.slots[id].mode;
+        const name = typeName(row.slots[id].type);
+        const retained = row.kept.has(id) && mode !== "";
+        const prefix = retained ? `Loan<${name}> loan` : mode + name + (row.kept.has(id) ? " input" : " v");
+        args.add(`${attributes(row.attributes, position)}${prefix}${id}`);
     }
     const tail = finalTail(row);
     lines.add(`    ${automatic(row, tail !== 0)}${attributes(row.attributes, null)}internal static ${typeName(row.result)} F${row.method}(${args.join(", ")})`);
@@ -103,7 +95,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (outcome !== null && row.immediate !== null) wrapper(lines, row, outcome, args.join(", "));
     if (row.directIterator) {
         let names: string[] = [];
-        for (const id of row.inputs) names.add(`v${id}`);
+        for (const id of row.inputs) names.add(forwarded(row, id));
         lines.add(`        return ${typeName(row.result)}.Import(Items${row.method}(${names.join(", ")}));`);
         lines.add("    }");
         lines.add(`    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}(${args.join(", ")})`);
@@ -124,12 +116,23 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
 
 function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Set<uint32>): void {
     localsByType(symbols, lines, row, inputs);
-    for (const cell of row.cells) lines.add(`        Frame? storage${cell.key} = null;`);
+    for (const id of row.inputs) {
+        if (!row.kept.has(id)) continue;
+        const type = typeName(row.slots[id].type);
+        if (row.slots[id].mode === "") cell(lines, id, type, `input${id}`);
+        else lines.add(`        ref ${type} v${id} = ref loan${id}.Value;`);
+    }
+    for (const local of row.cells) lines.add(`        Frame? storage${local.key} = null;`);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
         const slot = row.slots[index];
         const access = slot.mode === "in " ? "ref readonly" : "ref";
         const suffix = slot.mode === "" ? "" : ".Value";
+        if (row.kept.has(index)) {
+            const source = `context.Data<E${row.method}>().f${i}`;
+            const hold = slot.mode === "" ? `Loan.Of(() => ref ${source})` : source;
+            lines.add(`        var loan${index} = ${hold};`);
+        }
         lines.add(`        ${access} ${typeName(slot.type)} v${index} = ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
 }
@@ -362,11 +365,15 @@ function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tr
 
 function dispatch(lines: mut<string[]>, row: Dispatch): void {
     let parameters: string[] = ["Binding target"];
+    let native: string[] = [];
     let args: string[] = [];
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
-        parameters.add(`${input.mode}${typeName(input.type)} a${i}`);
-        args.add(`${input.mode}a${i}`);
+        const kept = row.kept.has(i) && input.mode !== "";
+        const type = typeName(input.type);
+        parameters.add(kept ? `Loan<${type}> a${i}` : `${input.mode}${type} a${i}`);
+        native.add(`${input.mode}a${i}${kept ? ".Value" : ""}`);
+        args.add(kept ? `a${i}` : `${input.mode}a${i}`);
     }
     const output = typeName(row.result);
     const slot = row.slot;
@@ -374,7 +381,7 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
     lines.add(`    private static ${output} ${name}(${parameters.join(", ")})`);
     lines.add("    {");
     if (row.managed) {
-        const tail = args.count === 0 ? "" : ", " + args.join(", ");
+        const tail = native.count === 0 ? "" : ", " + native.join(", ");
         const invoke = `InvokeDelegate${row.id}(target${tail});`;
         const action = output === "void" ? invoke + " return;" : "return " + invoke;
         lines.add(`        if (target.Key == Binding.DelegateTag) { ${action} }`);
@@ -385,7 +392,7 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
         lines.add("        {");
     }
     for (const id of row.adapters) {
-        const call = `N${id}(${args.join(", ")});`;
+        const call = `N${id}(${native.join(", ")});`;
         const action = output === "void" ? call + " return;" : "return " + call;
         lines.add(single ? `        ${action}` : `            case Binding.NativeTag | ${id}U: ${action}`);
     }
@@ -397,6 +404,7 @@ function dispatch(lines: mut<string[]>, row: Dispatch): void {
             const receiver: borrow<Receiver> = row.receivers[i];
             armIndex = receiver.armIndex;
             if (receiver.type.view) prefix = `target.Range<${typeName(receiver.type)}>()`;
+            else if (row.receiversKept.has(method) && receiver.mode !== "") prefix = `target.Place<${typeName(receiver.type)}>()`;
             else prefix = receiver.mode === "" ? `target.Consume<${typeName(receiver.type)}>()` :
                 `${receiver.mode}target.Data<${typeName(receiver.type)}>()`;
         }
@@ -419,7 +427,7 @@ function environment(lines: mut<string[]>, row: Routine): void {
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const slot = row.slots[row.captures[i]];
         const type = typeName(slot.type);
-        const field = slot.mode === "" ? type : `Address<${type}>`;
+        const field = slot.mode === "" ? type : `Loan<${type}>`;
         lines.add(`        internal ${field} f${i};`);
     }
     lines.add("    }");

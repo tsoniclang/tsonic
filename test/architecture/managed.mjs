@@ -18,8 +18,10 @@ function decode(text) {
 // Keep the exact old source lines until their producing mechanisms disappear.
 function template(path, rows) {
     const lines = readFileSync(path, "utf8").split(/\r?\n/);
-    for (const line of lines) {
+    for (const [i,line] of lines.entries()) {
         const body = line.trim();
+        if (path === "src/printer/symbol.ts" && body === "lines.add(`    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = ${quoted(name)},`);"
+            && lines[i+1]?.trim() === "lines.add(\"        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]\");") continue;
         if (!body || body.startsWith("//")) continue;
         const text = decode(body);
         if (names.test(text) || raw.test(text)) rows.push(path + "\t" + body);
@@ -60,8 +62,20 @@ export function previous() {
     return readFileSync(inventory, "utf8").split("\n").filter(Boolean);
 }
 
-let ready;
+// Only the separate C entry file can contain the approved attribute.
+// Match its entire three-line bridge including the ABI and forwarding call.
+const scalar = "(?:s?byte|u?short|u?int|u?long|float|double)";
+const input = scalar + " v\\d+";
+const argument = "(?:in )?v\\d+(?: != 0)?";
+const stub = new RegExp([
+    /^    \[global::System\.Runtime\.InteropServices\.UnmanagedCallersOnly\(EntryPoint = "(?:[^"\\\r\n]|\\["\\]|\\U[\da-fA-F]{8})+",\r?\n/.source,
+    /        CallConvs = new\[\] \{ typeof\(global::System\.Runtime\.CompilerServices\.CallConvCdecl\) \}\)\]\r?\n/.source,
+    "    public static (?:void|" + scalar + ") Symbol(\\d+)\\((?:" + input + "(?:, " + input + ")*)?\\)",
+    " => F\\1\\((?:" + argument + "(?:, " + argument + ")*)?\\)(?: \\? \\(byte\\)1 : \\(byte\\)0)?;$"
+].join(""), "gm");
+
 export function inspectOutput(file, source) {
-    ready ??= !previous().some(row => row.startsWith("src/printer/"));
-    if (ready) inspectManaged(file, source);
+    const text = file === "generated/NativeSymbols.cs" ?
+        source.replace(stub, "\n\n") : source;
+    inspectManaged(file, text);
 }

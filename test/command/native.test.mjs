@@ -133,7 +133,7 @@ export function main(): void { if (add(2, 3) !== 5) throw new Error("sum"); }`);
     assert.match(report, /src\/main\.ts:2:36 CSHARP_LINK.*add.*input 2.*expected int.*found long/);
 });
 
-test("the evaluated unsafe option accepts SDK spelling and an inherited value", () => {
+test("ordinary builds work with unsafe disabled, absent, or enabled by the caller", () => {
     const root = mkdtempSync(join(tmpdir(), "csharp evaluated parent "));
     const cwd = join(root, "app");
     mkdirSync(cwd);
@@ -142,28 +142,17 @@ test("the evaluated unsafe option accepts SDK spelling and an inherited value", 
     writeFileSync(join(cwd, "src/main.ts"), "export function main(): void {}");
     const project = join(cwd, "Example.csproj");
     const body = readFileSync(project, "utf8");
-    const setting = "<AllowUnsafeBlocks>true</AllowUnsafeBlocks>";
-    assert.ok(body.includes(setting));
-    const inherited = value => writeFileSync(join(root, "Directory.Build.props"),
-        `<Project><PropertyGroup><AllowUnsafeBlocks>${value}</AllowUnsafeBlocks></PropertyGroup></Project>`);
-    const field = spelling => writeFileSync(project, body.replace(setting, spelling));
-    const missing = () => {
-        const result = invoke(cwd, "build", 1);
-        assert.match(result, /CSHARP_PROJECT/);
-        assert.match(result, /AllowUnsafeBlocks/);
-    };
-
-    field("<AllowUnsafeBlocks>True</AllowUnsafeBlocks>");
+    assert.doesNotMatch(body,/AllowUnsafeBlocks/);
     invoke(cwd, "check", 0);
     invoke(cwd, "build", 0);
-    field("<!-- " + setting + " -->");
-    inherited("true");
+    for (const value of ["True", "false"]) {
+        writeFileSync(join(root, "Directory.Build.props"),
+            `<Project><PropertyGroup><AllowUnsafeBlocks>${value}</AllowUnsafeBlocks></PropertyGroup></Project>`);
+        invoke(cwd, "build", 0);
+    }
+    writeFileSync(project, body.replace("</PropertyGroup>", "<AllowUnsafeBlocks>False</AllowUnsafeBlocks></PropertyGroup>"));
     invoke(cwd, "build", 0);
-    inherited("false");
-    missing();
-    inherited("true");
-    field("<AllowUnsafeBlocks>False</AllowUnsafeBlocks>");
-    missing();
+    execFileSync("dotnet", ["build","Example.csproj","--disable-build-servers"], {cwd});
     const dep = join(cwd, "node_modules", "x");
     mkdirSync(dep, { recursive: true });
     writeFileSync(join(dep, "Extra.cs"), "class Extra {}");

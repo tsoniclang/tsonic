@@ -14,6 +14,7 @@ export class Routine {
     outcome: Type | null;
     iterator: boolean;
     asyncIterator: boolean;
+    kept: Set<uint32>;
     nativeSlots: Set<uint32>;
     directIterator: boolean;
     relays: Set<uint32>;
@@ -51,6 +52,7 @@ export class Routine {
         this.outcome = null;
         this.iterator = false;
         this.asyncIterator = false;
+        this.kept = new Set<uint32>();
         this.nativeSlots = new Set<uint32>();
         this.directIterator = false;
         this.relays = new Set<uint32>();

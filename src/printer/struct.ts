@@ -39,6 +39,7 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>): string 
         }
         if (item.type.retained && item.tags.count === 0) recordStorage(lines, item);
         lines.add("}");
+        if (item.tags.count !== 0) lend(lines, item);
     }
     return lines.join("\n") + "\n";
 }
@@ -180,4 +181,18 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
         lines.add("        return result;");
     }
     lines.add("    }");
+}
+
+function lend(lines: mut<string[]>, item: Struct): void {
+    lines.add("internal readonly partial struct UnionLoan");
+    lines.add("{");
+    lines.add(`    internal static UnionLoan From(Loan<${item.type.keyword}> source) => source.Value.Tag switch`);
+    lines.add("    {");
+    lines.add("        0 => default,");
+    for (const tag of item.tags) {
+        lines.add(`        ${tag}U => Of(${tag}U, Loan.Field(source, static p => ref p.Value.Data.a${tag})),`);
+    }
+    lines.add("        _ => throw new global::System.InvalidOperationException()");
+    lines.add("    };");
+    lines.add("}");
 }

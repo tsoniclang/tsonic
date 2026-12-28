@@ -1,3 +1,4 @@
+import { nativeSymbols } from "../printer/symbol.js";
 import { Notices } from "../printer/attribute.js";
 import type { Tree } from "../tree/tree.js";
 import type { Adapter } from "../tree/binding.js";
@@ -120,6 +121,8 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
     if (main !== null) project.files.add(startModule(main, selection.waits));
+    const stubs = nativeSymbols(tree.methods);
+    if (!stubs.isEmpty) project.files.add(new CSharpFile("generated/NativeSymbols.cs", stubs));
     const parts = printModule(tree, needsFault(used), used.reader);
     for (const part of parts) {
         if (part.lines.count === 0) continue;

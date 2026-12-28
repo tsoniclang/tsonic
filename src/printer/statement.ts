@@ -1,9 +1,10 @@
+import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
 import { type Symbols, typeName } from "./types.js";
-import { Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
+import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
 import { Extend, BeginScan, Scan, Round, RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, RememberFailure, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
 import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
-import { expression, operand, projection } from "./code.js";
+import { expression, invocation, operand, projection } from "./code.js";
 
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
@@ -207,7 +208,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
         const slot = value.slot;
         if (iterator) return "yield break;";
         if (slot === null) return waits || resultType.keyword === "Unit" ? "return default;" : "return;";
-        if (resultType.address) return `return Address.Of(in ${place(symbols, row, slot)});`;
+        if (resultType.address) return `return loan${slot};`;
         return resultType.storage() ? `return v${slot}.Take();` : `return v${slot};`;
     }
     if (is<If>(value)) return `if (${expression(symbols, value.test, "")}) {`;
@@ -246,8 +247,17 @@ function place(symbols: Symbols, row: Routine, slot: uint32): string {
 function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolean): string {
     const target: borrow<Reference | null> = value.target;
     const site = symbols.site(row.method, value.site);
-    if (waits && target !== null && value.bind && row.nativeSlots.has(target.slot)) return `loan${target.slot} = Address.Of(in ${expression(symbols, value.value, site)});`;
-    if (target !== null && target.address) return `${operand(symbols, target)} = Address.Of(in ${expression(symbols, value.value, site)});`;
+    if (target !== null && (target.address || (value.bind && row.kept.has(target.slot)))) {
+        const source: borrow<Expression> = value.value;
+        const next = is<Invoke>(source) ? invocation(symbols, source, "loan") : is<Reference>(source)
+            ? retainedPlace(symbols, source) : `Loan.Snapshot(${expression(symbols, source, site)})`;
+        if (target.address) return `${operand(symbols, target)} = ${next};`;
+        const id = target.slot;
+        if (waits && row.nativeSlots.has(id)) return `loan${id} = ${next};`;
+        if (!row.atBinding.has(id)) return `loan${id} = ${next}; v${id} = ref loan${id}.Value;`;
+        const mode = row.slots[id].mode === "in " ? "ref readonly" : "ref";
+        return `var loan${id} = ${next}; ${mode} var v${id} = ref loan${id}.Value;`;
+    }
     if (value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
     if (value.install) return expression(symbols, value.value, site) + ".End();";
     const left = target === null ? "" : !target.constant && row.directPlaces.has(target.slot)

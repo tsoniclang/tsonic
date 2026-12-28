@@ -9,7 +9,6 @@ const project = `<Project Sdk="Microsoft.NET.Sdk">
     <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <Nullable>enable</Nullable>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Features>$(Features);runtime-async=on</Features>
     <!-- Native publication checks the IL of the generated compiler. -->
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>

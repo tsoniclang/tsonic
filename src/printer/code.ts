@@ -1,3 +1,4 @@
+import { retainedPlace } from "./loan.js";
 import { type Symbols, typeName } from "./types.js";
 import type { Type } from "../tree/type.js";
 import { View, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, OptionalElement, CollectionCall, ArmTest, Widening, Aggregate, Allocate, NumericCall, Cast, DefaultValue, Binary, type Expression, Invoke, Literal, Negated, type Operand, Reference } from "../tree/expression.js";
@@ -27,6 +28,8 @@ export function operand(symbols: Symbols, value: Operand): string {
         return `new ${value.type.keyword} { ${items.join(", ")} }`;
     }
     if (!is<Reference>(value)) return numberText(value);
+    if (value.lend) return `UnionLoan.From(${retainedPlace(symbols, value)})`;
+    if (value.arm !== null && !value.scalarArm) return `UnionLoan.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
     const base = value.constant ? symbols.constants.get(value.slot) ?? `C${value.slot}.Storage` : symbols.slots[value.slot];
     return projection(base, value);
 }
@@ -79,8 +82,6 @@ export function projection(base: string, value: Reference): string {
     }
     const arm = value.arm;
     if (arm !== null && value.scalarArm) return `UnionLoan.Scalar(${arm}U, ${name})`;
-    if (arm !== null) return `UnionLoan.Of(${arm}U, in ${name})`;
-    if (value.lend) return `UnionLoan.Of(${name}.Tag, in ${name}.Data)`;
     const materialize = value.materialize;
     if (materialize !== null) return `T${materialize}.Read(${name})`;
     if (value.retain) return name + ".Copy()";
@@ -91,18 +92,22 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
     let args: string[] = [];
     const callee: borrow<Operand | null> = value.callee;
     if (callee !== null) args.add(operand(symbols, callee));
-    for (let i: uint32 = 0; i < value.arguments.count; i += 1) args.add(value.modes[i] + operand(symbols, value.arguments[i]));
+    for (let i: uint32 = 0; i < value.arguments.count; i += 1) {
+        const arg: borrow<Operand> = value.arguments[i];
+        if (value.modes[i] !== "loan") args.add(value.modes[i] + operand(symbols, arg));
+        else args.add(is<Reference>(arg) ? retainedPlace(symbols, arg) : `Loan.Snapshot(${operand(symbols, arg)})`);
+    }
     const slot = value.slot;
-    const name = slot === null ? `${value.native ? "N" : value.direct ? entry : "D"}${value.method}` : `I${value.method}_${slot}`;
+    const name = slot === null ? `${value.native ? "N" : value.direct ? (entry === "loan" ? "F" : entry) : "D"}${value.method}` : `I${value.method}_${slot}`;
     const call = `${name}(${args.join(", ")})`;
-    return value.address ? call + ".Value" : call;
+    return value.address && entry !== "loan" ? call + ".Value" : call;
 }
 
 export function expression(symbols: Symbols, value: Expression, site: string): string {
     if (is<View>(value)) {
         const source = symbols.slots[value.source];
         if (value.type.view) return `Binding.Range(${value.armIndex}U, ${source})`;
-        if (!value.own) return `Binding.Borrow(${value.armIndex}U, in ${source})`;
+        if (!value.own) return `Binding.Borrow(${value.armIndex}U, loan${value.source})`;
         const argument = value.type.storage() ? source + ".Take()" : source;
         return binding(value.local, value.armIndex, typeName(value.type), `S${value.concrete}`, argument);
     }
@@ -277,7 +282,7 @@ function environment(symbols: Symbols, value: Environment): string {
     for (let i: uint32 = 0; i < value.captures.count; i += 1) {
         const capture = value.captures[i];
         const slot = symbols.slots[capture.source];
-        const input = capture.loan ? `Address.Of(in ${slot})` : capture.take ? slot + ".Take()" : slot;
+        const input = capture.loan ? `loan${capture.source}` : capture.take ? slot + ".Take()" : slot;
         fields.add(`f${i} = ${input}`);
     }
     const data = `new E${value.method} { ${fields.join(", ")} }`;

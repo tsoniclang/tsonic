@@ -1,3 +1,4 @@
+import { retained } from "./slots/retained.js";
 import { rowAt, rowCount } from "@platform/list";
 import { consumers } from "./control/iteration.js";
 import { places } from "./slots/places.js";
@@ -147,5 +148,6 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
     foldAccessors(tree);
     consumers(tree);
     selectReady(tree);
+    retained(tree);
     return null;
 }

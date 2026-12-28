@@ -38,7 +38,7 @@ export class Symbols {
 
 export function typeName(type: Type): string {
     const name = type.indirect ? "Owner" : type.keyword;
-    return type.address ? `Address<${name}>` : name;
+    return type.address ? `Loan<${name}>` : name;
 }
 
 // Uninitialized slots can cross labels. Keep their default initialization
@@ -52,8 +52,13 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
         const type = typeName(variable.type);
         if (variable.mode !== "") {
             const mode = variable.mode === "in " ? "ref readonly" : "ref";
-            lines.add("        // Binding crosses a block boundary. Every read follows a verified assignment.");
-            lines.add(`        scoped ${mode} ${type} v${slot} = ref global::System.Runtime.CompilerServices.Unsafe.NullRef<${type}>();`);
+            if (row.kept.has(slot)) lines.add(`        Loan<${type}> loan${slot} = default;`);
+            lines.add(`        ${type} vacant${slot} = default!;`);
+            lines.add(`        scoped ${mode} ${type} v${slot} = ref vacant${slot};`);
+            continue;
+        }
+        if (row.kept.has(slot)) {
+            cell(lines, slot, type, "default!");
             continue;
         }
         const index = positions.get(type);
@@ -64,4 +69,9 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
         } else declarations[index].add(name);
     }
     for (const entry of positions) lines.add(`        ${entry.key} ${declarations[entry.value].join(", ")};`);
+}
+
+export function cell(lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
+    lines.add(`        var loan${slot} = new Loan<${type}>(new Cell<${type}>(${initial}));`);
+    lines.add(`        ref ${type} v${slot} = ref loan${slot}.Value;`);
 }

@@ -15,11 +15,12 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
         const armIndex = row.optionalTexts.get(i);
         if (armIndex !== null) {
             signature.add(`string? a${i}`);
-            values.add(`a${i} == null ? default(UnionLoan) : UnionLoan.Of(${armIndex}U, in t${i})`);
+            values.add(`a${i} == null ? default(UnionLoan) : UnionLoan.Of(${armIndex}U, Loan.Snapshot(t${i}))`);
             continue;
         }
         signature.add(`${managed(input.type.keyword)} a${i}`);
-        values.add(input.mode + (input.type.keyword === "Text" ? `t${i}` : `a${i}`));
+        const name = input.type.keyword === "Text" ? `t${i}` : `a${i}`;
+        values.add(row.kept.has(i) && input.mode !== "" ? `Loan.Snapshot(${name})` : input.mode + name);
     }
     lines.add(`        internal ${managed(row.result.keyword)} Invoke(${signature.join(", ")}) {`);
     lines.add("            Enter();");

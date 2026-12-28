@@ -7,7 +7,6 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const handbook = "https://tsonic.org/handbook/csharp/build/";
-const unsafeLine = "<AllowUnsafeBlocks>true</AllowUnsafeBlocks>";
 const asyncLine = "<Features>$(Features);runtime-async=on</Features>";
 const exclude = '<Compile Remove="node_modules/**/*.cs" />';
 
@@ -17,9 +16,9 @@ function create(library: boolean): string {
     return `dotnet new ${template} -n app -o . -f ${targetFramework}\nRemove the template ${source}.`;
 }
 
-function block(unsafeCode: boolean, asynchronous: boolean, dependencies: boolean, fresh: boolean): string {
+function block(asynchronous: boolean, dependencies: boolean, fresh: boolean): string {
     let lines: string[] = [];
-    if (unsafeCode || asynchronous) {
+    if (asynchronous) {
         lines.add("<PropertyGroup>");
         if (fresh) {
             lines.add("  <!-- Generated code is checked at native publication. -->");
@@ -27,8 +26,7 @@ function block(unsafeCode: boolean, asynchronous: boolean, dependencies: boolean
             lines.add("  <EnableAotAnalyzer>false</EnableAotAnalyzer>");
             lines.add("  <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>");
         }
-        if (unsafeCode) lines.add("  " + unsafeLine);
-        if (asynchronous) lines.add("  " + asyncLine);
+        lines.add("  " + asyncLine);
         lines.add("</PropertyGroup>");
     }
     if (dependencies) lines.add("<ItemGroup>\n  " + exclude + "\n</ItemGroup>");
@@ -36,7 +34,7 @@ function block(unsafeCode: boolean, asynchronous: boolean, dependencies: boolean
 }
 
 export function setup(library: boolean): string {
-    return create(library) + "\nAdd before </Project> in app.csproj:\n" + block(true, true, true, true)
+    return create(library) + "\nAdd before </Project> in app.csproj:\n" + block(true, true, true)
         + "\nFor each native library add its project reference before restoring. Run dotnet restore."
         + "\nRun npx tsonic build, then dotnet build -c Release.";
 }
@@ -65,7 +63,7 @@ export function projectIssue(message: string): string {
     const host = projectCode(message) === "CSHARP_VERSION" ?
         " Host " + platform() + "-" + arch() + ". Select .NET 11 on linux-x64 or darwin-arm64." : "";
     const repair = message === "Missing TargetFramework" ?
-        "\nSet <TargetFramework>" + targetFramework + "</TargetFramework> in PropertyGroup.\n" + block(true, true, true, false) : "";
+        "\nSet <TargetFramework>" + targetFramework + "</TargetFramework> in PropertyGroup.\n" + block(true, true, false) : "";
     return message + host + repair + "\n" + handbook;
 }
 
@@ -81,7 +79,7 @@ export function projectReady(folder: string, library: boolean, providers: mut<Pr
     }
     const sdk = providers.sdk;
     if (sdk === null) throw new Error("Missing SDK evaluation");
-    const repair = block(!sdk.unsafeCode, !sdk.asynchronous, !sdk.dependency.isEmpty, false);
+    const repair = block(!sdk.asynchronous, !sdk.dependency.isEmpty, false);
     if (repair.isEmpty) return true;
     const detail = sdk.dependency.isEmpty ? "" : " Compile includes " + sdk.dependency + ".";
     output.refuse("CSHARP_PROJECT", path + " has missing or overridden settings." + detail +
