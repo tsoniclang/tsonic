@@ -8,8 +8,11 @@ represent the required address and lifetime contract.
 ## 1. Owners and calls
 
 `src/index.ts` exposes Pointer, Allocator, Heap, AllocatedList and AllocatedBox.
-`src/index.rules.json` requires acknowledgement on raw operations, release
-of a heap block and construction with an allocator. The list and box each
+The public `pointer` function calls `address` under the caller condition
+in `src/index.rules.json`. Export the allocator and containers from
+`common/src/pointers.ts`, where their bodies call the selected machine
+operations directly. Keep the conditions on release and construction
+beside those bodies. The address provider owns the method conditions. The list and box each
 borrow the allocator for reading. Neither exposes a raw address. The constructor
 acknowledgement covers the allocator's future behavior, including its
 promise to release a valid block without throwing. A list reserves first,
