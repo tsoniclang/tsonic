@@ -279,7 +279,7 @@ multiple claims on one endpoint and a partial read into a larger buffer.
 Use the data of common/LLD-network.md §6.3 in src/network/types.ts.
 The platform has no dependency on common. Keep the representation in
 one place per selected supplier. The immutable options carry no policy.
-A packet owns all its bytes and the sender address.
+Packet carries its sender and the count written into the caller’s byte slice.
 
 Share one conversion between name service and sockets. Form a zeroed
 sockaddr_in or sockaddr_in6 for a numeric host. Use the Rust IP parsers
@@ -330,8 +330,9 @@ would-block. Stream connect returns false only for pending connection
 and true on immediate success. After readiness read SO_ERROR once.
 Throw its value as the original I/O error. A datagram sets a peer by
 connect or clears it with AF_UNSPEC. Read local or peer name with N1.
-Receive one packet into a bounded initialized buffer. Preserve the
-sender and an empty payload. Reject truncation. Send exactly the data
+Receive one packet into the caller’s nonempty mutable slice via one
+recvmsg iovec. Check MSG_TRUNC and the count before returning the
+sender and count, including an empty payload. Reject truncation. Send exactly the data
 slice with or without a destination and fail a short successful count.
 Return null on receive or false on send only for would-block. All other
 errors preserve the native cause. Common owns retries and waiting.
@@ -403,8 +404,7 @@ options take an int. For IPv6 prefer the supplied interface index, use
 zero for an absent or unspecified selector, otherwise match the local
 address in getifaddrs and obtain the index there. Free that list on all
 exits. Distinguish missing interfaces from permission failures.
-Receive at most 65536 bytes, more than the largest ordinary UDP
-payload. Treat a full buffer as truncation. Check that all native record
+A packet may fill the supplied buffer exactly. Check that all native record
 sizes fit the option or address length before making the call.
 
 ## 14. Explicit raw addresses
@@ -522,7 +522,7 @@ The writer needs target-only imports and the direct native error return.
 
 Use std::os::unix::net::UnixStream::pair in worker_threads/native.ts.
 Make each end nonblocking. Convert via OwnedFd into a File and adopt
-once as in §9. The public Packet contains data and handles. Common owns
+once as in §9. Packet contains count and handles. Common owns
 framing, the sent offset and the right to transfer each endpoint.
 
 A sendmsg uses one iovec over the given byte slice. Acquire a lease on
@@ -535,7 +535,9 @@ Retry interruption only before progress. Return zero for would-block and
 null for a broken pipe. Suppress SIGPIPE. No service or receipt on the
 direct Rust path.
 
-Receive at most the requested positive count in one iovec. Use initialized
+Borrow a nonempty exclusive byte slice for one recvmsg iovec.
+Return only the initialized prefix count with the handles. No payload
+allocation or copy belongs here. Keep the suffix intact. Use initialized
 storage aligned for cmsghdr. Reserve room for [Linux's 253 descriptors](https://man7.org/linux/man-pages/man7/unix.7.html)
 or a full 64 KiB control area on Darwin. Check every returned length,
 header and descriptor boundary before reading. Traverse with the system
@@ -544,7 +546,8 @@ Take ownership of all delivered rights before reporting truncation,
 unexpected control data or a later close-on-exec failure. Use
 MSG_CMSG_CLOEXEC on Linux and set the flag on Darwin before publication.
 Drop all unpublished files on failure. No endpoint escapes until the
-packet is complete. Null means would-block. EOF is an empty packet.
+packet is complete. Null means would-block. EOF returns zero and no handles.
+Check prefix writes on a subslice, an exact fit and an untouched suffix.
 
 No pointer field survives the unsafe call scope. The writer must check
 the nested, call-local iovec and control loans and distinguish a kernel
