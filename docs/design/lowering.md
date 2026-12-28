@@ -13,6 +13,16 @@ The two authorized boundaries are distinct.
 * A deliberate device or address operation or a declared C call may use the required native instruction after checking its contract. A fixed C name permits only the required `#[unsafe(export_name = ...)]` on the verified ABI export. Neither grants an unsafe implementation of an ordinary library operation. Keep the implementation of the exported function in the safe tree.
 * Only the exact indexed operation selected by an acknowledged source Bound, as in `unsafe(() => xs[i])`, may use unchecked access in an ordinary build. Keep that access in its own boundary. Prove the connection to that single selection and keep the caller's obligation explicit. In a test build use the checked access. Every other index stays checked, including other indices in the same expression. Preserve evaluation, rights, width and the failure site wherever a check remains.
 
+### Approved cases
+
+These are the Rust decisions in the common register `12-lowering/unsafe-exceptions.md`. Keep their wording identical for comparison in [part 8](lld/08-tests.md#safety-checks). The fixed name additionally requires a unique symbol. An unsafe provider declaration alone grants no case.
+
+| Language | Where | Limit |
+|---|---|---|
+| Rust | row 24: device, given address, declared C call | asked for by the program or an exact required boundary, small part of its own, proof beside it |
+| Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
+| Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
+
 ## Selection rules
 
 1. Use a place for an immediate observation or update. Read the old value before the right side. Save each selected index and check it at the specified step. On failure of the right side do not write. At replacement follow Install even when an old end fails if that route requires it.

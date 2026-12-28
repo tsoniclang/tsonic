@@ -21,7 +21,9 @@ for each mode. A passing default run alone cannot establish full coverage.
 
 Apply [the safety boundary](../lowering.md#safety-boundary) to each generated project and the runtime. Compile each safe tree with the Rust lint enabled. Include a negative case in a descendant trying to lower the lint and perform an unsafe operation. The compiler must reject it for that reason. Check the two authorized boundaries separately, including an ordinary access beside the acknowledged one and a test build of the same source.
 
-During conversion, list outstanding occurrences by file in the writer and runtime. Count unsafe syntax and raw pointer forms separately. Fail on a change in either direction until the precise reduction is recorded. Require a forbidden tree root for each converted runtime module. Remove the list at zero and retain the absence check and compiler tests. Source counts locate outstanding work. They cannot prove the safety of generated or expanded code.
+Compare the [approved cases](../lowering.md#approved-cases) with the shared register when available. Use the same table in a standalone checkout. Each approved site must name its exact row and case, have a proof at the isolated boundary and have a test of its limit. An empty set of isolated sites grants nothing. A source acknowledgement, helper or package name cannot stand in for a site.
+
+Inspect the writer, emitted Rust examples, runtime, packages, platform and helpers, including embedded client Rust. Identify each unsafe declaration, block, attribute and raw pointer form by file, enclosing item and exact source line, counting repeated lines. Include the current line number in a mismatch. Reject an unexpected site, a missing listed site, a substitution at constant count or a site on both lists. During conversion only, keep the outstanding sites in a second register. Each change may remove rows only. Compare with the preceding revision where history is available. Delete the register at zero and keep the absence check. Require a forbidden tree root for each converted runtime module. Source checks cannot prove the safety of expanded code. The compiler check remains required.
 
 In the task cases check that the first poll occurs at Call, a retained failure reaches its later wait and an unread success ends once. Check selection with and without a shared immediate grant. A contained frame uses a local pin when no grant is available. Exercise a recursive wait, handoff, pending close and a move through a loop.
 
@@ -33,7 +35,8 @@ Check direct methods for list count, pop and emptying storage against a client, 
 | --- | --- | --- |
 | `<subject>/<group>.test.mjs` | the group in section 2 in its subject folder in part 1, with its programs, expected results and packages | |
 | `architecture/rules.ts` | the order of the folders and the reading of the list in [part 1](01-output.md#1-directory-structure) | the disk |
-| `architecture/safety.test.mjs` | inventory of remaining unsafe forms in the writer and runtime, lint coverage and a negative compiler case | contract approval |
+| `architecture/safety.test.mjs` | exact site comparison, emitted examples, lint coverage and negative controls | contract approval |
+| `architecture/remaining.tsv` | outstanding source sites during conversion | approved cases |
 | `output/places.test.mjs` | exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
 | `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |

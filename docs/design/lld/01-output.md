@@ -254,7 +254,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       target.ts               the class that implements Target
     test/                     part 8, section 1
       architecture/
-        safety.test.mjs       remaining unsafe operations and forbidden runtime trees
+        safety.test.mjs       precise sites, approved cases, emitted examples and forbidden trees
+        remaining.tsv         outstanding sites during conversion, deletions only
         structure.test.mjs    this list, the imports of section 2, the length of files
         rules.ts              import order, module inventories and structure constraints
         access.mjs            owners of native access and calling conventions
