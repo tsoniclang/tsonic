@@ -321,3 +321,14 @@ Rust entries in that crate and its emitted fault module in that private
 runtime. Never overwrite an installation. Build the static library
 offline with unwinding and verify the generated symbols for the requested
 system and architecture. No consumer installs a partial service.
+
+## 9. Output system
+
+In configure register the selected system with plan.system before source
+collection. `libraries/tool.ts` exposes the same target triple used for
+the native descriptions. Both tool.mjs and tool.rs use the explicit
+Cargo build target when present and otherwise the selected rustc host.
+In `command/target.ts` choose linux for Linux x64 and macos for Darwin
+arm64. Refuse unsupported systems before requesting native declarations.
+Never infer the output from the JavaScript machine. Exercise both target
+overrides and guard an unavailable native import with the checked role.

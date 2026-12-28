@@ -4,10 +4,11 @@
 
 [Part 6](06-libraries.md) reads Rustdoc and the resolved crate. Apply
 this table to a Rust function or an extern "C" item with a checked
-declaration. The library supplies any missing obligations in its binding
-rules. Apply the same checks to every library. A symbol, path or package
-never grants additional rights. A type describes representation. It
-cannot by itself prove a lifetime, extent, initialization or release.
+declaration. For Rust raw inputs the author acknowledges the residual
+obligations with unsafe around the call. No additional proof file is
+required. The reader supplies the typed direction, access and scope. Apply the same checks to every library. A symbol, path or package
+never grants additional rights. A type establishes representation. The caller must guarantee the native
+extent, initialization, lifetime and release conditions of the operation.
 
 | Rust item | Tsonic form and required facts | Refusal |
 | --- | --- | --- |
@@ -30,14 +31,27 @@ cannot by itself prove a lifetime, extent, initialization or release.
 
 ## 2. Writer
 
-`libraries/forms.ts` keeps raw pointers out of implicit projection.
-`libraries/overloads.ts` admits an explicit foreign input only when
-its declaration and the actual Rust pointer agree. Require the exact
-constness, element, access, null and lifetime facts. Keep the operation
-unsafe even for an otherwise safe raw-pointer signature. Acknowledgement
-never repairs a missing fact. Use the ordinary caller obligation and
-ordinary typed link. Reject an incompatible rule before emitting a call.
-Unimplemented combinations are unavailable with a reason.
+`libraries/forms.ts` projects a raw input to one initialized record
+or to a slice of initialized elements. Use the selected primitive type
+through aliases. Use bytes for c_void. For a const c_char accept the
+standard CString by a read loan. Require exclusive access for a mutable
+pointer. In `libraries/overloads.ts` publish the ordinary unsafe caller
+condition, the call-only escape fact and the exact input conversion.
+The author guarantees no retention, the correct length and units for
+all counts, permitted effects, initialized values on return and the
+native operation's other conditions. Never infer a count slot from
+names or proximity. Check a declared byteCount in addition. A safe
+Rust function that takes an address still needs source acknowledgement.
+Omit unsupported cases with reasons, especially unbound raw results.
+
+`src/emit/adapters/conversion.ts` and `src/printer/code.ts` use the
+reference directly at a record parameter, as_ptr or as_mut_ptr on
+a slice, and the matching raw pointer cast for a byte representation.
+Keep the fat slice and any CString alive through the native call.
+`src/printer/foreign.ts` keeps the single acknowledged call boundary.
+`test/architecture/access.mjs` permits only the admitted raw cast
+expressions in the explicit pointer printer of part 6B. Other pointer
+spellings there still fail.
 
 In the adapter, form a pointer from the selected reference or slice at
 the call. Use its own provenance. Preserve the loan over the call and
@@ -57,3 +71,17 @@ retained inputs, invalid counts, raw results without origins, mutable
 statics, missing release, a callback outliving its context, unchecked
 variadic calls, an interior zero and a caller without acknowledgement.
 Check that cleanup changing errno cannot replace the captured error.
+
+
+## 4. Throwing a native error
+
+`libraries/standard.ts` checks the defining core identity of the
+standard I/O error and `libraries/shapes.ts` marks that class head with
+nativeError. Neither a renamed import nor a lookalike changes that fact.
+The shared checker consumes the owned value at the throw. Register
+builtNativeError as a failure factory demand in `src/selection/report.ts`.
+In `src/emit/operations/call.ts` pass the native field of the consumed
+owner and the written site directly to the same ts0_io adapter as a
+fallible native call. Finish conversion exactly once before cleanup.
+Use the existing throw exit. Check renamed errors, unmarked lookalikes,
+missing acknowledgement, a real clock read and a failed system call.
