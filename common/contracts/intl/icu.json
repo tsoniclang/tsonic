@@ -1,0 +1,18 @@
+{
+    "common": {
+        "inputs": [],
+        "result": "ICU",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing"
+    },
+    "intl": {
+        "inputs": [],
+        "result": "NativeIntl",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

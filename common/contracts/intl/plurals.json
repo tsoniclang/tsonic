@@ -1,0 +1,34 @@
+{
+    "nativePlural": {
+        "inputs": [{"name": "service", "type": "NativeIntl", "mode": "read", "escapes": false}, {"name": "locale", "type": "string", "mode": "read", "escapes": false}, {"name": "type", "type": "string", "mode": "read", "escapes": false}, {"name": "skeleton", "type": "string", "mode": "read", "escapes": false}],
+        "result": "NativePlural",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativePluralLocale": {
+        "inputs": [{"name": "service", "type": "NativeIntl", "mode": "read", "escapes": false}, {"name": "locale", "type": "string", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeSelect": {
+        "inputs": [{"name": "handle", "type": "NativePlural", "mode": "read", "escapes": false}, {"name": "value", "type": "float64", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeSelectRange": {
+        "inputs": [{"name": "handle", "type": "NativePlural", "mode": "read", "escapes": false}, {"name": "start", "type": "float64", "mode": "read", "escapes": false}, {"name": "end", "type": "float64", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}

@@ -1,0 +1,50 @@
+{
+    "nativePartsCount": {
+        "inputs": [{"name": "values", "type": "NativeParts", "mode": "read", "escapes": false}],
+        "result": "uint32",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativePartsText": {
+        "inputs": [{"name": "values", "type": "NativeParts", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeSource": {
+        "inputs": [{"name": "values", "type": "NativeParts", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeType": {
+        "inputs": [{"name": "values", "type": "NativeParts", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeUnit": {
+        "inputs": [{"name": "values", "type": "NativeParts", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "string | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    },
+    "nativeValue": {
+        "inputs": [{"name": "values", "type": "NativeParts", "mode": "read", "escapes": false}, {"name": "index", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "string",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing"
+    }
+}
