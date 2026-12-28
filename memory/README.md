@@ -11,7 +11,7 @@ import { unfilled, unfilledArray } from "@tsonic/memory";
 
 export function example(): int32 {
     let page = unsafe(() => unfilled<uint8>(4096));
-    for (let i: uint32 = 0; i < page.count; i += 1) page[i] = uint8(i % 256);
+    for (let i: uint32 = 0; i < page.len(); i += 1) page[i] = uint8(i % 256);
     let pair = unsafe(() => unfilledArray<int32, 2>());
     pair[0] = int32(page[20]);
     pair[1] = int32(page[22]);
