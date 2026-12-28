@@ -108,7 +108,8 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const role = slot.role;
         if (is<CaptureSlot>(role)) {
             if (receiver === null) return internal("the capture environment", place);
-            tree.bindings.add(new Binding(0, null, slot.content.owned(), new Member(receiver, role.position)));
+            const manualCapture = slot.content.owned() && !layout.environments.reference(bodyId);
+            tree.bindings.add(new Binding(0, null, manualCapture, new Member(receiver, role.position)));
             continue;
         }
         const building = frame.building(new Id<Slot>(i));

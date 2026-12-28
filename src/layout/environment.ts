@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { CallableConstant, type Constant } from "@core/storage/constant";
+import { ClosureBuild } from "@core/operations/build";
 import type { ExternalKey } from "@core/storage/key";
 import { rowAt, rowCount } from "@platform/list";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
@@ -28,10 +29,8 @@ export function walks(program: Program, releasing: Releasing, id: ClosureId): bo
 
 // All uses of one arrow share its physical layout. A native link still
 // names the runtime handle. A read scalar is a value in the Rust record.
-function typed(program: Program, selected: Selection, type: TypeId): boolean {
+function typed(program: Program, selected: Selection, type: TypeId, releasing: Releasing): boolean {
     if (selected.contents.group(type) !== null) return false;
-    const result = program.types.kind(program.types.resultType(type));
-    if (result.same(kindTask) || steps(result) || program.types.resultBinding(type).count() !== 0) return false;
     const parts: borrow<TypeContents> = selected.contents;
     for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
         const edge = parts.edge(cursor);
@@ -40,29 +39,44 @@ function typed(program: Program, selected: Selection, type: TypeId): boolean {
         const form = program.closure(path.closure).form;
         const kind = program.types.kind(edge.type);
         const access = edge.access;
-        if (form.waits || form.yields || access === null || !access.read() || !(kind.numeric() || kind.same(kindBoolean))) return false;
+        if (form.waits || form.yields || access === null || access.mutable()) return false;
+        if (access.owned()) {
+            if (releasing.has(edge.type) || parts.containsLoan(edge.type) || parts.finish(edge.type)) return false;
+        } else if (!kind.numeric() && !kind.same(kindBoolean)) return false;
     }
     return true;
 }
+
+const storedForm: uint32 = 1;
+const nativeForm: uint32 = 2;
 
 export class Environments {
     private stored: Uint32Vector;
     private shared: Uint32Vector;
 
-    constructor(program: Program, selected: Selection) {
+    constructor(program: Program, selected: Selection, releasing: Releasing) {
         this.stored = zeros(program.types.count());
         this.shared = zeros(selected.bodies.count);
         for (let i: uint32 = 0; i < program.values(); i += 1) {
             const id = new Id<Constant>(i);
             if (!selected.index.constant(id)) continue;
             const value = program.value(id);
-            if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) this.stored.replace(value.type.position, 2);
+            if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) this.stored.replace(value.type.position, nativeForm);
+        }
+        for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
+            if (!selected.index.body(i)) continue;
+            const code = selected.bodies.code(program, i);
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+                const op = code.body.row(id).operation;
+                if (is<ClosureBuild>(op) && op.exclusive) this.stored.replace(code.body.slot(op.result).type.position, nativeForm);
+            }
         }
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const row = rowAt(selected.demand, i);
             const type = row.subject;
             if (!is<Id<TypeRow>>(type) || row.reason !== "Type" || !program.types.kind(type).same(kindCallable)) continue;
-            if (!selected.outside.crosses(type)) this.include(program, selected, type);
+            if (!typed(program, selected, type, releasing)) this.stored.replace(type.position, nativeForm);
+            else if (!selected.outside.crosses(type)) this.include(program, selected, type);
         }
     }
 
@@ -74,8 +88,10 @@ export class Environments {
     }
 
     private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId): void {
-        if (this.stored.at(type.position) !== 0 || !typed(program, selected, type)) return;
-        this.stored.replace(type.position, 1);
+        if (this.stored.at(type.position) !== 0) return;
+    const result = program.types.kind(program.types.resultType(type));
+    if (result.same(kindTask) || steps(result) || program.types.resultBinding(type).count() !== 0) return;
+        this.stored.replace(type.position, storedForm);
         const parts: borrow<TypeContents> = selected.contents;
         for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
             const path = parts.edge(cursor).path;
@@ -83,6 +99,6 @@ export class Environments {
         }
     }
 
-    typed(type: TypeId): boolean { return this.stored.at(type.position) === 1; }
+    typed(type: TypeId): boolean { return this.stored.at(type.position) === storedForm; }
     reference(body: uint32): boolean { return this.shared.at(body) !== 0; }
 }

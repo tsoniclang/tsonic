@@ -148,3 +148,25 @@ export function main(): void {
     assert.doesNotMatch(code, /function::Code|\.environment\(\)|\*mut Captures|spacecapture/);
     run(project);
 });
+
+test("an owned read capture uses a typed receiver after leaving its maker", () => {
+    const { project, code } = checked(`
+function make(n: owned<int32>): () => int32 { return move((): int32 => n); }
+function apply(f: owned<() => int32>): int32 { return f(); }
+export function main(): void { if (apply(make(5)) !== 5) throw new Error("moved read"); }`);
+    assert.match(code, /::new\(\{ let environment = Captures_/);
+    assert.match(code, /environment\d+: & Captures_/);
+    assert.doesNotMatch(code, /\.environment\(\)|&raw mut .*environment/);
+    run(project);
+});
+
+test("an exclusive supplier updates the same moved capture twice", () => {
+    const { project, code } = checked(`
+export function main(): void {
+    let n: int32 = 0;
+    let next = move((): int32 => { n += 1; return n; });
+    if (next() !== 1 || next() !== 2) throw new Error("counter");
+}`);
+    assert.doesNotMatch(code, /environment\d+: & Captures_/);
+    run(project);
+});

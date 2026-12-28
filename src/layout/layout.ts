@@ -154,7 +154,6 @@ export class Layout {
         this.rounds = new Rounds(program, selection, frames, context.iterators);
         this.frames = move(frames);
         this.owners = new SharedOwners(program, selection);
-        this.environments = new Environments(program, selection);
         const contents: borrow<TypeContents> = selection.contents;
         let local = zeros(program.types.count());
         let native = zeros(program.types.count());
@@ -177,6 +176,7 @@ export class Layout {
         contents.named().spread(local);
         this.local = move(local);
         this.releasing = new Releasing(program, selection, native);
+        this.environments = new Environments(program, selection, this.releasing);
         this.selection = selection;
     }
 
