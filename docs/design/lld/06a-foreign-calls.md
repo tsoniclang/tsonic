@@ -117,3 +117,20 @@ For a mutable c_char range, `libraries/forms.ts` projects initialized
 uint8 storage. Its alignment and width agree on both supported targets.
 Use the existing byte pointer conversion at the call. A typed pointer
 stored in a field or returned from a call retains its native signedness.
+
+## 6. Thread of an imported function
+
+Rust function items are Send and Sync. Publish thread any for the function
+itself, including an unsafe function. Keep program where the signature
+carries a thread-bound value. Use the native capabilities of the closed
+values, including a receiver. Crossing still requires the shared transfer
+proof and the applicable Rust Send or Sync proof. A function item's
+mobility never proves the mobility of data or captured callbacks.
+
+Retain every safety premise, including any requirement about the calling
+thread, on the acknowledged invocation. The caller of an unsafe function
+must establish those premises on the actual thread. Keep explicitly
+declared thread facts. Use this rule for all libraries without an operation
+list. Check a scalar unsafe call, an unsafe call on a thread-bound value,
+a transported owner whose cleanup makes the scalar call and an explicit
+program-only declaration.

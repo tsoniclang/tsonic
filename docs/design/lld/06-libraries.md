@@ -202,7 +202,7 @@ This table describes Rust provider discovery before checking. It is not input to
 | `writes` | Omit the ordinary mutable input fact. Shared part 14 supplies `contents` for `&mut [T]` and `replace` for other `&mut T` on each possible exit. A field setter states `contents` for the receiver. |
 | `keeps` of an owned input | `yes` unless a stronger contract rules out retention |
 | `escapes` of a loan | `lifetimes`: `no` if its lifetime stands in nothing else; `result` if it stands in the result. If it stands in another input or the receiver, or is `'static`, the function is left out. A lifetime with a bound counts as those that it outlives. |
-| `thread` | Use `any` for safe Rust function items and safe field or value operations. Restrict an automatically described unsafe call to `program`. Check Send and Sync of transported values separately. A native declaration supplies its own thread fact. A missing one there gives EXTERNAL02. |
+| `thread` | Apply part 6A §6 to Rust function items and their values. Check Send and Sync of transported values separately. A native declaration supplies its own thread fact. A missing one there gives EXTERNAL02. |
 | `sendable`, `shareable` | `Send`, `Sync`, which `rustdoc` gives for each struct also if the compiler has derived them: `yes`, `no`, or `if` with a bound |
 | `takes` | `any` |
 | `calls` of a function | Fn permits overlap, FnMut repeated use, FnOnce at most one. None proves timing. Use the declared contract or conservative effects, including possible retention. |
@@ -213,7 +213,7 @@ Use the standard library contract for safe synchronous file operations with only
 
 Neither a missing `'static` bound nor a plain result proves timing. Require evidence for retention, reentry, thread and failure propagation. Use conservative shared effects otherwise. Missing Send cannot prove same-thread invocation.
 
-[Function items](https://doc.rust-lang.org/reference/types/function-item.html) implement Send and Sync. Safe calls impose no additional safety obligation on a caller with valid arguments. An [unsafe function](https://doc.rust-lang.org/reference/unsafe-keyword.html) can require a particular thread even with no arguments. An automatic call stays on the program thread. The caller must still establish every stated condition there. Acknowledgement never permits transferring a thread-bound operation. A written declaration supplies its own thread evidence.
+[Function items](https://doc.rust-lang.org/reference/types/function-item.html) implement Send and Sync. Safe calls impose no additional safety obligation on a caller with valid arguments. An [unsafe function](https://doc.rust-lang.org/reference/unsafe-keyword.html) can require a particular thread even with no arguments. The caller must establish every stated condition on the actual thread of the call. Acknowledgement never permits transferring a thread-bound value. A written declaration supplies its own thread evidence.
 
 ## 7. Links and calls
 
@@ -396,7 +396,7 @@ The Rust reader describes provider signatures before checking. Keep its internal
 | two versions of one crate in one program; a crate under another name; a crate with features | command |
 | a number of the format that is not known; a package with edition 2021; no `Cargo.lock` | command |
 | a retained callback without and with `'static`, including a named bound, and a borrowed callback used only during the call | command |
-| safe Rust item, unsafe operation acknowledged on the program thread, refusal to send an owner whose release makes the same call, and a native declaration with its own thread | libraries, command |
+| safe Rust item, acknowledged unsafe operation in a transported owner’s release, refusal to transfer a thread-bound value, and a native declaration with its own thread | libraries, command |
 | a crate changing a lent slice and an ordinary mutable value in the same client | command |
 | a Task link omitting delivery or close failure permission in turn, with native Drop and plain completion as controls | selection |
 | a native file with a wrong input, result or error, and one that is missing | command |
