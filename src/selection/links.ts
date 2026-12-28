@@ -20,6 +20,12 @@ import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from 
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 
+export function constantAccess(form: string): boolean {
+    if (form === "constant") return true;
+    const at = findUnits(form, "constant(", 0);
+    return at !== null && at === 0;
+}
+
 // Paths are Rust names supplied by the caller. No expressions or item text.
 export function validPath(text: string): boolean {
     let first = true;
@@ -241,8 +247,8 @@ function checked(program: Program, external: External, links: Links, link: Link 
     if (link.count !== external.signature.inputs.count + 1) return new Refusal("RUST_LINK", "Supply one conversion per input and one for the result", siteOf(program, use));
     const form = links.conversion(link, external.signature.inputs.count);
     const field = findUnits(form, "field-copy(", 0);
-    if (form === "constant" || form === "field-write" || form === "field-ref" || (field !== null && field === 0)) {
-        const count: uint32 = form === "constant" ? 0 : form === "field-write" ? 2 : 1;
+    if (constantAccess(form) || form === "field-write" || form === "field-ref" || (field !== null && field === 0)) {
+        const count: uint32 = constantAccess(form) ? 0 : form === "field-write" ? 2 : 1;
         if (link.unsafe() || link.count !== count + 1 || link.waits || link.error !== "none" || !validPath(link.path) ||
             (count !== 0 && links.conversion(link, 0) !== (count === 2 ? "&mut" : "&"))) {
             return new Refusal("RUST_LINK", "Invalid native member access", site);
