@@ -1,6 +1,7 @@
+import { fromBytes } from "../text";
 import { Clone } from "lang:capabilities";
 import { operators } from "lang:arithmetic";
-import { Arc } from "../arc";
+import { Rc } from "../rc";
 import { Mutex } from "../mutex";
 import { slot, executor } from "../threads";
 import { standardStream, NativeStream } from "../stream/port";
@@ -43,20 +44,20 @@ class Decoder {
         } else {
             decodeUtf8(this.state, data, false, out);
         }
-        const text = string.fromBytes(out);
+        const text = fromBytes(out);
         if (text === null) throw new Error("Invalid UTF-8 decoder output");
         return text;
     }
 }
 
 export class ReadStreamHandle implements Clone {
-    private readonly decoder: Arc<Mutex<Decoder>>;
+    private readonly decoder: Rc<Mutex<Decoder>>;
 
     constructor() {
-        this.decoder = new Arc<Mutex<Decoder>>(new Mutex<Decoder>(new Decoder()));
+        this.decoder = new Rc<Mutex<Decoder>>(new Mutex<Decoder>(new Decoder()));
     }
 
-    private constructor(decoder: owned<Arc<Mutex<Decoder>>>) { this.decoder = move(decoder); }
+    private constructor(decoder: owned<Rc<Mutex<Decoder>>>) { this.decoder = move(decoder); }
 
     [operators.clone](this: ReadStreamHandle): ReadStreamHandle {
         return new ReadStreamHandle(this.decoder.clone());

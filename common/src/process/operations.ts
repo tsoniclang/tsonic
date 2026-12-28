@@ -1,4 +1,5 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "../mutex";
+import { Rc } from "../rc";
 import { now } from "platform:clock";
 import { type Endpoint, close, waitReady } from "platform:io";
 import { ready, readyWhile } from "../executor/broker";
@@ -8,11 +9,11 @@ import { type Launch, type Handle, signalChild, reapChild } from "platform:child
 // The first three bits and indices are stdin, stdout, stderr. The fourth is exit.
 export class ChildIO {
     private readonly launch: Launch | null;
-    private readonly exitReference: Shared<Mutex<boolean>>;
+    private readonly exitReference: Rc<Mutex<boolean>>;
 
     constructor(launch: owned<Launch | null>) {
         this.launch = move(launch);
-        this.exitReference = new Shared<Mutex<boolean>>(new Mutex<boolean>(true));
+        this.exitReference = new Rc<Mutex<boolean>>(new Mutex<boolean>(true));
     }
 
     pid(): int32 | null {
@@ -53,15 +54,15 @@ export class ChildIO {
         let bit: uint8 = 1;
         for (let i: int32 = 0; i < 4; i += 1) {
             if ((interests & bit) !== 0) {
-                ports.add(this.endpoint(i));
-                writing.add(i === 0);
-                bits.add(bit);
+                ports.push(this.endpoint(i));
+                writing.push(i === 0);
+                bits.push(bit);
             }
             bit *= 2;
         }
         let mask: uint8 = 0;
         for (const index of waitReady(ports, writing, milliseconds)) {
-            if (index >= bits.count) throw new Error("Invalid child readiness index");
+            if (index >= bits.len()) throw new Error("Invalid child readiness index");
             mask |= bits[index];
         }
         return mask;
@@ -76,15 +77,15 @@ export class ChildIO {
     ready(index: int32): Task<void> {
         const port = this.endpoint(index);
         if (index !== 3) return ready(port, index === 0);
-        const cell = copy(this.exitReference);
+        const cell = this.exitReference.clone();
         return readyWhile(port, false, move((): boolean => {
-            using guard = cell.value.lock();
+            let guard = cell.value.lock();
             return guard.value;
         }));
     }
 
     reference(enabled: boolean): void {
-        using guard = this.exitReference.value.lock();
+        let guard = this.exitReference.value.lock();
         guard.value = enabled;
     }
     signal(number: int32): boolean { return signalChild(this.handle(), number); }

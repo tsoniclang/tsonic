@@ -1,3 +1,4 @@
+import { isEmpty, start } from "../text";
 import { parseInt64 } from "../numbers/integer";
 import { kernelText, optionalText } from "./files";
 
@@ -17,7 +18,7 @@ function membership(groups: string, unified: boolean): string | null {
         const after = second.next();
         if (after === null) continue;
         const set = line.slice(names, second);
-        if (unified ? set.isEmpty && line.slice(line.start, first) === "0" : controller(set)) {
+        if (unified ? set.isEmpty() && line.slice(line.start(), first) === "0" : controller(set)) {
             return line.slice(after);
         }
     }
@@ -33,7 +34,7 @@ function components(path: string): string[] | null {
     let result: string[] = [];
     for (const part of path.split("/")) {
         if (part === "..") return null;
-        if (!part.isEmpty && part !== ".") result.add(part);
+        if (!part.isEmpty() && part !== ".") result.push(part);
     }
     return move(result);
 }
@@ -41,15 +42,15 @@ function components(path: string): string[] | null {
 function directories(group: string, root: string, mount: string): string[] {
     const here = components(group);
     const base = components(root);
-    if (here === null || base === null || here.count < base.count) return [];
-    for (let i: uint32 = 0; i < base.count; i += 1) {
+    if (here === null || base === null || here.len() < base.len()) return [];
+    for (let i: uint32 = 0; i < base.len(); i += 1) {
         if (base[i] !== here[i]) return [];
     }
     let result: string[] = [mount];
     let current = mount;
-    for (let i = base.count; i < here.count; i += 1) {
+    for (let i = base.len(); i < here.len(); i += 1) {
         current = (current === "/" ? "" : current) + "/" + here[i];
-        result.add(current);
+        result.push(current);
     }
     return move(result);
 }
@@ -95,17 +96,17 @@ export function hierarchy(groups: string, mounts: string, remaining: boolean): i
         const after = separator.after(" - ");
         if (after === null) continue;
         const kind = line.slice(after).split(" ");
-        if (kind.count < 3) continue;
+        if (kind.len() < 3) continue;
         const unified = kind[0] === "cgroup2";
         if (!unified && (kind[0] !== "cgroup" || !controller(kind[2]))) continue;
         const group = unified ? v2 : v1;
         if (group === null) continue;
-        const fields = line.slice(line.start, separator).split(" ");
-        if (fields.count < 5) throw new Error("Incomplete memory controller mount");
+        const fields = line.slice(line.start(), separator).split(" ");
+        if (fields.len() < 5) throw new Error("Incomplete memory controller mount");
         const root = unescapePath(fields[3]);
         const mount = unescapePath(fields[4]);
         const places = directories(group, root, mount);
-        for (let i = places.count; i > 0; i -= 1) {
+        for (let i = places.len(); i > 0; i -= 1) {
             bound = minimum(bound, amount(places[i - 1], unified, remaining));
         }
     }

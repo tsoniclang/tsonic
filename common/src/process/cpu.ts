@@ -1,3 +1,5 @@
+import { Map } from "../collections";
+import { end, isEmpty, start as textStart } from "../text";
 import type { CpuSample } from "platform:os";
 import { decimal, fields, natural } from "./procfs";
 
@@ -16,7 +18,7 @@ function counters(stats: string): Map<uint32, string> {
         const columns = fields(line);
         const name = columns[0];
         if (name === "cpu") continue;
-        const start = name.start.after("cpu");
+        const start = name.textStart().after("cpu");
         if (start === null) invalid();
         const id = processor(name.slice(start));
         if (rows.get(id) !== null) invalid();
@@ -27,7 +29,7 @@ function counters(stats: string): Map<uint32, string> {
 
 function times(line: string, frequency: int64): float64[5] {
     const columns = fields(line);
-    if (columns.count < 7) invalid();
+    if (columns.len() < 7) invalid();
     const scale = 1000.0 / float64(frequency);
     const user = natural(columns[1]);
     const nice = natural(columns[2]);
@@ -51,12 +53,12 @@ class Processor {
         for (const line of block.split("\n")) {
             const colon = line.find(":");
             if (colon === null) continue;
-            const key = line.slice(line.start, colon).trim();
-            const value = line.slice(colon.next() ?? line.end).trim();
+            const key = line.slice(line.textStart(), colon).trim();
+            const value = line.slice(colon.next() ?? line.end()).trim();
             if (key === "processor") {
                 if (this.id !== null) invalid();
                 this.id = processor(value);
-            } else if (key === "model name" && !value.isEmpty) {
+            } else if (key === "model name" && !value.isEmpty()) {
                 this.model = value;
             } else if (key === "cpu MHz") {
                 const mhz = decimal(value);
@@ -80,7 +82,7 @@ export function cpuSnapshot(info: string, stats: string, ticksPerSecond: int64):
         seen.set(id, true);
         const row = rows.get(id);
         if (row !== null) {
-            result.add({ model: cpu.model, speed: cpu.speed, times: times(row, ticksPerSecond) });
+            result.push({ model: cpu.model, speed: cpu.speed, times: times(row, ticksPerSecond) });
         }
     }
     return move(result);

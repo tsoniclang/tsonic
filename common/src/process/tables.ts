@@ -1,3 +1,4 @@
+import { Map } from "../collections";
 import { linux } from "platform:system/host";
 
 export function systemSignals(): Map<string, int32> { return signals(linux()); }

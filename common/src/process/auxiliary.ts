@@ -1,4 +1,4 @@
-import { slot, executor } from "platform:loop";
+import { executor, slot } from "../threads";
 import { readBytes } from "../fs/files";
 
 export class Scales {
@@ -23,14 +23,14 @@ function word(data: Slice<uint8>, start: uint32, width: uint32, little: boolean)
 // Only the ELF program header entry size, page size and clock frequency are scalars here.
 function layout(data: Slice<uint8>, width: uint32, little: boolean): Scales | null {
     const stride = width * 2;
-    if (data.count % stride !== 0) return null;
+    if (data.len() % stride !== 0) return null;
     let header = false;
     let page: int64 = 0;
     let ticks: int64 = 0;
-    for (let at: uint32 = 0; at < data.count; at += stride) {
+    for (let at: uint32 = 0; at < data.len(); at += stride) {
         const tag = word(data, at, width, little);
         if (tag === 0) {
-            if (!header || page === 0 || ticks === 0 || at + stride !== data.count) return null;
+            if (!header || page === 0 || ticks === 0 || at + stride !== data.len()) return null;
             return new Scales(page, ticks);
         }
         if (tag !== 4 && tag !== 6 && tag !== 17) continue;

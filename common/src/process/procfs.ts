@@ -1,3 +1,4 @@
+import { isEmpty, start as textStart } from "../text";
 import { parseInt64 } from "../numbers/integer";
 
 function malformed(): never { throw new Error("Invalid kernel observation"); }
@@ -5,7 +6,7 @@ function malformed(): never { throw new Error("Invalid kernel observation"); }
 export function fields(text: string): string[] {
     let result: string[] = [];
     for (const word of text.replaceAll("\t", " ").trim().split(" ")) {
-        if (!word.isEmpty) result.add(word);
+        if (!word.isEmpty()) result.push(word);
     }
     return move(result);
 }
@@ -37,13 +38,13 @@ export function decimal(text: string): float64 {
 
 export function loads(text: string): float64[] {
     const words = fields(text);
-    if (words.count < 3) malformed();
+    if (words.len() < 3) malformed();
     return [decimal(words[0]), decimal(words[1]), decimal(words[2])];
 }
 
 export function uptime(text: string): float64 {
     const words = fields(text);
-    if (words.count === 0) malformed();
+    if (words.len() === 0) malformed();
     return decimal(words[0]);
 }
 
@@ -51,10 +52,10 @@ export function age(stat: string, elapsed: float64, ticks: int64): float64 {
     const end = stat.findLast(")");
     if (end === null || ticks <= 0) malformed();
     const after = end.after(") ");
-    if (after === null || !stat.slice(stat.start, end).contains("(")) malformed();
+    if (after === null || !stat.slice(stat.textStart(), end).contains("(")) malformed();
     // Word zero after the command is field 3. The start time is field 22.
     const words = fields(stat.slice(after));
-    if (words.count <= 19) malformed();
+    if (words.len() <= 19) malformed();
     const start = float64(natural(words[19])) / float64(ticks);
     return elapsed < start ? 0.0 : elapsed - start;
 }
@@ -66,13 +67,13 @@ function bytes(count: int64, size: int64): int64 {
 
 export function pages(statm: string, pageSize: int64, resident: boolean): int64 {
     const words = fields(statm);
-    if (words.count < 2) malformed();
+    if (words.len() < 2) malformed();
     return bytes(natural(words[resident ? 1 : 0]), pageSize);
 }
 
 function kib(line: string): int64 {
     const words = fields(line);
-    if (words.count !== 3 || words[2] !== "kB") malformed();
+    if (words.len() !== 3 || words[2] !== "kB") malformed();
     return bytes(natural(words[1]), 1024);
 }
 

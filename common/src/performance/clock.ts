@@ -1,5 +1,6 @@
+import { idle as idleTime } from "../tasks";
+import { executor, slot } from "../threads";
 import { now } from "platform:clock";
-import { idle as idleTime, slot, executor } from "platform:loop";
 
 class Origin {
     readonly start: int64;

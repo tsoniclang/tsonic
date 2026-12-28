@@ -1,5 +1,7 @@
-import { Mutex, Atomic } from "lang:threads";
-import { slot, executor } from "platform:loop";
+import { Atomic } from "../atomic";
+import { Mutex } from "../mutex";
+import { Rc } from "../rc";
+import { executor, slot } from "../threads";
 import { type Endpoint, close } from "platform:io";
 import { signalSource, releaseSignal as restore } from "platform:process";
 import { nativeCode } from "./native-code";
@@ -17,11 +19,11 @@ export class Signal {
 }
 
 class Lease {
-    readonly source: Shared<Signal>;
+    readonly source: Rc<Signal>;
     count: uint32;
 
     constructor(number: int32) {
-        this.source = new Shared<Signal>(new Signal(number));
+        this.source = new Rc<Signal>(new Signal(number));
         this.count = 1;
     }
 }
@@ -33,20 +35,20 @@ class Subscriptions {
 
 function create(): Subscriptions { return new Subscriptions(); }
 
-export function prepareSignal(number: int32): Shared<Signal> | null {
+export function prepareSignal(number: int32): Rc<Signal> | null {
     const state = slot<Subscriptions>(executor, create);
-    using guard = state.value.entries.lock();
-    for (let i: uint32 = 0; i < guard.value.count; i += 1) {
+    let guard = state.value.entries.lock();
+    for (let i: uint32 = 0; i < guard.value.len(); i += 1) {
         if (guard.value[i].source.value.number === number) {
             guard.value[i].count += 1;
             return null;
         }
     }
-    if (guard.value.count === 4294967295) throw new Error("Too many signal subscriptions");
-    guard.value.reserve(guard.value.count + 1);
+    if (guard.value.len() === 4294967295) throw new Error("Too many signal subscriptions");
+    guard.value.reserve(1);
     const lease = new Lease(number);
-    const source = copy(lease.source);
-    guard.value.add(move(lease));
+    const source = lease.source.clone();
+    guard.value.push(move(lease));
     return move(source);
 }
 
@@ -54,8 +56,8 @@ export function releaseSignal(number: int32): void {
     const state = slot<Subscriptions>(executor, create);
     let last: Lease | null = null;
     {
-        using guard = state.value.entries.lock();
-        for (let i: uint32 = 0; i < guard.value.count; i += 1) {
+        let guard = state.value.entries.lock();
+        for (let i: uint32 = 0; i < guard.value.len(); i += 1) {
             if (guard.value[i].source.value.number !== number) continue;
             guard.value[i].count -= 1;
             if (guard.value[i].count !== 0) return;

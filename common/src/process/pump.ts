@@ -11,7 +11,7 @@ export function remaining(timeout: uint32, elapsed: uint64): int32 {
 
 function writeInput(child: mut<Child>, io: ChildIO, input: Slice<uint8>, offset: uint32): uint32 {
     if (!child.owns(0)) return offset;
-    if (offset === input.count) {
+    if (offset === input.len()) {
         child.closeInput(io);
         return offset;
     }
@@ -20,9 +20,9 @@ function writeInput(child: mut<Child>, io: ChildIO, input: Slice<uint8>, offset:
         child.closeInput(io);
         return offset;
     }
-    if (count > input.count - offset) throw new Error("Child write exceeded input range");
+    if (count > input.len() - offset) throw new Error("Child write exceeded input range");
     const next = offset + count;
-    if (next === input.count) child.closeInput(io);
+    if (next === input.len()) child.closeInput(io);
     return next;
 }
 

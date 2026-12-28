@@ -1,4 +1,6 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "../mutex";
+import { replace } from "../ownership";
+import { Rc, Weak } from "../rc";
 import { now } from "platform:clock";
 import { TimerHandle } from "../timers";
 import { Math } from "../numbers/math";
@@ -44,7 +46,7 @@ export class Samples {
         this.total += difference / float64(this.count);
         this.squares += difference * (float64(value) - this.total);
         const index = bucket(value);
-        if (index >= this.counts.count) this.counts.resize(index + 1, 0);
+        if (index >= this.counts.len()) this.counts.resize(index + 1, 0);
         this.counts[index] += 1;
     }
 
@@ -57,7 +59,7 @@ export class Samples {
     percentile(percent: float64): float64 {
         const target = Math.ceil(float64(this.count) * percent / 100.0);
         let total: uint64 = 0;
-        for (let i: uint32 = 0; i < this.counts.count; i += 1) {
+        for (let i: uint32 = 0; i < this.counts.len(); i += 1) {
             total += this.counts[i];
             if (total === 0 || float64(total) < target) continue;
             const high = upper(i);
@@ -89,23 +91,23 @@ class Monitor {
 function tick(weak: Weak<Mutex<Monitor>>): void {
     const monitor = weak.upgrade();
     if (monitor === null) return;
-    using guard = monitor.value.lock();
+    let guard = monitor.value.lock();
     guard.value.tick(now(false));
 }
 
 export class NativeDelay {
     private readonly resolution: uint32;
-    private readonly monitor: Shared<Mutex<Monitor>>;
+    private readonly monitor: Rc<Mutex<Monitor>>;
 
     constructor(resolution: uint32) {
         this.resolution = resolution;
-        this.monitor = new Shared<Mutex<Monitor>>(new Mutex<Monitor>(new Monitor()));
+        this.monitor = new Rc<Mutex<Monitor>>(new Mutex<Monitor>(new Monitor()));
     }
 
     enable(): boolean {
-        using guard = this.monitor.value.lock();
+        let guard = this.monitor.value.lock();
         if (guard.value.timer !== null) return false;
-        const weak = this.monitor.weak();
+        const weak = this.monitor.downgrade();
         const timer = new TimerHandle(move((): void => { tick(weak); }), this.resolution, true);
         timer.unref();
         guard.value.last = null;
@@ -116,7 +118,7 @@ export class NativeDelay {
     disable(): boolean {
         let timer: TimerHandle | null = null;
         {
-            using guard = this.monitor.value.lock();
+            let guard = this.monitor.value.lock();
             timer = replace(guard.value.timer, null);
         }
         if (timer === null) return false;
@@ -125,32 +127,32 @@ export class NativeDelay {
     }
 
     reset(): void {
-        using guard = this.monitor.value.lock();
+        let guard = this.monitor.value.lock();
         guard.value.samples = new Samples();
     }
 
     min(): float64 {
-        using guard = this.monitor.value.lock();
+        let guard = this.monitor.value.lock();
         return float64(guard.value.samples.minimum);
     }
 
     max(): float64 {
-        using guard = this.monitor.value.lock();
+        let guard = this.monitor.value.lock();
         return float64(guard.value.samples.maximum);
     }
 
     mean(): float64 {
-        using guard = this.monitor.value.lock();
+        let guard = this.monitor.value.lock();
         return guard.value.samples.mean();
     }
 
     stddev(): float64 {
-        using guard = this.monitor.value.lock();
+        let guard = this.monitor.value.lock();
         return guard.value.samples.stddev();
     }
 
     percentile(value: float64): float64 {
-        using guard = this.monitor.value.lock();
+        let guard = this.monitor.value.lock();
         return guard.value.samples.percentile(value);
     }
 }

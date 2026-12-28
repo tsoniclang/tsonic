@@ -1,5 +1,6 @@
+import { isEmpty } from "../text";
 export function invalid(file: string, args: Slice<string>, cwd: string | null): string | null {
-    if (file.isEmpty) return "Empty executable";
+    if (file.isEmpty()) return "Empty executable";
     if (file.contains("\x00") || (cwd !== null && cwd.contains("\x00"))) return "Null byte";
     for (const arg of args) {
         if (arg.contains("\x00")) return "Null byte";

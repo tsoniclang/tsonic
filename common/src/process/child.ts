@@ -1,3 +1,4 @@
+import { replace } from "../ownership";
 import type { ChildIO } from "./operations";
 
 function pipe(index: int32): uint8 {
@@ -17,15 +18,15 @@ class Output {
     }
 
     room(limit: uint32): uint32 {
-        const remaining = limit - this.bytes.count;
+        const remaining = limit - this.bytes.len();
         return remaining >= 65536 ? 65536 : remaining + 1;
     }
 
     append(this: mut<Output>, bytes: Slice<uint8>, limit: uint32): boolean {
-        const remaining = limit - this.bytes.count;
-        const end = bytes.count > remaining ? remaining : bytes.count;
-        for (const byte of bytes.slice(0, end)) this.bytes.add(byte);
-        return end === bytes.count;
+        const remaining = limit - this.bytes.len();
+        const end = bytes.len() > remaining ? remaining : bytes.len();
+        for (const byte of bytes.slice(0, end)) this.bytes.push(byte);
+        return end === bytes.len();
     }
 
     collect(this: mut<Output>): uint8[] {
@@ -116,7 +117,7 @@ export class Child {
         if (index !== 1 && index !== 2) throw new Error("Invalid child output");
         if (!this.owns(index)) return true;
         const room = index === 1 ? this.output.room(this.limit) : this.errors.room(this.limit);
-        if (this.scratch.count < room) this.scratch.resize(room, 0);
+        if (this.scratch.len() < room) this.scratch.resize(room, 0);
         const count = io.read(index, this.scratch.slice(0, room));
         if (count === null) return false;
         if (count === 0) {

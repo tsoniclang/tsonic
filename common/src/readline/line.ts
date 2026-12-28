@@ -1,3 +1,5 @@
+import { replace } from "../ownership";
+import { isEmpty } from "../text";
 import { words, includes } from "../text/tables";
 import { Builder } from "../text/builder";
 import { NativeDecoder } from "../buffer";
@@ -5,8 +7,8 @@ import { zero, wide } from "./widths";
 
 function shift(from: mut<uint32[]>, to: mut<uint32[]>, n: uint32): void {
     let left = n;
-    while (left > 0 && from.count > 0) {
-        to.add(from.remove(from.count - 1));
+    while (left > 0 && from.len() > 0) {
+        to.push(from.remove(from.len() - 1));
         left -= 1;
     }
 }
@@ -37,7 +39,7 @@ class Edit {
     text(): string {
         let result = new Builder();
         for (const c of this.left) result.append(c);
-        let i = this.right.count;
+        let i = this.right.len();
         while (i > 0) {
             i -= 1;
             result.append(this.right[i]);
@@ -49,30 +51,30 @@ class Edit {
         this.selected = 0;
         this.saved = "";
         this.escape = 0;
-        if (this.size === 0 || value.isEmpty) return;
-        if (this.history.count > 0 && this.history[this.history.count - 1] === value) return;
+        if (this.size === 0 || value.isEmpty()) return;
+        if (this.history.len() > 0 && this.history[this.history.len() - 1] === value) return;
         if (this.unique) {
-            let i = this.history.count;
+            let i = this.history.len();
             while (i > 0) {
                 i -= 1;
                 if (this.history[i] === value) this.history.remove(i);
             }
         }
-        this.history.add(value);
-        while (this.history.count > this.size) this.history.remove(0);
+        this.history.push(value);
+        while (this.history.len() > this.size) this.history.remove(0);
     }
 
     private select(this: mut<Edit>, up: boolean, n: uint32): void {
         let index = this.selected;
-        if (up) index = n >= this.history.count - index ? this.history.count : index + n;
+        if (up) index = n >= this.history.len() - index ? this.history.len() : index + n;
         else index = n >= index ? 0 : index - n;
         if (index === this.selected) return;
         if (this.selected === 0) this.saved = this.text();
         this.selected = index;
-        const next = index === 0 ? this.saved : this.history[this.history.count - index];
+        const next = index === 0 ? this.saved : this.history[this.history.len() - index];
         this.left.clear();
         this.right.clear();
-        for (const c of next) this.left.add(c.code);
+        for (const c of next) this.left.push(c.code);
     }
 
     private sequence(this: mut<Edit>, c: uint32): boolean {
@@ -94,7 +96,7 @@ class Edit {
         else if (c === 68) shift(this.left, this.right, n);
         else if (c === 72 || (c === 126 && this.argument === 1)) shift(this.left, this.right, 0xffffffff);
         else if (c === 70 || (c === 126 && this.argument === 4)) shift(this.right, this.left, 0xffffffff);
-        else if (c === 126 && this.argument === 3 && this.right.count !== 0) this.right.remove(this.right.count - 1);
+        else if (c === 126 && this.argument === 3 && this.right.len() !== 0) this.right.remove(this.right.len() - 1);
         else return false;
         return true;
     }
@@ -106,17 +108,17 @@ class Edit {
         }
         if (this.escape !== 0) return this.sequence(c);
         if (c === 8 || c === 127) {
-            if (this.left.count !== 0) this.left.remove(this.left.count - 1);
-        } else if (c === 4 && this.right.count !== 0) this.right.remove(this.right.count - 1);
+            if (this.left.len() !== 0) this.left.remove(this.left.len() - 1);
+        } else if (c === 4 && this.right.len() !== 0) this.right.remove(this.right.len() - 1);
         else if (c === 1 || c === 2) shift(this.left, this.right, c === 1 ? 0xffffffff : 1);
         else if (c === 5 || c === 6) shift(this.right, this.left, c === 5 ? 0xffffffff : 1);
         else if (c === 21) this.left.clear();
         else if (c === 11) this.right.clear();
         else if (c === 23) {
-            while (this.left.count > 0 && this.left[this.left.count - 1] === 32) this.left.remove(this.left.count - 1);
-            while (this.left.count > 0 && this.left[this.left.count - 1] !== 32) this.left.remove(this.left.count - 1);
+            while (this.left.len() > 0 && this.left[this.left.len() - 1] === 32) this.left.remove(this.left.len() - 1);
+            while (this.left.len() > 0 && this.left[this.left.len() - 1] !== 32) this.left.remove(this.left.len() - 1);
         } else if (c === 16 || c === 14) this.select(c === 16, 1);
-        else if (c === 9 || c >= 32) this.left.add(c);
+        else if (c === 9 || c >= 32) this.left.push(c);
         else return false;
         return true;
     }
@@ -137,8 +139,8 @@ class Columns {
         let column: uint32 = 0;
         let escape: uint32 = 0;
         let input: uint32[] = [];
-        for (const c of prompt) input.add(c.code);
-        for (const c of left) input.add(c);
+        for (const c of prompt) input.push(c.code);
+        for (const c of left) input.push(c);
         for (const c of input) {
             if (c === 27) escape = 1;
             else if (escape === 1) escape = c === 91 ? 2 : 0;
@@ -182,12 +184,12 @@ export class Line {
 
     private render(this: mut<Line>): void {
         const pos = this.columns.position(this.prompt, this.edit.left);
-        this.display.add("\x1b[1G\x1b[0J" + this.prompt + this.edit.text() + `\x1b[${pos}G`);
+        this.display.push("\x1b[1G\x1b[0J" + this.prompt + this.edit.text() + `\x1b[${pos}G`);
     }
 
     show(this: mut<Line>, preserve: boolean): void {
         if (this.ended) return;
-        if (!this.terminal) this.display.add(this.prompt);
+        if (!this.terminal) this.display.push(this.prompt);
         else {
             if (!preserve) shift(this.edit.left, this.edit.right, 0xffffffff);
             this.render();
@@ -204,11 +206,11 @@ export class Line {
         const line = this.edit.text();
         if (this.terminal) {
             this.edit.remember(line);
-            this.display.add("\r\n");
+            this.display.push("\r\n");
         }
         this.edit.left.clear();
         this.edit.right.clear();
-        lines.add(line);
+        lines.push(line);
     }
 
     read(this: mut<Line>, data: owned<uint8[] | null>, time: int64): string[] {
@@ -234,15 +236,15 @@ export class Line {
                 if (redraw) this.render();
                 redraw = false;
                 this.finish(lines);
-            } else if (!this.terminal) this.edit.left.add(c.code);
-            else if (c.code === 3 || (c.code === 4 && this.edit.left.count === 0 && this.edit.right.count === 0)) {
+            } else if (!this.terminal) this.edit.left.push(c.code);
+            else if (c.code === 3 || (c.code === 4 && this.edit.left.len() === 0 && this.edit.right.len() === 0)) {
                 this.ended = true;
                 break;
             } else if (this.edit.key(c.code)) redraw = true;
         }
         if (redraw) this.render();
         if (end) {
-            if (this.edit.left.count !== 0 || this.edit.right.count !== 0) this.finish(lines);
+            if (this.edit.left.len() !== 0 || this.edit.right.len() !== 0) this.finish(lines);
             this.ended = true;
         }
         return move(lines);

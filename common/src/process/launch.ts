@@ -1,6 +1,9 @@
-import { Copyable } from "lang:capabilities";
+import { Mutex } from "../mutex";
+import { Rc } from "../rc";
+import { end, start } from "../text";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { uncaught } from "../tasks";
 import { type Plan, type Launch, startChild as launch } from "platform:child_process/system";
 import type { Endpoint } from "platform:io";
@@ -19,8 +22,8 @@ export function prepare(file: string, args: Slice<string>, cwd: string | null): 
     const issue = invalid(file, args, cwd);
     if (issue !== null) throw new Error("ERR_INVALID_ARG_VALUE: " + issue);
     let values: string[] = [];
-    values.reserve(args.count);
-    for (const arg of args) values.add(arg);
+    values.reserve(args.len());
+    for (const arg of args) values.push(arg);
     return {
         file, args: move(values), cwd, path: "/bin:/usr/bin", environment: null,
         stdin: "pipe", stdout: "pipe", stderr: "pipe", detached: false, channel: null
@@ -39,14 +42,14 @@ export function configure(
 export function useEnvironment(plan: mut<NativePlan>, entries: owned<string[]>): void {
     validateEnvironment(entries);
     let values: string[] = [];
-    values.reserve(entries.count);
+    values.reserve(entries.len());
     for (const entry of entries) {
         const equal = entry.find("=");
         if (equal === null) throw new Error("Invalid environment entry");
-        const name = entry.slice(entry.start, equal);
+        const name = entry.slice(entry.start(), equal);
         if (reserved(name)) continue;
-        values.add(entry);
-        if (name === "PATH") plan.path = entry.slice(equal.next() ?? entry.end);
+        values.push(entry);
+        if (name === "PATH") plan.path = entry.slice(equal.next() ?? entry.end());
     }
     plan.environment = move(values);
 }
@@ -68,7 +71,7 @@ class Running {
     @drop
     release(this: mut<Running>): void {
         try {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             try { guard.value.release(this.io); }
             finally { if (guard.value.running()) this.io.close(3); }
         } catch (error) { uncaught(move(error)); }
@@ -88,8 +91,8 @@ function startupProblem(error: Error): string | null {
     return error.message;
 }
 
-export class NativeChild implements Copyable {
-    readonly owner: Shared<Running>;
+export class NativeChild implements Clone {
+    readonly owner: Rc<Running>;
 
     constructor(plan: owned<NativePlan>, limit: uint32, signal: int32) {
         let result: Launch | null = null;
@@ -100,7 +103,7 @@ export class NativeChild implements Copyable {
             if (failure === null) throw move(error);
         }
         const io = new ChildIO(move(result));
-        this.owner = new Shared<Running>(new Running(move(io), failure, limit, signal));
+        this.owner = new Rc<Running>(new Running(move(io), failure, limit, signal));
     }
 }
 
@@ -114,38 +117,38 @@ export function processId(child: NativeChild): int32 | null {
 }
 
 export function status(child: NativeChild): int32 | null {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     return guard.value.status();
 }
 
 export function problem(child: NativeChild): string | null {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     return guard.value.problem();
 }
 
 export function killed(child: NativeChild): boolean {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     return guard.value.killed();
 }
 
 export function takePipe(child: NativeChild, index: int32): Endpoint | null {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     if (!guard.value.takePipe(index)) return null;
     return child.owner.value.io.endpoint(index);
 }
 
 export function sendSignal(child: NativeChild, number: int32): boolean {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     return guard.value.sendSignal(child.owner.value.io, number);
 }
 
 export function expired(child: NativeChild): void {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     guard.value.expired(child.owner.value.io);
 }
 
 export function referenceChild(child: NativeChild, enabled: boolean): void {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     if (guard.value.running()) child.owner.value.io.reference(enabled);
 }
 
@@ -154,28 +157,28 @@ export function childReady(child: NativeChild): Task<void> {
 }
 
 export function waitStatus(child: NativeChild): void {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     guard.value.waitStatus(child.owner.value.io);
 }
 
 export function closeInput(child: NativeChild): void {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     guard.value.closeInput(child.owner.value.io);
 }
 
 export function readOutput(child: NativeChild, index: int32): boolean {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     return guard.value.readOutput(child.owner.value.io, index);
 }
 
 function holds(child: NativeChild, index: int32): boolean {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     return guard.value.owns(index);
 }
 
 export async function outputReady(child: NativeChild, index: int32): Task<void> {
     if (!holds(child, index)) return;
-    const pending = copy(child);
+    const pending = child.clone();
     try { await pending.owner.value.io.ready(index); }
     catch (error) {
         if (holds(pending, index)) throw move(error);
@@ -183,11 +186,11 @@ export async function outputReady(child: NativeChild, index: int32): Task<void> 
 }
 
 export function collect(child: NativeChild, index: int32): uint8[] {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     return guard.value.collect(index);
 }
 
 export function collectSync(child: NativeChild, input: Slice<uint8>, timeout: uint32): void {
-    using guard = child.owner.value.state.lock();
+    let guard = child.owner.value.state.lock();
     pump(guard.value, child.owner.value.io, input, timeout);
 }

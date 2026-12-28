@@ -1,8 +1,9 @@
+import { Rc } from "../rc";
 import type { Signal } from "./signals";
 import { ready } from "../executor/broker";
 import { read } from "../io";
 
-export async function nextSignal(source: owned<Shared<Signal>>): Task<boolean> {
+export async function nextSignal(source: owned<Rc<Signal>>): Task<boolean> {
     let data: uint8[1] = [0];
     while (source.value.live.load()) {
         try {

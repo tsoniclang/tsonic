@@ -1,5 +1,5 @@
-import { Mutex } from "lang:threads";
-import { slot, executor } from "platform:loop";
+import { Mutex } from "../mutex";
+import { executor, slot } from "../threads";
 import { finishProgram } from "platform:process";
 import type { Owner } from "../events/registry";
 import { pid } from "./id";
@@ -25,13 +25,13 @@ function create(): ExitState { return new ExitState(); }
 
 export function programStatus(): int32 | null {
     const state = slot<ExitState>(executor, create);
-    using guard = state.value.status.lock();
+    let guard = state.value.status.lock();
     return guard.value.code;
 }
 
 export function setProgramStatus(code: int32 | null): void {
     const state = slot<ExitState>(executor, create);
-    using guard = state.value.status.lock();
+    let guard = state.value.status.lock();
     guard.value.code = code;
 }
 
@@ -40,7 +40,7 @@ function warning(text: string): void { writeStandard(2, text); }
 export function notifyEnding(owner: Owner, before: boolean, code: int32): int32 {
     if (!before) {
         const state = slot<ExitState>(executor, create);
-        using guard = state.value.status.lock();
+        let guard = state.value.status.lock();
         if (guard.value.ending) return guard.value.code ?? code;
         guard.value.ending = true;
     }

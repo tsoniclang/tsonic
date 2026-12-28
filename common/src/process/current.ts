@@ -1,11 +1,12 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "../mutex";
+import { executor, slot } from "../threads";
 import {
     programArguments, identityNumber, groupNumbers,
     executablePath, changeDirectory,
     abortProgram, signalProcess, fileMask, accountNumber,
     setNumber, setSupplementary, initializeGroups
 } from "platform:process";
-import { slot, executor } from "platform:loop";
+
 import { now } from "platform:clock";
 import { workerIdentity } from "./greeting";
 import { account } from "./snapshots";
@@ -26,19 +27,19 @@ class Title {
 
 function initialTitle(): Title {
     const args = programArguments();
-    return new Title(args.count === 0 ? "" : args[0]);
+    return new Title(args.len() === 0 ? "" : args[0]);
 }
 
 export function title(): string {
     const state = slot<Title>(executor, initialTitle);
-    using guard = state.value.text.lock();
+    let guard = state.value.text.lock();
     return guard.value;
 }
 
 export function setTitle(title: string): void {
     if (title.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: Null byte in process title");
     const state = slot<Title>(executor, initialTitle);
-    using guard = state.value.text.lock();
+    let guard = state.value.text.lock();
     guard.value = title;
 }
 
@@ -77,8 +78,8 @@ export function setgroups(groups: uint32[]): void { credentialChange(); setSuppl
 export function setgroups(groups: string[]): void {
     credentialChange();
     let ids: uint32[] = [];
-    ids.reserve(groups.count);
-    for (const name of groups) ids.add(accountNumber(name, false));
+    ids.reserve(groups.len());
+    for (const name of groups) ids.push(accountNumber(name, false));
     setSupplementary(ids);
 }
 

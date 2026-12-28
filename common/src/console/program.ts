@@ -1,4 +1,4 @@
-import { slot, executor } from "platform:loop";
+import { executor, slot } from "../threads";
 import { stack } from "platform:diagnostics";
 import { ConsoleState } from "./state";
 
@@ -6,7 +6,7 @@ function create(): ConsoleState { return new ConsoleState(); }
 
 export function defaultState(): ConsoleState {
     const state = slot<ConsoleState>(executor, create);
-    return copy(state.value);
+    return state.value.clone();
 }
 
 export function traceText(message: string | null): string {
