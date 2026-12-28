@@ -20,6 +20,7 @@ import { type borrow, Error, is, move, type uint32 } from "../../../src/platform
 import { appendRow, createList } from "../../../src/platform/list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
+import { storage, type StorageNeeds } from "../../../src/program/targets/selection/storage.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Callers, Nodes, type Reached } from "../../../src/program/targets/callers.js";
 import { Frames, makerOf } from "../../../src/program/targets/control/frames.js";
@@ -278,4 +279,16 @@ export function loanOrigin(program: Program, type: uint32, slot: uint32): uint32
     const signature = program.rows.requirements.at(id).signature;
     if (!signature.content.read()) throw new Error("Expected a result loan");
     return program.types.binding(signature.origins).at(0).parameter;
+}
+
+export function listNeeds(program: Program, body: uint32, name: string): StorageNeeds | null {
+    const selected = selectedEntries(program, null);
+    if (selected === null) throw new Error("Expected a selection");
+    const code: borrow<Verified> = selected.bodies.code(program, body);
+    const uses = storage(program, selected);
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const slot = new Id<Slot>(i);
+        if (called(code.body.slot(slot), name)) return uses.needs(uses.group(selected.loans.nodes.slot(body, slot)));
+    }
+    throw new Error("Expected a named slot");
 }

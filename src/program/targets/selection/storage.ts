@@ -1,0 +1,299 @@
+import { Id } from "../../../base/identity/id.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Graph } from "../../../base/order/graph.js";
+import type { Body } from "../../../core/bodies/body.js";
+import { usePut, type Verified } from "../../../core/bodies/verified.js";
+import { ArrayBuild, ArrayFill } from "../../../core/operations/build.js";
+import { BuiltInTarget, Call } from "../../../core/operations/call.js";
+import { Advance, Element } from "../../../core/operations/control.js";
+import type { OperationId } from "../../../core/operations/operation.js";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../../core/operations/transfer.js";
+import type { InstanceKey } from "../../../core/storage/key.js";
+import { ElementStep, type Place, type PlaceId, TargetStep, type Taken } from "../../../core/storage/place.js";
+import { CaptureSlot, InputSlot, isLocal, isLoop, isResult, isTemporary, type Slot } from "../../../core/storage/slot.js";
+import { type borrow, type ImplicitlyCopyable, invalidRange, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import { rowAt, rowCount } from "../../../platform/list.js";
+import { appends, builtAdd, builtClear, builtCount, builtExchange, builtInsert, builtPart, builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "../../../types/builtins/operations.js";
+import { kindList } from "../../../types/domains/domains.js";
+import type { LoanFlow } from "../../loans/flow.js";
+import type { LoanNodes } from "../../loans/nodes.js";
+import type { Program } from "../../rows/program.js";
+import type { Selection } from "./selection.js";
+
+// Part 24 §3. Only a proved list position can have an empty set of needs.
+const list: uint32 = 1;
+const unknown: uint32 = 2;
+const lengthChange: uint32 = 4;
+const capacity: uint32 = 8;
+const removal: uint32 = 16;
+const readProjection: uint32 = 32;
+const changeProjection: uint32 = 64;
+
+export class StorageNeeds implements ImplicitlyCopyable {
+    readonly lengthChange: boolean;
+    readonly capacity: boolean;
+    readonly removal: boolean;
+    readonly readProjection: boolean;
+    readonly changeProjection: boolean;
+
+    constructor(bits: uint32) {
+        this.lengthChange = (bits & lengthChange) !== 0;
+        this.capacity = (bits & capacity) !== 0;
+        this.removal = (bits & removal) !== 0;
+        this.readProjection = (bits & readProjection) !== 0;
+        this.changeProjection = (bits & changeProjection) !== 0;
+    }
+}
+
+export class StorageUses {
+    private readonly groups: Uint32Vector;
+    private readonly marks: Uint32Vector;
+
+    constructor(groups: owned<Uint32Vector>, marks: owned<Uint32Vector>) {
+        this.groups = move(groups);
+        this.marks = move(marks);
+    }
+
+    group(node: uint32): uint32 { return this.groups.at(node); }
+
+    needs(group: uint32): StorageNeeds | null {
+        if (this.group(group) !== group) invalidRange("Expected a storage group");
+        const bits = this.marks.at(group);
+        return (bits & (list | unknown)) === list ? new StorageNeeds(bits) : null;
+    }
+}
+
+// A view has a one-way link to the actual. Whole owners must agree even
+// when different writes or different callers supply the same position.
+class Groups {
+    private parents: mut<Uint32Vector, parents>;
+    private marks: mut<Uint32Vector, marks>;
+
+    constructor(parents: mut<Uint32Vector>, marks: mut<Uint32Vector>) {
+        const count = parents.count();
+        this.parents = parents;
+        this.marks = marks;
+        for (let i: uint32 = 0; i < count; i += 1) this.parents.replace(i, i);
+    }
+
+    private root(this: mut<Groups>, node: uint32): uint32 {
+        let current = node;
+        while (current !== this.parents.at(current)) {
+            const next = this.parents.at(this.parents.at(current));
+            this.parents.replace(current, next);
+            current = next;
+        }
+        return current;
+    }
+
+    join(this: mut<Groups>, a: uint32, b: uint32): void {
+        const left = this.root(a);
+        const right = this.root(b);
+        if (left < right) this.parents.replace(right, left);
+        else if (left > right) this.parents.replace(left, right);
+    }
+
+    mark(this: mut<Groups>, node: uint32, bits: uint32): void {
+        const value = this.marks.at(node) | bits;
+        this.marks.replace(node, value);
+    }
+
+    close(this: mut<Groups>, loans: LoanFlow): void {
+        const count = this.parents.count();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const root = this.root(i);
+            this.parents.replace(i, root);
+            const bits = this.marks.at(i);
+            this.mark(root, bits);
+        }
+        // Reuse the checked loan links, reversed between groups. A saved
+        // projection invalidates the owner even across several reborrows.
+        let links = new Graph(count);
+        let pending = new Uint32Vector(0xffff_ffff);
+        for (let i: uint32 = 0; i < loans.edgeCount(); i += 1) {
+            const edge = loans.edge(i);
+            const from = this.parents.at(edge.from);
+            const to = this.parents.at(edge.to);
+            if (from === to) continue;
+            if (edge.to >= loans.nodes.outside || edge.from >= loans.nodes.outside) {
+                this.mark(from, unknown);
+                this.mark(to, unknown);
+            } else links.connect(to, from);
+        }
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (links.first(i) !== 0 && this.marks.at(i) !== 0) pending.append(i);
+        }
+        while (pending.count() !== 0) {
+            const group = pending.pop();
+            for (let edge = links.first(group); edge !== 0; edge = links.next(edge)) {
+                const actual = links.target(edge);
+                const before = this.marks.at(actual);
+                const bits = this.marks.at(group);
+                this.mark(actual, (before & list) === 0 ? bits & unknown : bits);
+                if (before !== this.marks.at(actual)) pending.append(actual);
+            }
+        }
+    }
+}
+
+function receiver(target: BuiltInTarget): uint32 {
+    const op = target.operation;
+    if (op.same(builtCount) || op.same(builtExchange)) return 0;
+    if (op.same(builtPart)) return readProjection;
+    if (op.same(builtPartToChange)) return changeProjection;
+    if (op.same(builtReserve)) return capacity;
+    if (op.same(builtAdd) || op.same(builtInsert)) return lengthChange;
+    if (appends(op)) return lengthChange | capacity;
+    if (op.same(builtPop) || op.same(builtRemove) || op.same(builtClear) || op.same(builtResize)) return lengthChange | removal;
+    return unknown;
+}
+
+class Lists {
+    private readonly program: borrow<Program, program>;
+    private readonly selected: borrow<Selection, selected>;
+    private readonly number: uint32;
+    private readonly code: borrow<Verified, program>;
+
+    constructor(program: Program, selected: Selection, number: uint32) {
+        this.program = program;
+        this.selected = selected;
+        this.number = number;
+        this.code = selected.bodies.code(program, number);
+    }
+
+    private node(slot: Taken): uint32 | null {
+        if (!is<Id<Slot>>(slot) || !this.program.types.kind(this.code.body.slot(slot).type).same(kindList)) return null;
+        return this.selected.loans.nodes.slot(this.number, slot);
+    }
+
+    private root(place: PlaceId): uint32 | null {
+        const root = this.code.body.place(place).root;
+        return is<Id<Slot>>(root) ? this.node(root) : null;
+    }
+
+    private transfer(groups: mut<Groups>, place: PlaceId, value: Taken, change: boolean): void {
+        const node = this.root(place);
+        const other = this.node(value);
+        if (node === null) {
+            if (other !== null) groups.mark(other, unknown);
+            return;
+        }
+        const path = this.code.body.place(place).steps;
+        let first: uint32 = 0;
+        if (path.count !== 0 && is<TargetStep>(this.code.body.step(this.code.body.at(path, 0)))) first = 1;
+        if (first === path.count && other !== null) {
+            groups.join(node, other);
+            return;
+        }
+        if (other !== null) groups.mark(other, unknown);
+        if (first === path.count || !is<ElementStep>(this.code.body.step(this.code.body.at(path, first)))) {
+            groups.mark(node, unknown);
+        } else if (change && first + 1 < path.count) groups.mark(node, changeProjection);
+    }
+
+    private loan(groups: mut<Groups>, op: Borrow): void {
+        this.transfer(groups, op.place, op.result, op.access.mutable());
+        const node = this.root(op.place);
+        if (node === null || this.node(op.result) !== null) return;
+        if (!isTemporary(this.code.body.slot(op.result))) groups.mark(node, unknown);
+        else groups.mark(node, op.access.mutable() ? changeProjection : readProjection);
+    }
+
+    private call(groups: mut<Groups>, call: Call): void {
+        const target = call.target;
+        const body: borrow<Body> = this.code.body;
+        for (let i: uint32 = 0; i < call.inputs.count; i += 1) {
+            const value = body.taken(body.at(call.inputs, i));
+            const actual = this.node(value);
+            if (actual === null) continue;
+            if (is<BuiltInTarget>(target) && i === 0) groups.mark(actual, receiver(target));
+            else if (is<Id<InstanceKey>>(target)) {
+                const called = this.selected.bodies.instance(target);
+                const form = this.selected.bodies.form(this.program, called);
+                const parameter = this.selected.loans.nodes.slots.listed(this.program, this.selected.bodies, called, false, i);
+                if (form.waits || form.yields) groups.mark(actual, unknown);
+                else if (is<Id<Slot>>(value) && body.slot(value).content.read()) groups.mark(actual, readProjection);
+                else groups.join(actual, parameter);
+            } else groups.mark(actual, unknown);
+        }
+        const result = call.result;
+        if (result !== null) {
+            const node = this.node(result);
+            if (node !== null) groups.mark(node, unknown);
+        }
+    }
+
+    // Any unclassified use of a whole list invalidates the proof. An
+    // ArrayBuild establishes its result but can also take nested lists.
+    private uses(groups: mut<Groups>, id: OperationId, known: boolean, creating: boolean): void {
+        const uses = this.code.uses(id);
+        for (let i: uint32 = 0; i < uses.count; i += 1) {
+            const use = this.code.use(this.code.at(uses, i));
+            const subject = use.subject;
+            const node = is<Id<Place>>(subject) ? this.root(subject) : this.node(subject);
+            if (node !== null) groups.mark(node, known || (creating && use.action.same(usePut)) ? list : unknown);
+        }
+    }
+
+    // The iteration binding receives the current element directly from
+    // the loop holder. A further loan of it still follows the usual links.
+    private iteration(node: uint32): boolean {
+        const loans: borrow<LoanFlow> = this.selected.loans;
+        const write = loans.firstTo(node);
+        if (write === 0 || loans.nextTo(write) !== 0) return false;
+        const edge = loans.edge(write - 1);
+        if (!edge.same) return false;
+        const borrowEdge = loans.firstTo(edge.from);
+        if (borrowEdge === 0 || loans.nextTo(borrowEdge) !== 0) return false;
+        const place = loans.edge(borrowEdge - 1).place;
+        if (place === null || place.body !== this.number) return false;
+        const root = this.code.body.place(place.place).root;
+        return is<Id<Slot>>(root) && isLoop(this.code.body.slot(root));
+    }
+
+    scan(groups: mut<Groups>, entry: boolean): void {
+        const code: borrow<Verified> = this.code;
+        for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+            const slot = new Id<Slot>(i);
+            const node = this.selected.loans.nodes.slot(this.number, slot);
+            const row = code.body.slot(slot);
+            if (is<CaptureSlot>(row.role) || isResult(row) || (entry && is<InputSlot>(row.role))) groups.mark(node, unknown);
+            else if (isLocal(row) && !row.content.owned() && !this.iteration(node)) groups.mark(node, unknown);
+            else if (is<InputSlot>(row.role) && this.node(slot) !== null) groups.mark(node, list);
+        }
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const op = code.body.row(id).operation;
+            let known = true;
+            if (is<Borrow>(op)) this.loan(groups, op);
+            else if (is<Move>(op)) this.transfer(groups, op.place, op.result, true);
+            else if (is<Write>(op)) this.transfer(groups, op.place, op.value, true);
+            else if (is<Call>(op)) this.call(groups, op);
+            else if (is<Copy>(op)) {
+                known = this.node(op.result) === null;
+            } else if (!is<Pin | Unpin>(op) && !(is<Advance>(op) && is<Element>(op.item))) known = false;
+            this.uses(groups, id, known, is<ArrayBuild | ArrayFill>(op));
+            const live = code.live(id);
+            for (let i: uint32 = 0; i < live.count; i += 1) {
+                const place = code.livePlace(code.at(live, i));
+                const root = code.body.place(place.place).root;
+                if (is<Id<Slot>>(root) && !place.owner) groups.mark(this.selected.loans.nodes.slot(this.number, root), unknown);
+            }
+        }
+    }
+}
+
+export function storage(program: Program, selected: Selection): StorageUses {
+    const nodes: borrow<LoanNodes> = selected.loans.nodes;
+    let parents = zeros(nodes.count());
+    let marks = zeros(nodes.count());
+    let groups = new Groups(parents, marks);
+    let boundary = zeros(selected.bodies.count);
+    for (let i: uint32 = 0; i < rowCount(selected.entries); i += 1) {
+        boundary.replace(selected.bodies.instance(rowAt(selected.entries, i).instance), 1);
+    }
+    for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
+        if (selected.index.body(i)) new Lists(program, selected, i).scan(groups, boundary.at(i) !== 0);
+    }
+    groups.close(selected.loans);
+    return new StorageUses(move(parents), move(marks));
+}

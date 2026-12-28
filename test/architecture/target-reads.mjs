@@ -183,6 +183,7 @@ allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
 allow("program/targets/selection/selection", "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
+allow("program/targets/selection/storage", "storage StorageUses StorageNeeds");
 allow("program/rows/demand", "DemandIndex");
 allow("program/targets/callers", "startsTask uses Reached Callers");
 allow("program/types/outside", "Outside");

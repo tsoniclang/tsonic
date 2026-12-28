@@ -48,6 +48,7 @@ export const portable = [
     "program/applications/requirements.ts",
     "program/rows/demand.ts", "program/targets/selection/demand.ts",
     "program/targets/selection/selection.ts",
+    "program/targets/selection/storage.ts",
     "program/targets/control/stays.ts",
     "program/targets/control/releases.ts",
     "program/targets/control/regions.ts",

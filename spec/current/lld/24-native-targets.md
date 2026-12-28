@@ -11,6 +11,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/reads/construction | Prove complete first stores in block order | Grouping native arguments |
 | program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
 | program/targets/selection/selection | Resolve entry requests and construct one selection | Choosing the public platform facade |
+| program/targets/selection/storage | Group whole list positions and propagate their storage needs | Choosing a native representation |
 | program/targets/selection/demand | Close selected uses and keep their reasons, homes and first sites | Loading native providers |
 | program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
@@ -471,7 +472,7 @@ All of this is tested without a native backend, in `test/program/entry/native.te
 
 ### Checks of storage, readiness and guards
 
-Use the same independent clients in `test/program/entry/native.test.mjs` and `test/program/entry/slow.tsonic.ts`.
+Exercise storage, guard and ready queries in `test/program/entry/lowering.test.mjs` through `test/program/entry/native.tsonic.ts`. Use the same independent clients in `test/program/entry/native.test.mjs` and `test/program/entry/slow.tsonic.ts`.
 
 - Walk from each storage position separately. Check equality of required groups and inclusion of every observed need. Contrast two unrelated lists passed to a read-only sum with a resize through a direct helper. Check moves, reserve alone, an element update and removal. Require Unknown through a capture, field, retained result, indirect call and external mutator.
 - Expand immediate calls independently until a suspension or a repeated body. Compare unconditional completion, conditional completion and no proof. Cover an early task error caught at Await, a wait in finally, an intervening effect, a saved or background task, a recursive wait and an asynchronous producer request. Writers check native traces according to their platform, including immediate and queued delivery where supported.
