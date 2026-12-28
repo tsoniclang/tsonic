@@ -23,6 +23,14 @@ export class Queue<T> {
         return this.ready.remove(this.ready.count - 1);
     }
 
+    drain(this: mut<Queue<T>>): T[] {
+        if (this.ready.count === 0) return replace(this.incoming, []);
+        let result: T[] = [];
+        result.reserve(this.count());
+        while (this.hasValue()) result.add(this.take());
+        return move(result);
+    }
+
     clear(this: mut<Queue<T>>): void {
         this.ready.clear();
         this.incoming.clear();

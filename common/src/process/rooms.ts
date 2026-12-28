@@ -1,6 +1,6 @@
 import { Copyable } from "lang:capabilities";
 import { Mutex } from "lang:threads";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { Wire, payloadCopy } from "./frames";
 import { takeWorkerChannel } from "./greeting";
 import { initial, MessagePortHandle, pair, started, finishPort } from "./ports";
@@ -26,11 +26,11 @@ class Parent {
 function createParent(): Parent { return new Parent(); }
 
 export function parentHandle(): MessagePortHandle | null {
-    return copy(slot<Parent>(createParent).value.port);
+    return copy(slot<Parent>(executor, createParent).value.port);
 }
 
 export function workerData(): string | uint8[] | null {
-    return payloadCopy(slot<Parent>(createParent).value.payload);
+    return payloadCopy(slot<Parent>(executor, createParent).value.payload);
 }
 
 export class BroadcastChannelHandle implements Copyable {
@@ -58,7 +58,7 @@ function createRooms(): Rooms { return new Rooms(); }
 
 export function joinRoom(name: string, left: int64, right: int64): BroadcastChannelHandle {
     const channel = new BroadcastChannelHandle(name, left, right);
-    const rooms = slot<Rooms>(createRooms);
+    const rooms = slot<Rooms>(executor, createRooms);
     using guard = rooms.value.entries.lock();
     guard.value.add(copy(channel));
     return move(channel);
@@ -71,7 +71,7 @@ export function roomReader(handle: BroadcastChannelHandle): MessagePortHandle {
 }
 
 export function targets(handle: BroadcastChannelHandle): MessagePortHandle[] {
-    const rooms = slot<Rooms>(createRooms);
+    const rooms = slot<Rooms>(executor, createRooms);
     using guard = rooms.value.entries.lock();
     let result: MessagePortHandle[] = [];
     for (const item of guard.value) {
@@ -82,7 +82,7 @@ export function targets(handle: BroadcastChannelHandle): MessagePortHandle[] {
 }
 
 export function leaveRoom(handle: BroadcastChannelHandle): void {
-    const rooms = slot<Rooms>(createRooms);
+    const rooms = slot<Rooms>(executor, createRooms);
     {
         using guard = rooms.value.entries.lock();
         for (let i: uint32 = 0; i < guard.value.count; i += 1) {

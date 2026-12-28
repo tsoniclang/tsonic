@@ -85,7 +85,10 @@ const jobs = channel<Job>(8);
 await sendAsync(jobs.sender, move(job));
 jobs.sender.close();
 const next = await receiveAsync(jobs.receiver);
-if (next !== null) run(move(next.value));
+if (next !== null) {
+    const { value } = move(next);
+    run(move(value));
+}
 ```
 
 Keep sendAsync and receiveAsync free. Part 9 checks every instance method

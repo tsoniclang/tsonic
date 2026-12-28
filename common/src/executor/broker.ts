@@ -1,10 +1,11 @@
 import { Copyable } from "lang:capabilities";
 import { Mutex } from "lang:threads";
 import { type Endpoint, type Lease, acquire, descriptor, same } from "platform:io";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
 import { WaitSet } from "./wait";
+import { Port } from "./posts";
 
 type Resume = (error: owned<Error | null>) => void;
 
@@ -16,8 +17,10 @@ export class Wake implements Copyable {
     constructor(driver: Shared<Mutex<WaitSet | null>>) { this.driver = copy(driver); }
 
     signal(): void {
-        using gate = this.driver.value.lock();
-        if (gate.value !== null) gate.value.wake();
+        try {
+            using gate = this.driver.value.lock();
+            if (gate.value !== null) gate.value.wake();
+        } catch { damaged("Executor wake failed. The owner may be asleep with work pending."); }
     }
 }
 
@@ -41,6 +44,7 @@ class Ticket {
 
 class Book {
     tickets: Ticket[];
+    notifications: Map<uint64, Resume>;
     budget: uint32;
     ended: boolean;
     armed: boolean;
@@ -49,12 +53,15 @@ class Book {
 
     constructor() {
         this.tickets = [];
+        this.notifications = new Map<uint64, Resume>();
         this.budget = 0;
         this.ended = false;
         this.armed = false;
         this.idle = 0;
         this.serial = 0;
     }
+
+    listening(): boolean { return this.armed || this.tickets.count !== 0 || this.notifications.count !== 0; }
 
     allocate(this: mut<Book>): uint64 {
         if (this.ended) throw new Error("Executor ended");
@@ -122,17 +129,20 @@ class Book {
         for (let i = this.tickets.count; i > 0; i -= 1) {
             if (this.tickets[i - 1].generation === 0) batch.add(this.tickets.remove(i - 1));
         }
-        if (!this.armed && this.tickets.count === 0) this.budget = 0;
+        if (!this.listening()) this.budget = 0;
     }
 }
 
 class Broker {
     readonly driver: Shared<Mutex<WaitSet | null>>;
     readonly book: Mutex<Book>;
+    readonly posts: Port;
 
     constructor() {
-        this.driver = new Shared<Mutex<WaitSet | null>>(new Mutex<WaitSet | null>(null));
+        const driver = new Shared<Mutex<WaitSet | null>>(new Mutex<WaitSet | null>(null));
+        this.posts = new Port(new Wake(driver));
         this.book = new Mutex<Book>(new Book());
+        this.driver = move(driver);
     }
 
     set(): WaitSet {
@@ -158,7 +168,7 @@ function create(): Broker { return new Broker(); }
 
 // Only the common executor arms the pair without endpoint interests.
 export function arm(): Wake {
-    const owner = slot<Broker>(create);
+    const owner = slot<Broker>(executor, create);
     using guard = owner.value.book.lock();
     if (guard.value.ended) throw new Error("Executor ended");
     owner.value.set().arm();
@@ -167,20 +177,17 @@ export function arm(): Wake {
 }
 
 export function idle(): int64 {
-    const owner = slot<Broker>(create);
+    const owner = slot<Broker>(executor, create);
     using guard = owner.value.book.lock();
     return guard.value.idle;
 }
 
 export function handle(): Wake {
-    const owner = slot<Broker>(create);
+    const owner = slot<Broker>(executor, create);
     return new Wake(owner.value.driver);
 }
 
-export function wake(handle: Wake): void {
-    try { handle.signal(); }
-    catch { damaged("Executor wake failed. The owner may be asleep with work pending."); }
-}
+export function wake(handle: Wake): void { handle.signal(); }
 
 // A batch is in reverse insertion order. The first report keeps its
 // host detail. The report has only one owner, so peers get fresh errors.
@@ -196,6 +203,7 @@ function deliver(batch: Ticket[], failure: owned<Error | null>): void {
 
 function retire(broker: Broker, error: owned<Error | null>, ending: boolean): void {
     let pending: Ticket[] = [];
+    let notifications = new Map<uint64, Resume>();
     let keepPair = false;
     {
         using guard = broker.book.lock();
@@ -203,15 +211,18 @@ function retire(broker: Broker, error: owned<Error | null>, ending: boolean): vo
         if (ending) guard.value.ended = true;
         guard.value.armed = keepPair;
         pending = replace(guard.value.tickets, []);
+        notifications = replace(guard.value.notifications, new Map<uint64, Resume>());
         guard.value.budget = 0;
     }
+    if (ending) broker.posts.retire(true);
     try { broker.retire(keepPair); }
     catch (secondary) {
         // Shutdown alone has no earlier registration or driver failure.
         if (error === null) throw move(secondary);
     } finally {
+        const message = error === null ? "Executor ended" : error.message;
+        for (const entry of notifications) entry.value(new Error(message));
         if (pending.count > 0) {
-            const message = error === null ? "Executor ended" : error.message;
             if (error === null) pending[0].resume(new Error(message));
             else pending[0].resume(move(error));
             for (let i: uint32 = 1; i < pending.count; i += 1) pending[i].resume(new Error(message));
@@ -259,6 +270,55 @@ function detach(owner: Weak<Broker>, id: uint64, lease: Lease): void {
     if (live !== null) withdraw(live.value, id, null, retired);
 }
 
+// Resume actions stay in the book. Only this port and a non-reused id
+// are copied into the channel. The task owns its detach action.
+export type Posted = { port: Port, ticket: uint64, task: Task<void> };
+
+function removePost(broker: Broker, id: uint64): Resume | null {
+    using guard = broker.book.lock();
+    const action = guard.value.notifications.remove(id);
+    if (!guard.value.listening()) guard.value.budget = 0;
+    return move(action);
+}
+
+function detachPost(weak: Weak<Broker>, id: uint64): void {
+    const owner = weak.upgrade();
+    if (owner !== null) removePost(owner.value, id);
+}
+
+function registerPost(broker: Broker, id: uint64, resume: owned<Resume>): void {
+    // Install the wake reader before the notifying thread gets its port.
+    broker.set();
+    using guard = broker.book.lock();
+    if (guard.value.ended) throw new Error("Executor ended");
+    guard.value.notifications.set(id, move(resume));
+}
+
+export function posted(): Posted {
+    const owner = slot<Broker>(executor, create);
+    const weak = owner.weak();
+    const port = copy(owner.value.posts);
+    const ticket = reserve(owner.value);
+    const task = suspend(
+        move((resume: owned<Resume>): void => { registerPost(owner.value, ticket, move(resume)); }),
+        move((): void => { detachPost(weak, ticket); })
+    );
+    return { port: move(port), ticket, task: move(task) };
+}
+
+function deliverPosts(broker: Broker): uint32 {
+    const ids = broker.posts.take();
+    if (ids === null) return 0;
+    let count: uint32 = 0;
+    for (const id of ids) {
+        const resume = removePost(broker, id);
+        if (resume === null) continue;
+        count += 1;
+        resume(null);
+    }
+    return count;
+}
+
 function active(): boolean { return true; }
 
 export function ready(port: Endpoint, writing: boolean): Task<void> {
@@ -266,7 +326,7 @@ export function ready(port: Endpoint, writing: boolean): Task<void> {
 }
 
 export function readyWhile(port: Endpoint, writing: boolean, referenced: owned<() => boolean>): Task<void> {
-    const owner = slot<Broker>(create);
+    const owner = slot<Broker>(executor, create);
     const weak = owner.weak();
     const lease = acquire(port);
     const fd = descriptor(lease);
@@ -281,7 +341,7 @@ export function readyWhile(port: Endpoint, writing: boolean, referenced: owned<(
 }
 
 export function cancel(port: Endpoint): void {
-    const owner = slot<Broker>(create);
+    const owner = slot<Broker>(executor, create);
     let batch: Ticket[] = [];
     withdraw(owner.value, 0, port, batch);
     deliver(batch, new Error("Endpoint closed"));
@@ -296,23 +356,25 @@ function remaining(timeout: int32, depth: uint32, signals: uint32): uint32 {
 
 export function wait(timeout: int32, readyDepth: uint32): boolean {
     if (timeout < -1) throw new Error("Invalid wait timeout");
-    const owner = slot<Broker>(create);
+    const owner = slot<Broker>(executor, create);
     let batch: Ticket[] = [];
     let armed = false;
     try {
         {
             using guard = owner.value.book.lock();
             armed = guard.value.armed;
-            if (!armed && guard.value.tickets.count === 0) return false;
+            if (!guard.value.listening()) return false;
             if (timeout === 0 && guard.value.budget !== 0) {
                 guard.value.budget -= 1;
                 return false;
             }
         }
         const set = owner.value.set();
-        const tokens = set.sleep(timeout);
+        // A late post can predate replacement of a failed wake pair.
+        const delay = owner.value.posts.pending() ? 0 : timeout;
+        const tokens = set.sleep(delay);
         using guard = owner.value.book.lock();
-        if (armed && timeout !== 0) {
+        if (armed && delay !== 0) {
             const delta = set.elapsed();
             if (delta > 0) {
                 const limit: int64 = 9223372036854775807;
@@ -320,9 +382,6 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
             }
         }
         guard.value.take(set, 0, null, tokens.slice(0), batch);
-        if (armed || guard.value.tickets.count !== 0) {
-            guard.value.budget = remaining(timeout, readyDepth, batch.count);
-        }
     } catch (error) {
         if (armed) {
             retire(owner.value, new Error(error.message), false);
@@ -331,11 +390,20 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
         retire(owner.value, move(error), false);
         return true;
     }
+    const postedCount = deliverPosts(owner.value);
+    {
+        using guard = owner.value.book.lock();
+        if (guard.value.listening()) {
+            const limit: uint32 = 4294967295;
+            const total = batch.count > limit - postedCount ? limit : batch.count + postedCount;
+            guard.value.budget = remaining(timeout, readyDepth, total);
+        }
+    }
     deliver(batch, null);
     return true;
 }
 
 export function shutdown(): void {
-    const owner = slot<Broker>(create);
+    const owner = slot<Broker>(executor, create);
     retire(owner.value, null, true);
 }

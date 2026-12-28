@@ -1,7 +1,7 @@
 import { ImplicitlyCopyable } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { Mutex, Atomic } from "lang:threads";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { timeoutWait } from "../timers";
 import { background, uncaught } from "../tasks";
 
@@ -154,7 +154,7 @@ async function deliver(owner: owned<Weak<Timeline>>, key: uint64): Task<void> {
 }
 
 export function nativeRecord(name: string, kind: string, start: float64, duration: float64, detail: string | null): void {
-    const source = slot<Timeline>(create);
+    const source = slot<Timeline>(executor, create);
     let scheduled: uint64[] = [];
     {
         using guard = source.value.history.lock();
@@ -164,7 +164,7 @@ export function nativeRecord(name: string, kind: string, start: float64, duratio
 }
 
 export function nativeClear(kind: string, name: string | null): void {
-    const source = slot<Timeline>(create);
+    const source = slot<Timeline>(executor, create);
     using guard = source.value.history.lock();
     let values: Entry[] = [];
     for (const row of guard.value.rows) {
@@ -173,7 +173,7 @@ export function nativeClear(kind: string, name: string | null): void {
     guard.value.rows = move(values);
 }
 
-export function nativeTimeline(): Shared<Timeline> { return slot<Timeline>(create); }
+export function nativeTimeline(): Shared<Timeline> { return slot<Timeline>(executor, create); }
 
 export function entries(source: Shared<Timeline>, kind: string | null, name: string | null): Entry[] {
     using guard = source.value.history.lock();
@@ -197,7 +197,7 @@ export class Observer {
     private readonly key: Atomic<uint64>;
 
     constructor(callback: owned<Callback>) {
-        this.source = slot<Timeline>(create);
+        this.source = slot<Timeline>(executor, create);
         this.listener = new Shared<Listener>(new Listener(move(callback)));
         this.key = new Atomic<uint64>(0);
     }

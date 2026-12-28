@@ -1,6 +1,6 @@
 import { Mutex } from "lang:threads";
 import { type Endpoint, close } from "platform:io";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { processNumber } from "platform:process";
 import { adoptParent } from "platform:system/context";
 import { parseInt32 } from "../numbers/integer";
@@ -47,11 +47,11 @@ function receive(): Greeting {
 }
 
 export function workerIdentity(): int32 {
-    return slot<Greeting>(receive).value.id;
+    return slot<Greeting>(executor, receive).value.id;
 }
 
 export function takeWorkerChannel(): Endpoint | null {
-    const greeting = slot<Greeting>(receive);
+    const greeting = slot<Greeting>(executor, receive);
     using guard = greeting.value.channel.lock();
     return replace(guard.value, null);
 }

@@ -1,4 +1,4 @@
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { readBytes } from "../fs/files";
 
 export class Scales {
@@ -67,5 +67,5 @@ export function auxiliary(data: Slice<uint8>): Scales {
 
 function readScales(): Scales { return auxiliary(readBytes("/proc/self/auxv")); }
 
-export function clockTicks(): int64 { return slot<Scales>(readScales).value.ticks; }
-export function pageSize(): int64 { return slot<Scales>(readScales).value.page; }
+export function clockTicks(): int64 { return slot<Scales>(executor, readScales).value.ticks; }
+export function pageSize(): int64 { return slot<Scales>(executor, readScales).value.page; }

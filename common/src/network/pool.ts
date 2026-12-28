@@ -2,7 +2,7 @@ import { Copyable } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { Mutex } from "lang:threads";
 import { now } from "platform:clock";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { start } from "../timers/wait";
 import { Port, closeSocket, retireSocket, socketIdle } from "./socket";
 import { Connection } from "./connection";
@@ -193,5 +193,5 @@ class Fetch {
 }
 
 export function fetchPool(): Pool {
-    return copy(slot<Fetch>(() => new Fetch()).value.pool);
+    return copy(slot<Fetch>(executor, () => new Fetch()).value.pool);
 }

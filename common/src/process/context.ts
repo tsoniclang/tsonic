@@ -1,6 +1,6 @@
 import { Mutex } from "lang:threads";
 import { workingFolder as directory, environment } from "platform:system/context";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { linux } from "platform:system/host";
 
 export function workingFolder(): string { return directory(); }
@@ -43,7 +43,7 @@ function create(): Environment { return new Environment(); }
 
 export function variable(name: string): string | null {
     if (!usable(name)) return null;
-    const state = slot<Environment>(create);
+    const state = slot<Environment>(executor, create);
     using guard = state.value.entries.lock();
     return guard.value.get(name);
 }
@@ -51,14 +51,14 @@ export function variable(name: string): string | null {
 export function change(name: string, value: string | null): void {
     if (value !== null) validateEnvironmentValue(value);
     if (!usable(name)) return;
-    const state = slot<Environment>(create);
+    const state = slot<Environment>(executor, create);
     using guard = state.value.entries.lock();
     if (value === null) guard.value.remove(name);
     else guard.value.set(name, value);
 }
 
 export function snapshot(namesOnly: boolean): string[] {
-    const state = slot<Environment>(create);
+    const state = slot<Environment>(executor, create);
     using guard = state.value.entries.lock();
     let result: string[] = [];
     result.reserve(guard.value.count);

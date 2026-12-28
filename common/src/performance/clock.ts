@@ -1,5 +1,5 @@
 import { now } from "platform:clock";
-import { idle as idleTime, slot } from "platform:loop";
+import { idle as idleTime, slot, executor } from "platform:loop";
 
 class Origin {
     readonly start: int64;
@@ -16,18 +16,18 @@ class Origin {
 function create(): Origin { return new Origin(); }
 
 export function nativeNow(): float64 {
-    const origin = slot<Origin>(create);
+    const origin = slot<Origin>(executor, create);
     return float64(now(false) - origin.value.start) / 1000000.0;
 }
 
 export function nativeTimeOrigin(): float64 {
-    return float64(slot<Origin>(create).value.epoch) / 1000000.0;
+    return float64(slot<Origin>(executor, create).value.epoch) / 1000000.0;
 }
 
 export type Usage = { active: float64, idle: float64 };
 
 export function sampleUsage(): Usage {
-    const origin = slot<Origin>(create);
+    const origin = slot<Origin>(executor, create);
     const elapsed = now(false) - origin.value.start;
     const waited = idleTime() - origin.value.waiting;
     const inactive = waited > elapsed ? elapsed : waited;

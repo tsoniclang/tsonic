@@ -9,6 +9,9 @@
     "internal": [
         "text/letters",
         "text/scalars",
-        "text/search"
+        "text/search",
+        "threads/channel",
+        "threads/inbox",
+        "threads/notice"
     ]
 }

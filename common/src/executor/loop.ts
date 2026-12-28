@@ -1,6 +1,6 @@
 import { Mutex } from "lang:threads";
 import { damaged } from "../host-failure";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { now } from "platform:clock";
 import { eventOwner, offer } from "../events/program";
 import { notifyEnding } from "../process/status";
@@ -251,12 +251,12 @@ class Loop {
 function create(): Loop { return new Loop(); }
 
 export function port(): Port {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     return copy(owner.value.port);
 }
 
 export function enter(resume: owned<Poll>, end: owned<Action>, main: boolean, independent: boolean): uint64 {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     const id = owner.value.ticket();
     const frame = new Frame(id, move(resume), move(end), main, independent);
     using guard = owner.value.state.lock();
@@ -265,40 +265,40 @@ export function enter(resume: owned<Poll>, end: owned<Action>, main: boolean, in
 }
 
 export function current(): uint64 {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     using guard = owner.value.state.lock();
     return guard.value.running;
 }
 
 // Before returning pending, the adapter has published its worker cell.
 export function worker(): void {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     using guard = owner.value.state.lock();
     if (guard.value.running === 0) throw new Error("No current frame");
     guard.value.awaitingPost = true;
 }
 
 export function stop(ticket: uint64): void {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     owner.value.stop(ticket);
 }
 
 export function uncaught(error: owned<Error>): void {
     try {
-        const owner = slot<Loop>(create);
+        const owner = slot<Loop>(executor, create);
         owner.value.report(move(error), false);
     } catch { damaged("Executor cannot record an uncaught failure"); }
 }
 
 export function microtask(action: owned<Action>): void {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     using guard = owner.value.state.lock();
     if (guard.value.ended) throw new Error("Executor ended");
     guard.value.microtasks.push(new Shared<Job>(new Job(move(action))));
 }
 
 export function handler(end: owned<Action>): uint64 {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     using guard = owner.value.state.lock();
     const id = guard.value.issue();
     guard.value.handlers.set(id, move(end));
@@ -306,7 +306,7 @@ export function handler(end: owned<Action>): uint64 {
 }
 
 export function removeHandler(id: uint64): void {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     let close: Action | null = null;
     {
         using guard = owner.value.state.lock();
@@ -316,13 +316,13 @@ export function removeHandler(id: uint64): void {
 }
 
 function signal(id: uint64, error: owned<Error | null>): void {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     using guard = owner.value.state.lock();
     if (guard.value.pending(id)) guard.value.signal(id, move(error));
 }
 
 export function cancel(id: uint64): void {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     const item = owner.value.take(id);
     if (item !== null) item.detach();
 }
@@ -334,7 +334,7 @@ function add(loop: Loop, item: owned<Subscription>, due: int64 | null): void {
 
 export function subscribe(register: owned<Register>, detach: owned<Action>, referenced: owned<Poll | null>,
     deliver: owned<Deliver>): uint64 {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     const id = owner.value.ticket();
     let question: Shared<Question> | null = null;
     if (referenced !== null) question = new Shared<Question>(new Question(move(referenced)));
@@ -352,12 +352,12 @@ export function subscribe(register: owned<Register>, detach: owned<Action>, refe
 function nothing(): void {}
 
 export function timerTicket(): uint64 {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     return owner.value.ticket();
 }
 
 export function timer(id: uint64, delay: uint32, referenced: boolean, deliver: owned<Deliver>): void {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     const time = now(false);
     const nanos = int64(delay) * 1000000;
     if (time > 9223372036854775807 - nanos) throw new Error("Timer deadline overflow");
@@ -365,6 +365,6 @@ export function timer(id: uint64, delay: uint32, referenced: boolean, deliver: o
 }
 
 export function run(): int32 {
-    const owner = slot<Loop>(create);
+    const owner = slot<Loop>(executor, create);
     return owner.value.drive();
 }

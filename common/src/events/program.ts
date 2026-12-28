@@ -1,10 +1,10 @@
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { Owner } from "./registry";
 
 function create(): Owner { return new Owner(); }
 
 function owner(): Owner {
-    const state = slot<Owner>(create);
+    const state = slot<Owner>(executor, create);
     return copy(state.value);
 }
 

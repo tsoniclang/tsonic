@@ -1,5 +1,5 @@
 import { Mutex } from "lang:threads";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { Waiters } from "../streams/wait";
 import { Pool, checkout, store, makeRoom, clearIdle } from "./pool";
 import { Connection } from "./connection";
@@ -145,5 +145,5 @@ export class Manager {
 }
 
 export function defaultManager(): Shared<Manager> {
-    return slot<Manager>(() => new Manager(true, 1000, unlimited, unlimited, 256, 5000, true));
+    return slot<Manager>(executor, () => new Manager(true, 1000, unlimited, unlimited, 256, 5000, true));
 }

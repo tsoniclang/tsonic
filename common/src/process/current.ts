@@ -5,7 +5,7 @@ import {
     abortProgram, signalProcess, fileMask, accountNumber,
     setNumber, setSupplementary, initializeGroups
 } from "platform:process";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { now } from "platform:clock";
 import { workerIdentity } from "./greeting";
 import { account } from "./snapshots";
@@ -30,14 +30,14 @@ function initialTitle(): Title {
 }
 
 export function title(): string {
-    const state = slot<Title>(initialTitle);
+    const state = slot<Title>(executor, initialTitle);
     using guard = state.value.text.lock();
     return guard.value;
 }
 
 export function setTitle(title: string): void {
     if (title.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: Null byte in process title");
-    const state = slot<Title>(initialTitle);
+    const state = slot<Title>(executor, initialTitle);
     using guard = state.value.text.lock();
     guard.value = title;
 }

@@ -1,5 +1,5 @@
 import { Mutex, Atomic } from "lang:threads";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { type Endpoint, close } from "platform:io";
 import { signalSource, releaseSignal as restore } from "platform:process";
 import { nativeCode } from "./native-code";
@@ -34,7 +34,7 @@ class Subscriptions {
 function create(): Subscriptions { return new Subscriptions(); }
 
 export function prepareSignal(number: int32): Shared<Signal> | null {
-    const state = slot<Subscriptions>(create);
+    const state = slot<Subscriptions>(executor, create);
     using guard = state.value.entries.lock();
     for (let i: uint32 = 0; i < guard.value.count; i += 1) {
         if (guard.value[i].source.value.number === number) {
@@ -51,7 +51,7 @@ export function prepareSignal(number: int32): Shared<Signal> | null {
 }
 
 export function releaseSignal(number: int32): void {
-    const state = slot<Subscriptions>(create);
+    const state = slot<Subscriptions>(executor, create);
     let last: Lease | null = null;
     {
         using guard = state.value.entries.lock();

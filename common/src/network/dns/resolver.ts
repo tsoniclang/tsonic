@@ -1,6 +1,6 @@
 import { Copyable } from "lang:capabilities";
 import { Mutex, Atomic } from "lang:threads";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { readBytes } from "../../fs/handle";
 import { Address, literal } from "../address";
 import { Waiters } from "../../streams/wait";
@@ -11,7 +11,7 @@ class Order {
 }
 
 export function defaultOrder(): string {
-    const order = slot<Order>(() => new Order());
+    const order = slot<Order>(executor, () => new Order());
     using guard = order.value.value.lock();
     return guard.value;
 }
@@ -20,7 +20,7 @@ export function setOrder(value: string): void {
     if (value !== "ipv4first" && value !== "ipv6first" && value !== "verbatim") {
         throw new Error("ERR_INVALID_ARG_VALUE: The order must be verbatim, ipv4first or ipv6first");
     }
-    const order = slot<Order>(() => new Order());
+    const order = slot<Order>(executor, () => new Order());
     using guard = order.value.value.lock();
     guard.value = value;
 }
@@ -202,5 +202,5 @@ export class ResolverState implements Copyable {
 }
 
 export function currentResolver(): ResolverState {
-    return copy(slot<ResolverState>(() => new ResolverState(null, null)).value);
+    return copy(slot<ResolverState>(executor, () => new ResolverState(null, null)).value);
 }

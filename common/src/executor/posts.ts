@@ -1,58 +1,49 @@
 import { Copyable } from "lang:capabilities";
 import { Mutex } from "lang:threads";
-import { Wake, wake } from "./broker";
+import { damaged } from "../host-failure";
+import { Inbox } from "../threads/inbox";
+import type { Wake } from "./broker";
 
-class Inbox {
-    accepting: boolean;
-    tickets: uint64[];
-
-    constructor() {
-        this.accepting = true;
-        this.tickets = [];
-    }
-}
-
-// Threads can publish only a number. A late post retains no owner frame.
+// Numeric posts cannot block the thread which makes the next turn possible.
 export class Port implements Copyable {
-    private readonly inbox: Shared<Mutex<Inbox>>;
+    private readonly inbox: Shared<Mutex<Inbox<uint64>>>;
     private readonly writer: Wake;
 
     constructor(writer: owned<Wake>) {
-        this.inbox = new Shared<Mutex<Inbox>>(new Mutex<Inbox>(new Inbox()));
+        this.inbox = new Shared<Mutex<Inbox<uint64>>>(new Mutex<Inbox<uint64>>(new Inbox<uint64>(4294967295)));
         this.writer = move(writer);
     }
 
     post(ticket: uint64): void {
-        let notify = false;
-        {
-            using guard = this.inbox.value.lock();
-            if (!guard.value.accepting) return;
-            notify = guard.value.tickets.count === 0;
-            guard.value.tickets.add(ticket);
-        }
-        if (notify) wake(this.writer);
+        try {
+            let notify = false;
+            {
+                using guard = this.inbox.value.lock();
+                if (guard.value.closed()) return;
+                notify = guard.value.put(ticket);
+            }
+            if (notify) this.writer.signal();
+        } catch { damaged("Cannot post a ticket to the sleeping executor"); }
     }
 
     take(): uint64[] | null {
         using guard = this.inbox.value.lock();
-        if (guard.value.tickets.count === 0) return null;
-        return replace(guard.value.tickets, []);
+        return guard.value.batch();
     }
 
     pending(): boolean {
         using guard = this.inbox.value.lock();
-        return guard.value.tickets.count !== 0;
+        return guard.value.pending();
     }
 
     retire(force: boolean): boolean {
         {
             using guard = this.inbox.value.lock();
-            if (!guard.value.accepting) return true;
-            if (!force && guard.value.tickets.count !== 0) return false;
-            guard.value.accepting = false;
-            guard.value.tickets.clear();
+            if (guard.value.closed()) return true;
+            if (!force && guard.value.pending()) return false;
+            guard.value.abandon();
         }
-        wake(this.writer);
+        this.writer.signal();
         return true;
     }
 }

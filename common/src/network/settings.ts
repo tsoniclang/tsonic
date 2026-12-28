@@ -1,5 +1,5 @@
 import { Atomic } from "lang:threads";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { defaultAttemptLimit } from "./connection";
 
 class Defaults {
@@ -13,7 +13,7 @@ class Defaults {
 }
 
 function defaults(): Shared<Defaults> {
-    return slot<Defaults>(() => new Defaults());
+    return slot<Defaults>(executor, () => new Defaults());
 }
 
 export function defaultFamily(): boolean { return defaults().value.automatic.load(); }

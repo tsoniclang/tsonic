@@ -1,11 +1,11 @@
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { stack } from "platform:diagnostics";
 import { ConsoleState } from "./state";
 
 function create(): ConsoleState { return new ConsoleState(); }
 
 export function defaultState(): ConsoleState {
-    const state = slot<ConsoleState>(create);
+    const state = slot<ConsoleState>(executor, create);
     return copy(state.value);
 }
 

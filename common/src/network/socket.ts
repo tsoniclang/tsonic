@@ -1,6 +1,6 @@
 import { ImplicitlyCopyable } from "lang:capabilities";
 import { Mutex } from "lang:threads";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 import { type Endpoint, close, waitReady } from "platform:io";
 import { ready } from "../executor/broker";
 import { uncaught } from "../tasks";
@@ -37,7 +37,7 @@ export class Port implements ImplicitlyCopyable {
 
 function publish(endpoint: Endpoint): Port {
     try {
-        const ids = slot<Ids>(() => new Ids());
+        const ids = slot<Ids>(executor, () => new Ids());
         using guard = ids.value.next.lock();
         if (guard.value === 18446744073709551615) throw new Error("EOVERFLOW: Socket identities exhausted");
         guard.value += 1;

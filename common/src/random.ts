@@ -2,7 +2,7 @@ import { Mutex } from "lang:threads";
 import { open } from "platform:fs";
 import { close, waitReady } from "platform:io";
 import { read } from "./io";
-import { slot } from "platform:loop";
+import { slot, executor } from "platform:loop";
 
 export function fillRandom(bytes: mut<Slice<uint8>>): void {
     if (bytes.count === 0) return;
@@ -49,7 +49,7 @@ function create(): Samples {
 
 // SplitMix64 for Math.random only. Unpredictable bytes come from fillRandom.
 export function sample(): float64 {
-    const samples = slot<Samples>(create);
+    const samples = slot<Samples>(executor, create);
     let word = samples.value.next();
     word = (word ^ (word >> 30)) * 0xbf58_476d_1ce4_e5b9;
     word = (word ^ (word >> 27)) * 0x94d0_49bb_1331_11eb;
