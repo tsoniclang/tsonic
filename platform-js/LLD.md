@@ -53,7 +53,11 @@ Use the bounded input contracts of shared part 14 section 4 and the
 execution rules of part 9 sections 6 and 7. The public library imports
 the following declarations from `platform:threads`. Use ordinary native
 module and export bindings. The JavaScript provider surface is
-`@tsonic/javascript/threads`. The writer checks parameter bounds.
+`@tsonic/javascript/threads`. Use `binds` on each native
+declaration to name an explicit import from `./native/threads.js`.
+Keep the native source in its own folder to avoid colliding with
+`threads.ts` under shared part 13 rule N1. Resolve members by their
+checked declaring type. The writer checks parameter bounds.
 
 | Declaration | Contract |
 | --- | --- |
