@@ -46,7 +46,7 @@ Append reserves for the read source and remaining extra elements and
 appends copies in order. AppendOwned moves them and ends empty storage.
 Pop preserves the optional element. Reserve requests additional room.
 Clear detaches the live range and Resize detaches a shrinking suffix
-before ending them backwards, keeping the first failure and capacity.
+before ending them backwards, retaining capacity. The last escaping error wins after all ends.
 Growth invokes the selected clone once per new element and commits
 each success before the next call. No fallback clone for a selected id.
 
@@ -87,7 +87,9 @@ never between jobs. Lock and WaitSet release and reacquire around wait.
 Process slots serialize publication and roll back abandoned reservations.
 Published process roots remain live for detached readers. Only thread
 and executor slots run retirement jobs, once in reverse publication order.
-Wake targets the owning executor. The library owns driving and idle work.
+The executor holds slots only. Start and submit take a void job. Only
+jobs that need an executor get a fresh one. No executor passes between
+threads. The library owns driving, monotonic timers and idle work.
 
 Use native fences, wait, time, descriptors, host failure facts, opaque
 values, raw addresses, scalar text and hashing only where the section 8
