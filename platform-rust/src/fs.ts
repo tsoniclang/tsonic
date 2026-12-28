@@ -5,7 +5,6 @@ import {
 import { chown, lchown, symlink } from "std::os::unix::fs";
 import { DirectoryPage } from "common:fs/types";
 import { ignoreRemoval } from "common:fs/removal";
-import { decodeBytes } from "common:buffer";
 import { entries, parents as createParents, temporary } from "./fs/directories";
 import { status, missing, numbers, setTimes } from "./fs/metadata";
 import { contents } from "./fs/copy";
@@ -29,11 +28,6 @@ export function pathExists(path: string): boolean {
 }
 
 export function readBytes(path: string): uint8[] { return read(path); }
-
-export function readText(path: string, encoding: string): string {
-    const bytes = readBytes(path);
-    return decodeBytes(bytes, encoding);
-}
 
 export function writeBytes(path: string, data: Slice<uint8>, append: boolean): void {
     let options = new OpenOptions();
@@ -109,9 +103,9 @@ export function changeOwner(path: string, uid: int32, gid: int32, follow: boolea
     else lchown(path, user, group);
 }
 
-export function changeTimes(path: string, atime: float64, mtime: float64, follow: boolean): void {
+export function changeTimes(path: string, times: int64[4], follow: boolean): void {
     if (!follow) throw new Error("Changing symbolic link timestamps is unsupported");
-    setTimes(path, atime, mtime);
+    setTimes(path, times);
 }
 
 export function makeHardLink(path: string, destination: string): void { hard_link(path, destination); }
