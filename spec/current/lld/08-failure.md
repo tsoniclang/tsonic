@@ -31,7 +31,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Leave` with `ThrowExit` | always |
 | `Call` of an instance | If an ordinary call or construction can let an error out at entry. Task and producer execution deliver errors later. |
 | `Call` of a known function value | Apply the entry contract of the selected body or external. |
-| `Call` of another function value, an interface or an open target | always |
+| `Call` of another function value, an interface or an open target | Assume failure during checking. For emission see the [closed selection](#failure-in-a-closed-selection). |
 | `Call` of a built-in operation | if its constant in `types/builtins/operations` says so, which is the only place that decides it. It can depend on the number of inputs: `find` of a text fails only with a start, and a `slice` of a whole array never. |
 | `Call` of a library operation | Its external mayFail at entry. Later execution and close have their own may answers. |
 | `Find` of a map, `Split` | if the field `fails` is true: `m[key]` of a map, and `split` with a place that is not known to be inside |
@@ -215,6 +215,14 @@ Keep three effects apart. The caller sees only failure at entry. `solve` walks t
 **`@drop`.** A hook that can let out an error of an operation of the source, by itself or in something that it calls, is DROP03 at its block, related to the method. This is `written` ([part 9](09-concurrency.md#4-closing-and-failing-releases)), and not `fails`: an error that comes only from a release, such as closing a task, may leave the hook. It is asked after `solve`, for each hook of the program in `program/search/bodies`, and for those of generic classes in their definition in `program/templates/templates`, whether or not somebody makes such an object. Both use `contained` of `program/templates/groups`. [Part 5](05-generics.md#what-a-definition-lets-out) says what the definition can know.
 
 **Tests.** In `tsonic-mojo/test/cases`, `failure/releases/tasks` and `failure/releases/hooks` have values whose release fails two levels below them, by a task or by a cleanup method that closes one: in a class, an optional value, a union, a record, a list, an array and a map, released by `clear`, `remove`, `set`, an assignment to an element, a field and a whole value, and the end of a scope, in a called function and one further. The caller has an owner in its `try`, which is released. The next two groups occur in both `test/cases/corpus` of the compiler and `test/cases` of the Mojo target. `failure/releases/failed-releases` has an owner that must be finished in its place, which is refused, a cleanup method that fails before other releases, and handlers that read the new value after the release of the old one has failed. `failure/handlers/released-handlers` and the programs of `test/escapes/led.mjs` ([part 12](details/12-case-format.md#programs-that-are-made)) have every kind of operation in a handler or a finalizer that only a release leads to.
+
+### Failure in a closed selection
+
+Checking a library admits every legal caller. A particular selection can close a private function type or interface requirement. For example, in `invoke(f, n) { return f(n) }` with only the infallible function `read` delivered, both the call and the ordinary body have infallible entry. Selecting a second root which supplies a throwing function changes both answers. A function from an entry argument or a runtime callback keeps its full contract. Never use a selection to change acceptance, source reachability, ownership, delayed execution or close.
+
+Use the settled verification walk. Preserve the dependence of each escaping failure on the calls that must fail for control to reach it. Trace backwards from the same error exits to their predecessors. Only the failed departure of an invocation depends on that invocation's entry effect. A failed end, including a shortened release, depends on reaching its own source. A resumed finalizer needs both its return and its matching arrival. Keep alternative predecessors as alternatives. Preserve the ordinary effect when there is no applicable proof.
+
+[Part 24](24-native-targets.md#failure-of-selected-calls) settles the dependencies with the selected deliveries. For `try { f() } catch { throw e }`, the handler's throw depends on failure of the protected work, including its ends. For `try { f() } finally { throw e }`, normal completion can also reach the throw. A call caught and consumed inside a body need not make that body fail. An infallible invocation never cancels another possible departure.
 
 ## 6. A protected region
 

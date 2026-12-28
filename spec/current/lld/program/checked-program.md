@@ -869,6 +869,7 @@ An answer marked **may** includes every possible case. An answer marked **must**
 | `end(slot): FunctionEnd?`, `end(place): FunctionEnd?` | must | A proved supplier with nonthrowing release or null without that proof. Null uses the full type effect. |
 | `flags(): Run<Flag>` | exact | Required presence bits and their changes. Empty if no condition is needed. |
 | `fails(operation): boolean` | may | A direct error at this operation, including a called function. Excludes later cleanup. |
+| Private dependencies of escaping failures | may | Project the settled predecessors of [part 8](../08-failure.md#failure-in-a-closed-selection) for [the selection](../24-native-targets.md#failure-of-selected-calls). Keep only local point numbers, call sites and matching arrival conditions needed by the exits. Absence leaves the checked answer in force. |
 | `effect(): Effect`, `fails: boolean` | may | The settled escaping effect and its test against NeverFails. Include a handler reached only by cleanup. A task or sequence keeps its own execution errors. |
 | `reached(operation): boolean` | may | An entry to the operation, including during cleanup. |
 | `completes(operation): boolean` | may | An ordinary way to what follows. A nonreturning call can be reached and not complete. |

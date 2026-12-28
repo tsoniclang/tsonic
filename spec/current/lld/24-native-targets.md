@@ -19,6 +19,8 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/targets/selection/failure | Resolve the selected factory and its checked kind order once | Choosing a runtime installation or reaching a call |
 | program/targets/selection/cycles | Follow runtime requests through ordinary demand and return the first cycle | Forbidding ordinary recursion |
 | program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
+| program/targets/dispatch | Index the selected suppliers of function values and interface requirements for all caller queries | Classifying failures or task starts |
+| program/targets/selection/failures | Settle entry failure for one selection from the checked dependencies and deliveries | Checking source or planning cleanup |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
 | program/types/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
 | program/types/public-names | Stable names of selected public types and aliases | Native spelling |
@@ -159,6 +161,16 @@ Something is reached by one of two questions exactly if one of the answers says 
 Use one node for each body, each external function, each constant and each requirement, two for each type (its release and a call of a value) and one for native release dependencies. One pass answers each question.
 
 Answer Outside.gives by receipt and crosses by either direction. Compute `Selection.outside` once for the selection. Loans, delivered duties, Callers and targets read that same answer. Targets cannot construct Outside. Use the part 0 loan graph directly for accesses, crossings, supports and last uses. A stopped edge limits storage propagation only. The earlier `const n=list.count` cannot be delayed across `change(list)` when `use(n)` follows. Always keep the original temporary if the part 0 nesting proof fails.
+
+### Failure of selected calls
+
+`Selection.failures` supplies the shared entry contract. Query `body(number)` with a BodyList number, `value(type)` for a function table, `requirement(id)` for one interface slot and `operation(program, number, id)` for the invocation at a checked operation. Use these answers consistently for emitted calls, tables, ordinary bodies and selected entry descriptions. Keep the verified body contract for delayed execution and closing. A known direct call keeps its exact target. Keep every independently possible release or failure route, including a failed action at that operation.
+
+Index the same deliveries as Callers. Include reached arrows, selected callable constants (including external functions) and the matching slot of each selected interface delivery. An empty set, an open or unaccounted target, or a type that crosses the outside boundary in either direction keeps the conservative answer. A known external contributes its declared entry effect. An internal ordinary callee contributes its selected body effect. Starting a task or producer is separate from executing it.
+
+Take the least fixed point of [part 8's dependencies](08-failure.md#failure-in-a-closed-selection) and these deliveries. Seed the body entry, all independent causes and all unknown suppliers. A failed call needs a reachable source and a fallible entry. A matched resume needs both endpoints. An alternative needs any one witness. Propagate each newly true fact once, including through recursion. Missing evidence must never exclude failure. Do not infer failure from a target's calling convention or from a scan of the calls in a body.
+
+Test separate and combined roots, known functions, arrows, external boundaries, interface slots, recursion, caught failures, handlers and finalizers with different arrivals, and independent cleanup. Compare the same checked program under different selections. Check that the original proof and outside signatures stay intact.
 
 ### Runtime providers
 
