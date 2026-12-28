@@ -63,6 +63,27 @@ Never re-evaluate its producer. Keep an entry with the common signature
 only if a callback needs the method itself or a choice remains.
 A callback registered for the same type does not make local calls indirect.
 
+### A local capture of a caller's location
+
+For a synchronous arrow with no owned cleanup, follow every whole-slot
+transfer from the checked local construction to its calls. Require a
+single producer throughout, no storage outside the activation, no
+conversion to a delegate or other representation, and no retention by
+the arrow body. For such a closed use pass the exact environment by
+value. Give each captured location a CLR ref field in a ref struct.
+Bind it at construction and invoke the arrow directly with the saved
+environment. A later alias of the function carries the same locations.
+Leave this local body out of type-wide binding choices. The caller
+and the arrow need no managed owner for these references.
+
+For example, after binding `let f = () => { n += 1; }` in a public
+synchronous method with `n: mut<int32>`, a foreign call can replace
+the caller's integer. Calling f in ordinary code or in a finally must
+then increment the replacement at the original location. Check this
+with two local arrows of the same type and with a collection inside
+the foreign call. Apply [part 3](03-loans-and-releases.md) at joins,
+mutable environment storage, suspension and opaque calls.
+
 ## 4. Order of reading
 
 Visit `reached` in checked order, first to select forms and then to
