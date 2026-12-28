@@ -285,6 +285,12 @@ No particular package is promised to work. What a package does when loaded or ca
 
 ## 7. Collecting
 
+**System choice.** A library may give an ordinary zero-input Boolean declaration the [runtime role](16-our-libraries.md#5-common-source) `target.linux`. Import it by the ordinary rules. For a system-specific build the constant is true for Linux and false for macOS. Use the selected target system, never the operating system of the compiling process. Check the declaration before relying on its result. No identifier is reserved.
+
+For an `if` with a known system condition, determine active uses before asking for target names and members. A named import alone does not ask the target for the named operation. Resolve every active use, including an explicit re-export, normally. Keep source module discovery and syntax checking. A local function with the same spelling and a runtime condition receive the ordinary checks of both arms.
+
+Portable output supports both systems. Check each arm for its applicable systems and retain the runtime system decision. Prevent eager loading of a missing native symbol on an inapplicable system. A compile-time use with different answers requires separate specialization for the two cases. If the target cannot represent both, diagnose the affected use instead of choosing the build machine's answer.
+
 A stage before the check. The compiler says what it needs, and the caller supplies it.
 
     1. sources -> wanted -> files, Tsonic packages -> wanted -> ... until only names of the target are left
