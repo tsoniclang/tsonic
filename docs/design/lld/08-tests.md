@@ -4,6 +4,8 @@
 
 The tests run after a piece of work is written, not after each change.
 
+See [Lowering §2](../lowering.md#2-accounting-for-unchecked-operations) for the inventory of unchecked operations in the runtime and generated programs.
+
 ## 1. Files
 
 | File | Owns | Excludes |

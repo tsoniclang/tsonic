@@ -1,0 +1,60 @@
+# Lowering a checked program to Mojo
+
+## 1. Choice of representation
+
+Shared owns the type, order of uses, transfer, access, storage group, support, possible outcomes and cleanup. The Mojo writer chooses the native representation within those facts. Use a native expression when it preserves those observations. A change of representation needs a language feature or a measured cost. Cost gives no permission to bypass a native check.
+
+A reference has a real origin, the storage that remains live for its use. A saved position identifies a projection of that storage. A typed store holds one concrete type. A generation distinguishes successive occupants of the same slot.
+
+| Row | Checked fact or boundary | Required Mojo form |
+|---|---|---|
+| 1 | Read traversal with one named owner and no escaping item | `for x in xs:` with the owner live throughout the round. Preserve step, effects and close if explicit progress is needed. |
+| 2 | Copyable union with distinct native alternatives | `Variant`. Select by the checked arm. Translate the choice when the destination alternatives differ. Distinguish coincident native types by typed wrappers. |
+| 3 | Known present optional | `value()` on the same occupant. |
+| 4 | Fixed function without captures | Direct call. No construction or disposal of an empty descriptor for that use. |
+| 5 | Task or generator frame | Parameterize only by origins used in stored fields, including typed child storage and the delivery. |
+| 6 | Ordered producers with shared placement permission | Nest at the granted read. Keep source names, conversions, preceding siblings and observable evaluation points. |
+| 7 | Loan of a live place | `ref`, `Pointer(to=x)` or `Span` with the actual origin of the projection. |
+| 8 | Two mutable places of one list, known function | Save both indices once. Prove or check disjointness and bounds before any movement. Use one list and both indices, or `swap_elements` for exchange. |
+| 9 | Interface method | Typed receiver. A mixed set of deliveries selects the concrete receiver by tag. |
+| 10 | Owned or borrowed alternatives requiring a distinct payload carrier | Tagged structure with typed optional fields. Only the selected field can be present. Transfer with `take()`. |
+| 11 | Checked index | Source check first. Use checked native access, preserving the source failure location. |
+| 12 | Present value to read or consume | `value()` or `take()` with the checked presence and ownership. |
+| 13 | Shared owner | `ArcPointer` with typed contents. |
+| 14 | Fallible last end | One shared cell with atomic strong count and value. Transition 1 to 0 claims the value once. Upgrade by compare-exchange only from nonzero. Stop overflow before the increment. Weak handles keep only the cell. Count protects lifetime. Changes still require their own rights. |
+| 15 | Partial construction or growth | Separate variables first, `Optional.take()` for conditional presence, `reserve` and initialized append. Preserve partial ends in reverse acquisition order. |
+| 16 | Mixed function and task types | Typed stores and one ordered queue of (kind, place, generation). Check generation before every use, including reuse, removal and cancellation. Never let an old generation recur for a live handle. |
+| 17 | Worker handoff | Typed owned messages with one recipient and one release duty. |
+| 18 | Bit representation of a number | Width-checked `bitcast` between numeric types. |
+| 19 | Valid text range | `text[byte=a:b]` with the checked text, boundaries and order. Borrow only for the supported duration. |
+| 20 | Foreign bytes | Validate once with `String(from_utf8=…)`. Use `StringSlice(from_utf8=…)` only for a read with unchanged backing through last use. |
+| 21 | Explicit native request or exact required boundary | Isolate only the requested C call, real address, system or device access. Prove signature, extent, rights and lifetime at that boundary. |
+| 22 | `unsafe(() => xs[i])` | Only that index can skip checking in an ordinary build. Test builds retain checks. Keep evaluation, order and every other guard. |
+| 23 | Two mutable elements passed to an unknown function | Prove or check both indices and disjointness before moving anything. Only if no stable address is required, no reference remains to a moved element and neither input escapes, move the second out by swap and pop. Restore position on every exit without allocation. Preserve operand order. |
+| 24 | Frame owns backing of a loan across a wait | Retain the owner and full position. The lending function supplies the position with its result. Keep owner choice, index, saved map slot, text start and length, selected arm and field as appropriate. Project again without repeating source work or observable checks. Numeric address differences require a known nonempty contiguous list and separate address permission. |
+| 25 | Map and set | Ordered map with checked access. A replacement keeps rank. Removal and reinsertion put the key last. |
+| 26 | Text assembled from parts | `String(a, b, c)` with one evaluation and conversion per part in source order. |
+| 27 | Native threads, sleeping locks and system waits | Isolated calls to pthread, futex or os_unfair_lock, epoll or kqueue. Keep ordering, wake decisions and cancellation in checked code. |
+| 28 | Host Float64 remainder | One declaration of `fmod` with two Float64 inputs and one Float64 result. Preserve truncating remainder, including `1e300 % 7 == 1`. |
+
+Only rows 21, 22, 27 and 28 authorize unchecked native operations. Each exact use belongs in a small boundary with its proof beside it. A helper name, speedup, source proof of a different property or ordinary library use confers no permission. A missing safe representation goes to core with the source program, attempted Mojo and evidence. Keep the feature and its guarantees intact.
+
+### Native idioms
+
+| Fast Mojo idiom | How it is reached | Example |
+|---|---|---|
+| SIMD | User through an explicit native binding. Automatic lane selection for general expressions is missing. | `SIMD[DType.float32, 8]` |
+| Compile-time parameters | Compiler for closed extents, user through native generics | `Array[Int32, 8]` |
+| Span | Compiler for a supported slice | `Span(xs)` |
+| Capacity reservation | User and compiler for known growth | `xs.reserve(32)` |
+| Fixed array | Compiler for fixed extent | `Array[UInt8, 16]` |
+| Inlining | User marker and compiler for native helpers | `@always_inline` |
+| Explicit vectorized loop | User through a native function. Automatic explicit vectorization is missing. | `vectorize[body, 8](n)` |
+| Value types | Compiler for classes and records | `struct Point(Movable)` |
+| Ownership transfer | Compiler for an owned last use | `consume(x^)` |
+
+## 2. Accounting for unchecked operations
+
+`test/output/safety.mjs` reads Mojo source from the shipped runtime and supplied generated modules. Report every unchecked name by module, line, column, spelling, governing row and admission. Ignore comments and quoted text. Include imports. Distinguish numeric bit conversion from pointer reinterpretation. An unsupported spelling fails closed. An ordinary occurrence is a violation even if a different use of the same spelling has approval.
+
+`test/output/safety.test.mjs` checks the inventory and its refusal of unexpected forms. The inventory command reports all remaining violations together and exits unsuccessfully if any exist. The tests and the command share one reader. No count, allowlist of existing violations or issue number can grant approval. Test fixtures cover comments, strings, repeated names, module paths and wrong boundary signatures.

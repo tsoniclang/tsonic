@@ -73,7 +73,7 @@ Trace every change of owner through all writers. For `x = fresh()` shared decide
 
 ## 3. Native forms
 
-Use the native operation when it preserves the checked observations. For iteration read [Advance](lld/04-functions.md#9-loops-over-values) directly. For growing assignments read [prefix(write)](lld/02-values.md#6-lists-and-slices). A loan stays tied to its backing even when a native pointer hides it.
+[Lowering](lowering.md) governs the native forms and the complete set of permitted unchecked boundaries. Use the native operation when it preserves the checked observations. For iteration read [Advance](lld/04-functions.md#9-loops-over-values) directly. For growing assignments read [prefix(write)](lld/02-values.md#6-lists-and-slices). A loan stays tied to its backing.
 
 | Subject | Form | Reason | Part |
 | --- | --- | --- | --- |
@@ -84,9 +84,9 @@ Use the native operation when it preserves the checked observations. For iterati
 | the release of a type that can contain itself | a loop with a list of pending work, never nested calls | The work list avoids growing the native stack with the depth of the tree. P19 measures the cost per node and compares the order and last error. | [3](lld/03-loans-and-releases.md#9-deep-structures) |
 | an input lent by address | `x: T`, `ref` for a fixed address, or `mut x: T` | native | [3](lld/03-loans-and-releases.md#3-which-form-a-loan-gets) |
 | a loan for reading of a number or truth value | the value | nobody can change the place meanwhile, and a number has no address that a program can see | [3](lld/03-loans-and-releases.md#3-which-form-a-loan-gets) |
-| a loan for reading of a function or an interface value | a dispatch number and an object pointer, plus a count for a view | A class can be lent as an interface where no interface value is stored (P26). | [4](lld/04-functions.md#7-interface-values) |
+| a loan for reading of a function or an interface value | typed receiver or selected typed environment | the chosen implementation must see the actual owner | [Lowering](lowering.md) |
 | a loan for reading of a union | the value for scalar arms, otherwise an optional or tagged loan of the selected arm | A loan of `A` becomes one of `A \| B` without a copy, so the object keeps its address (P26). | [3](lld/03-loans-and-releases.md#4-loans-that-can-be-missing) |
-| a loan by address in a variable, a field, a capture, a result | a `Pointer` with a wildcard origin, one for reading and one for change | exact origins refuse programs that are proved, such as `swap(row[i], row[j])`. The machine code is the same (P8). | [3](lld/03-loans-and-releases.md#2-the-forms-of-a-loan) |
+| a stored loan | checked origin or saved projection | preserve the supporting owner, access and interval | [Lowering](lowering.md) |
 | one value type together with `null` | `Optional` | native | [2](lld/02-values.md#4-absence-and-unions) |
 | errors | `raises Failure` | a typed error of Mojo | [4](lld/04-functions.md#11-errors) |
 | `await` of a task that has ended | the body goes on at once | native, and faster than a queue (P17) | [5](lld/05-tasks-and-threads.md#4-await) |
@@ -104,9 +104,9 @@ Use the native operation when it preserves the checked observations. For iterati
 | trim and case mapping | native methods | P4 differs from shared part 0, Language faults. |
 | division, conversion and remainder | unchecked native operators | P4 differs from shared part 0, Scalar operations. |
 | `OrderedMap` | `Dict` | Keep the insertion cursor and both projections valid through finalizers. |
-| unions with a tag | `Variant`, `union` | `Variant` has no test for several arms, and its tag changes when a union gets wider. An arm that cannot be copied cannot be moved out of a `union` (P9), whose layout Mojo calls unstable. |
-| `Box` | `OwnedPointer` | `Optional` of it takes 16 bytes and not 8 (P9) |
-| `Shared`, `Weak` | `ArcPointer` | A fallible final end must keep the block alive until all duties have run. |
+| move-only or borrowed union | untyped storage | Fields retain ownership and origins through each projection. |
+| recursive storage | inline payload | Break infinite layout with typed indirection. |
+| fallible last end | plain reference count alone | A unique final claimant must report an error. |
 | function and interface values | closures and traits of Mojo | A closure has a type of its own, so two cannot be stored in one field. A trait has no value that hides its type. |
 | tasks, sequences, the loop | coroutines of Mojo | A task must release its inputs even if nobody awaits it. Mojo 1.3.0 offers no such close for an unawaited coroutine and fails to compile some nested awaits (P34). The loop of each thread owns delivery. |
 | pattern engine | none in the native library | Use the common reader and the matcher of part 4 §13 for shared part 0, Language faults. |
@@ -121,7 +121,7 @@ For `send()` in Background register the handle. For `const t=send()` follow the 
 
 ## 4. What the platform does not give
 
-A wildcard origin is allowed only where the shared compiler, the emitter and the runtime together establish the property that Mojo stops checking. [Part 3, section 5](lld/03-loans-and-releases.md#5-rules-for-loans) names the check and test for each property. A missing guarantee blocks a release. Native code must uphold the contract of its declaration.
+A native boundary must uphold the contract of its declaration. [Lowering §1](lowering.md#1-choice-of-representation) restricts which operations can leave native checking. No other rule extends this permission.
 
 These differences are not reported by Mojo. Each has one owner here and tests of its own.
 
@@ -129,8 +129,7 @@ These differences are not reported by Mojo. Each has one owner here and tests of
 | --- | --- | --- |
 | A late read in `a + bump(a)` can see the new a (P3). | Name the prepared value at its operation. | `emit/frame/source` |
 | A product and a sum may fuse (P5). | Permit native default fusion and platform floating power under shared part 0, Where targets may differ. Disable reassociation. | `emit/values/number` |
-| **An untracked origin keeps no backing alive** (P2). | Use a typed origin where possible. Bound wildcard use by G1–G7. Keep each required backing alive through the last supported use, including after waits. | `layout/loan` and `emit/slots/home` |
-| **Loans with a wildcard are not checked**: neither overlap nor a move of the owner (P18). | the rules G1 to G7, each with one owner | [part 3](lld/03-loans-and-releases.md#5-rules-for-loans) |
+| A move can invalidate a projected address. | Retain the support and the complete saved position across suspension. | [Lowering](lowering.md) |
 | **Small types are passed by value**, also where a pointer to the input is returned (P18). | A loan of a number is its value, and one of a union is a value too. An input that must preserve its address uses `ref`. | `layout/loan`, `emit/types/typing` |
 | **`store` of an `Atomic` asks for access for change**, which the language does not (P29). | one function of the runtime, only for `Atomic` and `Mutex` | `runtime/storage/place` |
 | **A Mojo closure can outlive a loan captured through a wildcard** (P25). | Pass a wrapper with the declared access. Its trait defines invocation and release. | `emit/adapters/foreign`, `emit/types/dispatch` |
