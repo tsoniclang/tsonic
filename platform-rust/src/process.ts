@@ -1,4 +1,7 @@
 import { getuid, geteuid, getgid, getegid, getrusage, getgroups } from "./system/worker";
+import { getrlimit as linuxLimit } from "./system/linux";
+import { getrlimit as darwinLimit, pthread_self, pthread_mach_thread_np, thread_info, proc_pidinfo } from "./system/darwin";
+import { address } from "./pointers";
 import { adopt, Endpoint } from "./io";
 import { processSlot } from "./loop";
 import { register as registerSignal, unregister } from "./process/signals";
@@ -10,10 +13,10 @@ import { size_of, zeroed } from "std::mem";
 import {
     setuid, seteuid, setgid, setegid,
     rusage, RUSAGE_SELF, RUSAGE_THREAD,
-    pthread_self, pthread_mach_thread_np, thread_basic_info, thread_info,
+    thread_basic_info,
     THREAD_BASIC_INFO, THREAD_BASIC_INFO_COUNT, KERN_SUCCESS,
-    proc_pidinfo, proc_taskallinfo, PROC_PIDTASKALLINFO,
-    kill, setgroups, initgroups, getrlimit, rlimit, RLIMIT_AS, RLIM_INFINITY
+    proc_taskallinfo, PROC_PIDTASKALLINFO,
+    kill, setgroups, initgroups, rlimit, RLIMIT_AS, RLIM_INFINITY
 } from "libc";
 import { Error as IoError } from "std::io";
 import { CString } from "std::ffi";
@@ -99,7 +102,11 @@ export function initializeGroups(user: string, extraGroup: uint32): void {
 
 export function addressLimit(): int64 | null {
     let limit = unsafe(() => zeroed<rlimit>());
-    if (unsafe(() => getrlimit(RLIMIT_AS, limit)) !== 0) throw IoError.last_os_error();
+    if (linux()) {
+        if (unsafe(() => linuxLimit(RLIMIT_AS, limit)) !== 0) throw IoError.last_os_error();
+    } else {
+        if (unsafe(() => darwinLimit(RLIMIT_AS, limit)) !== 0) throw IoError.last_os_error();
+    }
     const value = limit.rlim_cur;
     if (value === RLIM_INFINITY) return null;
     if (value > uint64(9223372036854775807)) throw new Error("EOVERFLOW: Address limit exceeds int64");
@@ -116,12 +123,17 @@ function micros(seconds: int64, part: int64): int64 {
 export function resourceNumbers(thread: boolean): Resources {
     if (thread && !linux()) {
         const port = unsafe(() => pthread_mach_thread_np(unsafe(() => pthread_self())));
-        let info = unsafe(() => zeroed<thread_basic_info>());
-        let count = THREAD_BASIC_INFO_COUNT;
-        const result = unsafe(() => thread_info(port, THREAD_BASIC_INFO, info, count));
-        if (result !== KERN_SUCCESS || count !== THREAD_BASIC_INFO_COUNT) {
+        let record: thread_basic_info[1] = [unsafe(() => zeroed<thread_basic_info>())];
+        let count: uint32[1] = [THREAD_BASIC_INFO_COUNT];
+        if (uint64(count[0]) * size_of<int32>() > size_of<thread_basic_info>()) {
+            throw new Error("Thread timing record too small");
+        }
+        const words = unsafe(() => address<thread_basic_info>(record.slice(0))).cast<int32>();
+        const result = unsafe(() => thread_info(port, uint32(THREAD_BASIC_INFO), words, count.slice(0)));
+        if (result !== KERN_SUCCESS || count[0] !== THREAD_BASIC_INFO_COUNT) {
             throw new Error("Thread timing query failed");
         }
+        const info = record[0];
         return {
             user: micros(int64(info.user_time.seconds), int64(info.user_time.microseconds)),
             system: micros(int64(info.system_time.seconds), int64(info.system_time.microseconds)),
@@ -148,12 +160,14 @@ export function resourceNumbers(thread: boolean): Resources {
 
 export function taskSnapshot(): TaskInfo {
     if (linux()) throw new Error("Task snapshots require Darwin");
-    let data = unsafe(() => zeroed<proc_taskallinfo>());
+    let record: proc_taskallinfo[1] = [unsafe(() => zeroed<proc_taskallinfo>())];
+    const bytes = unsafe(() => address<proc_taskallinfo>(record.slice(0))).cast<uint8>();
     const size = int32(size_of<proc_taskallinfo>());
     const pid = int32(id());
-    const used = unsafe(() => proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, data, size));
+    const used = unsafe(() => proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, bytes, size));
     if (used <= 0) throw IoError.last_os_error();
     if (used !== size) throw new Error("Incomplete Darwin task information");
+    const data = record[0];
     if (data.ptinfo.pti_virtual_size > uint64(9223372036854775807) || data.ptinfo.pti_resident_size > uint64(9223372036854775807)) {
         throw new Error("EOVERFLOW: Task size exceeds int64");
     }

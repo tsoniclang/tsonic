@@ -1,7 +1,7 @@
-import { read as readFd, write as writeFd, pread, pwrite } from "../system/worker";
+import { read as readFd, write as writeFd, pread, pwrite, poll } from "../system/worker";
 import { zeroed } from "std::mem";
 import { Error as IoError } from "std::io";
-import { poll, pollfd, POLLIN, POLLOUT, EINTR, EAGAIN, EWOULDBLOCK } from "libc";
+import { pollfd, POLLIN, POLLOUT, EINTR, EAGAIN, EWOULDBLOCK } from "libc";
 import { now } from "../clock";
 import { linux } from "../system/host";
 

@@ -1,13 +1,15 @@
-import type { addrinfo, ifaddrs, passwd, rusage, sockaddr, statfs, timespec, tm, utsname, winsize } from "libc";
+import type { addrinfo, clockid_t, ifaddrs, nfds_t, passwd, pollfd, rusage, sockaddr, statfs, timespec, tm, utsname, winsize } from "libc";
 import type { CString } from "std::ffi";
 import type { Pointer } from "../pointers";
 
+export declare function clock_gettime(clk_id: clockid_t, tp: mut<timespec>): int32;
 export declare function localtime_r(time_p: Slice<int64>, result: mut<tm>): Pointer<tm> | null;
 export declare function strftime(s: mut<Slice<uint8>>, max: uint64, format: CString, tm: tm): uint64;
 export declare function read(fd: int32, buf: mut<Slice<uint8>>, count: uint64): int64;
 export declare function pread(fd: int32, buf: mut<Slice<uint8>>, count: uint64, offset: int64): int64;
 export declare function write(fd: int32, buf: Slice<uint8>, count: uint64): int64;
 export declare function pwrite(fd: int32, buf: Slice<uint8>, count: uint64, offset: int64): int64;
+export declare function poll(fds: mut<Slice<pollfd>>, nfds: nfds_t, timeout: int32): int32;
 export declare function access(path: CString, amode: int32): int32;
 export declare function utimensat(dirfd: int32, path: CString, times: Slice<timespec>, flag: int32): int32;
 export declare function statfs_(path: CString, buf: mut<statfs>): int32;

@@ -1,15 +1,17 @@
 import { read } from "../system/worker";
+import { inotify_init1, inotify_add_watch, inotify_rm_watch } from "../system/linux";
+import { kqueue, fcntl, kevent_ } from "../system/darwin";
 import { File, OpenOptions } from "std::fs";
 import { Error as IoError } from "std::io";
 import { CString } from "std::ffi";
 import { size_of, zeroed } from "std::mem";
 import {
-    inotify_init1, inotify_add_watch, inotify_rm_watch, inotify_event, IN_NONBLOCK, IN_CLOEXEC,
+    inotify_event, IN_NONBLOCK, IN_CLOEXEC,
     IN_MODIFY, IN_ATTRIB, IN_CREATE, IN_DELETE, IN_MOVED_FROM, IN_MOVED_TO, IN_MOVE_SELF,
     IN_DELETE_SELF, IN_UNMOUNT, IN_IGNORED, IN_Q_OVERFLOW, IN_ONLYDIR, IN_DONT_FOLLOW, IN_ISDIR,
-    kqueue, kevent, timespec, EVFILT_VNODE, EV_ADD, EV_CLEAR, EV_ERROR, NOTE_DELETE, NOTE_RENAME,
+    kevent, timespec, EVFILT_VNODE, EV_ADD, EV_CLEAR, EV_ERROR, NOTE_DELETE, NOTE_RENAME,
     NOTE_REVOKE, NOTE_WRITE, NOTE_EXTEND, NOTE_ATTRIB, NOTE_LINK, O_EVTONLY, O_NOFOLLOW,
-    fcntl, F_SETFD, FD_CLOEXEC, EINVAL, EAGAIN, EWOULDBLOCK, EINTR, NAME_MAX
+    F_SETFD, FD_CLOEXEC, EINVAL, EAGAIN, EWOULDBLOCK, EINTR, NAME_MAX
 } from "libc";
 import { address, copyPrefix } from "../pointers";
 import { linux } from "../system/host";
@@ -51,7 +53,9 @@ export function subscribe(fd: int32, path: string, directory: boolean, root: boo
         change.filter = EVFILT_VNODE;
         change.flags = EV_ADD | EV_CLEAR;
         change.fflags = NOTE_DELETE | NOTE_RENAME | NOTE_REVOKE | NOTE_WRITE | NOTE_EXTEND | NOTE_ATTRIB | NOTE_LINK;
-        if (unsafe(() => kevent(fd, change, 1, null, 0, null)) < 0) throw IoError.last_os_error();
+        const zero = unsafe(() => zeroed<timespec>());
+        let none: kevent[] = [];
+        if (unsafe(() => kevent_(fd, [change], 1, none.slice(0), 0, zero)) < 0) throw IoError.last_os_error();
         return { key, owner: move(owner) };
     }
 }
@@ -117,9 +121,10 @@ export function nextEvent(fd: int32): Event | null {
         }
     } else {
         const zero = unsafe(() => zeroed<timespec>());
-        let item = unsafe(() => zeroed<kevent>());
+        let events: kevent[1] = [unsafe(() => zeroed<kevent>())];
+        const none: kevent[] = [];
         while (true) {
-            const count = unsafe(() => kevent(fd, null, 0, item, 1, zero));
+            const count = unsafe(() => kevent_(fd, none.slice(0), 0, events.slice(0), 1, zero));
             if (count < 0) {
                 const error = IoError.last_os_error();
                 const code = error.raw_os_error();
@@ -128,6 +133,7 @@ export function nextEvent(fd: int32): Event | null {
                 throw move(error);
             }
             if (count === 0) return null;
+            const item = events[0];
             if ((item.flags & EV_ERROR) !== 0) throw IoError.from_raw_os_error(int32(item.data));
             if ((item.fflags & NOTE_REVOKE) !== 0) throw new Error("ESTALE: Watched entry revoked");
             const lost = (item.fflags & (NOTE_DELETE | NOTE_RENAME)) !== 0;

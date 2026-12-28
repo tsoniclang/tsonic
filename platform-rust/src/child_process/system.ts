@@ -5,7 +5,7 @@ import { zeroed } from "std::mem";
 import { Builder } from "std::thread";
 import {
     kill, EINTR, ECHILD, ESRCH, WNOHANG, WIFEXITED, WEXITSTATUS, WIFSIGNALED, WTERMSIG,
-    syscall, SYS_pidfd_open, kqueue, kevent, fcntl, F_SETFD, FD_CLOEXEC,
+    syscall, SYS_pidfd_open, kqueue, kevent, kevent_, timespec, fcntl, F_SETFD, FD_CLOEXEC,
     EVFILT_PROC, EV_ADD, EV_ONESHOT, NOTE_EXIT
 } from "libc";
 import { linux, damaged } from "../system/host";
@@ -139,7 +139,9 @@ function monitor(pid: int32, child: mut<Child>): File {
         event.filter = EVFILT_PROC;
         event.flags = EV_ADD | EV_ONESHOT;
         event.fflags = NOTE_EXIT;
-        if (unsafe(() => kevent(fd, event, 1, null, 0, null)) < 0) {
+        const zero = unsafe(() => zeroed<timespec>());
+        let none: kevent[] = [];
+        if (unsafe(() => kevent_(fd, [event], 1, none.slice(0), 0, zero)) < 0) {
             const error = IoError.last_os_error();
             const code = error.raw_os_error();
             if (code === null) throw move(error);

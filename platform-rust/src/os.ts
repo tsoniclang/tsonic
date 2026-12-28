@@ -1,6 +1,7 @@
 import { uname } from "./system/worker";
 import { linux } from "./system/host";
-import { Pointer } from "./pointers";
+import { Pointer, address } from "./pointers";
+import { getloadavg, sysconf, mach_host_self, host_statistics64, host_processor_info, munmap } from "./system/darwin";
 import { Interfaces, snapshot } from "./system/interfaces";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
@@ -8,9 +9,9 @@ import { size_of, zeroed } from "std::mem";
 import { processSlot } from "./loop";
 import {
     utsname, c_char, getpriority, setpriority, PRIO_PROCESS, __errno_location, __error,
-    getloadavg, sysctlbyname, timeval, sysconf, _SC_PAGESIZE, _SC_CLK_TCK,
-    mach_host_self, mach_task_self, vm_deallocate, host_statistics64, vm_statistics64,
-    HOST_VM_INFO64, HOST_VM_INFO64_COUNT, KERN_SUCCESS, host_processor_info, PROCESSOR_CPU_LOAD_INFO,
+    sysctlbyname, timeval, _SC_PAGESIZE, _SC_CLK_TCK,
+    vm_statistics64,
+    HOST_VM_INFO64, HOST_VM_INFO64_COUNT, KERN_SUCCESS, PROCESSOR_CPU_LOAD_INFO,
     CPU_STATE_MAX, CPU_STATE_USER, CPU_STATE_NICE, CPU_STATE_SYSTEM, CPU_STATE_IDLE
 } from "libc";
 import { ARCH } from "std::env::consts";
@@ -123,7 +124,7 @@ export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
         return move(boot);
     }
     let values: float64[3] = [0.0, 0.0, 0.0];
-    const count = unsafe(() => getloadavg(values, 3));
+    const count = unsafe(() => getloadavg(values.slice(0), 3));
     if (count < 0) throw IoError.last_os_error();
     if (count !== 3) throw new Error("Missing system load average");
     const load: Load = {
@@ -156,11 +157,16 @@ export function vmPages(): VmPages {
     if (linux()) throw new Error("Darwin VM query required");
     else {
         const port = hostPort();
-        let pages = unsafe(() => zeroed<vm_statistics64>());
-        let count = HOST_VM_INFO64_COUNT;
-        const code = unsafe(() => host_statistics64(port, HOST_VM_INFO64, pages, count));
+        let record: vm_statistics64[1] = [unsafe(() => zeroed<vm_statistics64>())];
+        let count: uint32[1] = [HOST_VM_INFO64_COUNT];
+        if (uint64(count[0]) * size_of<int32>() > size_of<vm_statistics64>()) {
+            throw new Error("VM statistics record too small");
+        }
+        const words = unsafe(() => address<vm_statistics64>(record.slice(0))).cast<int32>();
+        const code = unsafe(() => host_statistics64(port, HOST_VM_INFO64, words, count.slice(0)));
         if (code !== KERN_SUCCESS) throw new Error(`VM statistics failed (${code})`);
-        if (count !== HOST_VM_INFO64_COUNT) throw new Error("Short VM statistics");
+        if (count[0] !== HOST_VM_INFO64_COUNT) throw new Error("Short VM statistics");
+        const pages = record[0];
         return {
             free: int64(pages.free_count), inactive: int64(pages.inactive_count),
             purgeable: int64(pages.purgeable_count), size: setting(_SC_PAGESIZE)
@@ -187,6 +193,12 @@ function modelName(): string {
     }
 }
 
+// The full number of words is checked against processors times width.
+function tick(words: Pointer<uint32>, start: uint32, field: uint32, width: uint32): uint32 {
+    if (field >= width) throw new Error("Invalid processor state index");
+    return unsafe(() => unsafe(() => words.offset(int64(start + field))).read());
+}
+
 export function nativeCpus(): CpuSample[] {
     if (linux()) throw new Error("Darwin CPU query required");
     else {
@@ -197,33 +209,39 @@ export function nativeCpus(): CpuSample[] {
         if (mhz > uint64(4294967295)) throw new Error("EOVERFLOW: CPU speed");
         const factor = 1000.0 / float64(setting(_SC_CLK_TCK));
         const port = hostPort();
-        let processors: uint32 = 0;
-        let count: uint32 = 0;
-        let words: Slice<int32> | null = null;
-        const code = unsafe(() => host_processor_info(port, PROCESSOR_CPU_LOAD_INFO, processors, words, count));
+        let processorsOut: uint32[1] = [0];
+        let countOut: uint32[1] = [0];
+        let words: Pointer<int32> | null = null;
+        const code = unsafe(() => host_processor_info(
+            port, PROCESSOR_CPU_LOAD_INFO, processorsOut.slice(0), words, countOut.slice(0)
+        ));
         if (code !== KERN_SUCCESS) throw new Error(`Processor statistics failed (${code})`);
         if (words === null) throw new Error("Missing processor statistics");
+        const base = words;
+        const count = countOut[0];
         try {
+            const processors = processorsOut[0];
             const width = uint32(CPU_STATE_MAX);
-            if (processors === 0 || uint64(processors) * uint64(width) !== uint64(count) || words.count !== count) {
+            if (processors === 0 || uint64(processors) * uint64(width) !== uint64(count)) {
                 throw new Error("Invalid processor statistics length");
             }
+            const ticks = base.cast<uint32>();
             let rows: CpuSample[] = [];
             rows.reserve(processors);
             for (let i: uint32 = 0; i < processors; i += 1) {
                 const start = i * width;
                 const times: float64[5] = [
-                    float64(uint32(words[start + uint32(CPU_STATE_USER)])) * factor,
-                    float64(uint32(words[start + uint32(CPU_STATE_NICE)])) * factor,
-                    float64(uint32(words[start + uint32(CPU_STATE_SYSTEM)])) * factor,
-                    float64(uint32(words[start + uint32(CPU_STATE_IDLE)])) * factor, 0.0
+                    float64(tick(ticks, start, uint32(CPU_STATE_USER), width)) * factor,
+                    float64(tick(ticks, start, uint32(CPU_STATE_NICE), width)) * factor,
+                    float64(tick(ticks, start, uint32(CPU_STATE_SYSTEM), width)) * factor,
+                    float64(tick(ticks, start, uint32(CPU_STATE_IDLE), width)) * factor, 0.0
                 ];
-                rows.add({ model, speed: uint32(mhz), times });
+                rows.add({ model, speed: uint32(mhz), times: move(times) });
             }
             return move(rows);
         } finally {
-            const status = unsafe(() => vm_deallocate(unsafe(() => mach_task_self()), words, uint64(count) * size_of<int32>()));
-            if (status !== KERN_SUCCESS) throw new Error(`Processor storage release failed (${status})`);
+            const status = unsafe(() => munmap(base.cast<uint8>(), uint64(count) * size_of<int32>()));
+            if (status !== 0) throw IoError.last_os_error();
         }
     }
 }

@@ -1,4 +1,10 @@
 {
+    "clock_gettime": {
+        "foreign": {"module": "libc", "name": "clock_gettime"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Use a supported clock and a writable timespec for one sample."},
+        "inputs": [{}, {"writes": ["replace", "none"], "escapes": "no"}]
+    },
     "localtime_r": {
         "foreign": {"module": "libc", "name": "localtime_r"},
         "thread": "any", "fails": false, "reenters": false,
@@ -34,6 +40,12 @@
         "thread": "any", "fails": false, "reenters": false,
         "requires": {"text": "Hold the descriptor open at the given offset and keep at least count initialized bytes stable until return."},
         "inputs": [{}, {"escapes": "no"}, {}, {}]
+    },
+    "poll": {
+        "foreign": {"module": "libc", "name": "poll"},
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": {"text": "Keep all watched descriptors live and give exclusive access to nfds initialized records until return."},
+        "inputs": [{"writes": ["contents", "none"], "escapes": "no"}, {}, {}]
     },
     "access": {
         "foreign": {"module": "libc", "name": "access"},
