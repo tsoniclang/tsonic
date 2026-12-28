@@ -259,8 +259,8 @@ Use the selected `CapturePart` fields for the environment layout.
 If every selected field is a read of a scalar passed by value, the
 stored closure owns those scalar copies and calls the body with a
 shared Rust reference to that record. No local cell or language end
-is needed. Keep the existing checked environment for a loan with
-retained identity, a moved or writable capture, a suspended capture,
+is needed. Except for the executor case below, keep the checked environment
+for a retained loan, moved or writable capture, suspended capture,
 or a result with loan origins. A plain noncapturing item stores its
 function pointer in the same type. Keep task and sequence adapters
 on their checked calling convention.
@@ -574,10 +574,21 @@ Compile the shared reader into the runtime. Follow part 0, Language faults and R
 In layout/environment.ts include the incoming register and deliver
 types with the two existing driver arrows when the application selects
 subscribe. These stored functions and the stop action share the
-ordinary typed form of §6. They may own scalar copies and immutable
-shared handles to atomic values. Mutation of the atomic payload is
-through its own operation. The capture is never a mutable reference
-to the shared handle. Require independent storage and no failing or
-recursive end. Leave an unproved capture on its checked representation.
-Check the registration, detach and live question closures with the
-installed suspension tests of part 5 §15.
+ordinary typed form of §6. A synchronous body can read an owned
+shared or weak handle, including one whose last owner can fail to
+end. The borrow at invocation is of the capture record. Mutation of a
+payload through a lock or atomic operation never mutates the handle.
+Keep retained loans, writable captures and recursive ends on their
+checked representation.
+
+When any selected producer of that arrow needs a language end, store
+the record and its call adapter together in one box. Its typed trait
+borrows the record on call and consumes the box on end. Use the
+ordinary reverse capture actions in emit/types/environment.ts.
+TryRelease returns their combined result even if never called. Release
+uses the same end only under the infallible contract. No separate copy
+of a handle survives the end. Keep plain items and supplied Rust
+closures on their existing constructors. Carry the choice through
+layout/layout.ts and tree/type.ts to printer/types.ts and printer/code.ts.
+Check both immediate delivery and detach over the shared and weak
+halves of a common Wake in test/command/host-graph.test.mjs.
