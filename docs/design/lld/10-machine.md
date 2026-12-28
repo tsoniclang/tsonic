@@ -1,10 +1,10 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/26f1464ed/spec/current/lld/program/writers.md)
+This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/e617eca3a/spec/current/lld/program/writers.md)
 and parts 0, 3, 8, 9 and 26. The earlier chapters describe the old producer until
 it switches. The two producers never have discretion over the same call.
-SA supplies isolated rows. Publication of the corresponding fields on Program,
-Call, Selection and native descriptions connects those same consumers.
+SA supplies isolated rows. S1 connects Call and Selection. S7 supplies the
+closed carrier query. A carrier name cannot substitute for that query.
 
 ## Input and ownership
 
@@ -104,7 +104,12 @@ function on the frame. Route an unhandled failure to uncaught. Use host and
 claim for native failure conversion. Reject a missing required id. Pass the
 current executor exactly for a selected body or closed external needing it,
 including a zero-argument call. Preserve it through callbacks and returns.
-Workers have their own executor. The package owns scheduling and shutdown.
+Only Executor.enter binds its owned synchronous callback to the receiver
+executor. Workers have their own executor. The package owns scheduling and
+shutdown. Executor cleanup precedes thread cleanup at the true thread exit.
+Process roots stay live for detached readers. The platform projects the raw
+kind, numeric code or name from the retained native cause. The common package
+alone constructs the nominal HostFailure and HostKind values.
 
 Keep Unknown, None, Required and Stated distinct through native description
 reading. Unknown supplies no evidence. None records an explicit absence of a
