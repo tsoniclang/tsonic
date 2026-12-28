@@ -231,7 +231,8 @@ export function createRequestNative(fields: RequestFields, headerNames: string[]
 }
 
 export function onRequestInformation(request: NodeClientRequest, sink: owned<(statusCode: uint32, names: string[], values: string[][]) => void>): origins<() => void, sink> {
-    return jsOnRequestInformation(request, (statusCode, names, values) => sink(uint32From(statusCode), names, values));
+    const stored = move(sink);
+    return jsOnRequestInformation(request, move((statusCode, names, values) => stored(uint32From(statusCode), names, values)));
 }
 
 function readHttpStatusCodeEntry(item: HostHttpStatusCodeEntry_Object): HttpStatusCodeEntry {

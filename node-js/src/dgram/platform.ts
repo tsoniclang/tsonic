@@ -47,7 +47,8 @@ export function peerFields(socket: NodeDgramSocket): AddressFields {
     return readAddressFields(jsPeerFields(socket));
 }
 function onMessageNative(socket: NodeDgramSocket, sink: owned<(message: Slice<uint8>, address: string, family: string, port: uint32, size: uint32) => void>): origins<() => void, sink> {
-    return jsOnMessageNative(socket, (message, address, family, port, size) => sink(message, address, family, uint32From(port), uint32From(size)));
+    const stored = move(sink);
+    return jsOnMessageNative(socket, move((message, address, family, port, size) => stored(message, address, family, uint32From(port), uint32From(size))));
 }
 
 function messageSink(

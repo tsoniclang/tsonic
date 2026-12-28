@@ -73,7 +73,8 @@ export function postWorkerMessage(handle: WorkerHandle, data: string | uint8[], 
 }
 
 export function onWorkerExit(handle: WorkerHandle, listener: owned<(code: int32) => void>): origins<() => void, listener> {
-    return jsOnWorkerExit(handle, (code) => listener(int32From(code)));
+    const stored = move(listener);
+    return jsOnWorkerExit(handle, move((code) => stored(int32From(code))));
 }
 
 export function workerThreadId(handle: WorkerHandle): int32 {

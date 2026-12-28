@@ -1,7 +1,7 @@
 import { int64From } from "common:numbers/exact";
 import {
     HostHeaderRecord,
-    HostHeaderRecord_Object,
+    ReceivedHeader_Object,
     nativeBlobCreateBytes,
     nativeBlobReadBytes,
     nativeBlobSize as jsNativeBlobSize,
@@ -264,14 +264,14 @@ function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     return move(result);
 }
 
-function readHeaderRecord(item: HostHeaderRecord_Object): HeaderRecord {
+function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
     return {
         name: item.name(),
         value: item.value()
     };
 }
 
-function readHeaderRecordList(items: HostHeaderRecord_Object[]): HeaderRecord[] {
+function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
     result.reserve(items.count);
     for (const item of items) result.add(readHeaderRecord(item));

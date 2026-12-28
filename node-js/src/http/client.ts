@@ -1,3 +1,4 @@
+import { ownedBytes } from "common:collections/bytes";
 import { observeTask } from "../events/transport";
 import type {
     ClientRequest as NodeClientRequest,
@@ -282,15 +283,15 @@ function informationSink(handler: owned<(statusCode: uint32, headers: owned<Head
     });
 }
 
-function requestUpgradeSink(request: NodeClientRequest, handler: owned<(response: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<(response: NodeIncomingMessage, socket: NodeDuplex, head: owned<uint8[]>) => void, handler> {
+function requestUpgradeSink(request: NodeClientRequest, handler: owned<(response: owned<IncomingMessage>, socket: owned<Duplex>, head: owned<uint8[]>) => Task<void>>): origins<(response: NodeIncomingMessage, socket: NodeDuplex, head: uint8[]) => void, handler> {
     const callback = move(handler);
-    return move((rawResponse: NodeIncomingMessage, rawSocket: NodeDuplex, head: owned<uint8[]>) => {
+    return move((rawResponse: NodeIncomingMessage, rawSocket: NodeDuplex, head: uint8[]) => {
         const response = new IncomingMessage(new IncomingMessageHandle(rawResponse));
         const socket = duplexFromNative(rawSocket);
         const failureResponse = rawResponse;
         const failureSocket = rawSocket;
         try {
-            const task = callback(move(response), move(socket), move(head));
+            const task = callback(move(response), move(socket), ownedBytes(head));
             observeRequest(request, move(task), move((error: Error) => {
                 try {
                     emitRequestError(request, error);

@@ -1,3 +1,4 @@
+import { ownedBytes } from "common:collections/bytes";
 import { int64From } from "common:numbers/exact";
 import {
     HostNativeReadResult_Object,
@@ -79,7 +80,7 @@ export {
 type NativeReadResult = { done: boolean, value: uint8[] | null };
 type ReadStart = (controller: NativeReadableStreamDefaultController) => Task<void>;
 type ReadCancel = (reason: string) => Task<void>;
-type WriteFn = (chunk: owned<uint8[]>, controller: NativeWritableStreamDefaultController) => Task<void>;
+type WriteFn = (chunk: uint8[], controller: NativeWritableStreamDefaultController) => Task<void>;
 type CloseFn = () => Task<void>;
 type AbortFn = (reason: string) => Task<void>;
 type ReadablePublicStart = (controller: ReadableStreamDefaultController) => Task<void>;
@@ -89,11 +90,11 @@ type TransformPublicStart = (controller: TransformStreamDefaultController) => Ta
 type TransformPublicTransform = (chunk: owned<uint8[]>, controller: TransformStreamDefaultController) => Task<void>;
 type TransformPublicFlush = (controller: TransformStreamDefaultController) => Task<void>;
 type TransformStart = (controller: NativeTransformStreamDefaultController) => Task<void>;
-type TransformTransform = (chunk: owned<uint8[]>, controller: NativeTransformStreamDefaultController) => Task<void>;
+type TransformTransform = (chunk: uint8[], controller: NativeTransformStreamDefaultController) => Task<void>;
 type TransformFlush = (controller: NativeTransformStreamDefaultController) => Task<void>;
 
 function nativeReadableStreamCreateWithStrategy(start: owned<ReadStart | null>, pull: owned<ReadStart | null>, cancel: owned<ReadCancel | null>, highWaterMark: int64): NativeReadableStream {
-    return jsNativeReadableStreamCreateWithStrategy(start, pull, cancel, `${highWaterMark}`);
+    return jsNativeReadableStreamCreateWithStrategy(move(start), move(pull), move(cancel), `${highWaterMark}`);
 }
 declare function nativeReadableStreamFromSequence(source: owned<AsyncSequence<uint8[]>>): NativeReadableStream;
 
@@ -108,7 +109,7 @@ async function nativeReaderRead(reader: NativeReadableStreamDefaultReader): Task
 }
 
 function nativeWritableStreamCreateWithStrategy(write: owned<WriteFn | null>, close: owned<CloseFn | null>, abort: owned<AbortFn | null>, highWaterMark: int64): NativeWritableStream {
-    return jsNativeWritableStreamCreateWithStrategy(write, close, abort, `${highWaterMark}`);
+    return jsNativeWritableStreamCreateWithStrategy(move(write), move(close), move(abort), `${highWaterMark}`);
 }
 
 function nativeWriterDesiredSize(writer: NativeWritableStreamDefaultWriter): int64 | null {
@@ -116,7 +117,7 @@ function nativeWriterDesiredSize(writer: NativeWritableStreamDefaultWriter): int
 }
 
 function nativeTransformStreamCreateWithStrategies(start: owned<TransformStart | null>, transform: owned<TransformTransform | null>, flush: owned<TransformFlush | null>, writableHighWaterMark: int64, readableHighWaterMark: int64): NativeTransformStream {
-    return jsNativeTransformStreamCreateWithStrategies(start, transform, flush, `${writableHighWaterMark}`, `${readableHighWaterMark}`);
+    return jsNativeTransformStreamCreateWithStrategies(move(start), move(transform), move(flush), `${writableHighWaterMark}`, `${readableHighWaterMark}`);
 }
 
 function nativeTransformControllerDesiredSize(controller: NativeTransformStreamDefaultController): int64 | null {
@@ -311,9 +312,9 @@ export class WritableStreamDefaultWriter implements Copyable {
 
 function wrapSinkWrite(callback: owned<SinkPublicWrite>): WriteFn {
     const user = move(callback);
-    return move((chunk: owned<uint8[]>, handle: NativeWritableStreamDefaultController): Task<void> => {
+    return move((chunk: uint8[], handle: NativeWritableStreamDefaultController): Task<void> => {
         const controller = new WritableStreamDefaultController(handle);
-        return user(move(chunk), controller);
+        return user(ownedBytes(chunk), controller);
     });
 }
 function wrapSinkClose(callback: owned<CloseFn>): CloseFn {
@@ -389,9 +390,9 @@ function wrapTransformStart(callback: owned<TransformPublicStart>): TransformSta
 }
 function wrapTransformTransform(callback: owned<TransformPublicTransform>): TransformTransform {
     const user = move(callback);
-    return move((chunk: owned<uint8[]>, handle: NativeTransformStreamDefaultController): Task<void> => {
+    return move((chunk: uint8[], handle: NativeTransformStreamDefaultController): Task<void> => {
         const controller = new TransformStreamDefaultController(handle);
-        return user(move(chunk), controller);
+        return user(ownedBytes(chunk), controller);
     });
 }
 function wrapTransformFlush(callback: owned<TransformPublicFlush>): TransformFlush {

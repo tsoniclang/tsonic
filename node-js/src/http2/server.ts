@@ -60,7 +60,8 @@ function serverAddressFields(server: ServerPlatform): AddressFields | null {
 }
 
 function onServerStream(server: ServerPlatform, sink: owned<(stream: StreamPlatform, headers: HeaderSnapshot) => void>): origins<() => void, sink> {
-    return jsOnServerStream(server, (stream, headers) => sink(stream, readHeaderSnapshot(headers)));
+    const stored = move(sink);
+    return jsOnServerStream(server, move((stream, headers) => stored(stream, readHeaderSnapshot(headers))));
 }
 
 async function startListening(

@@ -56,7 +56,8 @@ function nativePerformanceGetEntriesByName(name: string, type: string | null): N
     return readNativePerformanceEntryList(jsNativePerformanceGetEntriesByName(name, type));
 }
 function nativePerformanceObserverCreate(callback: owned<(entries: NativePerformanceEntry[]) => void>): NativePerformanceObserver {
-    return jsNativePerformanceObserverCreate((entries) => callback(readNativePerformanceEntryList(entries)));
+    const stored = move(callback);
+    return jsNativePerformanceObserverCreate(move((entries) => stored(readNativePerformanceEntryList(entries))));
 }
 
 function nativePerformanceObserverTakeRecords(observer: NativePerformanceObserver): NativePerformanceEntry[] {

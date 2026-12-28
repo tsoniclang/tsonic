@@ -1,3 +1,4 @@
+import { ownedBytes } from "common:collections/bytes";
 import { EventSubscription } from "./events";
 import { readableFromBorrowedNative, writableFromNative } from "./stream/platform";
 import type { Readable, Writable } from "./stream";
@@ -209,7 +210,10 @@ export class BroadcastChannel {
     onMessage(
         listener: owned<(message: owned<string | uint8[]>) => void>
     ): origins<EventSubscription, listener> {
-        const remove = onChannelMessage(this.handle, move(listener));
+        const callback = move(listener);
+        const remove = onChannelMessage(this.handle, move((value: string | uint8[]): void => {
+            callback(ownedMessage(value));
+        }));
         return new EventSubscription(move(remove));
     }
 
@@ -250,12 +254,17 @@ function portsFromHandles(handles: MessagePortHandle[]): MessagePort[] {
     return move(ports);
 }
 
+function ownedMessage(value: string | uint8[]): string | uint8[] {
+    if (is<string>(value)) return value;
+    return ownedBytes(value);
+}
+
 function messageSink(
     handler: owned<(message: owned<string | uint8[]>, ports: owned<MessagePort[]>) => void>
-): origins<(message: owned<string | uint8[]>, ports: MessagePortHandle[]) => void, handler> {
+): origins<(message: string | uint8[], ports: MessagePortHandle[]) => void, handler> {
     const callback = move(handler);
-    return move((message: owned<string | uint8[]>, handles: MessagePortHandle[]): void => {
+    return move((message: string | uint8[], handles: MessagePortHandle[]): void => {
         const ports = portsFromHandles(handles);
-        callback(move(message), move(ports));
+        callback(ownedMessage(message), move(ports));
     });
 }

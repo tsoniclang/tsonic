@@ -1,3 +1,4 @@
+import { ownedBytes } from "common:collections/bytes";
 import { int32From, int64From, uint8From } from "common:numbers/exact";
 import {
     nativeWebSocketBufferedAmount as jsNativeWebSocketBufferedAmount,
@@ -36,7 +37,8 @@ function nativeWebSocketCloseWithCode(socket: NativeWebSocket, code: int32, reas
 }
 
 function nativeWebSocketOnClose(socket: NativeWebSocket, listener: owned<(code: int32, reason: string, wasClean: boolean) => void>): NativeWebSocketListener {
-    return jsNativeWebSocketOnClose(socket, (code, reason, wasClean) => listener(int32From(code), reason, wasClean));
+    const stored = move(listener);
+    return jsNativeWebSocketOnClose(socket, move((code, reason, wasClean) => stored(int32From(code), reason, wasClean)));
 }
 
 export class WebSocketMessage {
@@ -47,11 +49,7 @@ export class WebSocketMessage {
     }
 
     constructor(data: Slice<uint8>) {
-        let copied: uint8[] = [];
-        for (const byte of data) {
-            copied.add(byte);
-        }
-        this.data = move(copied);
+        this.data = ownedBytes(data);
     }
 }
 
@@ -268,7 +266,7 @@ export class WebSocket {
         const callback = move(listener);
         const token = nativeWebSocketOnMessage(
             this.handle,
-            move((isText: boolean, text: string, bytes: Slice<uint8>): void => {
+            move((isText: boolean, text: string, bytes: uint8[]): void => {
                 try {
                     if (isText) {
                         callback(new WebSocketMessage(text));

@@ -20,6 +20,11 @@ export interface HostHeaderRecord {
     value: string;
 }
 
+export interface ReceivedHeader {
+    name: string;
+    value: string;
+}
+
 export interface HostRequestBody {
     text: string | null;
     form: NativeFormData | null;
@@ -41,7 +46,7 @@ export interface HostRequestDetails {
 
 export declare function nativeRequestCreate(base: NativeRequest | null, url: string, options: HostRequestOptions, body: HostRequestBody, bytes?: Uint8Array): NativeRequest;
 export declare function nativeRequestDetails(request: NativeRequest): HostRequestDetails;
-export declare function nativeRequestHeaderPairs(request: NativeRequest): HostHeaderRecord[];
+export declare function nativeRequestHeaderPairs(request: NativeRequest): ReceivedHeader[];
 export declare function nativeRequestUsed(request: NativeRequest): boolean;
 export declare function nativeRequestHasBody(request: NativeRequest): boolean;
 export declare function nativeRequestClone(request: NativeRequest): NativeRequest;

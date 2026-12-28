@@ -41,10 +41,12 @@ function streamId(stream: StreamPlatform): uint32 {
 }
 
 function onStreamResponse(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink> {
-    return jsOnStreamResponse(stream, (headers) => sink(readHeaderSnapshot(headers)));
+    const stored = move(sink);
+    return jsOnStreamResponse(stream, move((headers) => stored(readHeaderSnapshot(headers))));
 }
 function onStreamTrailers(stream: StreamPlatform, sink: owned<(headers: owned<HeaderSnapshot>) => void>): origins<() => void, sink> {
-    return jsOnStreamTrailers(stream, (headers) => sink(readHeaderSnapshot(headers)));
+    const stored = move(sink);
+    return jsOnStreamTrailers(stream, move((headers) => stored(readHeaderSnapshot(headers))));
 }
 
 async function* streamValues(

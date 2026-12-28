@@ -71,7 +71,11 @@ export class FileHandleHandle implements ImplicitlyCopyable {
     }
 
     closeQuietly(): void {
-        this.handle.closeQuietly();
+        try {
+            this.handle.closeQuietly();
+        } catch {
+            // A drop hook cannot replace an error already in flight.
+        }
     }
 }
 

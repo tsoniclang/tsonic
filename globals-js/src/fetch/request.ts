@@ -1,7 +1,7 @@
 import {
     HostHeaders,
     HostHeaderRecord,
-    HostHeaderRecord_Object,
+    ReceivedHeader_Object,
     HostRequestBody,
     HostRequestDetails_Object,
     HostRequestOptions,
@@ -343,14 +343,14 @@ function readRequestDetails(item: HostRequestDetails_Object): RequestDetails {
     };
 }
 
-function readHeaderRecord(item: HostHeaderRecord_Object): HeaderRecord {
+function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
     return {
         name: item.name(),
         value: item.value()
     };
 }
 
-function readHeaderRecordList(items: HostHeaderRecord_Object[]): HeaderRecord[] {
+function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
     result.reserve(items.count);
     for (const item of items) result.add(readHeaderRecord(item));

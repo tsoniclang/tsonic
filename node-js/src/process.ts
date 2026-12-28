@@ -79,10 +79,12 @@ export {
 } from "./process/values";
 
 function onExitNative(listener: owned<(code: int32) => void>): origins<() => void, listener> {
-    return jsOnExitNative((code) => listener(int32From(code)));
+    const stored = move(listener);
+    return jsOnExitNative(move((code) => stored(int32From(code))));
 }
 function onBeforeExitNative(listener: owned<(code: int32) => void>): origins<() => void, listener> {
-    return jsOnBeforeExitNative((code) => listener(int32From(code)));
+    const stored = move(listener);
+    return jsOnBeforeExitNative(move((code) => stored(int32From(code))));
 }
 
 export class ProcessEnv {

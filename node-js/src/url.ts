@@ -2,7 +2,7 @@ import {
     HostFormatFields,
     HostLegacyParseRecord_Object,
     HostQueryRecord,
-    HostQueryRecord_Object,
+    ReceivedQuery_Object,
     decodeAuthComponentNative,
     fileURLToPathNative,
     formatLegacyNative as jsFormatLegacyNative,
@@ -360,14 +360,14 @@ function stripHostnameBrackets(hostname: string): string {
     return hostname.slice(from, hostname.end.previous() ?? hostname.end);
 }
 
-function readQueryRecord(item: HostQueryRecord_Object): QueryRecord {
+function readQueryRecord(item: ReceivedQuery_Object): QueryRecord {
     return {
         name: item.name(),
         value: item.value()
     };
 }
 
-function readQueryRecordList(items: HostQueryRecord_Object[]): QueryRecord[] {
+function readQueryRecordList(items: ReceivedQuery_Object[]): QueryRecord[] {
     let result: QueryRecord[] = [];
     result.reserve(items.count);
     for (const item of items) result.add(readQueryRecord(item));

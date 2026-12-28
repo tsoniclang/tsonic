@@ -5,6 +5,11 @@ export interface HostHeaderRecord {
     value: string;
 }
 
+export interface ReceivedHeader {
+    name: string;
+    value: string;
+}
+
 export interface HostResponseDetails {
     status: number;
     statusText: string;
@@ -24,7 +29,7 @@ export declare function nativeResponseCreateBytes(body: Uint8Array, status: numb
 export declare function nativeResponseRedirect(url: string, status: number): NativeResponse;
 export declare function nativeResponseError(): NativeResponse;
 export declare function nativeResponseDetails(response: NativeResponse): HostResponseDetails;
-export declare function nativeResponseHeaderPairs(response: NativeResponse): HostHeaderRecord[];
+export declare function nativeResponseHeaderPairs(response: NativeResponse): ReceivedHeader[];
 export declare function nativeResponseUsed(response: NativeResponse): boolean;
 export declare function nativeResponseHasBody(response: NativeResponse): boolean;
 export declare function nativeResponseClone(response: NativeResponse): NativeResponse;

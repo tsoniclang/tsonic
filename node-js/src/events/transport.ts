@@ -9,6 +9,10 @@ export class ListenerHold {
 
     @drop
     release(this: mut<ListenerHold>): void {
-        this.group.end();
+        try {
+            this.group.end();
+        } catch {
+            // A drop hook cannot replace an error already in flight.
+        }
     }
 }
