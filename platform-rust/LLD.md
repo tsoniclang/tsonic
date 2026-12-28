@@ -689,3 +689,12 @@ Absence never identifies a retry, a missing watch, a finished child
 or a terminal without dimensions. Propagate the original error in
 that case. Apply the rule to files, sockets, workers, child status,
 signals, terminals and priorities. Check both platforms separately.
+
+### S2.4. Mutable drain and projected statfs
+
+Take the signal drain slice directly from the mutable byte list on each
+read. Keep the count from that same list and end the loan after each
+call. Check for a missing raw error code before testing EINTR and
+WouldBlock. On both hosts use the projected statfs type for storage
+and statfs_ for the operation. The separate type and operation names
+follow Rust 6C §4. Preserve OS failure before reading the output.
