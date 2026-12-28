@@ -91,13 +91,14 @@ export declare class Lease {
     file(): borrow<Resource, this>;
     descriptor(): int32;
 }
+export declare function reference(port: Endpoint, enabled: boolean): void;
 export declare function close(port: Endpoint): void;
 `;
 
 const endpointProgram = `import { Socket, SocketType, ProtocolType, AddressFamily } from "System.Net.Sockets";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { File, FileMode, FileAccess, FileShare, FileOptions, RandomAccess } from "System.IO";
-import { Endpoint, Lease, standard, close } from "./io";
+import { Endpoint, Lease, standard, close, reference } from "./io";
 function inspect(lease: Lease): int64 {
     const resource: borrow<SafeFileHandle | Socket> = lease.file();
     if (is<SafeFileHandle>(resource)) return RandomAccess.GetLength(resource);
@@ -113,7 +114,9 @@ function hold(port: Endpoint): void {
 }
 export function main(): void {
     const output = standard(1);
+    reference(output, false);
     const lease = output.acquire();
+    reference(output, true);
     if (lease.descriptor() !== 1) throw new Error("wrong descriptor");
     close(output);
     const socket = new Socket(AddressFamily.InterNetwork(), SocketType.Dgram(), ProtocolType.Udp());
@@ -134,6 +137,7 @@ const endpointRules = {
     Lease: {runtime: "io.lease", category: "owner", release: "platform", sendable: true, shareable: true},
     "Lease.file": {...local, runtime: "io.file", thread: "any", receiver: {escapes: "result"}, inputs: []},
     "Lease.descriptor": {...local, runtime: "io.descriptor", fails: false, thread: "any", receiver: {escapes: "no"}, inputs: []},
+    reference: {...local, runtime: "io.reference", fails: false, inputs: [{}, {}]},
     standard: {...local, runtime: "io.standard", thread: "any", inputs: [{}]},
     close: {...local, runtime: "io.close", thread: "any", inputs: [{}]}
 };

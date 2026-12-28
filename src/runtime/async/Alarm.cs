@@ -16,7 +16,7 @@ internal sealed class Alarm
     internal static Job<Unit, PlainItems<Unit>> Start(uint milliseconds, bool referenced)
     {
         var alarm = new Alarm(milliseconds);
-        return Registration.Start(alarm.Register, alarm.Stop, referenced);
+        return Registration.Start(alarm.Register, alarm.Stop, referenced ? null : static () => false);
     }
 
     private void Register(Action<Fault?> resume)

@@ -13,6 +13,10 @@ internal sealed class LocalEndpoint
     private readonly Cell<Managed> resource;
     private int active;
     private bool closed;
+    private volatile bool referenced = true;
+
+    internal bool Referenced() => referenced;
+    internal void Reference(bool enabled) => referenced = enabled;
 
     private LocalEndpoint(Managed value) => resource = new(value);
     internal static Managed Adopt(Managed value) => Managed.Wrap(new LocalEndpoint(value));

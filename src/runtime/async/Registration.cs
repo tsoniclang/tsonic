@@ -18,11 +18,11 @@ internal sealed class Registration : Gate
 
     private readonly Events events;
     private readonly Ticket ticket;
-    private readonly bool referenced;
+    private readonly Func<bool>? referenced;
     private Action? detach;
     private Fault? outcome;
 
-    private Registration(Flow owner, Action detach, bool referenced) : base(owner)
+    private Registration(Flow owner, Action detach, Func<bool>? referenced) : base(owner)
     {
         events = owner.Dispatcher.Events;
         ticket = new(Post);
@@ -30,7 +30,7 @@ internal sealed class Registration : Gate
         this.referenced = referenced;
     }
 
-    internal override bool Referenced => referenced;
+    internal override bool Referenced => referenced?.Invoke() ?? true;
     public Registration GetAwaiter() => this;
     public bool IsCompleted => false;
     protected override void Register() {}
@@ -74,7 +74,7 @@ internal sealed class Registration : Gate
     }
 
     internal static Job<Unit, PlainItems<Unit>> Start(Action<Action<Fault?>> register, Action detach,
-        bool referenced = true)
+        Func<bool>? referenced = null)
     {
         var frame = new Execution<Unit, PlainItems<Unit>>();
         var wait = new Registration(frame, detach, referenced);
