@@ -888,8 +888,10 @@ Count scans and snapshots with 10,000 timers over 10,000 idle decisions.
 ### Armed pair through failure
 
 Keep the armed wake reader and writer until the owner has stopped
-posts and reached shutdown. A registration, withdrawal or wait error
-retires the whole batch of endpoint interests. Truncate the three
+posts and reached shutdown. A failed new registration publishes no
+interest. Preserve every existing registration on the armed set. A
+failure of the whole wait or its removal batch invalidates those
+poll results. Retire that batch of endpoint interests. Truncate the three
 poll columns to row zero before any resume. Keep the original handle,
 the queued byte and the same arm. Clear poll credit. A failed armed
 wait still reports the driver error to the owner. On ticket exhaustion
@@ -939,3 +941,13 @@ Distinct adoptions stay distinct with the same descriptor. No common
 code depends on endpoint methods, token representation or native
 equality. Check two identities sharing a number, cancellation through
 a copy, acquisition after close and one release after detach.
+
+### Failure before armed registration
+
+Reserve ticket storage first. Validate the descriptor, tokens and
+capacity of all three columns before replacing any row. Only
+infallible scalar writes and the reserved insertion may follow.
+On a failed add to the armed set, return the error to this entrant,
+release its lease and leave every earlier ticket and its generation
+unchanged. Check a failed addition beside a valid registration,
+an unrelated post and subsequent cancellation of the earlier ticket.
