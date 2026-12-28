@@ -31,7 +31,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         foreign.ts            native path, type arguments and the single acknowledged invocation
         frame.ts              caller storage and direct frame creation
         module.ts             the use lines and the order of the items
-        names.ts              the final name of each binding
+        names.ts              names of bindings, global values and variant patterns
         loop.ts               loop opening, condition and jump spelling
         numbers.ts            numeric literals
         parts.ts              binding patterns for records and sequences
@@ -442,7 +442,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `numbers/number.rs` | Built-in conversions and arithmetic do not record Tsonic fault sites or all domain checks. |
 | `numbers/number_text.rs` | Numeric syntax and shortest spelling have cross-target rules. Move pure conversion logic to shared ets. |
 | `numbers/small.rs` | Both 16-bit formats require specified rounding. Move pure bit operations to shared ets. |
-| `sharing/atomic.rs` | Type selection binds closed scalar types to their native atomic widths. Prefer direct sequentially consistent operations. |
+| `sharing/atomic.rs` | Superseded by direct std types and operations for closed scalar widths. Remove with the handwritten runtime migration. |
 | `sharing/block.rs` | A recursive payload needs finite size and a consuming end. Box replaces hand-managed storage. |
 | `sharing/count.rs` | No independent count implementation is needed once Rc and Arc own all counts. |
 | `sharing/mutex.rs` | Recursive locking reports a failure before blocking. The last guard clears thread ownership before unlock. |

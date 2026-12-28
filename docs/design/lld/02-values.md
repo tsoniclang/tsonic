@@ -255,7 +255,7 @@ Use std HashMap or HashSet when shared facts exclude observing order, including 
 
 Use `SharedOwners(program, selection).cross(payload)` once per closed payload. Confined Shared and Weak use `Rc` and its Weak. Crossing ones use `Arc` and its Weak. Require Rust Send and Sync independently. Each strong end consumes its handle through `into_inner`. Only the returned payload owes the final end. Every competing last-owner path must participate. A plain drop cannot deliver an end error.
 
-Use std atomics for the selected integer width or AtomicBool for truth. Emit SeqCst load and store. Refuse a missing native atomic capability with RUST_LINK at the use unless an equivalent implementation is available.
+Use the std atomic of the selected integer width and sign or AtomicBool for truth. Use its constructor and methods directly. Load and store use SeqCst. For compareExchange evaluate the receiver, expected and desired in that order, once each, including on a mismatch. If preparation fails do no atomic operation. Use one strong `compare_exchange(expected, desired, SeqCst, SeqCst)`. Return the observed scalar from either Result arm without a second load or a retry. Refuse a missing native atomic capability with RUST_LINK at the use unless an equivalent implementation is available.
 
 **`Mutex`.** Pair the native mutex with a thread owner token. Test reentry before acquisition unless excluded by a shared proof. A guard carries the token and `MutexGuard`. Follow part 0, Results, on release and reentry.
 Its planned release clears that number before the native guard unlocks.

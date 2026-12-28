@@ -77,7 +77,8 @@ Match by tag and closed type. Each branch uses part 0, Steps of built-in calls a
 | builtShared, builtAtomic, builtMutex | strong block, native atomic, tracked mutex |
 | builtError, builtErrorText | Failure from supplied text, immutable text claim |
 | builtWeaken, builtUpgrade | weak claim, upgrade per count type |
-| builtLoad, builtStore, builtLock | SeqCst read, SeqCst write, guarded lock |
+| builtLoad, builtStore, builtCompareExchange | std methods with SeqCst, returning the observed value for either outcome of the strong exchange ([2.9](02-values.md#9-shared-weak-atomic-and-mutex)) |
+| builtLock | guarded lock |
 | builtCount, builtAdd, builtInsert | live length, Vec push, insert |
 | builtAppend, builtAppendOwned | copy elements or move them, transferring a sole owned Vec per part 2 |
 | builtPop, builtRemove, builtExchange | pop, checked remove, checked swap |

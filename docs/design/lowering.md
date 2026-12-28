@@ -166,6 +166,7 @@ A type, subject, state or origin row can constrain another row without emitting 
 | `builtUpgrade` | `w.upgrade()` | Atomic acquisition or null | `w.upgrade() never revives a dead owner.` |
 | `builtLoad` | `a.load()` | Synchronized read | `a.load(Ordering::SeqCst)` |
 | `builtStore` | `a.store(n)` | Synchronized write | `a.store(n, Ordering::SeqCst)` |
+| `builtCompareExchange` | `a.compareExchange(x, y)` | Return the observed value once | `a.compare_exchange(x, y, Ordering::SeqCst, Ordering::SeqCst).unwrap_or_else(core::convert::identity)` |
 | `builtLock` | `using g = gate.lock()` | Guard and release | `gate.lock() with the checked reentry failure and guard end if reentry is possible.` |
 | `builtCount` | `xs.count` | Live count | `xs.len() as u32 under the collection count invariant.` |
 | `builtAdd` | `xs.add(v)` | Transfer item at end | `xs.push(v) after preserving the u32 capacity limit. No clone.` |
