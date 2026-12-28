@@ -992,6 +992,35 @@ Check a throwing first factory, retry, reuse and final release with
 an observable nonthrowing drop. Check the installed terminal token
 and repeat the §22.3 cases with an ordinary payload.
 
+### 22.5. End an executor claim while the executor is live
+
+Use the same slot as §22.4 for the strong handle of §32.3. Its
+destructor consumes only an empty item. The generated executor end
+owns the release of every initialized claim on both exits. Emit this
+end alongside the loop constructor only when a selected slot requires
+it. The program exit gives it the loop and any incoming failure.
+The common driver has already finished dispatch before the program
+retires its storage.
+
+Visit each distinct slot requiring this end once, in reverse slot
+number order. If the slot was never filled, leave an empty marker.
+If ready, take the claim into a local first. The empty slot now blocks
+reentry during and after release. No reference into loop storage
+crosses the release call. A release may still use a slot that has
+yet to retire. Even a first initialization there will be visited.
+Do not invoke user factories just to end a slot.
+
+Apply the ordinary release plan to each taken owner. Keep the incoming
+failure unless a later release fails. Continue with the remaining
+slots in either case. Hand the loop and the last failure, if any,
+to the normal program end exactly once. The remaining empty markers
+have no action on the payload. Ordinary automatically released claims
+retain the native block lifetime of §§22.3–4.
+
+Check a release that needs the loop, two failing ends, unused and
+reentered slots, an incoming failure, and both success and failure
+of a one-turn main with the installed common driver.
+
 ### 33.2. A function returning an element of one input
 
 For a direct call granting a loan across a wait, inspect the support
