@@ -1,8 +1,8 @@
-import { Sendable, Shareable } from "lang:capabilities";
+import { Send, Sync } from "lang:capabilities";
 import { Arena } from "./arena";
 
-function send<T extends Sendable>(value: T): void {}
-function share<T extends Shareable>(value: T): void {}
+function send<T extends Send>(value: T): void {}
+function share<T extends Sync>(value: T): void {}
 
 export function main(): void {
     const arena = new Arena(8);

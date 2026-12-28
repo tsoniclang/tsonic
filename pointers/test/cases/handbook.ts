@@ -1,5 +1,6 @@
+import { Mutex } from "common:mutex";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { unsafe } from "lang:unsafe";
 import {
     AllocatedList, Allocator, Heap, Pointer
@@ -17,7 +18,7 @@ class Arena implements Allocator<int32> {
     }
 
     allocate(count: uint32): Pointer<int32> {
-        using cursor = this.used.lock();
+        let cursor = this.used.lock();
         if (count > 8 - cursor.value) {
             throw new Error("Arena full");
         }
@@ -40,12 +41,12 @@ export function main(): void {
     const arena = new Arena();
     let list = unsafe(() => new AllocatedList<int32, Arena>(arena));
     list.reserve(2);
-    list.add(20);
-    list.add(22);
-    list.reserve(4);
+    list.push(20);
+    list.push(22);
+    list.reserve(2);
     let other = unsafe(() => new AllocatedList<int32, Arena>(arena));
     other.reserve(2);
-    other.add(7);
+    other.push(7);
     const items = list.slice();
     if (items[0] + items[1] !== 42 || other.slice()[0] !== 7) {
         throw new Error("Lost an element");

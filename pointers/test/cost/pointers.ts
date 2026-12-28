@@ -8,8 +8,8 @@ function batch(seed: uint32): uint32 {
     let left = unsafe(() => new AllocatedList<uint32, Arena>(arena));
     let right = unsafe(() => new AllocatedList<uint32, Arena>(arena));
     for (let i: uint32 = 0; i < 1024; i += 1) {
-        left.add(seed + i);
-        right.add(seed + 1024 - i);
+        left.push(seed + i);
+        right.push(seed + 1024 - i);
     }
     let sum = arena.used();
     for (const value of left.slice()) sum += value;

@@ -44,9 +44,9 @@ class Counted implements Allocator<Entry> {
 
 function useBoth(heap: Counted): void {
     let items = unsafe(() => new AllocatedList<Entry, Counted>(heap));
-    items.add({point: new Point(1, 2), index: 3});
-    items.reserve(3);
+    items.push({point: new Point(1, 2), index: 3});
     items.reserve(2);
+    items.reserve(1);
     let box = unsafe(() => new AllocatedBox<Entry, Counted>(items.slice()[0], heap));
     if (box.read().point.y !== 2) throw new Error("copy");
     box.write({point: new Point(4, 5), index: 6});
