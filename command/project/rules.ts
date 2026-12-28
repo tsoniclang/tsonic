@@ -7,7 +7,7 @@ import { read } from "../settings/read";
 import { ListValue, NumberValue, ObjectValue, Span, TextValue, TruthValue, Value, Wrong, placeOf } from "../settings/value";
 import { Constant, allow } from "./answer";
 
-const truths = ["fails", "failslater", "failsclose", "ends", "reenters", "identity", "device", "encoded", "devicePlace"];
+const truths = ["fails", "failslater", "failsclose", "ends", "reenters", "identity", "equality", "device", "encoded", "devicePlace"];
 const categories = ["value", "owner", "handle"];
 const effects = ["none", "contents", "replace"];
 const times = ["during", "later", "repeated", "foreign", "overlapping"];

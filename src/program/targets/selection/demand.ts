@@ -3,7 +3,7 @@ import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { Application } from "../../../core/bodies/function.js";
-import type { Action, ActionId } from "../../../core/bodies/release.js";
+import type { Action } from "../../../core/bodies/release.js";
 import { endType } from "../../../core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js";
 import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
@@ -177,24 +177,18 @@ export class Discovery {
     }
 
     private requests(this: mut<Discovery>, context: Context, first: uint32 | null, at: UseSite,
-        reason: string, subject: ActionId | TypeId | ExternalId | null): void {
+        adapter: ExternalId | null): void {
         const providers: borrow<Providers | null> = context.providers;
         if (providers === null) return;
         for (let index = first; index !== null; index = providers.next(index)) {
-            const use = providers.use(index, at, reason, subject);
-            const error = providers.problem(context.program, use);
+            const use = providers.use(index, at, adapter);
+            const error = use.problem(context.program);
             if (error !== null) {
                 this.paths.reject(error, use);
                 return;
             }
             const marked = this.plan.record(use);
-            const source = use.source;
-            if (source === null) {
-                const contract = use.contract;
-                if (!is<Id<ExternalKey>>(contract)) throw new Error("Missing selected runtime source");
-                const to = this.enter(contract, host, at);
-                this.paths.add(to, marked);
-            } else this.provision(context, source, at, marked);
+            this.provision(context, use.source, at, marked);
         }
     }
 
@@ -321,11 +315,10 @@ export class Discovery {
             const use = new UseSite(row.origin, at.home, new Source(row.origin, i), number, id);
             this.subject(row.origin);
             this.operation(context, body, row.operation, use, form.waits && form.yields);
-            if (providers !== null) this.requests(context, providers.atOperation(number, id), use, "Operation", null);
+            if (providers !== null) this.requests(context, providers.atOperation(number, id), use, null);
         }
         for (let i: uint32 = 0; i < verified.actionCount(); i += 1) {
             const action = new Id<Action>(i);
-            if (providers !== null) this.requests(context, providers.atAction(number, action), at, "Action", action);
             const work = verified.action(action).work;
             const type = endType(body, verified.facts, work);
             if (type !== null) this.put(type, end, at);
@@ -380,12 +373,11 @@ export class Discovery {
             this.signature(context, context.program.external(id).signature, use);
             this.application(context, context.program.external(id).application, use);
             if (providers !== null && row.reason === "External") {
-                this.requests(context, providers.atAdapter(id), use, "Adapter", id);
+                this.requests(context, providers.atAdapter(id), use, id);
             }
         } else if (is<Id<TypeRow>>(id)) {
             const ending = row.reason === "End";
             this.type(context, id, use, ending);
-            if (providers !== null) this.requests(context, providers.atType(id, ending), use, row.reason, id);
         } else if (is<Id<Constant>>(id)) this.constant(context, id, use);
         else if (is<Id<ModuleConstantKey>>(id)) {
             const constant = context.program.constant(id);

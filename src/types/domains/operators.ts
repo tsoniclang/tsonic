@@ -128,6 +128,8 @@ export const compareTruth = new PlainSubject("truth");
 export const compareText = new PlainSubject("text");
 // Two loans of the same object.
 export const compareIdentity = new PlainSubject("identity");
+// The proved equality primitive of a described external value.
+export const compareExternal = new PlainSubject("external value");
 
 // The order of two places in equal texts. It fails if the texts are different.
 export const comparePosition = new PlainSubject("position");

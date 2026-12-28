@@ -27,7 +27,7 @@ import { InputSlot, localSlot, Slot, temporarySlot } from "../../../src/core/sto
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
 import { createList } from "../../../src/platform/list.js";
 import { validateProgram } from "../../../src/program/assembly/validation.js";
-import { External, Overload } from "../../../src/program/rows/boundary.js";
+import { Entry, External, Overload } from "../../../src/program/rows/boundary.js";
 import type { Program, ProgramRows } from "../../../src/program/rows/program.js";
 import { ExternalRules, Failures, InputRules, OperationRule, OperationSupport, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
@@ -157,11 +157,11 @@ function hookCode(t: TicketTypes, sequence: TypeId, damaged: boolean): Verified 
     return new Verified(move(body), move(f));
 }
 
-function hook(types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: TypeId): void {
+function hook(types: Types, rows: mut<ProgramRows>, t: TicketTypes, sequence: TypeId, name: string): void {
     const receiver = rows.inputs.add(new Input(t.ticket, mutablePassing));
     const signature = new CallSignature(rows.pool.single(receiver), true, t.nothing, ownedPassing, types.ownedBinding());
     const application = new Application(t.ticket, new Run<TypeRow>(0, 0));
-    const source = new Definition(site(17), new Id<ModuleKey>(0), "drop");
+    const source = new Definition(site(17), new Id<ModuleKey>(0), name);
     rows.instances.append(new Instance(source, application, ordinaryForm, signature, hookCode(t, sequence, false)));
 }
 
@@ -213,21 +213,34 @@ function failingFacts(): Facts {
     return move(f);
 }
 
-function candidate(damaged: boolean): Program {
+function candidate(damaged: boolean, providers: boolean): Program {
     let types = new Types();
     const t = new TicketTypes(types);
     let rows = heldRows(types, t, damaged);
     const sequence = external(types, rows);
     const code = new Verified(ticketBody(), failingFacts());
     addRun(types, t, rows, move(code));
-    hook(types, rows, t, sequence);
+    hook(types, rows, t, sequence, "drop");
+    if (providers) {
+        // Two private ordinary bodies that reach the same external, and a task that cannot serve as an ordinary body.
+        const root = new Id<ModuleKey>(0);
+        let functions = new Arena<Entry>();
+        hook(types, rows, t, sequence, "first");
+        hook(types, rows, t, sequence, "second");
+        functions.add(new Entry(root, "first", new Id<InstanceKey>(2), site(17)));
+        functions.add(new Entry(root, "second", new Id<InstanceKey>(3), site(17)));
+        functions.add(new Entry(root, "task", new Id<InstanceKey>(0), site(0)));
+        rows.setRuntime(move(functions));
+    }
     return ticketSites(move(types), move(rows));
 }
 
-export function acceptsExternalHook(): boolean { return validateProgram(candidate(true)); }
+export function providerTicket(): Program { return candidate(false, true); }
+
+export function acceptsExternalHook(): boolean { return validateProgram(candidate(true, false)); }
 
 export function failingTicketProgram(): Program {
-    const program = candidate(false);
+    const program = candidate(false, false);
     if (!validateProgram(program)) throw new Error("Invalid failing Ticket program");
     return move(program);
 }

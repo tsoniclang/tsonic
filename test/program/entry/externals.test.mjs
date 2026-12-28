@@ -210,3 +210,47 @@ test("external failure facts distinguish entry, execution and closing", () => {
         assert.deepEqual([api.entryFailure(program), api.executionFailure(program), api.closeFailure(program)], expected);
     }
 });
+
+test("value equality needs a fact on the same external type and never supplies identity", () => {
+    const native = "export declare class A implements ImplicitlyCopyable {} export declare class B implements ImplicitlyCopyable {}";
+    const entry = (type, op) => `import { A, B } from "./native.js";
+export function run(a: A, b: ${type}): boolean { return a ${op} b; }`;
+    const names = facts => ["A", "B"].map(name => ({ id: name, name, facts }));
+    const named = names({ category: "value", equality: true });
+    for (const op of ["===", "!=="]) {
+        compile(entry("A", op), { native, named });
+        compile(entry("B", op), { native, named, refused: ["BODY03"] });
+        compile(entry("A", op), { native, named: names({ category: "value" }), refused: ["BODY03"] });
+    }
+    compile("export function run(): void {}", {
+        native: "export declare class A implements ImplicitlyCopyable {}",
+        named: [{ id: "A", name: "A", facts: { category: "handle", equality: true } }],
+        refused: ["EXTERNAL02"]
+    });
+});
+
+test("a foreign call needs the body of each actual operation, including forwarded void calls", () => {
+    const native = `export declare function start<T extends Sendable>(work: owned<() => T>): Task<T>;
+export declare function local(): void;`;
+    const start = { id: "start", name: "start", facts: { ...whole, fails: true, failslater: true, failsclose: true,
+        reenters: false, types: [{ takes: "any" }], inputs: [{ keeps: true, accepts: "native", calls: ["during", "later", "foreign"] }] } };
+    const named = [start, { id: "local", name: "local", facts: { ...whole, reenters: false, thread: "program" } }];
+    const source = `import { start, local } from "./native.js";
+function safe(): void {}
+function tied(): void { local(); }
+function forward<T extends Sendable>(op: owned<() => T>): Task<T> { return start(move(op)); }
+`;
+    compile(source + "export function run(): Task<void> { return forward(safe); }", { native, named });
+    compile(source + "export function run(): Task<int32> { return forward((): int32 => 7); }", { native, named });
+    compile(source + `export function run(b: boolean): Task<void> {
+        if (b) return forward(safe);
+        return forward(tied);
+    }`, { native, named, refused: ["SEND01"] });
+    compile(source + "export function run(op: owned<() => void>): Task<void> { return forward(move(op)); }",
+        { native, named, refused: ["SEND01"] });
+    const repeated = { ...start, facts: { ...start.facts, inputs: [
+        { keeps: true, accepts: "native", calls: ["during", "repeated", "foreign"] }
+    ] } };
+    compile('import { start } from "./native.js"; export function run(): Task<void> { return start((): void => {}); }',
+        { native, named: [repeated, named[1]], refused: ["LINK10"] });
+});

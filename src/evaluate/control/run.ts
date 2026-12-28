@@ -16,7 +16,7 @@ import { Replace } from "../../core/bodies/release.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import { familyList, familyMap, familyText } from "../../types/builtins/operations.js";
 import { hasEntries } from "../../types/domains/domains.js";
-import { type Fault, platformPower } from "../../types/domains/operators.js";
+import { compareExternal, type Fault, PlainSubject, platformPower } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";
 import { Captures, Discarding, Draining, Elements, Selected, Steps } from "../state/activity.js";
 import { build, outside } from "../operations/build.js";
@@ -78,7 +78,11 @@ function needed(machine: mut<Machine>, source: Source, code: Verified,
         if (platformPower(operation.operator, operation.domain)) return new Prohibited(machine.keepTrail(source), false, null);
         return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
     }
-    if (is<Compare>(operation)) return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
+    if (is<Compare>(operation)) {
+        const subject = operation.subject;
+        if (is<PlainSubject>(subject) && subject.same(compareExternal)) return new Prohibited(machine.keepTrail(source), false, null);
+        return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
+    }
     return null;
 }
 

@@ -1,9 +1,7 @@
-import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Graph } from "../../../base/order/graph.js";
-import type { InstanceKey } from "../../../core/storage/key.js";
-import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ProviderPlan, ProviderUse } from "./providers.js";
 
@@ -103,12 +101,9 @@ class Walk {
         this.depth = new Uint32Vector(contracts);
     }
 
-    // A source and an external may have the same row number. Repeated uses
-    // of the same contract share the first use as their graph identity.
+    // Multiple sites naming one closed function share its first use in the graph.
     private key(this: mut<Walk>, plan: ProviderPlan, use: uint32): uint32 {
-        const contract = plan.at(use).contract;
-        if (is<Id<InstanceKey>>(contract)) return this.identities.insert(contract.position, 1, use) ?? use;
-        return this.identities.insert(contract.position, 0, use) ?? use;
+        return this.identities.insert(plan.at(use).source.position, 0, use) ?? use;
     }
 
     private cycle(plan: ProviderPlan, first: uint32, closing: uint32): ProviderIssue {

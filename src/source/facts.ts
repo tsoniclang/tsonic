@@ -186,6 +186,12 @@ export class Identity implements ImplicitlyCopyable {
     constructor(possible: boolean) { this.possible = possible; }
 }
 
+// The platform supplies total native equality of two values of this exact type.
+export class Equality implements ImplicitlyCopyable {
+    readonly possible: boolean;
+    constructor(possible: boolean) { this.possible = possible; }
+}
+
 // Whether it can go to another thread, or be read there. Null if this depends on a type parameter.
 export class Crossing implements ImplicitlyCopyable {
     readonly sends: boolean;
@@ -209,7 +215,7 @@ export class Takes implements ImplicitlyCopyable {
     constructor(any: boolean) { this.any = any; }
 }
 
-export type ClassFact = Category | Identity | Crossing | Released;
+export type ClassFact = Category | Identity | Equality | Crossing | Released;
 
 // One of the values that an input can have. An input without such a row takes every value.
 export class AllowedText implements ImplicitlyCopyable {
@@ -376,6 +382,7 @@ export function factNamed(name: string, value: string): Fact | null {
     }
     if (possible === null) return null;
     if (name === "identity") return new Identity(possible);
+    if (name === "equality") return new Equality(possible);
     if (name === "fails" || name === "failslater" || name === "failsclose") return new Fails(name, possible);
     if (name === "ends") return new Ends(possible);
     if (name === "reenters") return new Reenters(possible);
@@ -421,6 +428,7 @@ export function sameKind(first: Fact, second: Fact): boolean {
     if (is<AnyThread | ProgramThread | InputThread>(first)) return is<AnyThread | ProgramThread | InputThread>(second);
     if (is<Category>(first)) return is<Category>(second);
     if (is<Identity>(first)) return is<Identity>(second);
+    if (is<Equality>(first)) return is<Equality>(second);
     if (is<Crossing>(first)) return is<Crossing>(second) && first.sends === second.sends;
     if (is<Released>(first)) return is<Released>(second);
     if (is<Takes>(first)) return is<Takes>(second);

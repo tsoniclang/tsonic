@@ -10,7 +10,7 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Identity, ofClass, Released, subjectType } from "../../source/facts.js";
+import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, Identity, ofClass, Released, subjectType } from "../../source/facts.js";
 import { DeviceClass } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
 import { Field } from "../../syntax/nodes/declaration.js";
@@ -27,15 +27,17 @@ export class ClassRule implements ImplicitlyCopyable {
     readonly category: Category;
     // Every copy names the same object, so two of them can be compared.
     readonly identity: boolean;
+    readonly equality: boolean;
     // The platform cannot release a value, so somebody has to give it to an operation that takes it.
     readonly finish: boolean;
 
     readonly device: DeviceClass | null;
 
-    constructor(category: Category, identity: boolean, finish: boolean, device: DeviceClass | null) {
+    constructor(category: Category, identity: boolean, equality: boolean, finish: boolean, device: DeviceClass | null) {
         this.device = device;
         this.category = category;
         this.identity = identity;
+        this.equality = equality;
         this.finish = finish;
     }
 
@@ -54,6 +56,7 @@ class Stated {
     encoded: boolean;
     category: Category | null;
     identity: boolean;
+    equality: boolean;
     release: Released | null;
 
     constructor(item: Item) {
@@ -62,6 +65,7 @@ class Stated {
         this.encoded = false;
         this.category = null;
         this.identity = false;
+        this.equality = false;
         this.release = null;
         for (let position: uint32 = 0; position < item.count(); position += 1) {
             const fact = item.at(position).fact;
@@ -72,6 +76,7 @@ class Stated {
             }
             else if (is<Category>(fact)) this.category = fact;
             else if (is<Identity>(fact)) this.identity = fact.possible;
+            else if (is<Equality>(fact)) this.equality = fact.possible;
             else if (is<Released>(fact)) this.release = fact;
         }
     }
@@ -89,7 +94,7 @@ export function ruleOf(bindings: Bindings, owner: DeclarationId): ClassRule | nu
     const facts = new Stated(syntax.items.at(position));
     const category = facts.category;
     if (category === null) return null;
-    return new ClassRule(category, facts.identity, facts.release !== null && facts.release.finish,
+    return new ClassRule(category, facts.identity, facts.equality, facts.release !== null && facts.release.finish,
         facts.device ? new DeviceClass(facts.encoded, facts.feature) : null);
 }
 
@@ -127,6 +132,7 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
         const handle = category.same(categoryHandle);
         if (types.nominalCapability(type).implicit() === owned || (facts.release !== null) !== owned) fits = false;
         if (handle ? bindings.fieldCount(owner) !== 0 : facts.identity) fits = false;
+        if (facts.equality && !category.same(categoryValue)) fits = false;
     }
     return fits || reports.report(Finding.plain(issueEXTERNAL02, site, null));
 }

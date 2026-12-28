@@ -52,7 +52,7 @@ allow("types/domains/numbers", `widthOf signedInteger within fractionOf biasOf w
 allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultKey faultForeign faultOrder
     faultSeparator faultThrow faultReentry faultGroup modeExact modeWrapping modeChecked modeIEEE policy
     NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
-    relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity comparePosition
+    relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal comparePosition
     CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
 allow("types/builtins/operations", `Family Inputs familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtError builtErrorText
@@ -143,7 +143,7 @@ allow("source/external", "ExternalUse ParameterRule Effects Passing CallRule Dev
 allow("source/facts", `Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
     calledForeign calledOverlapping AboveMinimum Residual Condition Requires AnyThread ProgramThread InputThread ThreadFact Category
-    categoryValue categoryOwner categoryHandle Identity Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
+    categoryValue categoryOwner categoryHandle Identity Equality Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
     AllowedValue DeviceFact AttributePlace attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter MarkerFact Fact`);
 allow("core/operations/control", "Item Element Entry Scalar Produce");
 allow("core/operations/compute", "Comparison below through");
@@ -218,7 +218,7 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
-    ["Providers", words("provide operation action storage adapter")],
+    ["Providers", words("operation adapter")],
     ["ProviderPlan", words("count at get")],
     ["Chain", words("count at otherwise")],
     ["Nesting", words("at via spares")],
