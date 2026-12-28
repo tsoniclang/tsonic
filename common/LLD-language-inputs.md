@@ -1,6 +1,7 @@
 # Language inputs for the common libraries
 
-This entry applies to common, globals-native, node-native, platform-csharp,
+This entry applies to common, globals-native, node-native, globals-js,
+node-js, platform-csharp,
 platform-js, platform-mojo, platform-rust, json, memory, simd, pointers and
 gpu, including the Tsonic programs that exercise them. The shared language
 defines name resolution and character operations. Parts 13 and 14 define
@@ -17,6 +18,18 @@ Each step over text supplies one `char`. Read `.code` when the consumer
 takes a scalar number. Keep the original order, one advance per character,
 and the original byte and position accounting. A loop that only counts
 characters needs no conversion. A position can still have a null code.
+
+The JavaScript packages import their additional language names at the use
+site. An ASCII grammar tests the full scalar before it narrows a digit.
+Use code8 only for a proven ASCII character and code16 only for a proven
+single UTF-16 unit. Preserve rejection and replacement on other input.
+Keep UTF-8 byte counts separate from scalar positions.
+
+All four targets share collections/bytes and hash/engine. On JavaScript
+only equal, digest, mac and derive have selected files under hash. The
+incremental state and snapshots follow LLD-crypto sections 6 and 9.
+Do not forward Engine to the platform or duplicate the byte collection
+in a consumer.
 
 Use a native fixed member as a value. Only the reader can establish a
 fixed member. Leave getters, methods and variants with payloads as calls.
