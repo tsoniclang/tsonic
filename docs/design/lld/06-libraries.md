@@ -15,7 +15,7 @@ The JS SIMD provider uses typed arrays and separate rounded operations. Memory a
 | File | Owns | Excludes |
 | --- | --- | --- |
 | libraries/package.mjs | package identity and isolated Node lookup for native files and npm imports | declaration lookup and TypeScript |
-| libraries/find.mjs | from a name and a folder to the installed package: folder, version, declaration, real executable and format, matching from the output | types |
+| libraries/find.mjs | from a checked source or an installed name to the library: folder, version, declaration, real executable and format, matching from the output | types |
 | libraries/program.mjs | the TypeScript program for the packages that are asked for, their exports and how each one is reached | Tsonic text |
 | libraries/homes.mjs | the module that a type belongs to, the names of types, ids | forms |
 | libraries/types.mjs | structural queries on TypeScript types, including whether a type mentions a parameter, substitution and whether a value can fit it for any choice of parameters | forms |
@@ -43,7 +43,7 @@ The JS SIMD provider uses typed arrays and separate rounded operations. Memory a
 ## 2. Finding
 
 1. A short built-in name such as `fs` denotes Node itself. Read the importing package's [local declarations](#local-node-declarations). The name `node:fs` belongs to the library with the prefix `node:`. Look it up by rule 2.
-2. Any other name is looked up as Node does for an `import`, from the folder of the package that asks: once for the file with the types, and once for the file that Node loads. `exports` can name different types for `import` and `require`, and `typesVersions` other ones for a version of TypeScript. The source that asks is a module, so the types for `import` count. The second file is not run. Its format is that of its ending, else the `type` of its package, else whether it has the syntax of a module.
+2. Any other installed name is looked up as Node does for an `import`, from the folder of the package that asks: once for the file with the types, and once for the file that Node loads. `exports` can name different types for `import` and `require`, and `typesVersions` other ones for a version of TypeScript. The source that asks is a module, so the types for `import` count. The second file is not run. Its format is that of its ending, else the `type` of its package, else whether it has the syntax of a module.
     If nothing is found, the answer says that no installed package provides the name, and which name a package has to declare for it: the part up to the first `:`, else the name of the package on npm. The text is the same for every name. The reader knows no library in Tsonic, also none of ours, because anybody can provide a name such as `js:globals` ([part 13 of the design of the language](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md), section 6). The handbook says which package to install.
 3. **Identity:** the name, the version, and the place of the package relative to the folder of the application. Resolve both folders to real paths before computing the relative path. So two copies of one version are two libraries, and the ids do not contain a path of the computer.
 4. **The types of Node in a package.** A package must supply the names used by its declarations. Resolve host imports within the declaring package. A missing global type remains unresolved. Never inject all Node names into the project.
@@ -59,6 +59,35 @@ and slash-separated location relative to the project. A hoisted dependency
 is visible only to requesters that declare it. JavaScript still owns
 TypeScript declarations, Node imports, package exports and the check
 that a generated runtime import resolves to the intended file.
+
+### Explicit JavaScript source imports
+
+Part 13 N1 selects the source. The target gives the collector `.js` as
+its source ending. Attached providers keep the separate `.mjs` ending
+of section 8. The command passes the same nullable `Use.source` through
+both reader transports. Only null requests installed lookup. The shared
+command owns aliasing, ambiguity, system choice and containment.
+
+For `import {draw} from "./art/pen.js"`, take the exact supplied file
+and its adjacent `pen.d.ts`. Require both to be readable files. Report a
+missing declaration or invalid unit at the import. Do not probe other
+extensions or run the source. Use the actual Node format. Bind this
+request in the TypeScript program to the declaration even if the source
+folder differs from the package folder. Resolve its dependencies in that
+declaration's own context. Use the same exports, omissions, conversions,
+facts and calls as for installed modules (part 14, Native source imports).
+
+Keep the declaring file's real home for types across re-exports. A project
+needs no npm name or manifest. Distinguish two installations and two
+directories containing `pen.js`. Include the consulted declarations, the
+source and its format evidence in the state checked at link. Emit the
+selected file in place with the escaped path from the output (section 8).
+The output directory cannot select another copy by name. Retain the
+installed resolution checks for ordinary package names.
+
+Exercise both transports, changed inputs, missing and invalid files, two
+equal basenames, a re-export, a class and a call. Check the emitted import
+from a nested output. A module that throws on load must be safe to inspect.
 
 ## 3. Reading
 
@@ -372,7 +401,7 @@ It is used for every call and wherever the program uses the function as a value.
 
 ## 8. Native files
 
-For `render.ts` the native file is `render.mjs` beside it, or in the place that `native` in `tsonic.json` names. Each function has the export with its name. Overloads share one export. The rules are in `render.rules.json` ([part 14](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md), section 4).
+For a provider attached to `render.ts` the native file is `render.mjs` beside it, or in the place that `native` in `tsonic.json` names. Each function has the export with its name. Overloads share one export. The rules are in `render.rules.json` ([part 14](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/14-descriptions.md), section 4).
 
 **The exports.** For selected native files resolve the requested binding statically from parsed modules. Follow explicit re-exports first, then star exports excluding default. Track module and name to terminate cycles. Merge identical defining bindings. Report missing files, ambiguity and missing exports with `JS_PROVIDER` at the declaration before output. An opaque provider still has its declared contract. Never execute a provider, a project file or a package to inspect its exports.
 
