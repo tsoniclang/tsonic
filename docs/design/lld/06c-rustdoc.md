@@ -73,10 +73,9 @@ installation with a different identity keeps its own selection.
 The application supplies one tsonic_runtime crate. Resolve every import
 of that crate, including a dependency or forward from any library, through
 the application's checked Cargo edge. The package identity of a Mutex,
-Guard or Job must remain the same for both sides of a call. Refuse a
-library bringing a different runtime with a diagnostic that identifies
-the conflict. No platform package needs a separate runtime dependency.
-Check a library with no local runtime and a competing runtime identity.
+Guard or Job must remain the same for both sides of a call. Rust checks
+the resulting types at the call. No platform package needs a separate
+runtime dependency. Check a library with no local runtime.
 
 In `libraries/describe.ts` distinguish a forwarded public spelling
 requested for export from a type needed by a local signature. A
