@@ -862,6 +862,22 @@ Check a copy, an upgrade holding the last claim, expiration after
 failure, a cleanup that uses the executor and survival of an observer
 past the cell's last payload. Use only public library operations.
 
+### 32.3.1. Origin parameters in a shared cell
+
+Apply the ordinary field layout of the payload to both the cell
+and its strong handle. If the payload names read or mutable origins,
+declare the corresponding parameters in the same order on both.
+Use those parameters for the optional item, the pointer in the
+handle and the initializing argument. This includes an owned job
+with a callable field, even when the job borrows no user data.
+Mojo disallows a wildcard origin in a stored field.
+
+At each use, specialize both names with the enclosing field's
+parameters or the ordinary function origins. Weak handles, upgrades,
+copies and final releases use the very same cell. Leave payloads
+without such fields unparameterized. Check both forms and a callback
+inside a shared owner held by another record.
+
 ## 33. Loans across waits
 
 ### 33.1. A projection made in this body
