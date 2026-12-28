@@ -41,7 +41,7 @@ export function getHashes(): string[];
 
 ### Hashing and derivation
 
-Use the six names from `common:hash/names` in catalog order. Validate
+Use the five names from `common:hash/names` in catalog order. Validate
 every algorithm before using an engine. For example `hash("SHA-256",
 "abc")` returns the lower-case hex digest. A name outside the list
 fails with ERR_CRYPTO_INVALID_DIGEST. Reuse the common buffer codecs

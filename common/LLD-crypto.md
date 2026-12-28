@@ -19,7 +19,6 @@ second column counts output bytes and the third counts block bytes.
 | --- | ---: | ---: |
 | md5 | 16 | 64 |
 | sha1 | 20 | 64 |
-| sha224 | 28 | 64 |
 | sha256 | 32 | 64 |
 | sha384 | 48 | 128 |
 | sha512 | 64 | 128 |
@@ -54,9 +53,9 @@ storage bounded independently of the input length.
   for MD5. Read words, length and result little-endian.
 * Follow [FIPS 180-4](https://doi.org/10.6028/NIST.FIPS.180-4) for SHA.
   Use big-endian words, lengths and results. Keep the sixteen-word
-  circular schedule. Use 32-bit words for SHA-1, SHA-224 and SHA-256,
-  64-bit words for SHA-384 and SHA-512. For SHA-224 and SHA-384 use
-  their own initial words and take seven and six words respectively.
+  circular schedule. Use 32-bit words for SHA-1 and SHA-256,
+  64-bit words for SHA-384 and SHA-512. For SHA-384 use
+  its own initial words and take six words.
 * Use unsigned wrapping addition, logical shifts and rotations.
   Round control and table indices depend only on the public algorithm,
   block length and round number. No branch or lookup depends on a
