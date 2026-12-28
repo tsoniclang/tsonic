@@ -103,6 +103,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
         const name = j.field(row, "name");
         const form = forms.read(forms.doc.inner(row), "inner");
         let field = new Item(lib.instance, spelling(name), home.path + "::" + name, owner);
+        field.requiresTypes(form.dependencies);
         field.field = form.text;
         if (!form.error.isEmpty) { field.reason = form.error; }
         else if (copy) { field.text = field.name + ": " + form.text + ";"; }
@@ -211,6 +212,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     let item = new Item(lib.instance, name, home.path, "");
     item.type = true;
     item.equality = implementsTrait(doc, inner, "core::cmp::PartialEq") === "yes";
+    item.requiresTypes(forms.bounds.dependencies);
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
     item.whole("category", copy ? "value" : "owner");
     if (!copy) { item.whole("release", "platform"); }
@@ -256,6 +258,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
 function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     const j: borrow<Json> = forms.doc.json;
     const value = forms.read(j.get(row, "type"), "result");
+    item.requiresTypes(value.dependencies);
     const constantRow = j.get(row, "const");
     let literal = j.field(constantRow, "value");
     if (j.field(constantRow, "is_literal") === "true") { literal = j.field(constantRow, "expr"); }
@@ -285,6 +288,8 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     if (kind === "function") { overload(item, forms, home.item); }
     else if (kind === "type_alias") {
         const form = forms.read(doc.json.get(inner, "type"), "inner");
+        item.requiresTypes(forms.bounds.dependencies);
+        item.requiresTypes(form.dependencies);
         item.reason = form.error.isEmpty ? forms.bounds.error : form.error;
         item.text = "export type " + item.name + forms.bounds.declaration + " = " + form.text + ";";
     }
@@ -316,9 +321,11 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
             item.reason = "no interface form for " + method + " " + member.reason;
             break;
         }
+        item.requiresTypes(member.dependencies);
         members.add(member.text);
         item.link.bounds.add(member.path + ":" + member.link.error);
     }
+    item.requiresTypes(forms.bounds.dependencies);
     item.text = "export interface " + name + forms.bounds.declaration + " { " + members.join(" ") + " }";
     lib.add(move(item));
 }
@@ -361,6 +368,7 @@ function union(lib: mut<Library>, doc: Document, homes: Homes, home: Home): bool
         lib.add(move(item));
         payloadFields(lib, forms, row, owner, home.path + "::" + variant);
     }
+    alias.requiresTypes(forms.bounds.dependencies);
     alias.text = "export type " + name + forms.bounds.declaration + " = " + arms.join(" | ") + ";";
     lib.add(move(alias));
     return true;
@@ -377,6 +385,7 @@ function payloadFields(lib: mut<Library>, forms: Forms, row: uint32, owner: stri
         const name = tuple === 0 ? spelling(j.field(field, "name")) : "item" + `${position}`;
         let item = new Item(lib.instance, name, path + "::" + name, owner);
         item.text = name + ": " + value.text + ";";
+        item.requiresTypes(value.dependencies);
         item.field = value.text;
         item.reason = value.error;
         lib.add(move(item));

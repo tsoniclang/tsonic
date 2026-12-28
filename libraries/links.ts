@@ -90,6 +90,7 @@ export class Item {
     type: boolean;
     equality: boolean;
     field: string;
+    dependencies: string[];
     facts: Fact[];
     link: Link;
     reason: string;
@@ -103,9 +104,14 @@ export class Item {
         this.type = false;
         this.equality = false;
         this.field = "";
+        this.dependencies = [];
         this.facts = [];
         this.link = new Link(path);
         this.reason = "";
+    }
+
+    requiresTypes(this: mut<Item>, paths: string[]): void {
+        for (const path of paths) this.dependencies.add(path);
     }
 
     whole(this: mut<Item>, name: string, value: string): void {
@@ -114,7 +120,11 @@ export class Item {
 
     operation(this: mut<Item>, fails: boolean): void {
         this.whole("fails", fails ? "yes" : "no");
-        this.whole("reenters", "yes");
+        // The std operation with str arguments cannot invoke user AsRef code.
+        const rename = this.path === "std::fs::rename" && this.id.startsWith("std#") && fails
+            && !this.link.unsafe && !this.link.waits && this.link.result === "void"
+            && this.link.conversions.count === 3 && this.link.conversions[0] === "str" && this.link.conversions[1] === "str";
+        this.whole("reenters", rename ? "no" : "yes");
         this.whole("thread", this.link.unsafe ? "program" : "any");
         if (!this.link.unsafe) { this.whole("requires", "nothing"); }
     }

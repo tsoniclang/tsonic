@@ -194,6 +194,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
     let written = new Set<string>();
     let conflicts = new Set<string>();
     let wanted = new Set<string>();
+    let types = new Set<string>();
     for (const name of requested) { wanted.add(name); }
     for (const home of homes.entries) {
         if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
@@ -211,7 +212,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
             if (lib.module === "core" && home.module === "core" && attribute(home.name)) { continue; }
             const name = spelling(home.name);
             if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
-            if (requested.count !== 0 && !wanted.has(name)) { continue; }
+            if (requested.count !== 0 && !wanted.has(name) && !types.has(home.path)) { continue; }
             if (!written.add(name)) { continue; }
             if (homes.derives.has(home.path) && !conflicts.has(home.path)) {
                 const marker = new Marker(lib.instance, home.path, true);
@@ -227,59 +228,28 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
                 if (row.module === lib.module) { wanted.add(spelling(homes.names.get(home.item) ?? "")); }
                 lib.references.add(move(row));
             } else {
+                const first = lib.items.count;
                 describeItem(lib, doc, homes, home);
-                if (requested.count !== 0) { referencedTypes(doc, homes, home.item, wanted); }
+                for (let i = first; i < lib.items.count; i += 1) {
+                    for (const path of lib.items[i].dependencies) types.add(path);
+                }
             }
             again = requested.count !== 0;
         }
     }
-    if (requested.count === 0) {
-        for (const home of homes.entries) {
-            if (lib.module === "core" && home.module === "core" && attribute(home.name)) { continue; }
-            if (home.module === lib.module) { referencedTypes(doc, homes, home.item, wanted); }
-        }
-    }
-    importedTypes(lib, doc, homes, wanted, written);
+    importedTypes(lib, doc, homes, types, written);
 }
 
-function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, wanted: Set<string>, written: mut<Set<string>>): void {
+function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, types: Set<string>, written: mut<Set<string>>): void {
     for (const home of homes.entries) {
         if (home.module === lib.module) { continue; }
         const name = spelling(home.name);
-        if (!wanted.has(name)) { continue; }
+        if (!types.has(home.path)) { continue; }
         if (home.item === 0 && homes.redirects.has(home.path) && written.add(name)) {
             lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", false));
         }
         if (!namedType(doc, home.item) || (homes.paths.get(home.item) ?? "") !== home.path || !written.add(name)) { continue; }
         let row = reference(home, lib, homes, false);
         lib.references.add(move(row));
-    }
-}
-
-function referencedTypes(doc: Document, homes: Homes, item: uint32, wanted: mut<Set<string>>): void {
-    const inner = doc.inner(item);
-    if (inner === 0 || doc.json.key(inner) === "module") { return; }
-    scan(doc, homes, inner, wanted);
-}
-
-function scan(doc: Document, homes: Homes, node: uint32, wanted: mut<Set<string>>): void {
-    const j: borrow<Json> = doc.json;
-    const key = j.key(node);
-    if (key === "resolved_path" || key === "trait") {
-        const id = j.field(node, "id");
-        const target = doc.item(id);
-        const foreign = homes.imported.get(id);
-        if (foreign !== null) {
-            const parts = foreign.split("::");
-            wanted.add(spelling(parts[parts.count - 1]));
-        }
-        const name = homes.names.get(target);
-        if (name !== null) { wanted.add(spelling(name)); }
-    }
-    for (const part of j.children(node)) {
-        if (key === "fields" || key === "items" || key === "impls" || key === "variants") {
-            const item = doc.item(j.text(part));
-            if (item !== 0 && !namedType(doc, item)) { referencedTypes(doc, homes, item, wanted); }
-        } else { scan(doc, homes, part, wanted); }
     }
 }

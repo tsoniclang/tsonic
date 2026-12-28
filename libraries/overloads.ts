@@ -47,6 +47,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
         if (!input.error.isEmpty) { item.reason = input.error; return ""; }
         if (input.text === "void") { item.reason = "unit input"; return ""; }
         if (receiver) { item.link.receiver = true; }
+        item.requiresTypes(input.dependencies);
         const text = inputText(input);
         if (!receiver || text !== forms.owner) { args.add(name + ": " + text); }
         if (!input.callback.isEmpty && !input.staticBound) item.link.requiresDuring.add(item.link.inputs.count);
@@ -89,6 +90,8 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32): void {
     for (const line of j.field(row, "docs").split("\n")) {
         if (line.trim() === "tsonic:loop") item.link.requiresLoop = true;
     }
+    item.requiresTypes(forms.bounds.dependencies);
+    item.requiresTypes(result.dependencies);
     item.link.result = result.text;
     const args = inputs(item, forms, j.get(sig, "inputs"), result.origin);
     if (!item.reason.isEmpty) { return; }

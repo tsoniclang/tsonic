@@ -6,6 +6,7 @@ import { Bounds, defaults, family, traitOf } from "./bounds";
 import { argumentsOf, associated, nativePath, projection, runtime, scalar, spelling } from "./signatures";
 
 export class Form {
+    dependencies: string[];
     text: string;
     conversion: string;
     error: string;
@@ -19,6 +20,7 @@ export class Form {
     staticBound: boolean;
 
     constructor(text: string, conversion: string) {
+        this.dependencies = [];
         this.text = text;
         this.conversion = conversion;
         this.error = "";
@@ -269,7 +271,9 @@ export class Forms {
             const inside = this.read(args[0], "inner");
             const target = this.doc.item(j.field(j.get(args[0], "resolved_path"), "id"));
             if (inside.error.isEmpty && target !== 0 && this.homes.names.has(target)) {
-                return direct(wrapperName(name) + "<" + inside.text + ">", false);
+                let wrapper = direct(wrapperName(name) + "<" + inside.text + ">", false);
+                for (const path of inside.dependencies) wrapper.dependencies.add(path);
+                return move(wrapper);
             }
             return missing("wrapper without a public crate type");
         }
@@ -284,7 +288,9 @@ export class Forms {
             const path = this.homes.imported.get(j.field(row, "id"));
             if (path !== null) {
                 const parts = path.split("::");
-                return this.ownerForm(row, spelling(parts[parts.count - 1]), side);
+                let value = this.ownerForm(row, spelling(parts[parts.count - 1]), side);
+                value.dependencies.add(path);
+                return move(value);
             }
         }
         if (local.isEmpty || item === 0) { return missing("no public declaration for " + name); }
@@ -294,6 +300,7 @@ export class Forms {
         for (const param of j.children(j.get(generics, "params"))) {
             if (j.get(j.get(param, "kind"), "lifetime") === 0) { slots.add(j.field(param, "name")); }
         }
+        let paths: string[] = [this.homes.paths.get(item) ?? ""];
         let parameters: string[] = [];
         let position: uint32 = 0;
         for (const arg of args) {
@@ -319,10 +326,13 @@ export class Forms {
             }
             const part = this.read(arg, "inner");
             if (!part.error.isEmpty || part.conversion !== "direct") { return missing("converted argument of " + name); }
+            for (const path of part.dependencies) paths.add(path);
             parameters.add(part.text);
         }
         const suffix = parameters.count === 0 ? "" : "<" + parameters.join(", ") + ">";
-        return this.ownerForm(row, spelling(local) + suffix, side);
+        let result = this.ownerForm(row, spelling(local) + suffix, side);
+        result.dependencies = move(paths);
+        return move(result);
     }
 
     private ownerForm(row: uint32, text: string, side: string): Form {
@@ -404,17 +414,21 @@ export class Forms {
     private tuple(row: uint32, side: string): Form {
         const names: string[] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"];
         let fields: string[] = [];
+        let paths: string[] = [];
         let conversions: string[] = [];
         for (const type of this.doc.json.children(row)) {
             if (fields.count === names.count) { return missing("Tuple fields are named first through twelfth. Use a named Rust struct for a longer tuple."); }
             let value = this.read(type, side === "input" || side === "element" ? "element" : "inner");
             if (!value.error.isEmpty) { return move(value); }
             const name = names[fields.count];
+            for (const path of value.dependencies) paths.add(path);
             fields.add(name + ": " + value.text);
             conversions.add(name + "=" + this.leaf(value));
         }
         if (fields.count === 0) { return direct("void", true); }
-        return new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")");
+        let tuple = new Form("{ " + fields.join("; ") + " }", "tuple(" + conversions.join(",") + ")");
+        tuple.dependencies = move(paths);
+        return move(tuple);
     }
 
     private bound(path: uint32, side: string): Form {
@@ -461,10 +475,12 @@ export class Forms {
         const sig = j.get(j.get(path, "args"), "parenthesized");
         if (sig === 0) { return missing("unresolved callback signature"); }
         let params: string[] = [];
+        let paths: string[] = [];
         let conversions: string[] = [];
         for (const arg of j.children(j.get(sig, "inputs"))) {
             let value = this.read(arg, "input");
             if (!value.error.isEmpty) { return move(value); }
+            for (const dependency of value.dependencies) paths.add(dependency);
             params.add(`arg${params.count}: ${inputText(value)}`);
             conversions.add(this.leaf(value));
         }
@@ -474,6 +490,8 @@ export class Forms {
         if (result.failure !== "failure") { return missing("callback must return Result<T, tsonic_runtime::Failure>"); }
         conversions.add(this.leaf(result));
         let fn = new Form("(" + params.join(", ") + ") => " + result.text, kind + "(" + conversions.join(",") + ")");
+        for (const dependency of result.dependencies) paths.add(dependency);
+        fn.dependencies = move(paths);
         fn.callback = kind;
         return move(fn);
     }

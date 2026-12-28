@@ -381,3 +381,43 @@ test("both kinds of output validate Cargo even with no native imports", async ()
         missingCargo(cmd, root);
     }
 });
+
+test("standard rename resolves two path inputs, replacement and a missing source", async () => {
+    for (const command of await commandsForInputs()) {
+        const root = mkdtempSync(join(tmpdir(), "rust rename "));
+        const runtime = "node_modules/@tsonic/rust/runtime";
+        mkdirSync(join(root, "node_modules/@tsonic/rust"), { recursive: true });
+        await symlink(fileURLToPath(new URL("../../dist/runtime", import.meta.url)), join(root, runtime), "dir");
+        mkdirSync(join(root, "src"));
+        writeFileSync(join(root, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+        writeFileSync(join(root, "Cargo.toml"), `[package]
+name="rename_case"
+version="0.1.0"
+edition="2024"
+[[bin]]
+name="rename_case"
+path="out/rust/main.rs"
+[dependencies]
+tsonic_runtime={path="${runtime}"}
+`);
+        writeFileSync(join(root, "src/main.ts"), `
+import { rename } from "std::fs";
+export function main(): void {
+    rename("from-ü", "to-猫");
+    try { rename("from-ü", "to-猫"); } catch (e) {
+        if (e.message === "") throw new Error("missing error text");
+        return;
+    }
+    throw new Error("missing source accepted");
+}`);
+        writeFileSync(join(root, "from-ü"), "before");
+        writeFileSync(join(root, "to-猫"), "replaced");
+        execFileSync("cargo", ["generate-lockfile", "--offline"], { cwd: root });
+        commandResult(command, root, "build", 0);
+        const source = readFileSync(join(root, "out/rust/main.rs"), "utf8");
+        assert.match(source, /std::fs::rename\(.*\.as_str\(\).*\.as_str\(\)/);
+        execFileSync("cargo", ["run", "--quiet", "--offline", "--locked"], { cwd: root });
+        assert.equal(existsSync(join(root, "from-ü")), false);
+        assert.equal(readFileSync(join(root, "to-猫"), "utf8"), "before");
+    }
+});

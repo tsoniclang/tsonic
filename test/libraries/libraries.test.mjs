@@ -187,13 +187,26 @@ import { Reader } from "./describe";
 import { Declaration, compare, closeLink } from "./native";
 import { Link, Item, Library } from "./links";
 function compareStandard(reader: mut<Reader>): string {
-    const requested: string[] = ["read_to_string"];
+    const requested: string[] = ["read_to_string", "rename"];
     const fs = reader.select(".", "std::fs", requested);
     if (!fs.error.isEmpty) { throw new Error(fs.error); }
+    if (fs.items.count !== 2 || fs.references.count !== 0 || fs.forwards.count !== 0) throw new Error("unneeded rustdoc dependencies");
+    let error = "";
+    let checked = false;
     for (const item of fs.items) {
-        if (item.text === "export declare function read_to_string(path: string): string;") { return item.link.error; }
+        if (item.text === "export declare function read_to_string(path: string): string;") error = item.link.error;
+        if (item.name !== "rename") continue;
+        if (item.link.parameters.count !== 0 || item.link.inputs.join(",") !== "string,string"
+            || item.link.conversions.join(",") !== "str,str,direct" || item.link.result !== "void"
+            || item.link.immediate !== "display") throw new Error("rename signature");
+        let facts = new Set<string>();
+        for (const fact of item.facts) facts.add(fact.name + "=" + fact.value);
+        if (!facts.has("fails=yes") || !facts.has("reenters=no") || !facts.has("thread=any")
+            || !facts.has("requires=nothing")) throw new Error("rename effects");
+        checked = true;
     }
-    return "";
+    if (!checked) throw new Error("missing rename");
+    return error;
 }
 
 function checkConversion(item: Item, input: string, output: string): void {

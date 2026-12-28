@@ -72,6 +72,7 @@ function implementations(doc: Document, path: uint32, facts: mut<Set<string>>): 
 }
 
 export class Bounds {
+    dependencies: string[];
     proven: Set<string>;
     declaration: string;
     keys: Map<string, string>;
@@ -85,6 +86,7 @@ export class Bounds {
     private lifetimes: Set<string>;
 
     constructor(doc: Document, homes: Homes, generics: uint32, owner: boolean) {
+        this.dependencies = [];
         this.declaration = "";
         this.keys = new Map<string, string>();
         this.paths = new Map<string, uint32>();
@@ -189,9 +191,14 @@ export class Bounds {
             else if (full === "core::marker::Send") { types.add("Sendable"); }
             else if (full === "core::marker::Sync") { types.add("Shareable"); }
             else if (full !== "core::marker::Sized") {
-                const local = homes.names.get(doc.item(j.field(path, "id"))) ?? "";
+                const item = doc.item(j.field(path, "id"));
+                const local = homes.names.get(item) ?? "";
                 if (local.isEmpty || argumentsOf(j, path).count !== 0) { this.error = "no form for " + full; }
-                else { types.add(spelling(local)); implementations(doc, path, this.proven); }
+                else {
+                    this.dependencies.add(homes.paths.get(item) ?? "");
+                    types.add(spelling(local));
+                    implementations(doc, path, this.proven);
+                }
             }
         }
         if (this.paths.has(name) || this.keys.has(name)) { return ""; }
