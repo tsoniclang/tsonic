@@ -1796,16 +1796,41 @@ power, parse, formatting and conversion. Round once. Require matching
 size, alignment and domain for a foreign scalar. A typed bridge uses
 all sixteen bytes, low byte first.
 
-Use the shared placement plan for packed storage, including the
-logical field map, offsets, alignment proof and stride. Mojo 1.3
-can raise alignment but cannot lower it. Use byte fields and native
-byte conversion for underaligned scalars. Preserve ordinary nested
-padding and the declared aggregate alignment. A loan needs the
-shared alignment proof even when its storage is unobservable. No
-physical layout is inferred from the marker text or field spelling.
-Refuse an observable placement with no compatible layout. Check
-the extrema, high-only words, signed shifts, exact midpoint rounding,
-unaligned access between sentinels, and an aligned field loan.
+Check the extrema, high-only words, signed shifts and exact midpoint rounding.
+
+### Packed value classes
+
+Shared LLD 1 §3 admits `packed(n)` on a Plain value class. Each
+closed class has one layout. Query `program.packed(type)` with its
+closed TypeId. Ordinary classes and structural records retain their
+ordinary representation. A marker on a record is invalid in shared.
+
+Use `count()` and `at(physical).logical` for the physical field order.
+Select each field by its logical position in the class. Use the
+plan's offset, size and capped alignment for storage. Preserve logical
+positions in all expressions, initializers and deprecation labels.
+Evaluate each receiver, index and value once in source order.
+
+Mojo 1.3 can raise alignment with `@align` but cannot lower it.
+Keep each naturally placed field typed. For a field whose required
+alignment exceeds the placement guarantee, store its exact extent
+in units of the capped alignment. Use native byte order. Transfer
+scalar values through initialized bytes. A nested Plain value retains
+its field offsets and tail padding. A fixed array retains its element
+stride. Transfer only initialized leaves. Never read padding or expose
+a reference to an underaligned value. Set the class alignment from
+the plan, including any stronger outer alignment. Check that Mojo
+can represent every offset, extent and stride at the selected native
+or device boundary. Refuse incompatible storage at the requesting use.
+
+For a value read or assignment use the complete projection to the
+leaf. A loan or pointer must use the original storage and the shared
+alignment proof through the full field and index path. A temporary
+cannot serve a loan. In particular a first field at zero can be
+borrowed when the class alignment is sufficient, even with cap one.
+Check offsets 1, 2 and 4 after a byte, a stronger outer alignment,
+an aligned loan, a rejected underaligned loan and an array of nested
+values with unchanged neighboring bytes.
 
 ### Ordered atomic calls
 
@@ -1828,6 +1853,28 @@ mismatch. Only the successful update takes effect. Use the public
 nonnull native address on the supported 64-bit CPUs. Keep the
 original pointer type and origin on return. Do no arithmetic on
 that word. This operation neither reads a pointee nor validates it.
-Use no hidden lock. Keep the bounded signature checks available to
-every native source import. Require the documented runtime paths,
-the parameter conventions and the independently checked grants.
+Use no hidden lock.
+
+### Native reader bindings
+
+For shared LLD 14 §4, derive a provider's calling convention from
+its documented types, including the identities of the public
+runtime mutex, guard, callback and transfer traits. Use the same
+reader for all explicit native imports. Check the declared type
+parameters and every input. Reject ambiguous owners and overloads.
+Keep the native link id through import aliases and member selection.
+
+Describe receiver escapes separately from written parameter zero.
+Report a fresh callback, receiver handoff or exclusive guard on the
+matching written parameter. No ordinary retention, callback or write
+facts may stand beside a bound. The exclusive guard and mutex
+borrows do not escape. The authored declaration remains a separate
+contract. Preserve mandatory reader restrictions. Never infer
+thread permission or absence of a safety condition from a signature.
+
+At emission consume the checked provider id and the call input
+including its receiver. Forward a bounded job in the same callable
+representation through parameters and captures. Only the bounded
+call wraps that callable for transfer. Shared verifies each possible
+supplier through the join and accounts for thread exposure. The
+writer does not reconstruct intermediate forwarding paths.
