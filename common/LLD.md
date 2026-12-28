@@ -443,3 +443,7 @@ The global surface joins arguments with one space. Use common:process/terminal.w
 ### Ownership during a file request
 
 The result of a worker open owns only the endpoint and the right to close it. Its synchronous methods consult the retired bit, take the right once by compareExchange, and release on drop. Construct the task-facing handle on the caller's executor. Its methods submit work and do not cross the worker boundary. An asynchronous close moves the right to a request with the same release rule. Thus cancellation before receipt of the open result or before execution of a close request still releases the file. Explicit close reports the platform error. The nonthrowing drop hook releases a still-live endpoint only.
+
+#### Nullable console outcomes
+
+The elapsed result is null for a missing label. Compare a present duration with its complete formatted text only after handling null. Contract cases use an empty fallback because a successful line always contains a label separator and a duration. Check absence separately after the final read.
