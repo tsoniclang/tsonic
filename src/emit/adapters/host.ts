@@ -10,14 +10,14 @@ import { concat, decimal } from "../../platform/format.js";
 import { runtimeLendmaybe } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Expression } from "../../tree/expression.js";
-import { intrinsicNever } from "../../tree/intrinsic.js";
+import { intrinsicNever, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import { operatorEqual, operatorIs, operatorNotEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, If, Raise, type Statement, Variable } from "../../tree/statement.js";
-import { Outcome, Parameter, type Type } from "../../tree/type.js";
-import { binary, type ExpressionId, integer, invoke3, member, method0, reference, text } from "../frame/expression.js";
+import { Evaluate, If, Raise, Return, type Statement, Variable } from "../../tree/statement.js";
+import { conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
+import { binary, type ExpressionId, integer, invoke1, invoke3, member, method0, reference, text } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, valueType } from "../types/typing.js";
 import { inUnion, someValue, widenValue } from "../values/arm.js";
@@ -47,13 +47,39 @@ function withoutKind(link: mut<Link>, factory: ExpressionId, inputs: IdList<Expr
     return link.tree.addStatement(new If(missing, plain, null));
 }
 
-function withKind(link: mut<Link>, factory: ExpressionId, inputs: IdList<Expression>, optional: TypeId, host: TypeId, kind: TypeId, i: uint32): Id<Statement> {
+function decoder(link: mut<Link>, kind: TypeId): Id<Binding> {
+    const position = link.tree.bindings.add(new Binding("ordinal"));
+    const ordinal = reference(link.tree, position);
+    const number = link.plain(intrinsicUInt32);
+    let inputs = new IdList<Parameter>();
+    inputs.append(link.tree.parameters.add(new Parameter(conventionRead, position, number)));
+    let body = new IdList<Statement>();
+    for (let i: uint32 = 0; i < link.program.types.memberCount(kind); i += 1) {
+        const index = integer(link.tree, i);
+        const same = binary(link.tree, operatorEqual, ordinal, index);
+        const arm = link.program.types.member(kind, i);
+        const empty = newObject(link, arm, new IdList<Expression>());
+        const selected = widenValue(link, arm, kind, empty);
+        let armBody = new IdList<Statement>();
+        armBody.append(link.tree.addStatement(new Return(selected)));
+        const found = link.tree.block(armBody);
+        body.append(link.tree.addStatement(new If(same, found, null)));
+    }
+    body.append(stop(link, "Host error kind out of range"));
+    const result = valueType(link, kind);
+    const block = link.tree.block(body);
+    const form = link.tree.parameters.run(inputs);
+    const name = link.tree.bindings.add(new Binding("hostKind"));
+    link.item(new FunctionItem(name, new Routine(form, new Outcome(result, null), block, false, null)));
+    return name;
+}
+
+function withKind(link: mut<Link>, body: mut<IdList<Statement>>, factory: ExpressionId, inputs: IdList<Expression>, optional: TypeId, host: TypeId): void {
+    const kind = fieldAt(link.program, host, 0).type;
+    const decode = decoder(link, kind);
+    const callee = reference(link.tree, decode);
     const ordinal = method0(link.tree, inputs.at(0), "value");
-    const index = integer(link.tree, i);
-    const same = binary(link.tree, operatorEqual, ordinal, index);
-    const arm = link.program.types.member(kind, i);
-    const empty = newObject(link, arm, new IdList<Expression>());
-    const selected = widenValue(link, arm, kind, empty);
+    const selected = invoke1(link.tree, callee, ordinal);
     const codeType = fieldAt(link.program, host, 1).type;
     const code = inUnion(link, codeType, inputs.at(1));
     let fields = new IdList<Expression>();
@@ -63,14 +89,11 @@ function withKind(link: mut<Link>, factory: ExpressionId, inputs: IdList<Express
     const present = someValue(link, host, optional, detail);
     const local = link.tree.bindings.add(new Binding("detail"));
     const form = valueType(link, optional);
-    let body = new IdList<Statement>();
     body.append(link.tree.addStatement(new Variable(local, form, present)));
     const value = reference(link.tree, local);
     const loan = runtimeCall(link, runtimeLendmaybe, value);
     const failure = invoke3(link.tree, factory, inputs.at(2), inputs.at(3), loan);
     body.append(link.tree.addStatement(new Raise(failure)));
-    const found = link.tree.block(body);
-    return link.tree.addStatement(new If(same, found, null));
 }
 
 export function writeHost(link: mut<Link>, id: ExternalId, source: InstanceId, failure: Id<Type>): void {
@@ -88,15 +111,11 @@ export function writeHost(link: mut<Link>, id: ExternalId, source: InstanceId, f
     const optional = fieldAt(link.program, report, 3).type;
     const host = onlyArm(link.program, optional);
     if (host === null) throw new Error("Expected a checked optional host detail");
-    const kind = fieldAt(link.program, host, 0).type;
     const binding = link.instance(source);
     const factory = reference(link.tree, binding);
     let statements = new IdList<Statement>();
     statements.append(withoutKind(link, factory, inputs));
-    for (let i: uint32 = 0; i < link.program.types.memberCount(kind); i += 1) {
-        statements.append(withKind(link, factory, inputs, optional, host, kind, i));
-    }
-    statements.append(stop(link, "Host error kind out of range"));
+    withKind(link, statements, factory, inputs, optional, host);
     const result = link.plain(intrinsicNever);
     const body = link.tree.block(statements);
     const form = link.tree.parameters.run(parameters);

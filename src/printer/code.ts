@@ -410,7 +410,7 @@ export class Code {
     private branch(this: mut<Code>, first: If): void {
         let row = first;
         // Only a test that always holds is written as a literal.
-        this.text.out.text(is<TruthLiteral>(this.tree.expressions.at(first.test)) ? "comptime if " : "if ");
+        this.text.out.text(first.compileTime || is<TruthLiteral>(this.tree.expressions.at(first.test)) ? "comptime if " : "if ");
         while (true) {
             this.expression(row.test, choiceStrength);
             this.text.out.text(":");
@@ -419,7 +419,7 @@ export class Code {
             if (no === null) return;
             this.text.out.line();
             const only = no.count === 1 ? this.tree.statement(no, 0) : null;
-            if (only === null || !is<If>(only)) {
+            if (only === null || !is<If>(only) || only.compileTime !== first.compileTime) {
                 this.text.out.text("else:");
                 return this.block(no);
             }

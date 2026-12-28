@@ -111,7 +111,17 @@ export class Associated implements ImplicitlyCopyable {
     }
 }
 
-export type TypeName = Associated | MethodType | Intrinsic | NumberName | CountName | TruthName | TextName | OriginName | ComputedName | Id<Binding>;
+export class TraitPair implements ImplicitlyCopyable {
+    readonly first: Id<Type>;
+    readonly second: Id<Type>;
+
+    constructor(first: Id<Type>, second: Id<Type>) {
+        this.first = first;
+        this.second = second;
+    }
+}
+
+export type TypeName = TraitPair | Associated | MethodType | Intrinsic | NumberName | CountName | TruthName | TextName | OriginName | ComputedName | Id<Binding>;
 
 // A type of Mojo, such as `Int32` or `List[Int32]`. The inputs stand in brackets.
 export class Type implements ImplicitlyCopyable {

@@ -132,6 +132,8 @@ export class Names {
         this.open.append(id);
     }
 
+    declared(id: Id<Binding>): boolean { return this.given.at(id.position) !== 0; }
+
     of(id: Id<Binding>): string {
         const word = this.given.at(id.position);
         if (word === 0) throw new Error("Binding used outside its scope");

@@ -53,11 +53,13 @@ export class Raise implements ImplicitlyCopyable {
 }
 
 export class If implements ImplicitlyCopyable {
+    compileTime: boolean;
     readonly test: Id<Expression>;
     readonly yes: Block;
     readonly no: Block | null;
 
     constructor(test: Id<Expression>, yes: Block, no: Block | null) {
+        this.compileTime = false;
         this.test = test;
         this.yes = yes;
         this.no = no;

@@ -5,7 +5,7 @@ import type { Binding } from "../tree/binding.js";
 import { Intrinsic, NumberName } from "../tree/intrinsic.js";
 import type { Run } from "../tree/run.js";
 import type { Tree } from "../tree/tree.js";
-import { Associated, ComputedName, type Convention, conventionEnd, conventionPlace, CountName, MethodType, type OriginName, TextName, TruthName,
+import { Associated, TraitPair, ComputedName, type Convention, conventionEnd, conventionPlace, CountName, MethodType, type OriginName, TextName, TruthName,
     type Type } from "../tree/type.js";
 import { Names } from "./names.js";
 import { identifier, quote } from "./words.js";
@@ -30,6 +30,11 @@ export class TypePrinter {
         const row = this.tree.types.at(id);
         const name = row.name;
         if (is<Id<Binding>>(name)) this.name(name);
+        else if (is<TraitPair>(name)) {
+            this.type(name.first);
+            this.out.text(" & ");
+            this.type(name.second);
+        }
         else if (is<Associated>(name)) {
             this.type(name.owner);
             this.out.text(".");
