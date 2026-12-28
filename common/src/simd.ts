@@ -1,6 +1,21 @@
-import { Packed, pack, lanes as snapshot, load as loadPacked, store as storePacked, gather as gatherPacked } from "platform:simd";
-
 type Numeric = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float16 | bfloat16 | float32 | float64;
+
+declare class Packed<T extends Numeric, N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {}
+
+declare function pack<T extends Numeric, N extends comptime<uint32>>(values: T[N]): Packed<T, N>;
+declare function snapshot<T extends Numeric, N extends comptime<uint32>>(value: Packed<T, N>): T[N];
+
+declare function loadPacked<T extends Numeric, N extends comptime<uint32>>(
+    values: Slice<T>, start: uint32
+): T[N];
+
+declare function storePacked<T extends Numeric, N extends comptime<uint32>>(
+    value: Packed<T, N>, values: mut<Slice<T>>, start: uint32
+): void;
+
+declare function gatherPacked<T extends Numeric, N extends comptime<uint32>>(
+    values: Slice<T>, positions: uint32[N]
+): T[N];
 
 function range(total: uint32, start: uint32, count: uint32): void {
     if (start > total || count > total - start) throw new Error("The vector exceeds the slice");
