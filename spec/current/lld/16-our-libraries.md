@@ -24,7 +24,7 @@ For all other libraries, the [second condition](../HLD.md#second-condition-the-t
 
 ## 2. `node:` and `js:`
 
-The reference for `node:` is the [scope of node-js](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md). The reference for `js:`, including `js:globals` and `js:intl`, is the [scope of globals-js](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md). These pages and their module designs own the lists of exports, types, overloads, rules and results.
+The reference for `node:` is the [scope of node-js](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md). The reference for `js:`, including `js:globals` and `js:intl`, is the [scope of globals-js](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md). These pages and their module designs own the lists of exports, types, overloads, rules and results.
 
 A global operation belongs to one subject. For example, `js:uri` owns URI and legacy escapes, `js:base64` owns the Latin-1 conversions and `js:number` owns numeric parsing and predicates. `js:math` imports those predicates. `js:globals` forwards the same declarations, including when it is ambient.
 
@@ -32,10 +32,10 @@ A global operation belongs to one subject. For example, `js:uri` owns URI and le
 - **Resolution.** `node:fs` asks for a Tsonic library even on JavaScript. Without an installed provider the result is LINK07. On JavaScript the bare name `fs` reaches Node itself. A Node module available only under a prefix can be reached through a native file or an export of the installed library. Keeping these paths distinct gives programs the same import contract on every target.
 - **Results.** The `js:` and `node:` libraries share names, purposes and rounding rules across targets. For example, `Math.round` takes the nearer integer and breaks a tie towards positive infinity. It gives 3 for 2.5 and −2 for −2.5. Arithmetic, numeric parsing, limits and the last digits of math functions can vary by target. Text counts and ordering follow the native units of the target, including the input count of `encodeInto` and the sort order of URL parameter names. Each library documents these differences. A direct import from Mojo keeps its native behavior, including `round(2.5)` giving 2. The library rules do not change Tsonic operators or conversions. Values, memory, tasks and threads keep the native forms of the target. Process lifetime follows [part 15](15-iteration-and-async.md#a-main-that-waits).
 - **Message ports.** Moving a port transfers its whole pending state in order, including unread bytes, queued writes and attached ports at their original offsets. Finish the current delivery at its listener. Resume inherited writes before new ones. JavaScript delegates transfer to Node. On macOS the native providers retain sent descriptors until the receiver takes them and closes the receipt pipe writer. EOF permits the sender to release the descriptors. Delivery to the application can occur later.
-- **Host limits.** The [C# provider](https://github.com/tsoniclang/node-csharp/blob/main/docs/differences.md) reports `ERR_TLS_INVALID_PROTOCOL_VERSION` for TLS 1.3 alone on macOS with the default .NET 11 TLS provider.
+- **Host limits.** Record each platform restriction in the provider scope and exercise it with a case for that platform.
 - **Deliberate differences.** The reference module must state a difference and its reason. All implementations then use the same rule. For example, the date API keeps years 0 through 99 as written and returns `null` for a nonexistent date or a time without a zone. This avoids implicit changes of year, calendar normalization and dependence on local time. A date alone uses UTC. An undocumented difference is a defect.
 - **Availability.** A platform that cannot provide an operation leaves that export out and records the platform restriction in its scope. An import then gets the ordinary missing-export finding. Implementation cost and unfinished work do not qualify as platform restrictions. The reference scope stays intact.
-- **Proof.** Compare signatures with the reference scope and account for each unavailable export. One set of programs checks every implementation and, for `node:`, compares the results with Node itself. [Section 6 of the node-js design](https://github.com/tsoniclang/node-js/blob/main/docs/design.md#6-tests) describes the checks.
+- **Proof.** Compare signatures with the reference scope and account for each unavailable export. One set of programs checks every implementation and, for `node:`, compares the results with Node itself. [Section 6 of the node-js design](https://github.com/tsoniclang/libs/blob/main/node-js/docs/design.md#6-tests) describes the checks.
 
 The [Rust providers](https://github.com/tsoniclang/tsonic-rust/blob/main/docs/libraries.md)
 gate native dependencies by the files reached. The `url` feature covers
@@ -75,15 +75,15 @@ An ambient module is one whose exports can be used in every file of a package wi
 
 ## 5. Common source
 
-In the libraries repository one version of `standard/` supplies the runtime and both families of libraries. Resolve private imports with the ordinary package rules. Keep one compiled identity for a shared module, including nominal types, owners, registrations and state. Pin the version and source hashes at packaging. A program with no provider imports can still use language operations. It incurs no cost for unused providers.
+One version of the `libs` repository supplies the runtime and both families of libraries. Resolve private imports with the ordinary package rules. Keep one compiled identity for a shared module, including nominal types, owners, registrations and state. Pin the version and source hashes at packaging. A program with no provider imports can still use language operations. It incurs no cost for unused providers.
 
 | Directory | Responsibility |
 | --- | --- |
-| `shared/src/` | Algorithms for text, patterns, numbers, collections and sequences. One task implementation for Rust and Mojo. Never import a provider from this layer. |
-| `globals/src/` and `node/src/` | Public modules, validation, error labels and protocols. Keep the reference forms and cases of section 2. |
-| `targets/` | Typed bindings for each target. A complete native implementation takes precedence. The generated protocol parts, such as a future or awaiter, carry no second scheduler or cleanup policy. |
-| `host/` | System operations in Tsonic compiled to Rust. A use from another target requires a separate decision for each operation unavailable there. No boundary for a portable calculation. |
-| `test/` | Check package identity, selected dependencies, boundary behavior and common traces. Each target checks installation and measures the implementation in its native build. |
+| `common/` | Algorithms for text, patterns, numbers, collections and sequences. One task implementation for Rust and Mojo. Never import a provider from this layer. |
+| `globals-js/`, `node-js/`, `globals-native/` and `node-native/` | Public modules, validation, error labels and protocols. Keep the reference forms and cases of section 2. |
+| Inside each package | Typed bindings for each target. A complete native implementation takes precedence. The generated protocol parts, such as a future or awaiter, carry no second scheduler or cleanup policy. |
+| `common/host/` | System operations in Tsonic compiled to Rust. A use from another target requires a separate decision for each operation unavailable there. No boundary for a portable calculation. |
+| Each package’s `test/` | Check package identity, selected dependencies, boundary behavior and common traces. Each target checks installation and measures the implementation in its native build. |
 
 Use the [two native packages](21-command.md#release-archives) for C#, Rust and Mojo. Share source and rules as required by part 13 P6. Normalize representation differences in the binding. Put a necessary target-specific Tsonic binding alone in a private single-target package. A private binding has no public or ambient export from either family. Do not widen a contract to merge two implementations.
 

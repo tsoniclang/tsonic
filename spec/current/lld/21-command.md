@@ -497,7 +497,7 @@ wrappers, four provider packages and five shared libraries are identical on both
 Each host adds four native command packages, giving 22 distinct packages across both hosts.
 Use `@tsonic/node-js` and `@tsonic/globals-js` for JavaScript. C#, Rust and Mojo
 use `@tsonic/node-native` and `@tsonic/globals-native` from the libraries repository.
-Include each package once even for several selected targets. Use the same names for
+Use `libs/<package>` for each library, where the folder name omits the npm scope. The common source is in `libs/common`. Include each package once even for several selected targets. Use the same names for
 the editor paths of a new project. Include bindings for both hosts.
 Pack JSON, SIMD, GPU, memory and pointers separately. GPU imports SIMD. A package can
 supply different targets, as in [part 30](target-access/30-memory.md).
