@@ -6,7 +6,8 @@ import { Turns } from "common:network/turns";
 import { Waiters } from "../streams/wait";
 import { StringDecoder } from "../string_decoder";
 import { Headers } from "./headers";
-import { Manager, Lease } from "./agent";
+import { Manager } from "common:network/agent";
+import { Lease } from "./agent";
 import { Deadline } from "./deadline";
 
 export class AgentSlot {

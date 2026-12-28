@@ -7,7 +7,8 @@ import { token } from "common:network/token";
 import { URL } from "../url";
 import { Endpoint, requirePlain } from "../url/endpoint";
 import { RequestOptions } from "./options";
-import { Destination, Lease, Manager } from "./agent";
+import { Manager, defaultManager } from "common:network/agent";
+import { Destination, Lease } from "./agent";
 import { Headers, validateHeaderNameStrict } from "./headers";
 import { AgentSlot, Exchange, finished, setIdle } from "./handles";
 import { IncomingMessage } from "./incoming";
@@ -135,7 +136,7 @@ function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest
     if (options.protocol !== null) requirePlain(options.protocol.lower());
     if (options.protocol !== null && options.protocol !== "http:") throw new Error("ERR_INVALID_PROTOCOL: Expected http:");
     checkPort(options.port);
-    let slot = new AgentSlot(new Shared<Manager>(new Manager()));
+    let slot = new AgentSlot(defaultManager());
     if (options.agent !== null) options.agent.select(slot);
     const host = options.hostname.isEmpty ? "localhost" : options.hostname;
     const peer = new Destination(host, uint16(options.port));
