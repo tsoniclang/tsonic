@@ -1,3 +1,4 @@
+import type { Types } from "../../../src/types/formation/formation.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Body, BodyRows, Result } from "../../../src/core/bodies/body.js";
@@ -38,12 +39,12 @@ export function written(code: owned<BodyRows>, draft: Draft, result: uint32): Bo
     return new Body(move(code), inputs, captures, given, root);
 }
 
-function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verified {
+function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows, types: Types): Verified {
     const empty = new BodyRows();
     const code = move(draft.code);
     draft.code = move(empty);
     const body = written(move(code), draft, result);
-    if (!draft.byHand) return checked(move(body), rows, null);
+    if (!draft.byHand) return checked(move(body), rows, types);
     return prescribed(move(body), draft);
 }
 
@@ -58,7 +59,7 @@ export function instance(builder: mut<Builder>, draft: owned<Draft>, name: strin
     const header = signature(builder, draft, output);
     const position = builder.rows.instances.count();
     const named = definition(builder, name);
-    const code = finish(move(draft), result, builder.rows);
+    const code = finish(move(draft), result, builder.rows, builder.types);
     builder.rows.instances.append(new Instance(named, new Application(null, new Run<TypeRow>(0, 0)), form, header, move(code)));
     return position;
 }
@@ -67,7 +68,7 @@ export function closure(builder: mut<Builder>, draft: owned<Draft>, result: uint
     const form = bodyForm(draft.form);
     const header = signature(builder, draft, functionResult(type, mode));
     const position = builder.rows.closures.count();
-    const code = finish(move(draft), result, builder.rows);
+    const code = finish(move(draft), result, builder.rows, builder.types);
     builder.rows.closures.append(new Closure(new Id<InstanceKey>(0), new ClosureSite(origin(), typeAt(type)), form, header, move(code)));
     return position;
 }

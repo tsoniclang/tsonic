@@ -137,7 +137,7 @@ export function fallibleEnd(kind: Kind): boolean { return produces(kind) || kind
 // Which type argument is the type of what is inside: an element, the value of an entry, or the key in a set.
 export function insideAt(kind: Kind): uint32 | null {
     if (kind.same(kindMap)) return 1;
-    if (hasElements(kind) || kind.same(kindSet)) return 0;
+    if (hasElements(kind) || kind.same(kindSet) || kind.same(kindBlock) || kind.same(kindUnsafeCell)) return 0;
     return null;
 }
 

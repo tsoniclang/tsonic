@@ -729,7 +729,7 @@ file has.
   Select one public synchronous `[operators.iterate]` and `[operators.next]`
   pair. Keep the backing, make the cursor once, and advance it once per
   round until null. Its exclusive call ends before the body. Loans in
-  the item refer to incoming source loans named by `this.field`, never
+  the item refer to incoming source loans named by the loan field, never
   the cursor itself. End the item, then the cursor, then any backing.
   A map entry carries loans of key and value. Pass a `Slice<T>` to process
   arrays, lists and slices together. No common interface is synthesized

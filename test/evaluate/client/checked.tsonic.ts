@@ -17,7 +17,7 @@ import type { ProgramRows } from "../../../src/program/rows/program.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../../src/source/limits.js";
 import { ModuleKey } from "../../../src/source/project.js";
 import { Span } from "../../../src/source/span.js";
-import { kindString } from "../../../src/types/domains/domains.js";
+import { grows, insideAt, kindBlock, kindString } from "../../../src/types/domains/domains.js";
 import type { Types } from "../../../src/types/formation/formation.js";
 import type { Input, TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 import { Effects, Escaped } from "../../../src/verify/effects/effects.js";
@@ -120,8 +120,19 @@ class Answers implements Evidence {
         if (this.rows.cleanup(type) !== null) return dutyRelease;
         return this.rows.classLayout(type) === null ? dutyNothing : dutyPlain;
     }
-    element(type: TypeId): TypeId | null { return null; }
-    inside(type: TypeId): TypeId | null { return null; }
+    element(type: TypeId): TypeId | null {
+        const types: borrow<Types | null> = this.types;
+        if (types === null) return null;
+        const kind = types.kind(type);
+        return grows(kind) || kind.same(kindBlock) ? this.inside(type) : null;
+    }
+
+    inside(type: TypeId): TypeId | null {
+        const types: borrow<Types | null> = this.types;
+        if (types === null) return null;
+        const at = insideAt(types.kind(type));
+        return at === null ? null : types.argument(type, at);
+    }
     partial(type: TypeId): boolean { return false; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }

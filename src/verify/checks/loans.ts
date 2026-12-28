@@ -256,7 +256,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         if (use.takes || use.mixes) this.gather(held, reach);
         if (!use.adds && !use.mixes) return;
         if (use.takes) this.handOut();
-        const value = inputOf(this.body, row, row.inputs.count - 1);
+        // Transfer and both forms of append have the source range at input two.
+        const value = inputOf(this.body, row, target.spreads ? 2 : row.inputs.count - 1);
         if (use.adds && is<Id<Slot>>(value)) {
             const source = target.spreads ? this.ledger.elements(held, value, type) : this.ledger.behind(held, value);
             this.gather(held, source);

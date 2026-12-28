@@ -439,16 +439,16 @@ function readSamples<N extends comptime<uint32>>(
   depending on N is attached to that checked use and checked at specialization.
   Direct indexing, bound validity and disjointness are three separate facts.
 - `Index<N>` is a bounded unsigned index into [0,N). The trusted library
-  constructor `Index.from<N>(i)` takes `uint32` and returns `Index<N> | null`;
-  no unchecked constructor or unchecked conversion. `Index<0>` has no values.
+  constructor `Index.from<N>(i)` takes `uint32` and throws for a value outside;
+  `of` and `ofMut` lend the element of a matching array.
+  No unchecked constructor or unchecked conversion. `Index<0>` has no values.
   An index known to be `Index<N>` needs no new check at a matching extent.
   No implicit relation between different extents, no assertion of disjointness.
 
 ```ts
-function read(values: float32[4], index: uint32): float32 | null {
+function read(values: float32[4], index: uint32): float32 {
     const bounded = Index.from<4>(index);
-    if (bounded === null) return null;
-    return values[bounded];
+    return bounded.of(values);
 }
 ```
 

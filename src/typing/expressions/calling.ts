@@ -1,8 +1,9 @@
+import { type Primitive, libraryWord, primAllocate, primEnclose } from "../../names/declarations/standard.js";
 import { boundExclusiveGuard } from "../../source/facts.js";
 import { Siblings } from "../../syntax/nodes/children.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
-import { issueBODY05, issueSIG01 } from "../../diagnostics/codes.js";
+import { issueBODY05, issueCALL06, issueSIG01, issueUNSAFE01 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -14,7 +15,7 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CallableHeader, FieldHeader } from "../../signatures/types/publication.js";
-import { kindNever, kindVoid } from "../../types/domains/domains.js";
+import { Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
 import { builtLock } from "../../types/builtins/operations.js";
 import type { TypedRows } from "../rows/body.js";
 import { Collection, Subscript } from "../collections/arrays.js";
@@ -37,7 +38,7 @@ import { Explicit } from "../places/transfers.js";
 import { LeftOut, Overloads } from "../inference/overloads.js";
 import { Pattern } from "../values/patterns.js";
 import { Apply, type Solving } from "../calls/application.js";
-import { Selector, Elements, FirstElement, Listed, Method, Ready, Replacing, Require, Settle, Through } from "./tasks.js";
+import { Selector, Elements, FirstElement, Listed, Method, Ready, FirstInput, Require, Settle, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "../inference/interfaces.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
 import { inRecord, instanceMember, member, receiverFunction, SelectField } from "../collections/members.js";
@@ -145,8 +146,9 @@ export class Calls {
                 this.request(context, rows, invocation, name.isCodeOperation(), reports);
                 return;
             }
-            if (is<CoreDeclaration>(name) && name.isReplaceOperation()) {
-                this.replace(context, rows, invocation, reports);
+            const primitive = is<CoreDeclaration>(name) ? name.primitive() : null;
+            if ((primitive !== null && !primitive.carrier.same(libraryWord)) || (is<CoreDeclaration>(name) && name.isReplaceOperation())) {
+                this.primitive(context, rows, new FirstInput(invocation, null, primitive), reports);
                 return;
             }
             const selected = invocation.select(context, callee, reports);
@@ -202,38 +204,77 @@ export class Calls {
         this.stack.push(new Request(operand, expected, invocation.checked, false));
     }
 
-    // `replace(place, value)`. The place comes first, because the value gets its type.
-    private replace(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, reports: mut<Reports>): void {
+    // The acknowledgement is for this operation only. A declaration fixes both arities.
+    private primitive(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: FirstInput, reports: mut<Reports>): void {
+        const invocation = task.invocation;
+        const primitive = task.primitive;
         const syntax = context.bindings.syntax();
         const callee = invocation.callee(syntax);
-        const written = invocation.typeArgument(syntax);
-        if (invocation.acknowledged()) reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
-        else if (invocation.replacing(syntax, callee, reports)) {
+        const raw = primitive !== null && primitive.raw;
+        const count: uint32 = primitive === null ? 2 : primitive.count;
+        if (raw !== invocation.acknowledged()) {
+            if (raw) reports.report(Finding.plain(issueUNSAFE01, syntax.span(invocation.call), syntax.span(callee)));
+            else reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
+        } else if (invocation.primitiveArity(syntax, callee, count, 1, reports)) {
+            const written = invocation.typeArgument(syntax);
             const type = written === null ? null : argumentAt(context, written, callee, reports);
             if (written === null || type !== null) {
-                this.stack.push(new Replacing(invocation, type));
-                this.stack.push(new Request(invocation.argument(context.bindings, 0), null, invocation.checked, false));
-                return;
+                if (primitive !== null && primitive.same(primAllocate)) {
+                    const expected = invocation.expected;
+                    const types = context.headers.types();
+                    const inferred = expected !== null && types.kind(expected).same(new Kind(primitive.carrier)) ? types.argument(expected, 0) : null;
+                    const element = type ?? inferred;
+                    if (element !== null) {
+                        const target = ResourceUse.carrier(context, primitive, element);
+                        this.arguments(context, rows, invocation, target, reports);
+                        return;
+                    }
+                    const tree = context.bindings.syntax();
+                    reports.report(Finding.plain(issueCALL06, tree.span(invocation.call), tree.span(callee)));
+                } else {
+                    this.stack.push(new FirstInput(invocation, type, primitive));
+                    const first = invocation.argument(context.bindings, 0);
+                    if (primitive !== null && primitive.same(primEnclose) && type !== null) {
+                        this.input(context, invocation, 0, Destination.builtIn(type));
+                    } else this.stack.push(new Request(first, null, invocation.checked, false));
+                    return;
+                }
             }
         }
         this.stack.results.append(faulty(context, rows, invocation.node));
     }
 
-    // The place is there. It has its declared type here, also if a test has shown more of its value.
-    replacing(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Replacing, reports: mut<Reports>): void {
+    // A replacement uses the declared place even under a refinement. Other calls use the actual input.
+    firstInput(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: FirstInput, reports: mut<Reports>): void {
         const invocation = task.invocation;
+        const primitive = task.primitive;
         const given = this.stack.results.pop();
         const form = rows.expressions.at(given).meaning;
         if (is<Faulty>(form)) {
             this.stack.results.append(faulty(context, rows, invocation.node));
             return;
         }
-        const place = is<View>(form) ? form.base : given;
-        const type = task.type ?? rows.expressions.at(place).type;
-        const prior = this.stack.checks;
-        this.stack.push(new Apply(invocation, ResourceUse.replacing(type), prior));
-        this.input(context, invocation, 1, Destination.builtIn(type));
-        this.stack.push(new Ready(place));
+        const first = primitive === null && is<View>(form) ? form.base : given;
+        const type = rows.expressions.at(first).type;
+        let element = task.type;
+        if (element === null && primitive !== null && !primitive.same(primEnclose)) {
+            const types = context.headers.types();
+            if (!types.kind(type).same(new Kind(primitive.carrier))) {
+                const syntax = context.bindings.syntax();
+                reports.report(Finding.plain(issueCALL06, syntax.span(rows.expressions.at(first).node), syntax.span(invocation.call)));
+                this.stack.results.append(faulty(context, rows, invocation.node));
+                return;
+            }
+            element = types.argument(type, 0);
+        }
+        const use = primitive === null ? ResourceUse.replacing(element ?? type) : ResourceUse.carrier(context, primitive, element ?? type);
+        const checks = this.stack.checks;
+        this.stack.push(new Apply(invocation, use, checks));
+        for (let remaining = invocation.count(); remaining > 1; remaining -= 1) {
+            const node = invocation.argument(context.bindings, remaining - 1);
+            this.input(context, invocation, remaining - 1, use.expected(context, node, remaining - 1));
+        }
+        this.stack.push(new Ready(first));
     }
 
     // Asks for the value of an input whose type is known.

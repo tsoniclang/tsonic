@@ -1,4 +1,4 @@
-import { Append, AppendOwned, Clear, Insert, ListAction, MachineTarget, Pop, Push, Remove, Resize, Swap } from "./machine.js";
+import { End, Transfer, Put, Slide, Storage, Take, Append, AppendOwned, Clear, Insert, ListAction, MachineTarget, Pop, Push, Remove, Resize, Swap } from "./machine.js";
 import { AtomicOrders, PendingOrders, type OrderChoice } from "../../types/builtins/orders.js";
 import { addElements, type BuiltIn, builtClear, clearElements, type ElementUse, popElement, removeElement,
     resizeElements, swapElements } from "../../types/builtins/operations.js";
@@ -143,6 +143,15 @@ export class ElementAccess implements ImplicitlyCopyable {
 export function elementUse(target: Target): ElementAccess | null {
     if (is<MachineTarget>(target)) {
         const op = target.operation;
+        if (is<Storage>(op)) {
+            const action = op.action;
+            if (is<Put>(action)) return new ElementAccess(target.type, addElements, false, false);
+            if (is<Transfer>(action)) return new ElementAccess(target.type, addElements, false, true);
+            if (is<Take>(action)) return new ElementAccess(target.type, removeElement, false, false);
+            if (is<End>(action)) return new ElementAccess(target.type, clearElements, false, false);
+            if (is<Slide>(action)) return new ElementAccess(target.type, swapElements, false, false);
+            return null;
+        }
         if (!is<ListAction>(op)) return null;
         const action = op.action;
         const type = target.type;

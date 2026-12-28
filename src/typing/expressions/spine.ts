@@ -43,7 +43,7 @@ import { faulty, term } from "../places/findings.js";
 import { refine } from "../places/places.js";
 import { fixedInput, operatorOverloads } from "../inference/overloads.js";
 import { Apply } from "../calls/application.js";
-import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Replacing, Require, Settle, Then, Through, Weave,
+import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, FirstInput, Require, Settle, Then, Through, Weave,
     Selector, Sources } from "./tasks.js";
 import { SelectField, entryName } from "../collections/members.js";
 import { domainFloat64 } from "../../names/declarations/standard.js";
@@ -426,7 +426,7 @@ class Spine {
             else if (is<Selector>(task)) this.select(context, rows, task);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);
             else if (is<Through>(task)) this.calls.through(context, rows, task, reports);
-            else if (is<Replacing>(task)) this.calls.replacing(context, rows, task, reports);
+            else if (is<FirstInput>(task)) this.calls.firstInput(context, rows, task, reports);
             else if (is<Pair>(task)) this.next(context, rows, task, reports);
             else if (is<Then>(task)) {
                 const test = this.calls.stack.results.at(this.calls.stack.results.count() - 1);

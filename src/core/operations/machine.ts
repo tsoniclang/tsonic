@@ -2,7 +2,7 @@ import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js
 import { type Order, atomicElement, atomicInteger, permitsLoad, permitsStore, permitsUpdate } from "../../types/builtins/orders.js";
 import type { Kind } from "../../types/domains/domains.js";
 import { Block, type Carrier, UnsafeCell, Word } from "../../types/rows/carrier.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import { type TypeId, type PassingMode, mutablePassing, readPassing } from "../../types/rows/type-rows.js";
 import type { InstanceId } from "../storage/key.js";
 
 // Each family has a closed action type. Type and order arguments are never operands.
@@ -146,6 +146,20 @@ export class MachineTarget implements ImplicitlyCopyable {
         this.type = type;
         this.view = view;
     }
+}
+
+export function projection(target: MachineTarget): PassingMode | null {
+    const operation = target.operation;
+    if (is<SliceAction>(operation)) return is<PartToChange>(operation.action) ? mutablePassing : readPassing;
+    if (is<Storage>(operation)) {
+        if (is<Read>(operation.action)) return readPassing;
+        if (is<Edit>(operation.action)) return mutablePassing;
+    }
+    if (is<Interior>(operation)) {
+        if (is<Inspect>(operation.action)) return readPassing;
+        if (is<Access | Exclusive>(operation.action)) return mutablePassing;
+    }
+    return null;
 }
 
 export function validWord(operation: Atomic, element: Kind, address: boolean): boolean {

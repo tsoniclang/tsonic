@@ -172,7 +172,7 @@ atomic. A checked `Unsafe` thread claim must justify synchronization
 separately under part 9.
 
 A single-thread cache replaces an integer under its read receiver by
-`unsafe(() => replace(access(this.hits), n))` with no user call inside
+`replace(unsafe(() => access(this.hits)), n)` with no user call inside
 the access. Release the old value outside the access. Refuse
 `function bad(c: UnsafeCell<int32>): mut<int32, c> { return access(c); }`
 at the unacknowledged operation. Ordinary read receivers cannot be cast to
@@ -280,7 +280,7 @@ class Walk {
     nodes: borrow<Slice<Node>, nodes>;
     i: uint32;
     constructor(nodes: Slice<Node>) { this.nodes = nodes; this.i = 0; }
-    [operators.next](this: mut<Walk>): borrow<Node | null, this.nodes> {
+    [operators.next](this: mut<Walk>): borrow<Node | null, nodes> {
         if (this.i === this.nodes.len()) return null;
         const i = this.i;
         this.i += 1;
@@ -291,7 +291,11 @@ class Walk {
 [operators.iterate](this: Tree): origins<Walk, this> { return new Walk(this.nodes); }
 ```
 
-Here the nullable read result is written `borrow<Node | null, this.nodes>`.
+Here the nullable read result is written `borrow<Node | null, nodes>`.
+In the signature of an instance method a source name means an input of
+that method, else the loan field of the receiver with that name. If both
+exist, refuse the name at its place and suggest another name for the input.
+The form `this.nodes` is no type in TypeScript, so it is not a source.
 Evaluate the source once, keep its backing, construct the cursor, then
 advance once per round including the final empty result. End the exclusive
 call loan before entering the body. A tree traversal may keep two successive
@@ -300,7 +304,7 @@ extend a loan. Each iteration has a fresh binding. End the current item,
 then cursor, then any temporary backing on exit. Preserve the normal
 failure routes for cursor construction, advance, body and cleanup. A
 failed construction owes no cursor cleanup. Refuse a cursor returning
-`this.scratch` under `this.nodes` or a write to the tree while a node
+`this.scratch` under `nodes` or a write to the tree while a node
 is live. Owned sequences keep their separate close protocol. There is
 no synthesized interface implementation for built-in containers.
 

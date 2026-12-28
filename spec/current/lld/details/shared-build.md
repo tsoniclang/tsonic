@@ -244,7 +244,7 @@ the call. All other inputs use the ordinary inference rules.
   For part 26 section 5, resolve exactly one applicable public `iterate` and
   `next` pair from the receiver and visible bounds. Store both selected
   calls and the non-null item type on the loop. A result origin naming
-  `this.field` selects the incoming loan position of that field on
+  the name of a loan field selects the incoming loan position of that field on
   receiver input zero. Binding, substitution and erasure preserve that
   position. Check every return against its original support, excluding
   the mutable slot and anything assigned there later.
