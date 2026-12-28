@@ -72,7 +72,7 @@ and the unit sample interval.
 
 On Linux and macOS, `common/src/random.ts` takes a mutable byte slice.
 For an empty destination return without opening a file. Otherwise use
-`platform:fs.open` for read-only access to `/dev/urandom`. Read through
+`platform:fs.open` for read-only access to `/dev/random`. Read through
 `platform:io.read` at the current offset in blocks of at most 65536.
 Wait with `waitReady` on a retry. Reject premature EOF or an oversized
 answer. Advance only by the count delivered. Close the endpoint once
@@ -80,11 +80,11 @@ in a finally clause. Propagate failure even after a partial fill. Never
 substitute time, an uninitialized buffer or the math generator. Use
 this operation directly for random bytes and unpredictable suffixes.
 
-This requires the operating system device at that path. On Linux
-[early boot](https://man7.org/linux/man-pages/man4/urandom.4.html) can
-precede initialization of the entropy pool. Reading this device alone
-provides no check for that case. Include short reads, retry, premature
-EOF and release on every failing edge in the joint run.
+This requires the operating system device at that path. On
+[Linux 5.6 and later](https://man7.org/linux/man-pages/man4/random.4.html)
+the read can block during early boot until the random source is ready.
+Accept short reads. Include retry, premature EOF and release on every
+failing edge in the joint run.
 
 Math.random is a separate, nonsecure use. Keep one SplitMix64 state per
 executor in `platform:loop.slot`. Seed it once with eight system bytes
