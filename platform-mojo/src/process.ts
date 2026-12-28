@@ -1,7 +1,8 @@
 import { abort, chdir, getuid } from "std.os";
 import { argv } from "std.sys.arg";
 import { exit } from "std.sys.terminate";
-import { identityNumber as hostIdentity } from "service:process";
+import type { Endpoint } from "service:io";
+import { identityNumber as hostIdentity, signalSource as hostSignalSource } from "service:process";
 
 export function programArguments(): string[] {
     let result: string[] = [];
@@ -18,9 +19,14 @@ export function identityNumber(user: boolean, effective: boolean): uint32 {
     return hostIdentity(user, effective);
 }
 
+// The service already classifies its registration errors before transport.
+export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
+    return hostSignalSource(number);
+}
+
 export {
     processNumber, groupNumbers, executablePath, signalProcess, fileMask, accountNumber,
-    setNumber, setSupplementary, initializeGroups, resourceNumbers, addressLimit, signalSource,
+    setNumber, setSupplementary, initializeGroups, resourceNumbers, addressLimit,
     taskSnapshot
 } from "service:process";
 export type { Resources, TaskInfo } from "service:process";
