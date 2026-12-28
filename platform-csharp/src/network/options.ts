@@ -30,6 +30,18 @@ function keepAlive(socket: Socket, value: KeepAlive): void {
     socket.SetSocketOption(level, SocketOptionName.TcpKeepAliveRetryCount(), int32(10));
 }
 
+function sameAddress(left: IPAddress, right: IPAddress): boolean {
+    const family = left.AddressFamily();
+    if (family !== right.AddressFamily()) return false;
+    if (family === AddressFamily.InterNetworkV6() && left.ScopeId() !== right.ScopeId()) return false;
+    const a = left.GetAddressBytes();
+    const b = right.GetAddressBytes();
+    for (let i: int32 = 0; i < a.length(); i += 1) {
+        if (a.get(i) !== b.get(i)) return false;
+    }
+    return true;
+}
+
 function ipv6Index(local: Address): int64 {
     if (local.scope !== 0) return int64(local.scope);
     if (local.text === "::") return 0;
@@ -40,7 +52,7 @@ function ipv6Index(local: Address): int64 {
         const entries = props.UnicastAddresses();
         for (let j: int32 = 0; j < entries.Count(); j += 1) {
             const candidate = entries.get(j).Address();
-            if (!candidate.Equals(address.asBase())) continue;
+            if (!sameAddress(candidate, address)) continue;
             const v6 = props.GetIPv6Properties();
             if (v6 !== null) return int64(v6.Index());
         }
