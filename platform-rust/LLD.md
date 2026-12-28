@@ -1005,8 +1005,9 @@ Enforce the 253 cap separately from aligned capacity. Test counts 0, 1,
 
 ### S2.10. IPv6 conversion and sends with no rights
 
-Pass the sixteen octets of an IPv6 address by explicit value to
-Ipv6Addr.from. Read the port and scope from the same checked record.
+Pass the sixteen octets directly to Ipv6Addr.from in socket and
+interface conversion. The reader owns the Rust value copy for this
+fixed array. Read the port and scope from the same checked record.
 Test a scoped address with nonzero last octet.
 
 Keep the existing ordinary write for channel frames without rights,
