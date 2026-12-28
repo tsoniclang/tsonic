@@ -1,13 +1,34 @@
 import { mkdir, mkdtemp, readFile, writeFile, symlink } from "node:fs/promises";
 import { dirname, join, posix, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { assemble, runtimeSources } from "./target.mjs";
 import { commandPackage, dependency, host, root } from "./command-package.mjs";
 
 const action = process.argv[2];
 if (!["check", "build"].includes(action)) throw new Error("Expected check or build");
 const js = dependency("javascript","tsonic-js");
 const platformCheck = action === "check" && process.argv[3] === "--platform";
-const { sources, links } = await commandPackage(platformCheck);
+if (platformCheck) {
+    const bootstrap = process.env.TSONIC_CSHARP_COMMAND;
+    if (!bootstrap) throw Error("Set TSONIC_CSHARP_COMMAND to the built bootstrap");
+    await mkdir(".temp", { recursive: true });
+    const stage = await mkdtemp(resolve(".temp/catalog-"));
+    const cwd = join(stage, "command");
+    const runtime = join(stage, "runtime");
+    await assemble(cwd, dependency("node-csharp", "node-csharp"));
+    await runtimeSources(runtime);
+    const env = { ...process.env, TSONIC_CSHARP_RUNTIME: runtime };
+    for (const [command, ...args] of [
+        ["dotnet","restore","Command.csproj","--disable-build-servers"],
+        [process.execPath,resolve(bootstrap),"check"]
+    ]) {
+        const result = spawnSync(command, args, {cwd, env, stdio:"inherit"});
+        if (result.error) throw result.error;
+        if (result.status !== 0) process.exit(result.status ?? 1);
+    }
+    process.exit(0);
+}
+const { sources, links } = await commandPackage(false);
 const cases = process.argv[3] === "--cases";
 const fixtures = new Map();
 if (cases) {
@@ -24,28 +45,6 @@ async function put(file, content) {
     const path = join(cwd, file);
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, content, {flag:"wx"});
-}
-// A JS check resolves provider names even when it emits no files.
-// Adapt only the private catalog signatures for that host.
-if (platformCheck) {
-    for (const file of ["tool.mjs", "packages/assets.mjs"]) {
-        sources.set("backend/libraries/" + file, await readFile(join(root, "libraries", file)));
-    }
-    const bridge = JSON.stringify(posix.relative(join(cwd,"src/frontend/platform"), join(js,"dist/compiler/platform.mjs")));
-    const wide = JSON.parse(sources.get("frontend/platform/wide.rules.json"));
-    const direct = Object.keys(wide).filter(key => !["Wide","wideWords","highWord"].includes(key));
-    await put("src/frontend/platform/wide.mjs", `import { wideInteger, wideBits, wideWord } from ${bridge};
-export { ${direct.join(", ")} } from ${bridge};
-export const Wide = wideWord(0).constructor;
-export function wideWords(high, low) { return wideInteger({high,low}); }
-export function highWord(word) { return wideBits(word).high; }
-`);
-    await put("src/frontend/platform/ieee.mjs", `const view = new DataView(new ArrayBuffer(8));
-export function doubleBits(value) { view.setFloat64(0,value); return view.getBigUint64(0); }
-export function singleBits(value) { view.setFloat32(0,value); return view.getUint32(0); }
-export function doubleFrom(bits) { view.setBigUint64(0,bits); return view.getFloat64(0); }
-export function singleFrom(bits) { view.setUint32(0,bits); return view.getFloat32(0); }
-`);
 }
 for (const [file, data] of sources) {
     if (file === "backend/libraries/tool.mjs") {

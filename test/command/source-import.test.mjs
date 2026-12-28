@@ -1,3 +1,4 @@
+import { commandPackage } from "../../scripts/command-package.mjs";
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
@@ -6,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-function project(main, first = "platform/ieee.cs") {
+function project(main, first = "libraries/packages/assets.cs") {
     const cwd = mkdtempSync(join(tmpdir(), "ordinary source "));
     application(cwd);
     for (const dir of ["left", "right"]) mkdirSync(join(cwd, "src", dir), {recursive: true});
@@ -26,22 +27,22 @@ function build(cwd) {
 
 test("explicit C# sources use the checked file, real owner and public methods across aliases", () => {
     const cwd = project(`
-import { frontend_platform_ieee as Bits } from "./left/tools.cs";
+import { backend_libraries_packages_assets as Files } from "./left/tools.cs";
 import { Restored } from "./again";
 import { clock as Turns } from "./right/tools.cs";
 export async function main(): Task<void> {
-    const bits = Bits.doubleBits(3.5);
-    if (Restored.doubleFrom(bits) !== 3.5) throw new Error("wrong value");
+    const bytes = Files.image("src/main.ts", 4096);
+    if (Restored.digest(bytes).isEmpty) throw new Error("wrong value");
     await Turns.tick();
     if (Turns.Turns() !== 1) throw new Error("clock");
 }`);
-    writeFileSync(join(cwd, "src/again.ts"), 'export { frontend_platform_ieee as Restored } from "./left/tools.cs";');
+    writeFileSync(join(cwd, "src/again.ts"), 'export { backend_libraries_packages_assets as Restored } from "./left/tools.cs";');
     for (let i = 0; i < 2; ++i) {
         const result = build(cwd);
         assert.equal(result.status, 0, result.output);
         const source = moduleSource(cwd);
-        assert.match(source, /frontend_platform_ieee\.@doubleBits\(/);
-        assert.match(source, /frontend_platform_ieee\.@doubleFrom\(/);
+        assert.match(source, /backend_libraries_packages_assets\.@image\(/);
+        assert.match(source, /backend_libraries_packages_assets\.@digest\(/);
         assert.match(source, /clock\.@tick\(/);
     }
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"],
@@ -57,11 +58,43 @@ export function main(): void { clock.Turns(); }`);
 });
 
 test("explicit C# sources reject invalid compilation units at the import", () => {
-    const cwd = project(`import { frontend_platform_ieee as Bits } from "./left/tools.cs";
-export function main(): void { Bits.doubleBits(4.5); }`, "platform/ieee.ts");
+    const cwd = project(`import { backend_libraries_packages_assets as Files } from "./left/tools.cs";
+export function main(): void { Files.image("abc", 42); }`, "libraries/packages/assets.ts");
     const result = build(cwd);
     assert.notEqual(result.status, 0);
     assert.match(result.output, /tools\.cs.*error CS\d+/);
+});
+
+test("the C# compiler catalog preserves negative zero and the smallest single through BitConverter", async () => {
+    const cwd = project(`
+import { createFloatCodec, packFloat, unpackFloat } from "./frontend/platform/ieee";
+import { NumericBits } from "./frontend/platform/bits";
+import { wideInteger, wideLength, signedWide, unsignedWide, compareWide, wideBits, truncateWide } from "./frontend/platform/wide";
+export function main(): void {
+    const all = wideInteger(new NumericBits(0xffff_ffff, 0xffff_ffff));
+    const minus = signedWide(all, 64);
+    const restored = unsignedWide(minus, 64);
+    const words = wideBits(minus);
+    if (wideLength(all) !== 64 || compareWide(all, restored) !== 0) throw new Error("width");
+    if (words.low !== 0xffff_ffff || words.high !== 0xffff_ffff) throw new Error("words");
+    if (truncateWide(1.0 / 0.0) !== null) throw new Error("infinity");
+    let codec = createFloatCodec();
+    const negative = unpackFloat(codec, new NumericBits(0x8000_0000, 0), false);
+    const bits = packFloat(codec, negative, false);
+    const smallest = unpackFloat(codec, new NumericBits(0, 1), true);
+    const single = packFloat(codec, smallest, true);
+    if (bits.high !== 0x8000_0000 || bits.low !== 0 || single.low !== 1) throw new Error("bits");
+}`);
+    const {sources} = await commandPackage(true);
+    mkdirSync(join(cwd,"src/frontend/platform"), {recursive:true});
+    for (const file of ["ieee.ts","bitcast.ts","bits.ts","core.ts","wide.ts"]) {
+        const path = "frontend/platform/" + file;
+        writeFileSync(join(cwd,"src",path), sources.get(path));
+    }
+    const result = build(cwd);
+    assert.equal(result.status, 0, result.output);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers", "-c", "Release"],
+        {cwd, timeout: 60000});
 });
 
 test("metadata operator names produce a diagnostic at the call", () => {

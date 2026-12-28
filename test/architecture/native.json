@@ -11,9 +11,6 @@
     ["src/runtime/text/Position.cs", 109, "811e5276e7d6430b4457f8b44cb72850b216ed70f426dab6ea0de0e1f14cb412", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 2 §7, UTF-8 offset patch 369d4b34."]
   ],
   "remaining": [
-    ["libraries/tool.cs", 16, "60244a7734879dc5791106fc7a0e73852dfcd2be7eb9b277e71383cdfad3b452"],
-    ["platform/ieee.cs", 9, "cc332d173bda2c40b54dfda524e299924f26eb8023228da05e1eefb6caee7296"],
-    ["platform/wide.cs", 68, "9dc81b79c9e03acaae2e9ea021b76d1a8200c0a18e24abace5b1eb4694dd5660"],
     ["src/runtime/async/Alarm.cs", 50, "7b5cfca713a13a365437c0e2d2ec6f39f310b7b07ef5540a0acb861b989b7d37"],
     ["src/runtime/async/AsyncSequence.cs", 176, "7fd012c9595aa62041bc3eb8a4a959013b38d91eea2bbd35d8404ef838193e06"],
     ["src/runtime/async/Background.cs", 27, "771936f14c8ddf67150b8555fdc9a156f977e462a0c40753e247ac979a33214b"],
