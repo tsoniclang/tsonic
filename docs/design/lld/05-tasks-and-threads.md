@@ -363,3 +363,49 @@ For example, a host may poll a read once and call `std::mem::forget(read)` befor
 | `wake` from 4 threads racing a close and after it. No poll after the one close. Use the thread checker | runtime: `task` |
 | idle time | runtime: `poller` |
 | items of a sequence, 12 nested awaits, start and close, bytes for each waiting task | cost |
+
+## 13. Binding one Rust future to the common loop
+
+For the installed executor plan in part 7 §10, emit a private
+`tsonic_driver` module in the root. The common loop owns all queue,
+ticket, liveness, wait and shutdown decisions of §5. During comparison
+keep the existing native loop intact. Never dispatch one frame to both.
+Use the five private paths in the selection and their shared body
+failure bits. Use the actual port and three callback types of that
+plan. No operation or type is identified by a source spelling.
+
+- Obtain the port on the owner. Pin one owned future once. Keep the
+  frame and its typed success consumer together in an owner-local
+  slot. Resume and end are the ordinary stored arrows of part 4 §6
+  for this plan. Register them with the main and independent flags.
+  Enter queues the frame and returns its ticket before its first turn.
+  Install the waker at that point. Setup failure leaves no active poll.
+- A normal turn takes the frame out before polling. Pending restores
+  it and returns false. On delivery transfer the value to its typed
+  consumer and return true. A consumer with no use for a value calls
+  its checked end. Return execution or delivery failure to the common
+  loop. Keep no borrow of the slot across a call or release.
+- Stop uses the same ticket. The common loop serializes stop with
+  resume. End takes any remaining frame and uses §6 with its value
+  release operation once. After completion or failure the slot is
+  empty. A second end does no work. No frame or owner-local completion
+  state belongs to the wake right.
+- Use std::task::Wake with only the selected port and the ticket. Post
+  directly from either wake method. Rust must establish Send and Sync.
+  Part 9 makes loss of the only wake fatal. If the checked post call
+  returns an error terminate on that thread with an explanation.
+  For this path and the declared failure.damaged operation use one
+  printer for a best-effort diagnostic to standard error followed by
+  abort. No unwind, language handler or retry of the post.
+- Run passes the owner's typed offer callback, preserving the task bit
+  and the acceptance or failure result. The target keeps listener
+  registration and the final status sink. Neither is a second dispatcher.
+
+Record names and call forms in tree/item.ts and tree/tree.ts. Select
+them in project/emission.ts. Print the module in printer/frame.ts
+through printer/module.ts. Use emit/adapters/runtime.ts and
+printer/runtime.ts for the damaged operation. Check selected private
+calls and unchanged exports in test/command/host-graph.test.mjs. Check
+a completed delivery, a pending wake, stop while waiting, a late post,
+an escaping failure and one failing end with an isolated owner before
+replacing the native loop.
