@@ -420,14 +420,10 @@ the checkout containing this script. Start with a new directory. Stop
 if a command fails. Never fill a missing output from a previous run.
 
 1. Stage the Rust command with the host reader using `stageCommand`.
-   Compile its staged entry with the JavaScript compiler resolved by
-   the Rust checkout. Read authored bytes with compiler imports.
-   The Rust command source table identifies host implementations
-   by exact module. Use the staged tool so it reads the staged version.
-   Resolve package calls through the normal JavaScript library reader.
-   Bind each remaining project operation to the named export of its
-   recorded host. Refuse a missing host before writing the command.
-   Keep the generated command and its runtime together.
+   Pass the reader to the Rust checkout's buildCommand. Rust owns
+   compiler host identities and the JavaScript bootstrap. Execute
+   its returned entry on the producer. Its application graph selects
+   the runtime even for calls from the installed platform package.
    Use that same checkout's shared launcher to stage the Rust package
    metadata and its built runtime. Keep the normal package dependencies.
 2. Create the producer from `selection.mjs`. Install common and the Rust
