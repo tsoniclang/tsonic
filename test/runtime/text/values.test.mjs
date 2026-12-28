@@ -287,6 +287,18 @@ test("numbers are read only if the whole text is one that fits", () => {
     for (const source of ["", ".5", "1.", "1e", "NaN", "Infinity", "1e400", " 1", "0x10", "1,5"]) assert.deepEqual([text.readDouble(source), text.readSingle(source)], [null, null], source);
 });
 
+test("a host string with isolated surrogates still has bounded positions", () => {
+    for (const text of ["\ud800", "\udc00", "\ud800x", "x\udc00", "\ud800\ud800", "\udc00\udc00"]) {
+        const first = place.startOf(text);
+        const end = place.endOf(text);
+        assert.equal(place.nextPlace(first).at, 1);
+        assert.equal(place.previousPlace(end).at, text.length - 1);
+        assert.equal(place.placeAt(text, 1).at, 1);
+        assert.equal(place.nextPlace(end), null);
+        assert.equal(place.codeAt(end), null);
+    }
+});
+
 test("a position moves over whole characters and belongs to its text", () => {
     const source = "a\u{1f600}é\u{1f600}", places = [place.startOf(source)], codes = [];
     for (let next; (next = place.nextPlace(places.at(-1))) !== null;) { codes.push(place.codeAt(places.at(-1))); places.push(next); }
