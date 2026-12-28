@@ -1,3 +1,5 @@
+import { guard, type LoopGuard } from "@program/reads/guard";
+import { kindBoolean } from "@types/domains/domains";
 import { compareText, PlainSubject } from "@types/domains/operators";
 import { builtByteCount, builtSlice } from "@types/builtins/operations";
 import { uniform } from "../../layout/rounds.js";
@@ -51,13 +53,15 @@ function lend(code: Verified, answers: Nesting, ends: Releasing, source: Origina
 }
 
 class Operands {
+    readonly body: uint32;
     callsSelf: boolean;
     addresses: Uint32Vector;
     producers: Uint32Vector;
     loans: Uint32Vector;
     measured: Uint32Vector;
 
-    constructor(count: uint32) {
+    constructor(count: uint32, body: uint32) {
+        this.body = body;
         this.callsSelf = false;
         this.addresses = zeros(count);
         this.producers = zeros(count);
@@ -116,7 +120,7 @@ function forwarding(code: Verified, answers: Nesting, loan: OperationId, source:
     return false;
 }
 
-function inputs(code: Verified, answers: Nesting, layout: Layout, body: uint32, slots: mut<Operands>): Uint32Vector {
+function inputs(code: Verified, answers: Nesting, layout: Layout, program: Program, slots: mut<Operands>): Uint32Vector {
     let sites = zeros(code.body.operationCount());
     for (let i: uint32 = 0; i < code.actionCount(); i += 1) {
         const uses = code.uses(new Id<Action>(i));
@@ -125,7 +129,7 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, body: uint32, 
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = code.body.row(id).operation;
         if (is<Call>(operation) && is<Id<InstanceKey>>(operation.target)
-            && layout.selection.bodies.instance(operation.target) === body) slots.callsSelf = true;
+            && layout.selection.bodies.instance(operation.target) === slots.body) slots.callsSelf = true;
         if (is<Advance>(operation) && is<Produce>(operation.item)) slots.producers.replace(operation.source.position, 1);
         let suffix = scalar(operation) || is<Choose | Write | Call>(operation);
         const reads = code.uses(id);
@@ -150,7 +154,13 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, body: uint32, 
             const producer = at.producer;
             const made = code.body.row(producer).operation;
             const address = is<Call>(operation) && !is<BuiltInTarget>(operation.target) && is<Borrow>(made);
-            if ((!address && !scalar(made)) || code.fails(producer)) {
+            let plain = scalar(made);
+            if (is<Copy>(made) && (scalar(operation) || is<Choose>(operation))) {
+                const type = code.body.slot(made.result).type;
+                const kind = program.types.kind(type);
+                plain = (kind.numeric() || kind.same(kindBoolean)) && !layout.releasing.has(type);
+            }
+            if ((!address && !plain) || code.fails(producer)) {
                 suffix = false;
                 continue;
             }
@@ -219,8 +229,8 @@ export class Uses {
         this.stays = move(stays);
         this.fillers = fillers;
         const placement = nesting(code, late);
-        let slots = new Operands(code.body.slotCount());
-        this.consumers = inputs(code, placement, layout, body, slots);
+        let slots = new Operands(code.body.slotCount(), body);
+        this.consumers = inputs(code, placement, layout, program, slots);
         this.slots = move(slots);
         this.placement = move(placement);
     }
@@ -230,6 +240,10 @@ export class Uses {
     localFrame(position: uint32): uint32 { return this.framesAt.count() === 0 ? 0 : this.framesAt.at(position); }
 
     producer(slot: Id<Slot>): boolean { return this.slots.producers.at(slot.position) !== 0; }
+
+    condition(code: Verified, loop: OperationId): LoopGuard | null {
+        return guard(code, this.placement, loop);
+    }
 
     spares(id: OperationId): boolean { return this.placement.spares(id); }
 

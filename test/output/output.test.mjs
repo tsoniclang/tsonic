@@ -190,7 +190,7 @@ test("fixed literals and zero fill preserve the extent without a Vec", () => {
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /\[i32; 2\]/);
     assert.match(code, /\[i32; 1024\]/);
-    assert.match(code, /\[\(0u64 as i32\); 1024\]/);
+    assert.match(code, /\[0i32; 1024\]/);
     assert.doesNotMatch(code, /Vec<|vec!\[/);
 });
 

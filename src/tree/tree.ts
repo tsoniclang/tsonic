@@ -11,7 +11,7 @@ import type { Expression, Mapping, Initializer, Projection, VariantPath } from "
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import { Visit, Depart, Resume, forwardRound, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
+import { Jump, localJump, repeatLoop, Visit, Depart, Resume, forwardRound, type Offer, type Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -92,6 +92,38 @@ export class Tree {
         return new Visit(loop, request, block, routes, relay);
     }
 
+    // Only an unlabelled local exit can use Rust's implicit destination.
+    // Counts are per label. A new function can reuse the same numbers.
+    directLoop: uint32;
+    private exits: Uint32Vector;
+    private continues: Uint32Vector;
+
+    openLoop(this: mut<Tree>, label: uint32, direct: boolean): uint32 {
+        const enclosing = this.directLoop;
+        this.directLoop = direct ? label + 1 : 0;
+        this.exits.extend(label + 1);
+        this.continues.extend(label + 1);
+        this.exits.replace(label, 0);
+        this.continues.replace(label, direct ? 0 : 1);
+        return enclosing;
+    }
+
+    outer(label: uint32): boolean { return this.exits.at(label) !== 0; }
+
+    step(label: uint32): boolean { return this.continues.at(label) > 1; }
+
+    body(this: mut<Tree>, label: uint32, rows: mut<IdList<Statement>>): Block {
+        if (rows.count() !== 0) {
+            const last = this.statementAt(rows.at(rows.count() - 1));
+            if (is<Jump>(last) && last.label === label && (last.target === "break 'step" || last.target === "continue")) {
+                rows.pop();
+                const count = this.continues.at(label);
+                if (last.target === "break 'step") this.continues.replace(label, count - 1);
+            }
+        }
+        return this.block(rows);
+    }
+
     private nested: Uint32Vector;
 
     substitute(this: mut<Tree>, slot: Id<Binding>, value: Id<Expression>): void {
@@ -156,6 +188,9 @@ export class Tree {
         this.transfers = new Rows<Resume>();
         this.localKeys = new Uint32Vector(0xffff_ffff);
         this.declarations = new IdList<Statement>();
+        this.directLoop = 0;
+        this.exits = new Uint32Vector(0xffff_ffff);
+        this.continues = new Uint32Vector(0xffff_ffff);
         this.nested = new Uint32Vector(0xffff_ffff);
         this.references = new Uint32Vector(0xffff_ffff);
         this.elements = new Uint32Vector(0xffff_ffff);
@@ -183,7 +218,24 @@ export class Tree {
         return this.expressions.add(new VerifiedAccess(id));
     }
 
-    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> { return this.statements.add(statement); }
+    addStatement(this: mut<Tree>, statement: Statement): Id<Statement> {
+        if (is<Jump>(statement)) {
+            const label = statement.label;
+            if (statement.target === "break 'outer") {
+                if (this.directLoop === label + 1) return this.statements.add(localJump(label, true));
+                this.exits.replace(label, 1);
+            } else if (statement.target === "break 'step") {
+                if (this.directLoop === label + 1) return this.statements.add(localJump(label, false));
+                const count = this.continues.at(label);
+                if (count === 0) {
+                    this.exits.replace(label, 1);
+                    return this.statements.add(repeatLoop(label));
+                }
+                this.continues.replace(label, count + 1);
+            }
+        }
+        return this.statements.add(statement);
+    }
 
     statementAt(id: Id<Statement>): Statement { return this.statements.at(id); }
 

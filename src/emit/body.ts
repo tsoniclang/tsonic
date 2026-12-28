@@ -1,3 +1,4 @@
+import { Literal } from "../tree/literal.js";
 import type { Prefixes } from "./operations/prefix.js";
 import { internal } from "../selection/diagnostic.js";
 import { wayCompleted, wayEnded, wayLeft, wayFailed, wayYes, wayNo } from "@core/bodies/edge";
@@ -19,12 +20,13 @@ import { parts } from "./operations/parts.js";
 import { Unpack, UnpackList } from "@core/operations/parts";
 import { Split } from "@core/operations/split";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "@core/operations/transfer";
-import type { Block } from "@core/storage/block";
+import { Block } from "@core/storage/block";
+import { LoopBody } from "@core/bodies/release";
 import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { Assign, FilledObject, EmptyObject, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, type Statement } from "../tree/statement.js";
-import { Address } from "../tree/expression.js";
+import { Assign, FilledObject, EmptyObject, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, LoopHead, type Statement } from "../tree/statement.js";
+import { Address, type Expression } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
 import type { Ending } from "./releases/ending.js";
@@ -153,7 +155,8 @@ export class Writer {
         const failed = this.ending.block(tree, errors, false);
         if (failed === null && is<Assign>(action) && !tree.bindings.at(action.target).manual) {
             const value = tree.expressions.at(action.value);
-            if (is<Address>(value) && this.fixed(tree, program, code, id) || !is<Copy>(op) && this.frame.uses.nested(id)) {
+            const nested = this.frame.uses.nested(id) && (!is<Copy>(op) || !is<Address>(value));
+            if (nested || is<Address>(value) && this.fixed(tree, program, code, id)) {
                 tree.substitute(action.target, action.value);
                 return;
             }
@@ -191,19 +194,53 @@ export class Writer {
         if (is<Call>(op)) return call(tree, this.ending, program, code, id);
         if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op)) return transfer(tree, this.frame, program, code, op);
         if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op) || is<Unary>(op) || is<Convert>(op)) return compute(tree, this.frame, program, code, id);
-        if (is<Protect>(op)) return this.protectedBlock(tree, program, code, id, op);
-        if (is<Choose>(op)) return this.choices(tree, program, code, id);
-        if (!is<Loop>(op)) return null;
+        if (is<Protect>(op) || is<Choose>(op)) {
+            // Rust requires a named jump across an intervening labelled block.
+            const enclosing = tree.directLoop;
+            if (is<Protect>(op) || this.following(code, op.no) !== null) tree.directLoop = 0;
+            const result = is<Protect>(op) ? this.protectedBlock(tree, program, code, id, op)
+                : this.choices(tree, program, code, id);
+            tree.directLoop = enclosing;
+            return result;
+        }
+        return is<Loop>(op) ? this.repeat(tree, program, code, id, op) : null;
+    }
+
+    private repeat(tree: mut<Tree>, program: Program, code: Verified, id: OperationId, op: Loop): Statement | Refusal | null {
+        const label = op.mark.position;
+        const traversalLoop = code.request(id) !== null;
+        const enclosing = tree.openLoop(label, !traversalLoop && op.step.count === 0);
+        const grant = this.frame.uses.condition(code, id);
+        let prepare = new IdList<Statement>();
+        let condition: Id<Expression> | null = null;
         let first = new IdList<Statement>();
         let second = new IdList<Statement>();
         const number = this.outline.inside(id);
-        const left = this.write(tree, program, op.body, number, first);
-        if (left !== null) return left;
+        if (grant !== null && is<LoopBody>(grant.phase) && code.completes(id)) {
+            const scope = code.body.row(grant.scope).operation;
+            const branch = code.body.row(grant.choice).operation;
+            if (!is<Scope>(scope) || !is<Choose>(branch)) return null;
+            this.ending.flags.declare(tree, this.ending.plan, scope.mark, prepare);
+            const reason = this.rows(tree, program, scope.body, scope.body.count - 1, prepare);
+            if (reason !== null) return reason;
+            condition = operand(tree, this.frame, program, code, branch.test);
+            if (condition === null) return null;
+            const test = tree.expressions.at(condition);
+            if (prepare.count() === 0 && is<Literal>(test) && test.type.name === "bool" && test.low !== 0) condition = null;
+            const rest = new Block(op.body.first + 1, op.body.count - 1);
+            const left = this.rows(tree, program, rest, rest.count, first);
+            if (left !== null) return left;
+        } else {
+            const left = this.write(tree, program, op.body, number, first);
+            if (left !== null) return left;
+        }
         const right = this.write(tree, program, op.step, this.sibling(number), second);
         if (right !== null) return right;
-        const a = tree.block(first);
+        tree.directLoop = enclosing;
+        const a = traversalLoop ? tree.block(first) : tree.body(label, first);
         const b = tree.block(second);
-        const loop = new Repeat(op.mark.position, a, b, traversal(tree, this.frame, program, code, id));
+        const head = new LoopHead(tree.block(prepare), condition, tree.outer(label), tree.step(label));
+        const loop = new Repeat(label, a, b, traversal(tree, this.frame, program, code, id), head);
         const source = this.frame.layout.rounds.source(this.frame.uses.body, id);
         return source === 0 ? loop : tree.visit(this.frame.first + source - 1, loop);
     }

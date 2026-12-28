@@ -9,6 +9,15 @@ export function numberText(value: Literal): string {
     if (name === "f32" || name === "tsonic_runtime::F16" || name === "tsonic_runtime::BF16") {
         return concat(concat(name, "::from_bits("), concat(decimal(value.low), ")"));
     }
-    const digits = name === "u64" || name === "i64" ? integerDigits(value.high, value.low, false) : decimal(value.low);
-    return concat(concat("(", digits), concat("u64 as ", concat(name, ")")));
+    if (name === "u64" || name === "i64") {
+        const digits = integerDigits(value.high, value.low, name === "i64");
+        const literal = concat(digits, name);
+        return name === "i64" && value.high >= 0x8000_0000 ? concat(concat("(", literal), ")") : literal;
+    }
+    const bits = name === "i8" || name === "u8" ? value.low % 256
+        : name === "i16" || name === "u16" ? value.low % 65536 : value.low;
+    if (name === "i8" && bits >= 128) return concat(concat("(-", decimal(256 - bits)), "i8)");
+    if (name === "i16" && bits >= 32768) return concat(concat("(-", decimal(65536 - bits)), "i16)");
+    if (name === "i32" && bits >= 0x8000_0000) return concat(concat("(-", decimal(0xffff_ffff - bits + 1)), "i32)");
+    return concat(decimal(bits), name);
 }

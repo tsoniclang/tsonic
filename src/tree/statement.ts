@@ -99,13 +99,29 @@ export class ReadNext implements ImplicitlyCopyable {
     }
 }
 
+export class LoopHead implements ImplicitlyCopyable {
+    readonly prepare: Block;
+    readonly test: Id<Expression> | null;
+    readonly outer: boolean;
+    readonly step: boolean;
+
+    constructor(prepare: Block, test: Id<Expression> | null, outer: boolean, step: boolean) {
+        this.prepare = prepare;
+        this.test = test;
+        this.outer = outer;
+        this.step = step;
+    }
+}
+
 export class Repeat implements ImplicitlyCopyable {
+    readonly head: LoopHead;
     readonly traversal: Traversal | null;
     readonly label: uint32;
     readonly body: Block;
     readonly step: Block;
 
-    constructor(label: uint32, body: Block, step: Block, traversal: Traversal | null) {
+    constructor(label: uint32, body: Block, step: Block, traversal: Traversal | null, head: LoopHead) {
+        this.head = head;
         this.traversal = traversal;
         this.label = label;
         this.body = body;
@@ -125,6 +141,14 @@ export class Jump implements ImplicitlyCopyable {
 
 export function exitChoice(label: uint32): Jump {
     return new Jump(label, "break 'choice");
+}
+
+export function localJump(label: uint32, exit: boolean): Jump {
+    return exit ? new Jump(label, "break") : new Jump(label, "continue");
+}
+
+export function repeatLoop(label: uint32): Jump {
+    return new Jump(label, "continue 'outer");
 }
 
 export function exitLoop(label: uint32): Jump {

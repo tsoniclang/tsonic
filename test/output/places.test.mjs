@@ -34,7 +34,7 @@ test("a field update keeps the two accesses on the selected field", () => {
             add(p, n);
             return p.x + p.y;
         }`);
-    assert.match(body, /(\w+) = (\(\*\w+\)\.field0);[\s\S]*\2 = \(\1\)\.wrapping_add/);
+    assert.match(body, /(\(\*\w+\)\.field0) = \(\1\)\.wrapping_add\(\w+\)/);
     assert.doesNotMatch(body, /&raw mut \(\*\w+\)\.field0;/);
     checkClient(project, "assert_eq!(library::result(4), 14);");
 });
@@ -127,4 +127,75 @@ test("text predicates borrow a string or use a literal scalar and count both wid
         assert_eq!(library::measure(&s, &Text::literal("B")), 10);
         assert_eq!(library::measure(&s, &Text::literal("")), 10);
         assert_eq!(library::measure(&s, &Text::literal("C")), 0);`);
+});
+
+test("a granted loop guard reads scalar operands in the header and leaves local jumps plain", () => {
+    const { project, body } = example(`
+        export function count(n: int32): int32 {
+            let i: int32 = 0;
+            while (i < n) {
+                i += 1;
+                if (i === 2) continue;
+                if (i === 4) break;
+            }
+            return i;
+        }`);
+    assert.match(body, /while [^\n]*<[^\n]*\{/);
+    assert.doesNotMatch(body, /'outer|'step|u64 as/);
+    assert.match(body, /continue;/);
+    assert.match(body, /break;/);
+    checkClient(project, "assert_eq!(library::count(0), 0); assert_eq!(library::count(6), 4);");
+});
+
+test("a continue reaches its step and a post-test follows the first update", () => {
+    const { project, body } = example(`
+        export function sum(n: int32): int32 {
+            let sum: int32 = 0;
+            for (let i: int32 = 0; i < n; i += 1) {
+                if (i === 2) continue;
+                sum += i;
+            }
+            do { sum += 1; } while (sum < n);
+            return sum;
+        }`);
+    assert.match(body, /while [^\n]*<[^\n]*\{/);
+    assert.match(body, /break 'step\d+;/);
+    assert.match(body, /loop \{[\s\S]*wrapping_add[\s\S]*if !\(/);
+    checkClient(project, "assert_eq!(library::sum(0), 1); assert_eq!(library::sum(5), 9);");
+});
+
+test("failure at a repeated condition reaches its original handler after one update", () => {
+    const { project } = example(`
+        function test(i: int32): boolean {
+            if (i === 1) throw new Error("done");
+            return i === 0;
+        }
+        export function count(): int32 {
+            let i: int32 = 0;
+            try { while (test(i)) { i += 1; } } catch (e) { return i; }
+            return -1;
+        }`);
+    checkClient(project, "assert_eq!(library::count(), 1);");
+});
+
+test("integer literals keep their signed minimum and unsigned maximum without a cast", () => {
+    const { project, body } = example(`
+        export function small(): int8 { return -128; }
+        export function large(): uint32 { return 4294967295; }
+        export function half(): int16 { return -32768; }
+        export function low(): int32 { return -2147483648; }`);
+    assert.doesNotMatch(body, /u64 as/);
+    assert.match(body, /4294967295u32/);
+    checkClient(project, `assert_eq!(library::small(), i8::MIN); assert_eq!(library::large(), u32::MAX);
+        assert_eq!(library::half(), i16::MIN); assert_eq!(library::low(), i32::MIN);`);
+});
+
+test("an unconditional loop keeps the return type of its exits", () => {
+    const { project, body } = example(`
+        export function positive(n: int32): int32 {
+            while (true) { if (n > 0) return n; return 1; }
+        }`);
+    assert.match(body, /loop \{/);
+    assert.doesNotMatch(body, /while true/);
+    checkClient(project, "assert_eq!(library::positive(-1), 1); assert_eq!(library::positive(3), 3);");
 });

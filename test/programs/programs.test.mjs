@@ -58,9 +58,9 @@ export function main(): void {
     let changes = 0;
     const files = project.files.map(file => ({
         ...file,
-        text: file.text.replace(/break 'step(\d+);/g, (_, label) => {
+        text: file.text.replace(/\bcontinue;/g, () => {
             changes++;
-            return "break 'outer" + label + ";";
+            return "break;";
         }),
     }));
     assert.equal(changes, 1);

@@ -1,3 +1,4 @@
+import { opening, jump, stepLabel } from "./loop.js";
 import { pinned } from "./frame.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
@@ -87,10 +88,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     else if (is<Return>(row)) returned(out, tree, row);
     else if (is<Branch | Choice>(row)) return branch(out, tree, row);
     else if (is<Repeat>(row)) return repeat(out, tree, row);
-    else if (is<Jump>(row)) {
-        out.text(row.target);
-        out.text(decimal(row.label));
-    }
+    else if (is<Jump>(row)) jump(out, row);
     out.text(";");
 }
 
@@ -145,26 +143,33 @@ function readNext(out: mut<Writer>, tree: Tree, row: ReadNext): void {
 }
 
 function repeat(out: mut<Writer>, tree: Tree, row: Repeat): void {
-    const scan = row.traversal;
-    if (scan !== null) {
-        out.text("let mut iter");
-        out.text(decimal(scan.request));
-        out.text(" = ");
-        expression(out, tree, scan.iterator);
-        out.text(";");
-        out.line();
+    opening(out, tree, row);
+    const test = row.head.test;
+    if (test !== null) {
+        if (row.head.prepare.count !== 0) {
+            out.text("{");
+            out.depth += 1;
+            out.line();
+            sequence(out, tree, row.head.prepare);
+        }
+        expression(out, tree, test);
+        if (row.head.prepare.count !== 0) {
+            out.depth -= 1;
+            out.line();
+            out.text("}");
+        }
+        out.text(" ");
     }
-    out.text("'outer");
-    out.text(decimal(row.label));
-    out.text(": loop {");
+    if (!row.head.step && row.step.count === 0) return block(out, tree, row.body);
+    out.text("{");
     out.depth += 1;
     out.line();
-    out.text("'step");
-    out.text(decimal(row.label));
-    out.text(": ");
+    if (row.head.step) stepLabel(out, row);
     block(out, tree, row.body);
-    out.line();
-    block(out, tree, row.step);
+    if (row.step.count !== 0) {
+        out.line();
+        block(out, tree, row.step);
+    }
     out.depth -= 1;
     out.line();
     out.text("}");
@@ -426,9 +431,11 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
     if (is<Literal>(test) && test.type.name === "bool") {
         return block(out, tree, test.low === 0 ? row.no : row.yes);
     }
-    out.text("if ");
+    const inverse = row.yes.count === 0 && row.no.count !== 0;
+    out.text(inverse ? "if !(" : "if ");
     expression(out, tree, row.test);
-    out.text(" ");
+    out.text(inverse ? ") " : " ");
+    if (inverse) return block(out, tree, row.no);
     block(out, tree, row.yes);
     if (row.no.count === 0) return;
     out.text(" else ");
