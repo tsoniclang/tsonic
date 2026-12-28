@@ -54,7 +54,7 @@ async function forNode(write, output, sources) {
     await symlink(join(root, "node_modules"), join(output, "node_modules"));
 }
 
-export async function commandPackage(directory) {
+export async function commandPackage(directory, reader = null) {
     if (!existsSync(platform)) {
         throw new Error("Missing dist/compiler/platform.mjs. Run npm run build -- --runtime in tsonic-rust before staging the command.");
     }
@@ -66,12 +66,22 @@ export async function commandPackage(directory) {
         await writeFile(join(output, path), content, { flag: "wx" });
     };
     const sources = await commandSources();
+    let main = "src/backend/command/main.ts";
+    if (reader !== null) {
+        const host = "backend/command/host-command.ts";
+        const projection = "backend/command/reader.ts";
+        if (sources.has(host) || sources.has(projection)) throw new Error("Duplicate service command module");
+        const entry = await readFile(new URL("./host-command.ts", import.meta.url), "utf8");
+        await write("src/" + host, placed(host, entry));
+        await write("src/" + projection, placed(projection, await readFile(reader, "utf8")));
+        main = "src/" + host;
+    }
     await forNode(write, output, sources);
     for (const [path, { text, rules }] of sources) {
         await write("src/" + path, text);
         if (rules !== null) await write("src/" + path.replace(/ts$/, "rules.json"), JSON.stringify(rules, null, 4) + "\n");
     }
-    await write("tsonic.json", JSON.stringify({ main: "src/backend/command/main.ts", targets: ["js"] }) + "\n");
+    await write("tsonic.json", JSON.stringify({ main, targets: ["js"] }) + "\n");
 }
 
 if (import.meta.main) {
