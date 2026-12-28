@@ -14,6 +14,7 @@ import { FileText, Findings } from "./output/finding";
 import { Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
 import { prepare, writeOutput } from "./output/write";
+import { Archives } from "./package/archives";
 import { Package, checkInternal, modulesOf, nativePath } from "./package/files";
 import { Libraries } from "./package/libraries";
 import { Sources, isFile, shown } from "./package/sources";
@@ -174,7 +175,9 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
 }
 
 function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, collecting: Collecting, build: boolean): int32 {
-    let output = new Output();
+    let archives = new Archives();
+    for (const row of collecting.libraries.packages) archives.register(row);
+    let output = new Output(move(archives));
     for (const folder of collecting.libraries.folders) output.uses(folder);
     for (const path of collecting.files()) output.uses(path);
     target.emit(program, plan, output);

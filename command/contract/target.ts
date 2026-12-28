@@ -26,6 +26,7 @@ export class Invented<Backend extends Target> implements Target {
     private more: string | null;
     // The path of a file that the target says it has read.
     private reads: string | null;
+    private requests: string[];
     // How often the target was asked for descriptions.
     private asked: uint32;
 
@@ -36,6 +37,7 @@ export class Invented<Backend extends Target> implements Target {
         this.links = false;
         this.more = null;
         this.reads = null;
+        this.requests = [];
         this.asked = 0;
     }
 
@@ -56,6 +58,7 @@ export class Invented<Backend extends Target> implements Target {
         if (more !== null) this.more = more.text;
         const reads = own.text("reads");
         if (reads !== null) this.reads = reads.text;
+        for (const request of own.texts("archives")) this.requests.add(request.text);
         readExports(own, plan);
         const entry = own.text("entry");
         if (entry !== null) plan.entry(entry, "go");
@@ -94,6 +97,11 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
+        for (const request of this.requests) {
+            const parts = request.split(" ");
+            const file = output.archive(parts[0], parts[1], parts[2], parts[3]);
+            if (file === null) return;
+        }
         const rows = programModules(program);
         let lines: string[] = [];
         for (let position: uint32 = 0; position < rowCount(rows); position += 1) {
