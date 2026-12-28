@@ -1,10 +1,10 @@
 // Lowering §24.1. Select a private implementation through shared requests.
 import { Id } from "@base/identity/id";
-import type { Body } from "@core/bodies/body";
+import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import type { OperationRow } from "@core/operations/operation";
 import type { ExternalKey, InstanceId } from "@core/storage/key";
-import { is, type mut, type uint32 } from "@platform/core";
+import { is, move, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -16,22 +16,13 @@ import { produces } from "@types/domains/domains";
 import { concat, decimal } from "../platform/format.js";
 
 export class ReportRequests {
-    providers: Providers;
+    readonly providers: Providers;
     private readonly factory: InstanceId;
-    private requests: List<uint32>;
+    private readonly requests: List<uint32>;
 
-    constructor(program: Program, factory: InstanceId) {
-        this.providers = new Providers();
-        this.factory = factory;
-        this.requests = createList<uint32>();
-        this.externalSites(program);
-        const bodies = new BodyList(program);
-        for (let i: uint32 = 0; i < bodies.count; i += 1) {
-            this.constructions(i, bodies.code(program, i).body);
-        }
-    }
-
-    private externalSites(this: mut<ReportRequests>, program: Program): void {
+    constructor(program: Program, factory: InstanceId, executor: ExecutorPlan | null, idle: InstanceId | null) {
+        let providers = new Providers();
+        let requests = createList<uint32>();
         for (let i: uint32 = 0; i < program.externals(); i += 1) {
             const id = new Id<ExternalKey>(i);
             const row = program.external(id);
@@ -39,21 +30,33 @@ export class ReportRequests {
             const delayed = produces(program.types.kind(row.signature.result));
             const role = effects.runtime ?? "";
             if (role !== "failure.detail" && role !== "failure.claim" && !effects.mayFail && !(delayed && (effects.executionMayFail || effects.closeMayFail))) continue;
-            const request = this.providers.adapter(id, this.factory);
-            appendRow(this.requests, request);
+            const request = providers.adapter(id, factory);
+            appendRow(requests, request);
         }
-    }
-
-    private constructions(this: mut<ReportRequests>, index: uint32, body: Body): void {
-        for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
-            const id = new Id<OperationRow>(i);
-            const operation = body.row(id).operation;
-            if (!is<Call>(operation)) continue;
-            const target = operation.target;
-            if (!is<BuiltInTarget>(target) || !target.operation.same(builtError)) continue;
-            const request = this.providers.operation(index, id, this.factory);
-            appendRow(this.requests, request);
+        const bodies = new BodyList(program);
+        for (let index: uint32 = 0; index < bodies.count; index += 1) {
+            const body = bodies.code(program, index).body;
+            for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
+                const id = new Id<OperationRow>(i);
+                const operation = body.row(id).operation;
+                if (!is<Call>(operation)) continue;
+                const target = operation.target;
+                if (!is<BuiltInTarget>(target) || !target.operation.same(builtError)) continue;
+                const request = providers.operation(index, id, factory);
+                appendRow(requests, request);
+            }
         }
+        if (executor !== null) providers.executor(executor);
+        if (idle !== null) {
+            for (let i: uint32 = 0; i < program.externals(); i += 1) {
+                const id = new Id<ExternalKey>(i);
+                const role = program.external(id).rules.effects.runtime;
+                if (role !== null && role === "loop.idle") providers.adapter(id, idle);
+            }
+        }
+        this.factory = factory;
+        this.requests = move(requests);
+        this.providers = move(providers);
     }
 
     check(program: Program, plan: ProviderPlan): Refusal | null {

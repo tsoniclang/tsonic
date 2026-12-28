@@ -21,15 +21,7 @@ export function selectForOutput(program: Program, entries: List<Choice>, source:
         if (executor !== null) return new Refusal("MOJO_LINK", "A common executor requires the checked failure provider", null);
         return selectExports(program, entries);
     }
-    let reports = new ReportRequests(program, source.factory);
-    if (executor !== null) reports.providers.executor(executor);
-    if (idle !== null) {
-        for (let i: uint32 = 0; i < program.externals(); i += 1) {
-            const id = new Id<ExternalKey>(i);
-            const role = program.external(id).rules.effects.runtime;
-            if (role !== null && role === "loop.idle") reports.providers.adapter(id, idle);
-        }
-    }
+    const reports = new ReportRequests(program, source.factory, executor, idle);
     const result = selectWithProviders(program, entries, reports.providers);
     if (is<ProviderIssue>(result)) return providerProblem(program, result);
     if (is<SelectionIssue>(result)) return exportIssue(program, entries, result);

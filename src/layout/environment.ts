@@ -17,7 +17,6 @@ import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
 import { Stays } from "@program/targets/control/stays";
 import type { TypeId } from "@types/rows/type-rows";
-
 import { forwarded } from "./thread.js";
 
 // Where the environment of each closure lies.
@@ -61,7 +60,7 @@ export class Environments {
                 this.builds.replace(operation.body.position, id.position);
                 if (operation.captures.count === 0) continue;
                 const type = code.body.slot(operation.result).type;
-                if (program.types.callableOnce(type)) this.consuming.replace(operation.body.position, 1);
+                if (program.callableOnce(type)) this.consuming.replace(operation.body.position, 1);
                 if (selection.index.body(body)) this.capturedTypes.replace(type.position, 1);
                 if (!this.block(operation.body) && stays.inside(program, id)) continue;
                 this.blocks.replace(operation.body.position, 1);
