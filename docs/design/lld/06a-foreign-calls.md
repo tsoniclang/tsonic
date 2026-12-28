@@ -213,3 +213,29 @@ the evaluation order. Use the ordinary Rust casts in emit/values and
 emit/operations. No conversion for a direct field. Never lend a temporary
 as the mutable place. Check both signs, an opposite-sign mapping and a
 record of a raw pointer and a length reached through another record.
+
+## 8. A callback with a native I/O result
+
+An unsafe operation can retain a zero-input function returning
+std::io::Result<()>. In libraries/forms.ts preserve that conversion at
+the callback leaf. In libraries/overloads.ts describe it as an owned
+function returning void, with native acceptance of its error, the
+actual call multiplicity and an explicit static lifetime. The callee
+takes a Rust error on failure. The source caller still acknowledges
+the operation, including the context in which the callback will run.
+
+A successful link requires the original closure, owned scalar captures
+and a body representable by scalar tests, acknowledged native calls,
+success, and an immediate native I/O error return. Check the actual
+operations and the complete exit work. The ordinary Tsonic function
+adapter cannot satisfy this form. Refuse a missing proof at the link.
+Never convert a general Tsonic error into a system error, or a native
+callback failure into a panic.
+
+For the Unix process hook the program author proves that each selected
+operation is valid between fork and exec. Capture the descriptor number
+and the detachment flag. The closure must do no allocation, formatting,
+locking, runtime entry, managed destruction or dynamic dispatch. Read
+the system error before any intervening work. Inspect the generated
+success and both failed exits. Check an unacknowledged use, an
+unrepresentable throw and a non-scalar capture as well.
