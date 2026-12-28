@@ -1,8 +1,9 @@
 import { includes, words } from "../text/tables";
-import { ranges } from "./properties";
-import { foldData, foldIndex } from "./data";
+import { rangeData, foldData, foldIndex } from "./data";
 
 // Immutable constant data is shared by all active searches.
+const ranges = words(rangeData);
+
 export class Unicode {
     private readonly entries: uint32[];
     readonly groups: uint32[];

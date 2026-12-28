@@ -46,7 +46,7 @@ export class Atomic<T extends Copy> {
 
     constructor(v: T) { this.word = init<T>(v); }
 
-    load(): T {
+    load(): origins<T, this> {
         return load<T, 4>(this.word);
     }
 
@@ -138,6 +138,12 @@ export class Atomic<T extends Copy> {
         return compareExchange<T, 0, 0>(this.word, expected, desired);
     }
 
+    compareExchange(expected: T, desired: T, success: Relaxed, failure: Acquire): origins<T, this> {
+        return compareExchange<T, 0, 1>(this.word, expected, desired);
+    }
+    compareExchange(expected: T, desired: T, success: Relaxed, failure: SeqCst): origins<T, this> {
+        return compareExchange<T, 0, 4>(this.word, expected, desired);
+    }
     compareExchange(expected: T, desired: T, success: Acquire): origins<T, this> {
         return compareExchange<T, 1, 1>(this.word, expected, desired);
     }
@@ -150,6 +156,9 @@ export class Atomic<T extends Copy> {
         return compareExchange<T, 1, 1>(this.word, expected, desired);
     }
 
+    compareExchange(expected: T, desired: T, success: Acquire, failure: SeqCst): origins<T, this> {
+        return compareExchange<T, 1, 4>(this.word, expected, desired);
+    }
     compareExchange(expected: T, desired: T, success: Release): origins<T, this> {
         return compareExchange<T, 2, 0>(this.word, expected, desired);
     }
@@ -158,6 +167,12 @@ export class Atomic<T extends Copy> {
         return compareExchange<T, 2, 0>(this.word, expected, desired);
     }
 
+    compareExchange(expected: T, desired: T, success: Release, failure: Acquire): origins<T, this> {
+        return compareExchange<T, 2, 1>(this.word, expected, desired);
+    }
+    compareExchange(expected: T, desired: T, success: Release, failure: SeqCst): origins<T, this> {
+        return compareExchange<T, 2, 4>(this.word, expected, desired);
+    }
     compareExchange(expected: T, desired: T, success: AcqRel): origins<T, this> {
         return compareExchange<T, 3, 1>(this.word, expected, desired);
     }
@@ -170,6 +185,9 @@ export class Atomic<T extends Copy> {
         return compareExchange<T, 3, 1>(this.word, expected, desired);
     }
 
+    compareExchange(expected: T, desired: T, success: AcqRel, failure: SeqCst): origins<T, this> {
+        return compareExchange<T, 3, 4>(this.word, expected, desired);
+    }
     compareExchange(expected: T, desired: T, success: SeqCst): origins<T, this> {
         return compareExchange<T, 4, 4>(this.word, expected, desired);
     }

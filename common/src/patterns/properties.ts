@@ -1,4 +1,4 @@
-import { aliases, rangeData, locations } from "./data";
+import { aliases, starts15, parts15, locations } from "./data";
 import { includes, words } from "../text/tables";
 
 // All property spellings in the same Unicode edition used by the machine.
@@ -18,7 +18,6 @@ function propertyNames(): string[] {
 
 export const properties = propertyNames();
 export const offsets = words(locations);
-export const ranges = words(rangeData);
 
 function location(key: string): uint32 | null {
     for (let i: uint32 = 0; i < properties.len(); i += 1) {
@@ -33,8 +32,9 @@ export function required(key: string): uint32 {
     return result;
 }
 
-const starts = required("ID_Start");
-const parts = required("ID_Continue");
+// Name syntax stays at 15.1 even when matching tables advance.
+const starts = words(starts15);
+const parts = words(parts15);
 
 export function loneProperty(name: string): boolean { return location(name) !== null; }
 
@@ -54,10 +54,10 @@ function asciiStart(scalar: uint32): boolean {
 
 export function identifierStart(scalar: uint32): boolean {
     if (scalar < 0x80) return asciiStart(scalar);
-    return includes(ranges, starts, scalar);
+    return includes(starts, 0, scalar);
 }
 
 export function identifierPart(scalar: uint32): boolean {
     if (scalar < 0x80) return asciiStart(scalar) || decimal(scalar);
-    return scalar === 0x200c || scalar === 0x200d || includes(ranges, parts, scalar);
+    return includes(parts, 0, scalar);
 }
