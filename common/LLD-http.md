@@ -181,7 +181,14 @@ A switched protocol already ended its exchange. A read error after
 close must not deliver a second failure. There is no independent reader
 stop function, task slot or timer. Check release before the first
 write, while connecting, during an informational callback, during
-`response()` and while reading the handed-off body.
+`response()` and while reading the handed-off body. Under the result
+guard, check only whether an input has been handed off. Release the
+guard before ending the exchange or notifying listeners. If the last
+request's drop fails, send the failure once to common:tasks.uncaught.
+Never retry the exchange end, report through a released listener or
+let an error escape drop. Explicit operations retain their error paths.
+Test an unanswered request with a failing close listener and a request
+whose response still owns its input.
 
 ## 7. WebSocket opening proof
 
