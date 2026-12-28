@@ -1,13 +1,13 @@
 {
     "stack": {
         "inputs": [],
-        "result": "string[]",
+        "result": "string",
         "fails": true,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
         "reason": "Only the executing target can capture the current call stack.",
         "demand": "common/src/console/program.ts#stack",
-        "behavior": "Return available call frames, innermost first, one name with available location per entry. Omit formatting, line separators and the capture operation itself."
+        "behavior": "Return the complete native display of the calling thread’s stack as a single string. An empty display is valid."
     }
 }
