@@ -122,6 +122,32 @@ test("evaluate overlap, transfer, end and cell replacement before opening", () =
     `, null);
 });
 
+test("a cell retains completion duties while raw insertion refuses them, also after substitution", () => {
+    const prefix = carriers + `
+        import {finish} from "lang:classes";
+        class Job { @finish done(this:owned<Job>):void{} }
+    `;
+    accepted(prefix + `
+        export function run():void{
+            const cell=enclose(new Job());
+            const job=open(move(cell));
+            move(job).done();
+        }
+    `, null);
+    for (const source of [
+        "export function run():void{const cell=enclose(new Job());}",
+        "export function run(b:mut<Block<Job>>):void{unsafe(()=>put(b,0,new Job()));}",
+        "function store<T>(b:mut<Block<T>>,v:owned<T>):void{unsafe(()=>put(b,0,move(v)));}" +
+            "export function run(b:mut<Block<Job>>):void{store<Job>(b,new Job());}",
+    ]) {
+        const result = check(prefix + source);
+        assert.equal(result.issue, null);
+        assert.equal(result.limit, null);
+        assert.equal(result.program, null, source);
+        assert.ok(result.diagnostics.some(d => d.code === "FINISH02"), source + JSON.stringify(result.diagnostics));
+    }
+});
+
 test("superseded member spellings are absent on lists", () => {
     for (const body of ["xs.add(1);", "xs.exchange(0,1);", "const size=xs.count;"]) {
         const result = check("export function run(xs:mut<int32[]>):void{" + body + "}");

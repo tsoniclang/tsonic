@@ -70,8 +70,8 @@ export function fixtureCarrier(type: TypeId): Carrier | null {
 }
 
 export function fixtureDriver(): Driver {
-    return new Driver(new Id<InstanceKey>(0), new Id<ExternalKey>(0), new Id<ExternalKey>(1),
-        new Id<ExternalKey>(2), new Id<ExternalKey>(3));
+    return new Driver(new Id<InstanceKey>(0), foreignType, new Id<ExternalKey>(0),
+        new Id<ExternalKey>(1), new Id<ExternalKey>(2));
 }
 
 export class MachineFixture {
@@ -379,9 +379,11 @@ export function refuseMalformed(): boolean {
 
 export function validDriverAndConditions(): boolean {
     const driver = fixtureDriver();
-    if (driver.executor !== null) return false;
-    if (!validDriverIds(driver, 1, 4) || validDriverIds(driver, 0, 4) || validDriverIds(driver, 1, 3)) return false;
-    if (!validDriverIds(new Driver(null, null, null, null, null), 0, 0)) return false;
+    const type = driver.executor;
+    if (type === null || !type.same(foreignType)) return false;
+    if (!validDriverIds(driver, 1, 3, 14) || validDriverIds(driver, 0, 3, 14)) return false;
+    if (validDriverIds(driver, 1, 2, 14) || validDriverIds(driver, 1, 3, 13)) return false;
+    if (!validDriverIds(new Driver(null, null, null, null, null), 0, 0, 0)) return false;
     return validEvidence(new Unknown()) && validEvidence(new None()) && validEvidence(new Required())
         && validEvidence(new Stated(new AboveMinimum())) && validEvidence(new Stated(new Residual("no overlap")))
         && !validEvidence(new Stated(new Residual("")));

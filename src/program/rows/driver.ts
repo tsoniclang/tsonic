@@ -6,15 +6,13 @@ import type { TypeId } from "../../types/rows/type-rows.js";
 export class Driver implements ImplicitlyCopyable {
     readonly start: InstanceId | null;
     readonly executor: TypeId | null;
-    readonly suspend: ExternalId | null;
     readonly uncaught: ExternalId | null;
     readonly host: ExternalId | null;
     readonly claim: ExternalId | null;
 
-    constructor(start: InstanceId | null, suspend: ExternalId | null, uncaught: ExternalId | null, host: ExternalId | null, claim: ExternalId | null) {
+    constructor(start: InstanceId | null, executor: TypeId | null, uncaught: ExternalId | null, host: ExternalId | null, claim: ExternalId | null) {
         this.start = start;
-        this.executor = null;
-        this.suspend = suspend;
+        this.executor = executor;
         this.uncaught = uncaught;
         this.host = host;
         this.claim = claim;
@@ -37,8 +35,9 @@ function externalInRange(id: ExternalId | null, count: uint32): boolean {
     return id === null || id.position < count;
 }
 
-export function validDriverIds(driver: Driver, instances: uint32, externals: uint32): boolean {
+export function validDriverIds(driver: Driver, instances: uint32, externals: uint32, types: uint32): boolean {
     return (driver.start === null || driver.start.position < instances)
-        && externalInRange(driver.suspend, externals) && externalInRange(driver.uncaught, externals)
+        && (driver.executor === null || driver.executor.position < types)
+        && externalInRange(driver.uncaught, externals)
         && externalInRange(driver.host, externals) && externalInRange(driver.claim, externals);
 }

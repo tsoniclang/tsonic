@@ -1,3 +1,4 @@
+import { appendText, createText, finishText } from "../platform/unicode.js";
 import { TextIndex } from "../base/text/text-index.js";
 import { IdList } from "../base/identity/list.js";
 import { OrderedPositions } from "../base/order/order.js";
@@ -9,6 +10,8 @@ import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Address, ModulePaths } from "../names/modules/paths.js";
 import { validEnding, validMapping } from "../names/modules/relative.js";
+import { identifierText } from "../syntax/tokens/scan.js";
+import { byteLength, SourceText } from "../platform/text.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { type borrow, isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
@@ -18,7 +21,7 @@ import { decodeSource } from "../platform/utf8.js";
 import { Catalog, type Route } from "../source/catalog.js";
 import { Items } from "../source/items.js";
 import { type AnalysisLimits, type EvaluationLimits, ProjectLimits, type SourceLimits } from "../source/limits.js";
-import { FormUnit, languagePath, type ModuleKey, validFlag } from "../source/project.js";
+import { type DriverInput, FormUnit, languagePath, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { admitDescriptions } from "./descriptions.js";
 import type { AmbientInput, InputLimits, ProjectInput, SettingsSpan, SlashInput, SourceInput } from "./input-data.js";
 
@@ -96,13 +99,30 @@ function validRoute(route: Route): boolean {
     return validLabel(route.owner) && validLabel(route.specifier) && !languagePath(route.specifier) && route.destination.valid();
 }
 
+function driverText(name: string, application: boolean): string {
+    let source = createText();
+    appendText(source, 'import { ');
+    appendText(source, name);
+    appendText(source, ' as drive } from "implementation";\n');
+    appendText(source, 'import { move, once, owned } from "lang:ownership";\nimport { Send } from "lang:capabilities";\n');
+    appendText(source, "type Job = once<() => void> & Send;\n");
+    if (application) {
+        appendText(source, 'import { main } from "application";\n');
+        appendText(source, "export function start(): void { drive(main); }\n");
+    }
+    appendText(source, "export function fresh(job: owned<Job>): Job { return move((): void => { drive(move(job)); }); }\n");
+    return finishText(source);
+}
+
 // The rows of the caller that were read, and what they say. One call of `admit` is one round. It reads every row that
 // was added since the round before.
 export class Admitted {
     catalog: Catalog;
     paths: ModulePaths;
     roots: IdList<ModuleKey>;
-    providers: IdList<ModuleKey>;
+    drivers: IdList<ModuleKey>;
+    wrappers: ModuleKey | null;
+    registration: ModuleKey | null;
     // What a target has described, after the last round.
     private items: List<Items>;
     described: IdList<ModuleKey>;
@@ -122,7 +142,9 @@ export class Admitted {
         this.catalog = new Catalog();
         this.paths = new ModulePaths();
         this.roots = new IdList<ModuleKey>();
-        this.providers = new IdList<ModuleKey>();
+        this.drivers = new IdList<ModuleKey>();
+        this.wrappers = null;
+        this.registration = null;
         this.items = createList<Items>();
         this.described = new IdList<ModuleKey>();
         this.chosen = new PairIndex();
@@ -152,12 +174,10 @@ export class Admitted {
         const count = rowCount(input.inputs) - this.modules;
         const roots = rowCount(input.roots);
         if (!problems.admitModules(count)) return false;
-        const providers = rowCount(input.providers);
-        if (first && (roots > 1 || providers !== 0)) {
-            if (roots > count || providers > count - roots) return this.refused(InputIssue.envelope("root"), problems);
-            for (let position: uint32 = 0; position < roots + providers; position += 1) {
-                const key = position < roots ? rowAt(input.roots, position) : rowAt(input.providers, position - roots);
-                if (!key.valid()) return this.refused(InputIssue.envelope("root"), problems);
+        if (first && roots > 1) {
+            if (roots > count) return this.refused(InputIssue.envelope("root"), problems);
+            for (let position: uint32 = 0; position < roots; position += 1) {
+                if (!rowAt(input.roots, position).valid()) return this.refused(InputIssue.envelope("root"), problems);
             }
         }
         const rows = rowCount(input.mappings);
@@ -166,10 +186,12 @@ export class Admitted {
             if (!validRoute(rowAt(input.mappings, position))) return this.refused(InputIssue.mapping(null), problems);
         }
         if (!this.readModules(input.inputs, problems)) return false;
-        if (first && (!this.selectRoots(input.roots, false, problems) || !this.selectRoots(input.providers, true, problems))) return false;
+        if (first && !this.selectRoots(input.roots, problems)) return false;
         // The description of a target is read once, and a mapping can lead to one of its modules.
         if (last) appendRow(this.items, admitDescriptions(input, this.catalog, this.described, problems, reports));
         if (problems.stopped()) return false;
+        if ((first || last) && !this.selectDrivers(input.drivers, last, problems)) return false;
+        if (last && !this.driverSource(input, problems)) return false;
         return this.readMappings(input, problems) && this.readRestrictions(input.restrictions, problems, reports)
             && this.readRefusals(input, problems, reports) && this.readAmbients(input.ambients, last, problems, reports)
             && this.readSlashes(input.slashes, first, last, problems, reports);
@@ -231,14 +253,67 @@ export class Admitted {
         return this.paths.connect(address, id, this.round) || this.refused(InputIssue.late("answer", key), problems);
     }
 
-    private selectRoots(this: mut<Admitted>, keys: List<ModuleKey>, provider: boolean, problems: mut<Problems>): boolean {
+    private selectRoots(this: mut<Admitted>, keys: List<ModuleKey>, problems: mut<Problems>): boolean {
         for (let position: uint32 = 0; position < rowCount(keys); position += 1) {
             const key = rowAt(keys, position);
             const id = this.catalog.module(key);
             if (id === null) return this.refused(InputIssue.missing(key), problems);
             if (this.chosen.insert(id.position, 0, position) !== null) return this.refused(InputIssue.repeatedRoot(key), problems);
-            if (provider) this.providers.append(id);
-            else this.roots.append(id);
+            this.roots.append(id);
+        }
+        return true;
+    }
+
+    private selectDrivers(this: mut<Admitted>, inputs: List<DriverInput>, last: boolean, problems: mut<Problems>): boolean {
+        if (rowCount(inputs) > 5) return this.refused(InputIssue.row("driver"), problems);
+        for (let i: uint32 = 0; i < rowCount(inputs); i += 1) {
+            const input = rowAt(inputs, i);
+            const slot = input.slot;
+            if (slot !== "launch" && slot !== "executor" && slot !== "host" && slot !== "uncaught" && slot !== "claim") {
+                return this.refused(InputIssue.row("driver"), problems);
+            }
+            if (!input.key.valid() || !identifierText(new SourceText(input.exported, 0))) return this.refused(InputIssue.row("driver"), problems);
+            for (let prior: uint32 = 0; prior < i; prior += 1) {
+                if (rowAt(inputs, prior).slot === slot) return this.refused(InputIssue.row("driver"), problems);
+            }
+            const id = this.catalog.module(input.key);
+            // Described exports enter the catalog in the last round.
+            if (id === null && !last && slot !== "launch") continue;
+            if (id === null) return this.refused(InputIssue.missing(input.key), problems);
+            if (this.chosen.insert(id.position, 0, i) === null) this.drivers.append(id);
+        }
+        return true;
+    }
+
+    // A project module has a nonempty name. Only the two imports
+    // below can use this private package and neither points back into it.
+    private driverSource(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>): boolean {
+        for (let i: uint32 = 0; i < rowCount(input.drivers); i += 1) {
+            const row = rowAt(input.drivers, i);
+            if (row.slot !== "launch") continue;
+            const target = this.catalog.module(row.key);
+            if (target === null) return this.refused(InputIssue.missing(row.key), problems);
+            let owner = "driver";
+            while (this.catalog.hasPackage(owner)) {
+                let pieces = createText();
+                appendText(pieces, owner);
+                appendText(pieces, "_");
+                owner = finishText(pieces);
+            }
+            const key = new ModuleKey(owner, "", 0);
+            const text = driverText(row.exported, input.application);
+            const bytes = byteLength(text);
+            if (bytes === null) return this.refused(InputIssue.row("driver"), problems);
+            const launch = this.paths.address(new Address(owner, "implementation", true));
+            if (!this.paths.connect(launch, target, this.round)) return this.refused(InputIssue.row("driver"), problems);
+            if (input.application) {
+                const entry = this.paths.address(new Address(owner, "application", true));
+                if (!this.paths.connect(entry, this.roots.at(0), this.round)) return this.refused(InputIssue.row("driver"), problems);
+            }
+            const paths = new SourcePaths("", "", row.key.module);
+            this.wrappers = key;
+            this.registration = row.key;
+            this.drivers.append(this.catalog.add(key, paths, new SourceText(text, bytes), null, false));
         }
         return true;
     }

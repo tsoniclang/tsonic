@@ -89,3 +89,41 @@ test("unresolved module and missing or type-only factory point at distinct setti
             [[code, "cfg/tsonic.json", start, end, null, null]]);
     }
 });
+
+const launch = `
+    import {once} from "lang:ownership";
+    export function launch(main: owned<once<() => void>>): void {}
+    export function launch(main: owned<once<() => Task<void>>>): void {}
+`;
+
+test("private launch wrappers use their registered export alongside a package factory", () => {
+    for (const application of [false, true]) {
+        const p = api.createProject(application);
+        api.limitSource(p, 100, 1000000, 100000, 100);
+        api.limitAnalysis(p, 128, 100000000, 100);
+        api.limitEvaluation(p, 10000, 100, 10000);
+        api.beginAutoImports(p, "app", "cfg/tsonic.json", 0, 2);
+        setting(p, "app", "./parse");
+        add(p, "app", "cfg/parse.ts", factory.replace("function parse", "function literal"));
+        add(p, "app", "main.ts", "export function main():void{}");
+        api.addRoot(p, "app", "main.ts");
+        add(p, "driver", "entry.ts", 'export { launch as drive } from "./work";');
+        add(p, "driver", "work.ts", launch);
+        api.addDriver(p, "launch", "driver", "entry.ts", "drive");
+        assert.deepEqual(api.wantedModules(p).rows, []);
+        const result = check(p);
+        assert.deepEqual(result.diagnostics, []);
+        assert.ok(result.program);
+    }
+});
+
+test("a repeated driver slot and an unknown driver slot are refused on admission", () => {
+    for (const slots of [["launch", "launch"], ["suspend"]]) {
+        const p = project();
+        add(p, "driver", "entry.ts", launch);
+        for (const slot of slots) api.addDriver(p, slot, "driver", "entry.ts", "launch");
+        const result = api.checkSource(p);
+        assert.equal(result.program, null);
+        assert.equal(result.issue?.field, "driver");
+    }
+});

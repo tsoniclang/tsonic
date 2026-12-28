@@ -3,7 +3,7 @@ import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
 
 let client;
-before(async () => { client = await compileClient("test/program/machine.tsonic.ts"); });
+before(async () => { client = await compileClient("test/program/machine.tsonic.ts", { roots: ["test/program/machine-ends.tsonic.ts"] }); });
 
 test("closed carrier identities preserve their exact element through ordinary type interning", () => {
     assert.equal(client.internedCarriers(), true);
@@ -41,4 +41,9 @@ test("carrier, clone, slice bounds and order fields are action-specific", () => 
 
 test("driver references stay in their own tables and a raw obligation needs no empty text", () => {
     assert.equal(client.validDriverAndConditions(), true);
+});
+
+test("an element end selects the hook, its external and the executor of the caller", () => {
+    for (const name of ["End", "Clear", "Resize", "Cell"]) assert.equal(client.endDemand(name), 7, name);
+    for (const name of ["Take", "Transfer"]) assert.equal(client.endDemand(name), 0, name);
 });

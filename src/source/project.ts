@@ -53,6 +53,19 @@ export class ModuleKey implements ImplicitlyCopyable {
     }
 }
 
+// A public export selected by the project for one private driver role.
+export class DriverInput implements ImplicitlyCopyable {
+    readonly slot: string;
+    readonly key: ModuleKey;
+    readonly exported: string;
+
+    constructor(slot: string, key: ModuleKey, exported: string) {
+        this.slot = slot;
+        this.key = key;
+        this.exported = exported;
+    }
+}
+
 export class SourcePaths implements ImplicitlyCopyable {
     readonly logical: string;
     readonly physical: string;

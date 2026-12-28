@@ -31,7 +31,6 @@ export class Closure {
     // The catalog used to build the language modules passes to binding once.
     private catalog: List<CoreCatalog>;
     roots: Uint32Vector;
-    providers: Uint32Vector;
     ambients: Ambients;
     slashes: List<SlashModule>;
     private rows: List<List<ModuleTarget>>;
@@ -46,7 +45,6 @@ export class Closure {
         this.catalog = createList<CoreCatalog>();
         appendRow(this.catalog, new CoreCatalog());
         this.roots = new Uint32Vector(0xffff_ffff);
-        this.providers = new Uint32Vector(0xffff_ffff);
         this.ambients = new Ambients();
         this.slashes = createList<SlashModule>();
         this.rows = createList<List<ModuleTarget>>();
