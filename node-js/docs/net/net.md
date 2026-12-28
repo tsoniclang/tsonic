@@ -239,6 +239,16 @@ Use Promises for native waits and observe every asynchronous handler per design 
 - Each entry in `net.rules.json` fixes inputs, `thread: "program"`, `requires: "nothing"`, whether the synchronous Node call can throw and reentry according to actual listener invocation. No state, cache, timers or second socket implementation.
 
 
+### Connection records
+
+Keep the public address values and port checks in `src/net/addresses.ts`.
+UDP, HTTP and HTTP/2 can use them without importing TCP. In
+`src/net/handles.ts` import the JavaScript operations that produce TCP
+address records together with their result types. This file also converts
+the connection options before a connect call. Only a request for those
+operations establishes the result type in the declaration reader.
+A UDP client that only sends one datagram must build on its own.
+
 ### Block list storage
 
 Each Tsonic `BlockList` owns a single Node `BlockList` through
