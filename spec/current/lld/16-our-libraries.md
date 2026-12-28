@@ -103,6 +103,10 @@ Use the target's description and link only when they express the required operat
 - One wait set serves the runtime and libraries on an executor that needs one. Give read and write separate identities. Preserve the other interest on a change. A queued event retains the identities in force on registration, even across descriptor reuse. Capture both ready directions before dispatch. Discard stale generations. Distinguish wake, timeout and readiness. Recheck the absolute monotonic deadline after interruption. On close retire outstanding interests and quiesce users before release. A language task can close immediately.
 - Restrict the Rust libc dependency to the wait set. Use a standard stream pair to wake it. Adopt only the fresh queue descriptor once. Use epoll creation, control and wait on Linux. On macOS use kqueue, close-on-exec before any inheriting spawn, and kevent for changes and waits. Each unsafe invocation needs its own checked preconditions.
 
+**Failure report.** The private Tsonic record `FailureReport` in `common/src/failure.ts` carries an `Error`. Its immutable fields are `text: string`, `place: string` at the origin and `detail: HostFailure | null`. Its `offered: boolean` starts false. This flag belongs to one delivery, even for a shared literal. Mark it before offering an uncaught failure. A failure escaping that handler has already been offered. A catch inside the program does not offer it. Keep this state through suspension and transfer. Only the text is the public message.
+
+Construct the record with owned values once at the origin under [part 24](24-native-targets.md#runtime-providers). A plain language error has no detail. A host error with unknown kind and no code still has a detail. Use a closed union of nominal kinds. Keep an absent code distinct from zero and from empty text. The report contains no `Error`, loan, registration or fallible release.
+
 **Host failure.** A private `hostFailure(e: Error): HostFailure | null` borrows for the call only, cannot fail or reenter and works on any thread. An ordinary error gives null. A host error gives an owned immutable detail with a typed kind and `nativeCode: int32 | string | null`. Classify at the originating boundary. Preserve unknown codes under Other. The text is still `e.message`. Rethrow and task delivery preserve the detail. A replacing failure supplies its own. Use the existing catch and cleanup rules of part 8.
 
     try { stat(path); return true; }
@@ -111,5 +115,7 @@ Use the target's description and link only when they express the required operat
         if (h !== null && is<NotFound>(h.kind)) return false;
         throw move(e);
     }
+
+For the Mojo rename binding alone, the Rust service takes the two paths for the duration of the call. Return status, a stable kind and the presence and value of a signed 32-bit native code on failure. Never transfer a Rust allocation or a target enum ordinal. Common Tsonic code renders the Mojo message from the kind and code at the call site. This service does not promise Rust's display text.
 
 Check missing components, non-directory, permission and existence separately even with identical text. Check a failure before I/O and a failure during cleanup. Compare traces before replacing an implementation. Compare paired optimized runs against the current implementation and native code, including build time and a program without the feature. A regression requires an explicit decision.

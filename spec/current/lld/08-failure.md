@@ -146,7 +146,7 @@ A round of a loop that is repeated can have sent paths to a handler or a finaliz
 
 - The body, the handler and the finalizer are one `Scope` each.
 - The slot of the error belongs to the scope of the handler. It is full when that scope opens.
-- An Error owns its immutable message. Move the current error from the root error home into pending before entering a finalizer. Initialize the handler scope before moving the error into the catch slot. A transfer clears its old home. No release of the message can raise an error.
+- An Error owns its immutable message. A transfer preserves the entire [failure report](16-our-libraries.md#5-common-source), including its origin and any host detail. Replacement takes the new report and ends the displaced one once. Move the current error from the root error home into pending before entering a finalizer. Initialize the handler scope before moving the error into the catch slot. A transfer clears its old home. Releasing the report cannot raise an error.
 - `pending` belongs to a scope that contains nothing but the `Protect`. So whatever leaves the finalizer also leaves this scope. Without a finalizer there is no `w`.
 - `throw` prepares its operand in the scope of the expression, like the argument of a call.
 - `return` stores its value in a result slot and leaves. The value waits there while finalizers run.
