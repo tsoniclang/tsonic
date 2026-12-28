@@ -2,7 +2,7 @@ import { type ImplicitlyCopyable, type uint32 } from "@platform/core";
 import { createList, type List, rowAt, rowCount } from "@platform/list";
 
 // The checked names are the same in the application and the runtime crate.
-export class FaultKind implements ImplicitlyCopyable {
+export class FaultCase implements ImplicitlyCopyable {
     readonly type: string;
     readonly arm: string;
     readonly native: string;
@@ -24,7 +24,7 @@ export class Fault {
     readonly factory: string;
     integer: string;
     text: string;
-    cases: List<FaultKind>;
+    cases: List<FaultCase>;
 
     constructor(report: string, detail: string, kinds: string, codes: string, factory: string) {
         this.report = report;
@@ -34,7 +34,7 @@ export class Fault {
         this.factory = factory;
         this.integer = "";
         this.text = "";
-        this.cases = createList<FaultKind>();
+        this.cases = createList<FaultCase>();
     }
 
     supplies(name: string): boolean {

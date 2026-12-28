@@ -10,7 +10,7 @@ import { structName } from "../layout/class.js";
 import { partName, unionName } from "../layout/union.js";
 import { moduleName } from "../selection/modules.js";
 import { functionName } from "../selection/names.js";
-import { Fault, FaultKind } from "../tree/report.js";
+import { Fault, FaultCase } from "../tree/report.js";
 import { concat } from "../platform/format.js";
 
 // The source case identifies a semantic kind. Wire ordinals belong to the host.
@@ -46,7 +46,7 @@ function kinds(program: Program, layout: Layout, type: TypeId, out: mut<Fault>):
             if (rowAt(out.cases, j).source === item.name) return false;
         }
         const tag = partName(program, layout.selection.names, arm);
-        appendRow(out.cases, new FaultKind(structName(arm), tag, native, item.name));
+        appendRow(out.cases, new FaultCase(structName(arm), tag, native, item.name));
     }
     return true;
 }

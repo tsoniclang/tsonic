@@ -1,12 +1,11 @@
 import { Id } from "@base/identity/id";
-import type { Body } from "@core/bodies/body";
+import type { Verified } from "@core/bodies/verified";
 import { ordinaryForm } from "@core/bodies/function";
 import { neverFails } from "@core/bodies/verified";
 import { BuiltInTarget, Call } from "@core/operations/call";
-import type { OperationRow } from "@core/operations/operation";
 import type { ExternalKey, InstanceId } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";
-import { type borrow, is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
+import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
@@ -90,18 +89,17 @@ function invalid(): Refusal {
 }
 
 export class Reports {
-    requests: Providers;
     private sites: List<uint32>;
     private factory: InstanceId | null;
 
     constructor() {
-        this.requests = new Providers();
         this.sites = createList<uint32>();
         this.factory = null;
     }
 
-    request(this: mut<Reports>, program: Program, source: ReportSource | null): Refusal | null {
-        if (source === null) return null;
+    request(this: mut<Reports>, program: Program, source: ReportSource | null): Providers | Refusal {
+        let requests = new Providers();
+        if (source === null) return move(requests);
         const factory = factoryOf(program, source);
         if (factory === null) return invalid();
         this.factory = factory;
@@ -109,23 +107,22 @@ export class Reports {
             const id = new Id<ExternalKey>(i);
             const effects = program.external(id).rules.effects;
             if (effects.mayFail || effects.executionMayFail) {
-                appendRow(this.sites, this.requests.adapter(id, factory));
+                appendRow(this.sites, requests.adapter(id, factory));
             }
         }
         const bodies = new BodyList(program);
         for (let b: uint32 = 0; b < bodies.count; b += 1) {
-            const body: borrow<Body> = bodies.code(program, b).body;
-            for (let i: uint32 = 0; i < body.operationCount(); i += 1) {
-                const id = new Id<OperationRow>(i);
-                const row = body.row(id).operation;
+            const code: borrow<Verified> = bodies.code(program, b);
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+                const row = code.body.row(id).operation;
                 if (!is<Call>(row)) continue;
                 const target = row.target;
                 if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {
-                    appendRow(this.sites, this.requests.operation(b, id, factory));
+                    appendRow(this.sites, requests.operation(b, id, factory));
                 }
             }
         }
-        return null;
+        return move(requests);
     }
 
     selected(program: Program, selection: Selection): Report | Refusal | null {

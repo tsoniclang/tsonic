@@ -151,6 +151,31 @@ function provided(out: mut<Writer>, tree: Tree, item: Item): boolean {
     return true;
 }
 
+function start(out: mut<Writer>, item: Start): void {
+    out.text("fn main() -> std::process::ExitCode {");
+    out.depth += 1;
+    out.line();
+    if (item.mode === "future") out.text("tsonic_runtime::start::run_task(");
+    else if (item.mode === "task") {
+        out.text("tsonic_runtime::start::run_task(async { ");
+        if (item.fails) out.text("match ");
+    }
+    else out.text(item.mode === "loop" ? "tsonic_runtime::start::run(|| { " : "tsonic_runtime::start::plain(|| { ");
+    out.text(item.module);
+    out.text("::");
+    out.text(item.name);
+    if (item.mode === "future") out.text("())");
+    else if (item.mode === "task") {
+        if (item.fails) out.text("() { Ok(task) => task.wait().await, Err(error) => tsonic_runtime::task::Delivery::Failed(error) }");
+        else out.text("().wait().await");
+        out.text(" })");
+    }
+    else out.text(item.fails ? "() })" : "(); Ok(()) })");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+}
+
 export function printModule(tree: Tree, publicTypes: Tree | null): string {
     let out = new Writer();
     if (publicTypes !== null) {
@@ -182,30 +207,8 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
         else if (is<Struct>(item)) structure(out, tree, item);
         else if (is<Module>(item)) {
             childModule(out, item);
-        } else if (is<Start>(item)) {
-            out.text("fn main() -> std::process::ExitCode {");
-            out.depth += 1;
-            out.line();
-            if (item.mode === "future") out.text("tsonic_runtime::start::run_task(");
-            else if (item.mode === "task") {
-                out.text("tsonic_runtime::start::run_task(async { ");
-                if (item.fails) out.text("match ");
-            }
-            else out.text(item.mode === "loop" ? "tsonic_runtime::start::run(|| { " : "tsonic_runtime::start::plain(|| { ");
-            out.text(item.module);
-            out.text("::");
-            out.text(item.name);
-            if (item.mode === "future") out.text("())");
-            else if (item.mode === "task") {
-                if (item.fails) out.text("() { Ok(task) => task.wait().await, Err(error) => tsonic_runtime::task::Delivery::Failed(error) }");
-                else out.text("().wait().await");
-                out.text(" })");
-            }
-            else out.text(item.fails ? "() })" : "(); Ok(()) })");
-            out.depth -= 1;
-            out.line();
-            out.text("}");
-        } else if (is<Export>(item)) continue;
+        } else if (is<Start>(item)) start(out, item);
+        else if (is<Export>(item)) continue;
         else if (item.effects.acknowledged) boundary(out, tree, item, publicTypes !== null);
         else routine(out, tree, item);
         out.line();
