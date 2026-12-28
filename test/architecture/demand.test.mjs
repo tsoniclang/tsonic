@@ -25,6 +25,19 @@ function consumerCases() {
     assert.throws(() => seen(request + "function f(fetchBytes: () => void): void { fetchBytes(); }"), /shadowed/);
 }
 
+function methodCases() {
+    const header = 'import { Pointer as Address } from "platform:pointers";';
+    const accepts = source => consumer(header + source, "Address.read", "pointers", "Pointer.read");
+    assert(accepts("class Box<T> { first: Address<T>; use() { return this.first.read(); } }"));
+    assert(accepts("function use<T>(p: Address<T>) { return p.read(); }"));
+    assert(!accepts("function use<T>(p: Other<T>) { return p.read(); }"));
+    assert(!accepts("function use<T>(p: Address<T>) { return p.read; }"));
+    assert(!accepts("class A { first: Address<T>; } class B { use() { this.first.read(); } }"));
+    assert(!accepts("function f(p: Address<T>) {} function g(p: Other<T>) { p.read(); }"));
+    assert(!accepts("class A { first: Address<T>; use() { this.first.write(); } }"));
+    assert(!accepts("class A { first: Address<T>; use() { other.first.read(); } }"));
+}
+
 function boundaryCases() {
     using workspace = mkdtempDisposableSync(join(tmpdir(), "tsonic-demand-"));
     const root = workspace.path;
@@ -60,5 +73,6 @@ function boundaryCases() {
 }
 
 consumerCases();
+methodCases();
 boundaryCases();
 console.log(checkDemand(resolve(import.meta.dirname, "../.."), process.argv.slice(2)));

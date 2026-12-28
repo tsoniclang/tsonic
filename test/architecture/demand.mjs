@@ -52,6 +52,13 @@ function contract(root, module, name, row) {
             throw new Error("Incomplete input facts");
         }
     }
+    if (name.includes(".")) {
+        const receiver = row.receiver;
+        if (!receiver || receiver.type?.split("<")[0] !== name.split(".")[0] ||
+            !["read", "owned", "mut"].includes(receiver.mode) || typeof receiver.escapes !== "boolean") {
+            throw new Error("Incomplete method receiver");
+        }
+    }
     if (!evidence(root, row.demand, module, name)) throw new Error("No consuming call");
 }
 

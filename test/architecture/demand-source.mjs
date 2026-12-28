@@ -17,21 +17,25 @@ function endOf(tokens, start) {
     let depth = 1;
     for (let i = start + 1; i < tokens.length; i++) {
         if (tokens[i] === opening) depth++;
+        if (closing === ">" && tokens[i - 1] === "=") continue;
         if (tokens[i] === closing && --depth === 0) return i;
     }
     throw new Error("Unterminated " + opening + " near " + tokens.slice(start, start + 5).join(" "));
 }
 
-function imports(tokens) {
+function imports(tokens, types = false) {
     const bindings = new Map();
     for (let at = 0; at < tokens.length; at++) {
-        if (tokens[at] !== "import" || tokens[at + 1] !== "{") continue;
+        if (tokens[at] !== "import") continue;
+        if (types && tokens[at + 1] === "type") at++;
+        if (tokens[at + 1] !== "{") continue;
         const end = endOf(tokens, at + 1);
         if (tokens[end + 1] !== "from") continue;
         const module = tokens[end + 2].slice(1, -1);
         for (let i = at + 2; i < end; i++) {
             if (tokens[i] === ",") continue;
-            if (tokens[i] === "type") {
+            if (tokens[i] === "type" && types) i++;
+            else if (tokens[i] === "type") {
                 while (i < end && tokens[i] !== ",") i++;
                 continue;
             }
@@ -71,11 +75,83 @@ export function usesPlatform(text) {
         /^["'](platform:|@tsonic\/platform-)/.test(tokens[i + 1]));
 }
 
+function typed(tokens, colon, type) {
+    let at = colon + 1;
+    if (["mut", "owned", "borrow"].includes(tokens[at]) && tokens[at + 1] === "<") at += 2;
+    return tokens[at] === type && ["<", ",", ")", ";", ">", "="].includes(tokens[at + 1]);
+}
+
+function invokes(tokens, offset, method) {
+    return tokens[offset] === "." && tokens[offset + 1] === method &&
+        tokens[argumentsAt(tokens, offset + 2)] === "(";
+}
+
+function classUse(tokens, start, type, method) {
+    const end = endOf(tokens, start);
+    const fields = new Set();
+    const bodies = [];
+    for (let i = start + 1; i < end; i++) {
+        if (tokens[i] === "(") i = endOf(tokens, i);
+        else if (tokens[i] === "{") {
+            bodies.push(i);
+            i = endOf(tokens, i);
+        } else if (tokens[i] === ":" && tokens[i - 1] !== ")" && typed(tokens, i, type)) {
+            fields.add(tokens[i - 1]);
+        }
+    }
+    for (const opening of bodies) {
+        const closing = endOf(tokens, opening);
+        for (let i = opening + 1; i < closing; i++) {
+            if (tokens[i] === "this" && tokens[i + 1] === "." && fields.has(tokens[i + 2]) &&
+                invokes(tokens, i + 3, method)) return true;
+        }
+    }
+    return false;
+}
+
+function parameterUse(tokens, start, type, method) {
+    const end = endOf(tokens, start);
+    const names = new Set();
+    for (let i = start + 1; i < end; i++) {
+        if (tokens[i] === "(") i = endOf(tokens, i);
+        else if (tokens[i] === ":" && typed(tokens, i, type)) names.add(tokens[i - 1]);
+    }
+    if (names.size === 0) return false;
+    let body = end + 1;
+    while (body < tokens.length && ![";", "{", "="].includes(tokens[body])) body++;
+    if (tokens[body] !== "{") return false;
+    const closing = endOf(tokens, body);
+    let used = false;
+    for (let i = body + 1; i < closing; i++) {
+        if (!names.has(tokens[i]) || tokens[i - 1] === ".") continue;
+        if (["let", "const", "function"].includes(tokens[i - 1]) || tokens[i + 1] === ":") return false;
+        if (invokes(tokens, i + 1, method)) used = true;
+    }
+    return used;
+}
+
+function methodUse(tokens, type, method) {
+    for (let i = 0; i < tokens.length; i++) {
+        if (tokens[i] === "class") {
+            const body = tokens.indexOf("{", i + 1);
+            if (body >= 0 && classUse(tokens, body, type, method)) return true;
+        }
+        if (tokens[i] === "function") {
+            const parameters = argumentsAt(tokens, i + 2);
+            if (tokens[parameters] === "(" && parameterUse(tokens, parameters, type, method)) return true;
+        }
+    }
+    return false;
+}
+
 export function consumer(text, local, module, key) {
     const tokens = read(text);
-    const binding = imports(tokens).get(local);
-    if (binding?.module !== "platform:" + module || binding.source !== key) return false;
-    return calls(tokens, new Set([local])).has(local);
+    const [name, method, ...extra] = local.split(".");
+    if (!name || extra.length || method === "") return false;
+    const binding = imports(tokens, method !== undefined).get(name);
+    if (binding?.module !== "platform:" + module) return false;
+    if (method) return binding.source + "." + method === key && methodUse(tokens, name, method);
+    return binding.source === key && calls(tokens, new Set([name])).has(name);
 }
 
 export function provided(text, binding, module, key) {
@@ -90,6 +166,23 @@ export function provided(text, binding, module, key) {
     });
 }
 
+function methods(tokens, index, name) {
+    const body = tokens.indexOf("{", index + 2);
+    if (body < 0) return [];
+    const end = endOf(tokens, body);
+    const result = [];
+    for (let i = body + 1; i < end; i++) {
+        if (tokens[i] === "{") i = endOf(tokens, i);
+        else if (tokens[i] === "(") {
+            if (/^[$_a-zA-Z]/.test(tokens[i - 1]) && !["private", "static"].includes(tokens[i - 2])) {
+                result.push(name + "." + tokens[i - 1]);
+            }
+            i = endOf(tokens, i);
+        }
+    }
+    return result;
+}
+
 export function functions(prefix, module, text) {
     const tokens = read(text);
     for (let i = 0; i < tokens.length; i++) {
@@ -102,7 +195,9 @@ export function functions(prefix, module, text) {
         if (tokens[pos] !== "export") continue;
         let index = pos + 1;
         while (["declare", "async"].includes(tokens[index])) index++;
-        if (tokens[index] === "function") exported.push(prefix + "/" + module + "#" + tokens[index + 1]);
+        const name = prefix + "/" + module + "#" + tokens[index + 1];
+        if (tokens[index] === "function") exported.push(name);
+        if (tokens[index] === "class") exported.push(...methods(tokens, index, name));
     }
     return exported;
 }
