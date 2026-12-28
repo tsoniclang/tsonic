@@ -1702,7 +1702,8 @@ spelling and a privileged version of a public operation play no role.
   unlocking. A wait never suspends with a guard. Process slots return
   Arc. Executor and thread slots return Rc. Keep common types out of
   platform:loop. Reserve by scope and the constant uint32 token of the
-  closed type. The provider uses the caller's opaque Executor to identify
+  closed type. Only the safe slot overload derives typeid<T>() for the
+  corresponding raw reservation. The provider uses the opaque Executor to identify
   its executor scope. Keep elapsed idle time in the common broker.
   Dropping an uncommitted reservation aborts initialization and wakes
   waiters. Publication consumes the reservation once without failure.
