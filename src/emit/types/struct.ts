@@ -27,6 +27,11 @@ import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, contentType, nativeArgument } from "./typing.js";
 
+function ioType(layout: ClassLayout): boolean {
+    const role = layout.form.runtime ?? "";
+    return role === "io.endpoint" || role === "io.lease";
+}
+
 export function emitTypes(program: Program, forms: Layout, structs: OutputStructs): Tree | Refusal {
     const typesOf = new Forms(program, forms);
     let tree = new Tree();
@@ -52,6 +57,7 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
         const site = layout === null ? null : siteOf(program, layout.origin);
         const path = structs.path(i);
         if (path !== "") {
+            if (layout !== null && ioType(layout)) tree.endpoints = true;
             let args = new IdList<Type>();
             for (let j: uint32 = 0; j < program.types.argumentCount(type); j += 1) {
                 const arg = nativeArgument(tree, typesOf, program.types.argument(type, j));

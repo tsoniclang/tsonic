@@ -18,6 +18,7 @@ import type { Parameter, Type } from "./type.js";
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
     fault: Fault | null;
+    endpoints: boolean;
     publicNames: Rows<PublicName>;
     getters: Rows<string>;
     attributes: Rows<Mark>;
@@ -192,6 +193,7 @@ export class Tree {
 
     constructor() {
         this.fault = null;
+        this.endpoints = false;
         this.requests = new Rows<Request>();
         this.relay = null;
         this.active = new Uint32Vector(0xffff_ffff);

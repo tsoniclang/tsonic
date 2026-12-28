@@ -23,13 +23,18 @@ export function addresses(key: string): boolean {
         || key === "pointer.offset" || key === "pointer.read" || key === "pointer.write";
 }
 
+function endpoint(key: string): boolean {
+    return key === "io.adopt" || key === "io.acquire" || key === "io.standard"
+        || key === "io.file" || key === "io.descriptor" || key === "io.close";
+}
+
 export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Parameter>, effects: Effects): Refusal | null {
     const row = forms.program.external(id);
     const role = row.rules.effects.runtime;
     const site = siteOf(forms.program, row.origin);
     if (role === null) return internal("missing runtime role", site);
     const raw = addresses(role);
-    if (!raw && role !== "pointer.cast" && role !== "process.slot" && role !== "target.linux" && role !== "diagnostics.stack") {
+    if (!raw && !endpoint(role) && role !== "pointer.cast" && role !== "process.slot" && role !== "target.linux" && role !== "diagnostics.stack") {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role), site);
     }
     let element: Type | null = null;

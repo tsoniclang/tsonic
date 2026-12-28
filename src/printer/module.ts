@@ -204,12 +204,22 @@ function start(out: mut<Writer>, item: Start): void {
     out.text("}");
 }
 
+function endpoints(out: mut<Writer>): void {
+    out.text("#[derive(Clone)] pub enum IoPayload { File(std::sync::Arc<std::fs::File>), Standard(i32) }");
+    out.line();
+    out.text("#[derive(Clone)] pub struct IoEndpoint(pub(crate) std::sync::Arc<std::sync::Mutex<Option<IoPayload>>>);");
+    out.line();
+    out.text("impl PartialEq for IoEndpoint { fn eq(&self, other: &Self) -> bool { std::sync::Arc::ptr_eq(&self.0, &other.0) } }");
+    out.line();
+}
+
 export function printModule(tree: Tree, publicTypes: Tree | null): string {
     let out = new Writer();
     if (publicTypes !== null) {
         out.report = publicTypes.fault !== null;
         prelude(out, tree, publicTypes);
     }
+    if (tree.endpoints) endpoints(out);
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (provided(out, tree, item)) continue;

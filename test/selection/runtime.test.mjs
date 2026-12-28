@@ -141,3 +141,53 @@ test("a single external traversal runs a concrete iterator and closes early exac
     const rejected = iteratorProgram(body, "iterator(item-io(direct))", false);
     assert.equal(rejected.diagnostic?.code, "RUST_LINK");
 });
+
+test("renamed endpoint roles share retirement and require the selected File payload", () => {
+    const owner = { category: "owner", release: "platform", sendable: true, shareable: true };
+    const edge = unit("io", `
+        export declare class Resource {}
+        export declare class Port implements ImplicitlyCopyable {
+            constructor(resource: owned<Resource>);
+            claim(): Pin;
+        }
+        export declare class Pin {
+            resource(): borrow<Resource, this>;
+            number(): int32;
+        }
+        export declare function end(port: Port): void;
+    `, {
+        Resource: owner,
+        Port: { runtime: "io.endpoint", category: "handle", identity: true, sendable: true, shareable: true },
+        "Port.constructor": { ...total, runtime: "io.adopt", inputs: [{}] },
+        "Port.claim": { ...total, runtime: "io.acquire", fails: true, receiver: {} },
+        Pin: { ...owner, runtime: "io.lease" },
+        "Pin.resource": { ...total, runtime: "io.file", fails: true, receiver: { escapes: "result" } },
+        "Pin.number": { ...total, runtime: "io.descriptor", receiver: { escapes: "no" } },
+        end: { ...total, runtime: "io.close", fails: true, inputs: [{}] }
+    });
+    const source = `import { Resource, Port, end } from "./io";
+        export function run(file: owned<Resource>): int32 {
+            const port = new Port(move(file));
+            const alias = port;
+            const pin = port.claim();
+            end(alias);
+            pin.resource();
+            return pin.number();
+        }`;
+    for (const link of ["std::fs::File", "other::File"]) {
+        const { program, options } = checked(edge, source);
+        api.linkClass(options, "io#Resource", link);
+        const result = api.emitRust(program, options);
+        if (link !== "std::fs::File") {
+            assert.match(result.diagnostic.message, /endpoint payload/);
+            continue;
+        }
+        assert.equal(result.diagnostic, null);
+        const rust = result.project.files.map(row => row.text).join("\n");
+        assert.match(rust, /Arc::ptr_eq/);
+        assert.match(rust, /lock\(\)\.unwrap\(\)\.take\(\)/);
+        assert.match(rust, /lock\(\)\.unwrap\(\)\.clone\(\)/);
+        assert.match(rust, /AsRawFd::as_raw_fd/);
+        assert.match(rust, /core::ptr::from_ref\(file\.as_ref\(\)\)/);
+    }
+});
