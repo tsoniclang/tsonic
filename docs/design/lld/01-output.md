@@ -276,8 +276,8 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
         structure.test.mjs
       output/
-        safety.mjs            inventory of native operations (not written yet)
-        safety.test.mjs       classification and rejection (not written yet)
+        safety.mjs            inventory of native operations
+        safety.test.mjs       classification and rejection
         output.test.mjs       the text of small bodies
         client.ts
         generate.mjs
