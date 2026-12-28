@@ -1,5 +1,5 @@
 import { Map } from "common:collections";
-import { Position, end, isEmpty, slice, start } from "common:text";
+import { Position, end, isEmpty, parseFloat64, slice, start } from "common:text";
 // A parser with a tree of a union type: positions in a text, recursion that gives values back, and a `switch` over the members.
 import { console } from "js:console";
 
@@ -54,7 +54,7 @@ class Parser {
             return move(inside);
         }
         const digits = this.word(c => c >= char("0").code && c <= char("9").code || c === char(".").code);
-        if (!digits.isEmpty()) return new Value(float64.parse(digits) ?? 0.0);
+        if (!digits.isEmpty()) return new Value(parseFloat64(digits) ?? 0.0);
         const name = this.word(c => c >= char("a").code && c <= char("z").code);
         if (name.isEmpty()) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
         return new Name(name);

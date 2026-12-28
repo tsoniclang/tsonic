@@ -1,5 +1,5 @@
 import { Map } from "common:collections";
-import { end, fromCode, isEmpty, join, start } from "common:text";
+import { end, fromCode, isEmpty, join, parseFloat64, start } from "common:text";
 import { Copy } from "lang:capabilities";
 
 // A table from a text: lists of lists that are filled step by step, and groups in a map with a function that joins.
@@ -18,7 +18,7 @@ class Table {
     sum(name: string): float64 {
         const at = this.column(name);
         let total = 0.0;
-        for (const row of this.rows) total += float64.parse(row[at]) ?? 0.0;
+        for (const row of this.rows) total += parseFloat64(row[at]) ?? 0.0;
         return total;
     }
 
@@ -76,7 +76,7 @@ export function main(): void {
     for (const row of table.rows) console.log(row.join(";"));
     console.log(`${table.sum("price")}`);
     const price = table.column("price");
-    for (const { key, value } of table.group("city", 0.0, (sum, row) => sum + (float64.parse(row[price]) ?? 0.0))) {
+    for (const { key, value } of table.group("city", 0.0, (sum, row) => sum + (parseFloat64(row[price]) ?? 0.0))) {
         console.log(`${key} ${value}`);
     }
     try {
