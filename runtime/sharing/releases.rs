@@ -217,3 +217,74 @@ impl<T> Release for crate::Empty<T> {
 impl<T> TryRelease for crate::Empty<T> {
     fn try_release(self) -> Result<(), Failure> { Ok(()) }
 }
+
+// §10.2.1. Only selected ends have an executor input. No owner holds it.
+pub trait ReleaseWith<E> {
+    fn release_with(self, executor: &E);
+}
+
+pub trait TryReleaseWith<E> {
+    fn try_release_with(self, executor: &E) -> Result<(), Failure>;
+}
+
+impl<T: ReleaseWith<E>, E> ReleaseWith<E> for Option<T> {
+    fn release_with(self, executor: &E) {
+        if let Some(item) = self { item.release_with(executor); }
+    }
+}
+
+impl<T: TryReleaseWith<E>, E> TryReleaseWith<E> for Option<T> {
+    fn try_release_with(self, executor: &E) -> Result<(), Failure> {
+        self.map_or(Ok(()), |item| item.try_release_with(executor))
+    }
+}
+
+fn finish_with<T: TryReleaseWith<E>, E>(items: impl Iterator<Item = T>, executor: &E) -> Result<(), Failure> {
+    let mut pending = Ok(());
+    for item in items { remember(&mut pending, item.try_release_with(executor)); }
+    pending
+}
+
+impl<T: ReleaseWith<E>, E> ReleaseWith<E> for Vec<T> {
+    fn release_with(self, executor: &E) {
+        for item in self.into_iter().rev() { item.release_with(executor); }
+    }
+}
+
+impl<T: TryReleaseWith<E>, E> TryReleaseWith<E> for Vec<T> {
+    fn try_release_with(self, executor: &E) -> Result<(), Failure> {
+        finish_with(self.into_iter().rev(), executor)
+    }
+}
+
+impl<T: ReleaseWith<E>, E, const N: usize> ReleaseWith<E> for [T; N] {
+    fn release_with(self, executor: &E) {
+        for item in self.into_iter().rev() { item.release_with(executor); }
+    }
+}
+
+impl<T: TryReleaseWith<E>, E, const N: usize> TryReleaseWith<E> for [T; N] {
+    fn try_release_with(self, executor: &E) -> Result<(), Failure> {
+        finish_with(self.into_iter().rev(), executor)
+    }
+}
+
+impl<T: ReleaseWith<E>, E> ReleaseWith<E> for std::cell::UnsafeCell<T> {
+    fn release_with(self, executor: &E) { self.into_inner().release_with(executor); }
+}
+
+impl<T: TryReleaseWith<E>, E> TryReleaseWith<E> for std::cell::UnsafeCell<T> {
+    fn try_release_with(self, executor: &E) -> Result<(), Failure> {
+        self.into_inner().try_release_with(executor)
+    }
+}
+
+impl<T: ReleaseWith<E>, E> ReleaseWith<E> for crate::Block<T> {
+    fn release_with(self, executor: &E) { self.into_inner().release_with(executor); }
+}
+
+impl<T: TryReleaseWith<E>, E> TryReleaseWith<E> for crate::Block<T> {
+    fn try_release_with(self, executor: &E) -> Result<(), Failure> {
+        self.into_inner().try_release_with(executor)
+    }
+}

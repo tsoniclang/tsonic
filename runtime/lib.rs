@@ -49,7 +49,7 @@ pub mod number_text;
 
 #[path = "sharing/releases.rs"]
 mod releases;
-pub use releases::{Owned, Release, TryRelease, remember};
+pub use releases::{Owned, Release, ReleaseWith, TryRelease, TryReleaseWith, remember};
 #[path = "sharing/count.rs"]
 pub mod count;
 #[path = "sharing/shared.rs"]
@@ -99,7 +99,7 @@ mod block;
 pub use block::Block;
 #[path = "sharing/steps.rs"]
 mod steps;
-pub use steps::{Step, Steps, release_steps};
+pub use steps::{Step, Steps, release_steps, release_steps_with};
 
 #[path = "storage/unknown.rs"]
 pub mod unknown;

@@ -39,7 +39,7 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
         return new FunctionValue(arrowPath(row.type), path, arity, invocationEffect(forms, instance, body), direct);
     }
     const external = program.external(target);
-    const inputs = new Arity(count, receives, externalExecutor(selection.driver, program, target));
+    const inputs = new Arity(count, receives, externalExecutor(program, target));
     return new FunctionValue(arrowPath(row.type), concat("crate::", externalName(target)), inputs, external.rules.effects.mayFail, direct);
 }
 

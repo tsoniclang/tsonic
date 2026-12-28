@@ -14,6 +14,7 @@ import { FieldStep } from "@core/storage/place";
 import { Binding } from "../../tree/binding.js";
 import type { Slot } from "@core/storage/slot";
 import { Error, type ImplicitlyCopyable, type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
+import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import { type Projection, wholeEnd } from "@program/targets/control/releases";
 import type { Block } from "../../tree/block.js";
@@ -448,7 +449,7 @@ export class Ending {
             ? tree.verified(new Method(held.address, "read")) : this.owner(tree, release);
         // A plain end can still need the iterative release of recursive storage.
         if (!this.frame.layout.releasing.has(release.type)) {
-            out.append(tree.addStatement(new Destroy(owner, true)));
+            out.append(tree.addStatement(new Destroy(owner, true, false)));
         } else this.end(tree, id, owner, at, out);
     }
 
@@ -471,16 +472,19 @@ export class Ending {
         return detached(tree, this.frame, code, release.place, read);
     }
 
-    private fallibleType(id: ActionId): boolean {
+    private endType(id: ActionId): TypeId {
         const work = this.code.action(id).work;
-        if (is<RunEnd>(work)) return this.frame.layout.releasing.throws(this.code.release(work.step).type);
-        if (is<Lose>(work) && is<Value>(work.result)) return this.frame.layout.releasing.throws(this.code.body.slot(work.result.slot).type);
+        if (is<RunEnd>(work)) return this.code.release(work.step).type;
+        if (is<Lose>(work) && is<Value>(work.result)) return this.code.body.slot(work.result.slot).type;
         throw new Error("Missing type for a released owner");
     }
 
     private end(tree: mut<Tree>, id: ActionId, value: Id<Expression> | null, at: Position, out: mut<IdList<Statement>>): void {
+        const type = this.endType(id);
+        const executor = value !== null && this.frame.layout.releaseExecutor(type) !== null;
         if (!this.plan.fails(id)) {
-            const statement: Statement = value === null || this.fallibleType(id) ? new End(value, null, false) : new Destroy(value, false);
+            const statement: Statement = value === null || this.frame.layout.releasing.throws(type)
+                ? new End(value, null, false, executor) : new Destroy(value, false, executor);
             out.append(tree.addStatement(statement));
             return;
         }
@@ -489,6 +493,6 @@ export class Ending {
         if (at.joined) this.flags.on(tree, this.plan, failed, rows);
         else this.enter(tree, failed, false, rows, at.held);
         const body = tree.block(rows);
-        out.append(tree.addStatement(new End(value, body, at.joined)));
+        out.append(tree.addStatement(new End(value, body, at.joined, executor)));
     }
 }

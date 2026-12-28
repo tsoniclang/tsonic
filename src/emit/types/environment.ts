@@ -50,22 +50,23 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
         const index = recursive ? count - i : i - 1;
         const slot = capture(forms, id, index);
         if (!slot.content.owned()) continue;
+        const executor = forms.layout.releaseExecutor(slot.type) !== null;
         if (recursive) {
             const plan: borrow<Releasing> = forms.layout.releasing;
             const action = plan.group(slot.type) !== null ? "visit" : plan.throws(slot.type) ? "attempt" : plan.has(slot.type) ? "release" : "native";
-            actions.append(tree.addStatement(new Defer(index, action)));
+            actions.append(tree.addStatement(new Defer(index, executor && action !== "visit" ? (plan.throws(slot.type) ? "attempt_with" : "release_with") : action)));
             continue;
         }
         if (!forms.layout.releasing.has(slot.type)) continue;
         const field = tree.expressions.add(new Field(receiver, localField(index)));
-        actions.append(tree.addStatement(forms.layout.releasing.throws(slot.type) ? new Attempt(field, false) : new Destroy(field, false)));
+        actions.append(tree.addStatement(forms.layout.releasing.throws(slot.type) ? new Attempt(field, false, executor) : new Destroy(field, false, executor)));
     }
     const run = tree.types.run(fields);
     const block = tree.block(actions);
     const body = forms.layout.selection.bodies.closure(id);
     let form = new StructForm(new CopyForm(false, false), false, null, false, null);
     form.lifetime = forms.layout.environments.lifetime(body, true);
-    const end = forms.layout.environments.nativeEnd(body) ? null : new Cleanup(block, true, recursive, false);
+    const end = forms.layout.environments.nativeEnd(body) ? null : new Cleanup(block, true, recursive, false, forms.layout.releaseExecutor(forms.program.closure(id).type));
     tree.items.add(new Struct(environmentName(id), run, form, end, null));
     return true;
 }

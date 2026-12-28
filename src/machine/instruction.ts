@@ -28,7 +28,9 @@ export class Element implements ImplicitlyCopyable {
     readonly address: boolean;
     readonly policy: uint32;
 
-    constructor(carrier: Carrier | null, kind: Kind, address: boolean, policy: uint32) {
+    readonly executor: boolean;
+    constructor(carrier: Carrier | null, kind: Kind, address: boolean, policy: uint32, executor: boolean) {
+        this.executor = executor;
         this.carrier = carrier;
         this.kind = kind;
         this.address = address;

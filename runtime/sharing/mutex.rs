@@ -122,8 +122,8 @@ impl<T: crate::TryRelease> crate::TryRelease for Mutex<T> {
     }
 }
 
-unsafe impl<T: crate::Step> crate::Step for Mutex<T> {
-    unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), Failure> {
+unsafe impl<T: crate::Step<E>, E> crate::Step<E> for Mutex<T> {
+    unsafe fn step(at: *mut Self, steps: &mut crate::Steps<E>) -> Result<(), Failure> {
         let lock = unsafe { at.read() };
         let value = lock.value.into_inner().unwrap_or_else(|poison| poison.into_inner());
         // The old lock is gone. The original storage fits its payload
@@ -133,5 +133,17 @@ unsafe impl<T: crate::Step> crate::Step for Mutex<T> {
             steps.visit(at.cast::<T>());
         }
         Ok(())
+    }
+}
+
+impl<T: crate::ReleaseWith<E>, E> crate::ReleaseWith<E> for Mutex<T> {
+    fn release_with(self, executor: &E) {
+        self.value.into_inner().unwrap_or_else(|poison| poison.into_inner()).release_with(executor);
+    }
+}
+
+impl<T: crate::TryReleaseWith<E>, E> crate::TryReleaseWith<E> for Mutex<T> {
+    fn try_release_with(self, executor: &E) -> Result<(), Failure> {
+        self.value.into_inner().unwrap_or_else(|poison| poison.into_inner()).try_release_with(executor)
     }
 }

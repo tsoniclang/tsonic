@@ -28,11 +28,15 @@ export function variant(tree: mut<Tree>, program: Program, union: TypeId, layout
         if (release) releases = true;
         const child = layout.releasing.group(arm);
         const recursive = release && group !== null && child !== null && child === group;
-        arms.append(tree.variants.add(new Variant(name, type, release, release && layout.releasing.throws(arm), recursive)));
+        let variant = new Variant(name, type, release, release && layout.releasing.throws(arm), recursive);
+        variant.executor = release && layout.releaseExecutor(arm) !== null;
+        arms.append(tree.variants.add(variant));
     }
     const run = tree.variants.run(arms);
     const borrowed = tree.variants.run(loans);
     tree.items.add(new LoanEnum(loanName(union), borrowed));
-    tree.items.add(new Enumeration(unionName(union), run, new CopyForm(program.copies(union), layout.bitwise(union)), releases, layout.releasing.throws(union)));
+    let enumeration = new Enumeration(unionName(union), run, new CopyForm(program.copies(union), layout.bitwise(union)), releases, layout.releasing.throws(union));
+    enumeration.executor = layout.releaseExecutor(union);
+    tree.items.add(enumeration);
     return true;
 }

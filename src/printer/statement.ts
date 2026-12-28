@@ -1,10 +1,11 @@
+import { endCall, endTail } from "./step.js";
 import { opening, jump, stepLabel, openConsumer, closeConsumer } from "./loop.js";
 import { pinned } from "./frame.js";
 import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { evaluate, unreadStore, testedPattern, setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
+import { collecting, evaluate, unreadStore, testedPattern, setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
 import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Match, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { parameter } from "./types.js";
@@ -291,9 +292,9 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
     if (failed !== null) out.text("if let Err(ts0_error) = ");
     if (value === null) out.text("_closed");
     else {
-        out.text("tsonic_runtime::TryRelease::try_release(");
+        out.text(endCall(true, row.executor));
         expression(out, tree, value);
-        out.text(")");
+        out.text(endTail(row.executor));
     }
     if (failed === null) out.text(".expect(\"infallible end\");");
     else if (row.remember) {
@@ -409,13 +410,6 @@ function pair(out: mut<Writer>, tree: Tree, row: Pair): void {
     out.text(", ");
     out.text(binding(tree, row.second));
     out.text(") = ");
-}
-
-function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
-    out.text("tsonic_runtime::remember(&mut cleanup, ");
-    if (!row.hook) out.text("tsonic_runtime::TryRelease::try_release(");
-    expression(out, tree, row.value);
-    out.text(row.hook ? ")" : "))");
 }
 
 // Rust checks initialization on both edges of even a literal if.

@@ -182,7 +182,7 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         const value = callableType(program, code, target.callee);
         if (value !== null && valueExecutor(selected, value)) callerArgument(tree, args);
     }
-    if (is<Id<ExternalKey>>(target) && externalExecutor(selected.driver, program, target)) {
+    if (is<Id<ExternalKey>>(target) && externalExecutor(program, target)) {
         if (selected.driver.executor === null) return null;
         callerArgument(tree, args);
     }

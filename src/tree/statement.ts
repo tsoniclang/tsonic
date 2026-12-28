@@ -210,7 +210,9 @@ export class Destroy implements ImplicitlyCopyable {
 
     readonly native: boolean;
 
-    constructor(value: Id<Expression>, native: boolean) {
+    readonly executor: boolean;
+    constructor(value: Id<Expression>, native: boolean, executor: boolean) {
+        this.executor = executor;
         this.native = native;
         this.value = value;
     }
@@ -336,7 +338,9 @@ export class End implements ImplicitlyCopyable {
     readonly failed: Block | null;
     readonly remember: boolean;
 
-    constructor(value: Id<Expression> | null, failed: Block | null, remember: boolean) {
+    readonly executor: boolean;
+    constructor(value: Id<Expression> | null, failed: Block | null, remember: boolean, executor: boolean) {
+        this.executor = executor;
         this.value = value;
         this.failed = failed;
         this.remember = remember;
@@ -353,7 +357,9 @@ export class Attempt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly hook: boolean;
 
-    constructor(value: Id<Expression>, hook: boolean) {
+    readonly executor: boolean;
+    constructor(value: Id<Expression>, hook: boolean, executor: boolean) {
+        this.executor = executor;
         this.value = value;
         this.hook = hook;
     }

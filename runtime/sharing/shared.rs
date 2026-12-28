@@ -181,8 +181,8 @@ mod tests {
     }
 }
 
-unsafe impl<T: crate::Step + 'static, C: Count> crate::Step for Shared<T, C> {
-    unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), Failure> {
+unsafe impl<T: crate::Step<E> + 'static, C: Count, E> crate::Step<E> for Shared<T, C> {
+    unsafe fn step(at: *mut Self, steps: &mut crate::Steps<E>) -> Result<(), Failure> {
         // The existing step transfers a live handle once. The queue owns
         // the extracted payload independently of the released allocation.
         unsafe {
@@ -192,5 +192,18 @@ unsafe impl<T: crate::Step + 'static, C: Count> crate::Step for Shared<T, C> {
             }
         }
         Ok(())
+    }
+}
+
+impl<T: crate::ReleaseWith<E>, C: Count, E> crate::ReleaseWith<E> for Shared<T, C> {
+    fn release_with(self, executor: &E) {
+        if let Some(block) = C::into_inner::<Block<T>>(self.0) { block.value.release_with(executor); }
+    }
+}
+
+impl<T: crate::TryReleaseWith<E>, C: Count, E> crate::TryReleaseWith<E> for Shared<T, C> {
+    fn try_release_with(self, executor: &E) -> Result<(), Failure> {
+        let Some(block) = C::into_inner::<Block<T>>(self.0) else { return Ok(()) };
+        block.value.try_release_with(executor)
     }
 }

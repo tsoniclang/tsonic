@@ -5,6 +5,7 @@ import {
     SliceAction, PartToChange, ScalarUnit, CharCode, Code8, FromCode, ErrorAction, NativeError
 } from "@core/operations/machine";
 import { Error, is, type mut, type uint32 } from "@platform/core";
+import { endCall, endTail } from "../printer/step.js";
 import { order } from "../emit/values/shared.js";
 import { atomicName } from "../layout/shape.js";
 import { atomic, expression } from "../printer/code.js";
@@ -37,8 +38,7 @@ function storage(out: mut<Writer>, tree: Tree, row: Instruction, op: Storage, pr
     const a = op.action;
     const end = is<End>(a);
     if (end) {
-        if (row.element.policy === 2) out.text("tsonic_runtime::TryRelease::try_release(");
-        else out.text(row.element.policy === 1 ? "tsonic_runtime::Release::release(" : "{ let _ = ");
+        out.text(row.element.policy === 0 ? "{ let _ = " : endCall(row.element.policy === 2, row.element.executor));
     }
     const raw = !out.access && !is<Allocate | Capacity | Put | Free>(a);
     if (raw) out.text("unsafe { ");
@@ -57,7 +57,10 @@ function storage(out: mut<Writer>, tree: Tree, row: Instruction, op: Storage, pr
     argumentsTo(out, tree, row, false);
     if (raw) out.text(" }");
     if (end && row.element.policy === 0) out.text("; }");
-    else if (end) out.text(row.element.policy === 2 && propagate ? ")?" : ")");
+    else if (end) {
+        out.text(endTail(row.element.executor));
+        if (row.element.policy === 2 && propagate) out.text("?");
+    }
 }
 
 function cell(out: mut<Writer>, tree: Tree, row: Instruction, op: Interior): void {
@@ -93,9 +96,13 @@ function word(out: mut<Writer>, tree: Tree, row: Instruction, op: Atomic): void 
 }
 
 function shrink(out: mut<Writer>, row: Instruction): void {
-    if (row.element.policy === 2) out.text("tsonic_runtime::remember(&mut ts0_result, tsonic_runtime::TryRelease::try_release(ts0_item));");
-    else if (row.element.policy === 1) out.text("tsonic_runtime::Release::release(ts0_item);");
-    else out.text("let _ = ts0_item;");
+    if (row.element.policy === 0) return out.text("let _ = ts0_item;");
+    const fails = row.element.policy === 2;
+    if (fails) out.text("tsonic_runtime::remember(&mut ts0_result, ");
+    out.text(endCall(fails, row.element.executor));
+    out.text("ts0_item");
+    out.text(endTail(row.element.executor));
+    out.text(fails ? ");" : ";");
 }
 
 function resize(out: mut<Writer>, tree: Tree, row: Instruction, propagate: boolean): void {
@@ -148,6 +155,17 @@ function list(out: mut<Writer>, tree: Tree, row: Instruction, op: ListAction, pr
     else if (is<Remove>(a)) out.text("tsonic_runtime::list::remove");
     else if (is<Swap>(a)) out.text("tsonic_runtime::list::exchange");
     else if (is<Clear>(a)) {
+        if (row.element.executor) {
+            out.text("{ ");
+            if (policy === 2) out.text("let mut ts0_result = Ok(()); ");
+            out.text("for ts0_item in (");
+            input(out, tree, row, 0);
+            out.text(").drain(..).rev() { ");
+            shrink(out, row);
+            out.text(policy === 2 ? " } ts0_result }" : " } }");
+            if (propagate && policy === 2) out.text("?");
+            return;
+        }
         if (policy === 0) {
             out.text("for _ts0_item in (");
             input(out, tree, row, 0);

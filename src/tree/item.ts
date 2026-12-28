@@ -81,7 +81,9 @@ export class Descent implements ImplicitlyCopyable {
     readonly children: boolean;
     readonly actions: Block;
     readonly fails: boolean;
-    constructor(field: string, children: boolean, actions: Block, fails: boolean) {
+    readonly executor: string | null;
+    constructor(field: string, children: boolean, actions: Block, fails: boolean, executor: string | null) {
+        this.executor = executor;
         this.field = field;
         this.children = children;
         this.actions = actions;
@@ -100,7 +102,9 @@ export class Cleanup implements ImplicitlyCopyable {
 
     readonly recursive: boolean;
     readonly changes: boolean;
-    constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean) {
+    readonly executor: string | null;
+    constructor(actions: Block, fails: boolean, recursive: boolean, changes: boolean, executor: string | null) {
+        this.executor = executor;
         this.changes = changes;
         this.recursive = recursive;
         this.actions = actions;
@@ -262,7 +266,9 @@ export class Variant implements ImplicitlyCopyable {
     readonly fails: boolean;
 
     readonly recursive: boolean;
+    executor: boolean;
     constructor(name: string, type: Type, release: boolean, fails: boolean, recursive: boolean) {
+        this.executor = false;
         this.recursive = recursive;
         this.fails = fails;
         this.release = release;
@@ -290,7 +296,9 @@ export class Enumeration implements ImplicitlyCopyable {
 
     readonly fails: boolean;
 
+    executor: string | null;
     constructor(name: string, arms: Run<Variant>, copies: CopyForm, releases: boolean, fails: boolean) {
+        this.executor = null;
         this.fails = fails;
         this.releases = releases;
         this.name = name;
@@ -366,7 +374,11 @@ export class TraitEnd implements ImplicitlyCopyable {
     readonly walk: boolean;
     readonly visit: boolean;
 
-    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean) {
+    readonly executor: string | null;
+    forwards: boolean;
+    constructor(releases: boolean, fails: boolean, walk: boolean, visit: boolean, executor: string | null) {
+        this.forwards = false;
+        this.executor = executor;
         this.releases = releases;
         this.fails = fails;
         this.walk = walk;

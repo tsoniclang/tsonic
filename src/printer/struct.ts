@@ -1,5 +1,5 @@
 import { is, type mut, type uint32 } from "@platform/core";
-import { cleanupBody, descent, header, structureStep } from "./step.js";
+import { cleanupBody, descent, endCall, endTail, header, releaseHeader, structureStep } from "./step.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Cleanup, Descent, NativeDrop, type SliceView, type Struct, type Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -150,12 +150,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanu
     }
     if (is<Descent>(release)) return descent(out, tree, name, release);
     if (release.recursive) return structureStep(out, tree, name, release);
-    out.line();
-    out.text(release.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
-    out.text(name);
-    out.text(release.fails ? " { fn try_release(" : " { fn release(");
-    if (release.changes) out.text("mut ");
-    out.text(release.fails ? "self) -> Result<(), tsonic_runtime::Failure> {" : "self) {");
+    releaseHeader(out, name, release.fails, release.executor, release.changes);
     out.depth += 1;
     out.line();
     cleanupBody(out, tree, release);
@@ -243,33 +238,51 @@ export function trait(out: mut<Writer>, tree: Tree, row: Trait): void {
     out.depth += 1;
     for (let i: uint32 = 0; i < row.methods.count; i += 1) method(out, tree, row, i, false);
     out.line();
+    interfaceEnd(out, row);
+}
+
+function interfaceEnd(out: mut<Writer>, row: Trait): void {
+    const type = row.concrete;
+    const executor = row.end.executor;
     out.text("fn end(self: Box<Self>");
-    if (row.end.walk) out.text(type === null || row.end.visit ? ", steps: &mut tsonic_runtime::Steps" : ", _: &mut tsonic_runtime::Steps");
+    if (row.end.walk) {
+        out.text(type === null || row.end.visit || row.end.forwards ? ", steps: &mut tsonic_runtime::Steps" : ", _: &mut tsonic_runtime::Steps");
+        if (executor !== null) out.text(concat("<&", concat(executor, ">")));
+    } else if (executor !== null) {
+        out.text(row.end.forwards || type === null ? ", ts0_executor: &" : ", _: &");
+        out.text(executor);
+    }
     out.text(") -> Result<(), tsonic_runtime::Failure>");
     if (type === null) out.text(";");
     else if (row.end.visit) out.text(" { steps.boxed(self); Ok(()) }");
-    else if (row.end.fails) out.text(" { tsonic_runtime::TryRelease::try_release(*self) }");
-    else out.text(row.end.releases ? " { tsonic_runtime::Release::release(*self); Ok(()) }" : " { Ok(()) }");
+    else if (!row.end.releases) out.text(" { Ok(()) }");
+    else {
+        out.text(" { ");
+        out.text(endCall(row.end.fails, row.end.forwards));
+        out.text("*self");
+        if (row.end.walk && row.end.forwards) out.text(", steps.executor())");
+        else out.text(endTail(row.end.forwards));
+        out.text(row.end.fails ? " }" : "; Ok(()) }");
+    }
     out.depth -= 1;
     out.line();
     out.text("}");
-    if (type === null && row.end.walk) {
-        header(out, concat("Box<dyn ", concat(row.name, ">")), row.end.fails);
+    if (type !== null) return;
+    const name = concat("Box<dyn ", concat(row.name, ">"));
+    if (row.end.walk) {
+        header(out, name, row.end.fails, executor);
         out.text(row.name);
         out.text("::end(unsafe { at.read() }, steps)");
         out.depth -= 1;
         out.line();
-        out.text("} }");
-    } else if (type === null) {
-        out.line();
-        out.text(row.end.fails ? "impl tsonic_runtime::TryRelease for Box<dyn " : "impl tsonic_runtime::Release for Box<dyn ");
+    } else {
+        releaseHeader(out, name, row.end.fails, executor, false);
+        out.text(" ");
         out.text(row.name);
-        out.text(row.end.fails ? "> { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { " : "> { fn release(self) { ");
-        out.text(row.name);
-        out.text("::end(self)");
+        out.text(executor === null ? "::end(self)" : "::end(self, ts0_executor)");
         if (!row.end.fails) out.text(".expect(\"infallible interface release\")");
-        out.text(" } }");
     }
+    out.text(" } }");
 }
 
 export function sliceView(out: mut<Writer>, tree: Tree, row: SliceView): void {

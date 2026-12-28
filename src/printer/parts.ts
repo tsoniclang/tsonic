@@ -1,3 +1,5 @@
+import type { Attempt } from "../tree/statement.js";
+import { endCall, endTail } from "./step.js";
 import type { Id } from "@base/identity/id";
 import { Load, Matches, Method, Variable, type Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -127,9 +129,9 @@ export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {
     // A plain release can specialize to Copy. A scoped binding moves a place
     // and runs any native destructor here, including on a resumed exit.
-    out.text(row.native ? "{ let _released = " : "tsonic_runtime::Release::release(");
+    out.text(row.native ? "{ let _released = " : endCall(false, row.executor));
     expression(out, tree, row.value);
-    out.text(row.native ? "; }" : ")");
+    out.text(row.native ? "; }" : endTail(row.executor));
 }
 
 function storage(out: mut<Writer>, tree: Tree, row: Storage): void {
@@ -288,4 +290,12 @@ export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>):
     } else return false;
     out.text(" ");
     return true;
+}
+
+export function collecting(out: mut<Writer>, tree: Tree, row: Attempt): void {
+    out.text("tsonic_runtime::remember(&mut cleanup, ");
+    if (!row.hook) out.text(endCall(true, row.executor));
+    expression(out, tree, row.value);
+    if (!row.hook) out.text(endTail(row.executor));
+    out.text(")");
 }

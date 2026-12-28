@@ -41,14 +41,15 @@ export function schedule(tree: mut<Tree>, program: Program, layout: Layout, type
         const field = program.field(program.at(fields, at));
         const end = field.content.owned() && layout.ends(field.type);
         const fails = layout.releasing.throws(field.type);
+        const executor = end && layout.releaseExecutor(field.type) !== null;
         if (group !== null) {
             const child = layout.releasing.group(field.type);
             const visit = child !== null && child === group;
             const method = !end ? "native" : visit ? "visit" : fails ? "attempt" : "release";
-            out.append(tree.addStatement(new Defer(at, method)));
+            out.append(tree.addStatement(new Defer(at, executor && !visit ? (fails ? "attempt_with" : "release_with") : method)));
         } else if (end) {
             const value = tree.expressions.add(new Field(receiver, fieldName(program, layout.fields, type, at)));
-            out.append(tree.addStatement(fails ? new Attempt(value, false) : new Destroy(value, false)));
+            out.append(tree.addStatement(fails ? new Attempt(value, false, executor) : new Destroy(value, false, executor)));
         }
     }
     return true;

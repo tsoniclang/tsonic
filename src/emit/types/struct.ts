@@ -1,3 +1,4 @@
+import { callerArgument, bodyExecutor } from "../../machine/driver.js";
 import { packing } from "./packing.js";
 import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
@@ -149,6 +150,7 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const site = row === null ? null : siteOf(program, row.origin);
     const recursive = layout.releasing.group(type) !== null;
+    const executor = layout.releaseExecutor(type);
     const descend = recursive ? descendingField(program, layout, type) : null;
     let body = new IdList<Statement>();
     const hook = is<CleanupRow>(cleanup) ? cleanup.hook : null;
@@ -157,9 +159,14 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
         let inputs = new IdList<Expression>();
         const native = layout.drops(program, type);
         inputs.append(native ? receiver : tree.expressions.add(new Address(receiver, true, true)));
+        const target = layout.selection.bodies.instance(hook);
+        if (bodyExecutor(layout.selection, target)) {
+            if (executor === null) return internal("release executor", site);
+            callerArgument(tree, inputs);
+        }
         const run = tree.expressions.run(inputs);
         const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false, false));
-        body.append(tree.addStatement(layout.selection.failures.body(hook.position) ? new Attempt(call, true) : new Evaluate(call)));
+        body.append(tree.addStatement(layout.selection.failures.body(target) ? new Attempt(call, true, false) : new Evaluate(call)));
         if (native) return new NativeDrop(tree.block(body));
     }
     if (descend !== null) {
@@ -167,8 +174,8 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
         if (fields === null) return internal("recursive field", site);
         const field = program.field(program.at(fields, descend));
         const children = program.types.kind(field.type).same(kindList);
-        return new Descent(fieldName(program, layout.fields, type, descend), children, tree.block(body), layout.releasing.throws(type));
+        return new Descent(fieldName(program, layout.fields, type, descend), children, tree.block(body), layout.releasing.throws(type), executor);
     }
     if (!schedule(tree, program, layout, type, body)) return internal("struct field release", site);
-    return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null);
+    return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null, executor);
 }

@@ -95,8 +95,9 @@ export class Layout {
 
     // Drop borrows the receiver. No part can require a move from it, and
     // no reference may depend on extending a checked loan until unwinding.
-    releaseExecutor(type: TypeId): boolean {
-        return this.selection.driver.executor !== null && this.selection.needsExecutorRelease(type);
+    releaseExecutor(type: TypeId): string | null {
+        const id = this.selection.driver.executor;
+        return id !== null && this.selection.needsExecutorRelease(type) ? this.structs.path(id) : null;
     }
 
     requirementExecutor(key: Id<Requirement>): boolean {
@@ -104,7 +105,7 @@ export class Layout {
     }
 
     drops(program: Program, type: TypeId): boolean {
-        if (this.releaseExecutor(type)) return false;
+        if (this.releaseExecutor(type) !== null) return false;
         if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) return false;
         if (program.copies(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) return false;
         const cleanup = program.cleanup(type);
@@ -155,8 +156,10 @@ export class Layout {
     arrow(program: Program, type: TypeId): ArrowForm {
         const form = program.callableOnce(type) ? "consuming" : this.functionPointer(type) ? "pointer" :
             this.environments.typed(type) ? "stored" : "handle";
-        return new ArrowForm(this.plainArrow(program, type), form, this.environments.bound(type),
+        let row = new ArrowForm(this.plainArrow(program, type), form, this.environments.bound(type),
             program.threadQualified(type, sendable), program.threadQualified(type, shareable));
+        row.executor = this.releaseExecutor(type);
+        return row;
     }
     readonly releasing: origins<Releasing, selection>;
 

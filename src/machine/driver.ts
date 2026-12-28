@@ -4,7 +4,6 @@ import type { ExternalId } from "@core/storage/key";
 import type { Selection } from "@program/targets/selection/selection";
 import type { TypeId } from "@types/rows/type-rows";
 import { type mut, type uint32 } from "@platform/core";
-import type { Driver } from "@program/rows/driver";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
 import { Binding, LocalName } from "../tree/binding.js";
@@ -21,11 +20,8 @@ export function valueExecutor(selection: Selection, type: TypeId): boolean {
     return selection.driver.executor !== null && selection.needsExecutorValue(type);
 }
 
-export function externalExecutor(driver: Driver, program: Program, id: ExternalId): boolean {
-    const suspend = driver.suspend;
-    const uncaught = driver.uncaught;
-    return program.external(id).rules.effects.needsExecutor ||
-        (suspend !== null && suspend.same(id)) || (uncaught !== null && uncaught.same(id));
+export function externalExecutor(program: Program, id: ExternalId): boolean {
+    return program.external(id).rules.effects.needsExecutor;
 }
 
 export function caller(tree: mut<Tree>): Id<Binding> {

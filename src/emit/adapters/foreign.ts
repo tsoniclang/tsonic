@@ -224,7 +224,7 @@ function argumentsOf(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
         if (value === null) return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         argumentsList.append(value);
     }
-    if (externalExecutor(forms.layout.selection.driver, program, id)) {
+    if (externalExecutor(program, id)) {
         const executor = callerParameter(tree, forms.layout, parameters);
         if (executor === null) return internal("missing executor type", site);
         argumentsList.append(tree.read(executor));

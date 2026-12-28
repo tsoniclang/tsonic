@@ -54,8 +54,8 @@ fn handle_moves_preserve_the_payload_address() {
     assert_eq!(size_of::<Option<Block<u8>>>(), size_of::<usize>());
 }
 
-unsafe impl<T: crate::Step> crate::Step for Block<T> {
-    unsafe fn step(at: *mut Self, steps: &mut crate::Steps) -> Result<(), crate::Failure> {
+unsafe impl<T: crate::Step<E>, E> crate::Step<E> for Block<T> {
+    unsafe fn step(at: *mut Self, steps: &mut crate::Steps<E>) -> Result<(), crate::Failure> {
         // Drop the allocation as uninitialized storage after its payload.
         let payload = unsafe { (*at).0.as_ptr() };
         unsafe {

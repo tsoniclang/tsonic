@@ -75,7 +75,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
     const declared = tree.methods.run(declarations);
     const plan: borrow<Releasing> = forms.layout.releasing;
     const walk = plan.group(id) !== null;
-    let declaration = new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false), trusted);
+    let declaration = new Trait(viewName(id), null, declared, new TraitEnd(false, plan.throws(id), walk, false, forms.layout.releaseExecutor(id)), trusted);
     declaration.send = forms.program.threadQualified(id, sendable);
     declaration.sync = forms.program.threadQualified(id, shareable);
     let parents = new IdList<string>();
@@ -131,7 +131,10 @@ function deliver(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdList<D
             methods.append(tree.methods.add(entry));
         }
         const run = tree.methods.run(methods);
-        const end = new TraitEnd(!slice && plan.has(row.concrete), plan.throws(row.concrete), walk, walk && plan.group(row.concrete) !== null);
+        let end = new TraitEnd(!slice && plan.has(row.concrete), plan.throws(row.concrete), walk,
+            walk && plan.group(row.concrete) !== null, declaration.end.executor);
+        end.forwards = forms.layout.releaseExecutor(row.concrete) !== null;
+        if (end.forwards && end.executor === null) return false;
         tree.items.add(new Trait(viewName(id), type, run, end, declaration.trusted));
     }
     return true;

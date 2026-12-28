@@ -33,7 +33,7 @@ function lower(program: Program, ending: Ending, target: MachineTarget, id: Oper
     const carrier = program.types.carrier(target.type);
     const type = carrier === null ? (is<ListAction>(op) ? program.types.argument(target.type, 0) : target.type) : carrier.element;
     const policy: uint32 = layout.ends(type) && !layout.drops(program, type) ? (layout.releasing.throws(type) ? 2 : 1) : 0;
-    const element = new Element(carrier, program.types.kind(type), pointerClass(program, type), policy);
+    const element = new Element(carrier, program.types.kind(type), pointerClass(program, type), policy, policy !== 0 && layout.releaseExecutor(type) !== null);
     const place = placeText(program, ending.code.body.row(id).origin);
     return instruction(target, inputs, element, place, growth);
 }
