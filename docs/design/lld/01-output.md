@@ -81,7 +81,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         frame/                the state of the writer for one body
           frame.ts              the state of one body: names, open expressions, statements
           link.ts               names from other modules, and the use lines they need
-          source.ts             the body that is translated, with the answers about its slots
+          source.ts             slot uses, operand placement and temporaries that only name a place
         operations/           operations of the checked body
           call.ts               calls: inputs, results, errors
           argument.ts           constant input modes and stable loan storage
@@ -260,6 +260,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         access.mjs            owners of native access and calling conventions
       output/
         lending.test.mjs      explicit copies and read loans
+        places.test.mjs       immediate updates and exact call arguments from part 3
         entry.test.mjs        restrictions on single-probe map updates
         generators.test.mjs   producer delivery, claim and close
         offsets.test.mjs      source identity and search offsets

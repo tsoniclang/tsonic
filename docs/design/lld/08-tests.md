@@ -32,6 +32,7 @@ In the task cases check that the first poll occurs at Call, a retained failure r
 | `<subject>/<group>.test.mjs` | the group in section 2 in its subject folder in part 1, with its programs, expected results and packages | |
 | `architecture/rules.ts` | the order of the folders and the reading of the list in [part 1](01-output.md#1-directory-structure) | the disk |
 | `architecture/safety.test.mjs` | inventory of remaining unsafe forms in the writer and runtime, lint coverage and a negative compiler case | contract approval |
+| `output/places.test.mjs` | exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
 | `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
@@ -311,6 +312,9 @@ Compile callable and public cases in actual Cargo projects. Verify declarations,
 
 | Tsonic case | Rust evidence required |
 |---|---|
+| `n += rhs()` and `s += tail()` | read before the call, write after success, exact field, no broad borrow or repeated evaluation, preserve prefix reuse and end order |
+| `same(a.x, a.y)` and a change of two fields | direct references for the granted arguments, including closed instances, preserve a retained sibling |
+| a wait, union arm or checked subscript in an update | preserve the backing, saved selection, close path and exact error on failure |
 | `f<K>` after narrowing `T \| K \| null` | the closed payload compiles, the input is read once, and the previous internal error cannot recur |
 | `Choice` and `Choice_Loan` in one export | build the generated library and an external caller using the manifest names |
 | `if(c)take(move(x))` and `try{return x}finally{fail()}` | unchanged route on skipped work, guard read before clear, exactly one end on both transfer and loss |

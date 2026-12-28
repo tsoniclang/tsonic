@@ -28,6 +28,11 @@ A slot that only denotes a fixed place needs no native binding. Use the place it
 
 Read the ordered uses of each operation and action, its supporting rights and their end. Respect the original and placement grants independently. An immediate fixed field update reads its old value before the right side. A synchronous argument ending at the call borrows only that field. Do not borrow the owner beside an outstanding sibling. Use the exact recorded place, including any saved receiver, checked subscript and selected arm.
 
+Omit an address binding only when it denotes a fixed Rust place at every use. Start at an existing owned binding or the referent of an unchanged input. Follow plain fields. Do not replay a conversion, subscript, check, arm selection or projection through a changing holder. Check the actual representation of the closed instance. A manual slot, a capture and unfinished construction require their own projection.
+
+* For a loan awaiting an update, use `Fillers.waits`. Check ordered uses including actions. After filling the temporary only accesses to its referent through one TargetStep may share that place. Keep the read and write separate across a failing or suspending right side. For text keep the checked prefix, extension and swap at Replace only under `canGive`. Follow Install even after a failed old end where required.
+* At an argument use the permitted suffix in [part 4](04-functions.md#4-order-of-reading). A shared `original` answer may give one implicit Copy followed by one forwarding Borrow, with no intervening physical end. Require the placement at each nested use. Omit the two address bindings together for a synchronous call with no retention of this right. Use the requested reference to the exact field. Preserve explicit copies and conversions. Preserve the saved operand whenever its evaluation or lifetime cannot move.
+
     let old = p.x;
     let next = rhs()?;
     p.x = old.wrapping_add(next);
