@@ -1,6 +1,8 @@
 import { File, FileInfo, FileAccess, FileMode, FileOptions, FileShare, RandomAccess, UnixFileMode } from "System.IO";
 import { file as handle, Endpoint } from "./io";
-import { open as hostOpen } from "service:fs";
+import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
+import { adopt } from "./transfer";
+import { open as hostOpen } from "service:transfer";
 import { statFile as hostStatFile } from "./descriptor";
 
 export {
@@ -53,9 +55,9 @@ function openMode(flags: uint32): FileMode {
 export function open(path: string, flags: uint32, mode: uint32): Endpoint {
     const access = flags & 3;
     if (access === 0 || flags > 127 || (flags & 16) !== 0 || ((flags & 4) !== 0 && mode !== 438)) {
-        return hostOpen(path, flags, mode);
+        return adopt(new SafeFileHandle(int64(hostOpen(path, flags, mode)), true));
     }
     const options = (flags & 64) !== 0 ? FileOptions.WriteThrough() : FileOptions.None();
     const file = File.OpenHandle(path, openMode(flags), new FileAccess(int32(access)), new FileShare(7), options);
-    return new Endpoint(file);
+    return adopt(file);
 }

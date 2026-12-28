@@ -1,7 +1,10 @@
 import { Environment } from "System";
 import { Directory } from "System.IO";
+import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
+import { adopt } from "./transfer";
+import { signalSource as hostSignalSource } from "service:transfer";
 import type { Endpoint } from "./io";
-import { processNumber as hostProcessNumber, signalSource as hostSignalSource } from "service:process";
+import { processNumber as hostProcessNumber, releaseSignal as restore } from "service:process";
 
 export function programArguments(): string[] {
     const args = Environment.GetCommandLineArgs();
@@ -36,7 +39,12 @@ export function processNumber(parent: boolean): int32 {
 
 // The subscription service classifies the native error before transport.
 export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
-    return hostSignalSource(number);
+    const source = hostSignalSource(number);
+    try { return adopt(new SafeFileHandle(int64(source), true)); }
+    catch (error) {
+        restore(number);
+        throw move(error);
+    }
 }
 
 export {
