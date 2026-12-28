@@ -284,6 +284,15 @@ against its fields, including a type reached only in a signature. Reject
 duplicate target field names with RUST_LINK. See part 7 §14 for the
 boundary between native destruction and checked release.
 
+A native signature can depend on a private import of a public standard
+type. Resolve that type through its selected declaration id. For each
+used dependency publish a local reference under the spelling used in
+the signature. This requires neither a new module request nor a public
+re-export. Use the same id when propagating an omitted type. Reject an
+ambiguous local spelling instead of binding an unrelated declaration.
+For example, the Command input of prepare denotes the selected
+std::process::Command regardless of import order.
+
 - **Comparison.** Resolve native fields by the names on the checked layout, including renamed fields. Skip private containment fields using the shared field’s `restricted` flag. Every public field requires exactly one readable native mapping. Retain the native field type with its mapping. At each reached application substitute the closed class arguments, then compare the mapped field types at the declaration before output. `native` compares each declaration with the function of the same name: the receiver, number of inputs, modes, closed argument forms, lifetimes, bounds, result and failure channel. Compare the declared effects with the selected native contract and keep the source site. Report RUST_LINK at the declaration for a missing file, function or signature mismatch. Callback or close evidence failures belong at the call.
 
   | Declaration | Function |
