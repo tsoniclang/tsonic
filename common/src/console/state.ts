@@ -1,3 +1,5 @@
+import { duration } from "./format";
+
 class Labels {
     depth: uint32;
     counts: Map<string, int64>;
@@ -22,29 +24,51 @@ export class ConsoleState implements Copyable {
         return guard.value.depth;
     }
 
-    setDepth(value: uint32): void {
+    enter(): uint32 {
         using guard = this.labels.value.lock();
-        guard.value.depth = value;
+        const depth = guard.value.depth;
+        guard.value.depth += 1;
+        return depth;
     }
 
-    count(label: string): int64 | null {
+    leave(): void {
         using guard = this.labels.value.lock();
-        return guard.value.counts.get(label);
+        if (guard.value.depth > 0) guard.value.depth -= 1;
     }
 
-    setCount(label: string, value: int64): void {
-        using guard = this.labels.value.lock();
-        guard.value.counts.set(label, value);
+    count(label: string): string {
+        let value: int64 = 0;
+        {
+            using guard = this.labels.value.lock();
+            value = (guard.value.counts.get(label) ?? int64(0)) + int64(1);
+            guard.value.counts.set(label, value);
+        }
+        return label + ": " + `${value}`;
     }
 
-    start(label: string): int64 | null {
+    reset(label: string): boolean {
         using guard = this.labels.value.lock();
-        return guard.value.starts.get(label);
+        if (guard.value.counts.get(label) === null) return false;
+        guard.value.counts.set(label, int64(0));
+        return true;
     }
 
-    setStart(label: string, value: int64 | null): void {
+    start(label: string, now: int64): boolean {
         using guard = this.labels.value.lock();
-        if (value === null) guard.value.starts.remove(label);
-        else guard.value.starts.set(label, value);
+        if (guard.value.starts.get(label) !== null) return false;
+        guard.value.starts.set(label, now);
+        return true;
+    }
+
+    elapsed(label: string, now: int64, finish: boolean, rounded: boolean): string | null {
+        let elapsed: int64 = 0;
+        {
+            using guard = this.labels.value.lock();
+            const start = guard.value.starts.get(label);
+            if (start === null) return null;
+            elapsed = now - start;
+            if (finish) guard.value.starts.remove(label);
+        }
+        return label + ": " + duration(elapsed, rounded);
     }
 }

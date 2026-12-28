@@ -1,3 +1,4 @@
+import { quoteText } from "common:console/format";
 import { stripVTControlCharacters } from "./terminal";
 import type { ResolvedOptions } from "./options";
 import { inspectNumber } from "./numbers";
@@ -31,8 +32,7 @@ export function inspectText(value: string, options: ResolvedOptions): string {
     }
     let body: string = value;
     if (cut) body = value.slice(value.start, cutPos);
-    const quote = chooseQuote(body);
-    let result: string = quote + escapeText(body, quote) + quote;
+    let result = quoteText(body);
     if (colors) result = green(result);
     if (total > limit) {
         const remaining: int32 = total - limit;
@@ -167,55 +167,6 @@ function textLength(value: string): int32 {
 
 function countText(value: int32): string {
     return `${value}`;
-}
-
-function chooseQuote(value: string): string {
-    const end: Position = value.end;
-    let pos: Position = value.start;
-    let single: boolean = false;
-    let doubleQuote: boolean = false;
-    while (true) {
-        const code = pos.code;
-        if (code === null) break;
-        const next = pos.next() ?? end;
-        if (code === 39) single = true;
-        else if (code === 34) doubleQuote = true;
-        pos = next;
-    }
-    if (single && !doubleQuote) return "\"";
-    if (single && doubleQuote && value.find("`") === null && value.find("${") === null) return "`";
-    return "'";
-}
-
-function escapeText(value: string, quote: string): string {
-    const end: Position = value.end;
-    let pos: Position = value.start;
-    let out: string[] = [];
-    const quoteCode: uint32 = quote === "'" ? 39 : quote === "\"" ? 34 : 96;
-    while (true) {
-        const code = pos.code;
-        if (code === null) break;
-        const next = pos.next() ?? end;
-        if (code === 92) out.add("\\\\");
-        else if (code === quoteCode) out.add("\\" + quote);
-        else if (code === 8) out.add("\\b");
-        else if (code === 9) out.add("\\t");
-        else if (code === 10) out.add("\\n");
-        else if (code === 12) out.add("\\f");
-        else if (code === 13) out.add("\\r");
-        else if (code < 32 || (code >= 127 && code <= 159)) {
-            out.add("\\x" + hexDigit((code >> 4) & 15) + hexDigit(code & 15));
-        } else {
-            out.add(value.slice(pos, next));
-        }
-        pos = next;
-    }
-    return out.join("");
-}
-
-function hexDigit(value: uint32): string {
-    const digits: string[16] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F"];
-    return digits[value];
 }
 
 function green(text: string): string {
