@@ -20,7 +20,8 @@ export class Port implements Copyable {
             {
                 using guard = this.inbox.value.lock();
                 if (guard.value.closed()) return;
-                notify = guard.value.put(ticket);
+                if (guard.value.full()) throw new Error("Channel capacity exceeded");
+                notify = guard.value.admit(ticket);
             }
             if (notify) this.writer.signal();
         } catch { damaged("Cannot post a ticket to the sleeping executor"); }

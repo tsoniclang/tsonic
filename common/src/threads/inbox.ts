@@ -17,10 +17,9 @@ export class Inbox<T> {
     pending(): boolean { return this.items.hasValue(); }
     full(): boolean { return this.items.count() === this.limit; }
 
+    // The caller has checked open capacity under this same guard.
     // True only for the transition which must wake an idle owner.
-    put(this: mut<Inbox<T>>, value: owned<T>): boolean {
-        if (!this.accepting) throw new Error("Channel closed");
-        if (this.full()) throw new Error("Channel capacity exceeded");
+    admit(this: mut<Inbox<T>>, value: owned<T>): boolean {
         const first = !this.items.hasValue();
         this.items.push(move(value));
         return first;
