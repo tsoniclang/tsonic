@@ -163,3 +163,49 @@ the last matching entry, then checks pending data and errors without a
 lock. Eviction removes the oldest entry first. Destruction drains all
 remaining entries. The pool belongs to the program or its agent. Pool
 selection and checkout do not need new native support.
+
+### 6.3. Contract records
+
+The selected platform:network/types defines the following data. Each
+constructor takes fields in this order. All fields are readonly except
+Packet.bytes. Use ImplicitlyCopyable for the small data alternatives and
+Address. Packet takes its byte vector by ownership.
+
+* Address(family int32, text string, port uint16, scope uint32)
+* Packet(source Address, bytes uint8[])
+* Option is the closed union of Reuse(port boolean), IPv6Only(),
+  ResetOnClose(), NoDelay(enabled boolean), KeepAlive(enabled boolean,
+  milliseconds uint32), BufferSize(send boolean, bytes uint32),
+  TimeToLive(multicast boolean, hops uint32), Broadcast(enabled boolean),
+  MulticastLoopback(enabled boolean) and Membership(group Address,
+  local Address or null, add boolean).
+
+Endpoint is the opaque identity from platform:io. Preserve its identity on
+a copy. Executing close retires the resource once. The endpoint never
+denotes a subsequently opened socket. No conversion to a numeric fd.
+
+## 7. Idle connections
+
+Use common:network/pool.Pool(per, total, timeout, newest, evict). Limits
+are uint32 counts, timeout is uint32 milliseconds and both selectors are
+boolean. The manager owns the pool. Fetch uses a private executor slot
+with limits 8 and 64, timeout 4000, newest first and eviction enabled.
+The HTTP agent supplies its limits and order and declines excess returns.
+A zero limit refuses storage. Zero timeout disables expiry.
+
+Order entries by return time. Before admission and checkout, retire expired
+entries by elapsed monotonic time. Checkout selects the newest or oldest
+matching key as configured. Reject a connection with pending data or
+failure and continue the search. On return remove the oldest matching key
+if its cap is full and eviction is enabled. If still full remove the oldest
+overall. Reserve room for active connections by removing the oldest idle
+entries until the sum fits. Avoid overflow in the sum.
+
+Each detached entry owns its endpoint until taken. Its drop closes any
+untaken endpoint. Move retired entries outside the guard before releasing
+them, including on clear. One outstanding alarm per pool with expiring
+entries uses an unreferenced timer and a weak owner. Wake at the first
+deadline, round up to milliseconds and recompute after each wake. An
+earlier alarm may wake after checkout or clear. It can expire only entries
+whose own deadline passed. A timer failure retires the waiting entries
+and propagates the error. No task retains the manager across a wait.
