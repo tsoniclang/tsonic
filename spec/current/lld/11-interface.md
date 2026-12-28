@@ -29,6 +29,8 @@ These files of [part 1](01-source-to-signatures.md) belong to the interface:
 
 `public` comes after `project` in the order of folders. Only `index.ts` imports it.
 
+For one system, `activeModules(project, linux)` is the final source question of [part 13](13-modules.md#7-collecting). The Boolean selects Linux x64 when true or macOS arm64 when false. Repeating a choice or changing it after native description begins is a late input. The same active program supplies the member names and the final check.
+
 ## 2. No protected records
 
 An object of the interface is an ordinary class with readonly fields. No object checks that it is real, because the language cannot express this for another target. A caller in JavaScript gets objects only from functions of `index.ts`. What such a caller can do wrong is reported:

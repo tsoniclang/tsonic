@@ -310,6 +310,10 @@ For an `if` with a known system condition, determine active uses before asking f
 
 Portable output supports both systems. Check each arm for its applicable systems and retain the runtime system decision. Prevent eager loading of a missing native symbol on an inapplicable system. A compile-time use with different answers requires separate specialization for the two cases. If the target cannot represent both, diagnose the affected use instead of choosing the build machine's answer.
 
+**The last question before native descriptions.** After resolving all source imports, a caller building for one system calls `activeModules(project, linux)`. It gives the remaining requests in the form of `wantedModules`. Only now are all rules of the source files available. Apply this choice once, before a native description. Ordinary portable collection has no fixed system.
+
+Resolve the role by its named item in the actual source instance and the declaration it identifies. A direct call must have no explicit type arguments or inputs and denote the unique declared Boolean operation. Follow named imports with their local aliases and respect shadowing. Do not specialize a competing or unresolved binding. Still check the declaration and its complete rules through part 14. Every selected occurrence has the same Boolean value for this program. For a direct test, including logical negation, keep the chosen statement in its scope. Keep the original diagnostic spans and all syntax findings. Exclude the other arm from use, member and binding requests together. Keep ordinary Tsonic imports and every explicit re-export. Rebuild the outstanding name and member sets once from the selected program. An import needed by more than one file remains active if any file needs it.
+
 A stage before the check. The compiler says what it needs, and the caller supplies it.
 
     1. sources -> wanted -> files, Tsonic packages -> wanted -> ... until only names of the target are left
@@ -384,6 +388,7 @@ For .NET the user creates the application or library project and includes the ge
 | --- | --- | --- |
 | project/project | the project of a caller: its rows and the state of collecting | checking a row |
 | project/collection | the stage: admission, closure, state, the outcome that it ends with | the names of a request |
+| project/system | select the checked source query and active conditional uses before native descriptions | reading the host OS or describing a native member |
 | project/wanted | requests: modules that are missing, with the names used; candidates for ambient modules; spelled members | finding them |
 | project/places | the place of a finding, in a source or in the settings of a package | the text of the settings |
 | names/modules/namespaces | `import * as`: names behind a point, and what is wrong with one that the module does not give | a value for a module |
