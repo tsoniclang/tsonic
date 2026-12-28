@@ -47,6 +47,12 @@ export function annotated(type: Type, output: boolean, flags: mut<Nulls>, return
     return move(value);
 }
 
+// LLD 6 and 11 use one projection for call conversion and delivery.
+export function taskProjection(name: string): boolean {
+    return name === "System.Threading.Tasks.Task" || name === "System.Threading.Tasks.ValueTask" ||
+        name === "System.Threading.Tasks.Task\u00601" || name === "System.Threading.Tasks.ValueTask\u00601";
+}
+
 function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings): Form {
     if (type.parameter) return new Form(type.name, "handle", true);
     const name = type.name;
@@ -76,8 +82,7 @@ function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings)
         const text = "Slice<" + args[0] + ">";
         return new Form(name === "System.Span\u00601" ? "mut<" + text + ">" : text, "span", false);
     }
-    if (name === "System.Threading.Tasks.Task" || name === "System.Threading.Tasks.ValueTask" ||
-        name === "System.Threading.Tasks.Task\u00601" || name === "System.Threading.Tasks.ValueTask\u00601") {
+    if (taskProjection(name)) {
         const result = args.count === 0 ? "void" : args[0];
         const task = "Task<" + result + ">";
         return new Form(output ? task : "owned<" + task + ">", "await(" + conversions.join(",") + ")", false);

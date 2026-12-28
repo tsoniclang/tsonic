@@ -1,5 +1,6 @@
 // LLD 11 §4. Selection owns reachability. Driver ids are local to that selection.
 import { type Driver, validDriverIds } from "@program/rows/driver";
+import type { ExternalRules } from "@source/external";
 import type { ExternalId, InstanceId } from "@core/storage/key";
 
 export class Service implements ImplicitlyCopyable {
@@ -12,11 +13,25 @@ export class Service implements ImplicitlyCopyable {
         this.executor = executor;
     }
 
+    // The supplier is already closed. enter supplies its receiver to
+    // Action<Executor>. The other two paths take an ordinary Action.
+    callback(rules: ExternalRules, operand: uint32, caller: string): string {
+        const context = rules.input(operand).executor;
+        if (context === null) return this.executor ? "() => " + this.call(caller, []) : this.name;
+        if (!context.fresh) return this.executor ? this.name : "_ => " + this.call("", []);
+        if (this.executor) throw new Error("Fresh supplier requires an outside executor");
+        return this.name;
+    }
+
     call(caller: string, operands: string[]): string {
         if (this.executor && caller.isEmpty) throw new Error("Missing caller executor");
         const prefix = this.executor ? caller + (operands.count === 0 ? "" : ", ") : "";
         return this.name + "(" + prefix + operands.join(", ") + ")";
     }
+}
+
+export function nativeService(name: string, rules: ExternalRules): Service {
+    return new Service(name, rules.effects.needsExecutor);
 }
 
 export interface SelectedServices {

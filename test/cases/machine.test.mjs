@@ -22,7 +22,9 @@ async function emit(out) {
     const row = manifest.exports.find(item => item.name === "fixtureProgram");
     assert.ok(row);
     const output = await import(pathToFileURL(join(out, row.module)));
-    return output.fixtureProgram().split("\n");
+    const sdk = process.env.DOTNET_ROOT || join(process.env.HOME, ".dotnet");
+    const runtime = join(sdk, "packs", "Microsoft.NETCore.App.Ref", "11.0.0", "ref", "net11.0", "System.Runtime.dll");
+    return output.fixtureProgram(runtime).split("\n");
 }
 
 async function project(stage, [files, ...lines]) {

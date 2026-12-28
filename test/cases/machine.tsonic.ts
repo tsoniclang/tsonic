@@ -6,13 +6,19 @@ import type { ExternalId, InstanceId } from "../../../frontend/core/storage/key.
 import { Unknown, None, Required, Stated } from "../../../frontend/source/conditions.js";
 import { Element } from "../../src/layout/carrier.js";
 import { machineCall, MachineSite } from "../../src/printer/machine.js";
-import { DriverCalls, Service, type SelectedServices } from "../../src/selection/driver.js";
+import { appendRow, createList } from "../../../frontend/platform/list.js";
+import { CallbackExecutor, Writes, writesNothing } from "../../../frontend/source/facts.js";
+import { CallRule, CallTiming, ExternalRules, Failures, InputRules, OperationPlatform, OperationRule,
+    OperationSupport, ParameterRule, Passing, type PlaceRule } from "../../../frontend/source/external.js";
+import { DriverCalls, Service, nativeService, type SelectedServices } from "../../src/selection/driver.js";
 import { Runtime } from "../../src/runtime/catalog.js";
 import { requireMachine } from "../../src/selection/machine.js";
 import { runtimeFiles } from "../../src/runtime/files.js";
 import { messages } from "../../src/project/messages.js";
 import { readerCondition, statedCondition } from "../../libraries/conditions.js";
-import { arrayHead } from "../../libraries/homes.js";
+import { Assemblies } from "../../libraries/packages/assemblies.js";
+import { Spellings } from "../../libraries/packages/identity.js";
+import { arrayHead, head } from "../../libraries/homes.js";
 import { Item, Link } from "../../libraries/links.js";
 
 class Selected implements SelectedServices {
@@ -22,6 +28,36 @@ class Selected implements SelectedServices {
     external(id: ExternalId): Service {
         return new Service(`Service${id.position}`, id.position < 2);
     }
+}
+
+function parameter(context: CallbackExecutor | null): ParameterRule {
+    const fresh = context !== null && context.fresh;
+    const calls = new CallRule(true, new CallTiming(fresh, false), null, false, fresh);
+    const passing = new Passing(fresh, false, null, null, context);
+    return new ParameterRule(new Writes(writesNothing, writesNothing), passing, null, calls, null);
+}
+
+function rules(context: CallbackExecutor | null, caller: boolean): ExternalRules {
+    let inputs = createList<ParameterRule>();
+    appendRow(inputs, parameter(context));
+    const platform = new OperationPlatform(null, null, false, caller);
+    const effects = new OperationRule(new Failures(true, false, false), true, true,
+        new OperationSupport(null, null, null, false), platform);
+    const receiver = context !== null && !context.fresh ? parameter(null) : null;
+    return new ExternalRules("fixture", true, effects, move(receiver), new InputRules(move(inputs), createList<PlaceRule>()));
+}
+
+function checkEntry(): void {
+    const entered = rules(new CallbackExecutor(false), false);
+    const fresh = rules(new CallbackExecutor(true), false);
+    const ordinary = rules(null, true);
+    const needs = new Service("Work", true);
+    const closed = new Service("Job", false);
+    if (nativeService("Read", ordinary).call("owner", []) !== "Read(owner)" ||
+        nativeService("Submit", fresh).call("", ["Job"]) !== "Submit(Job)" ||
+        needs.callback(ordinary, 0, "owner") !== "() => Work(owner)" ||
+        needs.callback(entered, 1, "") !== "Work" || closed.callback(entered, 1, "") !== "_ => Job()" ||
+        closed.callback(fresh, 0, "") !== "Job") throw new Error("Incorrect callback executor");
 }
 
 function checkDriver(): void {
@@ -41,16 +77,27 @@ function checkDriver(): void {
     if (!is<Stated>(readerCondition(item, "whole", 0))) throw new Error("Stated condition");
 }
 
-function checkStorage(): void {
-    const array = arrayHead();
-    let seen = false;
-    for (const fact of array.facts) {
+function storageFacts(item: Item, expected: string, count: uint32): void {
+    let seen: uint32 = 0;
+    for (const fact of item.facts) {
+        if (fact.name === "sendable" || fact.name === "shareable") throw new Error("Unexpected transfer claim");
         if (fact.name !== "storage") continue;
-        if (seen || fact.subject !== "type" || fact.position !== 0 || fact.value !== "stored")
-            throw new Error("Invalid CLR array content");
-        seen = true;
+        if (fact.subject !== "type" || fact.position !== seen || fact.value !== expected)
+            throw new Error("Invalid content of " + item.name);
+        seen++;
     }
-    if (!seen) throw new Error("Missing CLR array content");
+    if (seen !== count) throw new Error("Missing content of " + item.name);
+}
+
+function checkStorage(runtime: string): void {
+    storageFacts(arrayHead(), "stored", 1);
+    let set = new Assemblies(50000000, 1000000);
+    set.add(runtime, true);
+    const names = new Spellings(set.spellings, "System.Threading.Tasks");
+    for (const name of ["Task", "ValueTask", "TaskCompletionSource"]) {
+        storageFacts(head(set.rows[0], "System.Threading.Tasks." + name + "\u00601", names), "pending", 1);
+    }
+    storageFacts(head(set.rows[0], "System.Tuple\u00602", names), "stored", 2);
 }
 
 function checkShapes(): void {
@@ -65,11 +112,12 @@ function checkShapes(): void {
         }
     }
     checkDriver();
-    checkStorage();
+    checkEntry();
 }
 
-export function fixtureProgram(): string {
+export function fixtureProgram(runtime: string): string {
     checkShapes();
+    checkStorage(runtime);
     let used = new Runtime();
     const element = new Element(int32Type, kindInt32, "int", false, false);
     let calls: string[] = [];
