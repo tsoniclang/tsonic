@@ -293,3 +293,48 @@ selected explicit storage uses. No handwritten implementation is admitted.
 No operation here accepts an unpinned movable interior address. Unknown alignment
 must fail selection. Arithmetic violations in a nonfailing unsafe operation
 are broken caller conditions. Never wrap and access a different address.
+
+## 7. Managed results of explicit storage bindings
+
+Select by the verified external runtime role and the closed signature.
+For memory.list use the selected list's Create(count). For memory.array
+pass the closed extent to the fixed representation's Create, including
+zero. CLR initialization is permitted. The promise to initialize every
+element before observation still belongs to the caller. Neither role
+requests the raw unit.
+
+For pointer.view and pointer.edit return the ordinary Slice<T> restored
+from Memory<T> over the live initialized range. Read starts at zero.
+Edit uses its evaluated start. Require the same closed, unmanaged inline
+Plain layout as for address. Check the stride against sizeof(T). Check
+conversion to a CLR length, displacement, byte count and end before
+constructing the range. Skip an empty range without dereferencing it.
+A negative length is invalid. The allocator owns release. Read requires
+the prefix to stay unchanged, edit requires exclusive access, and both
+require live aligned storage through the last loan use. The manager never
+frees the block. Copying the elements would break mutation and identity.
+
+Under U3 only those two roles can select the additional fixed RawStorage
+template. A non-owning MemoryManager<T> projects a span at the native
+address. Its Pin checks the index through one past the end. If address
+also occurs, keep the original managed Memory<S> across cast and offset.
+Reconstruct a managed span from its checked byte window on each access.
+Hold its pin only for an actual pointer use. Return an offset handle
+whose lease disposes the original pin exactly once, including a failed
+construction. No movable address is cached. Emit the variant without
+managed origin support for a heap-only program. Pin the complete template
+and its order in the generated-source check. No application unsafe switch.
+
+### Ordinary forms in the same selection
+
+Apply part 1a to an owned optional numeric payload read directly through
+its proved arm as well as through a loan. Only accept the exact payload
+projection in an otherwise compatible nullable component. A read argument
+can omit a single-use temporary grant when shared nesting permits the
+substitution and wholeBacking identifies the original owned slot of the
+delivered type. Supply its actual location for a descriptor and its value
+for a nullable call. Never infer a union owner from a widened payload.
+A proved owned arm already uses its field directly with no second tag
+test. Even stableArm cannot justify caching its mutable contents.
+Use the routine name resolver also for callable literals, boxing and
+local capture helpers. Keep explicit names where an import is hidden.
