@@ -1,3 +1,4 @@
+import { now } from "platform:clock";
 import { Endpoint, close as closePort } from "platform:io";
 import { channelPair } from "platform:worker_threads/native";
 import { waitReady } from "platform:descriptor";
@@ -46,11 +47,15 @@ class Interests {
     private fds: int32[];
     private writing: boolean[];
     private tokens: uint64[];
+    armed: boolean;
+    elapsed: int64;
 
     constructor() {
         this.fds = [-1];
         this.writing = [false];
         this.tokens = [0];
+        this.armed = false;
+        this.elapsed = 0;
     }
 
     private add(this: mut<Interests>, fd: int32, writing: boolean, token: uint64): void {
@@ -94,7 +99,10 @@ class Interests {
         if (milliseconds < -1) throw new Error("Invalid wait timeout");
         const lease = reader.acquire();
         this.fds[0] = lease.descriptor();
+        const timed = this.armed && milliseconds !== 0;
+        const before: int64 = timed ? now(false) : 0;
         const rows = waitReady(this.fds, this.writing, milliseconds);
+        this.elapsed = timed ? now(false) - before : 0;
         let ready: uint64[] = [];
         ready.reserve(rows.count);
         for (const row of rows) {
@@ -140,10 +148,31 @@ export class WaitSet implements Copyable {
         guard.value.change(fd, input, output);
     }
 
-    sleep(milliseconds: int32): uint64[] {
+    arm(): void {
         using guard = this.state.value.table.lock();
         if (guard.value === null) throw new Error("Wait set closed");
-        return guard.value.sleep(this.state.value.reader, milliseconds);
+        guard.value.armed = true;
+    }
+
+    elapsed(): int64 {
+        using guard = this.state.value.table.lock();
+        if (guard.value === null) throw new Error("Wait set closed");
+        return guard.value.elapsed;
+    }
+
+    sleep(milliseconds: int32): uint64[] {
+        let table: Interests | null = null;
+        {
+            using guard = this.state.value.table.lock();
+            table = replace(guard.value, null);
+        }
+        if (table === null) throw new Error("Wait set closed");
+        try {
+            return table.sleep(this.state.value.reader, milliseconds);
+        } finally {
+            using guard = this.state.value.table.lock();
+            guard.value = move(table);
+        }
     }
 
     wake(): void { signal(this.state.value.writer); }

@@ -40,12 +40,16 @@ class Book {
     tickets: Ticket[];
     budget: uint32;
     ended: boolean;
+    armed: boolean;
+    idle: int64;
     private serial: uint64;
 
     constructor() {
         this.tickets = [];
         this.budget = 0;
         this.ended = false;
+        this.armed = false;
+        this.idle = 0;
         this.serial = 0;
     }
 
@@ -114,7 +118,7 @@ class Book {
         for (let i = this.tickets.count; i > 0; i -= 1) {
             if (this.tickets[i - 1].generation === 0) batch.add(this.tickets.remove(i - 1));
         }
-        if (this.tickets.count === 0) this.budget = 0;
+        if (!this.armed && this.tickets.count === 0) this.budget = 0;
     }
 }
 
@@ -144,6 +148,22 @@ class Broker {
 
 function create(): Broker { return new Broker(); }
 
+// Only the common executor arms the pair without endpoint interests.
+export function arm(): Wake {
+    const owner = slot<Broker>(create);
+    using guard = owner.value.book.lock();
+    if (guard.value.ended) throw new Error("Executor ended");
+    owner.value.set().arm();
+    guard.value.armed = true;
+    return new Wake(owner.value.driver);
+}
+
+export function idle(): int64 {
+    const owner = slot<Broker>(create);
+    using guard = owner.value.book.lock();
+    return guard.value.idle;
+}
+
 export function handle(): Wake {
     const owner = slot<Broker>(create);
     return new Wake(owner.value.driver);
@@ -167,7 +187,10 @@ function retire(broker: Broker, error: owned<Error | null>, ending: boolean): vo
     let pending: Ticket[] = [];
     {
         using guard = broker.book.lock();
-        if (ending) guard.value.ended = true;
+        if (ending) {
+            guard.value.ended = true;
+            guard.value.armed = false;
+        }
         pending = replace(guard.value.tickets, []);
         guard.value.budget = 0;
     }
@@ -262,20 +285,36 @@ export function wait(timeout: int32, readyDepth: uint32): boolean {
     if (timeout < -1) throw new Error("Invalid wait timeout");
     const owner = slot<Broker>(create);
     let batch: Ticket[] = [];
+    let armed = false;
     try {
-        using guard = owner.value.book.lock();
-        if (guard.value.tickets.count === 0) return false;
-        if (timeout === 0 && guard.value.budget !== 0) {
-            guard.value.budget -= 1;
-            return false;
+        {
+            using guard = owner.value.book.lock();
+            armed = guard.value.armed;
+            if (!armed && guard.value.tickets.count === 0) return false;
+            if (timeout === 0 && guard.value.budget !== 0) {
+                guard.value.budget -= 1;
+                return false;
+            }
         }
         const set = owner.value.set();
         const tokens = sleep(set, timeout);
+        using guard = owner.value.book.lock();
+        if (armed && timeout !== 0) {
+            const delta = set.elapsed();
+            if (delta > 0) {
+                const limit: int64 = 9223372036854775807;
+                guard.value.idle = delta > limit - guard.value.idle ? limit : guard.value.idle + delta;
+            }
+        }
         guard.value.take(set, 0, null, tokens.slice(0), batch);
-        if (guard.value.tickets.count !== 0) {
+        if (armed || guard.value.tickets.count !== 0) {
             guard.value.budget = remaining(timeout, readyDepth, batch.count);
         }
     } catch (error) {
+        if (armed) {
+            retire(owner.value, new Error(error.message), true);
+            throw move(error);
+        }
         retire(owner.value, move(error), false);
         return true;
     }
