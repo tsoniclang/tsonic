@@ -10,11 +10,11 @@ import type { Projection } from "@program/targets/control/releases";
 import { filled } from "@core/bodies/fillers";
 import { Write } from "@core/operations/transfer";
 import { following } from "../slots/access.js";
-import { Specialize, Subscript } from "../../tree/expression.js";
+import { Specialize } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { Constant } from "@core/storage/constant";
-import { Advance, Await, type Background, Element, Entry, Produce, Scalar, type Start, Yield } from "@core/operations/control";
+import { Advance, Await, type Background, Element, Produce, Scalar, type Start, Yield } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
@@ -23,8 +23,8 @@ import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, runtime
 import { intrinsicInt, intrinsicLen, intrinsicOptional, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { Binding } from "../../tree/binding.js";
 import { absent } from "../../tree/literal.js";
-import { operatorAdd, operatorAnd, operatorEqual, operatorIs, operatorLess } from "../../tree/operator.js";
-import { Assign, Evaluate, For, If, Return, type Statement, Variable, While } from "../../tree/statement.js";
+import { operatorAdd, operatorEqual, operatorIs } from "../../tree/operator.js";
+import { Assign, Evaluate, For, If, Return, type Statement, Variable } from "../../tree/statement.js";
 import { plainInvoke } from "../adapters/view.js";
 import { slotValue } from "../values/place.js";
 import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
@@ -272,7 +272,6 @@ export function progress(frame: mut<Frame>, source: Source, loop: OperationId, w
     if (!is<Advance>(operation)) throw new Error("Expected the published loop request");
     if (is<Produce>(operation.item)) return null;
     let view = slotValue(frame, source, operation.source);
-    if (is<Entry>(operation.item)) view = member(frame.link.tree, view, "keys");
     if (is<Scalar>(operation.item)) view = method0(frame.link.tree, view, "as_bytes");
     if (!waits && is<Element>(operation.item) && !source.slot(operation.source).content.mutable()
         && source.program.copies(source.program.types.argument(source.slot(operation.source).type, 0))
@@ -318,22 +317,6 @@ function bump(frame: mut<Frame>, cursor: ExpressionId, width: ExpressionId): voi
     frame.statement(new Assign(cursor, next));
 }
 
-function skipHoles(frame: mut<Frame>, source: Source, operation: Advance, current: Progress): void {
-    const view = slotValue(frame, source, operation.source);
-    const keys = member(frame.link.tree, view, "keys");
-    const key = frame.link.tree.expressions.add(new Subscript(keys, current.cursor));
-    const none = frame.link.tree.expressions.add(absent);
-    const hole = binary(frame.link.tree, operatorIs, key, none);
-    const more = binary(frame.link.tree, operatorLess, current.cursor, current.limit);
-    const skip = binary(frame.link.tree, operatorAnd, more, hole);
-    frame.enter();
-    const one = integer(frame.link.tree, 1);
-    bump(frame, current.cursor, one);
-    const inside = frame.leave();
-    const block = frame.link.tree.block(inside);
-    frame.statement(new While(skip, block));
-}
-
 export class Answer implements ImplicitlyCopyable {
     readonly ended: ExpressionId;
     readonly value: ExpressionId;
@@ -346,7 +329,6 @@ export class Answer implements ImplicitlyCopyable {
 
 export function answer(frame: mut<Frame>, source: Source, operation: Advance, current: Progress | null): Answer {
     if (current !== null) {
-        if (is<Entry>(operation.item)) skipHoles(frame, source, operation, current);
         const ended = binary(frame.link.tree, operatorEqual, current.cursor, current.limit);
         return new Answer(ended, current.cursor);
     }
@@ -400,11 +382,9 @@ export function item(frame: mut<Frame>, source: Source, variables: Variables, op
         bump(frame, found, width);
         return give(frame, source, variables, request.value, new Result(code, true));
     }
-    const index = is<Element>(request) ? request.at : is<Entry>(request) ? request.at : null;
-    if (index !== null) {
-        const form = is<Element>(request) ? intrinsicUInt32 : intrinsicInt;
-        const at = plainInvoke(frame.link, form, found);
-        give(frame, source, variables, index, new Result(at, true));
+    if (is<Element>(request)) {
+        const at = plainInvoke(frame.link, intrinsicUInt32, found);
+        give(frame, source, variables, request.at, new Result(at, true));
         const one = integer(frame.link.tree, 1);
         return bump(frame, found, one);
     }

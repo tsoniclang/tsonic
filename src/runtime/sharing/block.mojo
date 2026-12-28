@@ -2,7 +2,6 @@
 
 from std.memory.alloc import unsafe_alloc
 
-from .count import leaveblock
 from .fault import Failure
 from .place import Around, Read, forget, lend, takefrom
 
@@ -134,27 +133,13 @@ struct Releases(Movable):
         while len(self.entries) > 0:
             var entry = self.entries.pop()
             if entry.step == 0:
-                self.free(entry)
+                freeblock(entry.at)
                 continue
             self.at = entry.at
             self.step = entry.step
             self.part = entry.part
             return True
         return False
-
-    def free(self, entry: ReleaseEntry):
-        """The part says whether the block has owners that are counted: 1 for plain counts, 2 for atomic ones."""
-        if entry.part == 0:
-            freeblock(entry.at)
-        elif entry.part == 1:
-            # A release step retains the block until its contents are gone.
-            leaveblock[False](entry.at.unsafe_bitcast[UInt32]())
-        else:
-            leaveblock[True](entry.at.unsafe_bitcast[UInt32]())
-
-    def leave[atomic: Bool](mut self, at: Address):
-        """The strong owners of this block give up their weak count, after what is added after this."""
-        self.entries.append(ReleaseEntry(at, 0, UInt32(2) if atomic else UInt32(1)))
 
     def fail(mut self, var failure: Failure):
         """The rest is released all the same. The last error goes on."""

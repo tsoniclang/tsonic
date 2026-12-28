@@ -12,9 +12,8 @@ const kinds = [
     ["plain class", "Box", box], ["class with a hook", "Mark", mark], ["class that can be copied", "Twin", twin], ["class with an argument", "Pair<Mark>", pair],
     ["interface without a class", "None", none, holds], ["interface with a class", "Some", some, holds],
     ["union", "string | Mark", mark], ["absence", "Mark | null", mark], ["absence of an interface", "None | null", none, holds],
-    ["list", "Mark[]", mark], ["list of interfaces", "None[]", none, holds], ["array", "Mark[3]", mark], ["slice", "Slice<Mark>", mark], ["map", "Map<string, Box>", box],
+    ["list", "Mark[]", mark], ["list of interfaces", "None[]", none, holds], ["array", "Mark[3]", mark], ["slice", "Slice<Mark>", mark],
     ["function", "(x: Box) => Mark", box + mark, holds], ["function that gives nothing", "() => void", "", holds],
-    ["shared", "Shared<Box>", box], ["weak", "Weak<Box>", box], ["mutex", "Mutex<int32>", ""], ["atomic", "Atomic<int32>", ""], ["unknown", "Unknown", ""], ["position", "Position", ""],
     ["task", "Task<Box>", box], ["sequence", "Sequence<Mark>", mark], ["later sequence", "AsyncSequence<None>", none],
 ];
 

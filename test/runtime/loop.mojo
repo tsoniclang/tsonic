@@ -5,7 +5,7 @@ from std.sys import CompilationTarget, exit
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Handler, Loop, Moment, Timer, state
 from tsonic_runtime.pool import FinishedJob, Job, Order, PoolShare
-from tsonic_runtime.shared import Shared
+from std.memory import ArcPointer
 from tsonic_runtime.task import Pending, Signal, Work
 
 
@@ -503,24 +503,24 @@ struct Traffic(Movable):
 
 @fieldwise_init
 struct Recorded(FinishedJob):
-    var log: Shared[Traffic, False]
+    var log: ArcPointer[Traffic]
     var number: Int
 
     def finish(deinit self, worker: Bool):
         if worker:
-            self.log.block[].value.ran.append(self.number)
+            self.log.ptr()[].ran.append(self.number)
         else:
-            self.log.block[].value.refused.append(self.number)
+            self.log.ptr()[].refused.append(self.number)
 
     def __deinit__(deinit self):
-        self.log.block[].value.drops[self.number] += 1
+        self.log.ptr()[].drops[self.number] += 1
 
 
 def continuous(mut checks: Checks, depth: Int, *, refuse: Bool):
     # One thread drives the queue directly. No native worker can drain it.
     var pool = PoolShare()
     comptime count = 16_384
-    var log = Shared[Traffic, False](Traffic(count + depth))
+    var log = ArcPointer[Traffic](Traffic(count + depth))
     for i in range(depth):
         _ = pool.at[].queue.add(Order(Recorded(log.copy(), i)))
     var bounded = True
@@ -541,16 +541,16 @@ def continuous(mut checks: Checks, depth: Int, *, refuse: Bool):
         for _ in range(starts):
             pool.refused()
     pool.close()
-    var ordered = len(log.block[].value.ran) == count
-    for i in range(len(log.block[].value.ran)):
-        ordered = ordered and log.block[].value.ran[i] == i
+    var ordered = len(log.ptr()[].ran) == count
+    for i in range(len(log.ptr()[].ran)):
+        ordered = ordered and log.ptr()[].ran[i] == i
     checks.that(ordered, "every claimed order ran once in arrival order")
-    var retired = len(log.block[].value.refused) == (depth if refuse else 0)
-    for i in range(len(log.block[].value.refused)):
-        retired = retired and log.block[].value.refused[i] == count + i
+    var retired = len(log.ptr()[].refused) == (depth if refuse else 0)
+    for i in range(len(log.ptr()[].refused)):
+        retired = retired and log.ptr()[].refused[i] == count + i
     for i in range(count + depth):
         var expected = 1 if not refuse and i >= count else 0
-        retired = retired and log.block[].value.drops[i] == expected
+        retired = retired and log.ptr()[].drops[i] == expected
     checks.that(retired, "only pending orders were refused or dropped, each once")
 
 

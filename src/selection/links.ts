@@ -88,7 +88,6 @@ export class ArchiveLink implements ImplicitlyCopyable {
 function operation(role: string): RuntimeLink | null {
     if (role === "failure.host") return new RuntimeLink(role, new Needs(true, false, null));
     if (role === "task.suspend" || role === "task.background" || role === "task.spawn") return new RuntimeLink(role, new Needs(true, true, null));
-    if (role === "loop.slot" || role === "thread.slot") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "pointer.heapAllocate" || role === "thread.spawn" || role === "thread.join") {
         return new RuntimeLink(role, new Needs(true, false, null));
     }
@@ -315,8 +314,6 @@ export class FunctionLinks {
     private classes: Uint32Vector;
     private types: List<TypeLink>;
     private states: TextIndex;
-    slots: IdList<TypeRow>;
-    threadSlots: IdList<TypeRow>;
     edges: List<Edge>;
     private wrapped: PairIndex;
     private devices: PairIndex;
@@ -335,8 +332,6 @@ export class FunctionLinks {
         for (let position: uint32 = 0; position < supplied.conversions.count(); position += 1) this.conversions.append(supplied.conversions.at(position));
         this.classes = zeros(program.types.count());
         this.types = createList<TypeLink>();
-        this.slots = new IdList<TypeRow>();
-        this.threadSlots = new IdList<TypeRow>();
         this.states = new TextIndex(0xffff_fff0);
         this.edges = createList<Edge>();
         this.wrapped = new PairIndex();
@@ -444,19 +439,6 @@ export class FunctionLinks {
                 this.workers.append(result);
                 this.states.intern(concat("@worker.", decimal(result.position)));
                 this.states.intern("@suspend.locations");
-            }
-        }
-        if (role === "thread.slot") {
-            const owner = program.external(id).signature.result;
-            this.threadSlots.append(owner);
-        }
-        if (role === "loop.slot") {
-            const owner = program.external(id).signature.result;
-            const payload = program.types.argument(owner, 0);
-            const name = concat("@slot.", decimal(payload.position));
-            if (this.states.lookup(name) === null) {
-                this.states.intern(name);
-                this.slots.append(owner);
             }
         }
         this.add(id, selected);

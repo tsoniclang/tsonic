@@ -3,12 +3,12 @@
 from std.atomic import Atomic
 from std.ffi import _Global, _get_global_or_null, external_call
 from std.sys import CompilationTarget
+from std.memory import ArcPointer
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
 
 from .inbox import Condition, Drop, Lock, Raw
 from .fault import Failure, report
-from .shared import Shared
 from .task import Outcome, Sender, Transfer, Work
 
 
@@ -116,15 +116,15 @@ struct _Completion[T: Deinitable & Movable](Movable):
 struct Thread[T: Deinitable & Movable](Movable):
     """The sole join right. The worker can finish after this owner ends."""
 
-    var state: Shared[_Completion[Self.T], True]
+    var state: ArcPointer[_Completion[Self.T]]
 
     def join(deinit self, place: StaticString) raises Failure -> Self.T:
-        var block = self.state.block
-        block[].value.lock.enter()
-        while not block[].value.ready:
-            _ = block[].value.changed.wait(block[].value.lock)
-        var result = block[].value.ready.take()
-        block[].value.lock.leave()
+        var block = self.state.ptr()
+        block[].lock.enter()
+        while not block[].ready:
+            _ = block[].changed.wait(block[].lock)
+        var result = block[].ready.take()
+        block[].lock.leave()
         _ = self.state^
         return result^.open(place)
 
@@ -132,7 +132,7 @@ struct Thread[T: Deinitable & Movable](Movable):
 @fieldwise_init
 struct _Dedicated[W: Transfer](FinishedJob):
     var work: Self.W
-    var state: Shared[_Completion[Self.W.Result], True]
+    var state: ArcPointer[_Completion[Self.W.Result]]
 
     def finish(deinit self, worker: Bool):
         # Creation refusal drops the untouched job without entering this method.
@@ -141,16 +141,16 @@ struct _Dedicated[W: Transfer](FinishedJob):
         var failure = retirethread()
         if failure:
             outcome = Outcome[Self.W.Result](failure=failure.take())
-        var block = self.state.block
-        block[].value.lock.enter()
-        block[].value.ready = outcome^
-        block[].value.changed.one()
-        block[].value.lock.leave()
+        var block = self.state.ptr()
+        block[].lock.enter()
+        block[].ready = outcome^
+        block[].changed.one()
+        block[].lock.leave()
         _ = self.state^
 
 
 def startthread[W: Transfer](var work: W, place: StaticString) raises Failure -> Thread[W.Result]:
-    var state = Shared[_Completion[W.Result], True](_Completion[W.Result]())
+    var state = ArcPointer[_Completion[W.Result]](_Completion[W.Result]())
     if not _start(_Dedicated[W](work^, state.copy())):
         raise Failure("The system has no thread left", place)
     return Thread[W.Result](state^)

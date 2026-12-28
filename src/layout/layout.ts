@@ -14,15 +14,12 @@ import type { Program } from "@program/rows/program";
 import { DeliveryPart, type TypeContents } from "@program/types/type-contents";
 import { kindCallable, kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
-import { ownStruct } from "./class.js";
-import { dispatched } from "./union.js";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
 import { Environments } from "./environment.js";
 import { Loans } from "./loan.js";
 import { Releasing } from "./release.js";
-import { insideOf, releaseMethod, Steps } from "./step.js";
-import { Threads } from "./thread.js";
+import { releaseMethod, Steps } from "./step.js";
 import { Views } from "./view.js";
 
 // Mojo must name origins in field types, even when an address carries no
@@ -78,7 +75,6 @@ export class Layout {
     readonly loans: Loans;
     readonly bits: Bits;
     readonly views: Views;
-    readonly threads: Threads;
     readonly executor: origins<ExecutorDemand, selection>;
 
     readonly native: NativeCalls;
@@ -102,7 +98,6 @@ export class Layout {
         this.loans = new Loans(program, selection, places);
         this.places = move(places);
         this.views = new Views(program, selection);
-        this.threads = new Threads(program, selection);
         const executor = new ExecutorDemand(program, selection, bits.kept(), externals.looped);
         this.native = move(externals);
         this.bits = move(bits);
@@ -134,18 +129,6 @@ export class Layout {
     standaloneEnd(program: Program, type: TypeId): boolean {
         return !this.releaseLooped(type) && this.steps.at(type) === null
             && releaseMethod(program, this.releasing, this.demand, type);
-    }
-
-    // §32. Strong and weak handles must agree even when only a weak one is in scope.
-    nativeShared(program: Program, payload: TypeId): boolean {
-        return !this.releasing.has(payload) || (!this.releasing.throws(payload)
-            && (this.releasing.whole(payload) || this.standaloneEnd(program, payload)));
-    }
-
-    // §32.3. A cell can hand off a whole, acyclic payload to its checked end.
-    sharedCell(program: Program, payload: TypeId): boolean {
-        if (!this.releasing.requiresPlan(payload) || this.releasing.group(payload) !== null || this.nativeShared(program, payload)) return false;
-        return ownStruct(program, payload) || dispatched(program.types.kind(payload)) || insideOf(program, payload) !== null;
     }
 
     releaseLooped(type: TypeId): boolean { return this.executor.release(type); }

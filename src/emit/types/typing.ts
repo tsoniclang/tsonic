@@ -3,22 +3,20 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ClassLayout } from "@core/storage/layout";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
-import { type Kind, kindArray, kindAsyncSequence, kindAtomic, kindBoolean, kindCallable, kindGuard, kindInterface, kindList, kindMap, kindMutex,
-    kindSequence, kindSet, kindShared, kindTask, kindVoid, kindWeak } from "@types/domains/domains";
+import { type Kind, kindArray, kindAsyncSequence, kindCallable, kindInterface, kindList, kindSequence, kindTask, kindVoid } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { concat, decimal } from "../../platform/format.js";
 import { ownStruct, rawPointer } from "../../layout/class.js";
 import { loanForm, loanMaybe, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeAsyncSequence, runtimeBox, runtimeGuard, runtimeKeep, runtimeLoop, runtimeLocalAtomic, runtimeMutex, RuntimeName, runtimeOrderedMap, runtimePresent,
-    runtimeReturned, runtimeShared, runtimeSpace, runtimeTask, runtimeThread, runtimeUnionLoan, runtimeWeak, runtimeWhich, runtimeWideLoan } from "../../runtime/catalog.js";
+import { runtimeAsyncSequence, runtimeBox, runtimeKeep, runtimeLoop, RuntimeName, runtimeReturned, runtimeSpace, runtimeTask,
+    runtimeThread, runtimeUnionLoan, runtimeWhich, runtimeWideLoan } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
-import { Intrinsic, intrinsicArray, intrinsicChange, intrinsicList, intrinsicNoneType, intrinsicOptional, intrinsicPointer, intrinsicUntracked, intrinsicRead, intrinsicSpan,
-    intrinsicInt64, intrinsicUInt8 } from "../../tree/intrinsic.js";
-import { Parameter, type Convention, conventionChange, conventionOwn, conventionPlace, conventionRead, CountName, originChange, originRead, SignatureInput,
-    TruthName, Type, type TypeName } from "../../tree/type.js";
+import { Intrinsic, intrinsicArray, intrinsicChange, intrinsicList, intrinsicNoneType, intrinsicOptional, intrinsicPointer,
+    intrinsicUntracked, intrinsicRead, intrinsicSpan } from "../../tree/intrinsic.js";
+import { Parameter, type Convention, conventionChange, conventionOwn, conventionPlace, conventionRead, CountName, originChange,
+    originRead, SignatureInput, Type, type TypeName } from "../../tree/type.js";
 import { type ExpressionId, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
@@ -183,16 +181,7 @@ function container(link: mut<Link>, type: TypeId, kind: Kind): Id<Type> {
     const first = link.program.types.argument(type, 0);
     const inside = valueType(link, first);
     if (kind.same(kindList)) return typeOf1(link, intrinsicList, inside);
-    if (kind.same(kindMap)) {
-        const second = link.program.types.argument(type, 1);
-        const value = valueType(link, second);
-        return runtime2(link, runtimeOrderedMap, inside, value);
-    }
-    if (kind.same(kindSet)) {
-        const value = link.runtimeType(runtimePresent);
-        return runtime2(link, runtimeOrderedMap, inside, value);
-    }
-    return resource(link, type, first, kind, inside);
+    return resource(link, kind, inside);
 }
 
 function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
@@ -206,73 +195,7 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
     return typeOf2(link, intrinsicArray, inside, count);
 }
 
-// §22.4. Keep the type of the field independent of the caller's factory.
-export function storedClaim(link: Link, payload: TypeId): boolean {
-    return link.layout.releasing.requiresPlan(payload)
-        && (link.layout.nativeShared(link.program, payload) || link.layout.sharedCell(link.program, payload));
-}
-
-export function slotBinding(link: mut<Link>, payload: TypeId): Id<Binding> {
-    return link.common(concat("ExecutorSlot_", decimal(payload.position)));
-}
-
-export function slotType(link: mut<Link>, payload: TypeId): Id<Type> {
-    const binding = slotBinding(link, payload);
-    return withOrigins(link, binding, payload);
-}
-
-export function cellType(link: mut<Link>, payload: TypeId): Id<Type> {
-    const name = link.common(concat("SharedCell_", decimal(payload.position)));
-    return withOrigins(link, name, payload);
-}
-
-export function cellPointer(link: mut<Link>, payload: TypeId): Id<Type> {
-    const cell = cellType(link, payload);
-    const name = link.library("std.memory", "ArcPointer");
-    return typeOf1(link, name, cell);
-}
-
-export function cellOwner(link: mut<Link>, payload: TypeId): Id<Type> {
-    const name = link.common(concat("SharedOwner_", decimal(payload.position)));
-    return withOrigins(link, name, payload);
-}
-
-export function releaseCellName(payload: TypeId): string { return concat("release_cell_", decimal(payload.position)); }
-export function upgradeName(payload: TypeId): string { return concat("upgrade_cell_", decimal(payload.position)); }
-
-function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {
-    if (kind.same(kindShared) || kind.same(kindWeak)) {
-        if (link.layout.nativeShared(link.program, payload)) {
-            const name = kind.same(kindShared) ? link.library("std.memory", "ArcPointer")
-                : link.library("std.memory.arc_pointer", "WeakPointer");
-            return typeOf1(link, name, inside);
-        }
-        if (link.layout.sharedCell(link.program, payload)) {
-            return kind.same(kindShared) ? cellOwner(link, payload) : cellPointer(link, payload);
-        }
-        const crosses = link.layout.threads.atomic(payload);
-        const atomic = link.plain(new TruthName(crosses));
-        return runtime2(link, kind.same(kindShared) ? runtimeShared : runtimeWeak, inside, atomic);
-    }
-    if (kind.same(kindAtomic)) {
-        const atomic = link.layout.threads.exposed(type) ? link.library("std.atomic", "Atomic") : link.runtime(runtimeLocalAtomic);
-        // Mojo changes only numbers in one step.
-        const bits = link.program.types.kind(payload).same(kindBoolean);
-        const cell = bits ? link.plain(intrinsicUInt8) : rawPointer(link.program.classLayout(payload)) ? link.plain(intrinsicInt64) : inside;
-        return typeOf1(link, atomic, cell);
-    }
-    if (kind.same(kindMutex) || kind.same(kindGuard)) {
-        const exposed = link.layout.threads.gates.exposed(payload);
-        const gate = link.plain(new TruthName(exposed));
-        if (kind.same(kindMutex)) return runtime2(link, runtimeMutex, inside, gate);
-        const name = link.runtime(runtimeGuard);
-        let parameters = new IdList<Type>();
-        parameters.append(inside);
-        parameters.append(origin(link, false));
-        parameters.append(gate);
-        const run = link.tree.types.run(parameters);
-        return link.tree.types.add(new Type(name, run));
-    }
+function resource(link: mut<Link>, kind: Kind, inside: Id<Type>): Id<Type> {
     if (kind.same(kindTask)) {
         if (link.names.functions.mixed) {
             const name = link.common("SubscriptionTask");

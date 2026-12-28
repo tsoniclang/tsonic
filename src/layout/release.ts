@@ -6,7 +6,7 @@ import type { Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { Releasing as Owners } from "@program/targets/releasing";
 import { categoryOwner } from "@source/facts";
-import { kindCallable, kindGuard, kindInterface, kindShared, produces } from "@types/domains/domains";
+import { kindCallable, kindInterface, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Environments } from "./environment.js";
 
@@ -28,7 +28,7 @@ function countedTypes(program: Program, selection: Selection, environments: Envi
         const category = layout === null ? null : layout.form.category;
         if (category !== null && category.same(categoryOwner)) own.replace(position, 1);
         if (kind.same(kindCallable) && selection.outside.gives(type)) own.replace(position, 1);
-        if (kind.same(kindGuard) || kind.same(kindInterface) || produces(kind) || environments.owned(type)) own.replace(position, 1);
+        if (kind.same(kindInterface) || produces(kind) || environments.owned(type)) own.replace(position, 1);
     }
     return move(own);
 }
@@ -70,9 +70,7 @@ export class Releasing {
             // An aggregate whose only work is native storage has Mojo's own
             // destructor. Consume it once at the checked end of the whole.
             const native = owners.has(type) && deep.at(position) === 0;
-            const watchedOwner = !program.types.at(type).open && program.types.kind(type).same(kindShared)
-                && selection.contents.visible(type) && !owners.has(program.types.argument(type, 0));
-            if (native || watchedOwner || foreignClassName(program, type) !== null) ended.replace(position, 1);
+            if (native || foreignClassName(program, type) !== null) ended.replace(position, 1);
         }
         this.needsPlan = move(deep);
         this.own = move(ended);

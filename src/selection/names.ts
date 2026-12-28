@@ -1,7 +1,5 @@
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { Id } from "@base/identity/id";
-import { IdList } from "@base/identity/list";
-import type { TypeRow } from "@types/rows/type-rows";
 import type { Instance } from "@core/bodies/function";
 import type { InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "@core/storage/key";
 import { type borrow, Error, move, type origins, type owned, type uint32 } from "@platform/core";
@@ -30,7 +28,6 @@ import { TakenNames } from "./taken.js";
 export class OutputNames {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
-    readonly retiring: IdList<TypeRow>;
     readonly structs: origins<OutputStructs, order>;
     readonly report: InstanceId | null;
     readonly idle: InstanceId | null;
@@ -53,12 +50,6 @@ export class OutputNames {
         this.report = report;
         this.idle = idle;
         this.executor = executor;
-        let retiring = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < functions.slots.count(); i += 1) {
-            const owner = functions.slots.at(i);
-            if (layout.sharedCell(program, program.types.argument(owner, 0))) retiring.append(owner);
-        }
-        this.retiring = move(retiring);
         this.instances = createList<string | null>();
         this.constants = createList<string | null>();
         let names = new TakenNames();

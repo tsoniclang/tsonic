@@ -5,16 +5,16 @@ import type { OperationRow } from "@core/operations/operation";
 import type { Constant } from "@core/storage/constant";
 import type { Field } from "@core/storage/layout";
 import type { ModuleConstantId } from "@core/storage/key";
-import { ArmStep, ElementStep, EntryStep, FieldStep, type PlaceId, SharedStep, type Step, TargetStep } from "@core/storage/place";
+import { ArmStep, ElementStep, FieldStep, type PlaceId, SharedStep, type Step, TargetStep } from "@core/storage/place";
 import { CaptureSlot, type Slot, type SlotId } from "@core/storage/slot";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
-import { kindArray, kindGuard, kindShared, kindString } from "@types/domains/domains";
+import { kindArray, kindString } from "@types/domains/domains";
 import { ownedPassing, type PassingMode, readPassing, type TypeId } from "@types/rows/type-rows";
 import { fieldAt, fieldName } from "../../layout/class.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { type LoanForm, loanForm, loanMaybe, loanPointer, loanUnion, loanValue, loanView, loanWide } from "../../layout/loan.js";
 import { absence, armTag, onlyArm } from "../../layout/union.js";
-import { runtimeAcknowledgedindex, runtimeLendmaybe, runtimeLendmaybebox, runtimeLoanarm, runtimeLoanwide, runtimeReadview, runtimeSharedvalue,
+import { runtimeAcknowledgedindex, runtimeLendmaybe, runtimeLendmaybebox, runtimeLoanarm, runtimeLoanwide, runtimeReadview,
     runtimeUnionarm } from "../../runtime/catalog.js";
 import type { Landing } from "../../selection/position.js";
 import type { Verified } from "@core/bodies/verified";
@@ -30,7 +30,7 @@ import { viewed } from "../adapters/view.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { deviceElement } from "../adapters/checks.js";
 import { constantLoan, constantValue, inMemory, kept, textPlace } from "./constant.js";
-import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, named, reference } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke1, load, member, method0, named, reference } from "../frame/expression.js";
 import { behind, type Frame, heldChange, heldRead, holding, literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
@@ -177,12 +177,8 @@ function after(frame: mut<Frame>, source: Source, spot: Spot, step: Step): Spot 
     if (is<FieldStep>(step)) return field(frame.link, source, spot, step.position);
     if (is<ArmStep>(step)) return arm(frame.link, spot, step.type);
     if (is<ElementStep>(step)) return new Spot(element(frame, source, spot, step), step.type, ownedPassing);
-    if (is<EntryStep>(step)) {
-        const entry = slotValue(frame, source, step.entry);
-        return new Spot(method1(frame.link.tree, spot.value, step.key ? "keyat" : "valueat", entry), step.type, ownedPassing);
-    }
     if (is<SharedStep>(step)) return common(frame, source, spot, step);
-    return payload(frame.link, source, spot, step.type);
+    throw new Error("Expected a checked place projection");
 }
 
 export function field(link: mut<Link>, source: Source, spot: Spot, position: uint32): Spot {
@@ -273,24 +269,6 @@ export function arm(link: mut<Link>, spot: Spot, type: TypeId): Spot {
         value = applied(link, form.same(loanWide) ? runtimeLoanwide : runtimeLoanarm, inside, value);
     }
     return new Spot(pointer ? load(link.tree, value, false) : value, type, readPassing);
-}
-
-function payload(link: mut<Link>, source: Source, spot: Spot, type: TypeId): Spot {
-    const kind = source.program.types.kind(spot.type);
-    if (kind.same(kindShared)) {
-        if (link.layout.sharedCell(link.program, type)) {
-            const handle = member(link.tree, spot.value, "cell");
-            const pointer = method0(link.tree, handle, "ptr");
-            const cell = load(link.tree, pointer, false);
-            const field = member(link.tree, cell, "item");
-            return new Spot(method0(link.tree, field, "value"), type, ownedPassing);
-        }
-        const pointer = link.layout.nativeShared(link.program, type) ? method0(link.tree, spot.value, "ptr")
-            : runtimeCall(link, runtimeSharedvalue, spot.value);
-        return new Spot(load(link.tree, pointer, false), type, ownedPassing);
-    }
-    if (!kind.same(kindGuard)) throw new Error("Expected a `Shared` or a guard");
-    return new Spot(method0(link.tree, spot.value, "at"), type, ownedPassing);
 }
 
 // The field that every member has: one branch on the tag. The place is the one behind a pointer to it.

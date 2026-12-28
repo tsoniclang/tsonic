@@ -10,14 +10,14 @@ import type { TypeNames } from "@program/types/public-names";
 import type { Program } from "@program/rows/program";
 import type { OutputOrder } from "./exports.js";
 import type { ModuleId } from "@source/project";
-import { kindCallable, kindChar, kindEntry, kindRecord, kindSequence } from "@types/domains/domains";
+import { kindCallable, kindRecord, kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "../layout/class.js";
 import { PendingGroups } from "../layout/pending.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched, scalarUnion, tagged, wrappedArm } from "../layout/union.js";
 import { qualified } from "./qualification.js";
-import { concat, decimal } from "../platform/format.js";
+import { concat } from "../platform/format.js";
 import { TakenNames } from "./taken.js";
 
 // The module with the structs of records and unions, which belong to no module of the program.
@@ -197,14 +197,7 @@ export class OutputStructs {
             for (let a: uint32 = 0; a < program.types.memberCount(type); a += 1) {
                 const arm = program.types.member(type, a);
                 if (this.positions.at(arm.position) !== 0 || !wrappedArm(program, type, arm)) continue;
-                let stem = "Entry";
-                if (program.types.kind(arm).same(kindChar)) stem = "Character";
-                else if (!program.types.kind(arm).same(kindEntry)) {
-                    const size = program.types.size(program.types.extent(arm));
-                    if (size === null) throw new Error("Index without a fixed extent");
-                    stem = concat("Index_", decimal(size));
-                }
-                const name = names.free(program.modules(), stem);
+                const name = names.free(program.modules(), "Character");
                 this.add(new StructName(arm, null, name, null, false));
             }
         }

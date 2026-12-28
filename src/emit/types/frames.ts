@@ -11,7 +11,6 @@ import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
 import { Parameter, conventionRead, Outcome, type Type } from "../../tree/type.js";
-import { writeExecutorEnd } from "../adapters/executor.js";
 import { callbackSlot, makeCallbacks } from "./callbacks.js";
 import { applied2, runtimeCall } from "../adapters/apply.js";
 import { binary, type ExpressionId, integer, invoke0, invoke2, member, method2, reference, take } from "../frame/expression.js";
@@ -84,7 +83,6 @@ function makeLoop(link: mut<Link>, callee: ExpressionId): ExpressionId {
 
 export function writeFrames(link: mut<Link>): void {
     if (!link.layout.executor.previous()) return;
-    if (link.names.retiring.count() !== 0) writeExecutorEnd(link);
     const loop = link.runtime(runtimeLoop);
     const callee = reference(link.tree, loop);
     const type = link.plain(loop);

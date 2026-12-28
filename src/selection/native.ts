@@ -5,7 +5,7 @@ import { type borrow, type ImplicitlyCopyable, is, move, type uint32 } from "@pl
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindCallable, kindError, kindList, kindSequence, kindSlice, kindTask, kindUnknown } from "@types/domains/domains";
+import { kindArray, kindCallable, kindError, kindList, kindSequence, kindSlice, kindTask } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { foreignClassName } from "../layout/release.js";
 import { nativeCount, typeName } from "../layout/shape.js";
@@ -266,7 +266,7 @@ function nativeType(program: Program, external: NativeOwner | null, type: TypeId
     const kind = program.types.kind(type);
     const name = typeName(program, type);
     if (name !== null) {
-        if (is<RuntimeName>(name)) return kind.same(kindUnknown) || kind.same(kindError) ? name.name : "";
+        if (is<RuntimeName>(name)) return kind.same(kindError) ? name.name : "";
         return name.name;
     }
     const externalName = foreignClassName(program, type);

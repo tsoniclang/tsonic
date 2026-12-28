@@ -14,7 +14,6 @@ const operations = new Map([
     ["twice", { trait: "Tick" }], ["invoke", { trait: "Get", raises: true }],
     ["stop", { raises: true }], ["Port.at.constructor", { owner: "Port" }],
     ["Conn.go", { state: "Count" }], ["Conn.close", { state: "Count" }],
-    ["writeUnknown", { state: "Store" }], ["readUnknown", { state: "Store" }],
 ]);
 
 function link(options, site) {
@@ -56,7 +55,7 @@ export function linkBoundary(program, options) {
 }
 
 const read = name => readFileSync(new URL("./boundary/" + name + ".mojo", import.meta.url), "utf8");
-const classes = read("operations"), callbacks = read("callbacks"), unknown = read("unknown");
+const classes = read("operations"), callbacks = read("callbacks");
 
 const ordinary = `
 struct Count(Defaultable, Movable):
@@ -205,7 +204,6 @@ export function boundaryFiles(files, used) {
     if (used.has("boundary#reset")) text += reset;
     const retained = used.has("boundary#keep") || used.has("boundary#callKept");
     if ([...used].some(id => operations.get(id.slice("boundary#".length))?.trait) || retained) text += invoke + "\n" + callbacks;
-    if (used.has("boundary#readUnknown") || used.has("boundary#writeUnknown")) text += "\n" + unknown;
     if ([...used].some(id => !["reset", "record", "notes", "drain", "failClose", "started"].includes(id.slice("boundary#".length)))) text += "\n" + classes;
     if (retained) text += saved;
     return [...files, { path: "tsonic_program/boundary.mojo", text }];

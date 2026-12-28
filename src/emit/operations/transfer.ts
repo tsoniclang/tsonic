@@ -3,7 +3,7 @@ import { ArmStep } from "@core/storage/place";
 import { CaptureSlot, type Slot } from "@core/storage/slot";
 import { Borrow, Copy, Move, type Transfer, Write } from "@core/operations/transfer";
 import { Error, is, type mut } from "@platform/core";
-import { kindPosition, kindString } from "@types/domains/domains";
+import { kindString } from "@types/domains/domains";
 import { ownedPassing, type TypeId } from "@types/rows/type-rows";
 import { loanForm } from "../../layout/loan.js";
 import { plainType } from "../../layout/shape.js";
@@ -63,7 +63,7 @@ export function copied(link: mut<Link>, type: TypeId, value: ExpressionId): Expr
     if (plainType(link.program, type)) return value;
     // A place without a name in the source is moved by what takes the value, so the copy is written.
     const given = onward(link, type, value);
-    if ((kind.same(kindString) || kind.same(kindPosition)) && given.same(value)) return value;
+    if (kind.same(kindString) && given.same(value)) return value;
     return method0(link.tree, value, "copy");
 }
 

@@ -2,13 +2,13 @@ import { domainBFloat16, domainFloat16, domainFloat32, domainFloat64, domainInt1
     type NumericDomain } from "@names/declarations/standard";
 import { Error, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindAbsence, kindBoolean, kindChar, kindEntry, kindError, kindIndex, kindMatch, kindNever, kindPosition, kindRegExp, kindStaticValue, kindString, kindUInt32, kindUnknown,
-    kindVoid, numeric } from "@types/domains/domains";
+import { kindAbsence, kindBoolean, kindChar, kindError, kindNever, kindStaticValue, kindString, kindUInt32, kindVoid, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeFailure, runtimeMatch, type RuntimeName, runtimePosition, runtimeRegExp, runtimeUnknown } from "../runtime/catalog.js";
-import { type Intrinsic, intrinsicInt, intrinsicBool, intrinsicBFloat16, intrinsicFloat16, intrinsicFloat32, intrinsicFloat64, intrinsicInt16, intrinsicInt32, intrinsicInt64, intrinsicInt128, intrinsicInt8,
-    intrinsicNever, intrinsicNoneType, intrinsicString, intrinsicUInt16, intrinsicUInt32, intrinsicUInt64, intrinsicUInt128,
-    intrinsicUInt8, numberBFloat16, numberFloat16, numberFloat32, numberFloat64, numberInt16, numberInt32, numberInt64, numberInt128, numberInt8, type NumberName, numberUInt16,
+import { runtimeFailure, type RuntimeName } from "../runtime/catalog.js";
+import { type Intrinsic, intrinsicBool, intrinsicBFloat16, intrinsicFloat16, intrinsicFloat32, intrinsicFloat64, intrinsicInt16,
+    intrinsicInt32, intrinsicInt64, intrinsicInt128, intrinsicInt8, intrinsicNever, intrinsicNoneType, intrinsicString,
+    intrinsicUInt16, intrinsicUInt32, intrinsicUInt64, intrinsicUInt128, intrinsicUInt8, numberBFloat16, numberFloat16,
+    numberFloat32, numberFloat64, numberInt16, numberInt32, numberInt64, numberInt128, numberInt8, type NumberName, numberUInt16,
     numberUInt32, numberUInt64, numberUInt128, numberUInt8 } from "../tree/intrinsic.js";
 import { dispatched, scalar, scalarUnion } from "./union.js";
 
@@ -59,14 +59,9 @@ export function typeName(program: Program, type: TypeId): Intrinsic | RuntimeNam
     if (domain !== null) return numberType(domain);
     if (kind.same(kindBoolean)) return intrinsicBool;
     if (kind.same(kindString)) return intrinsicString;
-    if (kind.same(kindChar) || kind.same(kindIndex)) return intrinsicUInt32;
-    if (kind.same(kindEntry)) return intrinsicInt;
+    if (kind.same(kindChar)) return intrinsicUInt32;
     if (kind.same(kindError)) return runtimeFailure;
     if (kind.same(kindNever)) return intrinsicNever;
-    if (kind.same(kindPosition)) return runtimePosition;
-    if (kind.same(kindRegExp)) return runtimeRegExp;
-    if (kind.same(kindMatch)) return runtimeMatch;
-    if (kind.same(kindUnknown)) return runtimeUnknown;
     return kind.same(kindAbsence) || kind.same(kindVoid) ? intrinsicNoneType : null;
 }
 

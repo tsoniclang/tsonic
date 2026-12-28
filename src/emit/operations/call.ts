@@ -8,7 +8,7 @@ import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operati
 import type { ExternalKey, InstanceId, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
-import { builtRegExp, builtUnknown, familyList, familyMap, familyText } from "@types/builtins/operations";
+import { builtErrorText } from "@types/builtins/operations";
 import { runtimeLendmut } from "../../runtime/catalog.js";
 import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Assign } from "../../tree/statement.js";
@@ -21,14 +21,9 @@ import { giveFrame } from "../frame/placement.js";
 import type { Frame } from "../frame/frame.js";
 import { libraryCall } from "../adapters/library.js";
 import type { Link } from "../frame/link.js";
-import { mapCall } from "./map.js";
 import { finish, input, passed, variableOf } from "../slots/operand.js";
-import { patternCall } from "../values/pattern.js";
-import { resourceCall } from "../values/shared.js";
 import type { Source } from "../frame/source.js";
-import { textCall } from "../values/text.js";
 import { valueType } from "../types/typing.js";
-import { unknownCall } from "../values/unknown.js";
 import type { Variables } from "../slots/variable.js";
 import { viewCall } from "../values/view.js";
 
@@ -123,17 +118,6 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
     return invoke(frame.link.tree, callee, given);
 }
 
-function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId | null {
-    const built = target.operation;
-    const family = built.family;
-    // Only map and set still publish built-in count, clear and reserve.
-    if (family.same(familyMap) || family.same(familyList)) return mapCall(frame, source, id, operation, target);
-    if (family.same(familyText)) return textCall(frame, source, id, operation, target);
-    if (family.same(builtRegExp.family)) return patternCall(frame, source, id, operation, built);
-    if (family.same(builtUnknown.family)) return unknownCall(frame, source, operation, target);
-    return resourceCall(frame, source, id, operation, target);
-}
-
 export function call(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
     const target = operation.target;
     if (is<MachineTarget>(target)) {
@@ -141,9 +125,10 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
         return finish(frame, source, variables, id, value);
     }
     if (is<BuiltInTarget>(target)) {
-        const value = builtIn(frame, source, id, operation, target);
-        if (value !== null) finish(frame, source, variables, id, value);
-        return;
+        if (!target.operation.same(builtErrorText)) throw new Error("Expected an error message");
+        const error = input(frame, source, operation, 0);
+        const value = member(frame.link.tree, error, "text");
+        return finish(frame, source, variables, id, value);
     }
     if (frame.link.gpu.device !== null) return deviceCall(frame, source, variables, id, operation);
     if (is<SlotTarget>(target)) return viewCall(frame, source, variables, id, operation);

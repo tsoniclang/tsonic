@@ -4,15 +4,15 @@ import { IdList } from "@base/identity/list";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { UnsafeCell } from "@types/rows/carrier";
-import { kindArray, kindList, kindMutex, kindShared, produces } from "@types/domains/domains";
+import { kindArray, kindList, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, fieldName } from "../../layout/class.js";
 import { plainType } from "../../layout/shape.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched, onlyArm, tagged } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeAddressof, runtimeDeferarm, runtimeDroparm, runtimeEndvalue, runtimeFailure, runtimeForget, runtimeReleases, runtimeStartshared, runtimeSteparray, runtimeStepbox, runtimeSteplist,
-    runtimeStepmap, runtimeStepmaybe, runtimeStepmaybebox, runtimeStepshared, runtimeTakefrom, runtimeUnionarm } from "../../runtime/catalog.js";
+import { runtimeAddressof, runtimeDeferarm, runtimeDroparm, runtimeEndvalue, runtimeFailure, runtimeForget, runtimeReleases,
+    runtimeSteparray, runtimeStepbox, runtimeSteplist, runtimeStepmaybe, runtimeStepmaybebox, runtimeTakefrom, runtimeUnionarm } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { FunctionItem } from "../../tree/item.js";
@@ -21,9 +21,9 @@ import { operatorEqual, operatorIs } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, Handler, If, Inferred, jumpBreak, Protect, Return, type Statement, Variable, While } from "../../tree/statement.js";
 import { Parameter, conventionChange, conventionOwn, Outcome } from "../../tree/type.js";
-import { applied, applied2, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
+import { applied, applied2, runtimeCall } from "../adapters/apply.js";
 import { negated } from "../control/control.js";
-import { containerRelease, endCell, ending, hooked, released, releaseProducer, stepRelease, usesCell } from "./ending.js";
+import { containerRelease, ending, hooked, released, releaseProducer, stepRelease } from "./ending.js";
 import { binary, type ExpressionId, integer, invoke1, invoke2, member, method0, method1, reference, take, typeValue } from "../frame/expression.js";
 import { hidden } from "../adapters/hidden.js";
 import type { Link } from "../frame/link.js";
@@ -167,7 +167,7 @@ function arms(step: mut<Step>): IdList<Statement> {
     return move(result);
 }
 
-// Take the single inline payload for a mutex or interior cell.
+// Take the single inline payload for an interior cell.
 function inlinePayload(step: mut<Step>): IdList<Statement> {
     let result = new IdList<Statement>();
     const place = step.place();
@@ -199,18 +199,9 @@ function whole(step: mut<Step>): IdList<Statement> {
 
 // What the step of this type does.
 function content(step: mut<Step>): IdList<Statement> {
-    if (usesCell(step.link, step.type)) {
-        let result = new IdList<Statement>();
-        const place = step.place();
-        const value = runtimeCall(step.link, runtimeTakefrom, place);
-        const end = endCell(step.link, step.type, value, step.loop);
-        step.call(result, end);
-        return move(result);
-    }
     if (step.link.layout.releasing.whole(step.type)) return whole(step);
     const carrier = step.link.program.types.carrier(step.type);
     if (carrier !== null) return is<UnsafeCell>(carrier.kind) ? inlinePayload(step) : whole(step);
-    if (step.link.program.types.kind(step.type).same(kindMutex)) return inlinePayload(step);
     if (dispatched(step.link.program.types.kind(step.type))) return hidden(step);
     if (produces(step.link.program.types.kind(step.type))) return produced(step);
     if (tagged(step.link.program, step.type)) return arms(step);
@@ -233,8 +224,7 @@ function content(step: mut<Step>): IdList<Statement> {
         step.each(result, boxed ? runtimeStepmaybebox : runtimeStepmaybe, place, inside);
     } else if (kind.same(kindList)) step.each(result, runtimeSteplist, place, inside);
     else if (kind.same(kindArray)) step.each(result, runtimeSteparray, place, inside);
-    else if (kind.same(kindShared)) step.each(result, runtimeStepshared, place, inside);
-    else step.each(result, runtimeStepmap, place, inside);
+    else throw new Error("Expected an array, list or optional release");
     return move(result);
 }
 
@@ -311,31 +301,11 @@ function optionalEntry(step: mut<Step>, value: ExpressionId, inside: TypeId): Id
     return move(statements);
 }
 
-// The weak count of the strong owners stays with the work until the payload has ended.
-function sharedEntry(step: mut<Step>, owner: ExpressionId, payload: uint32): IdList<Statement> {
-    let statements = new IdList<Statement>();
-    const number = integer(step.link.tree, payload);
-    const started = runtimeCall2(step.link, runtimeStartshared, owner, number);
-    add(step.link, statements, new Inferred(step.releases, started, false));
-    const work = step.list();
-    whenEmpty(step, statements, work, null);
-    // The empty case exits before accessing the work list.
-    const list = method0(step.link.tree, work, "value");
-    const statement = run(step, list, null);
-    add(step.link, statements, statement);
-    return move(statements);
-}
-
 // A type can need a step inside a larger traversal even when its own release is a direct call.
 function entry(step: mut<Step>, held: ExpressionId, number: uint32): IdList<Statement> {
     let statements = new IdList<Statement>();
     const owner = still(step.link.program, step.type) ? held : take(step.link.tree, held);
     const inside = insideOf(step.link.program, step.type);
-    if (usesCell(step.link, step.type)) {
-        const end = endCell(step.link, step.type, owner, step.loop);
-        call(step.link, statements, end);
-        return move(statements);
-    }
     if (step.link.layout.releasing.whole(step.type)) {
         const end = runtimeCall(step.link, runtimeEndvalue, owner);
         call(step.link, statements, end);
@@ -348,7 +318,6 @@ function entry(step: mut<Step>, held: ExpressionId, number: uint32): IdList<Stat
             call(step.link, statements, end);
             return move(statements);
         }
-        if (step.link.program.types.kind(step.type).same(kindShared)) return sharedEntry(step, owner, payload);
         if (onlyArm(step.link.program, step.type) !== null && !step.link.layout.boxes.has(inside)) return optionalEntry(step, held, inside);
     }
     const at = runtimeCall(step.link, runtimeAddressof, held);

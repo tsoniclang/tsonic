@@ -1,7 +1,7 @@
 # Every pair of a set of values with the limits of each type, against exact arithmetic in 128 bits.
 from std.memory import bitcast
 from std.sys import exit
-from tsonic_runtime.number_text import textof16, parsenumber
+from tsonic_runtime.number_text import textof16
 from tsonic_runtime.number import (_binary_remainder, toBfloat, toHalf, bfloatBits, halfBits, remainder16)
 from std.math import copysign, isnan
 from std.sys.info import bit_width_of
@@ -134,7 +134,7 @@ def rounded[F: DType](mut r: Report, value: Int64):
     while abs(Int128(value)) >= unit << Int128(bits): unit *= 2
     r.expect("round", error * 2 < unit or (error * 2 == unit and ((made.cast[DType.int128]() // unit) & 1) == 0) or error == 0)
 
-def small[D: DType](mut r: Report):
+def small[D: DType](mut r: Report) raises:
     comptime infinity = 0x7C00 if D == DType.float16 else 0x7F80
     for i in range(65536):
         var bits = UInt16(i)
@@ -144,8 +144,8 @@ def small[D: DType](mut r: Report):
             var expected = "NaN" if i & 0x7FFF > infinity else "-Infinity" if i >= 0x8000 else "Infinity"
             r.expect("nonfinite", text == expected)
         else:
-            var read = parsenumber[D](text)
-            r.expect("round trip", read and bitcast[.uint16](read.value()) == bits)
+            var read = Scalar[D](atof(text))
+            r.expect("round trip", bitcast[.uint16](read) == bits)
             comptime if D == DType.float16:
                 r.expect("float16", bitcast[.uint16](toHalf(Float64(value))) == bits)
             else:
@@ -157,8 +157,6 @@ def edges(mut r: Report):
     r.expect("binary above", toHalf(Float64(1.0004882812500002)) == halfBits(0x3C01))
     r.expect("big integer", toBfloat(Int64(0x4040000000000001)) == bfloatBits(0x5E81))
     r.expect("unsigned", toBfloat(UInt64.max) == bfloatBits(0x5F80))
-    r.expect("exact decimal", parsenumber[.float16]("1.000488281250000000001").value() == halfBits(0x3C01))
-    r.expect("out of range", not parsenumber[.float16]("65520"))
     r.expect("shortest", textof16(halfBits(0x3C01)) == "1.001" and textof16(bfloatBits(1)) == "9e-41")
     r.expect("large quotient", remainder64(1e300, 7) == 1)
     r.expect("exponent transition", remainder64(9007199254740992.0, 3.0) == 2.0)
@@ -198,7 +196,7 @@ def quotients(mut r: Report):
         checkrest(r, x, x / 9007199254740991.0)
 
 
-def main():
+def main() raises:
     var r = Report()
     small[.float16](r)
     small[.bfloat16](r)

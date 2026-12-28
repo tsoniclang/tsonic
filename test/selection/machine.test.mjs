@@ -225,47 +225,37 @@ test("whole-place replacement returns the old value and installs the new one", (
         }`, false), "replace-value");
 });
 
-test("clear empties the list and runs the detached ends once in reverse order", () => {
+test("clear detaches the list and the last failure in reverse order wins", () => {
     runApplication(checked(`
         import { drop } from "lang:classes";
-        import { copy, mut } from "lang:ownership";
-        import { Shared } from "lang:sharing";
-        import { Atomic } from "lang:threads";
+        import { mut } from "lang:ownership";
         class Item {
-            n: int32;
-            log: Shared<Atomic<int32>>;
-            constructor(n: int32, log: Shared<Atomic<int32>>) {
-                this.n = n;
-                this.log = copy(log);
-            }
-            @drop close(this: mut<Item>): void {
-                const previous = this.log.value.load();
-                if (this.n === 2 && previous === 0) this.log.value.store(2);
-                else if (this.n === 1 && previous === 2) this.log.value.store(1);
-                else this.log.value.store(-1);
-            }
+            message: string;
+            constructor(message: string) { this.message = message; }
+            @drop close(this: mut<Item>): void { throw new Error(this.message); }
         }
         export function main(): void {
-            const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-            let xs: Item[] = [new Item(1, log), new Item(2, log)];
+            let xs: Item[] = [new Item("first"), new Item("second")];
+            let caught = false;
+            try { xs.clear(); } catch (e) { caught = e.message === "first"; }
+            if (xs.len() !== 0 || !caught) throw new Error("ends");
             xs.clear();
-            if (xs.len() !== 0 || log.value.load() !== 1) throw new Error("ends");
         }`, false), "clear-ends");
 });
 
-test("table reserve, count and clear still use table storage", () => {
+test("ordinary declarations own their fields even with library names", () => {
     runApplication(checked(`
-        import { Map, Set } from "lang:collections";
+        class Map {
+            count: int32;
+            constructor(n: int32) { this.count = n; }
+        }
+        class Set {
+            key: Map;
+            constructor() { this.key = new Map(7); }
+        }
         export function main(): void {
-            let map = new Map<string, int32>();
-            let set = new Set<string>();
-            map.reserve(2);
-            set.reserve(2);
-            map.set("a", 2);
-            set.add("b");
-            if (map.count !== 1 || set.count !== 1) throw new Error("entries");
-            map.clear();
-            set.clear();
-            if (map.count !== 0 || set.count !== 0) throw new Error("clear");
+            let set = new Set();
+            set.key.count += 2;
+            if (set.key.count !== 9) throw new Error("field");
         }`, false), "tables");
 });

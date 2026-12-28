@@ -85,33 +85,8 @@ def bounds(place: StaticString) -> Failure:
 
 
 @no_inline
-def missingkey(place: StaticString) -> Failure:
-    return Failure("The key is not in the map", place)
-
-
-@no_inline
-def foreignplace(place: StaticString) -> Failure:
-    return Failure("The position belongs to another text", place)
-
-
-@no_inline
 def wrongorder(place: StaticString) -> Failure:
     return Failure("The end is before the start", place)
-
-
-@no_inline
-def emptyseparator(place: StaticString) -> Failure:
-    return Failure("The separator is empty", place)
-
-
-@no_inline
-def reentry(place: StaticString) -> Failure:
-    return Failure("The lock is already held", place)
-
-
-@no_inline
-def missinggroup(place: StaticString) -> Failure:
-    return Failure("The pattern has no such group", place)
 
 
 def wrongarm() -> Never:

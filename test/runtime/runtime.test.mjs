@@ -3,7 +3,6 @@ import { spawnSync } from "node:child_process";
 import { cpSync, readdirSync, writeFileSync } from "node:fs";
 import test from "node:test";
 import { buildMojo, join, limited, scratch, supervised, memoryCheck, threadCheck } from "../support/build.mjs";
-import { writePatterns } from "../support/patterns.mjs";
 
 const folder = scratch("runtime"), options = ["-I", folder];
 cpSync("dist/mojo/tsonic_runtime", join(folder, "tsonic_runtime"), { recursive: true });
@@ -12,12 +11,12 @@ cpSync("test/runtime", folder, { recursive: true });
 test("an ordinary scalar cannot acquire interior write access", () => {
     const path = join(folder, "plain.mojo");
     writeFileSync(path, [
-        "from tsonic_runtime.place import lendstate",
+        "from tsonic_runtime.place import _lendstate",
         "def main():",
         "    var n: UInt32 = 42",
-        "    _ = lendstate(n)",
+        "    _ = _lendstate(n)",
     ].join("\n") + "\n");
-    assert.throws(() => buildMojo(path, options), /no matching function in call to 'lendstate'/);
+    assert.throws(() => buildMojo(path, options), /no matching function in call to '_lendstate'/);
 });
 
 test("a real exit 124 and expiry with identical output are distinct", () => {
@@ -48,14 +47,8 @@ if (process.platform === "darwin") test("the Darwin supervisor preserves a timeo
     }
 });
 
-// The engine of patterns against Node. A version of Node with other tables of Unicode cannot tell what is right.
-const rows = join(folder, "patterns"), inputs = { "pattern.mojo": [rows] };
-test("the rows for patterns", context => {
-    if (writePatterns(rows, 60000) === null) context.skip("needs a version of Node with Unicode 17.0");
-});
-
 // Those that start threads.
-const threaded = ["loop.mojo", "shared.mojo"];
+const threaded = ["loop.mojo"];
 
 // Each program tests one file and prints how much it checked. It ends with the code 1 after a wrong result.
 const builds = [
@@ -72,19 +65,7 @@ for (const file of readdirSync("test/runtime").filter(name => name.endsWith(".mo
             assert.notEqual(tooLarge.code, 0);
             assert.match(tooLarge.out, /ABORT: .*collection too large/);
         }
-        if (check.name === "-O3" && file === "shared.mojo") {
-            for (const action of ["copy", "promote", "zero"]) for (const mode of [[], ["atomic"]]) {
-                const result = limited(program, [action, ...mode]);
-                assert.notEqual(result.code, 0);
-                assert.match(result.out, action === "zero" ? /ABORT: .*adding an owner after the last release/ : /ABORT: .*too many owners/);
-            }
-        }
-        if (check.name === "-O3" && file === "pattern.mojo") {
-            const beyond = limited(program, ["too-long"]);
-            assert.notEqual(beyond.code, 0);
-            assert.match(beyond.out, /ABORT: .*2147483647 bytes/);
-        }
-        const { code, out, errors } = limited(program, inputs[file] ?? [], {}, check);
+        const { code, out, errors } = limited(program, [], {}, check);
         context.diagnostic(out.trim());
         assert.equal(code, 0, out + errors.slice(0, 4000));
     });

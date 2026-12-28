@@ -7,7 +7,7 @@ import type { borrow, mut, uint32 } from "@platform/core";
 import type { ExecutorDemand } from "./executor.js";
 import type { DemandIndex } from "@program/rows/demand";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindGuard, kindList, kindMap, kindShared } from "@types/domains/domains";
+import { kindArray, kindList } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "./class.js";
 import type { Releasing } from "./release.js";
@@ -18,8 +18,7 @@ export function insideOf(program: Program, type: TypeId): TypeId | null {
     const arm = onlyArm(program, type);
     if (arm !== null) return arm;
     const kind = program.types.kind(type);
-    if (kind.same(kindMap)) return program.types.argument(type, 1);
-    return kind.same(kindList) || kind.same(kindArray) || kind.same(kindShared) ? program.types.argument(type, 0) : null;
+    return kind.same(kindList) || kind.same(kindArray) ? program.types.argument(type, 0) : null;
 }
 
 // The types that are released by steps: because their depth is not limited, because they are containers in containers, or
@@ -100,5 +99,5 @@ export function releaseMethod(program: Program, releasing: Releasing, demand: De
     if (!releasing.requiresPlan(type) || releasing.group(type) !== null) return false;
     if (ownStruct(program, type)) return demand.release(type);
     const kind = program.types.kind(type);
-    return dispatched(kind) || kind.same(kindGuard);
+    return dispatched(kind);
 }

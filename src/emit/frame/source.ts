@@ -12,7 +12,7 @@ import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
 import { Stays } from "@program/targets/control/stays";
 import { frameBody, makerOf } from "@program/targets/control/frames";
-import { Advance, Await, Choose, Element, Entry, Loop, Protect } from "@core/operations/control";
+import { Advance, Await, Choose, Element, Loop, Protect } from "@core/operations/control";
 import { taskForm, type BodyForm } from "@core/bodies/function";
 import { resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId } from "@core/operations/operation";
@@ -150,7 +150,6 @@ export class Source {
                 this.kept.replace(operation.source.position, 1);
                 const item = operation.item;
                 if (is<Element>(item)) this.kept.replace(item.at.position, 1);
-                if (is<Entry>(item)) this.kept.replace(item.at.position, 1);
             }
             if (is<Call>(operation) && operation.result !== null && this.localRecords.count() === 0
                 && program.types.kind(code.body.slot(operation.result).type).same(kindSequence)) this.localRecords = containedInputs(program, code);

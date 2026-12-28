@@ -8,7 +8,7 @@ import { type borrow, is, move, type mut, type owned, type uint32 } from "@platf
 import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { kindCallable, kindChar, kindEntry, kindIndex, kindSequence, kindUnion } from "@types/domains/domains";
+import { kindCallable, kindChar, kindSequence, kindUnion } from "@types/domains/domains";
 import { homeKept } from "../layout/constant.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched } from "../layout/union.js";
@@ -35,7 +35,6 @@ import { Link, placeText } from "./frame/link.js";
 import { instanceBody } from "./routine.js";
 import { writeSequence } from "./types/sequence.js";
 import { writeStart } from "./types/driver.js";
-import { writeCells } from "./types/cell.js";
 import { writeSteps } from "./releases/step.js";
 import { writeStruct } from "./types/struct.js";
 import { valueType } from "./types/typing.js";
@@ -114,7 +113,7 @@ function writeStructs(link: mut<Link>, program: Program, layout: Layout, names: 
         } else if (dispatched(kind)) writeDispatch(link, row.type, callbacks);
         else if (kind.same(kindSequence)) writeSequence(link, row.type);
         else if (kind.same(kindUnion)) writeUnion(link, row.type);
-        else if (kind.same(kindIndex) || kind.same(kindEntry) || kind.same(kindChar)) writeScalarArm(link, row.type);
+        else if (kind.same(kindChar)) writeScalarArm(link, row.type);
         else writeStruct(link, program, layout, row.type);
         for (let i: uint32 = 0; i < rowCount(row.aliases); i += 1) {
             const alias = link.common(rowAt(row.aliases, i));
@@ -187,7 +186,6 @@ export function emitTypes(program: Program, layout: Layout, names: OutputNames, 
         if (program.types.kind(type).same(kindCallable) && (descriptors.uses(type.position) || visible.at(type.position) !== 0)) link.struct(type);
     }
     writeSubscriptions(link);
-    writeCells(link);
     if (layout.steps.any()) writeSteps(link);
     writeStructs(link, program, layout, names, null);
     return finished(move(link));

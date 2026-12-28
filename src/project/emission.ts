@@ -206,17 +206,16 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         const tree = emitFault(program, layout, names, report);
         appendRow(files, new MojoFile(filePath(faultFile), printModule(tree)));
     }
-    const retires = names.retiring.count() !== 0;
-    const steps = layout.executor.previous() && (names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0 || retires);
+    const steps = layout.executor.previous() && (names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0);
     const frames = steps ? printModule(emitFrames(program, layout, names, descriptors)) : null;
-    if (names.structs.common() || layout.steps.any() || names.functions.slots.count() !== 0 || names.functions.threadSlots.count() !== 0) {
+    if (names.structs.common() || layout.steps.any()) {
         const types = emitTypes(program, layout, names, descriptors, visible);
         if (types.items.count() !== 0) appendRow(files, new MojoFile(filePath(typesModule), printModule(types)));
     }
     if (frames !== null) appendRow(files, new MojoFile(filePath(framesModule), frames));
     const exports = describe(program, layout, names, entries);
     if (program.main !== null) {
-        appendRow(files, application(program, layout, names, rowAt(exports, 0), steps, retires));
+        appendRow(files, application(program, layout, names, rowAt(exports, 0), steps));
     }
     let paths = createList<string>();
     for (let position: uint32 = 0; position < rowCount(files); position += 1) appendRow(paths, rowAt(files, position).path);
@@ -224,7 +223,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     return new MojoEmission(new MojoProject(move(files), move(manifest)), null);
 }
 
-function application(program: Program, layout: Layout, names: OutputNames, main: MojoExport, steps: boolean, retires: boolean): MojoFile {
+function application(program: Program, layout: Layout, names: OutputNames, main: MojoExport, steps: boolean): MojoFile {
     const selection: borrow<Selection> = layout.selected;
     const entry = applicationEntry(selection.driver, rowAt(selection.entries, 0).instance);
     const instance = program.instance(entry);
@@ -237,5 +236,5 @@ function application(program: Program, layout: Layout, names: OutputNames, main:
     if (selection.driver.start !== null) {
         start = new MojoExport(name, names.modules.path(instance.module), names.instance(entry), raises(instance.code), false);
     } else if (driver !== null) start = new MojoExport(name, main.module, driver.start, true, false);
-    return startModule(new Entrance(start, looped, steps, retires, place));
+    return startModule(new Entrance(start, looped, steps, place));
 }
