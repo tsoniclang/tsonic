@@ -47,8 +47,9 @@ or GC reachability test decides a language end.
   close and dispose after the final lease. Hold a SafeHandle reference
   until every descriptor use finishes. Keep socket and file access
   under the lease. The existing service owns descriptor polling.
-* Diagnostics.cs reads a checked exception message and managed stack
-  and performs terminal failure. The selected host and claim services
+* Diagnostics.cs reads native fault detail and the managed stack,
+  and performs terminal failure. The language reads error.message
+  directly without a platform operation. The selected host and claim services
   retain native identity and exclusive offer state. Interop.cs clones
   a host claim by retaining its managed object, never by cloning its
   contents. A host resource with an observable end requires an explicit
