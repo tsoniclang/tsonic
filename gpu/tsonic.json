@@ -2,7 +2,7 @@
     "name": "gpu:",
     "targets": ["js", "mojo"],
     "internal": [
-        "buffer", "device", "memory", "launch", "native", "shape", "transfer", "schedule", "small",
+        "small",
         "algorithms/linear", "algorithms/order", "algorithms/matrix"
     ]
 }

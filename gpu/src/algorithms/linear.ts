@@ -1,5 +1,5 @@
 import { type Buffer, type Gpu, line } from "../core";
-import { capacity } from "../memory";
+import { tileSize } from "common:gpu/memory";
 import { min as smaller, max as larger } from "../math";
 
 export type Numeric = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float16 | bfloat16 | float32 | float64;
@@ -25,16 +25,6 @@ function pair<T extends Plain>(gpu: Gpu, from: Buffer<T>, to: Buffer<T>, join: (
         if (left + 1 < from.count) at.set(to, join(items[left], items[left + 1]));
         else at.set(to, items[left]);
     });
-}
-
-function tileSize<T extends Plain>(gpu: Gpu, values: Buffer<T>): uint32 {
-    const limits = gpu.limits;
-    const slots = capacity<T>(values.native, limits.sharedBytes);
-    let lanes: uint32 = 1;
-    while (lanes < 128 && lanes * 2 <= slots && lanes * 2 <= limits.threads.x && lanes * 2 <= limits.threadsPerGroup) {
-        lanes *= 2;
-    }
-    return lanes;
 }
 
 function tile<T extends Plain>(
@@ -69,7 +59,7 @@ async function result<T extends Plain>(values: Buffer<T>): Task<T> {
 
 function fold<T extends Plain>(gpu: Gpu, values: Buffer<T>, join: (left: T, right: T) => T): Task<T> {
     if (values.count === 0) return result(values);
-    const lanes = tileSize(gpu, values);
+    const lanes = tileSize<T>(gpu.limits, values.native);
     const width = 2 * lanes;
     const first = (values.count - 1) / width + 1;
     const second = first === 1 ? uint32(0) : (first - 1) / width + 1;

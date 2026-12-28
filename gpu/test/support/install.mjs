@@ -44,6 +44,11 @@ async function place(project, source) {
 }
 
 export async function install(project, targets = ["js", "mojo"]) {
+    await place(project, process.env.TSONIC_COMMON ?? resolve(root, "../common"));
+    for (const target of targets) {
+        if (target !== "js" && target !== "mojo") throw new Error("Unsupported GPU target " + target);
+        await place(project, resolve(root, "../platform-" + target));
+    }
     await place(project, process.env.TSONIC_SIMD ?? resolve(root, "../simd"));
     const { name, version } = await place(project, root);
     const file = join(project, "package.json");

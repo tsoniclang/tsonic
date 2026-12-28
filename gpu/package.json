@@ -2,7 +2,7 @@
     "name": "@tsonic/gpu",
     "version": "0.3.0",
     "license": "MIT",
-    "dependencies": {"@tsonic/simd": "0.3.0"},
+    "dependencies": {"@tsonic/common": "0.3.0", "@tsonic/simd": "0.3.0"},
     "description": "Tsonic device queues, buffers and kernels.",
     "type": "module",
     "files": ["src", "tsonic.json", "pixi.toml"],
