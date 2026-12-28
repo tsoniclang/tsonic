@@ -465,6 +465,7 @@ entries stable as the registry grows. Reserve cleanup capacity before the
 initializer. Publish in completion order even for nested initializers.
 A driver owns one Executor with wake and slot storage. Close its slots
 before retiring its thread. Foreign threads use the thread exit hook.
-Close process slots on every exit from the driver. The caller's ets broker
+Process roots have no cleanup job or shutdown. Detached threads may still
+clone their values after the driver returns. The caller’s ets broker
 accounts for idle time. Diagnostics owns the described HostFailure value
 with the selected HostKind and optional numeric or text code.
