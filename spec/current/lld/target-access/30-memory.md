@@ -69,11 +69,13 @@ if (values[2] !== answer) throw new Error("write");
 view. This operation requires a writable source. The returned
 `Pointer<T>` is an implicitly copyable address. It has no owner,
 loan, right of access, conversion from an integer or authority to
-cross threads. The callee keeps no Tsonic loan. Every operation on
-the address has a condition of its own.
+cross threads. The callee keeps no Tsonic loan. A change of element type does
+not access the allocation. Displacement, reads and writes each require
+their own acknowledgement in `unsafe`.
 
 | Operation | Obligation |
 | --- | --- |
+| `cast<U extends Plain>(): Pointer<U>` | Preserve the address. No condition on access applies until an operation uses the result. |
 | `offset(delta: int64)` | Count elements of T. Stay in the allocation or one element past it. The signed displacement must fit the target address calculation. |
 | `read(): T` | Read a complete initialized element at a live, aligned address with no conflicting access. |
 | `write(value: T): void` | Hold exclusive access to the addressed element. Write the entire value. |
@@ -83,6 +85,17 @@ an array or plain class. Never dereference an empty or one-past address.
 An offset carries no length. Raw reads and writes are unchecked even
 with `--test`. The separate rule for [one index](28-access.md) concerns
 a container or slice with bounds.
+
+For example, `const bytes = base.cast<uint8>();` changes the unit of
+subsequent offsets. It reads and writes no storage and copies no element.
+The address keeps its provenance and all restrictions on access. It
+gains no lifetime, bounds, alignment, initialization or write permission.
+A conversion back preserves the original address. Preserve a null address
+as null. For a nullable value narrow before calling the method, as in
+`p === null ? null : p.cast<uint8>()`. At each use the author must
+establish the available byte range, alignment and valid representation
+for the type actually accessed. Use the original type and count to free
+an allocation.
 
 Keep the source live, stationary and at its original capacity. Because
 the address carries no loan, the compiler can release or move the owner
@@ -153,7 +166,8 @@ compile-time evaluation or as a device operation.
 Build installed clients on each target with a provider. Check zero and ordinary
 lengths, byte and half-precision storage, fixed arrays and plain classes,
 a partial fill that throws, refusal of an element with cleanup and
-missing acknowledgements. For raw addresses check offsets in both directions,
+missing acknowledgements. For raw addresses check a cast and back, null preservation,
+refusal of a non-Plain destination, unsafe access after a cast, offsets in both directions,
 the owner's use after the final access, capacity, growth, preservation
 on allocation failure, a nested plain value and exact releases under
 the address checker. Refuse a read-only pointer source. Never run an
