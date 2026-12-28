@@ -1,5 +1,5 @@
 import { replace } from "../ownership";
-import { isEmpty } from "../text";
+import { isEmpty, join } from "../text";
 import { words, includes } from "../text/tables";
 import { Builder } from "../text/builder";
 import { NativeDecoder } from "../buffer";

@@ -1,5 +1,5 @@
 import { Set } from "../collections";
-import { end as textEnd, isEmpty, start } from "../text";
+import { end as textEnd, endsWith, findLast, isEmpty, join, slice, split, start, startsWith } from "../text";
 import {
     changeMode, changeTimes, copyContents, readLink, removeFile, statNumbers
 } from "./files";

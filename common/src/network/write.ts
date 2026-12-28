@@ -1,4 +1,4 @@
-import { byteCount, characterCount, toLowercase } from "../text";
+import { byteCount, characterCount, join, toBytes, toLowercase } from "../text";
 import { AsyncSequence } from "lang:sequences";
 import { Header, Format, requestLine, statusLine, checkTrailer } from "./headers";
 import { headLimit, fieldLimit, checkSize } from "./framing";

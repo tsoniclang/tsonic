@@ -1,3 +1,4 @@
+import { toBytes } from "../text";
 import { standard, close, waitReady } from "platform:io";
 import { write } from "../io";
 import { advanceWrite } from "../stream";

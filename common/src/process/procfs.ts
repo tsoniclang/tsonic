@@ -1,4 +1,4 @@
-import { isEmpty, start as textStart } from "../text";
+import { contains, findLast, isEmpty, replaceAll, slice, split, start as textStart, startsWith, trim } from "../text";
 import { parseInt64 } from "../numbers/integer";
 
 function malformed(): never { throw new Error("Invalid kernel observation"); }

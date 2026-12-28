@@ -1,4 +1,4 @@
-import { isEmpty, toLowercase } from "../text";
+import { contains, isEmpty, startsWith, toBytes, toLowercase } from "../text";
 import { nativeDomainToAscii, nativeDomainToUnicode } from "./host";
 // Owns the host parser of the URL Standard.
 import { endsInNumber, parseIpv4 } from "./ipv4";

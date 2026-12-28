@@ -1,4 +1,4 @@
-import { byteCount, isEmpty, toLowercase } from "../text";
+import { byteCount, endsWith, isEmpty, startsWith, toLowercase } from "../text";
 import { parseUint64 } from "../numbers/integer";
 function token(name: string): boolean {
     if (name.isEmpty()) return false;

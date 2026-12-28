@@ -1,4 +1,4 @@
-import { fromBytes } from "../text";
+import { fromBytes, startsWith } from "../text";
 // Encoding, decoding and the public option and result classes.
 import { LegacyDecoder } from "./legacy";
 import { legacyLabel } from "./legacy-label";

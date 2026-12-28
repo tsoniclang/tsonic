@@ -2,7 +2,7 @@ import { Atomic } from "../../atomic";
 import { Mutex } from "../../mutex";
 import { replace } from "../../ownership";
 import { Rc } from "../../rc";
-import { fromBytes, isEmpty, start as textStart } from "../../text";
+import { contains, fromBytes, isEmpty, replaceAll, slice, split, start as textStart, startsWith, trim } from "../../text";
 import { executor, slot } from "../../threads";
 import { Clone } from "lang:capabilities";
 

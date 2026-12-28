@@ -1,4 +1,4 @@
-import { fromBytes } from "../text";
+import { fromBytes, toBytes } from "../text";
 import { addEscape, escapedByte, hexDigit, hexValue } from "./hex";
 import { addUtf8 } from "./utf8";
 import { leadSurrogate, pairedCharacter, trailSurrogate } from "./utf16";

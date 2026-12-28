@@ -1,3 +1,4 @@
+import { startsWith } from "../text";
 // Owns the parts of a parsed URL and their text.
 
 import { textOfBytes } from "./percent";

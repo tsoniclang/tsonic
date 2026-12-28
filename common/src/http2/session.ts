@@ -1,3 +1,4 @@
+import { toBytes } from "../text";
 import { Map } from "../collections";
 import { replace } from "../ownership";
 import { Queue } from "../collections/queue";

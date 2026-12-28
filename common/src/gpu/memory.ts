@@ -1,3 +1,4 @@
+import { startsWith } from "../text";
 import { Copy, Plain } from "lang:capabilities";
 import type { NativeBuffer, NativeQueue, Properties } from "platform:gpu";
 import { deviceCount, openQueue, properties, canReach, capacity } from "platform:gpu";

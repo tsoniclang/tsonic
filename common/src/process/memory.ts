@@ -1,4 +1,4 @@
-import { isEmpty, start } from "../text";
+import { find, isEmpty, replaceAll, slice, split, start, startsWith, trim } from "../text";
 import { parseInt64 } from "../numbers/integer";
 import { kernelText, optionalText } from "./files";
 

@@ -1,4 +1,4 @@
-import { byteCount, start } from "../text";
+import { byteCount, slice, split, start } from "../text";
 // Owns IPv4 addresses as the URL Standard reads them: decimal, octal or hexadecimal parts, and one to four of them.
 import { hexValue } from "../text/hex";
 

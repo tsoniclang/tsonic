@@ -1,4 +1,4 @@
-import { characterCount, fromCode, isEmpty } from "../text";
+import { characterCount, contains, fromCode, isEmpty, split, startsWith } from "../text";
 import { Copy } from "lang:capabilities";
 import { hexValue } from "../text/hex";
 

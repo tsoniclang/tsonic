@@ -1,6 +1,6 @@
 import { Atomic } from "../atomic";
 import { Rc } from "../rc";
-import { start } from "../text";
+import { slice, start } from "../text";
 import { URLSearchParamsEntry, parseForm, writeForm } from "./query";
 import { removeName, setName, sortByName } from "./list";
 

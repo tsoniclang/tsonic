@@ -1,3 +1,4 @@
+import { join } from "../../text";
 // RFC 7932 format constants. See common/RFC7932-NOTICE.txt.
 import { decodeText } from "../../text/base64";
 

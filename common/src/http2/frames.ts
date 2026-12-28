@@ -1,3 +1,4 @@
+import { toBytes } from "../text";
 import { replace } from "../ownership";
 import { Queue } from "../collections/queue";
 export const preface: string = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";

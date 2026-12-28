@@ -1,4 +1,4 @@
-import { isEmpty, start as textStart } from "../text";
+import { isEmpty, join, slice, split, start as textStart } from "../text";
 // Owns the changes of a parsed URL, as the setters of the URL Standard make them.
 import { cleaned, portColon, portNumber, schemeLength, schemeText } from "./authority";
 import { parseHost } from "./address";

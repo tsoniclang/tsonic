@@ -1,5 +1,5 @@
 import { Map } from "../collections";
-import { fromCode } from "../text";
+import { fromCode, join } from "../text";
 import { words } from "../text/tables";
 import { combining, composition, decomposition, mappings, sequences } from "./data";
 

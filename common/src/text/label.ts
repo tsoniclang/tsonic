@@ -1,4 +1,4 @@
-import { toLowercase } from "../text";
+import { toLowercase, trim } from "../text";
 // Owns the labels of the encodings that TextDecoder offers.
 
 // The canonical name for a label, or null. Labels are those of the Encoding Standard for the encodings that are offered.

@@ -1,4 +1,4 @@
-import { end, start } from "../text";
+import { end, slice, start, startsWith } from "../text";
 export interface Address {
     protocol(): string;
     hostname(): string;

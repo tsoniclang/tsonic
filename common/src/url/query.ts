@@ -1,3 +1,4 @@
+import { toBytes } from "../text";
 import { Copy } from "lang:capabilities";
 
 // Owns application/x-www-form-urlencoded, the form of a query with names and values.

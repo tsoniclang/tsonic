@@ -1,3 +1,4 @@
+import { startsWith } from "../text";
 import { Mutex } from "../mutex";
 import { replace } from "../ownership";
 import { executor, slot } from "../threads";

@@ -1,4 +1,4 @@
-import { end, isEmpty } from "../text";
+import { contains, end, find, isEmpty, slice, startsWith } from "../text";
 import { pooled } from "../threads";
 import { parseIPv4, parseIPv6, formatIPv6 } from "./ip";
 

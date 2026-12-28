@@ -1,3 +1,4 @@
+import { toBytes } from "../text";
 import { digest } from "../hash/digest";
 import { encodeBytes } from "../text/base64";
 

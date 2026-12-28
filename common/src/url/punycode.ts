@@ -1,4 +1,4 @@
-import { characterCount, end, fromBytes, fromCode, start } from "../text";
+import { characterCount, end, findLast, fromBytes, fromCode, join, slice, start } from "../text";
 // RFC 3492. A scalar gap times a uint32 input length fits in uint64.
 function adapt(delta: uint64, size: uint64, initial: boolean): uint64 {
     let value = initial ? delta / 700 : delta / 2;

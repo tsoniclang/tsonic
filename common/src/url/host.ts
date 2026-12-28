@@ -1,4 +1,4 @@
-import { end, isEmpty, start as textStart } from "../text";
+import { end, isEmpty, join, slice, split, start as textStart, startsWith } from "../text";
 import { words } from "../text/tables";
 import { directions, joins, marks } from "./data";
 import { Normalization, lookup } from "./normalize";

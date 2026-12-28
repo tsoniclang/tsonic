@@ -1,5 +1,5 @@
 import { Map } from "../collections";
-import { end, isEmpty, start as textStart } from "../text";
+import { end, find, isEmpty, slice, split, start as textStart, startsWith, trim } from "../text";
 import type { CpuSample } from "platform:os";
 import { decimal, fields, natural } from "./procfs";
 

@@ -1,4 +1,4 @@
-import { byteCount, characterCount, end, fromBytes, isEmpty } from "./text";
+import { byteCount, characterCount, end, endsWith, fromBytes, isEmpty, offset16, toBytes } from "./text";
 import { encodingName } from "./text/encoding";
 import { decodeBuffer, encodeBytes } from "./text/base64";
 import { Utf8State, addUtf8, decodeUtf8, finishUtf8, replacement } from "./text/utf8";

@@ -1,4 +1,4 @@
-import { byteCount } from "../text";
+import { byteCount, toBytes } from "../text";
 import { Copy } from "lang:capabilities";
 import { decodeBytes } from "../buffer";
 import { staticFields, prefixTree } from "./tables";

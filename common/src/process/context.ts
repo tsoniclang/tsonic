@@ -1,6 +1,6 @@
 import { Map } from "../collections";
 import { Mutex } from "../mutex";
-import { end, isEmpty, start } from "../text";
+import { contains, end, find, isEmpty, slice, start } from "../text";
 import { executor, slot } from "../threads";
 import { workingFolder as directory, environment } from "platform:system/context";
 

@@ -1,4 +1,4 @@
-import { byteCount, end as textEnd, fromBytes, isEmpty, start as textStart, toLowercase } from "../text";
+import { byteCount, end as textEnd, find, fromBytes, isEmpty, slice, split, start as textStart, toBytes, toLowercase } from "../text";
 import { Copy } from "lang:capabilities";
 
 // Syntax shared by HTTP messages and the names and trimming of Fetch fields.

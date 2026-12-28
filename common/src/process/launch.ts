@@ -1,6 +1,6 @@
 import { Mutex } from "../mutex";
 import { Rc } from "../rc";
-import { end, start } from "../text";
+import { end, find, slice, start } from "../text";
 import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
 

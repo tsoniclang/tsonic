@@ -1,4 +1,4 @@
-import { fromCode, toLowercase } from "../../text";
+import { fromCode, split, toBytes, toLowercase } from "../../text";
 import { fillRandom } from "../../random";
 import { parseIPv4, parseIPv6 } from "../ip";
 import { hexDigit } from "../../text/hex";

@@ -1,3 +1,4 @@
+import { toBytes } from "../text";
 import { Atomic } from "../atomic";
 import { drop } from "lang:classes";
 

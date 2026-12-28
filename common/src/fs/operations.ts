@@ -1,4 +1,4 @@
-import { characterCount, end as textEnd, fromCode, isEmpty, start as textStart } from "../text";
+import { characterCount, contains, end as textEnd, find, fromCode, isEmpty, slice, start as textStart, toBytes } from "../text";
 import { AlreadyExists, NotFound } from "../failure";
 import { hostFailure } from "../host-failure";
 import { decodeBytes } from "../buffer";

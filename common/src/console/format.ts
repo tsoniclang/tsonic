@@ -1,4 +1,4 @@
-import { Position, end as textEnd, start } from "../text";
+import { Position, end as textEnd, find, join, slice, split, start } from "../text";
 export function indentConsoleText(text: string, indent: uint32): string {
     if (indent === 0) {
         return text;

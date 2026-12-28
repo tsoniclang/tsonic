@@ -1,4 +1,4 @@
-import { toLowercase } from "../text";
+import { toLowercase, trim } from "../text";
 // Resolve a label after trying the standard Unicode and single-byte codecs.
 export function legacyLabel(label: string): string {
     const name = label.trim().toLowercase();
