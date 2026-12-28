@@ -576,12 +576,18 @@ and field attribute by the logical index. Do not reorder evaluation,
 destructuring or end operations. A nested packed class retains its
 own layout and array elements keep the supplied stride.
 
-Use repr(C, packed(n)) for a directly representable class. For a
-greater outer alignment place the packed storage inside an aligned
-outer class. Its only field starts at zero. Keep constructors and
-projections consistent with that storage path. Never combine align
-and packed on one Rust item. Do not put a Rust type with explicit
-alignment inside packed storage. A native or device signature needs
+Use repr(C, packed(n)) for a directly representable class. With an
+explicit outer alignment use repr(C) on the outer class. For each
+field use the shared PackedProjection at its offset. If the field
+has its natural alignment, keep it directly on the class. Its
+natural placement reaches that same offset. Otherwise place the
+field alone at offset zero in a repr(C, packed(n)) tuple struct.
+Construct its storage at initialization and project its only field
+on access, including destructuring. This keeps Rust references to
+aligned fields legal without changing an offset or forming a loan
+of a temporary. Never combine align and packed on one Rust item.
+Do not put a Rust type with explicit alignment inside packed storage.
+A native or device signature needs
 the complete matching placement, including stride. Report an
 unrepresentable layout at the requesting site before writing output.
 
