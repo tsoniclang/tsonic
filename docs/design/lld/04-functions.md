@@ -341,6 +341,26 @@ Check two distinct returns on a terminal choice, a recursive hint,
 a choice without recursion, an explicit hint and a protected return.
 Compare recursive calls against hand C# with the ordinary calls limit.
 
+### Completion of a CLR block
+
+On leaving a child block save whether its last statement transfers on
+every path. Ignore source lines. A label reopens fallthrough. Return,
+raise, passage to a finalizer, goto, break, continue and unreachable
+transfer unconditionally. If needs both arms. Switch needs every case
+and a terminating default. An empty last miss emits no default and
+can fall through. A break inserted by the printer ends only that arm.
+Storage and a try with cleanup inherit the body. Try with a handler
+needs both body and handler. Guard catches a failure or a passage
+before the finalizer, so only a terminating finalizer suffices. The
+pending rethrow is conditional. Do not emit it after such a finalizer.
+Assume fallthrough for loops and other statements without this proof.
+
+At a checked noncompleting operation other than Leave, and immediately
+before protected result labels, requireExit checks the current block
+by the same rule. Add an unreachable throw only if fallthrough remains
+possible in C#. Leave already routes its own transfer. The checked
+edges alone decide which source operations are reachable.
+
 ### Generated control flow diagnostics
 
 The printer visits children in order. Emit the labels requested by
