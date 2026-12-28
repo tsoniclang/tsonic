@@ -746,3 +746,12 @@ released number reused with a stale token, timeout and budget, wake
 during sleep, close, registration failure and wait failure. Native
 queue publication, logical close notification, live references and
 checked target binding still require executor integration.
+
+#### Broker batch ownership
+
+Move each removed ticket straight into the owner's mutable batch.
+Do not lend a result from the guard. The callbacks must still belong
+to the batch after unlocking. Pass the lease to detach by read from
+its owned capture. At first open keep one copy behind the writer
+guard and return the just opened set. Read a later set only from the
+present arm. Exercise both arms and a callback that enters ready.
