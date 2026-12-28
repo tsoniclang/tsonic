@@ -48,6 +48,7 @@ allow("types/domains/domains", `Kind kindInt8 kindInt16 kindInt32 kindInt64 kind
     kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements hasEntries grows steps
     produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`);
+allow("types/domains/integers", "whole");
 allow("types/domains/numbers", `widthOf signedInteger within fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
 allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultKey faultForeign faultOrder
     faultSeparator faultThrow faultReentry faultGroup modeExact modeWrapping modeChecked modeIEEE policy
@@ -244,7 +245,7 @@ const fields = new Map([
         slotCount operationCount scopeCount loopCount placeCount`)],
     ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
     ["Supply", words("at repeated")],
-    ["Types", words(`binding staticValue at count argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
+    ["Types", words(`binding staticValue at count open applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`)]
 ]);
 

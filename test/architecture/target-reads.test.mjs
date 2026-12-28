@@ -31,6 +31,25 @@ test("part 24 permits reading the shared answers and writing target-owned data",
     `);
 });
 
+test("layout reads closed type arguments, integer spelling and a known external id", () => {
+    const reader = `
+        import type { Program } from "@program/rows/program";
+        import type { TypeId } from "@types/rows/type-rows";
+        import { whole } from "@types/domains/integers";
+        import { externalOfTarget, type ValueTarget } from "@core/operations/call";
+        function layout(p: Program, t: TypeId, call: ValueTarget, bits, domain) {
+            if (p.types.open(t)) return null;
+            if (p.types.applied(t)) return p.types.argumentCount(t);
+            const id = externalOfTarget(call);
+            if (id !== null) return id.position;
+            return whole(bits, domain);
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("whole", "digitsOf")), /digitsOf/);
+    assert.throws(() => check(reader.replace("applied(t)", "actuals(t)")), /Types.actuals/);
+});
+
 test("candidate providers may index bodies without writing rows or building slot tables", () => {
     const reader = `
         import { BodyList, SlotSpace } from "@program/rows/body-list";
