@@ -284,3 +284,22 @@ No borrowed input lease becomes an owning handle. On every successful
 transfer the consumer immediately protects all fresh numbers before
 installing any endpoint. On failure dispose every unpublished owner,
 including the service state. Never detach a service endpoint.
+
+### Watch and parent readers
+
+Select the two watch opens and the single poll on the same WatchState
+table. The private reader for bridge/watch supplies WatchPorts, the state
+and a service Endpoint. The installed fs/watch constructs Watch from
+those two owners and lends its state on each poll. Expose the same
+WatchState and watchNext through transfer, together with watchOpen
+returning WatchTransfer. The generated drop is the sole way to retire
+a registration. Derive its thread from watchOpen. Both polls return
+WatchRecord or null and use the same optional tag.
+
+Select system/context directly for workingFolder, environment and
+adoptParent. The transfer reader also exports adoptParent with the
+number result. Use the same common contract thread for both forms.
+Test rejection without losing the original descriptor. Use an inherited
+local stream with a matching parent to test successful adoption. Test
+both watch forms in a fresh directory, including an initially empty
+queue, one file change, release and an expired state.
