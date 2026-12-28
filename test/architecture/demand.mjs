@@ -134,8 +134,6 @@ export function checkDemand(root, required = []) {
         }
         const source = join(root, pkg, "src");
         for (const file of files(source, ".ts")) {
-            const name = relative(source, file).slice(0, -3).split("/")[0];
-            if (name === "crypto") continue;
             if (usesPlatform(readFileSync(file, "utf8"))) errors.push(relative(root, file) + " imports platform directly");
         }
     }

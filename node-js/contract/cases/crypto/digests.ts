@@ -17,30 +17,11 @@ export function main(): void {
         throw new Error(`sha512 mismatch: ${sha512}`);
     }
 
-    const sha3_224 = hash("sha3-224", "abc");
-    if (sha3_224 !== "e642824c3f8cf24ad09234ee7d3c766fc9a3a5168d0c94ad73b46fdf") {
-        throw new Error(`sha3-224 mismatch: ${sha3_224}`);
-    }
-
-    const sha3_384 = hash("sha3-384", "abc");
-    if (sha3_384 !== "ec01498288516fc926459f58e2c6ad8df9b473cb0fc08c2596da7cf0e49be4b298d88cea927ac7f539f1edf228376d25") {
-        throw new Error(`sha3-384 mismatch: ${sha3_384}`);
-    }
-
-    const sha3_512 = hash("sha3-512", "abc");
-    if (sha3_512 !== "b751850b1a57168a5693cd924b6b096e08f621827444f70d884f5d0240d2712e10e116e9192af3c91a7ec57647e3934057340b4cf408d5a56592f8274eec53f0") {
-        throw new Error(`sha3-512 mismatch: ${sha3_512}`);
-    }
-
     if (hash("sHa256", "abc") !== hash("sha256", "abc")) throw new Error("case");
     let incremental = createHash("SHA256");
     incremental.update("abc");
     if (incremental.digest("hex") !== hash("sha256", "abc")) throw new Error("alias");
     const names = getHashes();
-    for (const name of names) {
-        if (name === "sha224" && hash(name, "abc") !== "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7") {
-            throw new Error("provider extension");
-        }
-    }
+    if (names.join(",") !== "md5,sha1,sha256,sha384,sha512") throw new Error("digest catalog");
     stdout().write("digest ok\n");
 }

@@ -3,7 +3,6 @@
 // TSONIC_JS is the start file of another tsonic-js. Without it the installed command is used.
 import { withFetch } from "../network/fetch.mjs";
 import { withFrames } from "../network/websocket.mjs";
-import { vectorCase } from "../platform/crypto/vectors.mjs";
 import { dateCase } from "../platform/date.mjs";
 import { urlCases } from "../platform/url-cases.mjs";
 import { execFile } from "node:child_process";
@@ -17,8 +16,7 @@ const command = process.env.TSONIC_JS === undefined ? ["tsonic", "build", "js"] 
 const inventory = readdirSync(cases, { recursive: true }).filter(name => name.endsWith(".ts")).sort();
 const urls = "url/platform.ts";
 const dates = "date/zone.ts";
-const vectors = "crypto/vectors.ts";
-inventory.push(urls, dates, vectors);
+inventory.push(urls, dates);
 const local = join(root, "test/platform/javascript");
 const boundaries = "javascript/date-zone.ts";
 const host = driver => driver ? [] : [boundaries, ...readdirSync(local).filter(file => file.endsWith(".ts")).map(file => "javascript/" + file)];
@@ -61,7 +59,7 @@ async function check(name, folder, endpoint) {
     }
     mkdirSync(join(folder, "src"), { recursive: true });
     const origin = name.startsWith("javascript/") ? join(root, "test/platform") : cases;
-    const generated = name === vectors ? vectorCase(!parts.length) : name === urls ? urlCases() : name === dates || name === boundaries ? dateCase(name === boundaries) : null;
+    const generated = name === urls ? urlCases() : name === dates || name === boundaries ? dateCase(name === boundaries) : null;
     if (generated) writeFileSync(join(folder, "src/main.ts"), generated.source);
     else if (endpoint) {
         const program = readFileSync(join(origin, name), "utf8").replace(/(?:ws|http):\/\/127\.0\.0\.1:0/, endpoint);

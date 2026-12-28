@@ -4,11 +4,8 @@
         "js"
     ],
     "internal": [
+        "crypto/random",
         "abort/handles",
-        "crypto/handles",
-        "crypto/model",
-        "crypto/operations",
-        "crypto/validation",
         "date/calendar",
         "date/iso",
         "date/local",

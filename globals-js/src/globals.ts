@@ -15,5 +15,4 @@ export { AbortController, AbortSignal } from "./abort";
 export { WebSocket, WebSocketMessage, WebSocketCloseEvent } from "./websocket";
 export { StreamStrategy, PipeToOptions, ReadableStreamDefaultController, ReadableStreamSource, ReadableStreamReadResult, ReadableStreamDefaultReader, ReadableStream, WritableStreamDefaultController, WritableStreamSink, WritableStreamDefaultWriter, WritableStream, TransformStreamDefaultController, TransformStreamTransformer, TransformStream, CompressionStream, DecompressionStream } from "./streams";
 export { Headers, Blob, File, FormData, Request, Response, HeaderEntry, HeaderPair, FormDataEntry, RequestInit, ResponseInit, fetch } from "./fetch";
-export { crypto, CryptoKeyAlgorithm, CryptoKey, CryptoKeyPair, Jwk, AesKeyGenParams, AesKeyImportParams, AesCbcParams, AesCtrParams, AesGcmParams, AesKwParams, HmacParams, HmacImportParams, HmacKeyGenParams, RsaHashedKeyGenParams, RsaHashedImportParams, RsaPssParams, RsaOaepParams, EcKeyGenParams, EcKeyImportParams, EcdsaParams, EcdhKeyDeriveParams, HkdfParams, Pbkdf2Params, Ed25519Params, X25519Params, X25519KeyDeriveParams, SubtleCrypto } from "./crypto";
-export type { ImportKeyAlgorithm } from "./crypto";
+export { crypto, SubtleCrypto } from "./crypto";

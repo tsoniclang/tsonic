@@ -1,5 +1,3 @@
 pbkdf2 passed
-scrypt passed
 hkdf passed
 sync error
-async error

@@ -4,6 +4,8 @@
         "js"
     ],
     "internal": [
+        "crypto/random",
+        "crypto/state",
         "buffer/encoding",
         "child_process/bindings",
         "child_process/native",
@@ -11,8 +13,6 @@
         "child_process/platform",
         "console/format",
         "console/state",
-        "crypto/native",
-        "crypto/state",
         "dgram/handles",
         "dgram/platform",
         "dgram/state",

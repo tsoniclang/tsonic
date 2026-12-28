@@ -6,6 +6,8 @@
         "mojo"
     ],
     "internal": [
+        "crypto/random",
+        "crypto/state",
         "buffer/encoding",
         "child_process/bindings",
         "child_process/native",
@@ -14,8 +16,6 @@
         "child_process/system",
         "console/format",
         "console/state",
-        "crypto/native",
-        "crypto/state",
         "dgram/delivery",
         "dgram/handles",
         "dgram/platform",
