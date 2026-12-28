@@ -46,14 +46,9 @@ public static class Diagnostics
         if (cause is Win32Exception native)
             return new Fault(NativeKind(native.NativeErrorCode), native.NativeErrorCode);
 
-        uint result = unchecked((uint)cause.HResult);
-        if ((result >> 16) == 0x8007)
-        {
-            int number = (int)(result & 0xffff);
-            return new Fault(WindowsKind(number), number);
-        }
-        if (cause is IOException && result is > 0 and <= int.MaxValue)
-            return new Fault(NativeKind((int)result), (int)result);
+        // LLD §16.3. Facility HRESULTs on Unix have no errno payload.
+        if (cause is IOException && cause.HResult > 0)
+            return new Fault(NativeKind(cause.HResult), cause.HResult);
         return new Fault(cause switch
         {
             FileNotFoundException or DirectoryNotFoundException => 1,
@@ -79,28 +74,8 @@ public static class Diagnostics
         _ => 0
     };
 
-    private static uint WindowsKind(int code) => code switch
-    {
-        2 or 3 => 1,
-        267 => 2,
-        5 => 3,
-        80 or 183 => 4,
-        145 => 6,
-        87 or 123 => 7,
-        19 => 8,
-        17 => 9,
-        32 or 33 or 170 => 11,
-        206 => 12,
-        39 or 112 => 13,
-        4 => 14,
-        8 or 14 => 17,
-        109 or 232 => 22,
-        _ => 0
-    };
-
     private static uint NativeKind(int code)
     {
-        if (OperatingSystem.IsWindows()) return WindowsKind(code);
         bool mac = OperatingSystem.IsMacOS();
         return code switch
         {

@@ -13,13 +13,12 @@ namespace Tsonic.Platform;
 public sealed class Endpoint
 {
     private readonly object gate = new();
-    private readonly Socket? socket;
-    private readonly SafeFileHandle? file;
+    private readonly IDisposable resource;
     private bool closed;
     private uint readers;
 
-    internal Endpoint(Socket socket) => this.socket = socket;
-    internal Endpoint(SafeFileHandle file) => this.file = file;
+    internal Endpoint(Socket socket) => resource = socket;
+    internal Endpoint(SafeFileHandle file) => resource = file;
 
     public Lease acquire()
     {
@@ -27,7 +26,9 @@ public sealed class Endpoint
         {
             if (closed) throw new ObjectDisposedException(nameof(Endpoint));
             uint after = checked(readers + 1);
-            var lease = new Lease(this, socket, file);
+            Lease lease = resource is Socket socket
+                ? new SocketLease(this, socket)
+                : new FileLease(this, (SafeFileHandle)resource);
             readers = after;
             return lease;
         }
@@ -39,7 +40,7 @@ public sealed class Endpoint
         {
             if (--readers != 0 || !closed) return;
         }
-        Retire();
+        resource.Dispose();
     }
 
     internal void Close()
@@ -50,28 +51,29 @@ public sealed class Endpoint
             closed = true;
             if (readers != 0) return;
         }
-        Retire();
-    }
-
-    private void Retire()
-    {
-        if (socket is not null) socket.Dispose();
-        else file!.Dispose();
+        resource.Dispose();
     }
 }
 
-public sealed class Lease : Owner
+// LLD §16. The concrete state owns exactly the field it can lend.
+internal sealed class SocketLease(Endpoint endpoint, Socket value) : Lease(endpoint, value.SafeHandle)
+{
+    internal readonly Socket Resource = value;
+}
+
+internal sealed class FileLease(Endpoint endpoint, SafeFileHandle value) : Lease(endpoint, value)
+{
+    internal readonly SafeFileHandle Resource = value;
+}
+
+public abstract class Lease : Owner
 {
     private Endpoint? owner;
     private readonly SafeHandle handle;
-    private readonly Socket? network;
-    private readonly SafeFileHandle? disk;
 
-    internal Lease(Endpoint endpoint, Socket? socket, SafeFileHandle? file)
+    private protected Lease(Endpoint endpoint, SafeHandle handle)
     {
-        network = socket;
-        disk = file;
-        handle = socket is null ? file! : socket.SafeHandle;
+        this.handle = handle;
         bool acquired = false;
         try { handle.DangerousAddRef(ref acquired); }
         catch
@@ -88,17 +90,17 @@ public sealed class Lease : Owner
         return handle.DangerousGetHandle().ToInt32();
     }
 
-    public bool isSocket() => network is not null;
+    public bool isSocket() => this is SocketLease;
     public ref readonly Socket socket()
     {
-        if (owner is null || network is null) throw new InvalidOperationException();
-        return ref network;
+        if (owner is null || this is not SocketLease lease) throw new InvalidOperationException();
+        return ref lease.Resource;
     }
 
     public ref readonly SafeFileHandle file()
     {
-        if (owner is null || disk is null) throw new InvalidOperationException();
-        return ref disk;
+        if (owner is null || this is not FileLease lease) throw new InvalidOperationException();
+        return ref lease.Resource;
     }
 
     public override void Dispose()

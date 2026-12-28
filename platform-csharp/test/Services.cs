@@ -141,7 +141,69 @@ internal static class Services
         using var missing = Diagnostics.fault(new Exception("plain", new FileNotFoundException()));
         Check(missing?.kind() == 1);
         using var folder = Diagnostics.fault(new Exception("plain", new IOException("plain", 20)));
-        if (!OperatingSystem.IsWindows()) Check(folder?.kind() == 2 && folder.code() == 20);
+        Check(folder?.kind() == 2 && folder.code() == 20);
+        CheckTyped(new DirectoryNotFoundException(), 1);
+        CheckTyped(new UnauthorizedAccessException(), 3);
+        CheckTyped(new PathTooLongException(), 12);
+    }
+
+    private static void CheckTyped(Exception cause, uint kind)
+    {
+        using var fault = Diagnostics.fault(new Exception("host", cause));
+        Check(fault?.kind() == kind && fault.code() is null);
+    }
+
+    private static void DirectoryError(string path, uint kind, int code)
+    {
+        try { Directory.GetFileSystemEntries(path); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            using var fault = Diagnostics.fault(new Exception("host", error));
+            Check(fault?.kind() == kind && (fault.code() == code || fault.code() is null));
+            return;
+        }
+        throw new Exception("Expected a directory error");
+    }
+
+    private static void UnixFolders()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var root = Directory.CreateTempSubdirectory("lease-");
+        try
+        {
+            DirectoryError(Path.Combine(root.FullName, "absent"), 1, 2);
+            DirectoryError(Path.Combine(root.FullName, new string('z', 300)), 12, 36);
+            File.SetUnixFileMode(root.FullName, UnixFileMode.None);
+            DirectoryError(root.FullName, 3, 13);
+        }
+        finally
+        {
+            File.SetUnixFileMode(root.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            root.Delete();
+        }
+    }
+
+    private static void Leases()
+    {
+        using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        var network = Io.adoptSocket(socket);
+        using var port = network.acquire();
+        Io.close(network);
+        Check(port.isSocket() && ReferenceEquals(port.socket(), socket) && !socket.SafeHandle.IsClosed);
+        try { port.file(); throw new Exception("File access to socket"); }
+        catch (InvalidOperationException) { }
+        port.Dispose();
+        Check(socket.SafeHandle.IsClosed);
+
+        using var handle = new Microsoft.Win32.SafeHandles.SafeFileHandle(0, ownsHandle: false);
+        var disk = Io.adoptFile(handle);
+        using var file = disk.acquire();
+        Io.close(disk);
+        Check(!file.isSocket() && ReferenceEquals(file.file(), handle) && !handle.IsClosed);
+        try { file.socket(); throw new Exception("Socket access to file"); }
+        catch (InvalidOperationException) { }
+        file.Dispose();
+        Check(handle.IsClosed);
     }
 
     private static void TextWords()
@@ -163,6 +225,8 @@ internal static class Services
         SubmittedJob();
         BoundedJoins();
         Faults();
+        UnixFolders();
+        Leases();
         TextWords();
     }
 }
