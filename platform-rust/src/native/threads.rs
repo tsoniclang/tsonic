@@ -3,8 +3,6 @@ use std::sync::{Condvar, Mutex};
 use std::thread::{self, JoinHandle, ThreadId};
 use tsonic_runtime::Failure;
 
-pub use tsonic_runtime::scope::{Group, scope};
-
 pub struct Handle(JoinHandle<Result<(), Failure>>);
 
 impl Handle {
@@ -13,11 +11,10 @@ impl Handle {
     }
 }
 
-pub fn start(job: impl FnOnce() -> Result<(), Failure> + Send + 'static) -> Result<Handle, Failure> {
+pub fn start(job: impl FnOnce() + Send + 'static) -> Result<Handle, Failure> {
     thread::Builder::new().spawn(move || {
-        let mut result = tsonic_runtime::native(job);
-        tsonic_runtime::remember(&mut result, crate::r#loop::endthread());
-        result
+        tsonic_runtime::native(job);
+        crate::r#loop::endthread()
     }).map(Handle).map_err(|error| Failure::from_io(error, "start"))
 }
 
@@ -47,7 +44,7 @@ fn worker() {
     }
 }
 
-pub fn submit(job: Job) -> Result<(), Failure> {
+pub fn submit(job: impl FnOnce() + Send + 'static) -> Result<(), Failure> {
     let mut pool = POOL.lock().unwrap();
     if pool.jobs.len() >= pool.idle && pool.workers < 4 {
         match thread::Builder::new().spawn(worker) {
@@ -59,7 +56,7 @@ pub fn submit(job: Job) -> Result<(), Failure> {
             Err(_) => {} // The existing workers can serve the queue.
         }
     }
-    pool.jobs.push_back(job);
+    pool.jobs.push_back(Box::new(job));
     drop(pool);
     READY.notify_one();
     Ok(())

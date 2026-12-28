@@ -1,17 +1,20 @@
+import {
+    Allocation as NativeAllocation
+} from "./native/allocation.rs";
 import { attr, native } from "lang:attributes";
 import { Copy, Send, Sync } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";
 
 // A single allocation. Neither take nor release calls a user destructor.
 // Return each owner to ets. Copies of this handle carry no second owner.
-attr(native({ category: "handle", identity: true, types: [{ takes: "any" }, { takes: "any" }] }), {
+attr(native({ binds: NativeAllocation, category: "handle", identity: true, types: [{ takes: "any", storage: "stored" }, { takes: "any", storage: "stored" }] }), {
     constructor: native({ thread: "any", fails: true, reenters: false,
         requires: { text: "Arrange one take followed by one release. Keep both owners independently valid." } }),
     header: native({ thread: "any", fails: false, reenters: false,
         requires: { text: "Keep the header live and unchanged throughout the loan." } }),
     value: native({ thread: "any", fails: false, reenters: false,
         requires: { text: "Keep the initialized payload live and unchanged throughout the loan." } }),
-    ptrEq: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
+    ptrEq: native({ binds: NativeAllocation.ptr_eq, thread: "any", requires: "nothing", fails: false, reenters: false }),
     take: native({ thread: "any", fails: false, reenters: false,
         requires: { text: "Take the live payload exactly once after its last loan. Leave the header live." } }),
     release: native({ thread: "any", fails: false, reenters: false,

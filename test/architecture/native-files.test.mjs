@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { globSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { importedModules } from "./demand-source.mjs";
 import { checkTargetFiles } from "./target-files.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
@@ -10,9 +11,9 @@ const moduleFile = join(compiler, "test/architecture/native-files.mjs");
 const { checkNativeFiles } = await import(pathToFileURL(moduleFile).href);
 
 const approved = [
-    ["platform-csharp/src/network/SocketCalls.cs", 18, "49b012596b377874f53081d82f0f3b97a8f1abb88a74c417849fe4d6ee8238af",
+    ["platform-csharp/src/native/SocketCalls.cs", 18, "49b012596b377874f53081d82f0f3b97a8f1abb88a74c417849fe4d6ee8238af",
         "Claude and Ada, 28 December 2026, 260 and A-2468. Platform C# LLD §3. Two address constructors, two membership options and the typed socket error."],
-    ["platform-rust/src/native.rs", 61, "6aafb971d51594462df9808158eae47df34665f64fd5a4376c75e63b23b550d5",
+    ["platform-rust/src/native/native.rs", 61, "6aafb971d51594462df9808158eae47df34665f64fd5a4376c75e63b23b550d5",
         "Owner approval 2026-12-28, platform-rust LLD §S4.2 and child-service.md. Signal handler, install, Previous, restore and the prepare hook for setsid and dup2."],
 ];
 // Frozen unapproved source. Retire a row with its file. Never add rows here.
@@ -87,6 +88,25 @@ checkTargetFiles(root, [
         tests: "Part 9 suspension traces, registration failure and microtask order."
     }))
 ]);
+// Location and a real header import are additional requirements. Neither
+// establishes approval. The signed byte and line checks remain independent.
+function checkPlatformImports(folder) {
+    const src = join(root, folder, "src");
+    const bound = new Set();
+    for (const header of globSync("**/*.ts", { cwd: src })) {
+        const path = join(src, header);
+        for (const name of importedModules(readFileSync(path, "utf8"))) {
+            if (name.startsWith(".")) bound.add(resolve(dirname(path), name));
+        }
+    }
+    for (const file of globSync("**/*.{rs,cs,csx,mojo,🔥,js,mjs,cjs,c,h}", { cwd: src })) {
+        const path = join(src, file);
+        assert.equal(dirname(path), join(src, "native"), "Native file outside src/native: " + path);
+        assert(bound.has(path), "No header in " + folder + " imports " + file);
+    }
+}
+
+for (const target of ["js", "csharp", "rust", "mojo"]) checkPlatformImports("platform-" + target);
 checkNativeFiles(root, approved, remaining);
 if (process.argv.includes("--publish")) {
     const folder = process.cwd();

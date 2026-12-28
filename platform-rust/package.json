@@ -11,7 +11,6 @@
     },
     "files": [
         "src",
-        "native",
         "Cargo.toml",
         "Cargo.lock",
         "tsonic.json"

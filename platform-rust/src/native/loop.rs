@@ -32,7 +32,7 @@ pub struct ProcessReservation<H, T> {
 
 /// # Safety
 /// A key must always name exactly the same closed header and payload.
-pub unsafe fn reserve_process<H: Send + Sync, T: Send + Sync>(key: u32)
+pub unsafe fn reserve_process<H: Send + Sync, T: Send + Sync>(_: impl Sized, key: u32)
     -> Result<ProcessReservation<H, T>, Failure>
 {
     let me = thread::current().id();
@@ -174,12 +174,12 @@ impl<H, T> Drop for Reservation<H, T> {
 
 /// # Safety
 /// The checked thread slot key fixes both types and its retirement.
-pub unsafe fn reserve_thread<H, T>(key: u32) -> Result<Reservation<H, T>, Failure> {
+pub unsafe fn reserve_thread<H, T>(_: impl Sized, key: u32) -> Result<Reservation<H, T>, Failure> {
     THREAD.with(|slots| Reservation::reserve(&slots.0, key))
 }
 
 /// # Safety
 /// The checked executor slot key fixes both types and its retirement.
-pub unsafe fn reserve_executor<H, T>(key: u32, executor: &Executor) -> Result<Reservation<H, T>, Failure> {
+pub unsafe fn reserve_executor<H, T>(_: impl Sized, key: u32, executor: &Executor) -> Result<Reservation<H, T>, Failure> {
     Reservation::reserve(&executor.0, key)
 }

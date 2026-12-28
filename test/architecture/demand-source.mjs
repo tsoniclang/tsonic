@@ -49,6 +49,10 @@ function imports(tokens, types = false) {
     return bindings;
 }
 
+export function importedModules(text) {
+    return new Set([...imports(read(text), true).values()].map(binding => binding.module));
+}
+
 function argumentsAt(tokens, index) {
     if (tokens[index] !== "<") return index;
     return endOf(tokens, index) + 1;
