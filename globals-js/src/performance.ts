@@ -1,3 +1,4 @@
+import { reportError } from "./subscriptions/report";
 import {
     HostNativeMeasureOptions,
     HostNativePerformanceEntry_Object,
@@ -195,7 +196,7 @@ class ObserverHold {
 
     @drop
     release(this: mut<ObserverHold>): void {
-        nativePerformanceObserverEnd(this.handle);
+        try { nativePerformanceObserverEnd(this.handle); } catch (error) { reportError(move(error)); }
     }
 }
 

@@ -28,7 +28,7 @@ function repeating(done: ReadableStreamDefaultController): void {
     const timer = setInterval(move((): void => {
         {
             using lock = self.value.lock();
-            const active = lock.value.timer;
+            const active = copy(lock.value.timer);
             if (active === null) throw new Error("not scheduled");
             active.cancel();
             active.cancel();

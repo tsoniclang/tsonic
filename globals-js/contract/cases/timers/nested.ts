@@ -44,7 +44,7 @@ function interval(done: ReadableStreamDefaultController, last: boolean): void {
     const timer = setInterval(move((): void => {
         {
             using lock = self.value.lock();
-            const active = lock.value.timer;
+            const active = copy(lock.value.timer);
             if (active === null) throw new Error("missing interval");
             active.cancel();
         }
@@ -79,7 +79,7 @@ function nested(done: ReadableStreamDefaultController): void {
         setTimeout(move((): void => {
             {
                 using lock = prior.value.lock();
-                const fired = lock.value.timer;
+                const fired = copy(lock.value.timer);
                 if (fired === null) throw new Error("missing timeout");
                 fired.refresh();
                 if (fired.hasRef() || fired.cancelled()) throw new Error("refreshed completed timeout");

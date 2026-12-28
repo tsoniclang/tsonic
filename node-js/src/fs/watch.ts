@@ -1,7 +1,6 @@
-import { watchChanges, watchErrors } from "./watch-host.js";
+import { FSWatcherHandle, watchChanges, watchErrors } from "./watch-host.js";
 export { closeWatchNative, closedWatchNative, startWatchNative } from "./watch-host.js";
 import { EventSubscription } from "../events";
-import { FSWatcherHandle } from "./watch-handles";
 import { WatchEvent } from "./stats";
 
 type WatchRecord = { eventType: string, filename: string | null };

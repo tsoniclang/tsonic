@@ -1,3 +1,4 @@
+import { uncaught as reportError } from "common:tasks";
 import type { ReadableSource } from "../stream/contracts";
 import { Wake } from "../events/wake";
 import { Question, Lines, Writer, send } from "./state";
@@ -37,7 +38,7 @@ export class Reader {
     @drop
     release(this: mut<Reader>): void {
         this.ended.value.store(true);
-        this.editor.close();
+        try { this.editor.close(); } catch (error) { reportError(move(error)); }
     }
 
     read(): Task<uint8[] | null> {
