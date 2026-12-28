@@ -151,6 +151,12 @@ on mismatch. Perform the operation only after successful preparation.
   Keep the original native address in the address field, without an
   integer conversion or dereference. Reconstruct the typed raw address
   around the returned address. No additional permission follows.
+* A reached address of a managed range changes the address carrier for
+  the entire assembly. Preserve the complete RawAddress including its
+  managed origin in the StrongBox. Synchronize on the private box and
+  use full barriers. Never store a transient pin or an offset alone.
+  If a comparison would require an implicit pin, report CSHARP_LINK
+  at that operation. An unrelated scalar operation still uses its word.
 * For full 32 and 64 bit words fetchAdd uses Interlocked.Add and subtracts
   the saved increment from the returned sum in unchecked arithmetic.
   For a widened word compare-exchange in a loop. Truncate and sign or
