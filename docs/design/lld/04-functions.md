@@ -195,8 +195,11 @@ Attach a `release` method only for an environment needing visible cleanup. For t
 
 ### Consuming invocation
 
-Use the checked callableOnce type query and the prepared owner of a
-ValueTarget. The caller evaluates and takes that owner before the first
+Read callableOnce on the checked Closure.type for the body, before
+any conversion at delivery. A Widen from a repeatable function to a
+consuming type keeps the existing value and release method. Its single
+source payload requires no union construction. Use the prepared owner
+of a ValueTarget. The caller evaluates and takes that owner before the first
 argument. Do not read the source position again, including after a wait.
 Follow the checked release on failed preparation, normal return, failure
 and cancellation. A repeatable body delivered through a consuming type
@@ -215,6 +218,9 @@ closure without a release duty.
 Test a move out of one of two captures, body failure, failure evaluating
 an argument, an unused owner, a repeatable supplier and a suspended
 argument. Check the order and multiplicity of the observed ends.
+Exercise named thread owners through explicit moves to join. Check
+the same writer with scalar character comparisons, scalar codes for
+numeric text and null as the absent arm of each stored type.
 
 ## 7. Interface values
 
