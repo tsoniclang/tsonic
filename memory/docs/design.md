@@ -64,8 +64,8 @@ in temporary applications and runs the programs under `test/cases`.
 Programs in `test/refused` must give the stated diagnostics. Use both
 the optimized Mojo build and the
 [host memory check](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/08-tests.md#memory-checks).
-The native tests in `test/native/probe.rs` and `test/native/Probe.cs`
-cover empty and fixed storage. The Rust test also checks zero-sized
+Preserve the empty and fixed storage cases from the original probes in
+`test/native/probe.rs` and `test/native/Probe.cs` in target verification. The Rust test also checks zero-sized
 elements and a layout that cannot fit. The C# test checks descriptor
 slots, fixed half precision and the extent check.
 
@@ -98,9 +98,10 @@ checks every result. Other Mojo memory pairs retain the 1.1 limit.
 `test/native/Probe.cs` compares reserving and releasing 16 MiB with
 the same native allocator called directly.
 
-Run the native probe from the package directory with
-`dotnet publish memory.csproj -c Release -p:Probe=true -o .temp/probe`
-and execute `.temp/probe/memory`. The normal build includes only the provider.
-The probe checks results and prints provider and direct C# ticks for
-15 alternating pairs after warmup. Divide the two minima. The limit is 1.10.
-This measures the native entry, excluding compiler adapters.
+Run this comparison against the selected writer operation once the
+target work is complete. Preserve the direct allocator control, 15
+alternating pairs after warmup and the 1.10 limit on the ratio of minima.
+The old provider manifests have no role in a client installation.
+
+The client harness installs the selected library with its common dependency.
+Keep public refusal cases and package availability checks unchanged.
