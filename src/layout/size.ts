@@ -83,6 +83,22 @@ function measure(program: Program, root: TypeId, flags: mut<Uint32Vector>, sizes
     }
 }
 
+// CLR type loading follows a closed generic value field into its
+// arguments even if that field stores the elements in an array.
+// Keep the ownership cycle decision in the shared contents table.
+function recursiveContainer(program: Program, selected: Selection, type: TypeId): boolean {
+    const group = selected.contents.group(type);
+    if (group === null || identity(program, type)) return false;
+    for (let e = selected.contents.first(type); e !== 0; e = selected.contents.next(e)) {
+        const field = selected.contents.edge(e);
+        if (!field.owned) continue;
+        const next = selected.contents.group(field.type);
+        if (next === null || next !== group) continue;
+        if (!ownStruct(program, field.type) && !program.types.kind(field.type).same(kindUnion)) return true;
+    }
+    return false;
+}
+
 // A saved slice needs a backing array from the creation of its origin.
 // The shared loan edges already connect views, fields and direct calls.
 function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vector>): void {
@@ -130,7 +146,10 @@ export class ShapeTable {
         let sizes = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (!program.types.open(type) && (program.types.kind(type).same(kindGuard) || platformOwner(program, type))) platform.replace(i, 1);
+            if (program.types.open(type)) continue;
+            const kind = program.types.kind(type);
+            if (kind.same(kindGuard) || platformOwner(program, type)) platform.replace(i, 1);
+            if ((ownStruct(program, type) || kind.same(kindUnion)) && recursiveContainer(program, selected, type)) flags.replace(i, 1);
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);

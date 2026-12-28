@@ -95,3 +95,34 @@ export async function main(): Task<void> {
     log(new Name("inline"),await step());
 }`
 }));
+
+test("recursive list and map fields load as closed CLR types", () => trace({
+    code:0,
+    trace:"ok\n",
+    source:`import { appendFileSync } from "node:fs";
+class Leaf {
+    readonly n:int32;
+    constructor(n:int32) { this.n = n; }
+}
+class Rows {
+    items:Value[];
+    constructor(items:owned<Value[]>) { this.items = move(items); }
+}
+class Dict {
+    entries:Map<string,Value>;
+    constructor(entries:owned<Map<string,Value>>) { this.entries = move(entries); }
+}
+type Value = Leaf | Rows | Dict;
+function count(v:Value):uint32 {
+    if (is<Rows>(v)) return v.items.count;
+    if (is<Dict>(v)) return v.entries.count;
+    return 0;
+}
+export function main():void {
+    let entries = new Map<string,Value>();
+    entries.set("one",new Leaf(1));
+    let a:Value[] = [new Dict(move(entries))];
+    if (count(new Rows(move(a))) !== 1) throw new Error("recursive");
+    appendFileSync("trace","ok\\n");
+}`
+}));
