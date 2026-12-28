@@ -9,6 +9,7 @@ import { valueType } from "../types/typing.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { plainType } from "../../layout/shape.js";
 import { type ExpressionId, invoke, invoke0, invoke1, load, method0, method1, reference, typeValue } from "../frame/expression.js";
+import { localCall } from "./local.js";
 import type { Link } from "../frame/link.js";
 
 // Lowering §23.2. A damaged installation is outside the catchable failure route.
@@ -18,7 +19,7 @@ export function damaged(link: mut<Link>, message: ExpressionId): ExpressionId {
     return invoke1(link.tree, callee, message);
 }
 
-export function runtimeExpression(link: mut<Link>, id: ExternalId, role: string, given: IdList<Expression>): ExpressionId {
+export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, role: string, given: IdList<Expression>, place: ExpressionId): ExpressionId {
     if (role === "failure.host") {
         const name = link.library(faultFile, "raiseHost");
         const callee = reference(link.tree, name);
@@ -30,6 +31,8 @@ export function runtimeExpression(link: mut<Link>, id: ExternalId, role: string,
         const name = reference(link.tree, target);
         return method0(link.tree, name, "is_linux");
     }
+    if (role === "loop.idle" || role === "diagnostics.stack" || role === "pointer.heapAllocate"
+        || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return localCall(link, loop, id, role, given, place);
     const signature = link.program.external(id).signature;
     if (role === "pointer.cast") {
         // §22.1.1. The closed return type fixes the new element. The native operation

@@ -114,7 +114,7 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
 export function foreignCall(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>, place: ExpressionId): ExpressionId {
     const binding = link.names.functions.binding(id);
     if (is<ArchiveLink>(binding)) return archiveCall(link, id, binding.symbol, given);
-    if (is<RuntimeLink>(binding)) return runtimeExpression(link, id, binding.role, given);
+    if (is<RuntimeLink>(binding)) return runtimeExpression(link, loop, id, binding.role, given, place);
     const value = calling(link, loop, id, given);
     const number = link.names.frames.answer(id);
     if (number !== null && loop !== null) {

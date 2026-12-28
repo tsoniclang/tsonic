@@ -85,13 +85,13 @@ function adapter(link: mut<Link>, id: ExternalId, symbol: string): Id<Binding> {
 }
 
 export function archiveCall(link: mut<Link>, id: ExternalId, symbol: string, given: IdList<Expression>): ExpressionId {
-    let position = link.archives.lookup(id.position, 0);
+    let position = link.localAdapters.lookup(id.position, 0);
     if (position === null) {
         const inside = link.inside;
         link.inside = false;
         position = adapter(link, id, symbol).position;
         link.inside = inside;
-        link.archives.insert(id.position, 0, position);
+        link.localAdapters.insert(id.position, 0, position);
     }
     const callee = reference(link.tree, new Id<Binding>(position));
     return invoke(link.tree, callee, given);

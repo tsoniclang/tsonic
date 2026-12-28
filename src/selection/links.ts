@@ -88,6 +88,9 @@ export class ArchiveLink implements ImplicitlyCopyable {
 
 function operation(role: string): RuntimeLink | null {
     if (role === "failure.host") return new RuntimeLink(role, new Needs(true, false, null));
+    if (role === "pointer.heapAllocate") return new RuntimeLink(role, new Needs(true, false, null));
+    if (role === "loop.idle") return new RuntimeLink(role, new Needs(false, true, null));
+    if (role === "diagnostics.stack" || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return new RuntimeLink(role, nothing);
     if (role === "failure.damaged") return new RuntimeLink(role, nothing);
     if (role === "target.linux" || role === "pointer.cast" || role === "pointer.read"
         || role === "pointer.write" || role === "pointer.offset") {

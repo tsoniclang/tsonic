@@ -13,6 +13,7 @@ export const mapFile = "tsonic_runtime.map";
 export const objectFile = "tsonic_runtime.object";
 export const sharedFile = "tsonic_runtime.shared";
 export const mutexFile = "tsonic_runtime.mutex";
+export const pollerFile = "tsonic_runtime.poller";
 export const loopFile = "tsonic_runtime.loop";
 export const producerFile = "tsonic_runtime.producer";
 export const frameFile = "tsonic_runtime.frame";

@@ -16,6 +16,7 @@ import {
     sharedFile,
     mutexFile,
     loopFile,
+    pollerFile,
     frameFile,
     producerFile,
     unknownFile,
@@ -261,6 +262,8 @@ export const runtimeGuard = new RuntimeName(mutexFile, "Guard", false);
 export const runtimeLockmutex = new RuntimeName(mutexFile, "lockmutex", true);
 
 export const runtimeEndprogram = new RuntimeName(loopFile, "endprogram", false);
+export const runtimeMeasureidle = new RuntimeName(pollerFile, "measureidle", false);
+export const runtimeIdletime = new RuntimeName(pollerFile, "idletime", false);
 export const runtimeLoop = new RuntimeName(loopFile, "Loop", false);
 export const runtimeCallbacks = new RuntimeName(loopFile, "callbacks", false);
 export const runtimeState = new RuntimeName(loopFile, "state", false);

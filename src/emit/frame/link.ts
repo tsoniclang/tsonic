@@ -57,8 +57,8 @@ export class Link {
     private readonly shared: boolean;
     private imports: List<Import>;
     private items: List<Item>;
-    // External id to the one local archive adapter binding.
-    archives: PairIndex;
+    // External id to its one local adapter, for an archive or a runtime role.
+    localAdapters: PairIndex;
     // Per module. None of the three text operations needs a helper in an unused module.
     decodeBytes: Id<Binding> | null;
     textSuffix: Id<Binding> | null;
@@ -102,7 +102,7 @@ export class Link {
         this.test = test;
         this.imports = createList<Import>();
         this.items = createList<Item>();
-        this.archives = new PairIndex();
+        this.localAdapters = new PairIndex();
         this.decodeBytes = null;
         this.textSuffix = null;
         this.textRange = null;
