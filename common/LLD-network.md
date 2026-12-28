@@ -141,6 +141,25 @@ accessor or close operation.
   empty accept. Compare the current handle after each suspension. Remove
   the old endpoint under the guard before closing it outside the guard.
   On shutdown discard a late accept. A datagram owner uses the same rule.
-* Resolve the local root of the operation in the consuming provider. Use
-  no earlier forwarding module as evidence. Share all data shapes and
-  rules. The common module must remain independent of its suppliers.
+* Only common imports the selected platform. The public providers use
+  common. No earlier forwarding module establishes demand. The platform
+  owns the plain types of its contract and has no edge to common.
+
+### 6.2. Ownership at the selected edge
+
+Use the selected network types for Address, Packet and the closed option
+alternatives. There is no method declaring a policy on a platform record.
+Address contains family, text, port and scope, in that order. A received
+packet supplies source and owned bytes. The consuming layer takes the
+bytes once. The settings, wake and socket modules in common alone import
+the corresponding platform operations. Use a single executor slot for
+net settings. Use the alarm directly for a yield or a timeout.
+
+A connection keeps a single active endpoint. Detach under its lock and
+close after unlocking. Discarding a failed attempt must clear that specific
+endpoint. Never close a replacement. The idle pool keeps one owned entry
+per detached endpoint and its key, ordered by return time. Checkout takes
+the last matching entry, then checks pending data and errors without a
+lock. Eviction removes the oldest entry first. Destruction drains all
+remaining entries. The pool belongs to the program or its agent. Pool
+selection and checkout do not need new native support.
