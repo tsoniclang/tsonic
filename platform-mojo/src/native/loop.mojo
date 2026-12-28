@@ -17,13 +17,16 @@ struct _Job[J: Transfer](Movable):
     var present: Bool
     var action: Self.J
 
+    def retire(deinit self) raises Failure:
+        _ = self.action^.run().open("")
+
 
 def _retire[J: Transfer](at: Raw) raises Failure:
     # The pointer and the consuming function were registered together.
     var ptr = at.unsafe_bitcast[_Job[J]]()
     var job = ptr.unsafe_take_pointee()
     ptr.unsafe_free()
-    _ = job.action^.run().open("")
+    job^.retire()
 
 
 struct _End(Movable):
