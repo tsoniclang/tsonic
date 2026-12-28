@@ -98,3 +98,29 @@ Exercise every closed action, bad order pairs, rejected shapes, actual
 slot mutations, prefix failure, cleanup and identity. Run the selected
 JavaScript bodies with the same runtime modules the linker supplies.
 Report these results separately from compiling a source project.
+
+## S6. Library ownership at the writer boundary
+
+The [shared S6 ledger](../../../../tsonic/spec/current/lld/details/shared-build.md#s6-ownership-of-the-former-library-handlers)
+governs these subjects throughout the writer, including the layouts,
+loans, adapters, cleanup, runtime catalog and tests in earlier chapters.
+Resolve each package declaration through its ordinary selected identity.
+Its source determines the representation, calls and ends. An alias or
+an unrelated class with the same name gets exactly the same treatment.
+
+| Package responsibility | Remaining writer responsibility |
+| --- | --- |
+| Index and checked projection | Project the checked place. Keep integer subscripts and their bounds evidence. |
+| Map, Set, entries, key identity, order and displaced values | Emit ordinary fields, calls, cursor bodies, loans and cleanup. Retain list and slice actions, Split and whole-place replacement. |
+| Shared, Weak, guards, locks and Atomic | Emit the selected storage, interior, Word and order instructions. Preserve thread and suspension checks and the lifetime of ordinary owners. |
+| Unknown and its tests | Emit the declared variants. Keep opaque external handles for native bindings. |
+| Position and text receivers, conversion and parsing | Keep string values and operators, character iteration, scalar codes, interpolation with Join and its number formatting. |
+| Patterns, matches and groups | Emit data and calls from the selected package. The shared compiler handles slash syntax and the configured factory. |
+
+No private library shape, optimization by library name, release step,
+runtime import, generated pattern reader or native test fixture may
+supply a second implementation. Package behavior belongs to package
+tests. Writer tests exercise retained instructions and ordinary source
+declarations. Runtime dependencies of tasks and sequences remain until
+the driver change. Application startup and the command have their own
+separate contract.
