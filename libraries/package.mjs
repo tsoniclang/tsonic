@@ -19,10 +19,13 @@ export function packageOf(file) {
 }
 
 // The `type` for a file: that of the nearest package.json, also of one without a name.
-export function typeOf(file) {
+export function typeOf(file, inputs) {
     for (let folder = dirname(file); ; folder = dirname(folder)) {
         const path = join(folder, "package.json");
-        if (existsSync(path)) return JSON.parse(readFileSync(path)).type;
+        if (existsSync(path)) {
+            inputs?.add(path);
+            return JSON.parse(readFileSync(path)).type;
+        }
         if (folder === dirname(folder)) return undefined;
     }
 }

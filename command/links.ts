@@ -46,7 +46,8 @@ export function link(request: JavaScriptRequest, plan: Plan, options: mut<JavaSc
             output.refuseAt(site.instance, site.source, site.start, refusal.code, refusal.message);
             return;
         }
-        step(reader, options);
+        if (reader.word() === "inputFile") output.uses(reader.text(0));
+        else step(reader, options);
     }
 }
 

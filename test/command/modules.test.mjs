@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { build, run, sandbox, write } from "../support/project.mjs";
@@ -38,4 +38,18 @@ test("explicit JavaScript sources report missing or malformed files at the impor
         assert.match(stderr, /main\.ts/);
         assert.match(stderr, problem);
     }
+});
+
+test("explicit JavaScript sources protect a consulted declaration in the output folder", () => {
+    const cwd = sandbox({
+        "main.ts": 'import { value } from "./tool.js"; export function main(): void { value(); }',
+        "tool.js": "export function value() { return 42; }",
+        "tool.d.ts": 'export { value } from "./out/decl.js";',
+    });
+    mkdirSync(join(cwd, "out"));
+    const declaration = "export function value(): number;";
+    write(cwd, "out/decl.d.ts", declaration);
+    const { stderr } = build(cwd, {}, 1);
+    assert.match(stderr, /FILE04/);
+    assert.equal(readFileSync(join(cwd, "out/decl.d.ts"), "utf8"), declaration);
 });

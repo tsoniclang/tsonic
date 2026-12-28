@@ -17,8 +17,8 @@ function objectIdentity(type) {
 }
 
 // Describes the exports in `uses`, a list of { library, names }, and the members with a name in `members`.
-export function describe(folder, uses, members) {
-    const program = open(uses.map(row => row.library)), spelled = new Set(members);
+export function describe(folder, uses, members, inputs) {
+    const program = open(uses.map(row => row.library), inputs), spelled = new Set(members);
     // An input accepts an object of the library only if the program can have one. That is known after a first round.
     for (let reached = new Set(); ;) {
         const answer = new Description(program, folder, spelled, reached);

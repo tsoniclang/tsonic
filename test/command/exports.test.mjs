@@ -136,3 +136,23 @@ test("explicit JavaScript sources use both transports without execution and refu
         assert.equal(reader.steps()[0][0], "refuse");
     }
 });
+
+test("explicit JavaScript sources use an importable package path only for the selected installation", async () => {
+    const root = await mkdtemp(join(tmpdir(), "js-installed-"));
+    for (const directory of [root, join(root, "child")]) {
+        const home = join(directory, "node_modules/pkg"), file = join(home, "tool.js");
+        await mkdir(home, { recursive: true });
+        await writeFile(join(home, "package.json"), JSON.stringify({ name: "pkg", version: "1.0.0", type: "module" }));
+        await writeFile(file, "export function f() {}");
+        await writeFile(join(home, "tool.d.ts"), "export function f(): void;");
+        const reader = new Reader();
+        reader.use("pkg", home, "./tool.js", file);
+        reader.name("f");
+        reader.read(root);
+        const [, , instance, module] = reader.steps().find(([word]) => word === "found");
+        const [, id] = reader.steps().find(([word]) => word === "item");
+        reader.site(id, instance, module, "f");
+        reader.link(join(root, "out"));
+        assert.equal(reader.steps()[0][3], directory === root ? "pkg/tool.js" : "../child/node_modules/pkg/tool.js");
+    }
+});

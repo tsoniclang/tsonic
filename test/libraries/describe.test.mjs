@@ -226,7 +226,9 @@ test("one hoisted declaration cannot authorize another executable or subpath", (
         assert.ok(found.every(([, , at, name]) => at === instance && name === module));
         reader.site(id, instance, module, "f");
         reader.link(output);
-        return reader.steps().map(([word]) => word);
+        const steps = reader.steps();
+        if (steps[0][0] !== "refuse") assert.ok(steps.some(([word, file]) => word === "inputFile" && file.endsWith(".d.ts")));
+        return steps.map(([word]) => word).filter(word => word !== "inputFile");
     }
     for (const name of ["p", "p/feature"]) {
         assert.deepEqual(links(name, [root], root), ["function", "value"]);

@@ -17,10 +17,10 @@ function resolve(name, folder) {
 }
 
 // The format of the file that Node loads for a name: "module", "commonjs", or null if there is no such file. It is not run.
-function formatOf(file) {
+function formatOf(file, inputs) {
     if (file === null || !/\.[cm]?js$/.test(file)) return null;
     if (/\.[cm]js$/.test(file)) return file.endsWith(".mjs") ? "module" : "commonjs";
-    const type = typeOf(file);
+    const type = typeOf(file, inputs);
     if (type !== undefined) return type === "module" ? "module" : "commonjs";
     return ts.isExternalModule(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest)) ? "module" : "commonjs";
 }
@@ -49,31 +49,33 @@ export function loadsFrom(folder, imports) {
 
 // The collector has selected a single real file. Its specifier is relative to
 // the source root, which need not be the package or the output directory.
-function sourceFile({ specifier: name, source, folder: from }) {
+function sourceFile({ specifier: name, source, folder: from }, inputs) {
     const declaration = source.slice(0, -3) + ".d.ts";
     if (!source.endsWith(".js")) return missing("Expected a JavaScript file at " + source + ".");
     try {
         for (const path of [source, declaration]) {
             if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return missing("Missing file " + path + ".");
+            inputs?.add(path);
             const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
             const issue = file.parseDiagnostics[0];
             if (issue) return missing(path + ": " + ts.flattenDiagnosticMessageText(issue.messageText, " "));
         }
         const runtime = realpathSync(source);
-        return { found: true, name, native: name, source, from, types: realpathSync(declaration), runtime, format: formatOf(runtime) };
+        return { found: true, name, native: name, source, from, types: realpathSync(declaration), runtime, format: formatOf(runtime, inputs) };
     } catch (error) {
         return missing("Cannot read " + name + ". " + error.message);
     }
 }
 
-export function findAll(uses) {
-    const rows = uses.map(row => row.source == null ? declared(row.specifier, row.folder) : sourceFile(row));
+export function findAll(uses, inputs) {
+    const rows = uses.map(row => row.source == null ? declared(row.specifier, row.folder) : sourceFile(row, inputs));
     for (const [folder, group] of Map.groupBy(rows.filter(row => row.found && !row.source), row => row.from)) {
         const paths = executables(folder, group.map(row => row.native));
         for (const row of group) {
             const builtin = isBuiltin(row.native);
             row.runtime = builtin ? row.native : paths.get(row.native);
-            row.format = builtin ? "module" : formatOf(row.runtime);
+            if (!builtin && row.runtime) inputs?.add(row.runtime);
+            row.format = builtin ? "module" : formatOf(row.runtime, inputs);
         }
     }
     return rows;

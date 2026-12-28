@@ -11,7 +11,7 @@ const probes = { bytes: "Uint8Array<ArrayBuffer>", anyBytes: "Uint8Array", promi
     anyText: "string", anyList: "any[]", anyFunction: "(...inputs: any[]) => any", arrayLike: "ArrayLike<string>", iterable: "Iterable<string>" };
 
 // One TypeScript program for all libraries, with one source for each folder that asks.
-export function open(libraries) {
+export function open(libraries, inputs) {
     const folders = Map.groupBy(libraries, row => row.from), sources = new Map();
     for (const [folder, rows] of folders) {
         sources.set(join(folder, "tsonic.mts"), rows.map(row => `import ${JSON.stringify(row.source ? row.types : row.native)};\n`).join("")
@@ -23,7 +23,11 @@ export function open(libraries) {
     // The options for the file have its format, and with it the types for `import` count.
     host.getSourceFile = (path, format, ...rest) => sources.has(path) ? ts.createSourceFile(path, sources.get(path), format, true) : read(path, format, ...rest);
     host.fileExists = path => sources.has(path) || exists(path);
-    host.readFile = path => sources.get(path) ?? text(path);
+    host.readFile = path => {
+        const content = sources.get(path) ?? text(path);
+        if (content !== undefined && !sources.has(path)) inputs?.add(path);
+        return content;
+    };
     // TypeScript would take two copies of the same version for one. They are two libraries.
     host.resolveModuleNameLiterals = (names, from, redirected, all, file) => names.map(name => {
         if (sources.has(from) && declarations.has(name.text)) {
@@ -38,6 +42,9 @@ export function open(libraries) {
         return found.resolvedModule === undefined ? found : { ...found, resolvedModule: { ...found.resolvedModule, packageId: undefined } };
     });
     const program = ts.createProgram([...sources.keys()], options, host), checker = program.getTypeChecker(), modules = new Map();
+    if (inputs) for (const file of program.getSourceFiles()) {
+        if (!sources.has(file.fileName) && !program.isSourceFileDefaultLibrary(file)) inputs.add(file.fileName);
+    }
     for (const [folder, rows] of folders) {
         const { statements } = program.getSourceFile(join(folder, "tsonic.mts"));
         for (const [index, row] of rows.entries()) modules.set(row, checker.getSymbolAtLocation(statements[index].moduleSpecifier));
