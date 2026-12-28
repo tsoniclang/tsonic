@@ -390,14 +390,11 @@ package roots for dependencies and native images. Use the shared
   normal unwinding. Keep CLR System.Char a UTF-16 code unit with the
   uint16 surface, converting at the boundary. Omit indistinguishable
   overloads with a reason.
-* The platform hash engine alone uses a privately owned, independently
-  disposable hash state. Demand an explicit trusted proof for that
-  provider. Its factory and snapshot each return a fresh owner with
-  platform release, transfer allowed, sharing forbidden. Admit no
-  implicit copy, raw handle escape or other producer. Adopt the result
-  once, dispose on failed adoption and release once on final cleanup.
-  Keep the guard of the private mutex across each append, snapshot and
-  digest. Ordinary IncrementalHash references have no transfer proof.
+* Whole-input hashing and key derivation use ordinary static CLR
+  operations on call-duration ranges and return fresh bytes. The
+  platform never exports an incremental handle. The common incremental
+  state keeps the shared transfer contract. No file or package receives
+  special thread facts.
 * In the generated body, express comparison of a stable floating value
   with itself by its NaN predicate or the negation. Never fold distinct
   reads of a place or repeat effects. Keep activation storage only for
