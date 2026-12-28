@@ -27,6 +27,10 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
         return;
     }
     if (row.link.sites !== 0 || !known.add(row.id)) return;
+    names.suppliers.add(assemblySupplier(row, row.id));
+}
+
+export function assemblySupplier(row: Item, id: string): Supplier {
     const link: borrow<Link> = row.link;
     const property = link.access === "read" || link.access === "write";
     const array = link.result.startsWith("array:");
@@ -34,7 +38,7 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
     const member = property ? row.name : link.name;
     const name = create ? "" : qualified(member);
     const supported = name !== null && (array || create || link.access === "base" || link.method !== 0 || link.field !== 0);
-    let supplier = new Supplier(row.id, name ?? "", link.assembly, link.signature, supported);
+    let supplier = new Supplier(id, name ?? "", link.assembly, link.signature, supported);
     supplier.instance = link.instance;
     supplier.exclusive = link.exclusive;
     if (link.result.startsWith("tuple(") && link.outputs.count === 0) supplier.tuple = tupleFields();
@@ -50,7 +54,7 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
         else supplier.forms.add(form);
         if (form.startsWith("params:")) supplier.expansion = form.split(":")[1];
     }
-    names.suppliers.add(move(supplier));
+    return move(supplier);
 }
 
 export function metadata(modules: Library[], names: mut<OutputNames>): void {
@@ -132,7 +136,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         const key = need.subject;
         if (need.reason !== "External" || !is<Id<ExternalKey>>(key)) continue;
         const row = program.external(key);
-        if (row.rules.effects.runtime !== null) continue;
+        if (row.rules.effects.runtime !== null || row.rules.effects.foreignModule !== null) continue;
         const foreign = row.rules.effects.foreign;
         if (foreign !== null) {
             try {

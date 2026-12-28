@@ -301,8 +301,9 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
     const actuals = row.application.actuals;
     let args: Name[] = [];
     let names: string[] = [];
-    for (let i: uint32 = 0; i < actuals.count; i += 1) {
-        const name = clrName(program, layout, program.at(actuals, i));
+    if (link.fixed.count !== 0 && actuals.count !== 0) return null;
+    for (let i: uint32 = 0; i < actuals.count + link.fixed.count; i += 1) {
+        const name = clrName(program, layout, link.fixed.count === 0 ? program.at(actuals, i) : link.fixed[i]);
         if (name === null) return null;
         names.add(name.spelling);
         args.add(name);

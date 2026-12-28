@@ -282,6 +282,9 @@ export class Reader {
         for (const name of types) {
             const requested = space + "." + name;
             if (requested === "System.ClrArray") {
+                const index = locate(this.assemblies, "System.Array");
+                if (index === null) { lib.error = "Missing System.Array"; return move(lib); }
+                lib.content += this.assemblies.rows[index].content;
                 lib.array();
                 continue;
             }

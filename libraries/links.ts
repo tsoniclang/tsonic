@@ -57,6 +57,8 @@ export class Item {
     owner: string;
     key: string;
     forms: string[];
+    returns: string;
+    arity: uint32;
     rank: uint32;
     vectors: boolean;
     type: boolean;
@@ -71,6 +73,8 @@ export class Item {
         this.owner = "";
         this.key = "";
         this.forms = [];
+        this.returns = "";
+        this.arity = 0;
         this.rank = 0;
         this.vectors = false;
         this.type = false;

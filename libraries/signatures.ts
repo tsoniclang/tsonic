@@ -224,6 +224,8 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
         text = iteration(source, sig.result.definition >> 2, scope.names);
         item.link.result = "sequence:MoveNext:Current:Dispose";
     }
+    item.returns = text;
+    item.arity = sig.generic;
     text = params.result(item, sig.result, text);
     const prefix = item.link.instance ? "" : "static ";
     propertyName(item, source, method, name);
@@ -232,7 +234,7 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     for (const form of params.forms) item.forms.add(form);
     item.key = prefix + item.name + generic + "(" + params.forms.join(",") + ")";
     item.text = name === ".ctor" ? "constructor" + args + ";" : prefix + item.name + args + ": " + text + ";";
-    if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.DoesNotReturnAttribute")) { item.whole("ends", "no"); item.text = prefix + item.name + args + ": never;"; }
+    if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis.DoesNotReturnAttribute")) { item.whole("ends", "no"); item.returns = "never"; item.text = prefix + item.name + args + ": never;"; }
     operation(item, source, sig.result, sig.inputs);
     return move(item);
 }

@@ -1,9 +1,11 @@
+import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import { className, identifierKind, identifierStart, invalidIdentifierUnit } from "../layout/platform.js";
 // Carry complete member names across the command boundary. Keep the physical
 // source identity separate from the identifier spelled in a generated call.
 export class Supplier {
+    fixed: TypeId[];
     tuple: string[];
     outputs: string[];
     positions: uint32[];
@@ -22,6 +24,7 @@ export class Supplier {
     owner: string;
     omitted: uint32;
     constructor(id: string, name: string, source: string, signature: string | null, supported: boolean) {
+        this.fixed = [];
         this.tuple = [];
         this.outputs = [];
         this.positions = [];

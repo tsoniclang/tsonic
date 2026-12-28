@@ -90,6 +90,8 @@ export class CSharp implements Target {
             return;
         }
         metadata(this.references.modules, options.names);
+        const issue = this.references.requests(program, plan.folder, this.classLibrary, options.names);
+        if (issue !== null) { report(issue, output); return; }
         const files = new NativeFiles(plan, selection, options.identity);
         let checks = local(program, files, this.references.providers, options.names, output);
         if (checks === null) return;

@@ -1,3 +1,7 @@
+import type { Program } from "@program/rows/program";
+import type { OutputNames } from "../src/selection/names";
+import { Refusal } from "@program/targets/refusal";
+import { bindRequests } from "./module-requests";
 import { assemblyInstance } from "../src/layout/platform";
 import { quoted } from "@command/output/json";
 import { Providers } from "./providers";
@@ -15,7 +19,8 @@ export class References {
     images: string[];
     modules: Library[];
     providers: Providers;
-    constructor() { this.providers = new Providers(); this.modules = []; this.images = []; }
+    private reader: Reader;
+    constructor() { this.reader = new Reader(536870912, 16777216); this.providers = new Providers(); this.modules = []; this.images = []; }
 
     describe(this: mut<References>, question: Question, answer: mut<Answer>, classLibrary: boolean): void {
         for (const folder of question.libraries) this.providers.roots.add(realpathSync(folder));
@@ -34,22 +39,38 @@ export class References {
         }
     }
 
-    private read(this: mut<References>, inputs: Inputs, question: Question, answer: mut<Answer>): void {
-        let reader = new Reader(536870912, 16777216);
+    requests(this: mut<References>, program: Program, folder: string, library: boolean, names: mut<OutputNames>): Refusal | null {
+        if (program.moduleRequests() === 0) return null;
         try {
-            const stamps = reader.open(inputs);
-            for (const file of inputs.files) {
-                const stamp = stamps[file.path];
-                const row = `{"origin":${quoted(file.origin)},"role":${quoted(file.role)},"identity":${quoted(stamp.identity)},"digest":${quoted(stamp.digest)}}`;
-                let at = this.images.count;
-                this.images.add(row);
-                while (at > 0 && this.images[at - 1].compare(row) > 0) {
-                    this.images[at] = this.images[at - 1];
-                    at -= 1;
-                }
-                this.images[at] = row;
+            if (this.images.count === 0) {
+                const path = projectPath(folder, library);
+                const sdk = this.providers.select(path);
+                let inputs = new Inputs(sdk, path);
+                this.providers.imports(inputs);
+                this.open(inputs);
+                this.providers.record(move(inputs));
             }
+            return bindRequests(program, this.reader, names);
+        } catch (error) { return new Refusal("CSHARP_METADATA", error.message, null); }
+    }
+
+    private open(this: mut<References>, inputs: Inputs): void {
+        const stamps = this.reader.open(inputs);
+        for (const file of inputs.files) {
+            const stamp = stamps[file.path];
+            const row = `{"origin":${quoted(file.origin)},"role":${quoted(file.role)},"identity":${quoted(stamp.identity)},"digest":${quoted(stamp.digest)}}`;
+            let at = this.images.count;
+            this.images.add(row);
+            while (at > 0 && this.images[at - 1].compare(row) > 0) {
+                this.images[at] = this.images[at - 1];
+                at -= 1;
+            }
+            this.images[at] = row;
         }
+    }
+
+    private read(this: mut<References>, inputs: Inputs, question: Question, answer: mut<Answer>): void {
+        try { this.open(inputs); }
         catch (error) { answer.refuse("CSHARP_METADATA", error.message); return; }
         let names = new Map<string, string[]>();
         let spaces: string[] = [];
@@ -65,7 +86,7 @@ export class References {
         let instances = new Map<string, string>();
         let missing = new Map<string, string>();
         for (const space of spaces) {
-            let lib = reader.read(space, names[space], question.members);
+            let lib = this.reader.read(space, names[space], question.members);
             if (!lib.error.isEmpty) {
                 missing.set(space, lib.error);
                 continue;
@@ -73,7 +94,7 @@ export class References {
             instances.set(space, assemblyInstance);
             this.modules.add(move(lib));
         }
-        reader.dependencies(this.modules, question.members);
+        this.reader.dependencies(this.modules, question.members);
         publish(this.modules, answer);
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {
             const use: borrow<Use> = question.uses[i];
