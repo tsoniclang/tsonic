@@ -29,7 +29,7 @@ struct Chain(Suspended):
         if not self.base.head.closing:
             self.base.value.fill(None)
             return stepitem
-        if self.base.value.there:
+        if self.base.value.there():
             _ = self.base.value.take()
             self.trace[].append(0)
         if self.base.head.failure:
@@ -45,7 +45,7 @@ struct Chain(Suspended):
         return stepends
 
     def drop(mut self, mut loop: Loop) raises Failure:
-        check(self.base.value.there, "only a full answer can end")
+        check(self.base.value.there(), "only a full answer can end")
         _ = self.base.value.take()
         self.trace[].append(99)
 

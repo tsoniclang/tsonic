@@ -134,10 +134,12 @@ export class InteriorOrigin implements ImplicitlyCopyable {
     readonly field: string;
 
     readonly indirect: boolean;
+    readonly scheduled: boolean;
 
     readonly arm: Id<Type> | null;
 
-    constructor(field: string, indirect: boolean, arm: Id<Type> | null) {
+    constructor(field: string, indirect: boolean, scheduled: boolean, arm: Id<Type> | null) {
+        this.scheduled = scheduled;
         this.arm = arm;
         this.field = field;
         this.indirect = indirect;

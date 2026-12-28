@@ -24,7 +24,7 @@ import { binary, type ExpressionId, integer, invoke1, invoke2, load, member, met
 import type { Link } from "../frame/link.js";
 import { released } from "../releases/ending.js";
 import { add, call } from "../releases/stepped.js";
-import { cellOwner, cellPointer, cellType, loopParameter, slotBinding, storedClaim, typeOf1, upgradeName, valueType } from "./typing.js";
+import { cellOwner, cellPointer, cellType, loopParameter, releaseCellName, slotBinding, storedClaim, typeOf1, upgradeName, valueType } from "./typing.js";
 
 function input(link: mut<Link>, inputs: mut<IdList<Parameter>>, name: string, convention: Convention, form: Id<Type>): ExpressionId {
     const binding = link.tree.bindings.add(new Binding(name));
@@ -156,11 +156,23 @@ function initializing(link: mut<Link>, arc: Id<Type>, copy: boolean): Method {
     return new Method("__init__", conventionMake, null, action);
 }
 
-function ending(link: mut<Link>, payload: TypeId): Method {
-    let inputs = new IdList<Parameter>();
-    const loop = link.layout.releaseLooped(payload) ? loopParameter(link, inputs) : null;
+function leaving(link: mut<Link>, arc: Id<Type>): Method {
     const self = link.tree.expressions.add(receiver);
     const pointer = member(link.tree, self, "cell");
+    const moved = take(link.tree, pointer);
+    let body = new IdList<Statement>();
+    add(link, body, new Return(moved));
+    const action = routine(link, new IdList<Parameter>(), body, arc, false);
+    return new Method("leave", conventionEnd, null, action);
+}
+
+// §36.3. Consume the claim outside the origin parameters of SharedOwner.
+// The item here and the generated release step have the same closed type.
+function ending(link: mut<Link>, payload: TypeId): void {
+    let inputs = new IdList<Parameter>();
+    const arc = cellPointer(link, payload);
+    const pointer = input(link, inputs, "cell", conventionOwn, arc);
+    const loop = link.layout.releaseLooped(payload) ? loopParameter(link, inputs) : null;
     const count = claims(link, pointer);
     const one = integer(link.tree, 1);
     const left = method1(link.tree, count, "fetch_sub", one);
@@ -175,7 +187,8 @@ function ending(link: mut<Link>, payload: TypeId): Method {
     when(link, body, last, end);
     const fails = link.layout.releasing.throws(payload);
     const result = routine(link, inputs, body, null, fails);
-    return new Method("release", conventionEnd, null, result);
+    const name = link.common(releaseCellName(payload));
+    link.item(new FunctionItem(name, result));
 }
 
 function owner(link: mut<Link>, payload: TypeId): void {
@@ -191,7 +204,7 @@ function owner(link: mut<Link>, payload: TypeId): void {
     methods.append(link.tree.methods.add(another));
     // A weak-only layout has no strong end and no selected payload release.
     if (link.layout.demand.release(payload)) {
-        const end = ending(link, payload);
+        const end = leaving(link, arc);
         methods.append(link.tree.methods.add(end));
     }
     const name = link.common(concat("SharedOwner_", decimal(payload.position)));
@@ -269,6 +282,7 @@ export function writeCells(link: mut<Link>): void {
         started = true;
         cell(link, payload);
         owner(link, payload);
+        if (link.layout.demand.release(payload)) ending(link, payload);
         upgrade(link, payload);
     }
     for (let i: uint32 = 0; i < link.names.functions.slots.count(); i += 1) {

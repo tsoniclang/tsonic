@@ -15,6 +15,7 @@ import { DeliveryPart, type TypeContents } from "@program/types/type-contents";
 import { kindCallable, kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "./class.js";
+import { dispatched } from "./union.js";
 import { Boxes, placesOf } from "./box.js";
 import { Bits } from "./constant.js";
 import { Environments } from "./environment.js";
@@ -149,10 +150,7 @@ export class Layout {
     // §32.3. A cell can hand off a whole, acyclic payload to its checked end.
     sharedCell(program: Program, payload: TypeId): boolean {
         if (!this.releasing.requiresPlan(payload) || this.releasing.group(payload) !== null || this.nativeShared(program, payload)) return false;
-        if (ownStruct(program, payload)) return true;
-        // §36.1. A closed step cannot consume a container parameterized by the cell's origin.
-        if (this.steps.at(payload) !== null && (this.reads(payload) || this.changes(payload))) return false;
-        return insideOf(program, payload) !== null;
+        return ownStruct(program, payload) || dispatched(program.types.kind(payload)) || insideOf(program, payload) !== null;
     }
 
     releaseLooped(type: TypeId): boolean { return this.tasks.release(type) || this.kept.release(type); }

@@ -1,7 +1,7 @@
 // Lowering §33.2–4. A tag names a path, never a callee's slot.
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
-import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { Fillers, wholeSlot } from "@core/bodies/fillers";
 import type { Instance } from "@core/bodies/function";
 import type { Support } from "@core/bodies/release";
@@ -10,7 +10,6 @@ import { Call } from "@core/operations/call";
 import { Leave, Protect, ReturnExit } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { Borrow, Write } from "@core/operations/transfer";
-import type { Constant } from "@core/storage/constant";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { ArmStep, ElementStep, FieldStep, type PlaceId, TargetStep } from "@core/storage/place";
 import type { Run } from "@core/storage/run";
@@ -22,13 +21,11 @@ import { kindUInt32 } from "@types/domains/domains";
 
 class Selected implements ImplicitlyCopyable {
     readonly grant: OperationId;
-    readonly index: SlotId | Id<Constant> | null;
-    readonly forward: OperationId | null;
+    readonly forward: SlotId | null;
     readonly rights: Run<Support>;
 
-    constructor(grant: OperationId, index: SlotId | Id<Constant> | null, forward: OperationId | null, rights: Run<Support>) {
+    constructor(grant: OperationId, forward: SlotId | null, rights: Run<Support>) {
         this.grant = grant;
-        this.index = index;
         this.forward = forward;
         this.rights = rights;
     }
@@ -50,19 +47,12 @@ export function returnedPosition(code: Verified, id: OperationId): Selected | nu
     }
     const from = code.body.row(grant).operation;
     if (is<Call>(from) && is<Id<InstanceKey>>(from.target) && from.result !== null && isTemporary(code.body.slot(from.result))) {
-        return new Selected(grant, from.result, grant, rights);
+        return new Selected(grant, from.result, rights);
     }
     if (!is<Borrow>(from) || rights.count !== 1) return null;
     const place = code.body.place(from.place);
     if (place.steps.count === 0 || !is<TargetStep>(code.body.step(code.body.at(place.steps, 0)))) return null;
-    let index: SlotId | Id<Constant> | null = null;
-    for (let i: uint32 = 1; i < place.steps.count; i += 1) {
-        const step = code.body.step(code.body.at(place.steps, i));
-        if (is<FieldStep | ArmStep>(step)) continue;
-        if (!is<ElementStep>(step) || index !== null) return null;
-        index = step.index;
-    }
-    return new Selected(grant, index, null, rights);
+    return new Selected(grant, null, rights);
 }
 
 export function initialized(code: Verified, fillers: Fillers, slot: SlotId, call: OperationId): boolean {
@@ -129,14 +119,14 @@ function forwarded(code: Verified, fillers: Fillers, call: Call, rights: Run<Sup
 export class Paths implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly count: uint32;
-    readonly indexed: boolean;
-    constructor(first: uint32, count: uint32, indexed: boolean) {
+    readonly depth: uint32;
+    constructor(first: uint32, count: uint32, depth: uint32) {
         this.first = first;
         this.count = count;
-        this.indexed = indexed;
+        this.depth = depth;
     }
 
-    wide(): boolean { return this.indexed && this.count > 1; }
+    wide(): boolean { return this.depth === 1 && this.count > 1; }
 }
 
 // Zero is unseen. One is a cycle or an unsupported path. Completed sets start at two.
@@ -144,21 +134,32 @@ export class Returns {
     private seen: Uint32Vector;
     private sets: List<Paths>;
     private routes: List<Route>;
+    // A direct return has one tag. A forwarding return has a run of
+    // tags, one for each alternative in the producer's order.
     private tags: PairIndex;
+    private mapped: Uint32Vector;
 
     constructor(program: Program) {
         this.seen = zeros(program.instances());
         this.sets = createList<Paths>();
         this.routes = createList<Route>();
         this.tags = new PairIndex();
+        this.mapped = new Uint32Vector(0xffff_ffff);
     }
 
     paths(body: uint32): Paths { return rowAt(this.sets, this.seen.at(body) - 2); }
     route(paths: Paths, tag: uint32): Route { return rowAt(this.routes, paths.first + tag); }
-    tag(body: uint32, exit: OperationId): uint32 {
+    tag(body: uint32, exit: OperationId, alternative: uint32): uint32 {
         const tag = this.tags.lookup(body, exit.position);
         if (tag === null) throw new Error("A position return needs its own path");
-        return tag;
+        return this.mapped.at(tag + alternative);
+    }
+
+    private include(this: mut<Returns>, program: Program, routes: mut<List<Route>>, route: Route): void {
+        let tag: uint32 = 0;
+        while (tag < rowCount(routes) && !sameRoute(program, rowAt(routes, tag), route)) tag += 1;
+        if (tag === rowCount(routes)) appendRow(routes, route);
+        this.mapped.append(tag);
     }
 
     collect(this: mut<Returns>, program: Program, target: InstanceId): Paths | null {
@@ -166,11 +167,10 @@ export class Returns {
         if (prior !== 0) return prior === 1 ? null : this.paths(target.position);
         this.seen.replace(target.position, 1);
         const item: borrow<Instance> = program.instance(target);
-        if (item.application.owner !== null || item.form.waits || item.form.yields || item.signature.content.owned()) return null;
+        if (item.form.waits || item.form.yields || item.signature.content.owned()) return null;
         const code: borrow<Verified> = item.code;
         let routes = createList<Route>();
-        let indexed = false;
-        let through: Paths | null = null;
+        let depth: uint32 = 0;
         let fillers: Fillers | null = null;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
@@ -184,32 +184,36 @@ export class Returns {
                 if (!is<Id<Slot>>(root)) return null;
                 const input = code.body.slot(root).role;
                 if (!is<InputSlot>(input)) return null;
-                const key = selected.index;
-                if (is<Id<Slot>>(key) && !program.types.kind(code.body.slot(key).type).same(kindUInt32)) return null;
-                if (key !== null) indexed = true;
-                const route = new Route(input.position, target, from.place);
-                let tag: uint32 = 0;
-                while (tag < rowCount(routes) && !sameRoute(program, rowAt(routes, tag), route)) tag += 1;
-                if (tag === rowCount(routes)) appendRow(routes, route);
-                this.tags.insert(target.position, id.position, tag);
+                const steps = code.body.place(from.place).steps;
+                let indices: uint32 = 0;
+                for (let i: uint32 = 1; i < steps.count; i += 1) {
+                    const step = code.body.step(code.body.at(steps, i));
+                    if (is<FieldStep | ArmStep>(step)) continue;
+                    if (!is<ElementStep>(step)) return null;
+                    const key = step.index;
+                    if (is<Id<Slot>>(key) && !program.types.kind(code.body.slot(key).type).same(kindUInt32)) return null;
+                    indices += 1;
+                }
+                if (indices > depth) depth = indices;
+                this.tags.insert(target.position, id.position, this.mapped.count());
+                this.include(program, routes, new Route(input.position, target, from.place));
                 continue;
             }
             if (!is<Call>(from) || !is<Id<InstanceKey>>(from.target)) return null;
             if (fillers === null) fillers = new Fillers(code.body);
             if (!initialized(code, fillers, op.exit.value, selected.grant)) return null;
             const nested = this.collect(program, from.target);
-            if (nested === null || (through !== null && (nested.count !== through.count || nested.indexed !== through.indexed))) return null;
-            through = nested;
-            if (nested.indexed) indexed = true;
+            if (nested === null) return null;
+            if (nested.depth > depth) depth = nested.depth;
+            this.tags.insert(target.position, id.position, this.mapped.count());
             for (let tag: uint32 = 0; tag < nested.count; tag += 1) {
                 const route = forwarded(code, fillers, from, selected.rights, this.route(nested, tag));
                 if (route === null) return null;
-                if (tag === rowCount(routes)) appendRow(routes, route);
-                else if (!sameRoute(program, rowAt(routes, tag), route)) return null;
+                this.include(program, routes, route);
             }
         }
-        if (rowCount(routes) === 0 || (through !== null && (rowCount(routes) !== through.count || indexed !== through.indexed))) return null;
-        const set = new Paths(rowCount(this.routes), rowCount(routes), indexed);
+        if (rowCount(routes) === 0) return null;
+        const set = new Paths(rowCount(this.routes), rowCount(routes), depth);
         for (let i: uint32 = 0; i < set.count; i += 1) appendRow(this.routes, rowAt(routes, i));
         this.seen.replace(target.position, rowCount(this.sets) + 2);
         appendRow(this.sets, set);

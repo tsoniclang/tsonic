@@ -21,7 +21,7 @@ import { damaged } from "../adapters/runtime.js";
 import { binary, type ExpressionId, integer, invoke0, invoke1, load, member, method0, take, text, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { choiceArm, choiceType, makeChoice, readChoice, recordChoice, testChoice } from "../values/choice.js";
-import { fieldValue, itemName, makeFields, ownedPointer, readField, takeName } from "../values/fields.js";
+import { boxedType, fieldValue, itemName, makeFields, readField, scheduledBox, takeName } from "../values/fields.js";
 import { ending, structForm } from "../releases/ending.js";
 import { loanType, loopParameter, typeOf1, typeOf2, valueType } from "./typing.js";
 
@@ -61,7 +61,7 @@ function takeField(link: mut<Link>, type: TypeId, arm: TypeId): Method {
             const owner = take(link.tree, field);
             value = runtimeCall(link, runtimeTakeOption, owner);
         } else value = method0(link.tree, field, "take");
-        if (link.layout.boxes.has(arm)) value = method0(link.tree, value, "into_inner");
+        if (link.layout.boxes.has(arm)) value = method0(link.tree, value, scheduledBox(link, type) ? "take" : "into_inner");
     }
     body.append(link.tree.addStatement(new Return(value)));
     return method(link, takeName(arm), true, result, body);
@@ -102,7 +102,10 @@ function transfer(link: mut<Link>, type: TypeId, arm: TypeId, self: ExpressionId
     if (absence(link.program, arm)) return link.tree.expressions.add(absent);
     const place = read && recordChoice(link, type) ? readChoice(link, type, self, arm) : fieldValue(link, self, arm);
     if (read) {
-        const child = link.layout.boxes.has(arm) ? load(link.tree, place, null) : place;
+        let child = place;
+        if (link.layout.boxes.has(arm)) {
+            child = scheduledBox(link, type) ? method0(link.tree, place, "at") : load(link.tree, place, null);
+        }
         const value = readField(link, arm, child);
         const optional = link.tree.expressions.add(intrinsicOptional);
         return invoke1(link.tree, optional, value);
@@ -155,20 +158,20 @@ function writeFields(link: mut<Link>, type: TypeId, binding: Id<Binding>, compan
         if (native) {
             if (pointer) {
                 const child = choiceArm(link, type, arm);
-                origins.append(link.plain(new InteriorOrigin("payload", false, child)));
+                origins.append(link.plain(new InteriorOrigin("payload", false, false, child)));
                 count += 1;
             }
             continue;
         }
         link.inside = true;
         const boxed = link.layout.boxes.has(arm);
-        let content = !read && boxed ? ownedPointer(link, arm) : valueType(link, arm);
+        let content = !read && boxed ? boxedType(link, type, arm) : valueType(link, arm);
         if (read && pointer) {
             const from = link.plain(readOrigin(count));
             content = typeOf2(link, intrinsicPointer, content, from);
         } else if (read) content = loanType(link, arm, false);
         if (pointer) {
-            if (!read) origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed, null)));
+            if (!read) origins.append(link.plain(new InteriorOrigin(itemName(arm), boxed, boxed && scheduledBox(link, type), null)));
             count += 1;
         }
         const optional = typeOf1(link, intrinsicOptional, content);

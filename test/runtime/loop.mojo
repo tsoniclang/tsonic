@@ -4,6 +4,7 @@ from std.ffi import external_call
 from std.sys import CompilationTarget, exit
 from tsonic_runtime.fault import Failure
 from tsonic_runtime.loop import Handler, Loop, Moment, Timer, state
+from tsonic_runtime.pool import Job, Order, PoolShare
 from tsonic_runtime.task import Pending, Signal, Work
 
 
@@ -488,7 +489,34 @@ def refuses(mut loop: Loop, descriptor: Int32) -> String:
     return "accepted"
 
 
+def refused_pair(mut checks: Checks, mut loop: Loop):
+    # Hold both reservations open without asking the OS for a thread.
+    var pool = PoolShare()
+    var first = Pending[String](loop)
+    var second = Pending[String](loop)
+    checks.that(pool.at[].queue.add(Order(Job[Text](Text("one", 0), first.sender(loop)))), "first reservation")
+    checks.that(pool.at[].queue.add(Order(Job[Text](Text("two", 0), second.sender(loop)))), "second reservation")
+    pool.refused()
+    checks.that(pool.at[].queue.threads == 1 and pool.at[].queue.first == 0 and len(pool.at[].queue.orders) == 2, "one start remains")
+    pool.refused()
+    checks.that(pool.at[].queue.threads == 0 and len(pool.at[].queue.orders) == 0, "last refusal drains both")
+    pool.close()
+    var failures = 0
+    try:
+        _ = loop.finish(first^, "first")
+    except error:
+        if error.text == "The system has no thread left":
+            failures += 1
+    try:
+        _ = loop.finish(second^, "second")
+    except error:
+        if error.text == "The system has no thread left":
+            failures += 1
+    checks.that(failures == 2, "each waiting call received the refusal")
+
+
 def threads(mut checks: Checks, mut loop: Loop) raises Failure:
+    refused_pair(checks, loop)
     comptime if CompilationTarget.is_linux():
         var saved = Array[UInt64, 2](fill=0)
         checks.that(external_call["getrlimit", Int32](Int32(6), Pointer(to=saved)) == 0, "read task limit")

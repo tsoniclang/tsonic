@@ -21,8 +21,9 @@ import { Choice } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicPointer } from "../../tree/intrinsic.js";
 import { Subscript } from "../../tree/expression.js";
 import { absent, IntegerLiteral } from "../../tree/literal.js";
-import { operatorBitAnd, operatorEqual, operatorShiftRight } from "../../tree/operator.js";
-import { fieldChoice, fieldValue } from "./fields.js";
+import { positionIndex, positionTag } from "./position.js";
+import { operatorEqual } from "../../tree/operator.js";
+import { fieldChoice, fieldValue, scheduledBox } from "./fields.js";
 import { nativeChoice, readChoice, recordChoice, testChoice } from "./choice.js";
 import { viewed } from "../adapters/view.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
@@ -50,17 +51,20 @@ export class Spot implements ImplicitlyCopyable {
 
 // §§33.4 and 36. Use only the producer's path shape. Its operands
 // are callee slots, so take the actual owner and index from the frame.
-function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, tag: uint32, index: ExpressionId): Spot {
+function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, tag: uint32, saved: ExpressionId): Spot {
     const owner = frame.link.names.elements.positions.owner(landing, tag);
     const route = frame.link.names.elements.positions.returns.route(landing.paths, tag);
     const producer: borrow<Verified> = source.program.instance(route.producer).code;
     const steps = producer.body.place(route.place).steps;
+    let component: uint32 = 0;
     let spot = new Spot(frame.variable(owner), source.slot(owner).type, ownedPassing);
     for (let i: uint32 = 1; i < steps.count; i += 1) {
         const step = producer.body.step(producer.body.at(steps, i));
         if (is<FieldStep>(step)) spot = field(frame.link, source, spot, step.position);
         else if (is<ArmStep>(step)) spot = arm(frame.link, spot, step.type);
         else if (is<ElementStep>(step)) {
+            const index = positionIndex(frame.link, landing.paths, saved, component);
+            component += 1;
             const at = plainIndex(frame.link, index);
             const value = frame.link.tree.expressions.add(new Subscript(spot.value, at));
             spot = new Spot(value, step.type, ownedPassing);
@@ -73,18 +77,11 @@ function projected(frame: mut<Frame>, source: Source, slot: SlotId, landing: Lan
     const row = source.slot(slot);
     const saved = frame.variable(slot);
     const paths = landing.paths;
-    let key = saved;
-    let index = saved;
-    if (paths.wide()) {
-        const bits = integer(frame.link.tree, 32);
-        key = binary(frame.link.tree, operatorShiftRight, saved, bits);
-        const mask = integer(frame.link.tree, 0xffff_ffff);
-        index = binary(frame.link.tree, operatorBitAnd, saved, mask);
-    }
+    const key = positionTag(frame.link, paths, saved);
     const pointer = paths.count > 1 && !loanForm(source.program, row.type, row.content.mutable()).whole;
     let selected: ExpressionId | null = null;
     for (let i = paths.count; i > 0; i -= 1) {
-        const spot = routeSpot(frame, source, landing, i - 1, index);
+        const spot = routeSpot(frame, source, landing, i - 1, saved);
         let view = lentSpot(frame.link, spot, row.content);
         if (pointer) {
             const address = frame.link.tree.expressions.add(intrinsicPointer);
@@ -235,7 +232,7 @@ export function arm(link: mut<Link>, spot: Spot, type: TypeId): Spot {
             place = applied(link, runtimeUnionarm, inside, words);
         }
         if (link.layout.boxes.has(type)) {
-            place = fieldChoice(link, spot.type) ? load(link.tree, place, null) : method0(link.tree, place, "at");
+            place = scheduledBox(link, spot.type) ? method0(link.tree, place, "at") : load(link.tree, place, null);
         }
         return new Spot(place, type, ownedPassing);
     }

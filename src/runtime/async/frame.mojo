@@ -1,6 +1,5 @@
 # The frame of a body that waits, and what the program holds of it: a task or a sequence. The generated structs have the fields.
 
-from std.memory import MaybeUninit
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
 
@@ -10,7 +9,7 @@ from .loop import Loop, waitsbackground
 from .events import unhandled
 from .inbox import Token
 from .place import Around, Space
-from .task import Pending
+from .task import Held, Pending
 
 # Keep the caller's possible stack alias visible at call boundaries. Only stored links use Address.
 comptime FrameRef = Pointer[NoneType, MutUnsafeAnyOrigin]
@@ -20,53 +19,44 @@ struct Keep[T: Movable](Movable):
     """The storage of a variable that knows whether something is in it. What is left in it ends with it, except a value whose release
     is planned: the generated code takes that out."""
 
-    var there: Bool
-    var value: MaybeUninit[Self.T]
+    var value: Optional[Held[Self.T]]
 
     @always_inline
     def __init__(out self):
-        self.there = False
-        self.value = MaybeUninit[Self.T]()
-
-    def __init__(out self, *, deinit move: Self):
-        self.there = move.there
-        self.value = MaybeUninit[Self.T]()
-        if self.there:
-            # Only a live slot transfers its payload and the source shell is then empty.
-            self.value.unsafe_write(move.value.unsafe_ptr().unsafe_take_pointee())
-        move.value^.unsafe_forget()
+        self.value = None
 
     @always_inline
     def __deinit__(deinit self):
-        self.empty()
-        # empty has already handled the live payload.
-        self.value^.unsafe_forget()
+        comptime if conforms_to(Self.T, Deinitable):
+            _ = self.value^
+        else:
+            self.value^.deinit_assert_empty()
+
+    @always_inline
+    def there(self) -> Bool:
+        return Bool(self.value)
 
     @always_inline
     def empty(mut self):
-        comptime if conforms_to(Self.T, Movable & Deinitable):
-            if self.there:
-                self.there = False
-                # Clearing the flag gives this path the sole destruction right.
-                self.value.unsafe_ptr().unsafe_deinit_pointee()
+        comptime if conforms_to(Self.T, Deinitable):
+            self.value = None
+        else:
+            self.value^.deinit_assert_empty()
+            self.value = None
 
     @always_inline
-    def at(ref self) -> ref[Around[origin_of(self).mut]] Self.T:
-        # The current resume state requires this slot to be live.
-        return Pointer(to=self.value.unsafe_assume_init()).unsafe_origin_cast[Around[origin_of(self).mut]]()[]
+    def at(ref self) -> ref[origin_of(self.value.value().value)] Self.T:
+        return self.value.value().value
 
     @always_inline
     def fill(mut self, var value: Self.T):
-        self.empty()
-        # empty leaves storage ready for one initialization.
-        self.value.unsafe_write(value^)
-        self.there = True
+        comptime if not conforms_to(Self.T, Deinitable):
+            self.value^.deinit_assert_empty()
+        self.value = Held(value^)
 
     @always_inline
     def take(mut self) -> Self.T:
-        self.there = False
-        # The flag is cleared before handing off the live payload.
-        return self.value.unsafe_ptr().unsafe_take_pointee()
+        return self.value.take().open()
 
 
 struct Head(Movable):
@@ -371,7 +361,7 @@ def arrived(mut head: Head, mut loop: Loop) raises Failure -> Optional[Address]:
 def takeitem[T: Movable](at: Address) -> T:
     """The item that a sequence has given, once."""
     ref home = placeat[Base[T]](at).value
-    if not home.there:
+    if not home.there():
         abort("a defect of the compiler: an item was already claimed")
     return home.take()
 

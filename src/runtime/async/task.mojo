@@ -17,7 +17,7 @@ trait Work(Deinitable, Movable):
         ...
 
 
-struct Held[T: Deinitable & Movable](Movable):
+struct Held[T: Movable](Movable, Deinitable where conforms_to(T, Deinitable)):
     """A value in an `Optional`, also if the value is `NoneType`, which alone would mean that nothing is there."""
 
     var value: Self.T

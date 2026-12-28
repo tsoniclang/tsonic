@@ -234,6 +234,7 @@ export function cellOwner(link: mut<Link>, payload: TypeId): Id<Type> {
     return withOrigins(link, name, payload);
 }
 
+export function releaseCellName(payload: TypeId): string { return concat("release_cell_", decimal(payload.position)); }
 export function upgradeName(payload: TypeId): string { return concat("upgrade_cell_", decimal(payload.position)); }
 
 function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {

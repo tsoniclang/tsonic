@@ -2,10 +2,9 @@
 // method. A function requested by another ABI keeps its module binding.
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { CallableConstant, type Constant } from "@core/storage/constant";
-import type { DeliveryKey, InstanceId, InstanceKey } from "@core/storage/key";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { Cleanup } from "@core/storage/layout";
-import { is, move, type uint32 } from "@platform/core";
+import { is, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt } from "@platform/list";
 import { startsAt } from "@platform/strings";
 import { attrCname } from "@program/rows/attributes";
@@ -14,24 +13,11 @@ import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldName, fieldRun, ownStruct } from "../layout/class.js";
 import type { Layout } from "../layout/layout.js";
 import { plainType } from "../layout/shape.js";
-import type { ElementCalls } from "./elements.js";
+import { type ElementCalls, separate } from "./elements.js";
 import type { OutputOrder } from "./exports.js";
 import type { HostInstances } from "./kernels.js";
 import type { OutputStructs } from "./structs.js";
 import { TakenNames } from "./taken.js";
-
-function separate(program: Program): Uint32Vector {
-    let blocked = zeros(program.instances());
-    for (let i: uint32 = 0; i < program.values(); i += 1) {
-        const value = program.value(new Id<Constant>(i));
-        if (is<CallableConstant>(value) && is<Id<InstanceKey>>(value.target)) blocked.replace(value.target.position, 1);
-    }
-    for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
-        const functions = program.delivery(new Id<DeliveryKey>(i)).functions;
-        for (let k: uint32 = 0; k < functions.count; k += 1) blocked.replace(program.at(functions, k).position, 1);
-    }
-    return move(blocked);
-}
 
 function subject(program: Program, layout: Layout, id: InstanceId, structs: OutputStructs): TypeId | null {
     const instance = program.instance(id);

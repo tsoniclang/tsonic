@@ -204,7 +204,7 @@ export function waitingKey(link: mut<Link>, frame: ExpressionId): ExpressionId {
 
 export function watch(link: mut<Link>, loop: ExpressionId, frame: ExpressionId, body: mut<IdList<Statement>>): void {
     const slot = member(link.tree, frame, "awaited");
-    const active = member(link.tree, slot, "there");
+    const active = method0(link.tree, slot, "there");
     let register = new IdList<Statement>();
     const key = waitingKey(link, frame);
     remember(link, loop, key, register);
@@ -344,7 +344,7 @@ export function stopWait(link: mut<Link>, loop: ExpressionId, closing: Expressio
     let stop = new IdList<Statement>();
     add(link, stop, new Protect(cancellation, new Handler(error, problem), null));
     const end = link.tree.block(stop);
-    const live = member(link.tree, slot, "there");
+    const live = method0(link.tree, slot, "there");
     const active = binary(link.tree, operatorAnd, closing, live);
     add(link, body, new If(active, end, null));
 }

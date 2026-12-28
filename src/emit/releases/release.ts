@@ -83,7 +83,7 @@ export function release(frame: mut<Frame>, source: Source, flags: Flags, id: Act
         if (home === null) throw new Error("Expected an item home");
         const base = member(frame.link.tree, home, "base");
         ready = member(frame.link.tree, base, "value");
-        guard = member(frame.link.tree, ready, "there");
+        guard = method0(frame.link.tree, ready, "there");
     }
     if (guard !== null) frame.enter();
     flags.apply(frame, id);

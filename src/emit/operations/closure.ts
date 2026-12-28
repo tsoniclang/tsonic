@@ -4,6 +4,7 @@ import type { ClosureBuild } from "@core/operations/build";
 import { type Call, ValueTarget } from "@core/operations/call";
 import { CallableConstant, type Constant, type ConstantId } from "@core/storage/constant";
 import type { BodyId, ClosureId, ClosureKey, InstanceKey } from "@core/storage/key";
+import type { Slot } from "@core/storage/slot";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -11,14 +12,14 @@ import type { TypeId } from "@types/rows/type-rows";
 import { runtimeKnown, runtimeNewobject, runtimeObjectof } from "../../runtime/catalog.js";
 import { Choice, type Expression, Reference, Subscript } from "../../tree/expression.js";
 import { Binding } from "../../tree/binding.js";
-import { intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
+import { intrinsicInt, intrinsicLen, intrinsicPointer } from "../../tree/intrinsic.js";
 import { operatorEqual, operatorSubtract } from "../../tree/operator.js";
 import { Assign, Evaluate, Inferred, Protect, type Statement, Variable } from "../../tree/statement.js";
 import { plainInvoke } from "../adapters/view.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
 import { plainFunction, valueOf } from "../types/dispatch.js";
 import { objectName, captureCount, nameOnly, captureName, captureSlot, environmentType } from "../types/environment.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, member, method0, method1, method2, named, reference, take, truth, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, member, method0, method1, method2, named, reference, take, truth, typeValue } from "../frame/expression.js";
 import { type Frame, Result } from "../frame/frame.js";
 import { movedOut } from "../slots/moved.js";
 import { finish, give, passed, stored, taken } from "../slots/operand.js";
@@ -104,6 +105,12 @@ export function closure(frame: mut<Frame>, source: Source, variables: Variables,
     const environment = captured(frame, source, operation);
     const own = source.layout.environments.block(operation.body);
     const place = own ? environment : inlineEnvironment(frame, operation.body, environment);
+    if (variables.directEnvironment(operation.result)) {
+        const pointer = frame.link.tree.expressions.add(intrinsicPointer);
+        const to = named(frame.link.tree, "to", place);
+        const address = invoke1(frame.link.tree, pointer, to);
+        return frame.settle(operation.result, address);
+    }
     const object = runtimeCall(frame.link, own ? runtimeNewobject : runtimeObjectof, place);
     const value = valueOf(frame.link, type, number, object, null);
     give(frame, source, variables, operation.result, new Result(value, false));
@@ -126,15 +133,18 @@ function prepared(frame: mut<Frame>, source: Source, target: ValueTarget): Expre
 }
 
 // The function behind a value that the compiler has followed. Its environment and the loop are its first inputs.
-function knownFunction(frame: mut<Frame>, source: Source, body: BodyId, target: ValueTarget, inputs: mut<IdList<Expression>>): ExpressionId {
-    const value = nameOnly(source, target) ? null : prepared(frame, source, target);
+function knownFunction(frame: mut<Frame>, source: Source, variables: Variables, body: BodyId, target: ValueTarget, inputs: mut<IdList<Expression>>): ExpressionId {
+    const callee = target.callee;
+    const typed = is<Id<Slot>>(callee) && variables.directEnvironment(callee);
+    const value = typed || nameOnly(source, target) ? null : prepared(frame, source, target);
     const selected = frame.link.gpu.selected(source.program, source.body, frame.current);
     if (is<Id<InstanceKey>>(body)) {
         giveLoop(frame, inputs, source.layout.looped(source.layout.bodies.instance(body)));
         const binding = selected === null ? frame.link.instance(body) : frame.link.host(selected);
         return reference(frame.link.tree, binding);
     }
-    if (value !== null && captureCount(source.program, body) !== 0) {
+    if (typed && is<Id<Slot>>(callee)) inputs.append(frame.variable(callee));
+    else if (value !== null && captureCount(source.program, body) !== 0) {
         const type = environmentType(frame.link, body);
         const object = member(frame.link.tree, value, objectName);
         inputs.append(applied(frame.link, runtimeKnown, type, object));
@@ -216,7 +226,7 @@ export function valueCall(frame: mut<Frame>, source: Source, variables: Variable
         }
         giveLoop(frame, inputs, source.layout.valueLooped(type));
         method = member(frame.link.tree, value, "call");
-    } else method = knownFunction(frame, source, body, target, inputs);
+    } else method = knownFunction(frame, source, variables, body, target, inputs);
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const given = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const input = source.program.types.parameterType(type, position);

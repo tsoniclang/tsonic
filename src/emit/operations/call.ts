@@ -1,3 +1,4 @@
+import { positionType } from "../values/position.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
@@ -7,7 +8,7 @@ import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { builtError, builtRegExp, builtUnknown, familyList, familyMap, familyPlace, familyText } from "@types/builtins/operations";
 import { runtimeExchangeplace, runtimeLendmut, runtimeMakefailure } from "../../runtime/catalog.js";
-import { intrinsicOptional, intrinsicUInt32, intrinsicUInt64 } from "../../tree/intrinsic.js";
+import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Assign } from "../../tree/statement.js";
 import { type Expression, Reference, Subscript } from "../../tree/expression.js";
 import { runtimeCall, runtimeCall2, whichConstructor } from "../adapters/apply.js";
@@ -163,7 +164,7 @@ export function call(frame: mut<Frame>, source: Source, variables: Variables, id
         const result = operation.result;
         if (result !== null && source.forwardsPosition(result)) {
             const paths = frame.link.names.elements.positions.returns.paths(target.position);
-            const type = frame.link.plain(paths.wide() ? intrinsicUInt64 : intrinsicUInt32);
+            const type = positionType(frame.link, paths);
             const saved = frame.keep(value, type);
             return frame.settle(result, saved);
         }

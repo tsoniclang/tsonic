@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut, type uint32 } from "@platform/core";
+import { kindString } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { fieldChoice, insertField, takeName } from "./fields.js";
 import { operatorEqual } from "../../tree/operator.js";
@@ -22,13 +23,14 @@ export function nativeChoice(link: Link, type: TypeId): boolean {
 }
 
 // §36. A native owner with a separate, typed read view. Permit only
-// distinct local value types whose copy cannot run a release operation.
+// text and distinct local value types whose copy cannot run a release operation.
 export function recordChoice(link: Link, type: TypeId): boolean {
     if (!fieldChoice(link, type) || !link.program.copies(type) || link.layout.releasing.has(type)
         || link.layout.reads(type) || link.layout.changes(type)) return false;
     for (let i: uint32 = 0; i < link.program.types.memberCount(type); i += 1) {
         const arm = link.program.types.member(type, i);
         if (absence(link.program, arm) || scalar(link.program.types.kind(arm))) continue;
+        if (link.program.types.kind(arm).same(kindString)) continue;
         const layout = link.program.classLayout(arm);
         if (layout === null || layout.form.external !== null || !link.program.copies(arm) || link.layout.boxes.has(arm)) return false;
     }

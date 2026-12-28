@@ -111,7 +111,7 @@ export function takeValue(link: mut<Link>, result: TypeId, loop: ExpressionId, k
     const table = values(link, result, loop, type);
     const removed = pop(link, table, key, type);
     const record = local(link, body, "saved", removed);
-    const live = member(link.tree, record, "there");
+    const live = method0(link.tree, record, "there");
     const absent = negated(link.tree, live);
     let stop = new IdList<Statement>();
     const unreachable = link.runtime(runtimeUnreached);
@@ -433,7 +433,7 @@ function driveBackground(link: mut<Link>): void {
     const type = waitType(link);
     const removed = pop(link, table, key, type);
     const record = local(link, body, "held", removed);
-    const there = member(link.tree, record, "there");
+    const there = method0(link.tree, record, "there");
     const empty = negated(link.tree, there);
     let retired = new IdList<Statement>();
     done(link, retired, true);

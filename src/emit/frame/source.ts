@@ -16,7 +16,7 @@ import { Advance, Await, Choose, Element, Entry, Loop, Protect } from "@core/ope
 import { taskForm, type BodyForm } from "@core/bodies/function";
 import { resultOf, returnedTo } from "@core/bodies/inputs";
 import type { OperationId } from "@core/operations/operation";
-import { FieldStep, type Place, type PlaceId, SharedStep, TargetStep } from "@core/storage/place";
+import { ElementStep, FieldStep, type Place, type PlaceId, SharedStep, TargetStep } from "@core/storage/place";
 import { type Action, RunEnd } from "@core/bodies/release";
 import { InputSlot, type Slot, type SlotId, SlotUse, temporarySlot } from "@core/storage/slot";
 import { Borrow, Copy, Move, Pin } from "@core/operations/transfer";
@@ -167,13 +167,24 @@ export class Source {
         this.returnsPosition = true;
         for (let id = this.code.nextReached(0); id !== null; id = this.code.nextReached(id.position + 1)) {
             const selected = returnedPosition(this.code, id);
-            if (selected === null || !is<Id<Slot>>(selected.index)) continue;
-            if (selected.forward !== null) {
+            if (selected === null) continue;
+            const result = selected.forward;
+            if (result !== null) {
                 if (this.forwards.count() === 0) this.forwards = zeros(this.code.body.slotCount());
-                this.forwards.replace(selected.index.position, 1);
+                this.forwards.replace(result.position, 1);
+                this.names.replace(result.position, 0);
+                this.kept.replace(result.position, 1);
+                continue;
             }
-            this.names.replace(selected.index.position, 0);
-            this.kept.replace(selected.index.position, 1);
+            const from = this.code.body.row(selected.grant).operation;
+            if (!is<Borrow>(from)) continue;
+            const steps = this.code.body.place(from.place).steps;
+            for (let i: uint32 = 1; i < steps.count; i += 1) {
+                const step = this.code.body.step(this.code.body.at(steps, i));
+                if (!is<ElementStep>(step) || !is<Id<Slot>>(step.index)) continue;
+                this.names.replace(step.index.position, 0);
+                this.kept.replace(step.index.position, 1);
+            }
         }
     }
 

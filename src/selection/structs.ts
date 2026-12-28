@@ -175,11 +175,7 @@ export class OutputStructs {
             let row = editRow(this.rows, i);
             const type = row.type;
             if (!tagged(program, type) || scalarUnion(program, type)) continue;
-            let boxed = false;
-            for (let a: uint32 = 0; a < program.types.memberCount(type); a += 1) {
-                if (layout.boxes.has(program.types.member(type, a))) boxed = true;
-            }
-            if (!boxed || this.pending.has(type)) row.readName = names.free(program.modules(), concat(row.name, "Read"));
+            row.readName = names.free(program.modules(), concat(row.name, "Read"));
         }
         // Public types and aliases already have their names. Keep a native companion beside its descriptor.
         for (let i: uint32 = 0; i < rowCount(this.rows); i += 1) {

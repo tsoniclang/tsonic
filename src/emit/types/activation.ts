@@ -1,3 +1,4 @@
+import { positionType } from "../values/position.js";
 import { beginName, ownerForm } from "../adapters/mixed.js";
 import { waitType } from "../adapters/subscription.js";
 import { Graph } from "@base/order/graph";
@@ -26,7 +27,7 @@ import { type Expression, receiver } from "../../tree/expression.js";
 import { copyNever, FunctionItem, Method, StructEnd, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
-import { intrinsicOptional, intrinsicUInt32, intrinsicUInt64 } from "../../tree/intrinsic.js";
+import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Parameter, conventionChange, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { applied, applied2, runtimeCall, runtimeCall3 } from "../adapters/apply.js";
 import { ending } from "../releases/ending.js";
@@ -121,7 +122,7 @@ function slotFields(frame: mut<Frame>, source: Source, plan: Plan): void {
         const row = source.slot(slot);
         const landing = frame.link.names.elements.positions.landing(source.body, slot);
         if (landing !== null) {
-            const width = frame.link.plain(landing.paths.wide() ? intrinsicUInt64 : intrinsicUInt32);
+            const width = positionType(frame.link, landing.paths);
             const optional = typeOf1(frame.link, intrinsicOptional, width);
             const none = frame.link.tree.expressions.add(absent);
             const saved = frame.field(inputName(source.wanted(slot)) ?? "position", optional, none);
@@ -181,7 +182,7 @@ function dropping(link: mut<Link>, body: uint32, type: TypeId): Method {
     let inside = new IdList<Statement>();
     inside.append(link.tree.addStatement(statement));
     const again = member(link.tree, base, "value");
-    const test = member(link.tree, again, "there");
+    const test = method0(link.tree, again, "there");
     let statements = new IdList<Statement>();
     const taken = link.tree.block(inside);
     statements.append(link.tree.addStatement(new If(test, taken, null)));

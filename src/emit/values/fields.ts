@@ -13,7 +13,7 @@ import type { Type } from "../../tree/type.js";
 import { type ExpressionId, integer, invoke, invoke1, member, method0, named, typeValue } from "../frame/expression.js";
 import { bare } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { loanType, typeOf1, valueType } from "../types/typing.js";
+import { armType, loanType, typeOf1, valueType } from "../types/typing.js";
 
 export function fieldChoice(link: Link, type: TypeId): boolean {
     return link.gpu.device === null && tagged(link.program, type) && link.names.structs.at(type).readName !== null;
@@ -22,7 +22,14 @@ export function fieldChoice(link: Link, type: TypeId): boolean {
 export function itemName(arm: TypeId): string { return concat("item_", decimal(arm.position)); }
 export function takeName(arm: TypeId): string { return concat("take_", decimal(arm.position)); }
 
-export function ownedPointer(link: mut<Link>, arm: TypeId): Id<Type> {
+// The typed pending stack consumes an OwnedPointer. A scheduled step
+// retains the box until its nested steps have all finished.
+export function scheduledBox(link: Link, union: TypeId): boolean {
+    return !fieldChoice(link, union) || !link.names.structs.pending.has(union);
+}
+
+export function boxedType(link: mut<Link>, union: TypeId, arm: TypeId): Id<Type> {
+    if (scheduledBox(link, union)) return armType(link, arm);
     const owner = link.library("std.memory", "OwnedPointer");
     const inner = valueType(link, arm);
     return typeOf1(link, owner, inner);
@@ -67,7 +74,7 @@ export function insertField(link: mut<Link>, union: TypeId, read: boolean, arm: 
     const form = read ? loanType(link, union, false) : valueType(link, union);
     let value = item;
     if (!read && link.layout.boxes.has(arm)) {
-        const type = ownedPointer(link, arm);
+        const type = boxedType(link, union, arm);
         const make = typeValue(link.tree, type);
         value = invoke1(link.tree, make, item);
     }

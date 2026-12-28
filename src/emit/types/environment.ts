@@ -128,7 +128,7 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
         if (link.layout.environments.once(id)) {
             const self = link.tree.expressions.add(receiver);
             const field = member(link.tree, self, name);
-            const present = member(link.tree, field, "there");
+            const present = method0(link.tree, field, "there");
             const value = method0(link.tree, field, "take");
             const end = known === null ? ending(link, slot.type, value, loop) : endKnown(link, known, value, loop);
             let inside = new IdList<Statement>();

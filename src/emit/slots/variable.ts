@@ -10,6 +10,7 @@ import { Call, ValueTarget } from "@core/operations/call";
 import { type Exit, Leave, Protect, ReturnExit } from "@core/operations/control";
 import { following, occupied, outstanding, readSlot } from "./access.js";
 import { partSlots, resultOf, returnedTo } from "@core/bodies/inputs";
+import type { ClosureKey } from "@core/storage/key";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
 import { ElementStep, type PlaceId } from "@core/storage/place";
@@ -47,6 +48,7 @@ export class Variables {
     private spread: Uint32Vector;
     // Empty constructions and their initial installations without a native read.
     private empty: Uint32Vector;
+    private environments: Uint32Vector;
     // Where each slot is used.
     mentions: Mentions;
     // Whether the operation does its part of a use after its point.
@@ -64,6 +66,7 @@ export class Variables {
         this.direct = zeros(count);
         this.caught = zeros(count);
         this.spread = zeros(count);
+        this.environments = zeros(0);
         this.empty = zeros(0);
         this.mentions = new Mentions();
         this.behind = false;
@@ -90,6 +93,10 @@ export class Variables {
             const id = empty.at(i);
             const op = code.body.row(id).operation;
             if (!is<ClosureBuild>(op) || this.returned(op.result)) continue;
+            if (op.captures.count !== 0) {
+                this.environment(source, id, op);
+                continue;
+            }
             if (this.read(op.result)) {
                 if (!isTemporary(source.slot(op.result))) continue;
                 const next = following(code, id);
@@ -108,6 +115,26 @@ export class Variables {
         }
     }
 
+    // A temporary used only as the known callee of the next operation
+    // cannot need a descriptor for a later call or an end. Reads above
+    // include the release actions and the uses of any named loan.
+    private environment(this: mut<Variables>, source: Source, id: OperationId, op: ClosureBuild): void {
+        const slot = op.result;
+        if (!isTemporary(source.slot(slot)) || this.reads.at(slot.position) !== 1 || this.rewritten.at(slot.position) !== 0) return;
+        if (source.suspends() || source.layout.environments.block(op.body) || source.layout.environments.once(op.body)) return;
+        const next = following(source.code, id);
+        if (next === null) return;
+        const call = source.code.body.row(next).operation;
+        if (!is<Call>(call) || !is<ValueTarget>(call.target)) return;
+        const target = call.target;
+        if (!is<Id<Slot>>(target.callee) || !target.callee.same(slot)) return;
+        if (!is<Id<ClosureKey>>(target.known) || !target.known.same(op.body)) return;
+        if (this.environments.count() === 0) this.environments = zeros(source.code.body.slotCount());
+        this.environments.replace(slot.position, 1);
+    }
+
+    directEnvironment(slot: SlotId): boolean { return this.environments.count() !== 0 && this.environments.at(slot.position) !== 0; }
+
     noDescriptor(id: OperationId): boolean { return this.empty.count() !== 0 && this.empty.at(id.position) !== 0; }
 
     private operations(this: mut<Variables>, source: Source, outline: Outline, levels: Levels, literals: Literals): IdList<OperationRow> {
@@ -116,7 +143,7 @@ export class Variables {
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
             const operation = rows.row(id).operation;
             const spot = levels.operation(id);
-            if (is<ClosureBuild>(operation) && operation.captures.count === 0) empty.append(id);
+            if (is<ClosureBuild>(operation)) empty.append(id);
             const part = literals.has(id);
             // An object that is written as one call is there with its `Complete`.
             if (is<Complete>(operation) && part) {
@@ -232,7 +259,7 @@ export class Variables {
 
     // A loan that only names a place uses what is in that place.
     private use(this: mut<Variables>, source: Source, levels: Levels, slot: SlotId, spot: Location): void {
-        this.reads.replace(slot.position, 1);
+        if (this.reads.at(slot.position) < 2) this.reads.replace(slot.position, this.reads.at(slot.position) + 1);
         this.mention(levels, slot, spot);
         const named = source.named(slot);
         if (named !== null) this.place(source, levels, named, spot);
@@ -328,7 +355,7 @@ export class Variables {
     // Whether something has to hold the value, also of a temporary.
     private held(source: Source, slot: SlotId): boolean {
         if (!is<SlotUse>(source.slot(slot).role) || this.returned(slot) || !this.read(slot)) return false;
-        return source.named(slot) === null && !source.pin(slot);
+        return !this.directEnvironment(slot) && source.named(slot) === null && !source.pin(slot);
     }
 
     // Whether the slot can be a field of a frame.

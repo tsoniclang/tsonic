@@ -70,7 +70,7 @@ function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: Cl
         const all = load(step.link.tree, pointer, true);
         const field = member(step.link.tree, all, captureName(position));
         if (step.link.layout.environments.once(id)) {
-            const present = member(step.link.tree, field, "there");
+            const present = method0(step.link.tree, field, "there");
             let inside = new IdList<Statement>();
             if (numbered) {
                 // Keep the address stable until the release stack frees the block.

@@ -176,6 +176,13 @@ struct Queue(Movable):
             self.first = 0
         return order^
 
+    def drain(mut self) -> List[Optional[Order]]:
+        """Detach all orders together. Already claimed entries are empty."""
+        var left = List[Optional[Order]]()
+        swap(left, self.orders)
+        self.first = 0
+        return left^
+
     def add(mut self, var order: Order) -> Bool:
         """Whether one more thread is needed. It is counted already."""
         self.orders.append(order^)
@@ -234,25 +241,27 @@ struct PoolShare(FinishedJob):
             self.start()
 
     def start(self):
-        if _start(PoolShare(other=self)):
-            return
-        # Refusal has released the worker share. Undo the queue reservation.
+        if not _start(PoolShare(other=self)):
+            self.refused()
+
+    def refused(self):
+        # A second submitter may already have reserved another start.
+        # Only the last refusal leaves the entire suffix without a worker.
+        var left = List[Optional[Order]]()
         self.at[].lock.enter()
         self.at[].queue.threads -= 1
-        var order: Optional[Order] = None
         if self.at[].queue.threads == 0:
-            order = self.at[].queue.next()
+            left = self.at[].queue.drain()
         self.at[].lock.leave()
-        if order:
-            order.take().finish(worker=False)
+        for i in range(len(left)):
+            if left[i]:
+                left[i].take().finish(worker=False)
 
     def close(self):
         """Work that has not begun is released, and nobody waits for the rest."""
-        var left = List[Optional[Order]]()
         self.at[].lock.enter()
         self.at[].queue.closed = True
-        swap(left, self.at[].queue.orders)
-        self.at[].queue.first = 0
+        var left = self.at[].queue.drain()
         self.at[].condition.all()
         self.at[].lock.leave()
         _ = left^

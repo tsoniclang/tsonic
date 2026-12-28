@@ -47,7 +47,8 @@ export class TypePrinter {
             this.out.text("(to=self.");
             identifier(this.out, name.field);
             const arm = name.arm;
-            if (arm === null) this.out.text(name.indirect ? ".value()[])).origin" : ".value())).origin");
+            if (name.scheduled) this.out.text(".value().at())).origin");
+            else if (arm === null) this.out.text(name.indirect ? ".value()[])).origin" : ".value())).origin");
             else {
                 this.out.text("[");
                 this.type(arm);

@@ -22,7 +22,7 @@ import { applied, runtimeCall } from "../adapters/apply.js";
 import { binary, type ExpressionId, invoke, invoke1, invoke2, member, method0, method1, reference, take, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
-import { changesLoans, readsLoans, typeOf1, valueType } from "../types/typing.js";
+import { changesLoans, readsLoans, releaseCellName, typeOf1, valueType } from "../types/typing.js";
 
 // The name of the function that releases a value by steps.
 export function stepRelease(number: uint32): string { return concat("release_", decimal(number)); }
@@ -49,11 +49,14 @@ export function usesCell(link: Link, type: TypeId): boolean {
 
 export function endCell(link: mut<Link>, type: TypeId, value: ExpressionId, loop: ExpressionId | null): ExpressionId {
     const payload = link.program.types.argument(type, 0);
+    const name = link.common(releaseCellName(payload));
+    const callee = reference(link.tree, name);
+    const claim = method0(link.tree, value, "leave");
     if (link.layout.releaseLooped(payload)) {
         if (loop === null) throw new Error("The shared payload needs the executor");
-        return method1(link.tree, value, "release", loop);
+        return invoke2(link.tree, callee, claim, loop);
     }
-    return method0(link.tree, value, "release");
+    return invoke1(link.tree, callee, claim);
 }
 
 // The call that ends a value with a planned release. `value` is moved into it.

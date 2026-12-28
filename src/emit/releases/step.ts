@@ -135,9 +135,11 @@ function arms(step: mut<Step>): IdList<Statement> {
             const field = member(step.link.tree, union, itemName(arm));
             if (step.link.layout.steps.at(arm) !== null) {
                 const place = method0(step.link.tree, field, "value");
-                step.end(one, arm, place);
+                if (step.link.layout.boxes.has(arm)) step.each(one, runtimeStepbox, place, arm);
+                else step.end(one, arm, place);
             } else {
-                const value = method0(step.link.tree, field, "take");
+                let value = method0(step.link.tree, field, "take");
+                if (step.link.layout.boxes.has(arm)) value = method0(step.link.tree, value, "take");
                 const end = ending(step.link, arm, value, step.loop);
                 add(step.link, one, end);
             }

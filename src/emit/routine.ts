@@ -1,3 +1,4 @@
+import { positionType } from "./values/position.js";
 import { raises } from "../layout/raising.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -10,7 +11,6 @@ import { kindNever } from "@types/domains/domains";
 import { ownedPassing, type TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { runtimeFailure } from "../runtime/catalog.js";
-import { intrinsicUInt32, intrinsicUInt64 } from "../tree/intrinsic.js";
 import { ElementVariant } from "../selection/elements.js";
 import { reference } from "./frame/expression.js";
 import { receiver, Subscript } from "../tree/expression.js";
@@ -30,7 +30,7 @@ import { contentType } from "./types/typing.js";
 function given(frame: mut<Frame>, source: Source, output: TypeId): Id<Type> | null {
     if (source.returnsPosition) {
         const paths = frame.link.names.elements.positions.returns.paths(source.body);
-        return frame.link.plain(paths.wide() ? intrinsicUInt64 : intrinsicUInt32);
+        return positionType(frame.link, paths);
     }
     const result = source.code.body.result;
     if (result !== null) return contentType(frame.link, result.type, result.content);
