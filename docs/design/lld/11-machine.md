@@ -212,3 +212,25 @@ release one worker to observe FIFO order and thread slot reuse without
 an intermediate end. For shared part 9, fail both workers and the scope
 body. Observe both joins and the first registered worker's failure after
 all three bodies end.
+
+## S6. Package declarations in the C# writer
+
+This is the library cut of §5. It replaces the special forms for these
+types in parts 1 through 6. Use the selected declaration identity and
+ordinary fields, calls, loops, ends and exports, including for aliases.
+A name alone gives no rights to a special representation.
+
+| Package declaration | C# output that remains |
+| --- | --- |
+| Index, Map, Set, Entry and cursors | Checked uint32 subscripts, list and slice actions, Split, whole-place replacement and ordinary iteration |
+| Shared, Weak, Mutex, guard and Atomic | Block, UnsafeCell, Word operations, static order and fence, ordinary owners, job claims and signed native functions |
+| Unknown | Ordinary variants and separately declared CLR handles |
+| Position and text methods | String storage, operators, scalar iteration and codes, Join, numeric formatting and error messages |
+| RegExp, Match and groups | Constants and calls of the ordinary factory selected by the shared compiler |
+
+Remove the corresponding type, publication, loan, release, binding and
+printer branches, runtime catalog rows and private fixtures. Keep the
+signed package files, the runtime parts used by those files and the
+independent executor and error services. A class named like a package
+type is subject to the ordinary class rules. Algorithm tests belong to
+the packages. Writer fixtures exercise the retained operations.
