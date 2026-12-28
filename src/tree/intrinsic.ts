@@ -43,7 +43,7 @@ export const intrinsicError = new Intrinsic("Error", null);
 
 // The names that no binding may take, because generated code reaches the global by them.
 export function intrinsicRoot(name: string): boolean {
-    return name === "Object" || name === "Promise" || name === "Math" || name === "Number" || name === "BigInt" || name === "Array" || name === "Int8Array"
+    return name === "Symbol" || name === "Object" || name === "Promise" || name === "Math" || name === "Number" || name === "BigInt" || name === "Array" || name === "Int8Array"
         || name === "Float16Array" || name === "Uint8Array" || name === "Int16Array" || name === "Uint16Array" || name === "Int32Array"
         || name === "Uint32Array" || name === "BigInt64Array"
         || name === "BigUint64Array" || name === "Atomics"

@@ -504,3 +504,33 @@ test("exhaustive synchronous pulls use for of and failing close keeps priority",
     assert.equal(api.sum(4), 6);
     assert.throws(api.fail, {message:"close"});
 });
+
+test("the counted iterator persists across requests and closes before the first delivery", async () => {
+    const { api, text } = await run(`
+        export function* numbers(n:owned<int32>):Sequence<int32> {
+            for(let i:int32=0;i<n;i+=1) yield i;
+        }
+        export function consume(rows:owned<Sequence<int32>>):int32 {
+            let sum:int32=0;
+            for (const item of move(rows)) sum+=item;
+            return sum;
+        }
+        export function* products(n:owned<int32>):Sequence<int32> {
+            for(let i:int32=0;i<n;i+=1) yield i*i;
+        }
+    `);
+    assert.match(text, /\[Symbol\.iterator\]\(\)/);
+    assert.match(text, /function\* products/);
+    const cold = api.numbers(4), a = api.numbers(4), b = api.numbers(2);
+    assert.equal(a[Symbol.iterator](), a);
+    assert.deepEqual(cold.return(19), {value:19,done:true});
+    assert.deepEqual(cold.next(), {value:undefined,done:true});
+    assert.deepEqual(cold.return(), {value:undefined,done:true});
+    assert.deepEqual(a.next(), {value:0,done:false});
+    assert.deepEqual(a.next(), {value:1,done:false});
+    assert.equal(api.consume(a), 5);
+    assert.equal(a.next().done, true);
+    assert.deepEqual([...b], [0,1]);
+    assert.deepEqual([...api.numbers(-3)], []);
+    assert.deepEqual([...api.products(4)], [0,1,4,9]);
+});

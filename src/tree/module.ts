@@ -53,10 +53,11 @@ export class FunctionItem implements ImplicitlyCopyable {
 }
 
 export class Method implements ImplicitlyCopyable {
-    readonly name: string;
+    // Null denotes the well-known Symbol.iterator key, never a spelling.
+    readonly name: string | null;
     readonly body: FunctionItem;
 
-    constructor(name: string, body: FunctionItem) {
+    constructor(name: string | null, body: FunctionItem) {
         this.name = name;
         this.body = body;
     }

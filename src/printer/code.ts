@@ -315,7 +315,9 @@ export class Code {
             this.note(method.body.binding, true);
             if (method.body.form.waits) this.out.text("async ");
             if (method.body.form.star) this.out.text("*");
-            this.key(method.name);
+            const name = method.name;
+            if (name === null) this.out.text("[Symbol.iterator]");
+            else this.key(name);
             this.routine(method.body.routine);
         }
         this.out.close();

@@ -47,6 +47,7 @@ import type { Region } from "@program/targets/control/regions";
 import { assign, give, hold, keyName } from "./slots/result.js";
 import { Scopes } from "./control/scope.js";
 import { Source } from "./frame/source.js";
+import { stepFactory } from "./control/step.js";
 import { around, background, request, start, suspend, waits, type Written } from "./control/suspend.js";
 import { installation, reusesObject, transfer } from "./operations/transfer.js";
 import { Declarations } from "./slots/variable.js";
@@ -587,6 +588,8 @@ function arrow(frame: mut<Frame>, inside: Source, plan: Plan, captures: List<Cap
 
 // The function of the output for a body.
 export function writeBody(frame: mut<Frame>, source: Source, plan: Plan): Written {
+    const step = stepFactory(frame.link, source);
+    if (step !== null) return step;
     let writer = new Writer(frame, source, plan);
     const inputs = writer.parameters();
     const end = writer.start();
