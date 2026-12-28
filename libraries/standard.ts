@@ -1,6 +1,8 @@
+import { implementsTrait } from "./addresses";
 import { Document } from "./document";
 import { Home } from "./homes";
-import { Item, Library } from "./links";
+import { Json } from "./json";
+import { Fact, Item, Library } from "./links";
 import { scalar } from "./signatures";
 
 // Safe inherent functions returning Self. Checked against expanded std and
@@ -15,7 +17,27 @@ export function ioError(lib: Library, doc: Document, owner: Home): boolean {
         doc.canonical(doc.json.field(owner.item, "id")) === canonical;
 }
 
+// The blanket implementation is in alloc, outside the receiver's document.
+function display(lib: mut<Library>, doc: Document, owner: Home, type: string): void {
+    const j: borrow<Json> = doc.json;
+    if (j.first(j.get(j.get(doc.inner(owner.item), "generics"), "params")) !== 0) return;
+    if (implementsTrait(doc, owner.item, "core::fmt::Display") !== "yes") return;
+    let method = new Item(lib.instance, "to_string", owner.path + "::to_string", lib.instance + "::" + owner.path);
+    method.link.path = "<" + owner.path + " as std::string::ToString>::to_string";
+    method.link.result = "string";
+    method.link.receiver = true;
+    method.link.inputs.add(type);
+    method.link.names.add("this");
+    method.link.conversions.add("&");
+    method.link.conversions.add("string");
+    method.operation(false);
+    method.facts.add(new Fact("receiver", 0, "escapes", "no", ""));
+    method.text = "to_string(): string;";
+    lib.add(move(method));
+}
+
 export function standardMembers(lib: mut<Library>, doc: Document, owner: Home, type: string, seen: Set<string>): void {
+    if (!seen.has("to_string")) display(lib, doc, owner, type);
     const crate = lib.crate;
     if (crate === null || crate.version !== release || !ioError(lib, doc, owner)) return;
     const target = doc.json.field(doc.json.get(doc.json.root, "target"), "triple");

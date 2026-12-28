@@ -2,7 +2,7 @@ import { Answer, OmittedInput, OmittedType } from "@command/project/answer";
 import { Question, Use } from "@command/project/question";
 import { mismatch } from "../libraries/cargo";
 import { Reader } from "../libraries/describe";
-import { Fact, Item, Library, Omission } from "../libraries/links";
+import { Fact, InputShape, Item, Library, Omission } from "../libraries/links";
 import { handbook } from "./project";
 
 function state(answer: mut<Answer>, id: string, fact: Fact): void {
@@ -25,11 +25,14 @@ function declare(answer: mut<Answer>, item: Item): void {
 
 function omit(answer: mut<Answer>, row: Item | Omission, reason: string): void {
     const owner = row.owner.isEmpty ? null : row.owner;
-    const signature: borrow<string[] | null> = row.signature;
+    const signature: borrow<InputShape[] | null> = row.signature;
     if (signature === null) return answer.omit(row.id, owner, row.name, reason);
     let inputs: OmittedInput[] = [];
-    for (const text of signature) {
-        const types: OmittedType[] = [new OmittedType(text.isEmpty ? null : text, [], [])];
+    for (const input of signature) {
+        let kinds: string[] = [];
+        const kind = input.kind;
+        if (kind !== null) kinds.add(kind);
+        const types: OmittedType[] = [new OmittedType(input.text, [], move(kinds))];
         inputs.add(new OmittedInput(move(types)));
     }
     answer.omitCall(row.id, owner, row.name, inputs, reason);

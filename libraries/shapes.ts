@@ -1,7 +1,7 @@
 import { AddressChoice, implementsTrait, plainRecord } from "./addresses";
 import { family, traitOf } from "./bounds";
 import { Document } from "./document";
-import { Forms, inputText, wrapperName } from "./forms";
+import { Forms, inputText, primitive, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
 import { Json } from "./json";
 import { Fact, Item, Library, Reference } from "./links";
@@ -344,6 +344,15 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
         lib.add(move(item));
         if (valid) addressChoices(lib, forms, home, id, name);
         return;
+    }
+    else if (!home.primitiveAlias.isEmpty) {
+        const target = homes.aliases.get(home.primitiveAlias);
+        if (target === null) item.reason = "unresolved alias " + home.path;
+        else {
+            const form = primitive(target, "inner");
+            item.reason = form.error;
+            item.text = "export type " + item.name + " = " + form.text + ";";
+        }
     }
     else if (kind === "type_alias") {
         const form = forms.read(doc.json.get(inner, "type"), "inner");
