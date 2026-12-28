@@ -391,7 +391,7 @@ A signal keeps its first reason and the ordered handler list from Public events.
 
 Write the consumer as `demand: "common/src/fs/operations.ts#rename"` using the actual local binding after any alias. For node: and js: only actual calls in common supply this evidence. Refuse any direct platform import or re-export in node-native and globals-native. A package edge must follow the same direction. Record remaining direct legacy imports as failures until migration is complete. A provision instead names its compiler, source under src, and the binding used at the provision site. Verify the selected compiler source through its checkout, never a supplied code fragment. Keep a module-relative key per contract operation. Treat a symbol in a comment, string, bare forwarding export, type-only import or unrelated property as no value call. Reject ambiguous evidence instead of guessing. Check all target files that exist even when no contract exists. The transition check may report outstanding target work. Missing suppliers fail the release check.
 
-Use `platform:io` for Endpoint and read(port, data, position), write(port, data, position), close(port) and standard(fd) only when reached. A nonempty read returns null on retry and zero at EOF. A nonempty write returns zero on retry and null on a broken pipe. Byte position is int64 or null. A non-null position requires a file. Cancel an individual wait by closing that task. Closing a standard adoption never closes the underlying descriptor. A file request owns its data and endpoint until the worker retires, including after cancellation. Use a single exclusive directory creation with path and uint32 mode. The caller chooses the ordinary or private directory mode before creation.
+Use `platform:io` for Endpoint, Lease and the operations reached by the consumer. Request read(port, data, position), write(port, data, position), close(port) and standard(fd) at their uses. The broker operations are below. A nonempty read returns null on retry and zero at EOF. A nonempty write returns zero on retry and null on a broken pipe. Byte position is int64 or null. A non-null position requires a file. Cancel an individual wait by closing that task. Closing a standard adoption never closes the underlying descriptor. A file request owns its data and endpoint until the worker retires, including after cancellation. Use a single exclusive directory creation with path and uint32 mode. The caller chooses the ordinary or private directory mode before creation.
 
 Use `platform:loop.slot<T>(create: owned<() => T>): Shared<T>` for one nominal state per executor and closed type. Reject reentrant construction. Publish only a fully initialized owner. Release the slot on the executor after retiring waits. Use `platform:clock.now(real: boolean): int64` for nanoseconds on the selected clock. A one-shot `platform:timer.start(delay: uint32, referenced: boolean): Task<void>` measures milliseconds and is cancellable by closing its task. Use the executor wake only for crossing into a waiting executor. The shared queue determines delivery order. These names describe the intended common interface. They create no row before a direct request.
 
@@ -922,3 +922,20 @@ same stall again. Leave background frames for normal retirement.
 
 Check both kinds of claim, a failing end, a listener that schedules a
 microtask and a post already in the queue.
+
+### Endpoint operations for the native broker
+
+For Rust, Mojo and C# require three free functions of platform:io.
+Acquire an owned Lease with acquire(port: Endpoint). It can fail on
+a retired endpoint. Read the stable poll number with descriptor(lease:
+Lease) returning int32. Keep the lease alive through the wait and
+interest removal. Drop it automatically, also on failed entry. A
+lease for the wake reader lasts through the poll. Never turn the
+borrowed number back into an endpoint.
+
+Use same(left: Endpoint, right: Endpoint) for logical identity. It
+returns true for any two copies of one adoption, also after close.
+Distinct adoptions stay distinct with the same descriptor. No common
+code depends on endpoint methods, token representation or native
+equality. Check two identities sharing a number, cancellation through
+a copy, acquisition after close and one release after detach.

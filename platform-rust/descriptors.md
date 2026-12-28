@@ -118,3 +118,12 @@ Check the two transfer modes against a shared cursor, a suffix slice
 with untouched tail, empty buffers, a nonblocking pipe, a closed peer,
 a renamed then unlinked file and a repeated fd polled for both modes.
 The caller must be able to use and close the original after every exit.
+
+### 9.1. Broker functions
+
+Expose acquire(port), descriptor(lease) and same(left, right) from
+platform:io. Use the existing acquire and descriptor operations and
+the endpoint handle's identity comparison. Preserve ownership on
+acquisition and automatic release. Reuse these operations in the
+service bridge and synchronous poll. Keep release at the service
+boundary. Do not expose a second lease end to common source.
