@@ -1,3 +1,4 @@
+import { tokenClass } from "./resources.mjs";
 import { argument, writer } from "./encode.mjs";
 import { decodeResult, typesOf } from "./unpack.mjs";
 import { fixed, zeroed } from "./fixed.mjs";
@@ -178,12 +179,19 @@ function reader(row, index, context) {
     ].join("\n");
 }
 
-function moduleText(rows, wire, files) {
+function moduleText(rows, wire, files, resources) {
     const imports = new Map([
         ["fixed", ["padding", "flag", "unsigned", "signed"]],
         ["response", ["unexpected", "response"]], ["failure", ["stop"]]
     ]);
     const methods = [];
+    const module = rows[0][1].parts.join(".");
+    if (resources.length) {
+        const names = resources.map(item => item.label);
+        imports.set("handles", names);
+        const own = resources.filter(item => item.module === module).map(item => item.label);
+        if (own.length) methods.push('export { ' + own.join(", ") + ' } from "' + wire + 'handles";');
+    }
     const context = { index: 0, helpers: [], generated: new Map() };
     const { aliases, bits } = typesOf(rows);
     imports.set("reader", ["Reader"]);
@@ -203,7 +211,8 @@ function moduleText(rows, wire, files) {
     return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
 }
 
-export function readers(files, operations, info) {
+export function readers(files, operations, info, resources) {
+    if (resources.length) files.set("src/wire/handles.ts", resources.map(tokenClass).join("\n"));
     files.set("src/wire/fixed.ts", fixed);
 
     files.set("src/wire/reader.ts", cursor);
@@ -220,6 +229,6 @@ export function readers(files, operations, info) {
     for (const [path, rows] of modules) {
         const depth = path.split("/").length - 1;
         const wire = (depth ? "../".repeat(depth) : "./") + "wire/";
-        files.set("src/" + path + ".ts", moduleText(rows, wire, files));
+        files.set("src/" + path + ".ts", moduleText(rows, wire, files, resources));
     }
 }

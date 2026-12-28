@@ -42,6 +42,7 @@ function body(type, context) {
     switch (type.kind) {
         case "union": return [...type.cases.flatMap(arm => alternative(arm, context)),
             'stop("Unknown input alternative");'];
+        case "resource": return ["putWord(data, value.slot, 8);", "putWord(data, value.turn, 8);"];
         case "record": return type.fields.map(field => put(field.value, "value." + field.name, context));
         case "optional": {
             const padding = type.item.width ? [
@@ -76,6 +77,13 @@ function put(type, value, context, destination = "data") {
 }
 
 export function argument(input, lines, context) {
+    if (input.kind === "resource") {
+        const buffer = input.id + "Bytes";
+        lines.push(zeroed(16, buffer), "for (let i: uint32 = 0; i < 8; i += 1) {",
+            "    " + buffer + "[i] = uint8((" + input.name + ".slot >> (8 * i)) & 255);",
+            "    " + buffer + "[8 + i] = uint8((" + input.name + ".turn >> (8 * i)) & 255);", "}");
+        return [buffer + ".slice(0)", "16"];
+    }
     if (input.kind === "boolean") return [input.name + " ? 1 : 0"];
     if (!input.span) return [input.name];
     if (input.kind === "optional" && !input.item.span) return fixedOption(input, lines);

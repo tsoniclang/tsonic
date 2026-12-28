@@ -1,3 +1,4 @@
+import { resourceTypes } from "./resources.mjs";
 import { checkedAliases, checkedOperations, checkedShape } from "../dist/index.js";
 
 function moduleName(name) {
@@ -38,7 +39,7 @@ export function checkedGraph(program, source = graphSource(program), instance = 
         if (shape.open) throw Error(path + " is open");
         active.add(id);
         try {
-            const parts = shape.parts.map((item, index) => ({
+            const parts = (shape.family === "nominal" && source.opaque?.has(id) ? [] : shape.parts).map((item, index) => ({
                 ...item, shape: read(item.type, path + "." + (item.name || index))
             }));
             const complete = { ...shape, parts, aliases: aliases.get(id) ?? [] };
@@ -100,12 +101,14 @@ export function plan(program, manifest, options, lower) {
     const entries = index(source.operations.filter(entry => entry.instance === options.instance), "program entry");
     const bindings = index(manifest.exports, "Rust export");
     if (bindings.size === 0) throw Error("No library exports selected");
+    source.opaque = new Set(options.resources?.map(item => entries.get(item.retire)?.inputs[0]?.type));
     const read = checkedGraph(program, source, options.instance);
+    const resources = resourceTypes(options, entries, bindings, manifest, read);
     const operations = [], issues = [];
     for (const key of [...bindings.keys()].sort(order)) {
         try {
             const item = describe(key, entries.get(key), bindings.get(key), read, options.symbols);
-            operations.push(lower(item, manifest.types));
+            operations.push(lower(item, manifest.types, resources));
         } catch (error) {
             issues.push(key + " " + error.message);
         }
@@ -119,5 +122,8 @@ export function plan(program, manifest, options, lower) {
     const detail = options.detached?.failureDetail ?? options.failureDetail;
     if (detail == null && operations.some(row => row.fails)) throw Error("Missing checked failure detail");
     const failure = detail == null ? null : read(detail, "failure");
-    return { operations, issues, failure };
+    for (const owner of resources.values()) {
+        if (!operations.some(row => row.key === owner.retire)) throw Error(owner.retire + " missing retirement");
+    }
+    return { operations, issues, failure, resources: [...resources.values()] };
 }

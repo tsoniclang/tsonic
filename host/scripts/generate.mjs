@@ -46,12 +46,12 @@ function packageFiles(shared, operations, options) {
 
 export function generateHost(program, manifest, inputs) {
     const options = configuration(inputs);
-    const { operations, issues, failure } = plan(program, manifest, options, lower);
+    const { operations, issues, failure, resources } = plan(program, manifest, options, lower);
     const info = failureLayout(failure);
     const files = new Map(), shared = new Map();
-    rust(files, operations, info, options.symbols);
+    rust(files, operations, info, options.symbols, resources);
     const facts = project(shared, operations, info, options);
-    readers(shared, operations, info);
+    readers(shared, operations, info, resources);
     packageFiles(shared, operations, options);
     for (const [file, source] of shared) files.set("package/" + file, source);
     return { files, shared, facts, issues, archive: options.archive, operations };

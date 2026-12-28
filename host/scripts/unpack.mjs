@@ -81,6 +81,12 @@ function body(type, context, fixed) {
 }
 
 export function decodeResult(type, context) {
+    if (type.kind === "resource") return [
+        "if (status !== 0) unexpected(status, reply);", "padding(reply, 16);",
+        "const slot = unsigned(reply, 0, 8);", "const turn = unsigned(reply, 8, 8);",
+        'if (slot === 0 || turn === 0) stop("Invalid service owner");',
+        "return new " + type.label + "(slot, turn);"
+    ];
     if (type.width !== null) {
         const lines = ["if (status !== 0) unexpected(status, reply);", "padding(reply, " + type.width + ");"];
         if (type.kind !== "void") lines.push("return " + one(type, context, true, "0") + ";");
