@@ -3,10 +3,10 @@ import { decimal } from "../platform/format.js";
 import { Invoke } from "../tree/expression.js";
 import { type PinnedFrame, directSequence, immediateTask, pinAsyncSequence, pinSequence, runningLocal, runningIndependent } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
-import { expression, taskResult } from "./code.js";
+import { expression } from "./code.js";
 import { binding } from "./names.js";
 import type { WorkerEntries, Driver, DriverCall, Subscription } from "../tree/item.js";
-import { damaged } from "./runtime.js";
+import { damaged, taskResult } from "./runtime.js";
 import type { Writer } from "./writer.js";
 
 export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
@@ -298,7 +298,7 @@ function beginTask(out: mut<Writer>): void {
     out.text("        require(site)?;\n");
     out.text("        let reply = Rc::new(Reply::new(release));\n");
     out.text("        let mut future = Box::pin(future);\n");
-    out.text("        if let Poll::Ready(answer) = future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {\n");
+    out.text("        if let Poll::Ready(answer) = Pin::as_mut(&mut future).poll(&mut Context::from_waker(Waker::noop())) {\n");
     out.text("            reply.publish(answer)?;\n");
     out.text("            return Ok(Task { reply, ticket: None });\n        }\n");
     out.text("        let target = reply.clone();\n");

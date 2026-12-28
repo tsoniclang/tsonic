@@ -1,6 +1,6 @@
 import { concat } from "../platform/format.js";
-import { Error, type mut, type uint32 } from "@platform/core";
-import type { OwnerSlot, RuntimeOperation } from "../tree/expression.js";
+import { Error, is, type mut, type uint32 } from "@platform/core";
+import { type OwnerSlot, type RuntimeOperation, TaskStart } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { binding } from "./names.js";
@@ -160,7 +160,7 @@ export function damaged(out: mut<Writer>, message: string): void {
     out.text("); std::process::abort() }");
 }
 
-export function releaseArgument(out: mut<Writer>, release: uint32): void {
+function releaseArgument(out: mut<Writer>, release: uint32): void {
     if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release");
     else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
 }
@@ -280,4 +280,23 @@ export function addressEnd(out: mut<Writer>, name: string): void {
     else if (name === "raw-constant") out.text(".cast_mut().cast())");
     else if (name === "raw-store") out.text(".map_or(core::ptr::null_mut(), |p| p.as_ptr().cast())");
     else if (name === "raw-store-const") out.text(".map_or(core::ptr::null(), |p| p.as_ptr().cast_const().cast())");
+}
+
+// A fallible table can contain a plain implementation.
+export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+    const driver = out.driver;
+    if (is<TaskStart>(effect)) out.text(driver ? "crate::tsonic_driver::begin(" : "tsonic_runtime::task::begin(");
+    else if (!effect) out.text("Ok(");
+}
+
+export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
+    if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
+    else if (!effect) out.text(")");
+}
+export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
+    releaseArgument(out, release);
+    if (place === null) return out.text(").await");
+    out.text(", ");
+    quote(out, place);
+    out.text(")");
 }

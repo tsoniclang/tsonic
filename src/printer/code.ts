@@ -1,11 +1,11 @@
 import { adapterInputs, adapterEnd } from "./types.js";
-import { releaseArgument, addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
+import { openCall, closeCall, taskResult, addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { forwarded, rawPlace, scope } from "./access.js";
-import { OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
+import { OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern } from "./names.js";
@@ -325,7 +325,9 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         return;
     }
     const typed = row.form.typed;
-    if (!typed) out.text("unsafe { ");
+    if (!typed) {
+        out.text("unsafe { ");
+    }
     out.text(row.alias);
     if (capture === null) out.text(typed ? "::Plain(" : "::plain(");
     else {
@@ -359,18 +361,25 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
     if (!fails) out.text(".expect(\"verified infallible call\")");
     else if (propagate) out.text("?");
 }
-function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
-    const raw = rawPlace(tree, row.callee);
-    out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
-    plain(out, tree, row.callee, true);
-    if (raw) out.text(" }");
-    out.text(row.typed ? "; function.call(" : "; unsafe { (function.call())(function.environment()");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (!row.typed || i !== 0) out.text(", ");
+function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propagate: boolean): void {
+    const typed = is<Rewrite>(row) ? row.form.typed : row.typed;
+    if (is<Indirect>(row)) {
+        const raw = rawPlace(tree, row.callee);
+        out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
+        plain(out, tree, row.callee, true);
+        if (raw) out.text(" }");
+    } else out.text("{ let function = &by");
+    if (typed) out.text("; function.call(");
+    else {
+        out.text("; unsafe { (function.call())(function.environment()");
+    }
+    if (is<Rewrite>(row)) out.text(typed ? "found" : ", found");
+    else for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (!typed || i !== 0) out.text(", ");
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
-    out.text(row.typed ? ") }" : ") } }");
-    callResult(out, row.fails, propagate);
+    out.text(typed ? ") }" : ") } }");
+    if (is<Indirect>(row)) callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
     out.text("(");
@@ -416,7 +425,7 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
     out.text("; tsonic_runtime::pattern::rewrite(text, pattern, ");
     out.text(row.all ? "true" : "false");
     out.text(row.form.plain ? ", |found| Ok(" : ", |found| ");
-    out.text(row.form.typed ? "by.call(found)" : "unsafe { (by.call())(by.environment(), found) }");
+    indirect(out, tree, row, false);
     out.text(row.form.plain ? ")) }" : ") }");
     if (!row.fails) out.text(".expect(\"verified infallible replacement\")");
     else if (propagate) out.text("?");
@@ -492,24 +501,6 @@ function template(out: mut<Writer>, tree: Tree, row: Template): void {
     out.text("))");
 }
 
-// A fallible table can contain a plain implementation.
-export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
-    const driver = out.driver;
-    if (is<TaskStart>(effect)) out.text(driver ? "crate::tsonic_driver::begin(" : "tsonic_runtime::task::begin(");
-    else if (!effect) out.text("Ok(");
-}
-
-export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
-    if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
-    else if (!effect) out.text(")");
-}
-export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
-    releaseArgument(out, release);
-    if (place === null) return out.text(").await");
-    out.text(", ");
-    quote(out, place);
-    out.text(")");
-}
 function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField | Tuple): void {
     if (is<Tuple>(row)) {
         out.text("(");

@@ -292,7 +292,6 @@ src/printer/code.ts	remap	else if (action === "block") out.text("unsafe { core::
 src/printer/code.ts	remap	else if (action === "read") out.text("unsafe { payload.as_ref() }.clone()");
 src/printer/code.ts	remap	else if (action === "rebox") out.text("tsonic_runtime::Block::new(unsafe { payload.as_ref() }.clone())");
 src/printer/code.ts	remap	out.text("::Object(&raw const **payload)");
-src/printer/code.ts	rewrite	out.text(", |found| unsafe { (by.call())(by.environment(), found) }) }");
 src/printer/frame.ts	pinned	if (manual) out.text("unsafe { ");
 src/printer/frame.ts	pinned	out.text("unsafe { tsonic_runtime::sequence::local::<_, _, ");
 src/printer/module.ts	exportResult	else if (gate.mode === "loan") out.text(row.changes ? "unsafe { &mut *result }" : "unsafe { &*result }");
