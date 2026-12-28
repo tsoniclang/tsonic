@@ -15,7 +15,7 @@ import { runtimeAsyncSequence, runtimeBox, runtimeGuard, runtimeKeep, runtimeLoo
     runtimeReturned, runtimeShared, runtimeSpace, runtimeTask, runtimeThread, runtimeUnionLoan, runtimeWeak, runtimeWhich, runtimeWideLoan } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Intrinsic, intrinsicArray, intrinsicChange, intrinsicList, intrinsicNoneType, intrinsicOptional, intrinsicPointer, intrinsicUntracked, intrinsicRead, intrinsicSpan,
-    intrinsicUInt8 } from "../../tree/intrinsic.js";
+    intrinsicInt64, intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { Parameter, type Convention, conventionChange, conventionOwn, conventionPlace, conventionRead, CountName, originChange, originRead, SignatureInput,
     TruthName, Type, type TypeName } from "../../tree/type.js";
 import { type ExpressionId, reference } from "../frame/expression.js";
@@ -237,6 +237,11 @@ export function cellOwner(link: mut<Link>, payload: TypeId): Id<Type> {
 export function releaseCellName(payload: TypeId): string { return concat("release_cell_", decimal(payload.position)); }
 export function upgradeName(payload: TypeId): string { return concat("upgrade_cell_", decimal(payload.position)); }
 
+export function atomicAddress(link: Link, payload: TypeId): boolean {
+    const layout: borrow<ClassLayout | null> = link.program.classLayout(payload);
+    return layout !== null && layout.form.runtime === "pointer.Pointer";
+}
+
 function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {
     if (kind.same(kindShared) || kind.same(kindWeak)) {
         if (link.layout.nativeShared(link.program, payload)) {
@@ -255,7 +260,7 @@ function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, in
         const atomic = link.layout.threads.exposed(type) ? link.library("std.atomic", "Atomic") : link.runtime(runtimeLocalAtomic);
         // Mojo changes only numbers in one step.
         const bits = link.program.types.kind(payload).same(kindBoolean);
-        const cell = bits ? link.plain(intrinsicUInt8) : inside;
+        const cell = bits ? link.plain(intrinsicUInt8) : atomicAddress(link, payload) ? link.plain(intrinsicInt64) : inside;
         return typeOf1(link, atomic, cell);
     }
     if (kind.same(kindMutex) || kind.same(kindGuard)) {

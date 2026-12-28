@@ -146,7 +146,7 @@ function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: 
     if (family.same(builtRegExp.family)) return patternCall(frame, source, id, operation, built);
     if (family.same(builtUnknown.family)) return unknownCall(frame, source, operation, target);
     if (family.same(familyPlace)) return exchange(frame, source, operation);
-    return resourceCall(frame, source, id, operation, built);
+    return resourceCall(frame, source, id, operation, target);
 }
 
 export function call(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {

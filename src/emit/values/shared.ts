@@ -1,23 +1,26 @@
 // The operations of `Shared`, `Weak`, `Atomic` and `Mutex`, and the text of an error.
-import type { Call } from "@core/operations/call";
+import { IdList } from "@base/identity/list";
+import type { BuiltInTarget, Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
-import { Error, is, type mut } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindBoolean, kindShared } from "@types/domains/domains";
-import { builtAtomic, builtErrorText, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade,
+import { builtAtomic, builtAtomicExchange, builtCompareExchange, builtFetchAdd, builtErrorText, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade,
     builtWeaken } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeLendstate, runtimeLockmutex, type RuntimeName, runtimeUpgradeweak, runtimeWeakof } from "../../runtime/catalog.js";
-import { ListLiteral } from "../../tree/expression.js";
-import { intrinsicUInt8 } from "../../tree/intrinsic.js";
+import { runtimeAtomicAdd, runtimeAtomicCompare, runtimeAtomicExchange, runtimeAtomicLoad, runtimeAtomicStore,
+    runtimeLockmutex, type RuntimeName, runtimeUpgradeweak, runtimeWeakof } from "../../runtime/catalog.js";
+import { CountName, type Type } from "../../tree/type.js";
+import { type Expression, ListLiteral, Specialize } from "../../tree/expression.js";
+import { intrinsicInt, intrinsicInt64, intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { operatorNotEqual } from "../../tree/operator.js";
-import { runtimeCall } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, named, reference, take, typeValue } from "../frame/expression.js";
+import { requirePlace } from "../adapters/apply.js";
+import { binary, type ExpressionId, integer, invoke, invoke1, member, method0, named, reference, take, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import type { Frame } from "../frame/frame.js";
 import { input, inputType, plainCall } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 import { initialCell } from "../types/cell.js";
-import { upgradeName, valueType } from "../types/typing.js";
+import { atomicAddress, upgradeName, valueType } from "../types/typing.js";
 
 // failure.text
 function errorText(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
@@ -53,13 +56,34 @@ export function sharedOwner(link: mut<Link>, output: TypeId, value: ExpressionId
     return invoke1(link.tree, callee, item);
 }
 
-function truths(source: Source, payload: TypeId): boolean { return source.program.types.kind(payload).same(kindBoolean); }
+// The pointer conversion preserves a nonnull address on the supported 64-bit hosts.
+function toWord(link: mut<Link>, payload: TypeId, value: ExpressionId): ExpressionId {
+    const pointer = atomicAddress(link, payload);
+    if (!pointer && !link.program.types.kind(payload).same(kindBoolean)) return value;
+    let word = value;
+    if (pointer) {
+        const address = link.plain(intrinsicInt);
+        const read = typeValue(link.tree, address);
+        word = invoke1(link.tree, read, value);
+    }
+    const type = link.plain(pointer ? intrinsicInt64 : intrinsicUInt8);
+    const callee = typeValue(link.tree, type);
+    return invoke1(link.tree, callee, word);
+}
 
-// The number for a truth value, which is what Mojo changes in one step.
-function asNumber(frame: mut<Frame>, value: ExpressionId): ExpressionId {
-    const type = frame.link.plain(intrinsicUInt8);
-    const callee = typeValue(frame.link.tree, type);
-    return invoke1(frame.link.tree, callee, value);
+function fromWord(link: mut<Link>, payload: TypeId, word: ExpressionId): ExpressionId {
+    if (link.program.types.kind(payload).same(kindBoolean)) {
+        const zero = integer(link.tree, 0);
+        return binary(link.tree, operatorNotEqual, word, zero);
+    }
+    if (!atomicAddress(link, payload)) return word;
+    const address = link.plain(intrinsicInt);
+    const convert = typeValue(link.tree, address);
+    const bits = invoke1(link.tree, convert, word);
+    const input = named(link.tree, "unsafe_from_address", bits);
+    const type = valueType(link, payload);
+    const make = typeValue(link.tree, type);
+    return invoke1(link.tree, make, input);
 }
 
 // Atomic[Int32](value)
@@ -68,31 +92,43 @@ function atomic(frame: mut<Frame>, source: Source, operation: Call): ExpressionI
     const result = operation.result;
     if (result === null) throw new Error("Expected a result for an atomic constructor");
     const type = source.slot(result).type;
-    const given = truths(source, source.program.types.argument(type, 0)) ? asNumber(frame, value) : value;
+    const given = toWord(frame.link, source.program.types.argument(type, 0), value);
     const form = valueType(frame.link, type);
     const callee = typeValue(frame.link.tree, form);
     return invoke1(frame.link.tree, callee, given);
 }
 
-// x.load(), or x.load() != 0 for a truth value
-function loaded(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
-    const payload = source.program.types.argument(inputType(source, operation, 0), 0);
-    const place = input(frame, source, operation, 0);
-    const value = method0(frame.link.tree, place, "load");
-    if (!truths(source, payload)) return value;
-    const zero = integer(frame.link.tree, 0);
-    return binary(frame.link.tree, operatorNotEqual, value, zero);
+function atomicName(built: BuiltIn): RuntimeName {
+    if (built.same(builtLoad)) return runtimeAtomicLoad;
+    if (built.same(builtStore)) return runtimeAtomicStore;
+    if (built.same(builtCompareExchange)) return runtimeAtomicCompare;
+    if (built.same(builtAtomicExchange)) return runtimeAtomicExchange;
+    if (built.same(builtFetchAdd)) return runtimeAtomicAdd;
+    throw new Error("No ordered operation for this resource");
 }
 
-// lendstate(x)[].store(value): the program has a loan for reading, and Mojo asks for one for change.
-function stored(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
+// Static orders are absent from the runtime operands. Every value is prepared exactly once.
+function ordered(frame: mut<Frame>, source: Source, operation: Call, target: BuiltInTarget): ExpressionId {
+    const orders = target.orders;
+    if (orders === null) throw new Error("An atomic operation needs its closed orders");
     const payload = source.program.types.argument(inputType(source, operation, 0), 0);
+    let parameters = new IdList<Type>();
+    parameters.append(frame.link.plain(new CountName(orders.success.code)));
+    const failure = orders.failure;
+    if (failure !== null) parameters.append(frame.link.plain(new CountName(failure.code)));
+    const binding = frame.link.runtime(atomicName(target.operation));
+    const types = frame.link.tree.types.run(parameters);
+    const callee = frame.link.tree.expressions.add(new Specialize(binding, types));
+    let given = new IdList<Expression>();
     const place = input(frame, source, operation, 0);
-    const value = input(frame, source, operation, 1);
-    const given = truths(source, payload) ? asNumber(frame, value) : value;
-    const pointer = runtimeCall(frame.link, runtimeLendstate, place);
-    const target = load(frame.link.tree, pointer, true);
-    return method1(frame.link.tree, target, "store", given);
+    if (!target.operation.same(builtLoad)) requirePlace(frame.link, place);
+    given.append(place);
+    for (let position: uint32 = 1; position < operation.inputs.count; position += 1) {
+        const value = input(frame, source, operation, position);
+        given.append(toWord(frame.link, payload, value));
+    }
+    const word = invoke(frame.link.tree, callee, given);
+    return target.operation.same(builtStore) ? word : fromWord(frame.link, payload, word);
 }
 
 // The operations that are one call of the runtime with the same inputs.
@@ -103,7 +139,8 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
 }
 
 // An operation of a resource of the language.
-export function resourceCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, built: BuiltIn): ExpressionId {
+export function resourceCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId {
+    const built = target.operation;
     if (built.same(builtWeaken) || built.same(builtUpgrade)) {
         const payload = source.program.types.argument(inputType(source, operation, 0), 0);
         if (frame.link.layout.sharedCell(source.program, payload)) {
@@ -132,7 +169,6 @@ export function resourceCall(frame: mut<Frame>, source: Source, id: OperationId,
     if (built.same(builtErrorText)) return errorText(frame, source, operation);
     if (built.same(builtShared) || built.same(builtMutex)) return made(frame, source, operation);
     if (built.same(builtAtomic)) return atomic(frame, source, operation);
-    if (built.same(builtLoad)) return loaded(frame, source, operation);
-    if (built.same(builtStore)) return stored(frame, source, operation);
+    if (target.orders !== null) return ordered(frame, source, operation, target);
     throw new Error("An operation that does not belong here");
 }

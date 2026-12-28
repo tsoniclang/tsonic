@@ -1,7 +1,7 @@
 # Loans, places that Mojo does not follow, and types whose release is planned.
 
 from std.memory import MaybeUninit
-from std.atomic import Atomic
+from std.atomic import Atomic, Ordering
 
 comptime Read = ImmUnsafeAnyOrigin
 comptime Change = MutUnsafeAnyOrigin
@@ -47,6 +47,92 @@ def lendstate[T: Movable & Deinitable](ref place: Atomic[T]) -> Pointer[Atomic[T
 def lendstate[T: ImplicitlyCopyable & Deinitable](ref place: LocalAtomic[T]) -> Pointer[LocalAtomic[T], Change]:
     # The shared type proof excludes concurrent access to a local cell.
     return Pointer(to=place).unsafe_mut_cast[True]()
+
+
+# The shared order codes are not the numbers used by std.atomic.
+comptime _order[code: Int] = (
+    Ordering.relaxed if code == 0 else
+    Ordering.acquire if code == 1 else
+    Ordering.release if code == 2 else
+    Ordering.acquire_release if code == 3 else Ordering.sequential
+)
+
+
+@always_inline
+def atomicload[order: Int, //, dtype: DType](cell: Atomic[Scalar[dtype]]) -> Scalar[dtype]:
+    return cell.load[ordering=_order[order]]()
+
+
+@always_inline
+def atomicstore[order: Int, //, dtype: DType](ref cell: Atomic[Scalar[dtype]], next: Scalar[dtype]):
+    lendstate(cell)[].store[ordering=_order[order]](next)
+
+
+@always_inline
+def atomiccompare[success: Int, failure: Int, //, dtype: DType](
+    ref cell: Atomic[Scalar[dtype]], var expected: Scalar[dtype], desired: Scalar[dtype]
+) -> Scalar[dtype]:
+    # Strong CAS leaves expected unchanged on success and replaces it on mismatch.
+    _ = lendstate(cell)[].compare_exchange[
+        success_ordering=_order[success], failure_ordering=_order[failure]
+    ](expected, desired)
+    return expected
+
+
+@always_inline
+def atomicexchange[order: Int, //, dtype: DType](
+    ref cell: Atomic[Scalar[dtype]], desired: Scalar[dtype]
+) -> Scalar[dtype]:
+    var observed = cell.load[ordering=Ordering.relaxed]()
+    while not lendstate(cell)[].compare_exchange[
+        success_ordering=_order[order], failure_ordering=Ordering.relaxed
+    ](observed, desired):
+        pass
+    return observed
+
+
+@always_inline
+def atomicadd[order: Int, //, dtype: DType](ref cell: Atomic[Scalar[dtype]], delta: Scalar[dtype]) -> Scalar[dtype]:
+    return lendstate(cell)[].fetch_add[ordering=_order[order]](delta)
+
+
+# The closed exposure decision permits ordinary access only on these cells.
+@always_inline
+def atomicload[order: Int, //, dtype: DType](cell: LocalAtomic[Scalar[dtype]]) -> Scalar[dtype]:
+    return cell.load()
+
+
+@always_inline
+def atomicstore[order: Int, //, dtype: DType](ref cell: LocalAtomic[Scalar[dtype]], next: Scalar[dtype]):
+    lendstate(cell)[].store(next)
+
+
+@always_inline
+def atomiccompare[success: Int, failure: Int, //, dtype: DType](
+    ref cell: LocalAtomic[Scalar[dtype]], expected: Scalar[dtype], desired: Scalar[dtype]
+) -> Scalar[dtype]:
+    var observed = cell.load()
+    if observed == expected:
+        lendstate(cell)[].store(desired)
+    return observed
+
+
+@always_inline
+def atomicexchange[order: Int, //, dtype: DType](
+    ref cell: LocalAtomic[Scalar[dtype]], desired: Scalar[dtype]
+) -> Scalar[dtype]:
+    var observed = cell.load()
+    lendstate(cell)[].store(desired)
+    return observed
+
+
+@always_inline
+def atomicadd[order: Int, //, dtype: DType](
+    ref cell: LocalAtomic[Scalar[dtype]], delta: Scalar[dtype]
+) -> Scalar[dtype]:
+    var observed = cell.load()
+    lendstate(cell)[].store(observed + delta)
+    return observed
 
 
 @always_inline
