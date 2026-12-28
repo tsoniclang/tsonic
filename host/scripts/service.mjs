@@ -76,7 +76,7 @@ fn transfer<const N: usize, const M: usize>(
 const tickets = `struct Slot {
     turn: u64,
     bytes: Option<Vec<u8>>,
-    owners: Option<Batch>,
+    owners: Option<TicketOwners>,
 }
 
 static TICKETS: Mutex<Vec<Slot>> = Mutex::new(Vec::new());
@@ -85,7 +85,7 @@ fn publish(output: &mut [u8], bytes: Vec<u8>, status: u32) -> Checked<u32> {
     offer(output, bytes, status, None)
 }
 
-fn offer(output: &mut [u8], bytes: Vec<u8>, status: u32, owners: Option<Batch>) -> Checked<u32> {
+fn offer(output: &mut [u8], bytes: Vec<u8>, status: u32, owners: Option<TicketOwners>) -> Checked<u32> {
     let count = u64::try_from(bytes.len()).map_err(|_| INTERNAL)?;
     let mut table = TICKETS.lock().map_err(|_| INTERNAL)?;
     let index = match table.iter().position(|row| row.bytes.is_none() && row.owners.is_none() && row.turn < u64::MAX) {
@@ -125,7 +125,7 @@ fn claim(slot: u64, turn: u64, length: usize) -> Checked<Vec<u8>> {
     })
 }
 
-fn abandon(slot: u64, turn: u64) -> Checked<Option<Batch>> {
+fn abandon(slot: u64, turn: u64) -> Checked<Option<TicketOwners>> {
     access(slot, turn, |row| {
         row.bytes = None;
         Ok(row.owners.take())
@@ -151,8 +151,9 @@ export function service({ take, release, finish }, guarded) {
         "})?;",
         "batch.commit();",
         "Ok(0)"
-    ]) : "type Batch = ();";
-    return [ranges, tickets, consume, abandon, complete].join("\n\n");
+    ]) : "";
+    const storage = guarded ? "type TicketOwners = Batch<0>;" : "type TicketOwners = ();";
+    return [ranges, storage, tickets, consume, abandon, complete].join("\n\n");
 }
 
 export const append = `fn append(bytes: &mut Vec<u8>, value: &[u8]) -> Checked<()> {

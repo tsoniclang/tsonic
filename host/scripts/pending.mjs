@@ -4,31 +4,43 @@ export const pending = `struct Pending {
     cancel: fn(Token) -> Checked<()>,
 }
 
-struct Batch {
+struct Batch<const N: usize> {
     visible: Arc<std::sync::atomic::AtomicBool>,
-    owners: Vec<Pending>,
+    keys: [Option<Pending>; N],
+    used: usize,
+    dynamic: Vec<Pending>,
 }
 
-impl Batch {
+impl<const N: usize> Batch<N> {
     fn new() -> Self {
-        Self { visible: Arc::new(std::sync::atomic::AtomicBool::new(false)), owners: Vec::new() }
+        Self {
+            visible: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            keys: [const { None }; N], used: 0, dynamic: Vec::new()
+        }
     }
 
     fn insert<T>(&mut self, table: &Owners<T>, value: T, cancel: fn(Token) -> Checked<()>) -> Checked<Token> {
-        self.owners.try_reserve(1).map_err(|_| INTERNAL)?;
+        if N == 0 { self.dynamic.try_reserve(1).map_err(|_| INTERNAL)?; }
+        else if self.used >= N { return Err(INTERNAL); }
         let token = table.place(value, Some(self.visible.clone()))?;
-        self.owners.push(Pending { token, cancel });
+        let key = Pending { token, cancel };
+        if N == 0 { self.dynamic.push(key); }
+        else {
+            self.keys[self.used] = Some(key);
+            self.used += 1;
+        }
         Ok(token)
     }
 
-    fn commit(mut self) {
+    fn commit(self) {
         self.visible.store(true, Ordering::Release);
-        self.owners.clear();
     }
 
     fn abandon(&mut self) -> Checked<()> {
         let mut failed = false;
-        for entry in self.owners.drain(..).rev() {
+        if self.visible.load(Ordering::Acquire) { return Ok(()); }
+        let fixed = self.keys[..self.used].iter_mut().rev().filter_map(Option::take);
+        for entry in fixed.chain(self.dynamic.drain(..).rev()) {
             let outcome = protect(|| (entry.cancel)(entry.token).map(|_| 0));
             if outcome != 0 { failed = true; }
         }
@@ -36,7 +48,7 @@ impl Batch {
     }
 }
 
-impl Drop for Batch {
+impl<const N: usize> Drop for Batch<N> {
     fn drop(&mut self) {
         // During an unwind the outer protection already returns the internal failure.
         if self.abandon().is_err() && !std::thread::panicking() {
@@ -57,10 +69,22 @@ export function cancel(owner, operations) {
     ].join("\n");
 }
 
-export function hasOwners(type) {
-    if (type.kind === "resource") return true;
-    if (type.item) return hasOwners(type.item);
-    if (type.fields) return type.fields.some(field => hasOwners(field.value));
-    if (type.cases) return type.cases.some(arm => arm.value && hasOwners(arm.value));
-    return false;
+// Zero means no owners. A null bound needs variable rollback storage.
+export function ownerCount(type) {
+    if (type.kind === "resource") return 1;
+    if (type.item) {
+        const count = ownerCount(type.item);
+        if (type.kind === "list") return count === 0 ? 0 : null;
+        if (type.kind === "fixed" && count !== null) return type.extent * count;
+        return count;
+    }
+    const parts = type.fields ?? type.cases;
+    if (!parts) return 0;
+    let total = 0;
+    for (const { value } of parts) {
+        const count = value ? ownerCount(value) : 0;
+        if (count === null) return null;
+        total = type.cases ? Math.max(total, count) : total + count;
+    }
+    return total;
 }

@@ -56,7 +56,9 @@ function rustExport(row, i) {
 export function rust(files, operations, info, symbols, resources) {
     const guarded = operations.some(row => row.result.owners);
     const top = [service(symbols, guarded)];
-    if (guarded) top.push(pending, ...resources.map(item => cancel(item, operations)));
+    if (guarded || operations.some(row => row.result.fixedOwners)) {
+        top.push(pending, ...resources.map(item => cancel(item, operations)));
+    }
     if (operations.some(row => row.inputs.some(arg => arg.prepare))) top.push(inputReader);
     if (operations.some(row => composite(row.result))) top.push(packet);
     const fails = operations.some(row => row.fails);

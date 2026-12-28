@@ -1,4 +1,4 @@
-import { hasOwners } from "./pending.mjs";
+import { ownerCount } from "./pending.mjs";
 import { resourceInput } from "./resources.mjs";
 import { decodedInput } from "./input.mjs";
 
@@ -150,7 +150,8 @@ export function lower(row, types, resources = new Map()) {
         return { ...arg, expression: rustArgument(arg) };
     });
     const result = layout(row.result, "result", { ...owner, result: true });
-    result.owners = result.kind !== "resource" && hasOwners(result);
-    if (result.owners && result.width !== null) throw Error(row.key + " needs fixed owner group");
+    const count = result.kind === "resource" ? 0 : ownerCount(result);
+    result.owners = result.width === null && count !== 0;
+    result.fixedOwners = result.width === null ? 0 : count;
     return { ...row, inputs, result, shape: row.result, capacity: Math.max(24, result.width ?? 0) };
 }

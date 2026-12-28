@@ -10,6 +10,8 @@ function open(file, symbols) {
     const names = ["retire", "balance", "total"];
     return dlopen(resolve(file), {
         [symbols.entry(["credits", "issue"])]: call("int64", ...span),
+        [symbols.entry(["credits", "issuePair"])]: call("int64", "int64", ...span),
+        [symbols.entry(["credits", "maybeIssue"])]: call("int64", ...span),
         [symbols.entry(["credits", "distribute"])]: call("int64", ...span),
         [symbols.finish]: call(u, u),
         ...Object.fromEntries(names.map(name => [symbols.entry(["credits", name]), call(...span, ...span)])),
@@ -89,6 +91,29 @@ function check({ issue, call }) {
     assert(reused);
 }
 
+function fixedOwners({ call, fn }) {
+    const pair = Buffer.alloc(32);
+    assert.equal(fn("issuePair")(23n, 42n, pair, 31n), 3);
+    assert.equal(fn("issuePair")(23n, 42n, pair, 32n), 0);
+    const a = pair.subarray(0, 16);
+    const b = pair.subarray(16, 32);
+    assert.notDeepEqual(a, b);
+    assert.equal(call("balance", a, 0).readBigInt64LE(), 23n);
+    call("retire", a, 0);
+    assert.equal(call("balance", b, 0).readBigInt64LE(), 42n);
+    call("retire", b, 0);
+    const empty = Buffer.alloc(24, 33);
+    assert.equal(fn("maybeIssue")(0n, empty, 24n), 0);
+    assert.deepEqual(empty.subarray(4), Buffer.alloc(20));
+    const full = Buffer.alloc(24, 33);
+    assert.equal(fn("maybeIssue")(9n, full, 24n), 0);
+    assert.notEqual(full.readUInt32LE(), empty.readUInt32LE());
+    assert.equal(full.readUInt32LE(20), 0);
+    const credit = full.subarray(4, 20);
+    assert.equal(call("balance", credit, 0).readBigInt64LE(), 9n);
+    call("retire", credit, 0);
+}
+
 function publication({ call, batch }) {
     const early = batch(2n);
     early.finish(3);
@@ -145,6 +170,7 @@ export async function checkCredits(file, settings) {
     const client = bind(handle, symbols);
     check(client);
     publication(client);
+    fixedOwners(client);
     const key = client.issue(31n);
     const results = await Promise.all([race(file, key, settings), race(file, key, settings)]);
     assert.deepEqual(results.sort(), [0, 2]);

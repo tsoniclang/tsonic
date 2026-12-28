@@ -97,15 +97,16 @@ function count(expr) {
 export function packed(type) {
     const body = encode(type, "(&value)", 0);
     if (type.width === null) return [
-        ...(type.owners ? ["let mut pending = Batch::new();"] : []),
+        ...(type.owners ? ["let mut pending = Batch::<0>::new();"] : []),
         "let mut packet = Packet::Variable(Vec::new());", ...body,
         "let Packet::Variable(bytes) = packet else { return Err(INTERNAL) };",
         type.owners ? "offer(output, bytes, 1, Some(pending))" : "publish(output, bytes, 1)"
     ];
     return [
+        ...(type.fixedOwners ? ["let mut pending = Batch::<" + type.fixedOwners + ">::new();"] : []),
         "output.fill(0);", "let mut packet = Packet::Fixed(output, 0);", ...body,
         "if !matches!(packet, Packet::Fixed(_, " + type.width + ")) { return Err(INTERNAL); }",
-        "Ok(0)"
+        ...(type.fixedOwners ? ["pending.commit();"] : []), "Ok(0)"
     ];
 }
 

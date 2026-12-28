@@ -19,7 +19,8 @@ function next(type) {
 }
 
 function one(type, context, fixed, offset) {
-    if (type.kind === "resource") return "decode" + type.label + "(reader)";
+    if (type.kind === "resource") return fixed ? "decode" + type.label + "At(reply, " + offset + ")" :
+        "decode" + type.label + "(reader)";
     if (!packed.has(type.kind)) return fixed ? expression(type, offset) : next(type);
     const key = (fixed ? "fixed:" : "dynamic:") + type.typeId + ":" + type.label;
     const args = fixed ? "(reply, " + offset + ")" : "(reader)";

@@ -235,6 +235,14 @@ function moduleText(rows, wire, files, resources) {
                 "    return new " + name + "(slot, turn);", "}", ""
             ].join("\n"));
         }
+        if (rows.some(([, row]) => row.result.fixedOwners)) {
+            for (const name of names) methods.push([
+                "function decode" + name + "At(reply: Slice<uint8>, at: uint32): " + name + " {",
+                "    const slot = unsigned(reply, at, 8);", "    const turn = unsigned(reply, at + 8, 8);",
+                '    if (slot === 0 || turn === 0) stop("Invalid service owner");',
+                "    return new " + name + "(slot, turn);", "}", ""
+            ].join("\n"));
+        }
         imports.set("handles", names);
         const own = resources.filter(item => item.module === module).map(item => item.label);
         if (own.length) methods.push('export { ' + own.join(", ") + ' } from "' + wire + 'handles";');

@@ -29,3 +29,12 @@ export type Letter = { credits: Credit[], label: string };
 export function distribute(n: int64): Letter {
     return { credits: [new Credit(n), new Credit(n + 1)], label: "pair" };
 }
+
+export function issuePair(first: int64, second: int64): Credit[2] {
+    return [new Credit(first), new Credit(second)];
+}
+
+export function maybeIssue(amount: int64): Credit | null {
+    if (amount === 0) return null;
+    return new Credit(amount);
+}
