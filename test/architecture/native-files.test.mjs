@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkTargetFiles } from "./target-files.mjs";
 
@@ -10,9 +11,9 @@ const moduleFile = join(compiler, "test/architecture/native-files.mjs");
 const { checkNativeFiles } = await import(pathToFileURL(moduleFile).href);
 
 const approved = [
-    ["platform-csharp/src/network/SocketCalls.cs", 18, "49b012596b377874f53081d82f0f3b97a8f1abb88a74c417849fe4d6ee8238af",
+    ["platform-csharp/src/native/SocketCalls.cs", 18, "49b012596b377874f53081d82f0f3b97a8f1abb88a74c417849fe4d6ee8238af",
         "Claude and Ada, 28 December 2026, 260 and A-2468. Platform C# LLD §3. Two address constructors, two membership options and the typed socket error."],
-    ["platform-rust/src/native.rs", 61, "6aafb971d51594462df9808158eae47df34665f64fd5a4376c75e63b23b550d5",
+    ["platform-rust/src/native/native.rs", 61, "6aafb971d51594462df9808158eae47df34665f64fd5a4376c75e63b23b550d5",
         "Owner approval 2026-12-28, platform-rust LLD §S4.2 and child-service.md. Signal handler, install, Previous, restore and the prepare hook for setsid and dup2."],
 ];
 // Frozen unapproved source. Retire a row with its file. Never add rows here.
@@ -87,6 +88,42 @@ checkTargetFiles(root, [
         tests: "Part 9 suspension traces, registration failure and microtask order."
     }))
 ]);
+// The inventory checks exact bytes and review decisions. Check placement
+// and reachability independently, including files not yet on that list.
+function platformSources(folder, headers, bodies) {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+        const path = join(folder, entry.name);
+        if (entry.isDirectory()) platformSources(path, headers, bodies);
+        else if (entry.name.endsWith(".ts")) headers.push(path);
+        else if (/\.(?:js|mjs|cjs|cs|csx|rs|mojo|🔥|c|h)$/i.test(entry.name)) bodies.push(path);
+    }
+}
+
+function checkHeaders(target, ts) {
+    const folder = join(root, "platform-" + target, "src");
+    const headers = [], bodies = [];
+    platformSources(folder, headers, bodies);
+    const imports = new Set();
+    for (const path of headers) {
+        const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+        for (const item of source.statements) {
+            if (!ts.isImportDeclaration(item) || !ts.isStringLiteral(item.moduleSpecifier)) continue;
+            const clause = item.importClause;
+            if (!clause || clause.isTypeOnly) continue;
+            const group = clause.namedBindings;
+            if (!clause.name && (!group || (ts.isNamedImports(group) && !group.elements.some(e => !e.isTypeOnly)))) continue;
+            const from = item.moduleSpecifier.text;
+            if (from.startsWith("./") || from.startsWith("../")) imports.add(resolve(dirname(path), from));
+        }
+    }
+    for (const path of bodies) {
+        assert.equal(dirname(path), join(folder, "native"), "Native file outside src/native " + path);
+        assert(imports.has(path), "No platform header imports " + path);
+    }
+}
+
+const ts = createRequire(join(compiler, "package.json"))("typescript");
+for (const target of ["js", "rust", "mojo", "csharp"]) checkHeaders(target, ts);
 checkNativeFiles(root, approved, remaining);
 if (process.argv.includes("--publish")) {
     const folder = process.cwd();

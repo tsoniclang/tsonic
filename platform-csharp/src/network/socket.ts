@@ -1,5 +1,5 @@
 import { unsafe } from "lang:unsafe";
-import { SocketCalls } from "./SocketCalls.cs";
+import { SocketCalls } from "../native/SocketCalls.cs";
 import { SocketAddress } from "System.Net";
 import { SocketFlags, SocketOptionLevel, SocketOptionName } from "System.Net.Sockets";
 import { AddressFamily, ProtocolType, Socket, SocketShutdown, SocketType } from "System.Net.Sockets";

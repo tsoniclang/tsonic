@@ -1,4 +1,4 @@
-import { SocketCalls } from "./SocketCalls.cs";
+import { SocketCalls } from "../native/SocketCalls.cs";
 import { BitConverter } from "System";
 import { Dns, EndPoint, IPAddress, SocketAddress } from "System.Net";
 import { NetworkInterface } from "System.Net.NetworkInformation";
