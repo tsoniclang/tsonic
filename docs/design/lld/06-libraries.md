@@ -265,6 +265,9 @@ For the JavaScript build of the Mojo command, pass each authored
 module as source bytes with its auto imports and `named: null`.
 Native contracts live in the source. Only the programmatic reader
 supplies named rows. The host table supplies implementations.
+For the command host, use the process module for both platform
+and architecture. Select Linux on x64 and macOS on arm64.
+Leave any other pair without a selected system.
 
 `render.mojo` beside `render.ts` implements its external declarations.
 
