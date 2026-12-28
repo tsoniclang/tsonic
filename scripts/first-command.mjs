@@ -13,13 +13,19 @@ import { accepted, collect, emitted, prepared, providers, position, write } from
 const { state } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
 
 // As in the package that the command builds, so that both have the same modules.
-const program = "project", inside = "src/", node = "@tsonic/node-js";
+const program = "project", inside = "src/", node = "@tsonic/node-js", common = "@tsonic/common";
 
 // The names of Node, as the reader describes them. What the reader leaves out is not told to the compiler here. The build
 // by the command itself checks this too.
-export async function described(api, project, rows) {
+export async function described(api, project, rows, installed = join(root, "node_modules", node)) {
     const { describe, find } = await import("../libraries/describe.mjs");
-    const uses = rows.map(({ specifier, names }) => ({ library: find(specifier, root), names })), modules = supported(describe(root, uses, api.spelledMembers(project)), support);
+    const uses = rows.map(({ instance, specifier, names }) => {
+        const folder = instance === node ? installed : instance === common ? join(root, "node_modules", common) : root;
+        const library = find(specifier, folder);
+        if (!library.found) throw new Error(library.reason);
+        return { library, names };
+    });
+    const modules = supported(describe(root, uses, api.spelledMembers(project)), support);
     for (const row of modules) {
         api.describeModule(project, row.instance, row.module, row.native, row.content);
         for (const item of row.items) {
@@ -74,14 +80,16 @@ export async function firstCommand(api, directory, place, { exports, further = [
             const row = sources.get(module.slice(inside.length));
             return row === undefined ? null : { instance, module, bytes: Buffer.from(row.text), named: row.rules === null ? null : row };
         }
-        const bytes = readFileSync(join(library, module)), rules = join(library, module.replace(/ts$/, "rules.json"));
+        const folder = instance === common ? join(root, "node_modules", common, "src") : library;
+        const bytes = readFileSync(join(folder, module)), rules = join(folder, module.replace(/ts$/, "rules.json"));
         return { instance, module, bytes, named: existsSync(rules) ? { text: bytes.toString(), rules: JSON.parse(readFileSync(rules, "utf8")) } : null };
     };
     let modules = [];
     const project = await collect(api, false, selected.map(([path]) => source(program, inside + path)), {
         source,
-        library: (_, specifier) => specifier.startsWith("node:") ? source(node, specifier.slice("node:".length) + ".ts") : null,
-        others: async (project, rows) => { modules = await described(api, project, rows); },
+        library: (_, specifier) => specifier.startsWith("node:") ? source(node, specifier.slice("node:".length) + ".ts") :
+            specifier.startsWith("common:") ? source(common, specifier.slice("common:".length) + ".ts") : null,
+        others: async (project, rows) => { modules = await described(api, project, rows, installed); },
     });
     const checked = accepted(api, project), choices = api.createChoices(), options = api.createOptions(false);
     for (const [path, names] of selected) for (const name of names) api.selectName(choices, position(api, checked, program, inside + path), name);

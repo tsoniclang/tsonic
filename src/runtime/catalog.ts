@@ -53,6 +53,8 @@ export function needsOf(name: string): string | null {
     return name === positionFile.name ? positionFile.needs : null;
 }
 
+export const runtimeFailureDetail = new RuntimeFunction(faultFile, "failureDetail");
+export const runtimeInstallFailure = new RuntimeFunction(faultFile, "installFailure");
 export const runtimeFailure = new RuntimeFunction(faultFile, "Failure");
 export const runtimeDivisor = new RuntimeFunction(faultFile, "divisor");
 export const runtimeOverflow = new RuntimeFunction(faultFile, "overflow");

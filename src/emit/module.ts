@@ -1,3 +1,7 @@
+import { runtimeInstallFailure } from "../runtime/catalog.js";
+import { type Expression, FieldValue } from "../tree/expression.js";
+import { StartItem } from "../tree/module.js";
+import { integer, object, reference } from "./frame/expression.js";
 import { IdList } from "@base/identity/list";
 import { fieldKeyed, fieldRow, keyField } from "./values/place.js";
 import { Id } from "@base/identity/id";
@@ -108,6 +112,25 @@ function writeExport(link: mut<Link>, program: Program, module: OutputModule, ro
     link.item(new Export(binding, row.name));
 }
 
+// Import the selected home before executing a consumer. Install once, in that home.
+function writeFailure(link: mut<Link>, program: Program, layout: Layout, module: OutputModule): void {
+    const factory = link.links.report.factory;
+    if (factory === null) return;
+    const binding = link.instance(program, factory);
+    if (!program.instance(factory).module.same(module.module)) return;
+    let tags = new IdList<FieldValue>();
+    for (let i: uint32 = 0; i < rowCount(link.links.report.kinds); i += 1) {
+        const kind = rowAt(link.links.report.kinds, i);
+        const tag = integer(link.tree, layout.tags.at(kind.type));
+        tags.append(link.tree.fields.add(new FieldValue(kind.name, tag)));
+    }
+    let inputs = new IdList<Expression>();
+    inputs.append(reference(link.tree, binding));
+    inputs.append(object(link.tree, tags));
+    const installation = link.invoke(runtimeInstallFailure, inputs);
+    link.item(new StartItem(installation));
+}
+
 // Everything that the module contains. The order is that of the items.
 function writeAll(link: mut<Link>, program: Program, layout: Layout, module: OutputModule, exports: List<ExportLink>): void {
     for (let position: uint32 = 0; position < module.functions.count(); position += 1) {
@@ -140,6 +163,7 @@ export function emitModule(program: Program, layout: Layout, links: Links, file:
     let link = new Link(program, links, file);
     const exports = links.exports(file);
     try {
+        writeFailure(link, program, layout, module);
         writeAll(link, program, layout, module, exports);
     } catch (error) {
         return failed(program, link, move(error));

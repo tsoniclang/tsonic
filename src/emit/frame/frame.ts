@@ -3,7 +3,7 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
-import { runtimeErrorFrom, type RuntimeFunction } from "../../runtime/catalog.js";
+import { type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
 import { operatorEqual, operatorNotEqual } from "../../tree/operator.js";
@@ -34,7 +34,7 @@ export class FaultSite implements ImplicitlyCopyable {
 export function receipt(link: mut<Link>, body: Block): Protect {
     const caught = link.tree.bindings.add(new Binding("error"));
     const thrown = reference(link.tree, caught);
-    const error = link.invoke1(runtimeErrorFrom, thrown);
+    const error = link.nativeError(thrown);
     let handler = new IdList<Statement>();
     handler.append(link.tree.addStatement(new Raise(error)));
     const block = link.tree.block(handler);

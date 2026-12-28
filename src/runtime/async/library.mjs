@@ -7,15 +7,23 @@ export function textFrom(value) {
 }
 
 // Snapshot the provider's message once, at delivery.
-export function errorFrom(value) {
-    if (value instanceof Failure) return value;
+export function errorFrom(value, place = "") {
+    let code = null;
+    try {
+        if (value instanceof Failure) return value;
+        const supplied = value?.code;
+        if (typeof supplied === "string") code = supplied.toWellFormed();
+        else if (Number.isInteger(supplied) && (supplied | 0) === supplied) code = supplied;
+    } catch {
+        // A thrown object can refuse property access.
+    }
     let text = "An error of a library without a text";
     try {
         text = String(value instanceof Error ? value.message : value).toWellFormed();
     } catch {
         // The library failed while providing the text.
     }
-    return new Failure(text, { cause: value });
+    return new Failure(text, place, { cause: value }, code);
 }
 
 // An `Unknown` that can be missing, in the form of a union with a tag. It can be empty itself, and that is `null`.

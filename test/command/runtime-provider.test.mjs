@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { command, run } from "../support/project.mjs";
+
+const root = fileURLToPath(new URL("../..", import.meta.url));
+const manifest = () => JSON.parse(readFileSync(join(root, "package.json")));
+function project(source, replace) {
+    const cwd = mkdtempSync(join(tmpdir(), "js-provider-"));
+    const packages = join(cwd, "node_modules/@tsonic");
+    mkdirSync(packages, { recursive: true });
+    const wrapper = join(packages, "javascript");
+    if (!replace) symlinkSync(root, wrapper, "dir");
+    else {
+        const metadata = manifest();
+        replace(metadata);
+        mkdirSync(wrapper);
+        writeFileSync(join(wrapper, "package.json"), JSON.stringify(metadata));
+    }
+    symlinkSync(realpathSync(join(root, "node_modules/@tsonic/common")), join(packages, "common"), "dir");
+    const dependencies = { "@tsonic/common": manifest().dependencies["@tsonic/common"] };
+    writeFileSync(join(cwd, "package.json"), JSON.stringify({ type: "module", dependencies }));
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
+    mkdirSync(join(cwd, "src"));
+    writeFileSync(join(cwd, "src/main.ts"), source);
+    return cwd;
+}
+
+const pure = "export function main(): void {}";
+test("an unused failure provider contributes no factory to the output", () => {
+    const cwd = project(pure);
+    run(cwd, [command, "build"]);
+    const out = join(cwd, "out/js");
+    for (const file of readdirSync(out).filter(file => file.endsWith(".mjs"))) {
+        assert.doesNotMatch(readFileSync(join(out, file), "utf8"), /installFailure|makeReport/);
+    }
+});
+
+test("the wrapper needs the installed version and the checked factory", () => {
+    for (const replace of [
+        metadata => { metadata.dependencies["@tsonic/common"] = "0.0.0"; },
+        metadata => { metadata.tsonic.runtime.failure.factory = "missing"; },
+    ]) {
+        const cwd = project(pure, replace);
+        assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /FILE05/);
+    }
+});
+
+test("a Node failure keeps its checked kind and code through a second read and rethrow", () => {
+    const cwd = project(`import { fail } from "./native";
+import { hostFailure as inspect } from "common:host-failure";
+import { NotFound } from "common:failure";
+export function main(): void {
+    try {
+        try { fail(); }
+        catch (error) {
+            const first = inspect(error);
+            if (first === null || !is<NotFound>(first.kind)) throw new Error("missing kind");
+            throw move(error);
+        }
+    } catch (error) {
+        const second = inspect(error);
+        if (second === null) throw new Error("missing detail");
+        const code = second.nativeCode;
+        if (!is<string>(code) || code !== "ENOENT") throw new Error("wrong code");
+        return;
+    }
+    throw new Error("missing failure");
+}`);
+    writeFileSync(join(cwd, "src/native.ts"), "export declare function fail(): void;");
+    writeFileSync(join(cwd, "src/native.rules.json"), JSON.stringify({
+        fail: { fails: true, thread: "program", reenters: false, requires: "nothing", inputs: [] }
+    }));
+    writeFileSync(join(cwd, "src/native.mjs"), `import { readFileSync } from "node:fs";
+export function fail() { readFileSync(new URL("missing", import.meta.url)); }`);
+    run(cwd, [command, "build"]);
+    run(cwd, ["out/js/start.mjs"]);
+});
+
+test("a reached foreign symbol has no JavaScript ABI", () => {
+    const cwd = project(`import { value } from "./native";
+export function main(): void { unsafe(() => value()); }`);
+    writeFileSync(join(cwd, "src/native.ts"), "export declare function value(): void;");
+    writeFileSync(join(cwd, "src/native.rules.json"), JSON.stringify({
+        value: { foreign: { archive: "math", symbol: "value" }, fails: false, thread: "any", reenters: false,
+            requires: { text: "Run with the process ready." }, inputs: [] }
+    }));
+    const settings = { main: "src/main.ts", targets: ["js"], archives: { math: { linux: "lib/libmath.a" } } };
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify(settings));
+    assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /JS_PROVIDER.*foreign archive/s);
+});

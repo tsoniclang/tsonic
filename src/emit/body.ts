@@ -19,7 +19,6 @@ import type { Verified } from "@core/bodies/verified";
 import { appendRow, createList, type List, popRow, rowCount } from "@platform/list";
 import { inputSlot } from "../layout/model/input.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
-import { runtimeErrorFrom } from "../runtime/catalog.js";
 import { inputNote } from "./attributes.js";
 import { Binding, type Label } from "../tree/binding.js";
 import { Arrow, Element, type FieldValue } from "../tree/expression.js";
@@ -515,7 +514,7 @@ class Writer {
             this.scopes.routes.pass(this.frame, error);
             const value = reference(this.frame.link.tree, error);
             if (this.source.form.waits && this.homes.read(handler.error)) {
-                const converted = this.frame.link.invoke1(runtimeErrorFrom, value);
+                const converted = this.frame.link.nativeError(value);
                 const result = this.frame.keep(converted, "failure");
                 hold(this.frame, this.source, handler.error, result);
             } else hold(this.frame, this.source, handler.error, value);

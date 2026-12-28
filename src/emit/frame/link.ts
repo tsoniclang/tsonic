@@ -13,7 +13,8 @@ import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
-import { concat } from "../../platform/format.js";
+import { concat, decimal } from "../../platform/format.js";
+import { runtimeErrorFrom, runtimeFailureDetail } from "../../runtime/catalog.js";
 import type { RuntimeFile, RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit, inInstance } from "../../selection/diagnostic.js";
@@ -236,6 +237,23 @@ export class Link {
         return this.invoke(needed, inputs);
     }
 
+    failurePlace(this: mut<Link>): Id<Expression> {
+        const mark = this.tree.markAt(this.tree.current);
+        let place = this.module.path;
+        if (mark !== null) {
+            const line = concat(concat(mark.source, ":"), decimal(mark.line + 1));
+            place = concat(concat(line, ":"), decimal(mark.column + 1));
+        }
+        return this.tree.expressions.add(new TextLiteral(place));
+    }
+
+    nativeError(this: mut<Link>, input: Id<Expression>): Id<Expression> {
+        let inputs = new IdList<Expression>();
+        inputs.append(input);
+        inputs.append(this.failurePlace());
+        return this.invoke(runtimeErrorFrom, inputs);
+    }
+
     // The package and the source path, for the failures of the language.
     site(this: mut<Link>): Id<Binding> {
         const known = this.siteBinding;
@@ -294,6 +312,7 @@ export class Link {
     external(this: mut<Link>, program: Program, id: ExternalId): Id<Binding> {
         const known = this.externals.at(id.position);
         if (known !== null) return known;
+        if ((program.external(id).rules.effects.runtime ?? "") === "failure.detail") return this.runtime(runtimeFailureDetail);
         const link = this.links.functions.at(id);
         const name = link.constructs() ? link.target.name : program.external(id).name;
         if (this.links.functions.direct(program, id)) {

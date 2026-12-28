@@ -1,6 +1,7 @@
 // The target `js`.
 import type { InputBytes } from "@platform/input";
 import { List, rowAt, rowCount } from "@platform/list";
+import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
@@ -51,6 +52,8 @@ export class JavaScript implements Target {
         let options = createOptions(this.worker);
         options.test = plan.test;
         let choices = createChoices();
+        const failure: borrow<FailurePlan | null> = plan.failure;
+        if (failure !== null) choices.report.plan(failure);
         if (plan.entries.count === 0 && program.main === null) {
             for (let i: uint32 = 0; i < program.entries(); i += 1) selectEntry(choices, i);
         }

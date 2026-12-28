@@ -7,7 +7,7 @@ import { Plan } from "@command/project/plan";
 import { existsSync } from "node:fs";
 import { ExternalSite, externals, linkField, linkFunction, linkNothing, linkNumber, linkObject, linkStatic, linkText, linkTruth,
     linkValue } from "../src/index";
-import { providerRefusal } from "../src/selection/library";
+import { providerRefusal, runtimeProblem } from "../src/selection/library";
 import { JavaScriptOptions } from "../src/selection/options";
 import { Reader, exported, named, pathTo } from "./reader";
 
@@ -15,13 +15,23 @@ const code = "JS_PROVIDER";
 
 export function link(request: JavaScriptRequest, plan: Plan, options: mut<JavaScriptOptions>, reader: mut<Reader>, output: mut<Output>): void {
     const sites = externals(request);
+    for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
+        const site = rowAt(sites, i);
+        const reason = runtimeProblem(site.foreign, site.runtime);
+        if (reason === null) continue;
+        const refusal = providerRefusal(request, i, reason);
+        const at = refusal.site;
+        if (at === null) output.refuse(refusal.code, refusal.message);
+        else output.refuseAt(at.instance, at.source, at.start, refusal.code, refusal.message);
+        return;
+    }
     const folder = realFolder(plan.output);
     linkNative(sites, plan, folder, options, output);
     if (output.refusals.count !== 0) return;
     let supplied = new Map<string, uint32>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        if (supplied.has(site.id)) continue;
+        if (site.runtime !== null || supplied.has(site.id)) continue;
         supplied.set(site.id, position);
         reader.site(site.id, site.instance, site.source, site.name);
     }
@@ -72,6 +82,7 @@ function importsOf(sites: List<ExternalSite>, plan: Plan, folder: string): Map<s
     let paths: string[] = [];
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
+        if (site.runtime !== null) continue;
         const path = plan.native(site.instance, site.source);
         if (path === null || !existsSync(path)) continue;
         if (site.instance === "project") imports.set(path, pathTo(folder, path));
@@ -89,6 +100,7 @@ function linkNative(sites: List<ExternalSite>, plan: Plan, folder: string, optio
     let linked = new Set<string>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
+        if (site.runtime !== null) continue;
         const path = plan.native(site.instance, site.source);
         if (path === null) continue;
         if (!linked.add(site.id)) continue;

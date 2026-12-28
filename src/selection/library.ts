@@ -380,6 +380,12 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
     return false;
 }
 
+export function runtimeProblem(foreign: boolean, key: string | null): string | null {
+    if (foreign) return "JavaScript cannot call a foreign archive";
+    if (key === null || key === "failure.detail") return null;
+    return concat("No JavaScript runtime operation for ", key);
+}
+
 // The link of every function without a body that is used. The demand names the first use.
 export function selectLinks(request: JavaScriptRequest, shapes: Shapes, supplied: SuppliedLinks): FunctionLinks | Refusal {
     const program: borrow<Program> = request.program;
@@ -392,6 +398,10 @@ export function selectLinks(request: JavaScriptRequest, shapes: Shapes, supplied
     for (let position: uint32 = 0; position < used.count(); position += 1) {
         const id = used.at(position);
         const external = program.external(id);
+        const effects = external.rules.effects;
+        const unsupported = runtimeProblem(effects.foreign !== null, effects.runtime);
+        if (unsupported !== null) return providerRefusal(request, position, unsupported);
+        if (effects.runtime !== null) continue;
         const found = supply.at(position);
         let problem: string | null = null;
         if (found === null) problem = " has no link";

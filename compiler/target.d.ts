@@ -22,6 +22,8 @@ export interface ExternalSite {
     readonly plain: boolean;
     readonly locations: boolean;
     readonly arity: number;
+    readonly runtime: string | null;
+    readonly foreign: boolean;
 }
 // The paths in source-index order, or null for a file without a source map.
 export interface JavaScriptFile { readonly path: string; readonly text: string; readonly sources: readonly string[] | null; readonly mappings: string }

@@ -11,7 +11,7 @@ import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
-import { appends, type BuiltIn, builtAtomic, builtCompareExchange, builtError, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtTest, builtMutex,
+import { appends, type BuiltIn, builtAtomic, builtCompareExchange, builtError, builtNativeError, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtTest, builtMutex,
     builtSet, builtShared, builtStore, builtUpgrade, builtWeaken, familyList, familyMap, familyText } from "@types/builtins/operations";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
@@ -201,9 +201,11 @@ function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: 
     if (wanted.same(builtUpgrade)) return upgrade(frame.link, source.layout, target.type, first);
     if (wanted.same(builtAtomic)) return createAtomic(frame.link, source.layout, target.type, first);
     if (wanted.same(builtMutex)) return createMutex(frame.link, source.layout, target.type, first);
+    if (wanted.same(builtNativeError)) return frame.link.nativeError(first);
     if (wanted.same(builtError)) {
         const binding = frame.link.runtime(runtimeFailure);
         const error = reference(frame.link.tree, binding);
+        inputs.append(frame.link.failurePlace());
         return create(frame.link.tree, error, inputs);
     }
     if (wanted.same(builtErrorText)) return member(frame.link.tree, first, "message");

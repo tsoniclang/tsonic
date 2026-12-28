@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import type { TypeId } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { ArrayShape, formNull, HandleShape, ListShape, replaceable, ResourceShape, type Shape, SliceShape } from "../../layout/model/shape.js";
-import { type RuntimeFunction, runtimeBytesFrom, runtimeBytesOfNumbers, runtimeCopyNumbers, runtimeCopyPart, runtimeElementsOf, runtimeErrorFrom, runtimeItemsOf, runtimeKeepRelease,
+import { type RuntimeFunction, runtimeBytesFrom, runtimeBytesOfNumbers, runtimeCopyNumbers, runtimeCopyPart, runtimeElementsOf, runtimeItemsOf, runtimeKeepRelease,
     runtimeObserved, runtimePartOf, runtimePlainBytes, runtimeAsyncItems, runtimeTakeBytes, runtimeTextFrom, runtimeViewOf } from "../../runtime/catalog.js";
 import { type ConversionForm, convertAsyncSequence, convertBytes, convertData, convertError, convertFunction, convertList, convertNull, convertPromise, convertRecord,
     convertRest, type Conversions, convertSame, convertSequence, convertSlice, convertSpread, convertTask, convertText, convertUndefined, convertUnion, convertUnknown,
@@ -399,7 +399,7 @@ export function converted(link: mut<Link>, types: Closed, way: Passage, value: E
         const callee = reference(link.tree, own);
         return invoke1(link.tree, callee, value);
     }
-    if (!kind.same(convertData)) return link.invoke1(kind.same(convertText) ? runtimeTextFrom : runtimeErrorFrom, value);
+    if (!kind.same(convertData)) return kind.same(convertText) ? link.invoke1(runtimeTextFrom, value) : link.nativeError(value);
     const target = link.object(way.type);
     const callee = reference(link.tree, target);
     return invoke1(link.tree, callee, value);
