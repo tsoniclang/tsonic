@@ -395,6 +395,100 @@ introduce a platform-specific requirement.
 
 The frontend checks all declarations, including unused ones. No writer reads the marker or supplies missing evidence.
 
+### Bounded native inputs
+
+These facts belong to a parameter of a trusted synchronous external
+operation. Admit by signature and contract, independent of module and
+spelling. An unchecked operation cannot manufacture evidence. Check the
+open declaration and the substituted signature before using the fact.
+Require one of the following forms, without a conflicting fact about
+escape, retention, writes, callback time or failure. Reject an incorrect
+signature with EXTERNAL02. Existing ordinary contracts retain their rules.
+
+```ts
+import { attr, native } from "lang:attributes";
+import { Guard } from "lang:threads";
+import { owned, mut } from "lang:ownership";
+
+attr(native({ category: "owner", release: "platform" }), {
+    spawn: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+        { job: native({ region: "receiver" }) }]
+});
+export declare class Group {
+    spawn(job: owned<() => void>): void;
+}
+
+attr(native({ thread: "any", requires: "nothing" }),
+    { body: native({ region: "fresh" }) });
+export declare function scope(body: (s: Group) => void): void;
+```
+
+* `region: "fresh"` marks one synchronous read callback returning `void`.
+  Its sole input is a read loan of a concrete, noncopyable native owner
+  type. The operation returns `void`. Invoke once on this thread with a
+  fresh token and without retaining the callback. An entry failure before
+  invocation grants nothing. Join every registered use before leaving
+  the call on either edge. Propagate failure under [part 9](09-concurrency.md#scoped-threads).
+* `region: "receiver"` marks one owned synchronous callable with no inputs
+  and result `void` on a read method returning `void`. Require a nonretained
+  receiver of that token type. At use require the actual fresh parameter
+  in its declaring body. The declaration supplies no other way to create
+  a valid receiver. Preserve the region and token across resolution of
+  aliases. Never infer either from a structural match. Check every possible
+  callback body with its region, including separately compiled code. A
+  call with no such evidence cannot launch work.
+* Transfer the environment on acceptance. Invoke once on a worker and
+  finish it before the enclosing call exits. Calls may overlap other
+  jobs but cannot repeat the same environment. No unbounded retention,
+  detached job or task result. Ordinary `owned<() => void>` transfers
+  the environment without forcing the captures to move. Check each
+  [loan through join](03-ownership.md#bounded-loans) and each thread obligation.
+  This is a bounded handoff, never the ordinary combination of a retained
+  loan and a later call. The provider implements launch and join. The
+  checker proves that their declared boundary suffices.
+
+```ts
+import { Unsafe } from "lang:unsafe";
+import { Sendable, Shareable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
+
+attr(native({ category: "owner", release: "platform", types: [{ takes: "any" }] }), {
+    wait: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+        { g: native({ guard: "exclusive", escapes: "no" }) }],
+    signal: native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+    signalAll: native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } })
+});
+export declare class Condition<T> implements Unsafe<Sendable>, Unsafe<Shareable> {
+    wait(g: mut<Guard<T>>): void;
+    signal(): void;
+    signalAll(): void;
+}
+
+attr(native({ thread: "any", requires: "nothing", types: [{ takes: "any" }] }),
+    { mutex: native({ escapes: "no" }) });
+export declare function condition<T>(mutex: Mutex<T>): Condition<T>;
+```
+
+* `guard: "exclusive"` marks one direct `mut<Guard<T>>` parameter of a
+  synchronous operation returning `void`. Require `escapes: "no"`.
+  This fact excludes callback, reentry, transfer, replacement and suspension. The provider
+  may relinquish protection temporarily. It restores the very same locked
+  guard with refreshed payload before every return or failure. It cannot
+  call user code while unlocked. The caller grants exclusive access and
+  loses facts for all of the payload on both edges, even on an early error.
+* `Guard` in `lang:threads` denotes the existing implicit lock result.
+  Permit its spelling only at this parameter, including through import
+  aliases. No construction, storage, generic escape or use in another
+  signature. At the call require the live local in the same body. Apply
+  [part 9](09-concurrency.md#predicate-waits) and the ordinary exact type
+  check. The provider owns mutex identity and notification policy.
+
+Rust's [scope](https://doc.rust-lang.org/std/thread/fn.scope.html) uses
+a fresh lifetime and an outlives bound. Its [wait](https://doc.rust-lang.org/std/sync/struct.Condvar.html)
+consumes and returns an ordinary guard. Here those proofs need the two
+bounded input rules because the caller has neither explicit lifetime
+binders nor a transferable guard. Any library may supply the same contracts.
+
 ## 5. Three categories of a class
 
 | Category | Meaning | Rules |

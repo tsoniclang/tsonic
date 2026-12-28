@@ -282,7 +282,7 @@ At every loop header accept the initial state and each reachable back edge, incl
 
 ## [5. Loans](details/03-loans.md#5-loans)
 
-### Scoped worker loans
+### Bounded loans
 
 At [a scoped launch](09-concurrency.md#scoped-threads), carry the actual
 loan paths of the job into the live grants of its group. Require each
@@ -290,6 +290,20 @@ support on every path up to and including the join, even after the last
 ordinary use. End the grants at that join on success and failure. Preserve
 the existing disjoint halves of a successful `split` through reborrows and
 closure captures. A shared origin alone does not prove overlap or separation.
+
+For a [bounded native input](14-descriptions.md#bounded-native-inputs)
+identify the region by its particular callback invocation. At a call on
+the matching receiver, transfer the callable environment into the region
+and keep the loans that it contains. A body local ends before join even
+when the body returns normally. Reject a grant into that local. A failed
+launch before handoff ends the environment without adding a worker.
+Join a nested group only to its own boundary. On a merge retain all
+possibly outstanding grants and check conflicts to a fixed point.
+
+An exclusive guard input reserves the whole payload for change. Include
+deferred and closing uses when checking earlier loans. Refuse any still
+live at the call, then discard payload refinements on success and failure.
+Preserve the mutex loan, the initialized guard and its unique unlock.
 
 ## 6. Tests
 

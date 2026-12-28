@@ -228,7 +228,9 @@ Keep registrations across waits. Use a persistent kernel set for many connection
 
 ### Scoped threads
 
-`scope` from `lang:threads` takes a synchronous function returning `void`.
+`scope` from `common:threads` is a library use of the
+[bounded callback contract](14-descriptions.md#bounded-native-inputs).
+Its body is synchronous and returns `void`.
 Call it exactly once with a fresh, unnameable group token. A token is a
 non-owning capability tied to that invocation. It has the single operation
 `spawn(job): void`. The token is usable only as that receiver in its
@@ -257,6 +259,14 @@ can die before join. A second launch on the same mutable half conflicts
 even if the first worker might have finished. A distinct half remains
 accessible. No copying of elements, partition by address comparison or
 additional bounds check follows from launching.
+
+**Exposure.** A job can reach an owner solely by a captured loan. Seed
+the selected program’s [exposure graph](program/checked-program.md#bounded-inputs)
+from all worker grants before the choice of storage. A read of a borrowed
+`Shared<Mutex<T>>` requires synchronized counts and locking even if no
+owned argument crosses a thread. Apply the same rule to weak counts,
+atomics and the native storage of wait sets. A local choice requires a
+proof over all selected paths.
 
 **Execution and failure.** Evaluate the scope argument once. Create the
 group before invoking the body. For each launch evaluate the receiver,
@@ -594,7 +604,7 @@ The payload has the region of field 0 under the region of the `Shared` or the gu
 
 An arrow that does not move borrows the `Shared` and not a part of its payload: the captured path ends before the payload. An arrow that moves takes the `Shared` if it is owned. A parameter that was passed by read is ARROW02 at the whole path.
 
-**Guards.** `using g = m.lock();` is the only place where a lock can be taken. LOCK01 is at another initializer, with the declaration, and at any other call of `lock`. The walk over an expression keeps two nodes for this: the call that may take the lock, which only the initializer of `using` sets, and the receiver of the member that is being read. The name of a guard is only allowed before `.value` and not in an arrow, else LOCK01 at the name, with the name in the declaration.
+**Guards.** `using g = m.lock();` is the only place where a lock can be taken. LOCK01 is at another initializer, with the declaration, and at any other call of `lock`. The walk over an expression keeps two nodes for this: the call that may take the lock, which only the initializer of `using` sets, and the receiver of the member that is being read. Use a guard name only before `.value` or as the direct [exclusive guard input](14-descriptions.md#bounded-native-inputs) in its declaring body. Otherwise report LOCK01 at the name with the declaration.
 
 The source of a loop is held in the same way until the loop is left ([part 15](15-iteration-and-async.md#how-the-frontend-does-it)): a change of it is LOAN02 at the change. A suspension is SUSPEND03 unless the loan satisfies [the rule for loops that wait](#loops-that-wait).
 
@@ -604,7 +614,7 @@ While a guard lives, a change or a move of the mutex is LOAN02 at the change, wi
 
 ### Predicate waits
 
-`Mutex<T>.condition(): Condition<T>` creates a fresh empty wait set tied
+The library factory `condition<T>(mutex: Mutex<T>): Condition<T>` creates a fresh empty wait set tied
 to the mutex identity. Several predicates on one mutex can use separate
 sets. The condition is an owned synchronization object, usable by read
 loan or through `Shared`. It can be sent and shared. It has no public
@@ -612,10 +622,14 @@ constructor, no access to T, and holds neither a payload loan nor an
 owner of T. Preserve the binding through a move of the mutex. A recycled
 address cannot identify a previous mutex. Use stable identity only where
 required. A mutex without a condition needs no extra wait set.
+Reserve zero as unbound. On first binding obtain a fresh nonzero 64-bit
+number and install it once by compare-exchange. Concurrent factories use
+the installed number. Never wrap to a used value. Fail before binding on
+exhaustion. Neither side retains the other object.
 
 `Condition<T>.wait(g): void` is synchronous. Its only argument is the live
 local guard of a `Mutex<T>` in this body. This is the sole extra use of
-the guard name. Check the exact type, then check the actual mutex identity
+the guard name under the exclusive input rule. Check the exact type, then check the actual mutex identity
 while the guard is still held. A wrong identity fails with the guard held.
 Evaluate the condition once before the argument. Refuse a non-guard or
 a guard from a different body with LOCK01 and a type mismatch with BODY02.

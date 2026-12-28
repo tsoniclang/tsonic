@@ -176,7 +176,7 @@ Relation        = Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual
 CompareSubject  = NumericDomain | Truth | Text | Position | Identity | ExternalValue
 Comparison      = Below | Through
 PrimitiveKind   = NumericDomain | Boolean | String | Never | Absence | Void | Entry
-LibraryFamily   = Array | List | Slice | Index | Shared | Weak | Atomic | Mutex | Guard | Condition | JobScope
+LibraryFamily   = Array | List | Slice | Index | Shared | Weak | Atomic | Mutex | Guard
                 | Task | Sequence | AsyncSequence | Error | Map | Set | Position
                 | RegExp | Match | Unknown
 Category        = Value | Owner | Handle
@@ -454,24 +454,27 @@ For a constructor, complete the object at delivery after finalizers. If construc
 | `ExternalId` | the external operation |
 | `BuiltInTarget` | operation from the following table and the closed type it operates on. For replace value use the declared type of the place. The optional `view` gives verification the known type of the value being replaced. |
 
-A [scoped call](../09-concurrency.md#scoped-threads) uses `BuiltInTarget`.
-Its body signature takes a borrowed `JobScope` as its sole input. The
-launch receiver refers to that input. The next operand is the checked
-worker environment. Follow its capture modes, place steps and slice
-ranges. Apply the normal direct and indirect call evidence to both
-functions. Verify a single invocation per successful launch and the
-borrowed grants up to the enclosing join. The checked scope call owns
-the join on both edges, including failure during the parent's cleanup.
-It reports one failure by registration order. No detached handle, escaping
-token, duplicated job end or synthetic task may be introduced by a writer.
-A group without launches needs no native thread support.
+### Bounded inputs
 
-A [predicate wait](../09-concurrency.md#predicate-waits) is a `Call` with
-`BuiltInTarget`. The `Condition` type carries its closed payload type in the
-ordinary type arguments. Verify equal payload types, the existing guard
-place and exclusive access. Keep the guard initialized on both edges.
-Revalidate the exact mutex identity at runtime unless statically proved.
-A writer must never infer the binding from the payload type.
+[Bounded inputs](../14-descriptions.md#bounded-native-inputs) use a
+`Call` with an `ExternalId`. Each affected parameter carries exactly one
+checked access. `Fresh` identifies the callback introducing a region.
+`Receiver` requires that region on the actual receiver and hands off
+the owned job. `ExclusiveGuard` reborrows the complete live guard.
+Use the selected signature and arguments, including the receiver, to
+validate the link. Never branch on a declaration name. No additional
+operation number or special library family is required.
+
+At the worker call follow the checked captures, their support and slice
+ranges. Include owned and borrowed roots in `SharedOwners` before
+spreading exposure along `TypeContents.exposure()`. Include concrete
+implementations, captured environments, payloads, storage behind loans
+and owners below those referents. A reached `Shared` or `Weak` selects
+synchronized counts for its payload across both forms. A reached lock or
+atomic must synchronize. Do not seed from unused declarations. Validate
+worker effects, the unique transfer and loan ends against the same region.
+A guard input preserves initialization and its one release on both edges.
+The provider owns the [join and wait](../09-concurrency.md#scoped-threads).
 
 ### Steps of built-in calls
 
@@ -489,12 +492,6 @@ A writer must never infer the binding from the payload type.
 | `builtStore` | read atomic, own scalar | Change only its synchronized contents. Put scalar. | none |
 | `builtCompareExchange` | read atomic, own expected, own desired | Give the old scalar. Put desired exactly on equality with expected, in the same atomic step. | none |
 | `builtLock` | read mutex | Exclude a repeated lock on the same known payload. Acquire the lock. Lend its protected access through the guard. Give guard with one unlock due. | failed on acquisition error, without guard or unlock |
-| `builtScope` | exclusive use of body | Invoke once with a fresh `JobScope` token. Join the group before giving `void`. | body or join failed after settling every worker |
-| `builtScopedSpawn` | read token, single use of job | Reserve one registration, transfer the job and give `void`. Retain its scoped grants through join. | preparation or start failed before handoff |
-| `builtCondition` | read mutex | Give a fresh condition bound to that lock identity. | none |
-| `builtWait` | read condition, exclusive reborrow of guard | Check identity, release and wait atomically, reacquire and refresh the whole payload. Keep the same guard slot and unlock action. | failed with the guard locked |
-| `builtSignal` | read condition | Notify one waiter. | none |
-| `builtSignalAll` | read condition | Notify every current waiter. | none |
 | `builtCount` | read collection | Read live count. Give the number. | none |
 | `builtAdd` | edit list, own item | Change length and any relocated storage. Put item at old length. | none |
 | `builtInsert` | edit list, own index, own item | The preceding Through Bound has admitted the position including the end. Change the suffix, shift it up, put the item and increase count. | the preceding check can fail before handoff. Exceeding the maximum representable count during growth is a platform limit. |
@@ -1011,7 +1008,7 @@ A copied id, position or `Run` still refers to the same program.
 | class | yes if it is `Copyable` or `ImplicitlyCopyable`. The check of the declaration has looked at the fields: a loan for reading can be in such a class, a loan for change cannot |
 | record, union | yes if each field or member has a copy. A program can still copy the active member of a union without one, after a test has excluded the others. The place then has the type that is left |
 | `Shared`, `Weak` | yes: a further owner or a further observer |
-| array, slice, view, list, map, set, function, interface value, `Mutex`, `Condition`, `Atomic`, `Guard`, `JobScope`, task, sequence, `Error` | no |
+| array, slice, view, list, map, set, function, interface value, `Mutex`, `Atomic`, `Guard`, task, sequence, `Error` | no |
 
 EndKind is NoEnd for an implicitly copyable value such as string, Storage for a plain end that only returns storage, and Cleanup for a language end, including a possible effect through a payload. The cleanup query supplies this distinction. A Release has plain=true exactly for Storage. NoEnd has no Release. The permission to copy explicitly does not decide any of these cases.
 Layouts cover every class, interface and record reached through slots, places, signatures, declarations, other layouts and cleanup. For each closed application, ordinary or external, `program/types/layouts` includes the owner and each type argument in order before expanding components. This applies even when neither the signature nor the body mentions the argument. Type demand alone imposes no end. This includes types used only by an old end on a replacement path. The applicable duty supplies the type. A primitive needs no layout.
@@ -1087,7 +1084,8 @@ ExternalRules = (id, described, effects, receiver: ParameterRule?, inputs: [Para
 Effects       = (mayFail, executionMayFail, closeMayFail, statedWork, ends?, independent, condition: text?, unsupported: text?,
                  device?, runtime?, foreign: (symbol,archive)?, fixed, noResultCalls)
 ParameterRule = (normalWrite: WriteEffect, failureWrite: WriteEffect, retained, plain, condition: Condition?, allowedValues: [AllowedValue]?,
-                 calls: CallRule, byteCount?)
+                 calls: CallRule, byteCount?, bound: BoundedInput?)
+BoundedInput  = Fresh | Receiver | ExclusiveGuard
 CallRule      = (stated,later,overlapping,refusal?,kernel,foreign)
 KernelInstance = (body, bindings, calls, functions, values, checks)
 FixedFunction  = (body, bindings, owner, build?)

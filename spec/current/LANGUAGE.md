@@ -141,7 +141,7 @@ list or claim one of its roles.
 | `lang:sequences` | `Sequence`, `AsyncSequence`, `Index`, `Indexed` |
 | `lang:text` | `RegExp`, `Match`, `Position` |
 | `lang:arithmetic` | `checked`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
-| `lang:threads` | `Mutex`, `Atomic`, `Condition`, `scope` |
+| `lang:threads` | `Mutex`, `Atomic`, `Guard` (only for a checked [guard input](lld/14-descriptions.md#bounded-native-inputs)) |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
@@ -571,7 +571,7 @@ temporary capability to start work. Each `spawn` registers one job. The
 caller can work on the other half while the job runs.
 
 ```ts
-import { scope } from "lang:threads";
+import { scope } from "common:threads";
 
 function fill(data: mut<Slice<int32>>): void {
     if (data.count > 0) { data[0] = 1; }
@@ -593,12 +593,13 @@ be detached. Use an [owned job](lld/16-our-libraries.md) for independent work.
 ### Waiting for a predicate
 
 A [condition](lld/09-concurrency.md#predicate-waits) belongs to one mutex.
-Each call to `condition()` creates a distinct wait set. Hold the guard
+Each call to `condition(state)` creates a distinct wait set. Hold the guard
 when testing the predicate. A wait returns with that guard locked again,
 possibly before the predicate is true. Use a loop.
 
 ```ts
-import { Mutex, Condition } from "lang:threads";
+import { Mutex } from "lang:threads";
+import { Condition, condition } from "common:threads";
 
 type State = { ready: boolean };
 function receive(state: Mutex<State>, changed: Condition<State>): void {
@@ -612,7 +613,7 @@ function publish(state: Mutex<State>, changed: Condition<State>): void {
 }
 ```
 
-Create `const changed = state.condition();` once for both participants.
+Create `const changed = condition(state);` once for both participants.
 `signal()` wakes one current waiter. `signalAll()` wakes all current waiters.
 Neither stores a notification for a later wait. A guard from another mutex
 fails before unlock. No loan into the protected value may span a wait.
