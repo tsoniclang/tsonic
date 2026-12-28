@@ -310,7 +310,7 @@ for (const scalar of [true, false]) {
     test("copy derivation follows the stored field, scalar = " + scalar, () => {
         const type = scalar ? "int32" : "string";
         const { project, diagnostic } = emit(`
-class Value implements Copyable {
+class Value implements Clone {
     field: ${type};
     constructor(x: ${type}) { this.field = x; }
 }
@@ -571,7 +571,7 @@ test("a fully initialized constructor ends its separate fields if the next call 
     const { project, diagnostic } = emit(`
 class State { running: boolean; constructor() { this.running = false; } }
 function check(fail: boolean): void { if (fail) throw new Error("after"); }
-class Branch implements Copyable {
+class Branch implements Clone {
     readonly weak: Weak<Mutex<State>>;
     constructor(state: Shared<Mutex<State>>, fail: boolean) {
         this.weak = state.weak();

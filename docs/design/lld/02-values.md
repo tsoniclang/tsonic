@@ -360,7 +360,7 @@ A verified copy after narrowing may exclude a noncopyable arm. In that case matc
 
 Use the selected part edges to propagate native Clone needs. Counted fields, native aliases, recursive blocks and fields without a permitted copy preclude a bitwise copy. A derive gives no language permission.
 
-Derive `Clone` only for a copyable representation where field clones implement the prescribed copy. An explicit native owner declaration with `Copyable` promises an independent
+Derive `Clone` only for a copyable representation where field clones implement the prescribed copy. An explicit native owner declaration with `Clone` promises an independent
 copy through the Rust `Clone` trait. A handle can instead promise another
 handle to the same object. Check the native trait at the reached class and
 emit a qualified trait call so an inherent method cannot shadow it. A
@@ -483,16 +483,15 @@ Keep the closed tag and exact payload, including signed zero and handle identity
 
 The generated struct represents one closed application. Its declaration
 bounds already hold for that application. Read Program.threadPromise
-independently for Sendable and Shareable. A null answer authorizes no
+independently for Send and Sync. A null answer authorizes no
 implementation. Require the corresponding shared capability for this
 application. A failed condition leaves local use legal.
 
 For a granted promise, emit the unsafe implementation of Send or Sync
 on that local struct only. The author supplies the safety premise for
 the entire class. Keep each condition as a where predicate on the
-actual type at the published parameter position. A Sendable condition
-requires Send and a Shareable condition requires Sync, independently of
-the trait being implemented. An empty list alone gives an implementation
+actual type at the published parameter position. Emit each condition as its own Rust
+`Send` or `Sync` bound, independently of the trait being implemented. An empty list alone gives an implementation
 without predicates. Never apply a promise to a native alias, a different
 application or the other capability. Rust's automatic field checks
 cannot establish an author's invariant over the fields and methods.

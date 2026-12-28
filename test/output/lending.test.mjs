@@ -6,11 +6,11 @@ import { emit, checkClient } from "./source.mjs";
 
 function caller(body) {
     const { project, diagnostic } = emit(`
-class A implements ImplicitlyCopyable {
+class A implements Copy {
     readonly name: string;
     constructor(value: string) { this.name = value; }
 }
-class B implements ImplicitlyCopyable {
+class B implements Copy {
     readonly tag: int32;
     constructor(value: int32) { this.tag = value; }
 }

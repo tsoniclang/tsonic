@@ -255,7 +255,7 @@ test("an unsafe Rust import keeps its thread premise and a written declaration k
         function transfer(body, path = "calc") {
             write("src/main.ts", 'import { twice } from "calc"; import { restricted } from "' + path + '";' +
                 'class Work { @drop end(this: mut<Work>): void { ' + body + ' } }' +
-                'function send<T extends Sendable>(job: owned<T>): T { return move(job); }' +
+                'function send<T extends Send>(job: owned<T>): T { return move(job); }' +
                 'export function main(): void { const job = send<Work>(new Work()); }');
         }
         transfer("twice(2);");

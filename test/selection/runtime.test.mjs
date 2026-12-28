@@ -54,7 +54,7 @@ test("the stack query is independent of the module and declaration names", () =>
 
 test("a closed renamed pointer method uses the element and the receiver address", () => {
     const edge = unit("raw", `
-        export declare class Addr<T extends Plain> implements ImplicitlyCopyable {
+        export declare class Addr<T extends Plain> implements Copy {
             cast<U extends Plain>(): Addr<U>;
             get(): T;
             put(value: T): void;
@@ -93,7 +93,7 @@ test("a closed renamed pointer method uses the element and the receiver address"
 
 test("a read address starts at the slice offset without an exclusive loan", () => {
     const edge = unit("raw", `
-        export declare class Addr<T extends Plain> implements ImplicitlyCopyable {
+        export declare class Addr<T extends Plain> implements Copy {
             get(): T;
         }
         export declare function at<T extends Plain>(view: Slice<T>): Addr<T>;
@@ -119,7 +119,7 @@ test("a read address starts at the slice offset without an exclusive loan", () =
 });
 
 test("two declarations of process.slot share one published owner per closed payload", () => {
-    const signature = name => "export declare function " + name + "<T extends Sendable & Shareable>(factory: owned<() => T>): Shared<T>;";
+    const signature = name => "export declare function " + name + "<T extends Send & Sync>(factory: owned<() => T>): Shared<T>;";
     const facts = { ...total, runtime: "process.slot", fails: true, reenters: true, types: [{ takes: "any" }],
         callsThroughResult: "none", inputs: [{ calls: ["during"], accepts: "passes", keeps: false }] };
     const edge = unit("slots", signature("one") + signature("two"), { one: facts, two: facts });
@@ -173,7 +173,7 @@ test("renamed endpoint roles share retirement and require the selected File payl
     const owner = { category: "owner", release: "platform", sendable: true, shareable: true };
     const edge = unit("io", `
         export declare class Resource {}
-        export declare class Port implements ImplicitlyCopyable {
+        export declare class Port implements Copy {
             claim(): Pin;
         }
         export declare class Pin {
@@ -226,7 +226,7 @@ test("executor slots share aliases, retire at shutdown and stay separate from pr
     const edge = unit("local", `
         export declare function here<T>(factory: owned<() => T>): Shared<T>;
         export declare function there<T>(factory: owned<() => T>): Shared<T>;
-        export declare function all<T extends Sendable & Shareable>(factory: owned<() => T>): Shared<T>;
+        export declare function all<T extends Send & Sync>(factory: owned<() => T>): Shared<T>;
         export declare function elapsed(): int64;
     `, {
         here: local, there: local, all: { ...local, thread: "any", runtime: "process.slot" },

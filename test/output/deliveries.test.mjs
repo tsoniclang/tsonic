@@ -267,7 +267,7 @@ test("an interface can drop its thread guarantee in the same box", () => {
     const { project, types } = checked(`
 interface Shape { area(): int32; }
 class Box implements Shape { area(): int32 { return 5; } }
-type Mobile = Shape & Sendable;
+type Mobile = Shape & Send;
 function erase(x: owned<Mobile>): Shape { return move(x); }
 export function main(): void {
     const shape: Mobile = new Box();

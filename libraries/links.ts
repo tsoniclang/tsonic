@@ -86,7 +86,7 @@ export class Link {
     }
 }
 
-export class InputShape implements ImplicitlyCopyable {
+export class InputShape implements Copy {
     readonly text: string | null;
     readonly kind: string | null;
 
@@ -226,7 +226,7 @@ export class Forward {
     }
 }
 
-export class Crate implements ImplicitlyCopyable {
+export class Crate implements Copy {
     readonly name: string;
     readonly version: string;
     readonly checksum: string;

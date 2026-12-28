@@ -15,9 +15,9 @@ function emit(names, code = "null | string | int32") {
     const p = sourceProject(false);
     const input = 'export function fail(): never { throw new Error("test"); }';
     const source = `
-        ${names.map(name => "export class " + name + " implements ImplicitlyCopyable {}").join("\n")}
+        ${names.map(name => "export class " + name + " implements Copy {}").join("\n")}
         export type Kind = ${names.join(" | ")};
-        export class Detail implements ImplicitlyCopyable {
+        export class Detail implements Copy {
             readonly kind: Kind;
             readonly nativeCode: ${code};
             constructor(kind: Kind, code: ${code}) { this.kind = kind; this.nativeCode = code; }

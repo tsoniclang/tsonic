@@ -1,5 +1,5 @@
 // The names of the language for the shared compiler, and its own failures.
-export type { uint32, int32, float64, borrow, mut, owned, origins, ImplicitlyCopyable };
+export type { uint32, int32, float64, borrow, mut, owned, origins, Copy as ImplicitlyCopyable };
 export { move, is };
 export { Error };
 

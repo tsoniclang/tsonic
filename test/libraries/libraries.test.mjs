@@ -267,7 +267,7 @@ function checkGeneric(lib: Library, item: Item): void {
 
 function checkDeclarations(declarations: Set<string>): void {
     for (const text of [
-        "export declare function take<T extends Copyable>(x: owned<T>): T;",
+        "export declare function take<T extends Clone>(x: owned<T>): T;",
         "export declare function width(x: Slice<uint8>): uint64;",
         "export declare function copied(x: int32): int32;",
         "export declare function missing(): void;",
@@ -319,7 +319,7 @@ function checkClass(reader: Reader, item: Item): void {
         if (trait === "core::clone::Clone") clone = true;
     }
     if (!copy || !clone) throw new Error("missing native traits");
-    if (!item.text.contains("ImplicitlyCopyable, Plain")) throw new Error("missing complete native record evidence " + item.text);
+    if (!item.text.contains("Copy, Plain")) throw new Error("missing complete native record evidence " + item.text);
     if (row.fields.count !== 1 || row.fields[0].source !== "type" || row.fields[0].native !== "type") {
         throw new Error("lost raw field spelling");
     }

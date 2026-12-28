@@ -232,7 +232,7 @@ test("only the native invocation receives the UTF-8 premise", () => {
 
 test("pointer-sized fields preserve their width and sign in both directions", () => {
     for (const [source, storage, other] of [["uint64", "usize", "isize"], ["int64", "isize", "usize"]]) {
-        const edge = input("edge", `export declare class Record implements ImplicitlyCopyable { length: ${source}; }`);
+        const edge = input("edge", `export declare class Record implements Copy { length: ${source}; }`);
         edge.named = [{ name: "Record", id: "edge#Record", facts: { category: "value" } }];
         const entry = input("entry", `import { Record } from "./edge";
             export function run(x: mut<Record>, n: ${source}): ${source} {
@@ -263,7 +263,7 @@ test("pointer-sized fields preserve their width and sign in both directions", ()
 test("public bindings identify foreign owners independently of class names", () => {
     const edge = input("edge", `
         export declare class Token {}
-        export declare class Counter implements ImplicitlyCopyable { n: int32; }
+        export declare class Counter implements Copy { n: int32; }
     `);
     edge.named = [
         { name: "Token", id: "edge#Token", facts: { category: "owner", release: "platform" } },

@@ -225,7 +225,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.type = true;
     item.equality = implementsTrait(doc, home.item, "core::cmp::PartialEq") === "yes";
     item.requiresTypes(forms.bounds.dependencies);
-    item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
+    item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements Copy" : "");
     const plain = copy && plainRecord(doc, homes, inner);
     item.link.plain = plain;
     if (plain) item.text += ", Plain";

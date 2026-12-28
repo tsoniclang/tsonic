@@ -165,7 +165,7 @@ and checked raw address fields. Do not claim Plain for a stripped layout,
 a hidden field, a loan, a reference-counted handle or an element that
 needs a representation change. Keep the independent transfer checks.
 
-Publish both ImplicitlyCopyable and Plain on a proven record. Shared
+Publish both Copy and Plain on a proven record. Shared
 checks its fields and the programmer's use of the type. Exercise a nested
 record, a fixed byte array and a Copy record with private state.
 

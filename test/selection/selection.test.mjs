@@ -163,7 +163,7 @@ test("native task delivery and explicit close need their own failure edges", () 
 });
 
 test("a reached native class has exactly one Rust type path", () => {
-    const edge = input("edge", "export declare class Pair implements ImplicitlyCopyable {}");
+    const edge = input("edge", "export declare class Pair implements Copy {}");
     edge.named = [{ name: "Pair", id: "edge#Pair", facts: { category: "handle", identity: true } }];
     const entry = input("entry", 'import { Pair } from "./edge"; export function run(x: Pair): Pair { return x; }');
     const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
@@ -378,7 +378,7 @@ test("a closed record of integers meets a native static bound", () => {
 });
 
 test("native value fields keep their Rust spelling through projection", () => {
-    const edge = input("edge", "export declare class Pair implements ImplicitlyCopyable { type_: int32; }");
+    const edge = input("edge", "export declare class Pair implements Copy { type_: int32; }");
     edge.named = [{ name: "Pair", id: "edge#Pair", facts: { category: "value" } }];
     const entry = input("entry", 'import { Pair } from "./edge"; export function run(x: Pair): int32 { return x.type_; }');
     const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
@@ -465,7 +465,7 @@ test("device-capable scalar operations retain their CPU link", () => {
 
 
 test("native field mappings cannot collapse two source fields", () => {
-    const edge = input("edge", "export declare class Pair implements ImplicitlyCopyable { a: int32; b: int32; }");
+    const edge = input("edge", "export declare class Pair implements Copy { a: int32; b: int32; }");
     edge.named = [{ name: "Pair", id: "edge#Pair", facts: { category: "value" } }];
     const entry = input("entry", 'import { Pair } from "./edge"; export function run(x: Pair): int32 { return x.a; }');
     const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));

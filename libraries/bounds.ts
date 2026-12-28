@@ -187,9 +187,9 @@ export class Bounds {
             if (!kind.isEmpty && kind !== "Iterator" && kind !== "Future") {
                 if (this.paths.has(name)) { this.error = "multiple conversions for " + name; }
                 this.paths.set(name, path);
-            } else if (full === "core::clone::Clone") { types.add("Copyable"); }
-            else if (full === "core::marker::Send") { types.add("Sendable"); }
-            else if (full === "core::marker::Sync") { types.add("Shareable"); }
+            } else if (full === "core::clone::Clone") { types.add("Clone"); }
+            else if (full === "core::marker::Send") { types.add("Send"); }
+            else if (full === "core::marker::Sync") { types.add("Sync"); }
             else if (full !== "core::marker::Sized") {
                 const item = doc.item(j.field(path, "id"));
                 const local = homes.names.get(item) ?? "";

@@ -155,7 +155,7 @@ function nativeFiles(write) {
         write("src/" + name + ".ts", markers + plain + `export declare function ${name}(n: int32): int32;`);
     }
     write("src/data.ts", markers + `attr(native({ category: "value" }));
-export declare class Pair implements ImplicitlyCopyable { left: int32; }`);
+export declare class Pair implements Copy { left: int32; }`);
     write("src/data.rs", "#[derive(Clone, Copy)] pub struct Pair { pub left: i32 }");
     write("src/make.ts", markers + 'import { Pair } from "./data";\n' + plain + "export declare function make(n: int32): Pair;");
     write("src/make.rs", "use crate::app_data_native::Pair; pub fn make(n:i32)->Pair { Pair { left:n } }");
@@ -243,9 +243,9 @@ export declare function width<T extends ${bound}>(): uint32;`);
         write("src/main.ts", 'import { width } from "./lane"; class Cell { value: int32; constructor() { this.value = 0; } } export function main(): void { const n = width<' + type + '>(); }');
         return spawnSync(process.execPath, [cli, "build"], { cwd: app, encoding: "utf8" });
     }
-    const good = build("Sendable & Shareable", "Cell");
+    const good = build("Send & Sync", "Cell");
     assert.equal(good.status, 0, good.stderr);
-    for (const [bound, missing] of [["Sendable", "Sync"], ["Shareable", "Send"]]) {
+    for (const [bound, missing] of [["Send", "Sync"], ["Sync", "Send"]]) {
         const result = build(bound, "int32");
         assert.equal(result.status, 1, result.stderr);
         assert.match(result.stderr, new RegExp("RUST_LINK.*requires .*" + missing));
@@ -257,7 +257,7 @@ test("the adapter lends a temporary option containing a copied native handle", a
     const write = project(app);
     const operation = 'native({ thread: "program", requires: "nothing", fails: false, reenters: false })';
     write("src/port.ts", markers + `attr(native({ category: "handle", identity: true }), { constructor: ${operation} });
-export declare class Port implements ImplicitlyCopyable { private constructor(); }
+export declare class Port implements Copy { private constructor(); }
 attr(${operation});
 export declare function make(): Port;
 attr(${operation}, { port: native({ escapes: "no" }) });
@@ -340,7 +340,7 @@ test("private containment needs no Rust field but a public readonly field does",
     const app = mkdtempSync(join(tmpdir(), "rust field visibility "));
     const cli = await executable();
     const write = project(app);
-    write("src/data.ts", `export declare class Pair implements ImplicitlyCopyable {
+    write("src/data.ts", `export declare class Pair implements Copy {
         readonly left: int32;
         private holds: int32;
     }`);

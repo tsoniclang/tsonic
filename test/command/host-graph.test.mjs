@@ -94,7 +94,7 @@ import { id } from "std::process";
 import { ARCH } from "std::env::consts";
 export function architecture(): string { return ARCH(); }
 export function seconds(): int64 { return unsafe(() => time(null)); }
-export class Stamp implements ImplicitlyCopyable {
+export class Stamp implements Copy {
     readonly id: uint32;
     constructor(id: uint32) { this.id = id; }
 }
