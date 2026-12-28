@@ -1,0 +1,16 @@
+{
+    "start": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "plan", "type": "Request", "mode": "read", "escapes": false},
+            {"name": "split", "type": "(entry: string) => { name: string, value: string }", "mode": "read", "escapes": false}
+        ],
+        "result": "Started",
+        "fails": true,
+        "reenters": true,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Prepare host pipes and launch the process. Invoke split synchronously for each supplied environment entry.",
+        "demand": "common/src/child_process/system.rust.ts#launch"
+    }
+}

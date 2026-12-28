@@ -165,5 +165,44 @@
         "reason": "Only the OS can synchronously await any requested endpoint direction, including child exit, under a single deadline.",
         "behavior": "Equal nonempty lists. Report ready indices including errors and hangups. Negative waits indefinitely. Retry interruption with the remaining deadline, even on a zero poll. Return empty only after observing the full set without readiness.",
         "demand": "common/src/process/output.ts#waitReady"
+    },
+    "adopt": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "file", "type": "File", "mode": "owned", "escapes": false}
+        ],
+        "result": "Endpoint",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Transfer the open file to the endpoint that owns it.",
+        "demand": "common/src/fs/source.rust.ts#adopt"
+    },
+    "fileDescriptor": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "value", "type": "File", "mode": "read", "escapes": false}
+        ],
+        "result": "int32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Borrow the descriptor number for registration while its file remains open.",
+        "demand": "common/src/fs/source.rust.ts#fileDescriptor"
+    },
+    "intoDescriptor": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "value", "type": "File", "mode": "owned", "escapes": false}
+        ],
+        "result": "int32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Transfer the file to a service reply as an owned descriptor. The sender must no longer close it.",
+        "demand": "common/src/process/host.rust.ts#intoDescriptor"
     }
 }

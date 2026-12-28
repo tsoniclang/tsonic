@@ -152,16 +152,26 @@ export function forwards(text, module, key) {
     const end = endOf(tokens, 1);
     if (tokens[end + 1] !== "from" || tokens[end + 2]?.slice(1, -1) !== "platform:" + module) return false;
     if (tokens.length !== end + 3 && !(tokens.length === end + 4 && tokens[end + 3] === ";")) return false;
-    const names = tokens.slice(2, end);
-    return names.every((name, i) => i % 2 ? name === "," : /^[$_a-zA-Z][$_a-zA-Z0-9]*$/.test(name))
-        && names.includes(key.split(".")[0]);
+    const binding = key.split(".")[0];
+    const seen = new Set();
+    let found = false;
+    for (let i = 2; i < end; i++) {
+        const typeOnly = tokens[i] === "type";
+        if (typeOnly) i++;
+        const name = tokens[i];
+        if (!/^[$_a-zA-Z][$_a-zA-Z0-9]*$/.test(name) || seen.has(name)) return false;
+        seen.add(name);
+        if (!typeOnly && name === binding) found = true;
+        if (++i < end && tokens[i] !== ",") return false;
+    }
+    return found;
 }
 
 export function consumer(text, local, module, key, path = "platform:" + module) {
     const tokens = read(text);
     const [name, method, ...extra] = local.split(".");
     if (!name || extra.length || method === "") return false;
-    const binding = imports(tokens, method !== undefined).get(name);
+    const binding = imports(tokens, method !== undefined && method !== "constructor").get(name);
     if (binding?.module !== path) return false;
     if (method === "constructor") {
         return binding.source + ".constructor" === key && calls(tokens, new Set([name])).has(name) &&
@@ -212,9 +222,13 @@ export function functions(prefix, module, text) {
         if (tokens[pos] !== "export") continue;
         let index = pos + 1;
         while (["declare", "async"].includes(tokens[index])) index++;
-        const name = prefix + "/" + module + "#" + tokens[index + 1];
-        if (tokens[index] === "function") exported.push(name);
-        if (tokens[index] === "class") exported.push(...methods(tokens, index, name));
+        if (tokens[index] === "function") {
+            const binding = index + (tokens[index + 1] === "*" ? 2 : 1);
+            exported.push(prefix + "/" + module + "#" + tokens[binding]);
+        }
+        if (tokens[index] === "class") {
+            exported.push(...methods(tokens, index, prefix + "/" + module + "#" + tokens[index + 1]));
+        }
     }
     return exported;
 }

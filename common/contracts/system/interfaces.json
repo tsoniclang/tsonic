@@ -1,0 +1,16 @@
+{
+    "snapshot": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "index", "type": "(name: string) => uint32", "mode": "read", "escapes": false}
+        ],
+        "result": "InterfaceAddress[]",
+        "fails": true,
+        "reenters": true,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read interface records while the native address list is live. Ask common for each name index.",
+        "behavior": "Invoke index synchronously. Release the list on success and failure, including callback failure.",
+        "demand": "common/src/os/host.rust.ts#snapshot"
+    }
+}

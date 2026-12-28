@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { consumer, forwards, functions, provided, usesPlatform } from "./demand-source.mjs";
 
@@ -34,15 +34,20 @@ function evidence(root, row, module, name) {
         const [file, binding, ...rest] = demand.slice(slash + 1).split("#");
         if (!roots.has(pkg) || !binding || rest.length) return false;
         const base = join(root, pkg);
-        if (row.via !== undefined) {
-            if (typeof row.via !== "string" || !/^\.\/[a-zA-Z0-9_-]+$/.test(row.via)) return false;
-            for (const target of requiredPlatforms(row)) {
-                const stem = row.via.slice(2) + "." + target.slice("platform-".length);
-                const path = dirname(file) + "/" + stem + ".ts";
-                if (!forwards(source(base, path), module, name)) return false;
-            }
+        if (!consumer(source(base, file), binding, module, name, row.via)) return false;
+        if (row.via === undefined) return true;
+        if (typeof row.via !== "string" || !/^(?:\.\/|(?:\.\.\/)+)(?:[\w-]+\/)*[\w-]+$/.test(row.via)) return false;
+        const directory = dirname(file);
+        const climbs = row.via.split("/").filter(part => part === "..").length;
+        if (climbs >= directory.split("/").length) return false;
+        const stem = join(directory, row.via);
+        for (const target of requiredPlatforms(row)) {
+            const selected = stem + "." + target.slice("platform-".length) + ".ts";
+            const entry = lstatSync(join(base, selected), { throwIfNoEntry: false });
+            const path = entry ? selected : stem + ".ts";
+            if (!forwards(source(base, path), module, name)) return false;
         }
-        return consumer(source(base, file), binding, module, name, row.via);
+        return true;
     }
     if (!demand || !compilers.has(demand.compiler) || !demand.binding) return false;
     const env = demand.compiler.replaceAll("-", "_").toUpperCase() + "_ROOT";
@@ -62,7 +67,11 @@ function contract(root, module, name, row) {
             throw new Error("Incomplete input facts");
         }
     }
-    if (name.includes(".")) {
+    if (name.endsWith(".constructor")) {
+        if (row.receiver !== undefined || row.result !== name.slice(0, -".constructor".length)) {
+            throw new Error("Expected a new instance of the declared class");
+        }
+    } else if (name.includes(".")) {
         const receiver = row.receiver;
         if (!receiver || receiver.type?.split("<")[0] !== name.split(".")[0] ||
             !["read", "owned", "mut"].includes(receiver.mode) || typeof receiver.escapes !== "boolean") {

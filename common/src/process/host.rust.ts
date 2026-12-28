@@ -4,7 +4,7 @@ import { split, startsWith, find, slice, end, trim, isEmpty, toBytes } from "../
 import { type Endpoint, type File, adopt, intoDescriptor } from "platform:io";
 import { linux } from "platform:system/host";
 import { statusText, changeMask, invalidSignal } from "platform:process";
-import { Slot, register } from "platform:process/signals";
+import { Slot, register, unregister } from "platform:process/signals";
 
 function linuxMask(): uint32 {
     const text = statusText();
@@ -73,5 +73,5 @@ export function releaseSignal(number: int32): void {
     if (number <= 0 || number >= 128) invalidSignal();
     const table = slot<Signals>(process, createSignals);
     let guard = table.value.channels.lock();
-    guard.value[uint32(number)].deactivate(number);
+    unregister(guard.value[uint32(number)], number);
 }

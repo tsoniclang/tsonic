@@ -10,6 +10,8 @@
         "demand": "common/src/process/machine.ts#systemQuery"
     },
     "vmPages": {
+        "targets": ["csharp", "mojo"],
+        "via": "../os/host",
         "inputs": [],
         "result": "VmPages",
         "fails": true,
@@ -70,6 +72,8 @@
         "demand": "common/src/process/snapshots.ts#lookup"
     },
     "nativeCpus": {
+        "targets": ["csharp", "mojo"],
+        "via": "../os/host",
         "inputs": [],
         "result": "CpuSample[]",
         "fails": true,
@@ -80,6 +84,8 @@
         "demand": "common/src/process/snapshots.ts#nativeCpus"
     },
     "networkSnapshot": {
+        "targets": ["csharp", "mojo"],
+        "via": "../os/host",
         "inputs": [],
         "result": "Interfaces",
         "fails": true,
@@ -88,5 +94,42 @@
         "requires": "nothing",
         "reason": "Obtain interface names and address records including netmasks, link addresses and scope from the OS.",
         "demand": "common/src/process/snapshots.ts#interfaces"
+    },
+    "machPort": {
+        "targets": ["rust"],
+        "inputs": [],
+        "result": "uint32",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Obtain the Darwin host port for the process slot.",
+        "demand": "common/src/os/host.rust.ts#machPort"
+    },
+    "readPages": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "port", "type": "uint32", "mode": "read", "escapes": false}
+        ],
+        "result": "VmPages",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read Darwin page counts and page size through the cached port.",
+        "demand": "common/src/os/host.rust.ts#readPages"
+    },
+    "readCpus": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "port", "type": "uint32", "mode": "read", "escapes": false}
+        ],
+        "result": "CpuSample[]",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read Darwin processor information through the cached port. Release the kernel result after copying.",
+        "demand": "common/src/os/host.rust.ts#readCpus"
     }
 }

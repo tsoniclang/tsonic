@@ -36,13 +36,6 @@ export class Slot {
         if (channel === null) throw new Error("Signal stream has not been opened");
         this.previous = install(number, channel.ends.second.as_raw_fd());
     }
-
-    deactivate(this: mut<Slot>, number: int32): void {
-        const previous: borrow<Previous | null> = this.previous;
-        if (previous === null) throw new Error("Signal has no active subscription");
-        restore(number, previous);
-        this.previous = null;
-    }
 }
 
 function drain(stream: mut<UnixStream>, nativeCode: (error: Error) => int32 | null): void {
@@ -67,4 +60,11 @@ export function register(target: mut<Slot>, number: int32, nativeCode: (error: E
     const reader = File.from(OwnedFd.from(move(stream)));
     target.activate(number);
     return move(reader);
+}
+
+export function unregister(target: mut<Slot>, number: int32): void {
+    const previous: borrow<Previous | null> = target.previous;
+    if (previous === null) throw new Error("Signal has no active subscription");
+    restore(number, previous);
+    target.previous = null;
 }

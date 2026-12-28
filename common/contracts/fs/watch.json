@@ -1,5 +1,7 @@
 {
     "watchOpen": {
+        "targets": ["csharp", "mojo"],
+        "via": "./source",
         "inputs": [
             {
                 "name": "path",
@@ -31,6 +33,8 @@
         "shape": "Watch owns the native registration and exposes readonly port: Endpoint."
     },
     "watchNext": {
+        "targets": ["csharp", "mojo"],
+        "via": "./source",
         "inputs": [
             {
                 "name": "source",
@@ -48,5 +52,32 @@
         "demand": "common/src/fs/watch.ts#watchNext",
         "shape": "WatchRecord = { kind: string, name: string }",
         "behavior": "Return null only when the source needs read readiness. Report invalidation and overflow as failures."
+    },
+    "observe": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "path", "type": "string", "mode": "read", "escapes": false}
+        ],
+        "result": "Info",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Read the identity and kind of the root before registering a watch.",
+        "demand": "common/src/fs/source.rust.ts#observe"
+    },
+    "directory": {
+        "targets": ["rust"],
+        "inputs": [
+            {"name": "path", "type": "string", "mode": "owned", "escapes": false}
+        ],
+        "result": "Sequence<Entry>",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Enumerate names and metadata from the same directory stream.",
+        "behavior": "Creation retains the owned path. Opening, reading, decoding and metadata lookup can fail during iteration. End the stream on early exit.",
+        "demand": "common/src/fs/source.rust.ts#directory"
     }
 }
