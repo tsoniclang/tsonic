@@ -94,15 +94,23 @@ Use one validation path for the resulting and explicit grids.
 `run(queue, grid, kernel)` declaration of `native.ts`. Its final input
 declares `accepts: kernel` and `calls: [during, repeated]`. The writer
 can reconstruct each extent by multiplying the two validated axes.
-The compiler supplies
-a concrete value conforming to `Kernel(Movable)` with
-`submit(self, mut plan: Launch) raises`. No function object is copied to
-the card. At submission, generated code gives the plan each requirement,
+Use the checked `gpu.launch` fact for that bodyless declaration.
+Use `gpu.at` on the device value At in `device.rules.json`. Keep all
+existing device roles on members and validate the nominal identities.
+Every library can declare these roles. The two triple fields of Grid
+and the three unsigned coordinates of Triple are ordinary immutable
+Tsonic values. A public constructor supplies data only. The caller
+cannot construct an At or bypass validation by constructing a Grid.
+
+Kernel, note, encode and submit are internal steps of a single verified
+launch. Neither a raw encoded view nor a capture mode can enter through
+a source argument. The compiler supplies the concrete call. No function
+object is copied to the card. At submission, generated code gives the plan each requirement,
 each source place, and each native capture through `encode(value, mode)`
 in capture order. The encoded native type exposes `DeviceType`,
 `View[T]` for a buffer and `Room[T]` for a dynamic room.
 `Launch.has(name)` queries the selected queue. `Launch.require(name)`
-reports the missing feature before enqueue. Only the package maps a host handle to a typed view or
+reports the missing feature before enqueue. Only the checked bridge maps a host handle to a typed view or
 shared-memory offset. Values are copied then. Modes distinguish a read
 view from a write and unrestricted cell access. An active dynamic room uses the cells mode (three).
 A run-time choice of buffers lists both possible sources, including through a helper. A capture in mode zero
