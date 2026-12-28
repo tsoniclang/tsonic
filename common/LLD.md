@@ -1501,3 +1501,65 @@ Authored modules keep their own imports. The installed package uses the
 ordinary language defaults. No edits to installed readers or manifest
 are required. Task is the single language name for an asynchronous result.
 Nested tasks retain both waits.
+
+## Volatile words and thread fences
+
+Use ordinary libraries and the imported native declaration rules of parts
+9, 14 and 30. The platform supplies typed operations. Keep the existing
+raw pointer identity. The provider never maps device memory, changes
+the address or obtains an address through an integer.
+
+* Export the overloads of `readVolatile(p)` and `writeVolatile(p, value)`
+  from `@tsonic/pointers` through common. For each signed and unsigned
+  word W of 8, 16, 32 or 64 bits the inputs are `Pointer<W>` and, for a
+  store, W. A load returns W. A store returns void. Overload on the actual
+  pointer argument. Receiver types cannot distinguish overloads and a
+  member of the registered pointer class cannot bind a free function.
+  Wider integers, floats, records, booleans and open Plain types have no
+  matching overload. No new role, cast, wrapper or user-supplied width.
+* Bind the raw pointer alternative by native import. Require an unsafe
+  call, a live stationary address, natural alignment, permission for a
+  complete word of that width, valid readable contents on load and
+  exclusive write permission on store. The caller prevents conflicting
+  software access and observes the device protocol. Never retain the
+  address. Evaluate operands once in order, then issue exactly one
+  volatile scalar access of W. No ordinary access, byte loop, widening,
+  duplicate, elision, combining or read before a write. Require a provider
+  which can do this on the supported machine. Volatile neither makes a
+  software race safe nor supplies a device barrier.
+* In `common:threads` export the five ordinary uint8 constants of part 9
+  in order from 0 through 4. Dispatch `fence(order)` on the four legal
+  values. Reject Relaxed and every other value before crossing the
+  boundary. The library accepts a uint8 value at run time. Atomic calls
+  separately require a compile-time constant. A release fence precedes
+  publication and an acquire fence follows the read that observes it.
+  Without an atomic communication between threads, two fences transfer
+  nothing. A stronger fence is allowed. No user callback, blocking,
+  retention, unwind or allocation is needed inside a native operation.
+
+| Provider | Exact-width access | Fence |
+| --- | --- | --- |
+| Rust | [std::ptr::read_volatile](https://doc.rust-lang.org/std/ptr/fn.read_volatile.html) and [write_volatile](https://doc.rust-lang.org/std/ptr/fn.write_volatile.html) on the matching raw pointer | [std::sync::atomic::fence](https://doc.rust-lang.org/std/sync/atomic/fn.fence.html) with Acquire, Release, AcqRel or SeqCst |
+| .NET 11 on 64-bit targets | [System.Threading.Volatile.Read](https://learn.microsoft.com/en-us/dotnet/api/system.threading.volatile.read?view=net-11.0) and [Write](https://learn.microsoft.com/en-us/dotnet/api/system.threading.volatile.write?view=net-11.0) on `ref *p` with the exact signed or unsigned overload | [System.Threading.Thread.MemoryBarrier](https://learn.microsoft.com/en-us/dotnet/api/system.threading.thread.memorybarrier?view=net-11.0) for all four orders |
+| Mojo 1.3 | `std.memory.Pointer.unsafe_load` and `unsafe_store` for one scalar with `volatile=True`. Set `invariant=False` on load. | `std.atomic.fence` with `Ordering.acquire`, `release`, `acquire_release` or `sequential` |
+| JavaScript | The pointer package has no JavaScript target. | No provider. Reaching a fence requires JS_PROVIDER. Importing the constants does not. |
+
+The Mojo signatures come from the installed 1.3.0 `std.mojoc` documentation.
+Review each new platform source under the two-vote rule before admitting
+its digest. Exercise all widths, signed limits, adjacent sentinel values,
+two successive reads and stores, all orders and invalid orders. Verify
+access counts in optimized native output. A round trip alone cannot prove
+volatility.
+
+### Checking library examples
+
+For handbook programs resolve every imported public library against its
+target package and install the selected dependency closure by package
+name. Only direct imports are application dependencies. Select one matching
+platform for common and the staged service where required. Include only
+real native project files in SDK or Cargo references. Keep project-owned
+imports local. A shared program may specify its exact JavaScript refusal
+alongside the native output. Run the build for that entry on JavaScript
+and require the declared diagnostic instead of skipping the example.
+Keep native-only pointer and binding examples together across the three
+native targets. Do not simulate missing providers or hardware.
