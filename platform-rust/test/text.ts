@@ -1,4 +1,4 @@
-import { builder, appendScalar, finish } from "../src/builder";
+import { builder, appendScalar, finish } from "common:text/builder";
 
 function build(): void {
     let out = builder();

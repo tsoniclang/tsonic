@@ -16,5 +16,8 @@
     "scripts": {
         "check:native": "node ../test/architecture/native-files.test.mjs",
         "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish"
+    },
+    "dependencies": {
+        "@tsonic/common": "0.3.0"
     }
 }
