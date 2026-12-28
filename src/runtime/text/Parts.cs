@@ -26,7 +26,7 @@ internal partial struct Text
 
     internal static Text Join(ListBlock<Text, PlainItems<Text>> values, Text separator) => Join(values.Part(), separator);
 
-    internal static Text Join(Slice<Text> values, Text separator)
+    internal static Text Join(ReadOnlySpan<Text> values, Text separator)
     {
         uint count = values.Count();
         if (count == 0) return default;

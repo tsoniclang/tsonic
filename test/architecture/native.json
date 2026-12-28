@@ -7,6 +7,7 @@
     ["src/runtime/async/Registration.cs", 99, "1d65b9af0948f292df4a7b22a32473531093f17e267417fca0461e2643401361", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."],
     ["src/runtime/inspection/Fields.cs", 360, "93e6ccb2afb0d85efa94735d9595559693af3540ad0d7f252097f814e32fea98", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],
     ["src/runtime/storage/Endpoint.cs", 129, "ca1b559d91137eedcd2a6d2802d85c3fcd643c5f6f41e4cc433524fa364811de", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40."],
+    ["src/runtime/text/Parts.cs", 57, "b2eaa2dc5885081af665291ec6a6e89b0cab9cd49c8717757b8dd918f5714628", "Claude and Ada, 28 December 2026, 268 and A-2481. LLD 2 §7, span argument 0d9aaae0."],
     ["src/runtime/text/Position.cs", 109, "811e5276e7d6430b4457f8b44cb72850b216ed70f426dab6ea0de0e1f14cb412", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 2 §7, UTF-8 offset patch 369d4b34."]
   ],
   "remaining": [
@@ -68,7 +69,6 @@
     ["src/runtime/text/Format.cs", 149, "64f3056a2b4bcb797c17bd4f65d5e2f5c8ed3a6d5293f6d6c61590479ec581c3"],
     ["src/runtime/text/Message.cs", 18, "5696ed2a409d488e94667c3609313d5936a05c169dbf41a283a8bd4188c594ca"],
     ["src/runtime/text/Parse.cs", 119, "2d1fa61c80ecd1bafa4b54f130fc5e7af68a8594beb2f745b66c600ca36b7da4"],
-    ["src/runtime/text/Parts.cs", 57, "543432b6020e9c230ebc425cada022235442ef294ffebbe1fa2f409e55623862"],
     ["src/runtime/text/Search.cs", 73, "ab66d8b2ea7239d3e285fc6f405a923fb776a50b1067b0a21c8b0cb742c242d2"],
     ["src/runtime/text/Text.cs", 100, "52418db251097ceeafd6c1f7db69c72475dd7bac3cf2ad3f1b759eb46a49a54b"],
     ["src/runtime/text/Unicode.cs", 187, "95aa5b42dcfe042f3052720d749af16689da090aeaec4067d0692393ad8bfd67"],
