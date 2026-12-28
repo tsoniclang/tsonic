@@ -1,4 +1,4 @@
-import { MachineTarget, ReplaceValue } from "@core/operations/machine";
+import { MachineTarget, ReplaceValue, type MachineOp, ListAction, Len, SliceAction, PartToChange } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
@@ -19,13 +19,18 @@ export function temporary(rows: Body, id: SlotId): boolean {
     return is<SlotUse>(role) && role.same(temporarySlot);
 }
 
+export function changesElements(operation: MachineOp): boolean {
+    if (is<ListAction>(operation)) return !is<Len>(operation.action);
+    return is<SliceAction>(operation) && is<PartToChange>(operation.action);
+}
+
 // A built-in uses its mutable receiver here. It never passes the
 // receiver address to a Tsonic callee. Keep the place, including its key.
 function receiver(rows: Body, operation: Operation): SlotId | null {
     if (!is<Call>(operation)) return null;
     const target = operation.target;
     if (is<MachineTarget>(target)) {
-        if (!is<ReplaceValue>(target.operation)) return null;
+        if (!is<ReplaceValue>(target.operation) && !changesElements(target.operation)) return null;
     } else if (!is<BuiltInTarget>(target) || !target.operation.inputs.at(0).mutable()) return null;
     const loan = rows.taken(rows.at(operation.inputs, 0));
     if (!is<Id<Slot>>(loan)) throw new Error("Expected a loan");
@@ -36,8 +41,7 @@ function receiver(rows: Body, operation: Operation): SlotId | null {
 export function replacedBy(rows: Body, operation: Operation): SlotId | null {
     if (!is<Call>(operation)) return null;
     const target = operation.target;
-    if (is<MachineTarget>(target)) return receiver(rows, operation);
-    if (!is<BuiltInTarget>(target) || !target.operation.replaces()) return null;
+    if (!is<MachineTarget>(target) || !is<ReplaceValue>(target.operation)) return null;
     return receiver(rows, operation);
 }
 

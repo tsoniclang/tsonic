@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { Call } from "@core/operations/call";
 import type { ExternalKey, InstanceId } from "@core/storage/key";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -8,7 +8,7 @@ import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { FailurePlan } from "@program/targets/selection/failure";
 import { Providers } from "@program/targets/selection/providers";
-import { builtError, builtNativeError } from "@types/builtins/operations";
+import { MachineTarget, ErrorAction } from "@core/operations/machine";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class FailureKind implements ImplicitlyCopyable {
@@ -58,7 +58,7 @@ export function reportProviders(program: Program, factory: InstanceId | null): P
             const row = code.body.row(id).operation;
             if (!is<Call>(row)) continue;
             const target = row.target;
-            if (is<BuiltInTarget>(target) && (target.operation.same(builtError) || target.operation.same(builtNativeError))) {
+            if (is<MachineTarget>(target) && is<ErrorAction>(target.operation)) {
                 requests.operation(b, id, factory);
             }
         }

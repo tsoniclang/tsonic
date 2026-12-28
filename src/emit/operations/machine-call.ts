@@ -26,7 +26,7 @@ import { Address, behind, content, incoming, Stored } from "../values/place.js";
 import { countOf, sliceOf, Whole } from "../values/slice.js";
 import { inUnion } from "../values/union.js";
 import { remove } from "./list.js";
-import { arrayKind, carrierOf, instruction } from "./machine.js";
+import { arrayKind, instruction } from "./machine.js";
 
 function input(source: Source, call: Call, index: uint32): Taken {
     return source.code.body.taken(source.code.body.at(call.inputs, index));
@@ -98,7 +98,7 @@ function carrierCall(frame: mut<Frame>, source: Source, call: Call, target: Mach
     return new Stored(frame.link.invoke(helper, args), null);
 }
 
-function list(frame: mut<Frame>, source: Source, id: OperationId, call: Call, target: MachineTarget): ExpressionId | null {
+function list(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, call: Call, target: MachineTarget): ExpressionId | null {
     const op = target.operation;
     if (!is<ListAction>(op)) throw new Error("Expected a list action");
     const shape = source.layout.shapes.at(target.type);
@@ -121,7 +121,10 @@ function list(frame: mut<Frame>, source: Source, id: OperationId, call: Call, ta
         else args.append(is<AppendOwned>(op.action) ? nothing(frame.link.tree) : copierOf(frame.link, source.layout, shape.element));
         return frame.link.invoke(helper, args);
     }
-    if (is<Remove>(op.action)) return remove(frame, source, id, packed, parts, true);
+    if (is<Remove>(op.action)) {
+        const removed = call.result;
+        return remove(frame, source, id, packed, parts, removed !== null && homes.read(removed));
+    }
     if (!packed && is<Resize>(op.action)) {
         const clone = op.clone;
         if (clone === null) parts.append(copierOf(frame.link, source.layout, shape.element));
@@ -169,11 +172,11 @@ function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
 export function emitMachine(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, call: Call): void {
     const target = call.target;
     if (!is<MachineTarget>(target)) throw new Error("Expected a machine call");
-    const carrier = carrierOf(source.program.types.at(target.type).shape);
+    const carrier = source.program.types.carrier(target.type);
     let stored: Stored;
     if (carrier !== null) stored = carrierCall(frame, source, call, target, carrier);
     else if (is<ListAction>(target.operation)) {
-        const output = list(frame, source, id, call, target);
+        const output = list(frame, source, homes, id, call, target);
         if (output === null) return;
         stored = new Stored(output, null);
     } else stored = new Stored(scalar(frame, source, id, call, target), null);

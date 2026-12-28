@@ -2,13 +2,13 @@ import { Id } from "@base/identity/id";
 import { ArrayBuild } from "@core/operations/build";
 import { wholeSlot } from "@core/bodies/fillers";
 import type { Slot, SlotId } from "@core/storage/slot";
-import { builtAppend, builtPart } from "@types/builtins/operations";
+import { MachineTarget, SliceAction, Part, ListAction, Append } from "@core/operations/machine";
 import { same } from "../adapters/helper.js";
 import { directNext } from "../frame/next.js";
 import type { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Arm, type Verified } from "@core/bodies/verified";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
 import { Borrow, Write } from "@core/operations/transfer";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
@@ -78,7 +78,7 @@ export class Growth {
         if (!is<Call>(part) || part.inputs.count !== 1) return;
         const target = part.target;
         const result = part.result;
-        if (!is<BuiltInTarget>(target) || !target.operation.same(builtPart) || !target.type.same(build.type) || result === null) return;
+        if (!is<MachineTarget>(target) || !is<SliceAction>(target.operation) || !is<Part>(target.operation.action) || !target.type.same(build.type) || result === null) return;
         const dest = directNext(code, at);
         if (dest === null) return;
         const loan = code.body.row(dest).operation;
@@ -90,7 +90,7 @@ export class Growth {
         const append = code.body.row(insert).operation;
         if (!is<Call>(append) || append.inputs.count !== 3) return;
         const call = append.target;
-        if (!is<BuiltInTarget>(call) || !call.operation.same(builtAppend)) return;
+        if (!is<MachineTarget>(call) || !is<ListAction>(call.operation) || !is<Append>(call.operation.action)) return;
         const into = code.body.taken(code.body.at(append.inputs, 0));
         const items = code.body.taken(code.body.at(append.inputs, 2));
         if (!is<Id<Slot>>(into) || !into.same(loan.result) || !is<Id<Slot>>(items) || !items.same(result)) return;
@@ -139,7 +139,7 @@ export class Growth {
             const operation = code.body.row(row.step).operation;
             if (!is<Call>(operation)) continue; // Native strings already share the prefix.
             const target = operation.target;
-            if (!is<BuiltInTarget>(target)) throw new Error("Expected a prefix append");
+            if (!is<MachineTarget>(target)) throw new Error("Expected a prefix append");
             const shape = source.layout.shapes.at(target.type);
             if (!is<ListShape>(shape)) throw new Error("Expected a list prefix");
             if (shape.packed) bytes = target.type;
@@ -174,7 +174,7 @@ export class Growth {
         return position === 0 ? null : new Id<Expression>(position - 1);
     }
 
-    supplied(frame: mut<Frame>, id: OperationId, target: BuiltInTarget): void {
+    supplied(frame: mut<Frame>, id: OperationId, target: MachineTarget): void {
         const group = this.at(id);
         const flag = this.flag(group);
         if (flag !== null) {

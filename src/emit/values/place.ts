@@ -68,7 +68,7 @@ export function fieldRow(source: Source, type: TypeId, position: uint32): Field 
 // Whether a field has a second one for the key of its loan.
 export function fieldKeyed(source: Source, type: TypeId, position: uint32): boolean {
     const field = fieldRow(source, type, position);
-    return replaceable(source.program.types, field.type, field.content.mutable());
+    return replaceable(source.program.types, field.type, field.content);
 }
 
 // The name of the second field of a loan with an address.

@@ -4,18 +4,19 @@ import { copyFile, mkdir, mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { compileClient } from "@tsonic/host/build";
-import { runtimeFiles } from "../../scripts/project.mjs";
+import { emitted, prepared, runtimeFiles, write } from "../../scripts/project.mjs";
 import { target } from "../../scripts/target.mjs";
 
-let client, invoke, runtime;
+const { limits } = await import(new URL("../test/cases/read.mjs", import.meta.resolve("@tsonic/host/build")));
+let client, invoke, runtime, directory;
 const site = ["machine", { packageInstance: "app", source: "fixture.ts" }, 9, 14];
 
 before(async () => {
     client = await compileClient("test/support/machine.ts", {
-        contracts: target.contracts, roots: ["src/emit/operations/call.ts"],
+        contracts: target.contracts, roots: ["src/index.ts"], hostRoots: ["src/index.ts"],
     });
     await mkdir(resolve(".temp"), { recursive: true });
-    const directory = await mkdtemp(resolve(".temp/machine-"));
+    directory = await mkdtemp(resolve(".temp/machine-"));
     for (const [name, file] of await runtimeFiles()) await copyFile(file, join(directory, name));
     runtime = name => import(pathToFileURL(join(directory, name)));
     const files = new Map();
@@ -42,7 +43,7 @@ test("all closed actions select a linked helper and reject malformed calls", () 
     }
     assert.equal(client.shape(41), false);
     assert.equal(client.delivery(), true);
-    const valid = [[0], [0, 1], [0], [0, 1], [0, 1, 4], []];
+    const valid = [...Array(5).fill([0, 1, 4]), []];
     for (const [success, failures] of valid.entries()) {
         for (let fail = 0; fail <= 5; fail++) {
             assert.equal(client.pair(success, fail), failures.includes(fail));
@@ -202,4 +203,173 @@ test("error conversion keeps the original exception, location and one claim", as
     const held = { error };
     assert.equal(claimFailure(held, "error"), true);
     assert.equal(claimFailure(held, "error"), false);
+});
+
+function checked(text) {
+    const project = client.createProject(true);
+    client.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
+    client.limitAnalysis(project, limits.depth, limits.work, limits.instances);
+    client.limitEvaluation(project, limits.evaluationSteps, limits.evaluationFrames, limits.evaluationBytes);
+    client.addModule(project, "app", "main.ts", Buffer.from(text));
+    client.nameModule(project, "main.ts", "main.ts", "main.ts");
+    client.addRoot(project, "app", "main.ts");
+    const result = client.checkSource(project);
+    if (result.program === null) throw Error(JSON.stringify(result.issue ?? result.limit ?? result.diagnostics));
+    return result.program;
+}
+
+async function runApplication(text, name) {
+    const request = prepared(client, checked(text), client.createChoices());
+    const project = emitted(client, request, client.createOptions(false));
+    const path = join(directory, name);
+    await write(path, project);
+    await import(pathToFileURL(join(path, "start.mjs")));
+}
+
+test("the selected driver enters once instead of main", async () => {
+    const program = checked('function pump(): void {} export function main(): void { pump(); throw new Error("main"); }');
+    const request = prepared(client, program, client.createChoices());
+    request.selection.driver.start = client.otherBody(program);
+    const project = emitted(client, request, client.createOptions(false));
+    const start = project.files.find(file => file.path === "start.mjs").text;
+    assert.equal(start.match(/\bpump\(\)/g)?.length, 1);
+    const path = join(directory, "driver");
+    await write(path, project);
+    await import(pathToFileURL(join(path, "start.mjs")));
+});
+
+test("scalar conversions and error delivery keep their failure routes", async () => {
+    await runApplication(`
+        function point(n: uint32): uint32 { return char(n).code; }
+        function ascii(c: char): uint8 { return c.code8; }
+        function unit(c: char): uint16 { return c.code16; }
+        function fail(message: string): void { throw new Error(message); }
+        export function main(): void {
+            if (point(1114111) !== 1114111 || point(57344) !== 57344 || point(55295) !== 55295) throw new Error("point");
+            if (ascii(char(127)) !== 127 || unit(char(65535)) !== 65535) throw new Error("narrow");
+            let count: int32 = 0;
+            try { point(55296); } catch (e) { count += 1; }
+            try { point(57343); } catch (e) { count += 1; }
+            try { point(1114112); } catch (e) { count += 1; }
+            try { ascii(char(128)); } catch (e) { count += 1; }
+            try { unit(char(65536)); } catch (e) { count += 1; }
+            try { fail("kept"); } catch (e) { if (e.message === "kept") count += 1; }
+            if (count !== 6) throw new Error("wrong catch");
+        }`, "scalars");
+});
+
+test("list calls keep both spread modes and leave the list intact on a failed swap", async () => {
+    await runApplication(`
+        import { move } from "lang:ownership";
+        function initial(): int32[] {
+            let first: int32[] = [1, 2];
+            return [...move(first), 3];
+        }
+        function longer(xs: int32[]): int32[] { return [...xs, 4]; }
+        export function main(): void {
+            const source = initial();
+            let xs = longer(source);
+            xs.reserve(3);
+            xs.push(5);
+            xs.insert(4, 9);
+            xs.swap(0, 5);
+            let failed = false;
+            try { xs.swap(1, xs.len()); } catch (e) { failed = true; }
+            if (!failed || source.len() !== 3 || xs.len() !== 6 || xs[0] !== 5 || xs[1] !== 2) throw new Error("swap");
+            const last = xs.pop();
+            if (last === null || last !== 1 || xs.remove(4) !== 9) throw new Error("remove");
+            xs.resize(6, 7);
+            if (xs[5] !== 7 || xs[3] !== 4) throw new Error("grow");
+            xs.resize(2, 8);
+            if (xs.len() !== 2 || xs[1] !== 2) throw new Error("shrink");
+            xs.clear();
+            if (xs.len() !== 0 || xs.pop() !== null) throw new Error("empty");
+        }`, "list-actions");
+});
+
+test("a writable part and both split results change the same storage", async () => {
+    await runApplication(`
+        import { mut } from "lang:ownership";
+        import { Slice } from "lang:collections";
+        function edit(xs: mut<int32[]>): void {
+            let view: mut<Slice<int32>> = xs.slice(1);
+            view.swap(0, 1);
+        }
+        function halves(xs: mut<int32[]>): void {
+            let [left, right]: mut<Slice<int32>> = xs.split(2);
+            left[0] = right[0];
+            right[1] = left[1];
+        }
+        export function main(): void {
+            let xs: int32[] = [1, 2, 3, 4];
+            edit(xs);
+            halves(xs);
+            const fixed: int32[3] = [1, 2, 3];
+            if (fixed.len() !== 3 || xs.slice(1, 3).len() !== 2) throw new Error("length");
+            if (xs[0] !== 2 || xs[1] !== 3 || xs[2] !== 2 || xs[3] !== 3) throw new Error("split");
+        }`, "slice-actions");
+});
+
+test("whole-place replacement returns the old value and installs the new one", async () => {
+    await runApplication(`
+        import { replace } from "lang:storage";
+        import { mut } from "lang:ownership";
+        class Item { value: int32; constructor() { this.value = 11; } }
+        function take(place: mut<int32>): int32 { return replace(place, 13); }
+        export function main(): void {
+            let item = new Item();
+            if (take(item.value) !== 11 || item.value !== 13) throw new Error("field");
+            let cell: int32 = 17;
+            if (take(cell) !== 17 || cell !== 13) throw new Error("cell");
+            let xs: int32[] = [3, 5];
+            const old = replace(xs[1], 7);
+            if (old !== 5 || xs[0] !== 3 || xs[1] !== 7) throw new Error("element");
+            const prior = replace(xs, [9]);
+            if (prior.len() !== 2 || prior[1] !== 7 || xs.len() !== 1 || xs[0] !== 9) throw new Error("list");
+        }`, "replace-value");
+});
+
+test("clear empties the list and runs the detached ends once in reverse order", async () => {
+    await runApplication(`
+        import { drop } from "lang:classes";
+        import { copy, mut } from "lang:ownership";
+        import { Shared } from "lang:sharing";
+        import { Atomic } from "lang:threads";
+        class Item {
+            n: int32;
+            log: Shared<Atomic<int32>>;
+            constructor(n: int32, log: Shared<Atomic<int32>>) {
+                this.n = n;
+                this.log = copy(log);
+            }
+            @drop close(this: mut<Item>): void {
+                const previous = this.log.value.load();
+                if (this.n === 2 && previous === 0) this.log.value.store(2);
+                else if (this.n === 1 && previous === 2) this.log.value.store(1);
+                else this.log.value.store(-1);
+            }
+        }
+        export function main(): void {
+            const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+            let xs: Item[] = [new Item(1, log), new Item(2, log)];
+            xs.clear();
+            if (xs.len() !== 0 || log.value.load() !== 1) throw new Error("ends");
+        }`, "clear-ends");
+});
+
+test("table reserve, count and clear still use table storage", async () => {
+    await runApplication(`
+        import { Map, Set } from "lang:collections";
+        export function main(): void {
+            let map = new Map<string, int32>();
+            let set = new Set<string>();
+            map.reserve(2);
+            set.reserve(2);
+            map.set("a", 2);
+            set.add("b");
+            if (map.count !== 1 || set.count !== 1) throw new Error("entries");
+            map.clear();
+            set.clear();
+            if (map.count !== 0 || set.count !== 0) throw new Error("clear");
+        }`, "tables");
 });

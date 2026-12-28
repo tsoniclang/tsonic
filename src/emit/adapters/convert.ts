@@ -350,7 +350,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
         parameters.append(binding);
         const input = reference(link.tree, binding);
         const type = types.program.types.parameterType(way.type, position);
-        const place = replaceable(types.program.types, type, types.program.types.parameterAccess(way.type, position).mutable());
+        const place = replaceable(types.program.types, type, types.program.types.parameterAccess(way.type, position));
         if (place) {
             const key = link.tree.bindings.add(new Binding(null));
             parameters.append(key);
@@ -369,7 +369,7 @@ function between(link: mut<Link>, types: Closed, way: Passage, value: Expression
         part = link.links.functions.conversions.after(part);
     }
     const given = types.program.types.resultType(way.type);
-    if (replaceable(types.program.types, given, types.program.types.resultBinding(way.type).access.mutable())) {
+    if (replaceable(types.program.types, given, types.program.types.resultBinding(way.type).access)) {
         const keys = link.tree.bindings.add(new Binding(null));
         parameters.append(keys);
         inputs.append(reference(link.tree, keys));

@@ -1,7 +1,8 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { FieldPart } from "@core/storage/layout";
-import { libraryAsyncSequence, libraryGuard, libraryMutex, librarySequence, libraryShared, libraryTask } from "@names/declarations/standard";
+import { machineFree } from "../../runtime/catalog.js";
+import { libraryBlock, libraryUnsafeCell, libraryAsyncSequence, libraryGuard, libraryMutex, librarySequence, libraryShared, libraryTask } from "@names/declarations/standard";
 import type { TypeId } from "@types/rows/type-rows";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
@@ -254,6 +255,12 @@ function releaseResource(link: mut<Link>, types: Closed, type: TypeId, value: Ex
         return one(link.tree, new Evaluate(end));
     }
     const payload = shape.payload;
+    if (shape.library.same(libraryBlock)) return one(link.tree, new Evaluate(link.invoke1(machineFree, value)));
+    if (shape.library.same(libraryUnsafeCell) && payload !== null) {
+        if (!types.layout.releasing.has(payload)) return new IdList<Statement>();
+        const call = releaseInside(link, types, type, new Part(payload, value), work);
+        return one(link.tree, new Evaluate(call));
+    }
     if (shape.library.same(libraryMutex) && payload !== null) {
         const inside = locked(link, types.layout, type, value);
         const call = releaseInside(link, types, type, new Part(payload, inside), work);

@@ -12,7 +12,9 @@ import type { Slot, SlotId } from "@core/storage/slot";
 import { Split } from "@core/operations/split";
 import { Borrow, Write } from "@core/operations/transfer";
 import type { Program } from "@program/rows/program";
-import { familyList, familyMap } from "@types/builtins/operations";
+import { MachineTarget } from "@core/operations/machine";
+import { changesElements } from "./loans/place.js";
+import { familyMap } from "@types/builtins/operations";
 import { compareIdentity, PlainSubject } from "@types/domains/operators";
 import { mutablePassing } from "@types/rows/type-rows";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
@@ -83,7 +85,11 @@ export class FixedTypes {
     // A list and a map are changed by their operations, and an array by a part for change.
     private call(this: mut<FixedTypes>, call: Call): void {
         const target = call.target;
-        if (!is<BuiltInTarget>(target) || !(target.operation.family.same(familyList) || target.operation.family.same(familyMap))) return;
+        if (is<MachineTarget>(target)) {
+            if (changesElements(target.operation)) this.changed.replace(target.type.position, 1);
+            return;
+        }
+        if (!is<BuiltInTarget>(target) || !target.operation.family.same(familyMap)) return;
         if (target.operation.inputs.at(0).same(mutablePassing)) this.changed.replace(target.type.position, 1);
     }
 

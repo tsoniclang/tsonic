@@ -8,7 +8,7 @@ import type { Taken } from "@core/storage/place";
 import { domainFloat16, domainBFloat16, domainFloat32 } from "@names/declarations/standard";
 import { floating } from "@types/domains/domains";
 import { type BuiltIn, builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount,
-    builtCharCode, builtCode, builtCode8, builtCode16, builtCompare, builtContains,
+    builtCode, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
     builtOffset8, builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
     builtUpper } from "@types/builtins/operations";
@@ -16,7 +16,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { scalarAt, unitLength } from "@platform/strings";
 import { formString, NumberShape, SliceShape, wide } from "../../layout/model/shape.js";
-import { type RuntimeFunction, runtimeAfterText, runtimeByteOffset, runtimeCodeAt, runtimeCompareText, runtimeConversion, runtimeCountBytes, runtimeCountCharacters,
+import { type RuntimeFunction, runtimeAfterText, runtimeByteOffset, runtimeCodeAt, runtimeCompareText, runtimeCountBytes, runtimeCountCharacters,
     runtimeDecodeText, runtimeEncodeText, runtimeEndOf, runtimeFindLast, runtimeFindText, runtimeJoinPart, runtimeNextPlace, runtimePlaceAt, runtimePlaceAtByte, runtimePlaceIn,
     runtimeReadHalf, runtimeReadBFloat, runtimeShowHalf, runtimeShowBFloat,
     runtimePreviousPlace, runtimeReadDouble, runtimeReadInteger, runtimeReadSingle, runtimeReadWide, runtimeReplaceText, runtimeShowDouble, runtimeShowSingle,
@@ -176,14 +176,6 @@ export function character(frame: mut<Frame>, source: ExpressionId, index: Expres
     return code;
 }
 
-function codeUnit(frame: mut<Frame>, input: ExpressionId, limit: uint32, site: FaultSite): ExpressionId {
-    const value = frame.keep(input, "code");
-    const last = integer(frame.link.tree, limit);
-    const outside = binary(frame.link.tree, operatorGreater, value, last);
-    frame.fault(outside, runtimeConversion, site);
-    return value;
-}
-
 // The call of an operation of a text, character or position. The type of `target` is the number type of `parse`.
 export function textCall(frame: mut<Frame>, source: Source, id: OperationId, target: BuiltInTarget, inputs: IdList<Expression>): ExpressionId {
     const operation: BuiltIn = target.operation;
@@ -206,9 +198,6 @@ export function textCall(frame: mut<Frame>, source: Source, id: OperationId, tar
     const needed = sameFunction(operation);
     if (needed !== null) return frame.link.invoke(needed, inputs);
     const first = inputs.at(0);
-    if (operation.same(builtCharCode)) return first;
-    if (operation.same(builtCode8)) return codeUnit(frame, first, 127, faultSite(source, id, "code8"));
-    if (operation.same(builtCode16)) return codeUnit(frame, first, 65535, faultSite(source, id, "code16"));
     if (operation.same(builtParse)) return parse(frame, source, target.type, first);
     if (operation.same(builtJoin)) return join(frame, source, target.type, inputs);
     if (operation.same(builtIsEmpty)) {

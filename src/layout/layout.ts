@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { type Library, libraryAtomic, libraryError, libraryMutex, libraryShared, libraryWeak } from "@names/declarations/standard";
+import { type Library, libraryAtomic, libraryWord, libraryError, libraryMutex, libraryShared, libraryWeak } from "@names/declarations/standard";
 import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
 import { storage, type StorageUses } from "@program/targets/selection/storage";
 import { SharedOwners } from "@program/targets/shared-owners";
@@ -21,7 +21,7 @@ import { Tags } from "./model/union.js";
 
 // Whether a release does something for a value of the library itself. The garbage collector does the rest for the others.
 function counted(library: Library): boolean {
-    return !library.same(libraryWeak) && !library.same(libraryAtomic) && !library.same(libraryError) && !library.same(libraryMutex);
+    return !library.same(libraryWord) && !library.same(libraryWeak) && !library.same(libraryAtomic) && !library.same(libraryError) && !library.same(libraryMutex);
 }
 
 // By type: one if it is a type of the library that has something to release.

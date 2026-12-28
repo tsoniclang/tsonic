@@ -101,9 +101,11 @@ export class Links {
     }
 
     private linkInstances(this: mut<Links>, program: Program, request: JavaScriptRequest): void {
+        const start = request.selection.driver.start;
         for (let position: uint32 = 0; position < request.linkedInstances.count(); position += 1) {
             const home = rowAt(this.instances, position);
-            if (request.linkedInstances.at(position) === 0 || home.name !== null) continue;
+            const launched = program.main !== null && start !== null && start.position === position;
+            if ((!launched && request.linkedInstances.at(position) === 0) || home.name !== null) continue;
             const module = home.module;
             const published = home.publicEntry;
             const id = instanceAt(position);
@@ -143,6 +145,13 @@ export class Links {
     }
 
     // Null if the function is defined in the module itself.
+    launcher(id: InstanceId): ImportLink {
+        const home = rowAt(this.instances, id.position);
+        const name = home.name;
+        if (name === null) throw new Error("Missing link to driver start");
+        return new ImportLink(this.modules.path(home.module), name);
+    }
+
     published(id: InstanceId): boolean { return rowAt(this.instances, id.position).publicEntry; }
 
     instance(from: ModuleId, id: InstanceId): ImportLink | null { return this.find(from, rowAt(this.instances, id.position)); }

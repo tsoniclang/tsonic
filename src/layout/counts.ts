@@ -1,7 +1,7 @@
 import type { TypeContents } from "@program/types/type-contents";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { libraryAtomic, libraryGuard, libraryMutex, libraryShared, libraryWeak } from "@names/declarations/standard";
+import { libraryAtomic, libraryWord, libraryGuard, libraryMutex, libraryShared, libraryWeak } from "@names/declarations/standard";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { SharedOwners } from "@program/targets/shared-owners";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
@@ -64,6 +64,7 @@ export class Threads {
         const library = shape.library;
         const payload = shape.payload;
         if (payload === null) return waySimple;
+        if (library.same(libraryWord)) return wayAcross;
         if (library.same(libraryAtomic)) return owners.reached(type) ? wayAcross : waySimple;
         if (library.same(libraryShared) || library.same(libraryWeak)) {
             if (!owners.cross(payload)) return waySimple;
@@ -84,7 +85,7 @@ function confined(shape: Shape, memory: SharedMemory): boolean {
     }
     if (!is<ResourceShape>(shape)) return false;
     const library = shape.library;
-    if (library.same(libraryAtomic) || library.same(libraryShared) || library.same(libraryWeak)) return false;
+    if (library.same(libraryWord) || library.same(libraryAtomic) || library.same(libraryShared) || library.same(libraryWeak)) return false;
     const payload = shape.payload;
     return !library.same(libraryMutex) || payload === null || !memory.fits(payload);
 }

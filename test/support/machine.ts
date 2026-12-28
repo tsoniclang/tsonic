@@ -1,6 +1,7 @@
+import { Id } from "@base/identity/id";
+import type { InstanceId, InstanceKey } from "@core/storage/key";
+import type { Program } from "@program/rows/program";
 import { Error, type uint32 } from "@platform/core";
-import type { Carrier } from "@types/rows/carrier";
-import type { TypeId } from "@types/rows/type-rows";
 import {
     type Kind, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindInt64, kindUInt64
 } from "@types/domains/domains";
@@ -9,13 +10,7 @@ import {
 } from "@../test/program/machine.tsonic";
 import { Stated, Required, Unknown, None, Residual, coversCondition } from "@source/conditions";
 import type { RuntimeFunction } from "../../src/runtime/catalog.js";
-import { arrayKind, carrierOf, instruction } from "../../src/emit/operations/machine.js";
-
-// The SA fixture has its own closed type table. Keep it out of the writer.
-function carrier(type: TypeId): Carrier | null {
-    const row = fixtureCarrier(type);
-    return row === null ? null : carrierOf(row);
-}
+import { arrayKind, instruction } from "../../src/emit/operations/machine.js";
 
 function element(width: uint32): Kind {
     if (width === 1) return kindInt8;
@@ -34,7 +29,7 @@ function select(index: uint32, specialized: boolean, width: uint32): RuntimeFunc
     const fixture = machineFixture(index);
     if (fixture === null || !fixture.valid()) throw new Error("Invalid shared fixture");
     const target = fixture.target;
-    return instruction(target, carrier(target.type), element(width), fixture.inputs.types().count(), specialized);
+    return instruction(target, fixtureCarrier(target.type), element(width), fixture.inputs.types().count(), specialized);
 }
 
 export function symbolFor(index: uint32, specialized: boolean, width: uint32): string {
@@ -56,4 +51,10 @@ export function delivery(): boolean {
     return coversCondition(contract, new Required()) && coversCondition(new Unknown(), new None())
         && !coversCondition(new Unknown(), new Required()) && !coversCondition(new None(), new Unknown())
         && !coversCondition(new Stated(new Residual("  ")), new Required());
+}
+
+export function otherBody(program: Program): InstanceId {
+    const main = program.main;
+    if (main === null || program.instances() !== 2) throw new Error("Expected an application with one other body");
+    return new Id<InstanceKey>(main.position === 0 ? 1 : 0);
 }

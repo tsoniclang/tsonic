@@ -1,5 +1,5 @@
 import { Id } from "@base/identity/id";
-import { ClassType, InterfaceType, LibraryType, Primitive, RecordType, Signature, type Type, type TypeId, type TypeRow, UnionType } from "@types/rows/type-rows";
+import { ClassType, InterfaceType, LibraryType, Primitive, type PassingMode, RecordType, Signature, type Type, type TypeId, type TypeRow, UnionType } from "@types/rows/type-rows";
 import { widthOf } from "@types/domains/numbers";
 import { domainInt64, domainUInt64, domainInt128, domainUInt128, domainUInt8, type Library, libraryArray, libraryIndex, libraryList, libraryMap,
     libraryMatch, libraryPosition, libraryRegExp, librarySet, librarySlice,
@@ -9,7 +9,7 @@ import type { ClassForm, Field } from "@core/storage/layout";
 import type { Run } from "@core/storage/run";
 import { categoryValue } from "@source/facts";
 import type { Program } from "@program/rows/program";
-import { type Kind, kindAbsence, kindBoolean, kindChar, kindEntry, kindFloat16, kindString } from "@types/domains/domains";
+import { type Kind, kindAbsence, kindBoolean, kindChar, kindEntry, kindFloat16, kindString, kindUnsafeCell, kindWord } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 
@@ -209,11 +209,14 @@ function bytes(types: Types, element: TypeId): boolean {
     return subject !== null && subject.same(domainUInt8);
 }
 
-// Whether a loan refers to a place that can be replaced, so that it can need an address. That is each loan for change
-// except the one of a slice: its elements can be written, and nothing puts another slice in its place.
-export function replaceable(types: Types, type: TypeId, change: boolean): boolean {
+// Read loans of an inline cell or word must observe changes through other loans.
+// A slice loan already carries its array and bounds.
+export function replaceable(types: Types, type: TypeId, mode: PassingMode): boolean {
+    if (mode.owned()) return false;
     const shape = types.at(type).shape;
-    return change && !(is<LibraryType>(shape) && shape.family.same(librarySlice));
+    if (mode.mutable()) return !(is<LibraryType>(shape) && shape.family.same(librarySlice));
+    const kind = types.kind(type);
+    return kind.same(kindUnsafeCell) || kind.same(kindWord);
 }
 
 function libraryShape(types: Types, type: TypeId, library: Library): Shape {

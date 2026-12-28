@@ -1,4 +1,3 @@
-import type { Type } from "@types/rows/type-rows";
 import {
     type MachineTarget, validMachineShape, validWord,
     Storage, type StorageKind, Allocate, Capacity, Put, Read, Edit, Take, End, Transfer, Slide,
@@ -6,7 +5,7 @@ import {
     ListAction, type ListActionKind, Len, Push, Insert, Append, AppendOwned, Pop, Remove, Swap, Clear, Reserve,
     SliceAction, ScalarUnit, CharCode, Code8, Code16, ErrorAction, NativeError
 } from "@core/operations/machine";
-import { Carrier } from "@types/rows/carrier";
+import type { Carrier } from "@types/rows/carrier";
 import {
     type Kind, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindInt64, kindUInt64,
     kindFloat32, kindFloat64, kindSlice
@@ -26,13 +25,6 @@ import {
     runtimeErrorFrom, runtimeExchange, runtimeFailure, runtimeInsertByte, runtimePopByte,
     runtimeRemoveByte, runtimeResizeBytes, runtimeResizeList
 } from "../../runtime/catalog.js";
-
-// The SA fixture provides a closed Carrier. Shared rows which cannot yet
-// publish one supply no carrier. Do not infer one from the name of a class.
-export function carrierOf(row: Type | Carrier): Carrier | null {
-    if (is<Carrier>(row)) return row;
-    return null;
-}
 
 // A packed block stores only values whose representation agrees with its
 // element domain. Boolean slots remain actual booleans on ordinary reads.

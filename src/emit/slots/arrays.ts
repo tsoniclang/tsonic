@@ -6,7 +6,7 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { wholeSlot } from "@core/bodies/fillers";
 import { LoopBody } from "@core/bodies/release";
 import { ArrayBuild, ArrayFill } from "@core/operations/build";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { Call } from "@core/operations/call";
 import { Arithmetic, Bound, Compare, Convert } from "@core/operations/compute";
 import { Loop, Scope } from "@core/operations/control";
 import type { OperationId, OperationRow } from "@core/operations/operation";
@@ -18,7 +18,7 @@ import { isLocal, type Slot, type SlotId } from "@core/storage/slot";
 import { domainUInt32, type NumericDomain } from "@names/declarations/standard";
 import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { opAdd } from "@syntax/tokens/operators";
-import { builtAdd } from "@types/builtins/operations";
+import { MachineTarget, ListAction, Push } from "@core/operations/machine";
 import { relationLess } from "@types/domains/operators";
 import { ArrayShape, ListShape, NumberShape } from "../../layout/model/shape.js";
 import type { Source } from "../frame/source.js";
@@ -116,7 +116,7 @@ function fills(source: Source, loop: Loop, owner: SlotId, index: SlotId, list: b
         const loan = rows.row(body.at(0)).operation;
         if (!is<Borrow>(loan) || !direct(source, loan.place, owner) || !is<Call>(store)) return null;
         const target = store.target;
-        if (!is<BuiltInTarget>(target) || !target.operation.same(builtAdd) || store.inputs.count !== 2) return null;
+        if (!is<MachineTarget>(target) || !is<ListAction>(target.operation) || !is<Push>(target.operation.action) || store.inputs.count !== 2) return null;
         const dest = rows.taken(rows.at(store.inputs, 0));
         if (!is<Id<Slot>>(dest) || !dest.same(loan.result)) return null;
     } else {

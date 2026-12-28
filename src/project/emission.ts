@@ -20,7 +20,7 @@ import { type JavaScriptOptions, type Profile, profileWorker } from "../selectio
 import type { JavaScriptRequest } from "../selection/request.js";
 import { JavaScriptFile } from "./files.js";
 import { bindingRows, exportRows, type JavaScriptBinding, type JavaScriptExport } from "./manifest.js";
-import { startModule, startPath } from "./start.js";
+import { checkDriver, startModule, startPath } from "./start.js";
 
 export { JavaScriptFile } from "./files.js";
 
@@ -95,6 +95,8 @@ function translate(program: Program, layout: Layout, links: Links, runtime: mut<
 
 export function emitProject(request: JavaScriptRequest, options: JavaScriptOptions): JavaScriptEmission {
     const program: borrow<Program> = request.program;
+    const driver = checkDriver(program, request.selection);
+    if (driver !== null) return refused(driver);
     const conflict = checkExportNames(program, request.selection.entries);
     if (conflict !== null) return refused(conflict);
     const attribute = checkAttributes(program, request.selection.attributes);
@@ -118,12 +120,17 @@ export function emitProject(request: JavaScriptRequest, options: JavaScriptOptio
         return new JavaScriptEmission(null, diagnostic, move(files));
     }
     const application = program.main !== null;
-    if (application) {
+    const start = request.selection.driver.start;
+    if (application && start !== null) {
+        const launch = links.launcher(start);
+        appendRow(files, startModule(launch.specifier, launch.name, false));
+    } else if (application) {
         const main = rowAt(request.selection.entries, 0);
         // The body of an `async` function has no result itself, so the signature says it.
         const result = program.types.at(program.instance(main.instance).signature.result).shape;
         const waits = is<LibraryType>(result) && result.family.same(libraryTask);
-        appendRow(files, startModule(rowAt(exports, 0), waits));
+        const entry = rowAt(exports, 0);
+        appendRow(files, startModule(entry.module, entry.name, waits));
     }
     const startup = new Startup(options.profile, application ? startPath : null);
     const bindings = bindingRows(program, request.externals, links.functions.rows);

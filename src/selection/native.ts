@@ -107,8 +107,8 @@ export class NativeValues {
         conversions.open(convertFunction, count + 1);
         for (let position: uint32 = 0; position <= count; position += 1) {
             const last = position === count;
-            const place = last ? replaceable(types, types.resultType(type), types.resultBinding(type).access.mutable())
-                : replaceable(types, types.parameterType(type, position), types.parameterAccess(type, position).mutable());
+            const place = last ? replaceable(types, types.resultType(type), types.resultBinding(type).access)
+                : replaceable(types, types.parameterType(type, position), types.parameterAccess(type, position));
             if (place) unchanged(conversions);
             else this.write(program, shapes, conversions, last ? types.resultType(type) : types.parameterType(type, position));
         }
@@ -133,10 +133,10 @@ function containerOf(shape: Shape): ConversionForm {
 function connectFunction(types: Types, type: TypeId, around: mut<Graph>): void {
     for (let position: uint32 = 0; position < types.parameterCount(type); position += 1) {
         const part = types.parameterType(type, position);
-        if (!replaceable(types, part, types.parameterAccess(type, position).mutable())) around.connect(part.position, type.position);
+        if (!replaceable(types, part, types.parameterAccess(type, position))) around.connect(part.position, type.position);
     }
     const result = types.resultType(type);
-    if (!replaceable(types, result, types.resultBinding(type).access.mutable())) around.connect(result.position, type.position);
+    if (!replaceable(types, result, types.resultBinding(type).access)) around.connect(result.position, type.position);
 }
 
 function connect(part: TypeId, whole: TypeId, around: mut<Graph>, holders: mut<Graph>): void {
@@ -162,6 +162,6 @@ function connectParts(program: Program, shapes: Shapes, type: TypeId, around: mu
 function connectFields(program: Program, fields: Run<Field>, type: TypeId, around: mut<Graph>, holders: mut<Graph>): void {
     for (let position: uint32 = 0; position < fields.count; position += 1) {
         const field = program.field(program.at(fields, position));
-        if (!replaceable(program.types, field.type, field.content.mutable())) connect(field.type, type, around, holders);
+        if (!replaceable(program.types, field.type, field.content)) connect(field.type, type, around, holders);
     }
 }

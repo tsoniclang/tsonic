@@ -1,4 +1,4 @@
-import { MachineTarget } from "@core/operations/machine";
+import { MachineTarget, ReplaceValue, validMachineShape } from "@core/operations/machine";
 import { emitMachine } from "./machine-call.js";
 import { Await, Background } from "@core/operations/control";
 import { wholeSlot } from "@core/bodies/fillers";
@@ -6,31 +6,30 @@ import { Write } from "@core/operations/transfer";
 import { isResult, type Slot, type SlotId } from "@core/storage/slot";
 import { directNext } from "../frame/next.js";
 import { kindTask } from "@types/domains/domains";
-import { runtimeFailure, runtimeObserved } from "../../runtime/catalog.js";
+import { runtimeObserved } from "../../runtime/catalog.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
-import { appends, type BuiltIn, builtAtomic, builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtError, builtNativeError, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtTest, builtMutex,
-    builtSet, builtShared, builtStore, builtUpgrade, builtWeaken, familyList, familyMap, familyText } from "@types/builtins/operations";
+import { type BuiltIn, builtAtomic, builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtTest, builtMutex,
+    builtSet, builtShared, builtStore, builtUpgrade, builtWeaken, familyMap, familyText } from "@types/builtins/operations";
+import { atomicValues, badOrder } from "@types/builtins/orders";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { rowCount } from "@platform/list";
 import { returnsPlace, takesPlace } from "../../layout/loans/forms.js";
 import type { CallSignature } from "@core/storage/signature";
 import { ListShape, MapShape, replaceable } from "../../layout/model/shape.js";
-import { Assign, Element, type Expression, Sequence, Spread } from "../../tree/expression.js";
+import { Element, type Expression, Sequence, Spread } from "../../tree/expression.js";
 import { create, type ExpressionId, invoke, list, member, nothing, reference } from "../frame/expression.js";
 import type { Growth } from "./growth.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
-import { append, listCall, reusesList } from "./list.js";
 import { atomicUpdate, compareExchange, createAtomic, createMutex, loadAtomic, lock, storeAtomic } from "../values/lock.js";
 import { mapCall, newMap } from "./map.js";
 import { patternCall } from "../values/pattern.js";
-import { replacedBy } from "../../layout/loans/place.js";
 import { takenType } from "../../layout/model/place.js";
 import { Address, behind, content, incoming, Stored } from "../values/place.js";
 import { assign, give } from "../slots/result.js";
@@ -46,13 +45,10 @@ export function reusesInput(source: Source, operation: Call): boolean {
     const target = operation.target;
     if (is<MachineTarget>(target)) return true;
     if (is<BuiltInTarget>(target)) {
-        // The place is read and written. A loan that only names it is made of names already.
-        const loan = replacedBy(source.code.body, operation);
-        if (loan !== null) return source.named(loan) === null;
         // A position is looked for in the text that is searched.
         if (target.operation.same(builtTest)) return true;
         if (target.operation.same(builtMatch)) return operation.inputs.count === 3;
-        return reusesList(target.operation) || reusesText(target.operation);
+        return reusesText(target.operation);
     }
     if (!is<SlotTarget>(target)) return false;
     const type = takenType(source.program, source.code.body, inputAt(source, operation, 0));
@@ -79,7 +75,7 @@ function locationInput(source: Source, operation: Call, position: uint32): boole
     if (!is<ValueTarget>(target)) return takesPlace(source.program, signature(source, operation), position);
     const type = takenType(source.program, source.code.body, target.callee);
     const types: borrow<Types> = source.program.types;
-    return replaceable(types, types.parameterType(type, position), types.parameterAccess(type, position).mutable());
+    return replaceable(types, types.parameterType(type, position), types.parameterAccess(type, position));
 }
 
 function locationResult(source: Source, operation: Call): boolean {
@@ -88,7 +84,7 @@ function locationResult(source: Source, operation: Call): boolean {
     if (!is<ValueTarget>(target)) return returnsPlace(source.program, signature(source, operation));
     const type = takenType(source.program, source.code.body, target.callee);
     const types: borrow<Types> = source.program.types;
-    return replaceable(types, types.resultType(type), types.resultBinding(type).access.mutable());
+    return replaceable(types, types.resultType(type), types.resultBinding(type).access);
 }
 
 function add(inputs: mut<IdList<Expression>>, value: Stored): void {
@@ -184,33 +180,22 @@ function operands(frame: mut<Frame>, source: Source, operation: Call): IdList<Ex
     return move(inputs);
 }
 
-function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget, used: boolean, homes: Homes): ExpressionId | null {
+function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget, used: boolean): ExpressionId | null {
     const wanted: BuiltIn = target.operation;
+    if (atomicValues(wanted) !== null) {
+        const order = target.orders;
+        if (target.pending !== null || order === null || (order.failure !== null) !== wanted.same(builtCompareExchange)
+            || badOrder(wanted, order.success, order.failure, 0) !== null) throw new Error("Invalid closed atomic orders");
+    }
     if (wanted.same(builtMap) || wanted.same(builtSet)) return newMap(frame, source, target.type);
     let inputs = operands(frame, source, operation);
     const first = inputs.at(0);
     if (wanted.family.same(familyMap) || is<MapShape>(source.layout.shapes.at(target.type))) return mapCall(frame, source, operation, target, inputs, used);
-    if (appends(wanted)) return append(frame, source, target, inputs, takenType(source.program, source.code.body, inputAt(source, operation, 2)));
-    const index = homes.arrays.index(id);
-    if (index !== null) {
-        const shape = source.layout.shapes.at(target.type);
-        const array = is<ListShape>(shape) && shape.packed ? member(frame.link.tree, first, "data") : first;
-        const dest = frame.link.tree.expressions.add(new Element(array, frame.storage.home(index)));
-        return frame.link.tree.expressions.add(new Assign(dest, inputs.at(1)));
-    }
-    if (wanted.family.same(familyList)) return listCall(frame, source, id, target, inputs, used);
     if (wanted.family.same(familyText)) return textCall(frame, source, id, target, inputs);
     if (wanted.same(builtShared)) return share(frame.link, source.layout, target.type, first);
     if (wanted.same(builtUpgrade)) return upgrade(frame.link, source.layout, target.type, first);
     if (wanted.same(builtAtomic)) return createAtomic(frame.link, source.layout, target.type, first);
     if (wanted.same(builtMutex)) return createMutex(frame.link, source.layout, target.type, first);
-    if (wanted.same(builtNativeError)) return frame.link.nativeError(first);
-    if (wanted.same(builtError)) {
-        const binding = frame.link.runtime(runtimeFailure);
-        const error = reference(frame.link.tree, binding);
-        inputs.append(frame.link.failurePlace());
-        return create(frame.link.tree, error, inputs);
-    }
     if (wanted.same(builtErrorText)) return member(frame.link.tree, first, "message");
     if (wanted.same(builtWeaken)) return first;
     if (wanted.same(builtLoad)) return loadAtomic(frame.link, source.layout, target.type, first);
@@ -226,7 +211,10 @@ function replace(frame: mut<Frame>, source: Source, homes: Homes, operation: Cal
     const place = behind(frame, source, inputAt(source, operation, 0));
     const value = incoming(frame, source, inputAt(source, operation, 1), false).value;
     const result = operation.result;
-    if (result !== null && homes.read(result)) give(frame, source, homes, result, new Stored(place, null));
+    if (result !== null && homes.read(result)) {
+        const old = frame.keep(place, null);
+        give(frame, source, homes, result, new Stored(old, null));
+    }
     assign(frame, place, value);
 }
 
@@ -252,15 +240,7 @@ function storedTask(source: Source, id: OperationId, slot: SlotId): boolean {
 export function call(frame: mut<Frame>, source: Source, homes: Homes, id: OperationId, growth: Growth): void {
     const operation = source.code.body.row(id).operation;
     if (!is<Call>(operation)) throw new Error("Expected a call");
-    if (replacedBy(source.code.body, operation) !== null) {
-        replace(frame, source, homes, operation);
-        return;
-    }
     const target = operation.target;
-    if (is<MachineTarget>(target)) {
-        emitMachine(frame, source, homes, id, operation);
-        return;
-    }
     const spread = growth.spread(id);
     if (spread !== null) {
         const from = behind(frame, source, inputAt(source, operation, 0));
@@ -270,15 +250,30 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
         give(frame, source, homes, spread, new Stored(array, null));
         return;
     }
-    if (is<BuiltInTarget>(target) && growth.gives(id)) {
+    if (is<MachineTarget>(target) && growth.gives(id)) {
         const inputs = operands(frame, source, operation);
         for (let i: uint32 = 0; i < inputs.count(); i += 1) frame.effect(inputs.at(i));
         growth.supplied(frame, id, target);
         return;
     }
+    if (is<MachineTarget>(target)) {
+        const index = homes.arrays.index(id);
+        if (is<ReplaceValue>(target.operation)) {
+            if (!validMachineShape(target, source.program.types.carrier(target.type), operation.inputs.count)) throw new Error("Invalid replacement");
+            replace(frame, source, homes, operation);
+        } else if (index !== null) {
+            const inputs = operands(frame, source, operation);
+            const shape = source.layout.shapes.at(target.type);
+            const first = inputs.at(0);
+            const array = is<ListShape>(shape) && shape.packed ? member(frame.link.tree, first, "data") : first;
+            const dest = frame.link.tree.expressions.add(new Element(array, frame.storage.home(index)));
+            assign(frame, dest, inputs.at(1));
+        } else emitMachine(frame, source, homes, id, operation);
+        return;
+    }
     const result = operation.result;
     const used = result !== null && homes.read(result);
-    const value = is<BuiltInTarget>(target) ? builtIn(frame, source, id, operation, target, used, homes) : invocation(frame, source, operation);
+    const value = is<BuiltInTarget>(target) ? builtIn(frame, source, id, operation, target, used) : invocation(frame, source, operation);
     if (value === null) return;
     if (result === null || !used) {
         frame.effect(value);
