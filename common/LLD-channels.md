@@ -112,14 +112,14 @@ jobs and releases them outside the lock. Close is idempotent. Wake
 both sides. A waiting send that loses to close fails and releases its
 unaccepted input once. A completed receive owns the removed item.
 
-**Ownership across admission.** In `threads/channel.ts`, put the job
-into one single-element list before the first lock, wait or suspension.
-That list is the pending send's owner. It has the same element eligibility
-as the FIFO. Part 5 checks the actual element at storage, so move-only
-jobs with automatic cleanup remain legal. The list follows the job
-through the FIFO and any writer notification on receive. Take its sole
-element only when returning the successful receive. On cancellation,
-rejection or a failed wake, release this owner once outside the guard.
+**Ownership across admission.** In `threads/channel.ts` the waiting
+send owns T directly. On rejection, failure or cancellation the guard
+ends before the send releases the unaccepted value. On admission transfer
+the value once into `Inbox<T>`. On removal the receive owns it through
+notification until it returns the item. A failed notification releases
+the removed value outside the guard. For an open T the compiler checks
+the completion duty at the closed use as for the list storing the item.
+Never allocate a separate container to discharge that obligation.
 A delivered item containing null remains distinct from end of input.
 
 In `threads/inbox.ts`, decide admission before taking ownership, under
