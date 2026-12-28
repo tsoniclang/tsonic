@@ -8,9 +8,9 @@
                 "escapes": false
             },
             {
-                "name": "count",
-                "type": "uint32",
-                "mode": "read",
+                "name": "data",
+                "type": "Slice<uint8>",
+                "mode": "mut",
                 "escapes": false
             },
             {
@@ -20,13 +20,14 @@
                 "escapes": false
             }
         ],
-        "result": "uint8[] | null",
+        "result": "uint32 | null",
         "fails": true,
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "reason": "Read a descriptor or an explicit file position. A retry returns null or raises WouldBlock. End returns empty bytes.",
-        "demand": "common/src/io.ts#readPort"
+        "reason": "Read directly into data. Zero capacity returns 0 without a system call. Otherwise 0 means end, null or WouldBlock means retry.",
+        "demand": "common/src/io.ts#readPort",
+        "behavior": "Write only the reported prefix, at most data.count bytes. Do not retain data or return its bytes."
     },
     "write": {
         "inputs": [

@@ -320,3 +320,12 @@ platform owner. It is released on ordinary, failed and cancelled exits.
 Its one backing resource is closed exactly once by the runtime. Ready
 and reference use the same identity. Inactive handles reject new leases.
 C# needs no integer descriptor projection for a managed socket.
+
+## 11. Destination slices
+
+Use a writable span on the caller's initialized range for Socket.Receive,
+Socket.ReceiveFrom and RandomAccess.Read. No intermediate array or span
+escape. Limit a transfer to the CLR span size. Return only the actual
+count and, for a datagram, its sender. A zero stream request returns
+before acquiring a lease. Keep service calls under the same slice rules.
+Worker handle reception returns a count and handles without a byte list.

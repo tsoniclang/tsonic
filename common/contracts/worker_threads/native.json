@@ -20,13 +20,28 @@
         "demand": "common/src/process/frames.ts#sendHandles"
     },
     "receiveHandles": {
-        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "count", "type": "uint32", "mode": "read", "escapes": false}],
+        "inputs": [
+            {
+                "name": "port",
+                "type": "Endpoint",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "data",
+                "type": "Slice<uint8>",
+                "mode": "mut",
+                "escapes": false
+            }
+        ],
         "result": "Packet | null",
         "fails": true,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "reason": "Receive at most the requested bytes and attached endpoints together, rejecting truncated control data. Null retries and an empty packet ends input.",
-        "demand": "common/src/process/frames.ts#receiveHandles"
+        "reason": "Read into nonempty data with attached endpoints, rejecting truncated control data. Null retries. A count of zero ends input.",
+        "demand": "common/src/process/frames.ts#receiveHandles",
+        "shape": "Packet = { count: uint32, handles: Endpoint[] }",
+        "behavior": "Write only the reported prefix, at most data.count bytes. Do not retain data or return its bytes."
     }
 }

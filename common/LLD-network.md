@@ -86,8 +86,8 @@ malformed and truncated DNS records and the release of losing operations.
 ## 6. Address, state and socket boundaries
 
 The network types are common values. Address carries text, family (0 for a
-Unix path, 4 or 6), port and IPv6 interface index. Packet owns an Address
-and an independent list of bytes, transferred to delivery once. Parse
+Unix path, 4 or 6), port and IPv6 interface index. Packet contains an Address
+and the count written to the supplied data. Parse
 strict literals before any scope or resolver request. Name service is
 limited to an interface index for a nonnumeric zone, host addresses with
 system hints in system order and reverse host and service names. Give an
@@ -158,8 +158,8 @@ accessor or close operation.
 Use the selected network types for Address, Packet and the closed option
 alternatives. There is no method declaring a policy on a platform record.
 Address contains family, text, port and scope, in that order. A received
-packet supplies source and owned bytes. The consuming layer takes the
-bytes once. The settings, wake and socket modules in common alone import
+packet supplies source and count. The caller lends its nonempty destination
+only for the receive call, then consumes the returned prefix. The settings, wake and socket modules in common alone import
 the corresponding platform operations. Use a single executor slot for
 net settings. Use the alarm directly for a yield or a timeout.
 
@@ -180,12 +180,11 @@ selection and checkout do not need new native support.
 ### 6.3. Contract records
 
 The selected platform:network/types defines the following data. Each
-constructor takes fields in this order. All fields are readonly except
-Packet.bytes. Use ImplicitlyCopyable for the small data alternatives and
-Address. Packet takes its byte vector by ownership.
+constructor takes fields in this order. All fields are readonly. Use ImplicitlyCopyable for the small data
+alternatives and Address. Packet has no borrowed or owned byte storage.
 
 * Address(family int32, text string, port uint16, scope uint32)
-* Packet(source Address, bytes uint8[])
+* Packet(source Address, count uint32)
 * Option is the closed union of Reuse(port boolean), IPv6Only(),
   ResetOnClose(), NoDelay(enabled boolean), KeepAlive(enabled boolean,
   milliseconds uint32), BufferSize(send boolean, bytes uint32),
