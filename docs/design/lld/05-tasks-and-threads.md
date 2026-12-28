@@ -567,7 +567,7 @@ posts racing sleep, both directions, reuse, a full wake pipe and a
 simultaneous deadline. Check files, pipes, watches, children and sockets,
 including preservation of the first byte on retry.
 
-### Realizing the wait
+### Realizing the wait ([ownership review](05a-executor-boundary.md))
 
 Request plan.executor for the installed compiler. Only a reachable
 io.ready requires the wait roots. Use plan.wait's set type and exact
