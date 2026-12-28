@@ -2,7 +2,7 @@ import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import {
     isatty, ioctl, winsize, TIOCGWINSZ, termios, tcgetattr, tcsetattr, cfmakeraw, TCSANOW,
-    VMIN, VTIME, ENOTTY, EBADF, EINVAL
+    VMIN, VTIME, EINTR, ENOTTY, EBADF, EINVAL
 } from "libc";
 import { slot } from "../loop";
 
@@ -17,6 +17,7 @@ export function terminal(fd: int32): Terminal | null {
         throw move(error);
     }
     let value = unsafe(() => zeroed<winsize>());
+    // TIOCGWINSZ writes one winsize through the trailing argument.
     if (unsafe(() => ioctl(fd, TIOCGWINSZ, value)) < 0) {
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
@@ -29,7 +30,11 @@ export function terminal(fd: int32): Terminal | null {
 }
 
 function apply(value: termios): void {
-    if (unsafe(() => tcsetattr(0, TCSANOW, value)) < 0) throw IoError.last_os_error();
+    while (unsafe(() => tcsetattr(0, TCSANOW, value)) < 0) {
+        const error = IoError.last_os_error();
+        const code = error.raw_os_error();
+        if (code === null || code !== EINTR) throw move(error);
+    }
 }
 
 class Attributes {
@@ -43,7 +48,7 @@ class Attributes {
     }
 
     update(this: mut<Attributes>, enabled: boolean | null): boolean {
-        if (enabled === false) {
+        if (enabled !== null && !enabled) {
             this.restore();
             return false;
         }
@@ -69,7 +74,10 @@ class Attributes {
     }
 
     @drop
-    release(this: mut<Attributes>): void { this.restore(); }
+    release(this: mut<Attributes>): void {
+        // Explicit disable reports failure. Slot teardown has no caller.
+        try { this.restore(); } catch { }
+    }
 }
 
 function attributes(): Mutex<Attributes> { return new Mutex<Attributes>(new Attributes()); }
