@@ -42,7 +42,7 @@ fn worker() {
     }
 }
 
-fn submit(job: Job) -> Result<(), Failure> {
+pub fn submit(job: Job) -> Result<(), Failure> {
     let mut pool = POOL.lock().unwrap();
     if pool.jobs.len() >= pool.idle && pool.workers < 4 {
         match thread::Builder::new().spawn(worker) {
