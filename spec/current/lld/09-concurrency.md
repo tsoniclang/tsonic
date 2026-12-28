@@ -240,8 +240,6 @@ export async function size(path: owned<string>): Task<uint64> {
 
 **What need not be `Sendable`:** what lives across an `await`, a `yield` or a step of `for await`, the result of a task, an item, and an error or a result that waits for a finalizer. A body with a task may use operations that are tied to the thread of the program before and after an `await`.
 
-> **Proposal pending Jeswin’s decision.** Transferring one owned callable to a worker, including its SEND01 rule and its use by a library, awaits approval.
-
 **Where something goes to another thread.** Core has no operation that starts a thread. So SEND01 is at exactly these places:
 
 | Place | Checked |

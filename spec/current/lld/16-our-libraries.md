@@ -120,8 +120,6 @@ Each backend wrapper and both native libraries pin the same common package under
 
 Use the target's description and link only when they express the required operation, including its errors. A C# binding can import `File` from `System.IO` and a Rust binding a described function from `std::fs`. Check the semantics as well as the signature. For example, `File.Move` can copy between volumes, so it cannot implement a rename that must fail across devices. C# and Mojo use the exact local operation when available. Otherwise use the generated binding below. Rust uses its own implementation directly. A prefix cannot by itself provide a conversion or a host link. A missing operation needs review under the same rules as any other leaf.
 
-> **Proposal pending Jeswin's decision.** This catalogue, the corresponding `runtime` and `callsThroughResult` facts and the user-visible operations in parts 9, 13, 14 and 25 are proposed. Their presence on a work branch grants no language or release approval.
-
 **Runtime roles.** The following declarations can occur in any library. Use a `runtime` fact on the declaration itself. Each key has one contract, including the safety conditions of the referenced operation. Match roles of external types on the declaration of the type itself. Preserve nominal identity when a signature refers to such a type. No author can obtain a raw operation by giving a declaration a familiar name.
 
 | Keys | Required behavior |

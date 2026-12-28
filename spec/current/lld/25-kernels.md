@@ -27,7 +27,7 @@ build the host program without starting a kernel. See [Target support](#target-s
 
 ## From the call to its body
 
-> **Proposal pending Jeswin’s decision.** The runtime roles for a kernel launch and position and their field admission rules await approval.
+> **Proposal pending Jeswin's decision.** Admission of a field of a program record in an outside class requires a separate decision.
 
 A source declaration with `runtime: "gpu.launch"` has three read inputs and a void result. Use a local identity handle for the queue. The grid holds group and thread triples of unsigned 32-bit coordinates. The last input is a nonescaping synchronous function of one read position and void result, with the kernel facts below. Require the program thread, possible entry failure, no reentry and no residual condition. Check physical limits again before submission.
 

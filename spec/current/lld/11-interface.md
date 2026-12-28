@@ -166,6 +166,7 @@ The functions with which a caller answers the collecting stage and describes a l
 | --- | --- |
 | `createProject`, `addModule`, `nameModule`, `addRoot`, `addProvider`, `mapModule` | as in section 3. The compiler does not get the name of the target: only the caller writes messages, and it knows the name. |
 | `addForm(project, instance, module, bytes)` | the file for all targets, when the file of the target is in force. Only its headers are used (part 13, section 4). It has a key of its own, like every file. `nameModule` gives its paths. Its logical path is that of the file in force, which has to be added before or in the same round. |
+| `shareModule(project)` | mark the last source or form as the public common surface of a library for several targets ([part 13](13-modules.md#4-the-file-of-a-module), LINK08). The same open-row rule applies as for `nameModule`. |
 | `restrictModule(project, instance, module)` | the module exists for this target only (LINK09) |
 | `useAmbient(project, instance, specifier, path, start, end)` | one entry of `ambient` of a package, a name of a library. `path`, `start` and `end` say where it stands in `tsonic.json`, for messages. No module of the package has the name `path`. |
 

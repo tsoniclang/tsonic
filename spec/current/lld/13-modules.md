@@ -113,6 +113,10 @@ Only the headers of `p.ts` are used:
 | F5 | LINK08 is looked for when the headers of all files are without a finding. All differences are then reported at once: first those of the headers, then the values of the constants whose types agree. What uses a declaration with a difference is not checked ([part 7](07-evaluation.md), intact declarations), so nothing is reported that only follows from it. |
 | F6 | The file of a target is for this target only, so it can import modules for this target. `p.ts` cannot (LINK09). |
 
+**Public forms of multi-target libraries.** Check every exported type and value of a public shared module, even when no target file replaces it. The boundary can carry language types and the library's own common types, including other libraries’ portable forms. No platform-described type may escape the implementation. Follow aliases, re-exports, signatures, results, public fields, constructors, methods, interface requirements, type arguments, defaults and bounds. A private field or a local variable can use a platform type. A public opaque handle such as Endpoint can have a different representation on each target. Its public surface must still be common. A constructor or projection exposing a native payload belongs inside the platform implementation.
+
+The command marks the public shared sources of libraries listing more than one target. Skip internal modules and target-only files as roots. Follow types reached through them from a public export. At signature comparison walk resolved declarations and types once with the ordinary analysis limits. Report LINK08 at an offending export and point to the native declaration. Apply the same test to a paired common file even if both sides use the same platform type. Do not restrict single-target libraries or application functions. Check explicit and inferred public results at the point the header is complete.
+
 What is compared:
 
 | Export | Has to be the same |
@@ -135,7 +139,7 @@ What is compared:
 
 **External declarations.** A module in force can contain `declare function` and `declare class`. The native file for the logical module path has the ending of the target, `.mjs`, `.cs`, `.mojo` or `.rs`. The platform build compiles it into the program. A missing required file or implementation is a target error at the declaration.
 
-> **Proposal pending Jeswin's decision.** An author provides one implementation for each outside function, either in the native file or as an [archive symbol](14-descriptions.md#linking-a-symbol-from-an-archive). Both use the same declaration and rules row. Only the implementation choice differs. Select each operation independently, so another function of the same module can still require the native file. Reject conflicting implementations. A platform library's own operation is imported by its ordinary name and described by the target. All three sources of descriptions enter [one external contract](14-descriptions.md#foreign-calls). A generator is an author of ordinary inputs. It has no private resolution path.
+An author provides one implementation for each outside function, either in the native file or as an [archive symbol](14-descriptions.md#linking-a-symbol-from-an-archive). Both use the same declaration and rules row. Only the implementation choice differs. Select each operation independently, so another function of the same module can still require the native file. Reject conflicting implementations. A platform library's own operation is imported by its ordinary name and described by the target. All three sources of descriptions enter [one external contract](14-descriptions.md#foreign-calls). A generator is an author of ordinary inputs. It has no private resolution path.
 
 | Case | for all | for one target |
 | --- | --- | --- |
@@ -146,7 +150,7 @@ What is compared:
 
 Select the module before resolving the implementations of its declarations. A project file supplies no list of source replacements.
 
-**Proposed package archives, pending Jeswin's decision.** Declare the archive paths once in the library's own `tsonic.json`. Use a package-local key so two libraries can each call their own archive `math`, and one library can bind more than one archive without merging them. No caller repeats the table.
+**Package archives.** Declare the archive paths once in the library's own `tsonic.json`. Use a package-local key so two libraries can each call their own archive `math`, and one library can bind more than one archive without merging them. No caller repeats the table.
 
 ```json
 {
@@ -299,8 +303,6 @@ No particular package is promised to work. What a package does when loaded or ca
 **No library is special.** Those that we write follow the same rules and have no other rights. A target contains no library of its own ([part 16](16-our-libraries.md)). Declare Tsonic dependencies in `package.json`.
 
 ## 7. Collecting
-
-> **Proposal pending Jeswin’s decision.** The system query, inactive branch removal and resolving an import only at an active use await approval.
 
 **System choice.** A library may give an ordinary zero-input Boolean declaration the [runtime role](16-our-libraries.md#5-common-source) `target.linux`. Import it by the ordinary rules. For a system-specific build the constant is true for Linux and false for macOS. Use the selected target system, never the operating system of the compiling process. Check the declaration before relying on its result. No identifier is reserved.
 

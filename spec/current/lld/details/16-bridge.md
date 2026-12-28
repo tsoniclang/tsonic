@@ -2,7 +2,7 @@
 
 [Part 16 §5](../16-our-libraries.md#5-common-source) describes one customer. [Part 14](../14-descriptions.md#foreign-calls) owns the language contract.
 
-> **Draft pending Jeswin's decision.** The command name, configuration, export selection and external facts below are proposals. The design describes the required behavior of the author tool. No compiler option recognizes its output.
+> **Draft pending Jeswin's decision.** The command name, configuration and choice of export settings below are proposals. The design describes the required behavior of the author tool. No compiler option recognizes its output.
 
 ## Author and consumer
 
@@ -34,7 +34,7 @@ Use little-endian fixed widths, checked size arithmetic and exact payload consum
 
 The tool's version 2 protocol uses a UInt32 status and a caller output of exactly the larger of 24 and the fixed result size, or 24 for a variable result. Zero means fixed success, with unused bytes cleared. One and two identify a variable success and a failure respectively. Both carry three UInt64 values for slot, turn and byte count. Three means rejected boundary input and four means a contained service fault. Check all inputs and capacity before invoking the supplier. Never unwind across a call.
 
-Arm release as soon as a ticket is returned, before size conversion or allocation. Serialize claims. Take once into exactly sized storage or release without taking. Rejected take leaves the ticket releasable. Release any outstanding claim and unpublished owners before stopping on a damaged installation. For a valid failure from a fallible entry restore the original detail and origin through the proposed [failure operation](../14-descriptions.md#constructing-a-failure). Neither malformed replies nor unexpected failures change an infallible function's contract.
+Arm release as soon as a ticket is returned, before size conversion or allocation. Serialize claims. Take once into exactly sized storage or release without taking. Rejected take leaves the ticket releasable. Release any outstanding claim and unpublished owners before stopping on a damaged installation. For a valid failure from a fallible entry restore the original detail and origin through the [failure operation](../14-descriptions.md#constructing-a-failure). Neither malformed replies nor unexpected failures change an infallible function's contract.
 
 ## Safety and proof
 
