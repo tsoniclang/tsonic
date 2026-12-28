@@ -40,7 +40,8 @@ export class Mojo implements Target {
 
     name(): string { return "mojo"; }
     program(): string { return program(); }
-    ending(): string { return ".mojo"; }
+    sourceEnding(): string { return ".mojo"; }
+    ending(): string { return this.sourceEnding(); }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<Mojo>, own: mut<Fields>, plan: mut<Plan>): void {
         const system = platform();
