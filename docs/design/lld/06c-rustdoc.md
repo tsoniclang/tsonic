@@ -61,6 +61,23 @@ An independent full library inspection still describes all members.
 Select before requesting the dependencies of those signatures.
 Unrelated methods must never create type requests.
 
+Resolve the requesting folder and specifier first. In
+`command/describe.ts` keep one request for each resolved library
+instance and public module. Redirect later folder and specifier pairs
+to that request. Add every new name there, including dependencies
+found later. A whole module request includes every named request.
+Revisit the module only when the selection grows. Follow each reference
+and forward from the folder of its own resolved request. A second
+installation with a different identity keeps its own selection.
+
+In `libraries/describe.ts` distinguish a forwarded public spelling
+requested for export from a type needed by a local signature. A
+reexport alone introduces no local binding. For a type used both ways
+publish the local type reference and the public reexport with the same
+defining identity. A signature dependency alone grants no export.
+Check a direct address import together with descriptor conversions
+from another package and a listener result naming a forwarded enum.
+
 In `libraries/overloads.ts` retain the arity and any known input shapes
 of every omitted candidate, excluding its receiver. In `libraries/links.ts`
 preserve them along with the reason. Publish these in the ordinary
