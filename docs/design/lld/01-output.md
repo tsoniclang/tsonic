@@ -1,9 +1,10 @@
 # 1. Output
 
+[Forms in C#](../lowering.md) selects the representation.
+
 ## 1. Directory structure
 
-The architecture test checks this list against the checkout in both directions.
-Directories appear with their first files. [Part 8](08-tests.md#1-files) gives each test folder its subject.
+Check this list against the checkout in both directions. [Part 8](08-tests.md#1-files) gives each test folder its subject.
 
     src/
       emit/
@@ -139,25 +140,21 @@ Directories appear with their first files. [Part 8](08-tests.md#1-files) gives e
           PatternSteps.cs
         sharing/
           Atomic.cs
-          Block.cs
           Count.cs
           Entry.cs
           Mutex.cs
           Shared.cs
           Uncaught.cs
         storage/
-          Allocation.cs
+          Capacity.cs
           Binding.cs
           Foreign.cs
           Managed.cs
           Place.cs
-          Cell.cs
+          Loan.cs
           Handles.cs
           ReferenceHandles.cs
-          Object.cs
           Pending.cs
-          Root.cs
-          TextBlock.cs
         text/
           Boundary.cs
           Case.cs
@@ -285,6 +282,9 @@ Directories appear with their first files. [Part 8](08-tests.md#1-files) gives e
       architecture/
         rules.ts
         structure.test.mjs
+        managed.mjs
+        managed.test.mjs
+        remaining.tsv
       cases/
         cases.test.mjs
         ticket.test.mjs
@@ -389,8 +389,8 @@ Resolve native types, including nested arguments, when constructing
 the closed type. Print and check the same spelling. Never link names by
 substitution in C# or a serialized signature. Refuse a missing owner.
 
-Give private types, constants, functions, closures, locals and labels
-distinct prefixes. Row numbers disambiguate private implementations only.
+Prefer checked source names for private declarations. Use a stable suffix for
+collisions and an identity-based name for unnamed implementation details.
 Keep static readonly values with their closed owner. Use declaration ids even for re-exports.
 A private name never depends on a public spelling being globally unique.
 
@@ -399,19 +399,17 @@ static partial class M0 to avoid wider access and cross-class qualification.
 Place methods by their definition module, including specializations.
 For multiple parts derive source names from the package instance and
 module name digest (module id for in-memory emission without a digest).
-M0.cs holds shared declarations or the entire single-part program.
-Split again before the next complete member group would exceed 8,192
+M0.cs holds shared declarations or the entire single-part program. Split again before the next complete member group would exceed 8,192
 lines including the file wrapper. Keep a larger single group intact.
 Number continuations per module. Initialize constants from known values and runtime
 storage before user code, independently of C# static constructor order.
 
-Use the auto-generated header. Only the compiler's Command.csproj
-disables EnableTrimAnalyzer, EnableAotAnalyzer and EnableSingleFileAnalyzer. These Roslyn passes duplicate expensive analysis
+Use the auto-generated header. Only the compiler's Command.csproj disables EnableTrimAnalyzer, EnableAotAnalyzer and EnableSingleFileAnalyzer. These Roslyn passes duplicate expensive analysis
 of closed generated code. Preserve the IL checks at NativeAOT publication
 and all ordinary compiler diagnostics. New project instructions explain
 these settings. Existing projects retain their analyzer choices.
 
-Private locals use vN by slot id. Use the supplied origins of operations
+Use the checked name for a named local. Use the supplied origins of operations
 and slots for #line and errors. Keep every role. ImplicitCopy alone grants no substitution.
 Keep authored names on public types, fields, methods and export parameters.
 Use @ only in C# syntax. Compare and publish CLR names without it. Encode nonidentifiers and the reserved Encoded_ prefix
@@ -528,7 +526,7 @@ P means the public form of a component. For a C# caller report the first incompa
 | Class requiring @finish, directly or through owned fields | Refused | Export a wrapper that finishes the resource before returning. |
 | Arrays, lists, data records and classes with public data only | P[], generated struct | Copy recursively, check extents and write back changes. Linear in contents. |
 | Union | object with distinct CLR arm types | Test tag or type, copy the active arm. For colliding arms export two functions. |
-| Slice input | ReadOnlySpan<P> or mutable Span<P> for synchronous layout-compatible data with no retention. Otherwise P[]. | Pin only for the call. Otherwise copy in order, keep storage through completion and write mutable elements back before release. |
+| Slice input | ReadOnlySpan<P> or mutable Span<P> for synchronous compatible data without retention. Otherwise P[]. | Pass the actual span through synchronous users. For conversion copy in order, keep through completion and write mutable elements back before release. |
 | Read result | Copy scalar, text or small data value | Convert before releasing inputs. No address leaves the wrapper. Use owned values for mutable results. |
 | Map, Set | IReadOnlyDictionary<K,V>, IReadOnlySet<K> for read or owned inputs. Mutable inputs use ref Dictionary<K,V>, ref HashSet<K>. Dictionary<K,V>, HashSet<K> out. | Copy entries in enumeration order, linear expected cost. Import in the supplied order. Dictionary and HashSet make no order guarantee to an external caller. An array of entries carries order across that boundary. |
 | Sequence, AsyncSequence | IEnumerable<P>, IAsyncEnumerable<P> out only | Each step copies the item. Dispose or DisposeAsync closes the cursor once. Accept arrays instead of input cursors. |
@@ -553,14 +551,14 @@ Use Encoded_Cell and Encoded_Receive inside handles, so Cell keeps its name. Qua
 Only a top-level owned reference result or direct reference input crosses
 as a handle. Keep reference fields inside Tsonic. Expose operations as
 module functions. A sealed handle has a private constructor. Its cell holds
-the native owner at a stable address. Acquire shared or exclusive access
+the managed identity. Acquire shared or exclusive access
 before the call, retaining loans until completion. Pass a consumed owner
 only after all conversions succeed. Return a mutable replacement to the
 caller even on a failing body. Transfer a task result only on successful
 conversion. Ordinary result cleanup continues to own failed conversions.
 
-The address indexes a weak handle reference. A transferred owner can return to the same handle. Forget the address before freeing the object
-so reuse cannot revive an old handle. Guard lookup, loan counts and
+Index a weak handle by managed object identity. A transferred owner
+can return to the same handle. Guard lookup, loan counts and
 transfer with one lock. Run no Tsonic cleanup under the lock. Dispose
 detaches the owner once and invokes its generated element release policy.
 The caller must dispose a live owner. There is no finalizer running user
@@ -571,19 +569,19 @@ libraries exposing reference handles need the registry.
 
 Read `selection.contents.finish` before choosing a public form and
 `selection.contents.containsLoan` before giving out a handle. Propagate
-only hiding needs over shared owned edges. Keep one native slot per handle.
+only hiding needs over shared owned edges. Keep one managed cell per handle.
 The handle contains no public fields. It shares the lease protocol with
 reference handles. A read can coexist with reads. A mutable or consuming
 call excludes all other access, including callback reentry and other threads.
-Acquire every handle lease in order before allocating any native argument
+Acquire every handle lease in order before allocating any converted argument
 cell. In `see(text, ticket)` a disposed ticket must leave no text cell.
 Hold async loans through completion. Move only after conversion. Mutate the actual slot.
 
 Move an owned argument out exactly once, leaving the old handle empty
 even on a failing call. An owned result initializes a fresh handle.
-Do not register addresses for value handles. Reject access to an empty
+Keep value handles outside this registry. Reject access to an empty
 handle with ObjectDisposedException naming the class. Dispose detaches
-a live payload once, frees the slot and invokes the ordinary release policy
+a live payload once, vacates the slot and invokes the ordinary release policy
 outside the lock. A forgotten handle never runs its drop hook. No finalizer
 executes user code. Use `using` at the caller.
 

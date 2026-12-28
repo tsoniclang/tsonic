@@ -53,12 +53,12 @@ Read text as a literal and scalar from its bits.
 | --- | --- |
 | `inline` | Emit `MethodImpl(MethodImplOptions.AggressiveInlining)` on the designated method. It requests inlining. The optimizer controls actual substitution. |
 | `deprecated` | Keep shared use diagnostics. Encode supported obsolescence metadata on the exposed declaration. Use an escaped single-line comment with the subject and message for parameters, structural aliases and their members. Never attach metadata to unrelated identical layouts. |
-| `align` | Check the required power of two, stride, offsets and every placement. Use matching aligned allocation and free for native backing. Allocate reference payloads with AlignedAlloc, rounding the allocation size to its requested alignment, and pair every Owner with AlignedFree. Inline products require proof from a sequential field's natural alignment or an independently aligned backing. Insert a private alignment field when the existing fields underalign a value by up to eight-byte alignment. For stronger requests give each value its own aligned payload and pair Object with FreeObject, including copies and empty values. Packing alone cannot guarantee alignment. Refuse placements without a proof. |
+| `align` | Prove the requested alignment at each placement and stride from CLR guarantees. Packing cannot increase base alignment. Report an unsupported request such as 64 on a managed class at the marker with the missing guarantee. Never silently weaken it. Only an existing raw-memory library placement of a reference-free type may use its provider's proven alignment. |
 | `cname` | Use the requested entry point on an ABI-compatible unmanaged export stub when the output supports that export. Check collisions and calling convention. Emit a separate UnmanagedCallersOnly entry using the C calling convention. Require a selected library function, synchronous and nonfailing, taking boolean, integer or float32/64 values and returning one such value or void. A boolean crosses as a byte, nonzero for true on input and exactly zero or one on output. The managed entry continues to call the ordinary method. Publish as a NativeAOT shared library to obtain the symbol. |
 | Library attribute | Use the selected metadata constructor on the actual declaration or member. A missing representation, wrong target or inaccessible type is a diagnostic. |
 
-On separately backed products and reference payloads place field-only
-metadata on the actual field in the nested cell at its offset. Access
+Place field-only metadata on the actual typed field in its managed
+declaring type. Access
 that field by ref. Property markers use the accessor. An inline auto-property needs a plain field
 without owner storage or an address. Check every reached use before
 selecting a property. Refuse conflicting destinations on one member in
@@ -147,36 +147,22 @@ initialized control data separately. Check count and byte multiplication before
 allocation. For exhaustion or overflow use part 0, Level and assumptions.
 Only declared provider failures use the ordinary failure route.
 
-Use the C# project and declarations in `libs/memory`. A local generic supplier takes closed unmanaged types as CLR
-type arguments and unsigned static counts as trailing uint arguments.
-For a generic owned plain list using native storage, transfer a by-value
-`(nint,uint)` allocated by NativeMemory. Check address and count without
-reading elements. The list frees storage with NativeMemory.Free.
-Use Fixed arrays below for every native fixed result.
-No package or function name selects
-the adapter. For separately backed elements a supplier must initialize every
-physical descriptor to zero before adoption, even when no source value has
-been written. AdoptZeroed checks the release policy and the ordinary extent
-and address checks. Zero descriptors have no claim. Unfilled storage remains private to the adapter until initialized.
+The memory package owns its explicit raw operations. Use managed array
+results for ordinary lists and fixed storage. Unfilled elements stay
+unreadable until initialized and any managed reference starts clear.
+Check the extent before exposing a result. Use the same conversion for
+all suppliers with that contract. Do not infer the adapter by name.
 
-Use the C# project and declarations in `libs/pointers`. Its copyable handle is the supplier's closed nested value type.
-Pass the receiver first to the adapter and call the instance directly.
-Generic slice parameters and results carry `(nint, uint)` by value.
-A range carries only the loan. The generated adapter obtains the original
-native address and length without a copy, pin or signed narrowing.
-Offsets use the pointed-to element stride. A handle factory returning a
-generic file handle over a separately backed element takes two trailing
-managed function pointers, StoredItems<T>.Copy and StoredItems<T>.End.
-An offset preserves both. Use the same physical representation for the
-slice and heap. A read duplicates the claim. A write duplicates before
-ending the old claim, so a write from the same slot is valid. A fixed
-array used as the handle element crosses directly as its descriptor,
-including its inline bytes when present. The adapter
-still ends owned inputs. Prefix copies duplicate each initialized claim,
-and freeing the old block ends each claim including stale slots beyond
-the logical count. These are physical operations on Plain values and
-cannot run user cleanup. Heap descriptor slots start at zero. A flat
-element still uses native byte copies with neither callback. The ordinary shared Heap,
+The pointer package owns physical address arithmetic and any native
+element operations. Use its typed handle for an explicit raw allocation.
+For a pointer into managed storage carry its actual backing and index.
+Reproject per access. Never export an untracked interior address.
+The package owns offset, extent, alignment and overlapping copy proofs.
+Use a typed policy for nontrivial elements. A read duplicates each
+required claim. A write duplicates before releasing the previous claim.
+A prefix transfer leaves its source empty. No byte copy contains a
+managed reference. Only proven reference-free storage may be native.
+Ordinary shared Heap,
 AllocatedList and AllocatedBox bodies own allocator identity and call order.
 The native heap allocates and frees through NativeMemory. Copy only the
 initialized prefix on growth. Never read or check raw pointer contents on
@@ -208,18 +194,11 @@ Only Bound uses its own acknowledgement when printing a guard.
 
 ### Fixed arrays in source providers
 
-Use one native result convention for every source supplier, by value in
-the closed carrier of part 2. For `pair():int32[2]` take `V2<int>`.
-Use Vn<T> through 4096 bytes including V0<T>. The wide carrier transfers
-`(nint,uint)` with checked extent and address. Adopt without reading
-elements. A wide input lends that range. No CLR array import. A generic
-method takes one unmanaged storage type parameter per occurrence, inputs then
-result. Do not deduplicate. Substituting uint32 for T can make two
-otherwise distinct occurrences identical and cannot change CLR arity.
-Append these parameters after ordinary CLR type arguments. Count values
-remain trailing arguments. A slice has no storage type argument.
-
-This includes Packed.lanes<R>(), Packed.less<Mask>() and Packed.choose<Mask,R>().
-Constructors take no method type parameters. Use enclosing Storage for
-an inline input and the (nint,uint) overload for a wide input. Wide
-Packed storage stays nint. Select by closed argument type.
+A source supplier uses the closed element array at the managed boundary.
+Pass extent information from the selected type, including zero. Check
+the supplied count before adoption. Preserve mutation on an actual
+loan. Use an explicit independent copy for value semantics where
+required. Keep signed length checks. A raw-memory or SIMD supplier
+owns any conversion from its internal representation. A retained result
+requires backing for its entire checked lifetime. A temporary borrowed
+buffer is insufficient. Never manufacture function pointers at a call.

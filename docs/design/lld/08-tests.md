@@ -28,7 +28,7 @@ Require the three identical generations described below and report file, byte an
 
 ## 2. Groups
 
-* Pass a managed field and an array element by `ref` through an exported synchronous call that stores the address in a local closure. Force compaction during the call and check the write on the original object. Also compare break and continue with no physical cleanup and a return displaced by a failing end.
+* Pass a managed field and an array element by ref through an exported closure and a loan field. Require the original location on reentry, during compacting GC and after failing cleanup. Compare break and continue with no physical cleanup and a return displaced by a failing end.
 
 * Check the tree, names and manifest byte for byte after relocation to
   another root. Compile with line directives, keyword names, auxiliary
@@ -47,14 +47,13 @@ Require the three identical generations described below and report file, byte an
   hidden language deliveries, known and unknown closures, mutable captures,
   failure before transfer, abandoned returns and nested finalizers.
   Verify the exact trace including the winner among failing releases.
-* For native storage instrument allocate, retain, release, move, pin and
-  handle acquisition in a diagnostic test build. Require balanced counts
-  on every exit, including ignored results, overwrites and half-built
-  foreign data. Stress relocation with compacting collections. Guard
-  freed blocks in tests, use native memory checking where supported and
-  repeat uninstrumented. Measure bounded stack on long release chains.
-  Include a million small objects, retained text slices and repeated
-  native calls. A byte count alone is no proof of validity.
+* Verify observable claims, transfers, guards, close and handle leases
+  on all exits, including ignored and partial results. Force compaction
+  across saved loans. Exercise concurrent appends from the same range,
+  repeated prefix growth, slice retention and a million temporary objects.
+  Measure bounded stack on deep cleanup. Keep diagnostic counts and
+  uninstrumented repetitions. In packages test matched allocation and
+  release, native bounds, pin lifetime and memory checking where supported.
 * Run tasks that complete immediately and later. Race close with arrival
   on a real other thread, before and after enqueueing. Include a wait
   in a handler and finalizer, skipped outer catches, secondary cleanup
@@ -70,7 +69,7 @@ Require the three identical generations described below and report file, byte an
   callbacks, incomplete contracts, writable fields, slices, array identity
   and iteration. Supply truncated metadata, two versions of one type and
   a changed implementation with the same signature. Check a clean restore,
-  missing restore, absent provider reference, missing unsafe property
+  missing restore, absent provider reference, unsafe disabled or absent
   and a custom project. Check that the user build finds a native type
   mismatch at its mapped source line. Observe just the declared SDK
   evaluation on check and build. No build target, implicit restore or
@@ -105,7 +104,7 @@ Compare these traces with the corresponding checked answers.
 | Checked Ticket and HeldTicket | Give the external owner directly to the first client and in field zero of the program class to the second. On normal return, error and close, the latter runs its hook and ends its sequence before disposing the field once. The sequence error wins. |
 | `closure(n)` captures an editable input across allocation | Pass `ref obj.n` and `ref a[i]`. Force compacting collections during reentry, throw and cleanup. Check the original field, adjacent cells and call count. A tracked-only control must agree. |
 | `try{return make()}finally{fail()}` | Verify `End(ref r)` only on loss. Include a nested local catch and a failing end with a different waiting parent. |
-| `if(c)break;else continue` | Check `goto after` and `goto step` even with zero retained work. |
+| `if(c)break;else continue` | Check structured break and continue to the right exit and step, with no cleanup for storage alone. |
 | `await f()` and `for await(const n of xs)` | Compare ready and parked, failure, exhaustion, early disposal, stale wake and unread item. Record one terminal transition per request. |
 | `let b=copy(a); edit(b.n)` | Verify distinct `struct` storage with shared immutable subclaims. Move an owner and count one end. Include a managed struct containing a reference. |
 | `if(k)take(move(x)); if(j)take(move(y));` | Inspect separate guards. Fail `End(ref y)` with x both present and absent. Compare the same action under normal exit and a pending return. Consume its bit once. End the lost result once on its loss route only. |
@@ -153,10 +152,9 @@ for `export function f(){return {n:1}}` after adding an earlier unrelated
 export. Require unchanged names. Include aliases, module clashes,
 closed applications, anonymous types and manifest collision extensions.
 
-For a failed constructor compare live native storage before and after
-the call. Collect and wait for fault finalizers at both measurements.
-An unreachable message may still hold a claim. A partially installed
-field has no such finalizer and must already have been released.
+For a failed constructor require the exact trace of installed fields
+and their ends before any collection. Compact afterwards and require
+that a retained fault still exposes its original immutable message.
 
 ## 4. Native runs
 
@@ -253,7 +251,7 @@ decision for the extra work and can never exceed 3.00. A result above
 the applicable limit is a defect.
 
 Decision for `cuts`, limit 3.00. A successful pair of searches
-produces two owning positions. Each retains and releases the source.
+produces two positions. Each keeps its source reachable.
 The slice checks that both positions fit this text and are ordered,
 then counts UTF-8 bytes directly. The C# control uses two integer
 offsets into one managed string and a span. Neither side copies the
@@ -282,11 +280,11 @@ methods keep their native forms. Keep reporting the ratio and reason.
 | --- | --- | --- |
 | chains | 1.20 | The branch writes one common result slot. The x64 JIT emits an extra move on signed halving compared with the handwritten conditional expression. |
 | sorted | 1.30 | Sift reads the current size through a mutable list, checks unsigned bounds and exchanges two checked places. The reference passes one fixed span. |
-| texts | 1.25 | Each label owns native text storage with a claim that ends after the comparison. The CLR string has managed storage. |
-| words | 1.40 | Each list element owns a text claim. End them in reverse before returning the block. The reference leaves the list and strings to the collector. |
+| texts | 1.25 | Compare ordinal equality and scalar ordering for managed strings and shared ranges. |
+| words | 1.40 | Compare exact contents and replacement order. Report range and string conversion costs separately. |
 | removals | 1.50 | Keep insertion order, mix each integer key with the process seed and retain gaps until compaction. The CLR dictionary uses integer hashes and reusable slots. |
 | optional | 1.20 | Test the checked arm tag and move the selected payload into the join slot. The reference tests the CLR nullable presence bit. |
-| caught | 1.50 | A thrown fault keeps an immutable message claim for its entire managed lifetime. Reading and ending the message in the catch preserve that claim. |
+| caught | 1.50 | A thrown fault keeps its immutable message and site. Reading the message creates no release duty. |
 | floatText | 1.50 | Apply the language exponent rules to the shortest digits. Write and release an owned text. The reference uses the CLR round-trip string. |
 | items | 1.40 | Each Advance takes the cursor and commits it only after Current succeeds. A failed request consumes it. The reference has a fixed enumerator for the loop. |
 | stored | 1.20 | The sequence held in a record carries a movable handle. Resolve its reader on each request and consume it if MoveNext or Current fails. The CLR control keeps one enumerator in a local. |
@@ -434,7 +432,35 @@ the alternatives in the trials and earlier generated code. Keep
 interoperation and setup costs visible. Never infer speed on an untested
 machine or approve a storage policy from one run.
 
-Count type modifiers, member modifiers, unsafe blocks, Unsafe calls and unchecked memory operations separately. Require before/after output and fault tests including source location, overflow boundaries, aliases, moves, cancellation, callbacks and drop order. Review optimized JIT and NativeAOT paths per supported architecture. Reject an alternative with added allocations, GC work, changed release or repeatable time cost. Record the reason at each retained operation. A test failure never selects a second lowering.
+Build the ordinary runtime and output with unsafe disabled. Inspect the
+selected sources and symbols for unchecked helpers, address conversion,
+manual allocation, handles and function pointers. Record each permitted
+package exception with its proof. Check the closed rows in [Forms in C#](../lowering.md).
+Require before and after results, source faults, overflow, aliases, moves,
+cancellation, callbacks and release order. Review optimized JIT and
+NativeAOT paths per supported architecture. Report material regressions
+to the owner. Keep every existing budget. No result selects a fallback.
+
+## Managed output checks
+
+The architecture test scans the printer templates and runtime, the compiler
+project templates and the generated C# collected by program and case tests.
+Reject unsafe contexts, fixed blocks, pointer conversions, function pointers,
+UnscopedRef, Unsafe, MemoryMarshal, CollectionsMarshal, Marshal, GCHandle,
+NativeMemory, DllImport, LibraryImport, NativeLibrary and direct foreign entry
+attributes. No AllowUnsafeBlocks in ordinary projects. Ignore literal data
+and comments in emitted C#. Check qualified, escaped, aliased and static
+imports. Include negative controls for each forbidden family. A package
+decision never widens this ordinary-output boundary.
+
+During replacement keep an exact inventory of existing offending source
+lines in `test/architecture/remaining.tsv`. Match file and full trimmed line
+with multiplicity. Fail on additions or stale entries. An inventory entry
+records existing debt only. It cannot approve any new use. Check output
+independently as soon as its producing templates are clean. Require an
+empty inventory before the managed target is complete. At that point
+remove the staging inventory and its comparison code. Recheck ordinary
+projects with compiler unsafe support disabled.
 
 ## Private platform and self-build
 

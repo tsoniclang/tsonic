@@ -1,5 +1,7 @@
 # 5. Tasks, sequences and threads
 
+[Forms in C#](../lowering.md) selects the representation. This part defines its obligations.
+
 ## 1. Files
 
 Use .NET 11 runtime async, as in [the trial](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md#13-tasks).
@@ -17,7 +19,7 @@ before acquiring any ref for its result.
 | Folder | Files |
 | --- | --- |
 | `src/runtime/async/` | `Loop.cs` owns the dispatch thread, ready work and error hooks, `Events.cs` posts foreign notifications, `Wait.cs` supplies the awaiter, `Closed.cs` carries interruption, `Task.cs` carries ownership, `Outcome.cs` holds a result or failure, `Background.cs` owns detached calls, `Native.cs` observes external tasks, `Imports.cs` converts their answers, `Host.cs` exposes the managed dispatcher scope, `Publication.cs` converts task results on the dispatcher, `Sequence.cs` owns a synchronous cursor, `AsyncSequence.cs` exchanges requests and yields. |
-| `src/runtime/sharing/` | `Shared.cs` manages strong and weak handles, `Block.cs` owns their cell, `Count.cs` changes the counts, `Atomic.cs` implements loads and stores, `Mutex.cs` owns lock and guard, `Entry.cs` starts and ends a worker, `Uncaught.cs` prints an unhandled error. |
+| `src/runtime/sharing/` | Shared.cs holds shared and weak references. Count.cs handles visible lifetime transitions. Atomic.cs owns loads and stores, Mutex.cs lock and guard, Entry.cs worker lifetime and Uncaught.cs error reporting. |
 
 ## 2. The frame
 
@@ -44,24 +46,15 @@ unsafe method context crosses a suspension.
 
 The generated method receives ordinary inputs. Its wrapper builds the
 closed `Execution<T, Policy>`, installs the slots and attaches the managed
-completion. A native `Job<T, Policy>` owns a single GCHandle to that
-execution. A take empties the source. Detaching converts the root to a
-managed reference and frees the handle before handing the execution to
-the sole waiter, releaser or dispatcher. `Unit` represents a void outcome.
-Choose backing per slot. Keep addressable records, retained descriptors,
-stored loans and the caller cells of part 4 §6 in one stable block.
-Captures use their existing context. Keep CLR locals and fields for independent
-scalars, jobs, ErrorValue and plain owned records even in a body needing
-that block. A plain record needs neither a checked end nor physical
-storage cleanup. In `const box=new Box(7)` the copied constructor result
-is such a value. Only the lent box needs an address. Protect
-any root lent as an address, including a capture, a support or an origin
-of a live loan. A ref confined to one segment may stay a CLR ref.
-For `next + join(box, await tick())` keep the actual box and the loan
-stable. Leave next and the wait result to the CLR. In `if (p) add(n,
-await move(t))` the same cell for n serves both paths. Test the storage
-and both results. A pending exception stays on the execution object. Keep
-language error text through the last use. Free the block after the final cleanup.
+completion. A Job holds the execution by managed reference. Transfer
+it once to the sole waiter, releaser or dispatcher. Unit represents void.
+Use CLR locals for values confined to a segment. A live origin that
+needs a location across suspension becomes a typed field. Captures use
+their actual managed environments. For `join(box, await tick())` keep
+box and the evaluated projection through completion and close. In
+`if (p) add(n,await move(t))` the same cell serves both paths. Store
+the exception and its text on the execution through their last use.
+Never retain an interior byref between segments.
 
 ## 3. Tasks
 
@@ -394,25 +387,27 @@ propagate join results only where their type and contract allow. Thread
 identity uses the live thread, independent of managed task ids. Never infer
 `Sendable` or `Shareable` from reference layout.
 
-* `Shared<T>` owns a stable payload and a strong count. A separate weak
-  count includes one implicit claim while strong owners exist. Copy adds
-  a claim. Move transfers it. `weak` increments weak only. `upgrade`
-  acquires a strong count only while positive. Under contention use a
-  compare-exchange loop. The transition to zero prevents resurrection,
-  releases the payload once, then removes the implicit weak claim even on
-  failure. Free the header after the final weak claim. Guard against count
-  overflow. No cycle collection guarantee.
-* Use `selection.contents` from part 24. For a payload that cannot cross
-  use plain strong and weak counts. Otherwise use Interlocked and safe
-  publication. Neither decision grants a thread permission.
-* For an unexposed Atomic or Mutex use a plain field or owner bit.
-  Preserve reentry checks. For exposed Atomic use sequentially consistent
-  Interlocked operations, widening small widths internally.
-* Keep payload and counts stable. An exposed mutex owns a rooted CLR Lock.
-  Free its handle even on failure. A guard holds the cell address under
-  its loan. Transfer clears the source. For `using g=m.value.lock()` use
-  `CheckOwner(); Enter();` including callbacks. Mark held only on success,
-  clear before unlocking. Use part 0, Results for synchronization.
+* Represent a plain shared payload by a managed reference. A reachable
+  weak observer, finish, disposal or other observable last-owner duty
+  requires a logical strong count. Select that form for every flow of
+  the same ownership group, including exported and hidden deliveries.
+  A weak value holds the same managed header. No weak count is needed.
+  Upgrade conditionally increments a positive count. Zero is final
+  before cleanup begins. Clear the payload after the final end even on
+  failure. Never use GC reachability to decide upgrade. Check overflow.
+* Use the selected crossing and exposure facts. A thread-local count
+  uses ordinary increments. Across threads use a compare-exchange loop
+  for acquisition, interlocked release and safe publication. A transfer
+  never increments a count. A GC reference grants no thread right.
+* Local atomic operations use ordinary fields. For exposed integers
+  use Interlocked operations on the corresponding widened signed word
+  with explicit bit-preserving numeric conversions. A Boolean uses zero
+  and one. Never alias T over the word.
+* An exposed mutex has a managed Lock and a typed payload in its cell.
+  An unexposed one checks the owner locally. Check reentry before
+  entering and record ownership only after success. A guard holds the
+  cell, vacates itself before exit and unlocks exactly once. Clear
+  ownership before leaving the lock. Follow part 0 synchronization.
 
 ## 11. An entry that waits
 

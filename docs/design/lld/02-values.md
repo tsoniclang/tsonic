@@ -1,8 +1,10 @@
 # 2. Values
 
-Tsonic owns native memory for lists, text and objects.
-Its comparison with managed storage is in [measurements](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md),
-sections 3–10. It does not require a change to source-level ownership.
+[Forms in C#](../lowering.md) selects the representation. This part defines its obligations.
+
+Use managed memory for values, elements, text and identity. Part 3
+specifies which places need a retained managed origin. Only the
+checked program grants ownership and release rights.
 
 ## 1. Files
 
@@ -10,7 +12,7 @@ Layout determines size, shape, boxing, unions and views. The modules in src/emit
 
 | Folder | Files |
 | --- | --- |
-| `src/runtime/storage/` | `Allocation.cs` owns aligned allocation, `Root.cs` retains managed objects, `Cell.cs` owns stable storage, `TextBlock.cs` retains immutable characters. |
+| `src/runtime/storage/` | `Capacity.cs` checks sizes. `Loan.cs` represents managed locations. `Handles.cs` implements public leases. |
 | `src/runtime/collections/` | `List.cs`, `Slice.cs`, `Entries.cs` and `Map.cs` own storage and operations. A set uses the map entries with a byte value. |
 | `src/runtime/text/` | `Text.cs` owns scalar access and construction, `Position.cs` checked offsets, `Encoding.cs` strict UTF-8 and UTF-16, `Search.cs` search and replacement, `Case.cs` default mappings, `Format.cs` interpolation and `Parse.cs` number grammar. |
 | src/runtime/numbers/ | Number.cs implements edge cases and conversions, SmallFloat.cs handles half formats and NumberText.cs writes numeric parts. |
@@ -22,8 +24,8 @@ its dependencies. Take inline edges only from part 24 `selection.contents`.
 Choose physical indirection, then size, offsets, alignment, stride, empty
 storage and the implementation of permitted copy and end operations.
 Use checked size arithmetic before allocating or addressing. Empty values
-have distinct addressable storage where an address is needed. Native
-allocations contain no untracked GC reference. Record layout by the order in
+have distinct cells when their identity matters. The CLR tracks
+every field containing a managed reference. Record layout by the order in
 `recordLayout` and class layout by the order in `classLayout`. Expression
 order is independent of field order.
 
@@ -31,9 +33,9 @@ Use the selection’s labelled parts, release groups, exposure, crossing, loan a
 marks. Only propagate private storage needs along owning edges. Use its
 activeType on the whole constant and optionalPayload on the closed type
 in layouts, callbacks and both CLR boundaries. Do not inspect union arms to recover either answer.
-C# needs no bindingType query. It emits the supplied places and follows no binding path.
-For `class Node { children: Node[]; constructor(){this.children=[];} }`
-use `struct Node { public ListHeader<Node> Children; }`. List storage cuts
+Use the supplied places and supports for projections. For a value
+class Node containing children of type Node[] use
+`struct Node { public ListHeader<Node> Children; }`. Array references cut
 inline recursion. Storage grants no copies, finish or thread permissions.
 Read TypeEvidence for copy and thread rights. Use the selection's Finish
 mark. ClassForm.reference governs
@@ -47,7 +49,7 @@ the closed arguments and these native families.
 
 | LibraryFamily | Native form |
 | --- | --- |
-| Array, List, Slice, Index | Fixed carrier, growing block, range, unsigned index |
+| Array, List, Slice, Index | Fixed or growable managed array, range, unsigned index |
 | Shared, Weak, Atomic, Mutex, Guard | Strong or weak claim, atomic cell, lock cell or guard of part 5 |
 | Task, Sequence, AsyncSequence | Job, cursor or asynchronous cursor of part 5 |
 | Error, Map, Set, Position | Frozen error, indexed table with or without a value, retained text and offset |
@@ -71,41 +73,24 @@ declarations. Private fields are internal. Keep frozen and restricted separate.
 
 ## 3. Classes and records
 
-* Keep small ordinary records, classes and fields in place. A reference
-  class has a unique stable native allocation. Moving it preserves its identity.
-  Use a pointer-sized `Owner` with typed `Create<T>` and `Data<T>` access.
-  Derive T from the verified class at each use. Making the handle itself
-  generic introduced a circular load dependency in a .NET 11 probe with
-  an explicit-layout nullable payload containing its enclosing class.
-  For a recursive collection field use a nonrecursive scalar instantiation
-  of its header as storage and lend the closed type over it. This keeps
-  the same pointer and length fields without a loader cycle.
-  A recursive shared or mutex handle in a field or variant can have
-  the same loader cycle. Its single native pointer occupies a `nuint`
-  with a typed ref accessor at that offset. Verify the size equality in
-  representation tests. On the final strong release hold the implicit
-  weak claim while the pending stack visits the payload. Dispose the lock
-  after the payload and relinquish the implicit claim last.
-  A larger owner has a block with one responsible slot. Copy only if the
-  checked operation says so. A large copyable value needs its own backing on
-  copy when its fields can change independently. Explicit copies recursively
-  follow field and handle policies. Implement copies only at the supplied operations.
-* Use `NativeMemory` with matching aligned or ordinary allocation and free.
-  A zero count never requires dereferencing a null base. A failed allocation
-  or an impossible dynamic allocation size is terminal under the shared
-  resource rule. No half-grown list or catchable memory fault. Deallocate
-  on the thread of the final owner, including a different thread after transfer.
-* A managed reference stored in native memory is a token for a strong CLR
-  root. Use an allocated `GCHandle` and a native reference count for shared
-  token lifetime. A token points to the managed object through the handle,
-  never through its address. Comparing two identity handles compares the
-  CLR objects by reference, even when they have different tokens. A foreign
-  struct with managed fields lives in a typed managed cell. For
-  `let b=copy(a); edit(b.n)` use `var b=new Cell<Value>(a.Value);
-  Edit(ref b.Value.N);`. The field is in b's distinct value storage.
-  Copying a reference field retains the same CLR object. Move the cell claim.
-  For `b.inc()` call `b.Value.Inc()` on that cell by reference on both exits.
-  No unboxing, defensive copy or writeback.
+* Use structs for ordinary products. A reference class has one managed
+  object with typed fields. Identity follows the reference through moves.
+  Compare identities with ReferenceEquals. Larger value products have
+  typed managed backing under §12. Only declared identity is observable.
+* Materialize fields in layout order once their operands have been
+  evaluated. A copied mutable value gets independent storage. For
+  `let b=copy(a); edit(b.n)` use a distinct b, copying reference fields
+  according to their own policies. A foreign struct containing CLR
+  references can be stored directly. Call its mutating method on the
+  original cell, also on failure. Avoid boxing and defensive copies.
+* Use managed links at indirect edges in recursive products. Never alias
+  an unrelated scalar header over a typed field. Move the original
+  reference, transfer its obligations and vacate the old place. Do not
+  traverse or release children on the move.
+* Foreign managed references remain typed references. A disposable
+  keeps its checked release protocol, including on partial construction.
+  Exhausted storage and unrepresentable dynamic allocation sizes are
+  terminal platform resource failures under shared part 0.
 
 Give each closed record and class its declared fields, including private
 ones. Use the constructor receiver and complete construction proof
@@ -121,17 +106,14 @@ state for absence where present. A pure null has no payload. Never encode
 absence by sacrificing a valid value, including zero, a present null in
 `Unknown`, or an empty sequence. Closed alternatives that collapse to one
 type use that type. For simple optional scalars a native presence bit and
-value are enough. Emit an explicit offset of zero even for one scalar
-payload. Request inlining of the conversion from a CLR nullable
-to the tag and payload so that a scalar test can consume the presence
-bit directly. Keep a lone retained or erased handle sequential to avoid
-introducing a loader cycle. For other alternatives place the tag before an aligned
-payload sized to the largest arm, using a closed unmanaged struct. Only
-the selected arm can be accessed, copied, moved or released. No overlap of
-CLR reference fields. Use an address for a large result after the final
-successful exit. When an owned union temporary immediately transfers
+value are enough. Convert a CLR nullable by its presence bit. For other
+alternatives store the tag and a typed field for each data arm. Do not
+overlap fields. Apply §12 to their total. An absent arm has no data
+field. A value use of its unit yields zero. A read loan needing a unit
+can use a shared readonly zero. Only the active arm may be projected.
+When an owned union temporary immediately transfers
 to the same typed result at a synchronous return, install its producer
-directly in the result slot. Keep the exit jump and every cleanup. The
+directly in the result slot. Keep the checked destination and every observable cleanup. The
 root owns that result until the last successful exit. A move clears the old storage ownership even when the
 tag remains meaningful for an enclosing value.
 
@@ -149,13 +131,10 @@ A stored frame cannot hold a CLR byref. A borrowed union descriptor has
 no whole union cell. Give owned Widen its own storage for the conversion.
 
 A union end selects the active payload by tag. Zero owns no payload.
-A whole union transfer or completed end invalidates only its tag. Inactive
-payload bytes have no meaning. Never read or release them through an old
-tag. A partial move still clears the selected owner in its enclosing arm.
-A record with several independently testable owners may clear the row
-once when every field is inactive. A literal text or position needs no
-count change. Lists and maps check allocation, including reserved empty
-containers. Unknown or indirect storage keeps ordinary end order.
+Clear the old payload when taking or ending the whole union, so that
+stale references cannot retain a graph. A partial move vacates only
+the selected owner. Preserve the tag as required by enclosing operations.
+Never run cleanup on an inactive arm.
 
 ## 5. Fixed arrays
 
@@ -165,18 +144,17 @@ same layout in every module, access and provider conversion. A copied
 public `int[]` is a checked boundary conversion, never an internal layout.
 Part 10 covers empty claims and unfilled payload bytes.
 
-* `T[N]` has a closed unsigned count. Use an inline array of unmanaged fields
-  for a positive small count, an empty marker for zero and a single native
-  block for large counts. No inline element is required for `T[0]`. A
-  nested array uses the actual element stride at each dimension. The first
-  extent is outermost. A fixed array has one owner even when its bits could
-  be copied. Zero construction follows `ArrayFill` and the zero rules of
-  the closed element, including an absent tag.
+* `T[N]` has a closed unsigned extent carried by the generated type.
+  Store elements in a managed T array. A zero extent has no element.
+  Keep one owner and track the live range during construction and
+  unpacking. Nested rows have independent storage. The first extent is
+  outermost. Use ArrayFill and the closed zero rules, including absence.
+  The unfilled operation never exposes uninitialized managed references.
 
 ## 6. Lists and slices
 
-The initial specialization uses ListBlock<T, Policy>. PlainItems has
-no release cost. TextItems retains a text on copy and ends it on release.
+Follow the storage group in [Forms in C#](../lowering.md). Use the same element policy in all containers.
+Plain elements, including text, require no release operation.
 For a move-only class or record use one closed `M0.Rn` per payload
 identity shared by list, map, mutex and shared storage. Its `End` runs the
 same checked end as a local. A requested but missing verified copy is
@@ -185,33 +163,22 @@ becomes a language failure. Removal returns the displaced owner.
 For `xs[i]=v` hold v, end the old owner, then install v once even on
 failure of that end. Use the Replace route in part 3. In contrast,
 `replace(xs[i],v)` transfers the old owner to the caller without ending it.
-Append transfers an owned block’s elements without retaining them. A
-destructuring pattern empties a transferred position before ending the
-source block. Select storage once per closed shape. Compute the stride of nested
-elements first, including alignment and any live count. A dynamic or
-over-limit child contributes its descriptor. Through 4096 bytes of
-elements inclusive use Fixed<T,Vn<T>>. V0<T> is an empty marker.
-When elements require cleanup, OwnedFixed holds that storage and the
-live count. A default or moved owner has no live elements. End live
-elements in reverse, collecting failures as for lists. A transferred
-element leaves an empty position. Slices point into the original field.
-Frame and captured slots are in stable storage. Slice<T> always holds
-the view directly. No view owns or frees its backing block.
+Append transfers owned elements without retaining them. Empty each
+transferred position before ending the remaining elements in reverse.
+A default or moved owner has no live elements. Keep slices rooted in the
+original storage, independent of later assignments to the source variable.
+A view neither owns nor releases elements.
 
 * Counts of lists, maps and sets are `uint32`. Check proposed count and
   allocation size in wider arithmetic before growth. Never truncate a
   count. Exceeding the representable count exhausts storage and ends the program.
-* `T[]` is one owner of a backing handle, unsigned count and capacity.
-  The handle addresses contiguous elements. Grow in one
-  allocation per reserve, computing byte size at native width. Move existing
-  elements without copying ownership or running hooks. Reallocation
-  invalidates old addresses. Initialize reserved slots before increasing
-  the live count. Keep initial counted construction zeroed for cleanup
-  of a partially filled result. `clear` retains capacity. Test for a
-  backing allocation before entering list cleanup. A moved list has none.
-  A reserved empty list still releases its allocation in the same finally
-  block as a populated list. `resize` shrinks from the end or gives each new place an
-  independent copy. `add`, `insert` and `append` consume inputs in checked order.
+* The growable addressable form of `T[]` has a managed array and an unsigned count. Check arithmetic
+  before reserving capacity. Grow geometrically, moving the live prefix
+  without a hook or added claim. Initialize before publishing count.
+  A verified resize cannot invalidate a live element loan. Keep unused
+  slots clear of stale references. Clear retains capacity. Shrink from
+  the end. For growth by resize copy the seed independently per slot.
+  `add`, `insert` and `append` consume inputs in checked order.
   Use `extra` from builtAppend or builtAppendOwned. For `[...xs,f(),g()]`
   the leading append reserves two extra slots. Keep transferred elements
   separate from copied ones. Apply section 7 at a linked Write.
@@ -222,8 +189,8 @@ the view directly. No view owns or frees its backing block.
   `insert` the preceding `Bound` owns its error, before the value transfers.
 * A slice names a base and count, with access set by the checked loan. Use
   `ReadOnlySpan<T>` or `Span<T>` at compatible synchronous CLR calls. Store
-  a typed address and unsigned count in locations requiring persistence,
-  where a span cannot be a field or the range exceeds a span. A mutable
+  a managed array, starting offset and unsigned count for persistence.
+  A mutable
   slice permits element changes alone. For `xs.slice(i)` check the start against the count.
   For `xs.slice(i,j)` check order before the upper bound, as in part 0,
   builtPart. Add the offset only after the checks. `Split` admits the count and creates two
@@ -231,9 +198,8 @@ the view directly. No view owns or frees its backing block.
   closed extent. Moving native data invalidates no live loan in a verified
   program. An opaque CLR array retains its own CLR identity at the boundary.
 
-An empty list literal installs the default descriptor. Adding an element
-to a full one-element list with stride at most 16 bytes grows it to four
-slots. Explicit reserve and fixed array initialization are unchanged.
+An empty literal uses the empty value of its chosen representation. A growable
+array allocates on first demand. Preserve explicit capacity requests.
 A record copy constructs each field once. A union copy duplicates the
 active retained payload directly into a fresh value. For a copy or
 materialization of a loan, start with one empty result, fill its selected
@@ -242,15 +208,19 @@ cannot be copied and the scalar path needs no field operations.
 
 ## 7. Text and positions
 
-Keep `Text` with `TextBlock*`, first and unsigned units. One allocation holds
-the header and contiguous well-formed UTF-16. The header holds the
-claim count and capacity only, 16 bytes on a 64-bit CLR. The units
-start immediately after it. Compute their address from the current
-block at each use so no interior pointer survives a resize.
-Empty uses no allocation.
-Data0.cs owns process-lifetime literals. Count dynamic claims on copy,
-clear the source on transfer and free on last release. A view keeps its block.
-Use the limits in Storage and bounds below, including at a CLR boundary.
+A plain string needs no descriptor. For a retained range or growing text
+keep a well-formed UTF-16 range with a start and a length. The backing
+is a string for literals and unmodified CLR input or a private managed
+character array with a tail reservation cursor. An empty value needs
+no backing. A range copy shares its immutable content. Read with a
+bounded span. No mutable span escapes construction or tail reservation.
+Positions retain the same range. A whole backing string passes to a
+CLR string parameter directly. A sliced or buffered range costs a new
+string and a linear copy per such conversion. A synchronous span needs
+neither. Plain string slicing copies a nontrivial substring and repeated
+concatenation copies the prefix on every append, quadratic for a growing
+loop. A private buffer and range avoid both costs while preserving
+immutable views. They add a discriminator, offsets and tail reservation.
 
 Use part 0, Results and Language faults for text, position and join operations.
 Share text equality between comparisons, map keys and position checks.
@@ -286,7 +256,7 @@ prefix. Read `canGive` at the supplying Copy or first copying append.
 Without permission, including no link, emit Copy and Join or ordinary
 list construction at their own steps. For `s=s+s` use two reads.
 For `s=s+indentOf(s)` finish the call first. Obey the supplied bit.
-Count any text claim retained by the call when testing uniqueness.
+An alias retains its original immutable range, including after append.
 
 In `emit/slots/prefixes.ts` carry the grant through Direct and Arm links.
 Only mixed choices need a local flag. Set it on each decisive Arm store.
@@ -302,30 +272,26 @@ the destination intact and run the indicated cleanup on prepared values.
 For `s=s+(p?part():".")` evaluate `var tail=p?Part():Dot;` before any
 mutation. For `xs=[...xs,f()]` a failing F leaves xs available.
 
-At Replace alone substitute the destination for the prefix copy and its
-matching disposal. Require writable unique storage at offset zero with
-sufficient alignment and no pinned address or overlapping input for reuse.
-Grow that allocation geometrically if short. Refresh the pointer. Otherwise
-allocate once and copy the prefix once into private storage, preserving
-all views. A new list beginning with its sole spread reserves the exact
-final size including extra. Fill the appended range once in order.
-Move the resulting descriptor into the held input. Follow Install once,
-including its tag and any failure suffix. Keep all other projected work.
-For `s=s+"!"` use `Text.Extend(ref s,h.Take()); h=s.Take();`
-before installing h. For a list use `xs.AppendOwned(0,h.Take()); h.Set(xs.Take());`.
-Both leave the old descriptor empty for the existing release and Install.
-The held suffix is already text. Copy its units once and end its claim.
-An empty suffix can still own storage and must release that claim.
-For nonempty input use the source block at its saved offset and the
-private destination block at offset zero after any growth.
-For `s += piece` with untagged text, a granted first Copy and `here`
-for both Copies into Join and Join into Write, omit the three temporary
-homes if Replace leads straight to Install. At that Install emit
-`Text.Extend(ref s,piece.Copy());`. Keep the suffix claim through the
-copy of its units, including when the two texts share a block.
-Use the ordinary held input for a choice or any intervening work.
-Charge linear native units and elements only for the permitted chain,
-including the initial size and a private copy on renewed sharing.
+At Replace alone substitute the destination for the granted prefix.
+For lists retain the exclusive backing, reserve geometrically if short
+and append the prepared range once. A new list with only a leading
+spread reserves the final count including extra. Preserve Install, its
+tag and its failure suffix.
+
+For text, check the result length before mutation. Return on an empty
+suffix. Reserve a tail in the existing buffer only if the range ends
+at the used frontier and the entire suffix fits. CompareExchange the
+frontier from that end to the new end. A losing writer, a string, a
+non-tail view or insufficient capacity requires a new geometrically
+sized buffer. Copy just the prefix range once. Fill the new interval
+from the prepared suffix, then publish the longer range. No reader uses
+the frontier as its length. A failed writer cannot modify published
+characters. A self-append reads the old interval. Charge linear total
+copying along a growing chain, with an additional prefix copy per fork.
+
+For untagged `s += piece`, the link, canGive, here for both copies and
+Join, and immediate Install allow `Text.Extend(ref s,piece)`. Keep the
+ordinary held value for any other work or intervening choice.
 
 For decimal integer output through 64 bits, count digits
 including any sign and write directly to the final span with invariant
@@ -342,11 +308,13 @@ supplementary code point after every BMP scalar. For a table multiply
 the unsigned hash by capacity and select the high 32 bits for every
 bucket access, including removal, compaction and rehash.
 
-Text parts are read by reference and release each source claim once.
-TextBlock initializes its header and writers fill the entire visible range
-before exposure. Unused capacity is never readable as text.
+Read text parts by reference. Writers initialize the entire visible
+range before exposure. Unused capacity is never readable as text.
 
 ## 8. Maps and sets
+
+Use a Dictionary or HashSet under the proof in [Forms in C#](../lowering.md).
+The following storage rules apply to the ordered and addressable form.
 
 A map or set has ordered entries and an index table. MapBlock uses
 one-based links with zero reserved for missing entries. A set shares the
@@ -373,8 +341,7 @@ table address and the thread-local cell in registers during ordinary
 lookups and insertions.
 `EntryStep` accesses an existing key or value. Iteration
 uses Advance with Entry over live positions. No pair allocation. Release
-from the end, value before key. At destruction free both buffers
-directly if neither key nor value policy has any release work. A clear
+from the end, value before key. If no entry has observable cleanup, destruction emits no work. A clear
 on a surviving table still removes every live entry. Return the old
 value for replace and remove.
 For `m.set(k,v)` on a miss append one entry. On a hit retain the stored key
@@ -391,26 +358,16 @@ cannot supply the language iteration contract inside a body.
 
 ## 10. Copies
 
-* Texts, positions, pattern data and other immutable copies can share a
-  block. A physical retain duplicates the claim, a move transfers it, and
-  a physical end relinquishes it. Use atomic count operations on blocks that
-  can be held on multiple threads. Guard count overflow. Keep a single
-  process-lifetime representation for immutable constants. Do not leak a
-  reference count by treating each constant read as a new immortal allocation.
-* The language has no release step for an implicitly copyable value.
-  Physical storage can still require an end. [Part 3](03-loans-and-releases.md)
-  distinguishes the two, including fields in partial objects, a text inside
-  a union and a library handle in a generic value. A target storage end
-  cannot fail, call a program hook, run a listener or decide a lifetime
-  visible to the source. An object that requires any such action needs
-  a semantic owner or a declared platform protocol.
-
-Inline records of plain fields or retained text and positions use the same
-slot transfer rules as their fields. Emit an element policy for retained
-records. Copying a stored value retains each field, moving clears the old
-slot and ending walks fields in reverse. A record with a user hook must
-use its verified cleanup instead. A borrowed spread of plain elements and
-a transferred range use `Span.CopyTo` in windows within the signed limit.
+* Text, positions, immutable pattern data and immutable constants share
+  their storage by ordinary reference. A copy has no lifetime action.
+  An implicitly copyable value never gains a language end.
+* For a copyable product copy each field by its closed policy. Allocate
+  distinct backing for independently mutable values. Increment a counted
+  shared claim only on a verified copy, never on a loan or move. Use the
+  verified cleanup for a hook and preserve every ordered release in
+  [part 3](03-loans-and-releases.md). Do not walk implicit storage for
+  the collector. A borrowed spread of plain elements and
+A transferred range use `Span.CopyTo` in windows within the signed limit.
 Retain borrowed elements with owners individually. Moving the sole source
 into a fresh empty destination transfers its allocation. Destructuring
 clears detached ranges before ending the source.
@@ -456,9 +413,9 @@ zero, subnormals and special values. No spelling round trip through a host
 double. `Aggregate` constructs components in order. `FilledArray`
 zeroes storage and applies its ChangedElement rows in order. A
 `Callable` uses the selected target, a pattern its text and flags.
-Each reached module constant has one lazily initialized unmanaged cell.
-Use the ordinary projection path from that stable address. Materializing a
-nested fixed array creates separate inner blocks even for zero rows. Apply
+Each reached module constant has one lazily initialized managed cell.
+Follow the same projections as for local storage. Materializing a
+nested fixed array creates independent mutable rows. Apply
 sparse overrides after ending the replaced default row. A verified element
 projection uses `Element` after the checked, proved or explicitly acknowledged access of [part 10](10-target-access.md). Runtime
 operations with their own bounds obligations use `At`.
@@ -468,40 +425,29 @@ or reject before a runtime branch can be taken.
 
 ## 12. Sizes
 
-Use the platform ABI's natural alignment for native fields, including
-pointer fields, and explicit padding when a generated view spans fields.
-Validate offsets and sizes against the SDK on both target architectures.
-Reject an unresolved physical cycle as a compiler defect. A list header,
-reference, callable or other indirect edge cuts inline recursion. For an exceptionally
-large inline component use dedicated owner storage before enclosing layouts
-overflow the CLR's limit. A representation threshold belongs to the closed
-type, never the call site. The inclusive limit for in-place **fixed
-arrays** is 4096 bytes of elements. A large inline aggregate can be referred
-to by address even when one field has a different storage policy.
-Budget 256 inline places per closed product. Sum its field occurrences
-and their inline contents. Count repeated fields independently. A union
-contributes one tag and the largest inline arm contents. Its alternatives
-share offset zero. For `{ item: A | B }` with 140 fields each, count
-1 + 1 + 140, while `{ a: A, b: B }` needs 2 + 140 + 140. Stop at loans,
-references and separately backed children. Compute once per closed shape
-from leaves upward, with an explicit stack. Cap sums above the budget.
-Exceeding the budget gives the product one native
-allocation with typed ref access at eight-byte rounded offsets from
-`sizeof`. This budget controls placement, not source acceptance. Unions
-store a separately backed arm by its handle. Construction reserves cleared
-storage, copying allocates independent backing, a move clears the old
-handle, and physical release frees after the children. A field-only marker selects a typed storage cell at the same offset,
-as specified in part 10. Explicit alignment above eight bytes also
-selects native backing and its matching aligned release. Measure the budget with the large cases.
+Use the CLR's field layout and typed access. For explicit alignment
+see part 10. Reject unresolved physical cycles as compiler defects.
+A managed link cuts inline recursion. Budget 256 inline places per
+closed product. Count repeated fields independently. Sum all inline
+arms and a tag for unions. Stop at references, loan descriptors, arrays
+and independently backed children. Compute bottom up on an explicit
+stack. Cap sums above budget. A product exceeding it uses an ordinary
+managed object with typed fields. Use a managed link for a large arm or
+payload group to bound a union. Keep field attributes on the declared
+fields. A copy of an indirectly represented value allocates independent
+backing. Moving transfers the link. Placement grants no new identity.
 CSHARP_LAYOUT is reserved. Emitting it requires a demonstrated limit after legal placement choices.
 
 A list header, a loan cell and a weak handle cut layout recursion. A weak
 handle does not own the payload's release. An empty local delivery set
 does not exclude outside values. Use the rule in part 4.
 
-Keep unsigned counts. A synchronous span requires contiguous compatible storage and signed length. End the view before movement or release. A required span, CLR string or collection too large for the platform exhausts resources and terminates execution under part 0, Level and assumptions. Use Allocation.Length to narrow every required CLR span and collection count, including in generated adapters. Test a count above Int32.MaxValue with no backing access. There is no refusal or language exit. A retained address or unmanaged field cannot contain a span or managed reference.
-
-Use the actual inline carrier for constant extents. Index the carrier directly where its concrete type, address stability and C# escape scope permit this. Do not copy a readonly receiver to obtain a mutable reference. Zero extent, a generic storage parameter and wide backing retain their representations. Use no allocator, pool, boxing or pin to manufacture a temporary local reference.
+Keep unsigned counts. A required CLR array, span or string that cannot
+fit exhausts resources under part 0. Check the requested length before
+narrowing, including at adapters, and use the actual array limit when
+allocating. Do not convert this event into a catchable language error.
+Exercise an oversized count without reading any element. Use a managed
+byref only within its CLR escape scope.
 
 ## 13. Tests
 
@@ -576,19 +522,14 @@ arm, including filled arrays. Do not match by text or representation.
 ### Unknown storage
 
 Use a closed tag and payload. Store `Text` itself under the text tag.
-`Unknown.from(s).asString()` transfers a text claim in and retains the
-same range on projection. Store truth and numeric bits with the domain.
-Use a counted CLR root only for a foreign object. Keep inner absence
+ `Unknown.from(s).asString()` shares the same immutable range.
+Store truth and numeric bits with the domain and keep a foreign object
+by its managed reference. Keep inner absence
 distinct from an absent wrapper. Copy or end by tag. Part 6 handles
 native conversion. Part 0, Results governs every projection.
 
-For a large reference object the same field budget applies at the payload
-root. Traversal still stops at nested references. Place one pointer at
-the start of the aligned allocation and the cleared payload after one
-alignment unit, at least eight bytes. A typed descriptor reads that
-pointer for its ref properties. The original owner frees both together.
-Part 10 places field metadata on the actual storage cell, also for a
-reference payload. The field lives on the storage cell.
+A reference payload uses actual managed fields. Apply the same product
+budget to inline children. Put metadata on the actual field (§10).
 
 ### Storage at unreachable and narrowed positions
 

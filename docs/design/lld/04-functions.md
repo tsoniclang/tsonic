@@ -1,5 +1,7 @@
 # 4. Functions
 
+[Forms in C#](../lowering.md) selects the representation. This part defines its obligations.
+
 ## 1. Files
 
 Each file in an emitter folder has the ending `.ts`. The pattern service
@@ -17,7 +19,7 @@ is needed only for a program that uses patterns.
 
 | Operation | C# action |
 | --- | --- |
-| `Move`, `Copy`, `Borrow`, `Write` | Follow the transfer and changes of parts 2 and 3. Preserve the saved place of a compound update. `Pin` and `Unpin` delimit a hold. They emit no call by themselves. Physical pinning follows the address proof of part 3. |
+| `Move`, `Copy`, `Borrow`, `Write` | Follow parts 2 and 3. Save a compound update's place. Pin and Unpin delimit a verified hold without physically pinning managed storage. |
 | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert` | Use the exact domain, rule, policy and possible failure from the operation. Respect identity, text and position comparisons. |
 | `Bound`, `Find`, `Split` | Use part 10 for Below or Through, one search with its checked absence mode, or two views with the given access. Allow a split at the end. Keep the resulting entry or offsets. |
 | `Test`, `Widen` | Use the supplied test and conversion of part 2. Keep the evaluated subject. |
@@ -29,7 +31,7 @@ is needed only for a program that uses patterns.
 | `Start`, `Await`, `Yield`, `Advance`, `Background` | Use section 9 for Advance. Part 5 owns suspension, transfer and close when present. |
 | `Scope`, `Protect` | Emit the verified regions of part 3, including the handler input and pending error. |
 | `Choose` | Branch once on the saved operand. Run only the chosen block, including its writes to any common result. |
-| `Loop`, `Leave` | Use LoopBody, LoopStep and AfterLoop exactly as supplied. A continue in the body of `for(;;)` can emit `goto step;`. A continue from its step targets `goto body;`. Complete all intervening actions first. |
+| `Loop`, `Leave` | Use LoopBody, LoopStep and AfterLoop exactly as supplied. Use a structured continue for the actual step. A branch to an outer step may require a label. Complete all intervening actions first. |
 
 ## 3. Instances
 
@@ -38,14 +40,14 @@ receiver first for a method, then the already ordered parameters. Use the
 same signature for all call sites of this instance. Include the capture
 environment for an arrow. Map the checked receiver access and each slot
 independently by [part 3](03-loans-and-releases.md). A by-value struct copy
-at machine level is a transfer when the source slot loses ownership. Clear
-the old storage. Only a source copy creates an additional owner. A returned
+at machine level is a transfer when the source slot loses ownership. Vacate
+the old obligation. Clear stale references where retention matters. Only a source copy creates an additional owner. A returned
 loan denotes the original location through every call.
 
 Use distinct instance and closure keys. Place each closure with its
 owning instance, including nested closures. Use the indirect type's
-access and result contract. Generate a static dispatcher per called type
-from selected suppliers, including constants and host adapters.
+access and result contract. Use ordinary delegates for matching callables. A required closed dispatcher
+uses only selected suppliers, including constants and host adapters.
 An impossible identity signals a compiler invariant failure. A known
 target still consumes the prepared inputs once.
 
@@ -164,8 +166,8 @@ domain tag separate from its row position. Native constants have no environment.
 to the selected adapter. A mixed call dispatches by the full key among
 reached bodies and adapters of the closed function type.
 
-For a function value store an implementation identity and, if present,
-the address of the environment. A captureless function needs no allocated
+Use an ordinary delegate if its signature, capture lifetime and release
+obligations agree. A captureless function needs no allocated
 environment. `ClosureBuild` takes the prepared slots once in capture order.
 The source paths identify origin. Never read them again. For `move(()=>use(a,b))`
 with these two captures end b before a even on failure. Store a borrowed location
@@ -174,42 +176,29 @@ whole ownership distinct during assembly. Repeated calls see the same
 mutable captures. A call requiring exclusion borrows the actual environment
 for change. Never copy it to a delegate target to obtain mutability.
 
-The unmanaged `Binding` descriptor holds the tagged body key, a
-payload pointer and a managed function pointer for release. A call borrows
-the descriptor. Each generated environment has one field per capture.
-Use the loan form of [part 3](03-loans-and-releases.md) or the owned slot form according to capture.
-A stored address requires that part's stability proof. For `()=>{n+=1}`
-emit `Increment(ref env.N)` on the original backing, never a boxed copy.
-Bind capture slots by reference on entry. Exclude them from the ordinary
-local storage finalizer. Only the descriptor's last owner ends the fields,
-in reverse order. Every erased payload carries its closed step operation.
-Push the stable environment onto the existing pending stack before visiting
-its owned fields. Free the heap block only when that frame has completed.
-Caller storage needs no corresponding free. The first eight frames use
-stack storage and growth transfers frames to a native block. No individual
-closure or box requires a separate work stack for recursive children.
+A callable needing distinct dispatch, ownership or close semantics
+carries the selected key and managed environment. A lent environment
+has no release duty. For `()=>{n+=1}` one typed field is shared by the
+caller and all captures. For a caller's actual CLR ref see part 3 §3.
+Use separate environments for separate live constructions. In a loop
+`last=()=>n` must preserve the chosen iteration's cell. Only reuse a
+cell when the supplied inside proof and all ends permit it.
 
-For a captured environment or an owned interface payload use one typed
-caller cell per construction site when part 24 proves `inside`. Store the
-cell on the stack or in part 5's stable block. For `const x:Sized=new Box(7)`
-read locally, pass the cell by ref to `Binding.Local<Box,SBox>`. Two such
-sites use two cells even with the same type. A loop reuses a site only
-after its previous ends. Without proof use independent storage, including
-`return new Box(7)` as Sized and `for(const n of ns) last=()=>n`.
-Use the same concrete end operation in both cases. Complete all ends
-including failure paths before freeing storage. Apply this to bound
-methods and external callbacks too.
+When a capture has an observable end, dispatch to its concrete release
+operation. Deep releases use the same managed work list as part 3 §9.
+An external delegate remains a managed reference. Preserve any required
+lease or single-consumer obligation through the last use.
 
 ## 7. Interface values
 
 `InterfaceBuild` records the selected delivery and a location holding an
 owned value or its existing loan with the given access. Use a `Binding`
-with the delivery index and the address of the concrete receiver. Borrowed
+with the delivery index and the managed location of the receiver. Borrowed
 descriptors travel by value in inputs, results, fields and captures. They
 carry no release obligation. A read union made from an interface loan
 saves the delivery in the loan itself so that a temporary binding can expire.
 A union borrowed from an owner can still project its binding from the payload
-address. A slice delivery carries the base and length and reconstitutes the
+field. A slice delivery carries the base and length and reconstitutes the
 typed slice at dispatch. Owned payloads use the step operation for their concrete type.
 A consuming call takes the descriptor, extracts the concrete owner
 once and passes it as the receiver. Borrow `Selection.outside` from
@@ -393,8 +382,8 @@ once and `At(x,i)` at each requested index even for a discarded binding.
 Keep effects, failure edges and ends. An implementation in a hidden
 language module uses `#line hidden` as in part 1. Emit the selected end
 even for a list or array without a struct declaration. A slice delivery
-takes its loan first even without an explicit receiver. It carries address
-and count through an interface. Ending it cannot free the backing.
+takes its loan first even without an explicit receiver. It carries
+backing, start and count. Ending it cannot release the backing.
 
 For `m.has(k)` read Find with `(fails,misses)=(false,false)` then
 builtFound on its owned entry. `m[k]` uses `(true,false)` and fails at
@@ -407,7 +396,7 @@ use a boolean. A missing entry cannot license a borrow.
 ## 10. Taking values apart
 
 `Unpack` consumes a completed value into slots in layout order. No hook
-runs for the container. End its empty storage after detaching all parts.
+runs for the container. Its empty managed storage needs no end.
 A borrowing pattern uses the published projections.
 For UnpackList use part 24, State. Evaluate each supplied symbolic
 interval against the saved count once. Use its destination, including
@@ -470,4 +459,7 @@ Use [part 8](08-tests.md#2-groups) for evaluation order, calls, control flow, it
 
 ## Generated code, runtime and providers
 
-No unsafe type declarations. Mark only a declaration whose signature needs a pointer, or the smallest statement block containing the pointer operation. C# has no unsafe expression modifier. Where a signature requires unsafe, keep safe computation outside the pointer primitive. Each remaining unchecked operation states the proof that permits it on the adjacent line. A call to Unsafe or MemoryMarshal requires the same review even where the C# grammar permits it in a safe scope.
+Ordinary output requires only safe C#. No generated unsafe context,
+function pointer, unchecked retype or hidden pin is permitted. A
+provider owns its exceptional raw operations under part 10. Each such
+operation documents its precondition, evidence and lifetime.

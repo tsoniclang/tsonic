@@ -1,5 +1,7 @@
 # 6. Libraries
 
+[Forms in C#](../lowering.md) selects the representation.
+
 The reader reads metadata bytes before checking, without loading assemblies. The emitter takes checked external ids and native links.
 Use part 0 for meaning and part 24 for selection, Supply, demand, projections and sites.
 Apply reader policies only before checking. [Our packages](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/libraries.md) use this interface.
@@ -136,7 +138,7 @@ Keep identity for mutation, retention and alias observations regardless of spare
 | ReadOnlySpan<int> | `read(xs.slice(i,j))` | `Host.Read(s.ReadOnlySpan())` borrows the exact slice without copying. |
 | Span<int> | `edit(xs.slice(i,j))` | `Host.Edit(s.Span())` borrows writable storage. The caller sees changes. |
 | int[] by value | `send(xs)` | `Host.Send(Arrays.Export(xs))` copies only live elements where all required observations agree. |
-| int[] by transfer | `take(move(xs))` | `Host.Take(ExportExact(ref xs))` copies even a full native block into a managed array and ends the old storage once. |
+| int[] by transfer | `take(move(xs))` | Transfer a detached exact-length array only where identity and the contract permit it. Otherwise copy the live prefix and consume the input once. |
 | int[] with visible writes | `const h=xs.toArray(); Array.Reverse(h); h.get(0)` | `toArray()` copies the live elements once. `System.Array.Reverse((int[])h.Value!);` reverses that same array. For [1,2] h now starts with 2. Reversing another copy would leave 1. |
 | int[] result | `const h=fetch(); use(h); h.toList()` | `var h=Managed.Wrap(Host.Fetch()); Host.Use((int[])h.Value!);` preserves the retained array. Only `toList()` copies it back. |
 
@@ -291,7 +293,7 @@ is delivered. No pointer into a managed async frame crosses a wait.
 The command assigns assembly descriptions the package instance defined
 by assemblyInstance. Select Managed for a handle declared in that instance.
 File declarations also have external IDs. They retain their provider's
-typed representation, including pointers stored in copied records.
+typed representation. Any raw pointer use belongs to the package of part 10.
 
 ## 8. Native files
 A local operation needs three files. The declaration is `src/text/render.ts`.
@@ -420,11 +422,10 @@ The command and the callable runner select exports and require a supported
 public signature for each selected name. Private dependencies never need
 a public signature.
 
-For synchronous `edit(n)` use CLR `ref` with part 3's stability proof.
-If a raw address can be kept, pin through the last use, even for a scalar.
-Write converted mutable inputs back on both exits after successful import,
-before release. A direct ref requires synchronous completion of all uses.
-Otherwise require a supported independent conversion or give CSHARP_EXPORT.
+Use ref only through a synchronous final use including cleanup.
+For a longer alias take a managed holder under part 3 §3 or report
+CSHARP_EXPORT at the input if the public form forbids it. A declared
+conversion writes back on both exits after successful import.
 Index<N> uses
 uint with an exclusive upper bound checked before entry. A bfloat16
 uses Single with rounding on import. A list of never accepts only an
@@ -557,15 +558,12 @@ For each exclusive receiver follow the write effect of the selected exit. Free f
 For optional arrays distinguish absence from a present empty array in both
 directions. Convert a successful managed task carrying an array or a CLR
 handle on the owning dispatcher. Until delivery the managed result belongs
-to the provider. Abandonment must not construct a native list or root.
+to the provider. Abandonment must not construct a managed list or acquire a retained owner.
 
-A native list of managed handles crosses the boundary as a CLR array.
-Each element receives a separate root when imported. On a failed import
-release all initialized roots. On export copy references into a new array
-without detaching them. This rule also applies after awaiting a native
-task. Among lists only a generic operation with the native storage
-contract may transfer an address and count. Other list results use
-the ordinary array conversion, including methods of native owners.
+A list of managed references crosses as a CLR array. Import and export
+ordinary references. Preserve independent array storage when specified.
+On failure release owned elements of a partial conversion, never a
+borrowed object. Apply the same rule after awaiting a native task.
 
 ## Synchronous span inputs
 For native read results with verified origins, copy Boolean or numeric scalars per part 3.
@@ -578,7 +576,7 @@ Use ResultBinding and the input retention rule. A result loan from that
 input excludes this conversion. Text spans count UTF-16 units and list spans
 cover only the live elements. Keep the owner alive for the call. Check the
 CLR length before constructing a span. Excess exhausts resources as in part 2.
-An ordinary string or byte array parameter still receives an exact copy.
+A string parameter can reuse an entire backing string. Otherwise supply the exact range.
 The C# call resolves the conversion from a stack-only argument. An ambiguous
 overload requires a unique supplier method. Assembly descriptions still
 use the selected metadata signature.
@@ -593,8 +591,8 @@ After adoption Foreign.End detaches the handle before Dispose and captures its e
 Adoption errors clean up the native value. A returned CLR array of
 owners transfers each element into the checked list policy. On failure
 release the imported prefix and dispose the unclaimed suffix. For `cb(s,t)`
-protect each claim until handoff, as in `try{t=Import(b);}catch{End(ref s);throw;}`.
-Preserve the tag and lifetime of optional text through invocation.
+protect any ownership obligations through handoff. Preserve optional
+text presence separately from its range.
 
 ## Native address lifetime
-Pin only for the synchronous operation that consumes the address. Keep the exact native calling convention, width, alignment, signed length limits, callback lifetime and keepalive. Check buffer lengths and overflow before crossing the ABI. Preserve all cleanup and writebacks on success and failure. A function pointer passed with an element policy keeps its typed ABI. Dynamic code generation, managed delegate substitution and copied storage are not substitutes for a static NativeAOT entry point.
+Only a package may pin its actual buffer for a synchronous ABI call. Check width, extent, alignment, encoding, signed limits, callback lifetime, ownership and matching release. Preserve cleanup and writebacks on both exits. Package code owns any required static NativeAOT entry. Generated callers pass typed values, spans or managed references.

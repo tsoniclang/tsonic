@@ -82,7 +82,6 @@ avoid compiling provider source and generated intermediates twice.
       <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
       <EnableAotAnalyzer>false</EnableAotAnalyzer>
       <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
-      <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
       <Features>$(Features);runtime-async=on</Features>
     </PropertyGroup>
     <ItemGroup>
@@ -136,7 +135,7 @@ another backend. A build prints the next command as text. There is no `run` comm
 
 Use one root SDK project. For a known missing requirement report
 CSHARP_PROJECT once with all missing XML lines or the corrective command. Use the
-installed SDK to read the framework, AllowUnsafeBlocks, Features and Compile
+installed SDK to read the framework, Features and Compile
 items in one evaluation. Accept inherited settings. Refuse a Compile item
 under the application’s node_modules with its full path and the removal
 line. Inspect reached native files only during emit. Match the provider's
@@ -148,6 +147,9 @@ and ask for the name in package.json. An unused file needs no name.
 Filter prior output before resolving Compile paths. An explicit generated/Start.cs
 does not exist before the first build.
 Never run build targets or infer evaluated values from raw XML.
+Generated code has no AllowUnsafeBlocks requirement. A provider project
+owns any such switch for its native implementation. Never enable it in
+a caller to accommodate generated storage or a library dependency.
 
 1. Resolve Tsonic sources before CLR namespaces. For a reached native
    provider require its ProjectReference by path as in part 6.
