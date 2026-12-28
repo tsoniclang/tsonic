@@ -256,11 +256,13 @@ from its spelling. Keep the declared native function contract for an
 external ABI, and the planned step protocol for a recursive environment.
 A separate representation must never meet the same type in one program.
 Use the selected `CapturePart` fields for the environment layout.
-If every selected field is a read of a scalar passed by value, the
-stored closure owns those scalar copies and calls the body with a
-shared Rust reference to that record. No local cell or language end
-is needed. Keep the existing checked environment for a loan with
-retained identity, a moved or writable capture, a suspended capture,
+Use `ClosureBuild.exclusive` at each selected construction, independently
+of ownership. Retain `ValueTarget.exclusive` at invocation. A read scalar
+passed by value and a moved owner without retained loans or explicit
+end can both live in the stored closure. With no exclusive construction,
+the body takes a shared Rust reference to the record. No local cell or
+language end is needed. Keep the checked environment for a loan with
+retained identity, an explicit end, an exclusive or suspended capture,
 or a result with loan origins. A plain noncapturing item stores its
 function pointer in the same type. Keep task and sequence adapters
 on their checked calling convention.
