@@ -1,4 +1,5 @@
-export class Endpoint implements ImplicitlyCopyable {
+import { Copy } from "lang:capabilities";
+export class Endpoint implements Copy {
     readonly id: int32;
     constructor(id: int32) { this.id = id; }
 }

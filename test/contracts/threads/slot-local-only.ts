@@ -1,4 +1,4 @@
-import { slot, process } from "common:threads";
+import { process, slot } from "common:threads";
 import { ThreadBound } from "lang:capabilities";
 
 class Local implements ThreadBound {}

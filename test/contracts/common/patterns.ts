@@ -4,8 +4,8 @@ import { translate } from "./patterns/translate";
 function branches(): void {
     const pattern = translate("|(a|(b))+(?:c)|", "ims");
     if (!pattern.ignoreCase || !pattern.multiline || !pattern.dotAll) throw new Error("flags");
-    if (pattern.captures !== 2 || pattern.choices.count !== 7) throw new Error("choices");
-    if (pattern.choices[0].terms.count !== 0 || pattern.choices[6].terms.count !== 0) throw new Error("empty");
+    if (pattern.captures !== 2 || pattern.choices.len() !== 7) throw new Error("choices");
+    if (pattern.choices[0].terms.len() !== 0 || pattern.choices[6].terms.len() !== 0) throw new Error("empty");
     if ((pattern.choices[1].next ?? 0) !== 6 || (pattern.choices[2].next ?? 0) !== 3) throw new Error("links");
     const term: borrow<Term> = pattern.choices[1].terms[0];
     if (term.first !== 1 || term.limit !== 3) throw new Error("capture reset");
@@ -67,19 +67,20 @@ function characters(): void {
     const item: borrow<Atom> = p.choices[0].terms[0].atom;
     switch (item) {
         case is<CharacterClass>: {
-            if (!item.negative || item.members.count !== 8) throw new Error("class");
-            interval(item.members[0], 97, 122);
-            interval(item.members[1], 8, 8);
-            const prop: borrow<Member> = item.members[3];
+            const members = p.members.slice(item.first, item.limit);
+            if (!item.negative || members.len() !== 8) throw new Error("class");
+            interval(members[0], 97, 122);
+            interval(members[1], 8, 8);
+            const prop: borrow<Member> = members[3];
             switch (prop) {
                 case is<Predicate>:
                     if (prop.name !== "Script=Greek" || !prop.negative) throw new Error("complement");
                 default: throw new Error("property");
             }
-            interval(item.members[4], 0x1f600, 0x1f600);
-            interval(item.members[5], 0xd800, 0xd800);
-            interval(item.members[6], 0xdc00, 0xdc00);
-            interval(item.members[7], 45, 45);
+            interval(members[4], 0x1f600, 0x1f600);
+            interval(members[5], 0xd800, 0xd800);
+            interval(members[6], 0xdc00, 0xdc00);
+            interval(members[7], 45, 45);
         }
         default: throw new Error("expected a class");
     }
@@ -106,5 +107,5 @@ export function main(): void {
     let text = ".";
     for (let depth: uint32 = 0; depth < 256; depth += 1) text = "(" + text + ")";
     const nested = translate(text, "");
-    if (nested.captures !== 256 || nested.choices.count !== 257) throw new Error("depth");
+    if (nested.captures !== 256 || nested.choices.len() !== 257) throw new Error("depth");
 }

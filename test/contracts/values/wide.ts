@@ -1,4 +1,4 @@
-import { checked } from "lang:arithmetic";
+import { add, subtract, toInt128, toUint128 } from "common:checked";
 import { int128, uint128 } from "lang:numbers";
 
 function boundaries(low: int128, high: int128, all: uint128): void {
@@ -6,7 +6,7 @@ function boundaries(low: int128, high: int128, all: uint128): void {
     if (`${high}` !== "170141183460469231731687303715884105727") throw new Error("maximum text");
     if (`${all}` !== "340282366920938463463374607431768211455") throw new Error("unsigned text");
     const top: uint128 = 1 << 127;
-    if (uint128(low) !== top || int128(all) !== -1 || checked(int128(all >> 1)) !== high) {
+    if (uint128(low) !== top || int128(all) !== -1 || toInt128((all >> 1)) !== high) {
         throw new Error("sign bit conversion");
     }
     if ((top >> 63) !== 18446744073709551616 || (low >> 127) !== -1) throw new Error("wide shift");
@@ -19,11 +19,11 @@ function boundaries(low: int128, high: int128, all: uint128): void {
     }
     if (all + 1 !== 0 || low - 1 !== high || high + 1 !== low) throw new Error("wrap");
     let failures: int32 = 0;
-    try { checked(all + 1); } catch { failures += 1; }
-    try { checked(low - 1); } catch { failures += 1; }
-    try { checked(high + 1); } catch { failures += 1; }
-    try { checked(int128(top)); } catch { failures += 1; }
-    try { checked(uint128(low)); } catch { failures += 1; }
+    try { add(all, 1); } catch { failures += 1; }
+    try { subtract(low, 1); } catch { failures += 1; }
+    try { add(high, 1); } catch { failures += 1; }
+    try { toInt128(top); } catch { failures += 1; }
+    try { toUint128(low); } catch { failures += 1; }
     if (failures !== 5) throw new Error("checked overflow");
 }
 

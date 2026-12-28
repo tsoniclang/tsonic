@@ -1,3 +1,4 @@
+import { contains } from "common:text";
 import { fileRequest, standard, pipe } from "./stream/native";
 import { Marks, advanceWrite } from "./stream";
 import { ConsoleState } from "./console/state";
@@ -23,7 +24,7 @@ function read(): void {
     check(!port.deliver([1, 2], null) && port.takeBytes() === null, "pause");
     check(port.pause(false), "resume");
     const data = port.takeBytes();
-    check(data !== null && data.count === 2 && data[1] === 2, "take");
+    check(data !== null && data.len() === 2 && data[1] === 2, "take");
     check(port.startRead(true), "ahead");
     const range = port.readRange();
     check((range.position ?? int64(0)) === 6 && range.count === 1, "inclusive end");
@@ -71,7 +72,7 @@ function local(): void {
     marks.set(false, 8);
     check(marks.get(false) === 8 && marks.get(true) === 16 && new Marks().get(false) === 65536, "watermarks");
     const state = new ConsoleState();
-    const other = copy(state);
+    const other = state.clone();
     check(state.enter() === 0 && state.enter() === 1 && other.depth() === 2, "identity");
     check(other.start("a", 33) && !state.start("a", 100), "keep first start");
     check((state.elapsed("a", 1000033, false, false) ?? "") === "a: 1ms", "whole");

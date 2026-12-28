@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import {
     access, appendFile, copyFile, cp, lstat, mkdir, readFile, readdir, readlink,
     rename, stat, symlink, truncate, writeFile
@@ -12,7 +13,7 @@ export async function run(root: string): Task<void> {
     await copyFile(source + "/first", source + "/second");
     await truncate(source + "/second", 2);
     const prefix = await readFile(source + "/second");
-    if (prefix.count !== 2 || prefix[0] !== 0 || prefix[1] !== 128) throw new Error("owned write");
+    if (prefix.len() !== 2 || prefix[0] !== 0 || prefix[1] !== 128) throw new Error("owned write");
     await writeFile(source + "/x", "猫");
     await appendFile(source + "/x", "α");
     await rename(source + "/x", source + "/y");
@@ -25,11 +26,11 @@ export async function run(root: string): Task<void> {
     const target = await stat(source + "/link");
     if (!link.isSymbolicLink() || !target.isFile()) throw new Error("link stat");
     const listed = await readdir(source);
-    if (listed.count !== 4) throw new Error("directory count");
+    if (listed.len() !== 4) throw new Error("directory count");
     try {
         await rename(source + "/missing", destination);
     } catch (error) {
-        if (error.message.isEmpty) throw move(error);
+        if (error.message.isEmpty()) throw move(error);
         if (await readFile(destination, "utf8") !== "猫α") throw new Error("failed rename");
         return;
     }

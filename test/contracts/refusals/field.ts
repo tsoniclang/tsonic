@@ -1,7 +1,7 @@
-import { ThreadBound, Sendable } from "lang:capabilities";
+import { ThreadBound, Send } from "lang:capabilities";
 
 class Window implements ThreadBound {}
-class Parcel implements Sendable {
+class Parcel implements Send {
     window: Window;
     constructor() { this.window = new Window(); }
 }

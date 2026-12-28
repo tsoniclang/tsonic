@@ -1,5 +1,4 @@
-import { channel, spawn, receiveAsync, type Sender, type Receiver } from "common:threads";
-
+import { channel, receiveAsync, spawn, type Receiver, type Sender } from "common:threads";
 function produce(sender: owned<Sender<uint32>>): void {
     sender.send(11);
     sender.send(12);
@@ -14,7 +13,7 @@ function consume(receiver: owned<Receiver<uint32>>): uint32 {
 
 export async function main(): Task<void> {
     const { sender, receiver } = channel<uint32>(1);
-    const worker = spawn<void>(() => produce(move(sender)));
+    const worker = spawn(() => produce(move(sender)));
     const first = await receiveAsync<uint32>(receiver);
     const second = await receiveAsync<uint32>(receiver);
     if (first === null || first.value !== 11) throw new Error("first job");

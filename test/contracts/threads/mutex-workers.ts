@@ -1,6 +1,5 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
 import { scope } from "common:threads";
-
 class Account {
     count: uint32;
     amount: uint32;
@@ -9,7 +8,7 @@ class Account {
 
 function deposit(account: Mutex<Account>, amount: uint32): void {
     for (let i: uint32 = 0; i < 1000; i += 1) {
-        using held = account.lock();
+        let held = account.lock();
         held.value.count += 1;
         held.value.amount += amount;
     }
@@ -23,6 +22,6 @@ export function main(): void {
         group.spawn(() => deposit(account, 7));
         group.spawn(() => deposit(account, 11));
     });
-    using held = account.lock();
+    let held = account.lock();
     if (held.value.count !== 4000 || held.value.amount !== 22000) throw new Error("lost deposit");
 }

@@ -1,5 +1,5 @@
+import { end, join, start, contains, endsWith, find, findLast, replaceAll, split, startsWith } from "common:text";
 import { Letters } from "./text/letters";
-import { after, contains, endsWith, find, findLast, replaceAll, split, startsWith } from "./text/search";
 
 function characters(): void {
     const letters = new Letters();
@@ -12,16 +12,16 @@ function characters(): void {
 
 function searches(): boolean {
     const text = "a😀a😀a";
-    const middle = after(text.start, "a😀");
+    const middle = text.start().after("a😀");
     if (middle === null) throw new Error("after");
-    if ((findLast(text, "a😀a") ?? text.start) !== middle) throw new Error("overlap");
-    if ((find(text, "a😀a", middle) ?? text.start) !== middle) throw new Error("inclusive");
-    if ((find(text, "", middle) ?? text.start) !== middle || (findLast(text, "") ?? text.start) !== text.end) {
+    if ((findLast(text, "a😀a") ?? text.start()) !== middle) throw new Error("overlap");
+    if ((find(text, "a😀a", middle) ?? text.start()) !== middle) throw new Error("inclusive");
+    if ((find(text, "", middle) ?? text.start()) !== middle || (findLast(text, "") ?? text.start()) !== text.end()) {
         throw new Error("empty hit");
     }
     if (!endsWith(text, "😀a") || !startsWith(text, "a😀") || startsWith("a", "aa")) throw new Error("edges");
     if (contains("é", "e\u0301") || !contains("aaaab", "aaab")) throw new Error("prefixes");
-    if (split(",a,,", ",").join(":") !== ":a::" || split("a", "aa").count !== 1) throw new Error("split");
+    if (split(",a,,", ",").join(":") !== ":a::" || split("a", "aa").len() !== 1) throw new Error("split");
     if (replaceAll("aaaaa", "aa", "$&") !== "$&$&a") throw new Error("non-overlap");
     return true;
 }
@@ -32,7 +32,7 @@ export function main(): void {
     characters();
     if (!checked || !searches()) throw new Error("search");
     let foreign = false;
-    try { find("a", "", "b".start); } catch { foreign = true; }
+    try { find("a", "", "b".start()); } catch { foreign = true; }
     if (!foreign) throw new Error("foreign empty");
     let failed = false;
     try { replaceAll("x", "", "y"); } catch (e) { failed = e.message === "The separator is empty"; }

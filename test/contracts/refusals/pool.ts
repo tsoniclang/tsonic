@@ -6,5 +6,5 @@ function close(window: owned<Window>): void {}
 
 export async function main(): Task<void> {
     const window = new Window();
-    await pooled<void>(() => close(move(window)));
+    await pooled(() => close(move(window)));
 }

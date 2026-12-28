@@ -8,9 +8,9 @@ function checks(): boolean {
     let page = new DirectoryPage(["猫", "dir"], [8, 4]);
     const kinds = page.takeKinds();
     const names = page.takeNames();
-    if (names.count !== 2 || kinds.count !== 2) throw new Error("page count");
+    if (names.len() !== 2 || kinds.len() !== 2) throw new Error("page count");
     if (names[0] !== "猫" || kinds[0] !== 8 || names[1] !== "dir" || kinds[1] !== 4) throw new Error("page pairs");
-    if (page.takeKinds().count !== 0 || page.takeNames().count !== 0) throw new Error("second take");
+    if (page.takeKinds().len() !== 0 || page.takeNames().len() !== 0) throw new Error("second take");
 
     try {
         new DirectoryPage(["bad"], []);

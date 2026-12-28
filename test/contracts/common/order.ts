@@ -1,69 +1,58 @@
 import { Order } from "./collections/order";
 
-function lookup(order: Order, rows: uint32[], key: uint32): uint32 {
-    let link = order.first((key % 5) * 1024);
-    while (link !== 0) {
-        if (rows[link - 1] === key) return link;
-        link = order.following(link);
-    }
-    return 0;
-}
-
-function check(order: Order, rows: uint32[], live: uint32[]): void {
-    if (order.count() !== live.count) throw new Error("count");
-    let link = order.next(0);
+function check(order: Order<uint32, uint32>, live: uint32[]): void {
+    if (order.len() !== live.len()) throw new Error("count");
+    let link = order.first();
     for (const key of live) {
-        if (link === 0 || rows[link - 1] !== key || lookup(order, rows, key) !== link) throw new Error("row");
+        if (link === 0 || order.require(key) !== link) throw new Error("lookup");
+        const row = order.row(link);
+        if (row.key !== key || row.value !== key + 1) throw new Error("row");
         link = order.next(link);
     }
-    if (link !== 0 || lookup(order, rows, 999) !== 0) throw new Error("missing");
+    if (link !== 0 || order.find(999) !== null) throw new Error("missing");
 }
 
 function position(live: uint32[], key: uint32): uint32 {
-    for (let i: uint32 = 0; i < live.count; i += 1) if (live[i] === key) return i;
-    return live.count;
+    for (let i: uint32 = 0; i < live.len(); i += 1) if (live[i] === key) return i;
+    return live.len();
 }
 
 function checks(): uint32 {
-    let order = new Order();
-    let rows: uint32[] = [];
+    let order = new Order<uint32, uint32>();
     let live: uint32[] = [];
-    check(order, rows, live);
-    let packed: uint32 = 0;
+    check(order, live);
+    let reused: uint32 = 0;
+    let holes: uint32[] = [];
     for (let i: uint32 = 0; i < 160; i += 1) {
         const key: uint32 = (i * 11) % 31;
         const at = position(live, key);
-        const link = lookup(order, rows, key);
-        if ((link === 0) !== (at === live.count)) throw new Error("presence");
-        if (i === 23 || i === 41 || i === 142) order.reserve(rows, i * 3);
+        const link = order.find(key);
+        if ((link === null) !== (at === live.len())) throw new Error("presence");
+        if (i === 23 || i === 41 || i === 142) order.reserve(i * 3 - live.len());
         if (i % 6 === 0 || (i >= 50 && i < 92)) {
-            if (link === 0) continue;
-            order.unlink(link);
-            rows[link - 1] = 999;
+            if (link === null) continue;
+            if (order.remove(key) !== key + 1) throw new Error("missing value");
+            holes.push(link);
             live.remove(at);
-            if (order.needsCompaction()) {
-                order.compact(rows);
-                while (rows.count > order.span()) {
-                    if ((rows.pop() ?? 0) !== 999) throw new Error("compaction lost row");
-                }
-                packed += 1;
-                check(order, rows, live);
+            check(order, live);
+        } else if (link === null) {
+            order.set(key, key + 1);
+            live.push(key);
+            const hole = holes.pop();
+            if (hole !== null) {
+                if (order.require(key) !== hole) throw new Error("vacancy lost");
+                reused += 1;
             }
-        } else if (link === 0) {
-            const added = order.append((key % 5) * 1024);
-            rows.add(key);
-            live.add(key);
-            if (added !== rows.count) throw new Error("append");
         }
-        if (i % 13 === 0) check(order, rows, live);
+        if (i % 13 === 0) check(order, live);
     }
-    check(order, rows, live);
-    order.clear(rows);
-    if (order.count() !== 0 || order.span() !== 0 || rows.count !== 0) throw new Error("detach");
-    rows.add(0);
-    if (order.append(0) !== 1 || lookup(order, rows, 0) !== 1) throw new Error("reuse");
-    if (packed < 2) throw new Error("no compaction");
-    return packed;
+    check(order, live);
+    order.clear();
+    if (order.len() !== 0 || order.first() !== 0) throw new Error("detach");
+    order.set(0, 1);
+    if (order.require(0) !== 1) throw new Error("reuse");
+    if (reused < 2) throw new Error("no reuse");
+    return reused;
 }
 
 const verified = comptime(checks());

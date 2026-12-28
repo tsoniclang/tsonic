@@ -1,5 +1,4 @@
-import { spawn, pooled } from "common:threads";
-
+import { pooled, spawn } from "common:threads";
 // JavaScript accepts the import and an unreachable body.
 function unused(): Task<int32> {
     const thread = spawn<int32>(() => 42);

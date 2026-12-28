@@ -23,8 +23,8 @@ function options(): void {
 export function check(): boolean {
     options();
     const answers = resolveHost("lo", 65535, 6, true, 8);
-    if (answers.count !== 2 || answers[1].family !== 4 || scopeIndex("lo") !== 7) return false;
-    if (resolveHost("", 0, 6, true, 8).count !== 0) return false;
+    if (answers.len() !== 2 || answers[1].family !== 4 || scopeIndex("lo") !== 7) return false;
+    if (resolveHost("", 0, 6, true, 8).len() !== 0) return false;
     const reverse = resolveService(answers[0]);
     if (reverse[0] !== "lo" || reverse[1] !== "service") return false;
     const socket = open(6, true);
@@ -35,7 +35,7 @@ export function check(): boolean {
     let data: uint8[] = [0];
     if (receive(open(0, true), data.slice(0)) !== null || data[0] !== 0) return false;
     const empty = receive(socket, data.slice(1));
-    if (empty === null || empty.count !== 0) return false;
+    if (empty === null || empty.len() !== 0) return false;
     const packet = receive(socket, data.slice(0));
     if (packet === null || packet.count !== 1 || packet.source.scope !== 4294967295) return false;
     return send(socket, data.slice(0), packet.source) && send(socket, data.slice(1), null);

@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 import { reduced } from "./path/lexical";
 import { legacyLabel } from "./util/labels";
 import { normalizeEncoding } from "./buffer/encoding";
@@ -13,7 +14,7 @@ function checks(): boolean {
     if (legacyLabel("windows-31j") !== "shift_jis") throw new Error("legacy encoding");
     if (normalizeEncoding("UTF-8") !== "utf8") throw new Error("UTF-8");
     if (normalizeEncoding("BinARY") !== "latin1") throw new Error("binary");
-    if ("aü😀".toBytes().count !== 7) throw new Error("UTF-8 bytes");
+    if ("aü😀".toBytes().len() !== 7) throw new Error("UTF-8 bytes");
     try {
         legacyLabel("wrong");
     } catch (e) {

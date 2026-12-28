@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { CopyLinks, CopyPolicy } from "./fs/types";
 import { CopyEntry, linkTarget, shouldCopy } from "./fs/tree";
 

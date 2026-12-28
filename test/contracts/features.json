@@ -244,7 +244,7 @@
         "entry": "refusals/external.ts",
         "expect": "CAP03",
         "timeoutMs": 15000,
-        "hint": "Write implements Unsafe<Sendable> for a native guarantee."
+        "hint": "Write implements Unsafe<Send> for a native guarantee."
     },
     {
         "entry": "refusals/claims.ts",

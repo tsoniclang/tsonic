@@ -1,3 +1,5 @@
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { List } from "./events/list";
 import { ByteQueue } from "./streams/bytes";
 import { Waiters } from "./streams/wait";
@@ -14,14 +16,14 @@ function ignoreLine(line: string): void {}
 
 function privateDelivery(): void {
     const owner = new Owner();
-    const calls = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-    const seen = copy(calls);
-    const inner = copy(owner);
+    const calls = new Rc<Atomic<int32>>(new Atomic<int32>(0));
+    const seen = calls.clone();
+    const inner = owner.clone();
     const first = owner.privateListener(9, move((code: int32): void => {
         seen.value.store(code);
         inner.dispatchPrivate(9, code + 1);
     }));
-    const count = copy(calls);
+    const count = calls.clone();
     owner.privateListener(9, move((code: int32): void => {
         count.value.store(count.value.load() * 10 + code);
     }));
@@ -39,8 +41,8 @@ function privateDelivery(): void {
 
 function warningOrder(): void {
     const owner = new Owner();
-    const calls = new Shared<Atomic<int32>>(new Atomic<int32>(0));
-    const seen = copy(calls);
+    const calls = new Rc<Atomic<int32>>(new Atomic<int32>(0));
+    const seen = calls.clone();
     owner.warningListener(move((message: string, name: string, code: string | null, detail: string | null): void => {
         seen.value.store(seen.value.load() * 10 + (message === "one" ? 1 : 2));
     }));
@@ -81,7 +83,7 @@ function queue(): void {
     check(chunks.count() === 2 && chunks.byteCount() === 2, "units");
     check(chunks.take()[1] === 2 && !chunks.isEmpty(), "first");
     chunks.push([3]);
-    check(chunks.take().count === 0 && chunks.wants(0, 2), "pending demand");
+    check(chunks.take().len() === 0 && chunks.wants(0, 2), "pending demand");
     check(chunks.backpressured(1) && chunks.take()[0] === 3 && chunks.isEmpty(), "pressure");
     let list = new List<string>();
     const first = list.append("one");
@@ -89,7 +91,7 @@ function queue(): void {
     const snapshot = list.snapshot();
     list.remove(first);
     check(snapshot.value[0].value.id.load() === 0 && snapshot.value[0].value.handler === "one", "retired");
-    check(list.snapshot().value.count === 1, "live");
+    check(list.snapshot().value.len() === 1, "live");
 }
 
 export async function main(): Task<void> {

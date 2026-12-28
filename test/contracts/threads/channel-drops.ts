@@ -1,12 +1,13 @@
-import { channel, sendAsync, receiveAsync, type Received } from "common:threads";
-import { Atomic } from "lang:threads";
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { channel, receiveAsync, sendAsync, type Received } from "common:threads";
 import { drop } from "lang:classes";
 
 class Job {
     readonly id: uint32;
-    private readonly drops: Shared<Atomic<uint32>>;
+    private readonly drops: Arc<Atomic<uint32>>;
 
-    constructor(id: uint32, drops: owned<Shared<Atomic<uint32>>>) {
+    constructor(id: uint32, drops: owned<Arc<Atomic<uint32>>>) {
         this.id = id;
         this.drops = move(drops);
     }
@@ -18,12 +19,12 @@ class Job {
 function cancel<T>(task: owned<Task<T>>): void {}
 
 async function queued(): Task<void> {
-    const kept = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const refused = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const kept = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const refused = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
     const jobs = channel<Job>(1);
-    const accepted = sendAsync<Job>(jobs.sender, new Job(11, copy(kept)));
+    const accepted = sendAsync<Job>(jobs.sender, new Job(11, kept.clone()));
     cancel<void>(move(accepted));
-    const waiting = sendAsync<Job>(jobs.sender, new Job(12, copy(refused)));
+    const waiting = sendAsync<Job>(jobs.sender, new Job(12, refused.clone()));
     if (kept.value.load() !== 0 || refused.value.load() !== 0) throw new Error("early drop");
     cancel<void>(move(waiting));
     if (refused.value.load() !== 1 || kept.value.load() !== 0) throw new Error("cancelled wrong job");
@@ -39,10 +40,10 @@ async function queued(): Task<void> {
 }
 
 async function cancelledRead(): Task<void> {
-    const finished = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const finished = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
     const jobs = channel<Job>(1);
     cancel<Received<Job> | null>(receiveAsync<Job>(jobs.receiver));
-    await sendAsync<Job>(jobs.sender, new Job(21, copy(finished)));
+    await sendAsync<Job>(jobs.sender, new Job(21, finished.clone()));
     if (finished.value.load() !== 0) throw new Error("cancelled reader took the job");
     const delivered = receiveAsync<Job>(jobs.receiver);
     cancel<Received<Job> | null>(move(delivered));
@@ -53,14 +54,14 @@ async function cancelledRead(): Task<void> {
 }
 
 async function refusedSend(): Task<void> {
-    const pending = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const refused = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const pending = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const refused = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
     const jobs = channel<Job>(1);
-    await sendAsync<Job>(jobs.sender, new Job(31, copy(pending)));
+    await sendAsync<Job>(jobs.sender, new Job(31, pending.clone()));
     jobs.receiver.close();
     if (pending.value.load() !== 1) throw new Error("buffered job retained");
     try {
-        await sendAsync<Job>(jobs.sender, new Job(32, copy(refused)));
+        await sendAsync<Job>(jobs.sender, new Job(32, refused.clone()));
     } catch (error) {
         if (error.message !== "Channel closed") throw move(error);
         if (pending.value.load() !== 1 || refused.value.load() !== 1) throw new Error("refused job owner");

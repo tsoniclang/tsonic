@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 // LLD-crypto §5. All expected digests are fixed independently of the program.
 import { timingSafeEqual } from "./hash/compare";
 import { Engine } from "./hash/engine";
@@ -14,7 +15,7 @@ function bytes(text: string): uint8[] {
         const c = character.code;
         const nibble = c <= 57 ? c - 48 : c - 87;
         if (first) high = nibble << 4;
-        else result.add(uint8(high | nibble));
+        else result.push(uint8(high | nibble));
         first = !first;
     }
     if (!first) throw new Error("Odd hex length");
@@ -23,8 +24,8 @@ function bytes(text: string): uint8[] {
 
 function check(label: string, value: Slice<uint8>, hex: string): void {
     const expected = bytes(hex);
-    if (value.count !== expected.count) throw new Error(label + " length");
-    for (let i: uint32 = 0; i < value.count; i += 1) {
+    if (value.len() !== expected.len()) throw new Error(label + " length");
+    for (let i: uint32 = 0; i < value.len(); i += 1) {
         if (value[i] !== expected[i]) throw new Error(label);
     }
 }
@@ -32,14 +33,14 @@ function check(label: string, value: Slice<uint8>, hex: string): void {
 function vector(name: string, message: string, answer: string): void {
     const data = bytes(message);
     check(name, digest(name, data), answer);
-    const at = data.count / 2;
+    const at = data.len() / 2;
     let state = new Engine(name);
     state.update(data.slice(0, at));
     let other = state.copy();
-    state.update(data.slice(at, data.count));
+    state.update(data.slice(at, data.len()));
     check(name + " parts", state.digest(), answer);
     check(name + " repeat", state.digest(), answer);
-    other.update(data.slice(at, data.count));
+    other.update(data.slice(at, data.len()));
     check(name + " copy", other.digest(), answer);
 }
 
@@ -48,8 +49,8 @@ function keyed(name: string, key: string, data: string, answer: string): void {
     check("HMAC " + name, prepared.sign(bytes(data)), answer);
     const paddedKey = bytes("ff" + key + "ff");
     const paddedData = bytes("ee" + data + "ee");
-    check("complete HMAC " + name, mac(name, paddedKey.slice(1, paddedKey.count - 1),
-        paddedData.slice(1, paddedData.count - 1)), answer);
+    check("complete HMAC " + name, mac(name, paddedKey.slice(1, paddedKey.len() - 1),
+        paddedData.slice(1, paddedData.len() - 1)), answer);
 }
 
 // CAVP shabytetestvectors.zip, SHA*ShortMsg.rsp. Lengths in the files count bits.
@@ -194,7 +195,7 @@ function branchVectors(): void {
 // Fill a partial block, process a run of complete blocks and retain a new tail.
 function windows(): void {
     let input: uint8[] = [];
-    for (let i: uint32 = 0; i < 773; i += 1) input.add(uint8((i * 31) & 255));
+    for (let i: uint32 = 0; i < 773; i += 1) input.push(uint8((i * 31) & 255));
     for (const name of ["md5", "sha1", "sha256", "sha384", "sha512"]) {
         let state = new Engine(name);
         state.update(input.slice(1, 14));

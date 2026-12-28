@@ -1,6 +1,5 @@
 import { RegExp, literal, type Match } from "common:pattern";
 import { at16, offset16, replace, replaceAll, split, join } from "common:text";
-import { message } from "common:failure";
 
 function verdicts(): void {
     const result = literal("😀(", "g");
@@ -12,7 +11,7 @@ function verdicts(): void {
     if (flag === null || !flag.flags || flag.offset !== 1) throw new Error("Repeated flag");
     try { const bad = new RegExp("😀(", "g"); }
     catch (e) {
-        if (e.message() === syntax.reason) return;
+        if (e.message === syntax.reason) return;
         throw move(e);
     }
     throw new Error("Invalid dynamic pattern");

@@ -1,6 +1,5 @@
+import { Atomic } from "common:atomic";
 import { scope } from "common:threads";
-import { Atomic } from "lang:threads";
-
 function first(completed: Atomic<uint32>, ready: Atomic<boolean>, fail: boolean): void {
     while (!ready.load()) {}
     completed.fetchAdd(1);

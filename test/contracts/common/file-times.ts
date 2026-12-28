@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { fileTimes, validatePairs } from "./fs/times";
 
 function checks(): boolean {

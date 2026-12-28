@@ -23,11 +23,11 @@ export function run(): void {
     const types: string[] = ["mark"];
     observer.observe(types, true, true);
     nativeClear("mark", "alpha");
-    if (entries(timeline, "mark", null).count !== 1) throw new Error("filter");
+    if (entries(timeline, "mark", null).len() !== 1) throw new Error("filter");
     const records = observer.take();
-    if (records.count !== 3 || records[0].detail !== "first") throw new Error("buffer");
+    if (records.len() !== 3 || records[0].detail !== "first") throw new Error("buffer");
     nativeRecord("late", "mark", 5.0, 0.0, null);
     observer.disconnect();
-    if (observer.take().count !== 0) throw new Error("disconnect");
+    if (observer.take().len() !== 0) throw new Error("disconnect");
     nativeClear("mark", null);
 }

@@ -1,5 +1,6 @@
-import { slot, process, thread, executor, spawn } from "common:threads";
-import { Atomic } from "lang:threads";
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { executor, process, slot, spawn, thread } from "common:threads";
 import { drop } from "lang:classes";
 
 class State {
@@ -9,8 +10,8 @@ class State {
 type Alias = State;
 
 class Attempt {
-    readonly count: Shared<Atomic<uint32>>;
-    constructor(count: owned<Shared<Atomic<uint32>>>) { this.count = move(count); }
+    readonly count: Arc<Atomic<uint32>>;
+    constructor(count: owned<Arc<Atomic<uint32>>>) { this.count = move(count); }
     @drop
     release(this: mut<Attempt>): void { this.count.value.store(this.count.value.load() + 1); }
 }
@@ -40,8 +41,8 @@ function worker(): uint32 {
 
 export function main(): void {
     retry();
-    const count = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const attempt = new Attempt(copy(count));
+    const count = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const attempt = new Attempt(count.clone());
     const local = slot<State>(thread, move(() => unused(attempt)));
     if (local.value.value !== 10 || count.value.load() !== 1) throw new Error("factory disposal");
     const root = slot<State>(process, () => new State(30));

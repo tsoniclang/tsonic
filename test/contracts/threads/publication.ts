@@ -1,6 +1,5 @@
-import { scope, fence, Acquire, Release, AcqRel, Relaxed, SeqCst } from "common:threads";
-import { Atomic } from "lang:threads";
-
+import { AcqRel, Acquire, Atomic, Relaxed, Release, SeqCst, fence } from "common:atomic";
+import { scope } from "common:threads";
 function publish(payload: Atomic<uint32>, ready: Atomic<uint32>, seen: Atomic<uint32>): void {
     for (let n: uint32 = 1; n <= 256; n += 1) {
         while (seen.load(Acquire) !== n - 1) {}

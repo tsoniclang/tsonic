@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { hierarchy } from "./process/memory";
 
 const unified = "2 1 0:1 /team /sys/mem\\040group rw - cgroup2 cgroup rw";

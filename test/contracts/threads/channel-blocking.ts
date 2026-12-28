@@ -1,5 +1,4 @@
 import { channel } from "common:threads";
-
 // JavaScript refuses the reached wait even when this input is ready.
 export function main(): void {
     const jobs = channel<uint32>(1);

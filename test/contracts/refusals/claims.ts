@@ -1,17 +1,17 @@
 import { Unsafe } from "lang:unsafe";
-import { Sendable } from "lang:capabilities";
+import { Send } from "lang:capabilities";
 
-class Ticket implements Unsafe<Sendable> {
+class Ticket implements Unsafe<Send> {
     readonly id: int32;
     constructor(id: int32) { this.id = id; }
 }
 
-class Parcel<T> implements Unsafe<Sendable, Sendable<T>> {
+class Parcel<T> implements Unsafe<Send, Send<T>> {
     readonly content: T;
     constructor(content: owned<T>) { this.content = move(content); }
 }
 
-function requireTransfer<T extends Sendable>(value: T): void {}
+function requireTransfer<T extends Send>(value: T): void {}
 
 export function main(): void {
     const data = new Parcel<Ticket>(new Ticket(7));

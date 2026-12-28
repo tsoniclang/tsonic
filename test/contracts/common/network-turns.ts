@@ -1,11 +1,13 @@
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { cancellable, deadline, interruptible } from "./network/turns";
 import { Wake } from "./tasks/completion";
 import { Waiters } from "./streams/wait";
 
 class Payload {
-    readonly releases: Shared<Atomic<uint32>>;
+    readonly releases: Rc<Atomic<uint32>>;
 
-    constructor(releases: owned<Shared<Atomic<uint32>>>) {
+    constructor(releases: owned<Rc<Atomic<uint32>>>) {
         this.releases = move(releases);
     }
 
@@ -31,11 +33,11 @@ async function failure(): Task<uint32> {
 }
 
 async function cancel(before: boolean): Task<void> {
-    const releases = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(before));
+    const releases = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(before));
     const changed = new Waiters();
-    const work = pending(new Payload(copy(releases)), new Wake());
-    const result = cancellable<Payload>(move(work), copy(changed), copy(closed), "cancelled");
+    const work = pending(new Payload(releases.clone()), new Wake());
+    const result = cancellable<Payload>(move(work), changed.clone(), closed.clone(), "cancelled");
     if (!before) {
         closed.value.store(true);
         changed.wake();
@@ -51,14 +53,14 @@ async function cancel(before: boolean): Task<void> {
 }
 
 async function deadlines(): Task<void> {
-    const releases = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const releases = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
     {
-        const first = await deadline<Payload>(immediate(new Payload(copy(releases))), 1000);
+        const first = await deadline<Payload>(immediate(new Payload(releases.clone())), 1000);
         if (first === null || releases.value.load() !== 0) throw new Error("early release");
     }
     if (releases.value.load() !== 1) throw new Error("winning release");
-    const discarded = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const work = pending(new Payload(copy(discarded)), new Wake());
+    const discarded = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const work = pending(new Payload(discarded.clone()), new Wake());
     const late = await deadline<Payload>(move(work), 1);
     if (late !== null || discarded.value.load() !== 1) throw new Error("timeout release");
 }
@@ -67,7 +69,7 @@ export async function main(): Task<void> {
     await cancel(true);
     await cancel(false);
     await deadlines();
-    const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
     const data = await interruptible<uint8[] | null>(eof(), new Waiters(), move(closed));
     if (data !== null) throw new Error("EOF");
     try {

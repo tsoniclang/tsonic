@@ -1,13 +1,14 @@
-import { channel, sendAsync, receiveAsync, type Received } from "common:threads";
+import { Arc } from "common:arc";
+import { Atomic } from "common:atomic";
+import { channel, receiveAsync, sendAsync, type Received } from "common:threads";
 import { drop } from "lang:classes";
-import { Atomic } from "lang:threads";
 
 function cancel<T>(task: owned<Task<T>>): void {}
 
 class Job {
-    private readonly drops: Shared<Atomic<uint32>>;
+    private readonly drops: Arc<Atomic<uint32>>;
 
-    constructor(drops: owned<Shared<Atomic<uint32>>>) { this.drops = move(drops); }
+    constructor(drops: owned<Arc<Atomic<uint32>>>) { this.drops = move(drops); }
 
     @drop
     release(this: mut<Job>): void { this.drops.value.store(this.drops.value.load() + 1); }
@@ -61,10 +62,10 @@ async function writerRace(): Task<void> {
 }
 
 async function abandon(): Task<void> {
-    const drops = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const drops = new Arc<Atomic<uint32>>(new Atomic<uint32>(0));
     const jobs = channel<Job>(1);
-    await sendAsync<Job>(jobs.sender, new Job(copy(drops)));
-    const blocked = sendAsync<Job>(jobs.sender, new Job(copy(drops)));
+    await sendAsync<Job>(jobs.sender, new Job(drops.clone()));
+    const blocked = sendAsync<Job>(jobs.sender, new Job(drops.clone()));
     if (drops.value.load() !== 0) throw new Error("early release");
     jobs.receiver.close();
     jobs.receiver.close();

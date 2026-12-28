@@ -1,3 +1,4 @@
+import { byteCount, toBytes } from "common:text";
 import {
     nativeSubmit, nativeFeed, nativeNext, nativeOutput, nativeSettings, nativeHeaders,
     nativeConsume, nativeData, nativeGoaway, nativePing, nativeReset, eventBytes, eventFields,
@@ -17,7 +18,7 @@ function next(session: NativeSession, kind: uint32, id: uint32): NativeEvent {
 
 function send(a: NativeSession, b: NativeSession): void {
     const bytes = nativeOutput(a);
-    for (let i: uint32 = 0; i < bytes.count; i += 1) nativeFeed(b, bytes.slice(i, i + 1));
+    for (let i: uint32 = 0; i < bytes.len(); i += 1) nativeFeed(b, bytes.slice(i, i + 1));
 }
 
 function hpack(): void {
@@ -50,20 +51,20 @@ function session(): void {
     send(client, server);
     send(server, client);
     const pong = next(client, 5, 0);
-    check(eventBytes(pong).count === 8 && eventBytes(pong).count === 0, "ping");
+    check(eventBytes(pong).len() === 8 && eventBytes(pong).len() === 0, "ping");
     let value = "a";
-    while (value.byteCount < 16384) value += value;
+    while (value.byteCount() < 16384) value += value;
     const request: string[] = [":method", "POST", ":scheme", "http", ":path", "/", "x", value];
     const first = nativeHeaders(client, -1, request, false, true);
     const second = nativeHeaders(client, -1, request, true, false);
     send(client, server);
     next(client, 7, first);
     const headers = next(server, 1, first);
-    check(eventFields(headers)[7] === value && eventFields(headers).count === 0, "continuation");
+    check(eventFields(headers)[7] === value && eventFields(headers).len() === 0, "continuation");
     check(nativeNext(server) === null, "peer limit");
     nativeData(client, first, [1, 2, 3], true);
     send(client, server);
-    check(eventBytes(next(server, 0, first)).count === 2 && nativeNext(client) === null, "window");
+    check(eventBytes(next(server, 0, first)).len() === 2 && nativeNext(client) === null, "window");
     nativeConsume(server, first, 2);
     send(server, client);
     send(client, server);

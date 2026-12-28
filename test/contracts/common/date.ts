@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { httpDate, utcText } from "./date";
 
 function checks(): boolean {

@@ -1,3 +1,4 @@
+import { at16, byteCount, characterCount, end as textEnd, offset16, start as textStart } from "common:text";
 import { compare, trim, whiteSpace } from "./text/scalars";
 
 function checks(): boolean {
@@ -9,14 +10,14 @@ function checks(): boolean {
     if (whiteSpace(0x200B) || whiteSpace(0x180E) || !whiteSpace(0x205F)) throw new Error("boundary");
     const text = "a😀b";
     const start = text.at16(0);
-    if (start === null || start !== text.start || text.at16(2) !== null) throw new Error("surrogate");
+    if (start === null || start !== text.textStart() || text.at16(2) !== null) throw new Error("surrogate");
     const b = text.at16(3);
-    if (b === null || (b.code ?? 0) !== 98 || ("a" + "😀b").offset16(b) !== 3) throw new Error("offset");
+    if (b === null || (b.code() ?? 0) !== 98 || ("a" + "😀b").offset16(b) !== 3) throw new Error("offset");
     const end = text.at16(4);
-    if (end === null || end !== text.end || text.at16(5) !== null) throw new Error("end");
-    if (text.offset16(end) !== 4 || "".offset16("".start) !== 0) throw new Error("units");
-    if ("aé海😀".byteCount !== 10 || "aé海😀".characterCount !== 4) throw new Error("width");
-    try { "x".offset16("y".start); }
+    if (end === null || end !== text.textEnd() || text.at16(5) !== null) throw new Error("end");
+    if (text.offset16(end) !== 4 || "".offset16("".textStart()) !== 0) throw new Error("units");
+    if ("aé海😀".byteCount() !== 10 || "aé海😀".characterCount() !== 4) throw new Error("width");
+    try { "x".offset16("y".textStart()); }
     catch { return true; }
     throw new Error("foreign position accepted");
 }

@@ -54,13 +54,13 @@ export function name(port: Endpoint, peer: boolean): Address {
 export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null {
     check(port);
     if (port.id === 0) return null;
-    if (data.count > 0) data[0] = 237;
-    return new Packet(name(port, true), data.count);
+    if (data.len() > 0) data[0] = 237;
+    return new Packet(name(port, true), data.len());
 }
 
 export function send(port: Endpoint, data: Slice<uint8>, destination: Address | null): boolean {
     check(port);
-    if (destination === null) return data.count === 0;
+    if (destination === null) return data.len() === 0;
     return data[0] === 237 && destination.port === 65535;
 }
 

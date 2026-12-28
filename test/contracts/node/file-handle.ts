@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { copyFileSync, existsSync, linkSync, truncateSync } from "node:fs";
 import { OpenOptions, openSync, readFileSync, writeFileSync, realpathSync, mkdirSync, symlinkSync } from "node:fs";
 import { open } from "node:fs/promises";
@@ -30,7 +31,7 @@ function transfer(root: string): void {
     if (readFileSync(out, "utf8") !== "猫") throw new Error("tail left");
     writeFileSync(first, "");
     copyFileSync(first, out);
-    if (readFileSync(out).count !== 0) throw new Error("empty copy");
+    if (readFileSync(out).len() !== 0) throw new Error("empty copy");
     const missing = root + "/missing";
     try { truncateSync(missing, 0); }
     catch (error) {
