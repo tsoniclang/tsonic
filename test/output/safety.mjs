@@ -30,6 +30,9 @@ function required(path, word) {
         if (path === "numbers/number.mojo" || path === "numbers/remainder.mojo") return 28;
         return /^(?:async|sharing)\//.test(path) ? 27 : 21;
     }
+    if (/^unsafe_(?:from_address|address_space_cast|gather|load|store)$|^llvm_intrinsic$/.test(word)) return 21;
+    if (word === "rebind") return 18;
+    if (word === "unsafe_stack_allocation") return 15;
     if (path === "storage/arm.mojo") return 10;
     if (path === "collections/map.mojo") return 25;
     if (path === "storage/object.mojo") return 16;
@@ -90,3 +93,62 @@ async function list(args) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await list(process.argv.slice(2));
+
+const boundaries = [
+    "| Mojo | row 21: device, graphics card, declared C call | as in Rust |",
+    "| Mojo | row 22: unsafe(() => xs[i]) | as in Rust |",
+    "| Mojo | row 27: threads, sleeping locks, events | one small part for the calls to the system |",
+    "| Mojo | row 28: fmod | one declared call with numbers only |",
+];
+
+export function exceptionsMatch(text) {
+    const actual = text.split(/\r?\n/).filter(l => l.startsWith("| Mojo |"));
+    return actual.length === boundaries.length && actual.every((label, i) => label === boundaries[i]);
+}
+
+function collect(counts, area, path, source) {
+    const lines = source.split(/\r?\n/);
+    for (const row of inventory(path, source, area === "runtime")) {
+        if (row.status !== "blocked") continue;
+        if (row.row === null) throw new Error(`Unclassified ${path}:${row.line} ${row.word}`);
+        const text = lines[row.line - 1].trim().replaceAll("\t", " ");
+        const key = [area, path, row.row, row.word, text].join("\t");
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+}
+
+async function directory(counts, area, root, prefix) {
+    const names = await readdir(root, { recursive: true });
+    for (const path of names.filter(name => name.endsWith(".mojo"))) {
+        collect(counts, area, prefix + path.split(sep).join("/"), await readFile(join(root, path), "utf8"));
+    }
+}
+
+export async function outstanding(files, packages) {
+    const counts = new Map();
+    await directory(counts, "runtime", runtime, "");
+    for (const folder of ["platform", "libraries", "command", "compiler"]) {
+        await directory(counts, "helper", resolve(folder), folder + "/");
+    }
+    for (const path of (await readdir("src", { recursive: true })).filter(name => name.endsWith(".ts"))) {
+        const source = await readFile(join("src", path), "utf8");
+        const literals = [...source.matchAll(/"([^"\n]*)"/g)].map(m => m[1]);
+        collect(counts, "writer", path.split(sep).join("/"), literals.join("\n"));
+    }
+    for (const file of files) collect(counts, "output", file.path, file.text);
+    if (packages) {
+        const libs = await readdir(join(packages, "libs"), { withFileTypes: true });
+        const names = libs.filter(d => d.isDirectory() && !d.name.startsWith(".")).map(d => "libs/" + d.name);
+        for (const pkg of ["globals-mojo", "node-mojo", ...names]) {
+            await directory(counts, "package", join(packages, pkg, "src"), pkg + "/src/");
+        }
+    }
+    const groups = new Map();
+    for (const [key, count] of [...counts].sort()) {
+        const [area, path, row, word, text] = key.split("\t");
+        const file = [area, path, row].join("\t");
+        if (!groups.has(file)) groups.set(file, []);
+        groups.get(file).push([word, text, count]);
+    }
+    return [...groups].map(([file, sites]) => file + "\t" + JSON.stringify(sites));
+}

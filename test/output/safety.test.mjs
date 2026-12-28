@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inventory } from "./safety.mjs";
+import { readFile } from "node:fs/promises";
+import { inventory, exceptionsMatch, outstanding } from "./safety.mjs";
+import { projectsOf } from "../support/emission.mjs";
 
 test("count every name in code, excluding string contents and comments", () => {
     const text = [
@@ -29,4 +31,31 @@ test("a row, a matching path or an unknown spelling cannot grant permission", ()
         assert.equal(row[0].status, "blocked");
     }
     assert.equal(inventory(path, "bitcast[DType.uint64](v)")[0].status, "checked");
+});
+
+test("only the signed Mojo rows can admit an unchecked operation", async () => {
+    const path = process.env.TSONIC_MOJO_EXCEPTIONS;
+    if (process.env.TSONIC_MOJO_RELEASE) assert.ok(path, "supply the signed exception table");
+    if (path) assert.ok(exceptionsMatch(await readFile(path, "utf8")));
+    assert.ok(!exceptionsMatch("| Mojo | row 99: anything |"));
+});
+
+test("identify new and retired unchecked places in generated output, runtime, helpers and packages", async () => {
+    const source = `export function sum(xs: int32[], y: int32 | null): int32 {
+        let n: int32 = y ?? 0;
+        for (const x of xs) n += x;
+        return n;
+    }`;
+    const { projects } = projectsOf({ source, library: true });
+    const packages = process.env.TSONIC_MOJO_PACKAGES;
+    const pending = (await readFile(new URL("pending.tsv", import.meta.url), "utf8")).split("\n")
+        .filter(line => line && (packages || !line.startsWith("package\t")));
+    const actual = await outstanding(projects.flatMap(p => p.files), packages);
+    const known = new Set(pending), found = new Set(actual);
+    assert.deepEqual(actual.filter(row => !known.has(row)), [], "unapproved or changed site");
+    assert.deepEqual(pending.filter(row => !found.has(row)), [], "remove retired sites");
+    if (process.env.TSONIC_MOJO_RELEASE) {
+        assert.ok(packages, "supply native package sources");
+        assert.equal(pending.length, 0, "no pending operations may ship");
+    }
 });

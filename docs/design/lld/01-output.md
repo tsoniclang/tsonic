@@ -278,7 +278,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       output/
         safety.mjs            inventory of native operations
         safety.test.mjs       classification and rejection
-        pending.tsv           outstanding unchecked operations (not written yet)
+        pending.tsv           outstanding unchecked operations
         output.test.mjs       the text of small bodies
         client.ts
         generate.mjs
@@ -345,11 +345,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
 ## 2. Imports
 The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project`. TypeScript files under `src` import from the same or an earlier folder without cycles. Section 7 gives the dependencies between native runtime modules. [Section 9](#9-files-of-a-build) gives the build order.
 
-The following list specifies the public files of each TypeScript or JavaScript module. A relative import, including a type import or
-re-export from another folder, uses one of these entries. Names in
-the second column are relative to their folder. The generated
-`src/platform/format.ts` has no file in the checkout. The native runtime
-forms one package from its source folders as described in section 7.
+The following list specifies the public files of each TypeScript or JavaScript module. A relative import, including a type import or re-export from another folder, uses one of these entries. Names in the second column are relative to their folder. The generated `src/platform/format.ts` has no file in the checkout. The native runtime forms one package from its source folders as described in section 7.
 
 | Module folder | Public files |
 | --- | --- |
