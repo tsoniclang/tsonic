@@ -162,7 +162,12 @@ the fresh State into an independent mutex via a private constructor.
 GetCurrentHash returns a non-consuming snapshot. Convert it to owned
 bytes before releasing the guard. No input loan or handle leaves State.
 A scoped guard unlocks on all paths. State drop calls Dispose once,
-including for an abandoned clone. Keep the reusable keyed wrapper common.
+including for an abandoned clone. The CLR call can fail. The drop
+hook must contain that failure under part 8 even on a worker, where
+the program thread's uncaught handler is unavailable. Report the
+failure once to Console.Error on the dropping thread. If the writer
+itself fails, end the hook without retrying the report or the release.
+Keep the reusable keyed wrapper common.
 
 Register the C# selection with its measurements and common vectors.
 Exercise empty and split updates, independent suffixes, repeated digests,
