@@ -522,3 +522,30 @@ is required. See common LLD-crypto §6 for the lock and drop rules.
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the executor worker pool.
+
+Use the ordinary bindings of shared part 14 §4 for the operations
+of shared part 9 §§6–7. Bind Group, scope, Condition and condition to
+explicit C# imports. The reader supplies the link and signature and the
+author supplies the bounded parameter contract. No name implies a role.
+
+The scope body has a fresh token for one synchronous invocation. The
+token accepts one owned environment per launch, preserving any loans
+until the enclosing call joins. Use the runtime dedicated start and join
+all registered workers in registration order on both exits. The first
+worker failure in that order replaces a body failure. Never detach.
+
+Condition<T> is a shareable, sendable platform owner. Its factory borrows
+Mutex<T> without keeping it. Give each condition its own wait set and
+bind the mutex's stable 64-bit identity through the runtime factory.
+Wait borrows the live guard exclusively, checks its identity before
+unlocking, and restores the same locked guard on both exits. Signal one
+or all registered waiters. Do not retain a notification, a guard, the
+payload or a pointer to it. Predicate checks remain in the caller.
+
+The explicit source `./Threads.cs` consumes the C# writer's public
+Tsonic.Native inputs. Group and Condition<T> derive directly from Owner.
+ScopeBody<Group> lends the token during the call and BoundedJob gives
+a join action exactly once. Reserve a slot before calling Start. Dispose
+the group synchronously on both exits. Use Mutex<T>.Condition() to
+make a WaitSet and Guard<T>.Wait to park. The provider never needs to
+know the implementation of a protected cell or callable environment.
