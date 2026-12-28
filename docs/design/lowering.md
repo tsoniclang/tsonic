@@ -1076,3 +1076,18 @@ wrapper. Check that no source call is needed for the callback
 types to receive the owning loop. Check a normal caller of the
 same callback type. The common loop alone controls admission,
 dispatch and retirement.
+
+### 24.5. Reading a host detail in the executor
+
+A read of `failure.detail` needs the checked report even when no
+selected function creates a new error. Request its factory for
+that operation. Refuse an unbound read just as for `failure.host`.
+The shared plan checks that the read returns the same optional
+nominal type as the report's immutable detail field.
+
+Copy that field once from the supplied error. Keep the optional
+value intact, including an absent detail and a present detail
+with no native code. Never reconstruct the detail from text or
+consume the error. The broker may inspect it and then throw the
+same error. Check an absent detail on a plain error and inspect
+one produced by the service twice across a rethrow.
