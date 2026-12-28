@@ -418,9 +418,13 @@ The reader publishes declarations and link recipes in one traversal. The command
 
 ### Resolution and native comparisons
 
-A declaration uses its spelling after the shared naming rule. A reserved
-identifier takes a trailing underscore. Keep the Rust spelling in the
-path. A collision leaves both choices out. A method from a trait needs
+A member keeps its exact native name. The member positions in
+`File.from(fd)`, `value.delete()` and `item.type` need no escape. For
+module bindings, type names and parameters, append a trailing underscore
+only for a word reserved in a binding by the shared grammar. Contextual
+names such as from, of, as, type, async, abstract, get and set are ordinary
+bindings. Keep the Rust spelling in the path. A constructor projected from
+the native new method still uses the language constructor syntax. A collision leaves both choices out. A method from a trait needs
 the qualified path of its implementation. A trait name used in a path
 must itself be public. A private type behind a public alias can use the
 alias. Keep the id of the aliased item when looking up the type.
