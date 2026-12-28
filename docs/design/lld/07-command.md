@@ -161,3 +161,13 @@ provider internal to the generated project. No public export choice.
 Check a pure application, wrong installation, absent factory, a renamed
 failure detail call, native throw and foreign link refusal together.
 Rebuild with the same shared source and rule vocabulary at both stages.
+
+### 8.1. First command imports
+
+The Node URL provider imports Address from common:url/endpoint. During
+the first command build, collect common: modules from the wrapper's
+installed @tsonic/common source, including their relative imports and
+rules. Keep the two package identities distinct. Only the remaining
+JavaScript dependencies go to the TypeScript reader. Reject a missing
+library there by name before constructing a TypeScript source path.
+Use one runtime-key decision for command linking and direct emission.
