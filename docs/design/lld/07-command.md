@@ -63,12 +63,12 @@ manifest or task and invokes no platform command.
 | `input` | transfer owned file bytes to the platform’s `InputBytes` |
 | `configure` | the fields of section 2 |
 | `installed` | the shared npm resolver of part 13 returns each direct dependency with its identity and real folder |
-| `describe` | runs `mojo --version` once even with no imports, checks all reached npm packages for missing or incompatible native dependencies (MOJO_DEPENDENCY), then runs `mojo doc` once per imported Mojo package |
+| `describe` | runs `mojo --version` once even with no imports, checks all reached npm packages for missing or incompatible native dependencies (MOJO_DEPENDENCY), then runs `mojo doc` once per imported Mojo package or explicit file (part 6 §2.1) |
 | `emit` | shared selection, provider matching in part 6, files, runtime and manifest |
 | `setup`, `handbook` | platform commands and `mojo`, for the build page of the target |
  Inspect installed dependencies and imported declarations in either command. Inspect reached native implementation files only during emit. Resolve sources before provider matching. Keep native files in place and check the identities used by the reader. A stale document cannot supply a current link. Generating metadata can run third-party code. Use trusted inputs. See [the reader](06-libraries.md#3-reading).
 - For applications and libraries with selected entries, `check` and `build` both emit and check the destination. Only `build` writes the output. A source library with no selected entry stops after checking. Its `build` reports that there is nothing to build and exits with code 2.
-- **`build`** writes the folder of [part 1](01-output.md#9-files-of-a-build), with a link to the native files of each package (`output.link`), and never starts `mojo build` (rule B1).
+- **`build`** writes the folder of [part 1](01-output.md#9-files-of-a-build), with a link to each source root of explicit imports (part 6 §2.1) and to the native files of each provider package (`output.link`), and never starts `mojo build` (rule B1).
 - **The next step.** For an application the target gives the whole line for `mojo build` with `output.next`, and the command prints it. There is no command that prints only the options.
 
       tsonic-mojo build

@@ -71,6 +71,41 @@ Pixi also installs native packages imported directly from Mojo.
 - **One version for each name.** An environment of pixi has one version of each package, and every package of a build uses the environment of the application.
 - Report a missing environment separately from a missing package. In the second case name the search folder.
 
+### 2.1. Explicit Mojo imports
+
+Follow shared parts 13, 14 and 21. For a non-null `Use.source`
+group requests by installation and canonical `Use.specifier`. Unite
+the requested names before description. Keep a null source on the
+installed package path. Never try a package lookup for a file.
+Report a missing description at the original use.
+
+Read the checked absolute file in its original directory context
+with `mojo doc`, in the project's Mojo environment. Include the
+runtime search path just as for a native provider. Keep the input
+path and its content identity. Preserve the module's original
+directory structure for its own imports. An installed package
+and an explicit file both produce the same `DocModule`, overloads,
+omissions, argument and failure facts and native links. Do not give
+a local file the privileges of a standard module. Never inspect
+unrelated source files to find a declaration in a named file.
+
+Name the description by the source installation and the canonical
+relative file path. The native import path is a different name.
+Assign a distinct package root under `tsonic_sources` to each
+installation in first-use order and keep its relative Mojo module
+path, removing the suffix and a terminal `__init__`. Reject two
+different files claiming the same Mojo module. A declaration has
+one owner through aliases and re-exports. Keep the input file in
+place. Link the source root once for each participating installation,
+using the shared output writer and its collision checks. Verify the
+root against the checked file. Never substitute a provider folder
+or a different file during the change of interfaces.
+
+Exercise two files of the same name in distinct folders, repeated
+imports, re-export, calls with and without acknowledgement, an
+unsupported overload, and a malformed file. Verify the selected
+Mojo imports and run the resulting program.
+
 ## 3. Reading
 
 `libraries/document` reads the tool’s output for imports and native files. Keep the tool’s message for a failed import. For a native link that lacks `std`, give the instruction to use `pixi run` once. Keep the application’s search path unchanged.
