@@ -2,9 +2,9 @@ import type { FrameOrigins } from "../../selection/frames.js";
 import { Id } from "@base/identity/id";
 import { Call } from "@core/operations/call";
 import { Choose, Leave, Loop, Protect, ReturnExit } from "@core/operations/control";
-import { Edge, wayLeft } from "@core/bodies/edge";
+import { Value } from "@core/bodies/ways";
 import type { OperationId, OperationRow } from "@core/operations/operation";
-import type { ScopeExit } from "@core/bodies/release";
+import { type Action, Lose } from "@core/bodies/release";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "@core/storage/slot";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import { Outline } from "@program/rows/outline";
@@ -30,16 +30,14 @@ function resultAt(source: Source, id: OperationId): SlotId | null {
     return is<ReturnExit>(exit) ? exit.value : null;
 }
 
-// A result stays addressable when a later cleanup can discard it on failure.
+// §34.3. The action that discards a result can be on the failure of any later cleanup.
 function keepResults(source: mut<Source>, projection: Projection): void {
-    for (let position: uint32 = 0; position < source.code.exitCount(); position += 1) {
-        const exit = source.code.exit(new Id<ScopeExit>(position));
-        const edge = source.code.start(exit.start).site;
-        if (!is<Edge>(edge) || !edge.way.same(wayLeft)) continue;
-        const first = exit.first;
-        if (first === null || !projection.fails(first)) continue;
-        const value = resultAt(source, edge.operation);
-        if (value !== null) source.hold(value);
+    for (let i: uint32 = 0; i < source.code.actionCount(); i += 1) {
+        const id = new Id<Action>(i);
+        const work = source.code.action(id).work;
+        if (!is<Lose>(work) || !projection.work(id)) continue;
+        const value = work.result;
+        if (is<Value>(value) && value.mode.owned()) source.hold(value.slot);
     }
 }
 

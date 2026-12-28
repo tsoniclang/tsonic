@@ -1052,3 +1052,47 @@ export async function main(): Task<void> {
     assert.doesNotMatch(code, /Keep\[Pointer\[Pair/);
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "forwarded-place"), "");
 });
+
+test("a later failing cleanup discards the returned owner once", () => {
+    const source = `
+import { record as note, notes } from "./boundary";
+import { later as tick } from "./turn";
+async function pending(): Task<void> {
+    try { await tick(); } finally { throw new Error("outer"); }
+}
+class Entry {
+    readonly n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<Entry>): void { note(this.n); }
+}
+class Outer {
+    readonly fail: boolean;
+    constructor(fail: boolean) { this.fail = fail; }
+    @drop end(this: mut<Outer>): void {
+        note(2);
+        if (this.fail) { const closing = pending(); }
+    }
+}
+function produce(fail: boolean): Entry {
+    const outer = new Outer(fail);
+    const inner = new Entry(1);
+    return new Entry(3);
+}
+function consume(fail: boolean): void {
+    const item = produce(fail);
+    note(4);
+    if (item.n !== 3) throw new Error("result");
+}
+export function main(): void {
+    consume(false);
+    const ok = notes();
+    if (ok.count !== 4 || ok[0] !== 1 || ok[1] !== 2 || ok[2] !== 4 || ok[3] !== 3) throw new Error("success");
+    let caught = false;
+    try { consume(true); } catch (error) { caught = error.message === "outer"; }
+    const failed = notes();
+    if (!caught || failed.count !== 3 || failed[0] !== 1 || failed[1] !== 2 || failed[2] !== 3) throw new Error("failure");
+}
+`;
+    const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
+    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "lose-late"), "");
+});
