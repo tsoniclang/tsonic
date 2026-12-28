@@ -115,7 +115,7 @@ export function addressFrom(storage: mut<uint64[16]>, length: uint32): Address {
         if (uint64(length) < size) return badLength();
         const input = checkedAddress<sockaddr_in6>(storage);
         const ip = unsafe(() => input.read());
-        const text = Ipv6Addr.from(ip.sin6_addr.s6_addr).to_string();
+        const text = Ipv6Addr.from(copy(ip.sin6_addr.s6_addr)).to_string();
         return new Address(6, text, ntohs(ip.sin6_port), ip.sin6_scope_id);
     }
     if (family !== AF_UNIX) throw new Error("EAFNOSUPPORT: Unknown socket family");

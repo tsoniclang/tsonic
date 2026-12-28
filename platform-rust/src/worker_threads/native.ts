@@ -4,7 +4,7 @@ import { UnixStream } from "std::os::unix::net";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import {
-    msghdr, cmsghdr, iovec, sendmsg, recvmsg, fcntl, F_SETFD, FD_CLOEXEC,
+    msghdr, cmsghdr, iovec, send, sendmsg, recvmsg, fcntl, F_SETFD, FD_CLOEXEC,
     CMSG_FIRSTHDR, CMSG_NXTHDR, CMSG_SPACE, CMSG_LEN, CMSG_DATA,
     SOL_SOCKET, SCM_RIGHTS, MSG_CMSG_CLOEXEC, MSG_CTRUNC, MSG_TRUNC, MSG_NOSIGNAL,
     EINTR, EPIPE, EAGAIN, EWOULDBLOCK
@@ -42,12 +42,13 @@ export function sendRights(fd: int32, data: Slice<uint8>, descriptors: Slice<int
         if (descriptors.count !== 0) throw new Error("EINVAL: Rights require a data byte");
         return 0;
     }
+    if (descriptors.count === 0) return transmit(fd, data, null);
     if (descriptors.count > 253) throw new Error("EMSGSIZE: Too many worker handles");
     for (const descriptor of descriptors) {
         if (descriptor < 0) throw new Error("EBADF: Invalid worker handle");
     }
     const bytes = descriptors.count * uint32(size_of<int32>());
-    const space: uint32 = bytes === 0 ? 0 : unsafe(() => CMSG_SPACE(bytes));
+    const space = unsafe(() => CMSG_SPACE(bytes));
     let control = controlArea(space);
     let payload = unsafe(() => zeroed<iovec>());
     payload.iov_base = unsafe(() => address<uint8>(data.slice(0)));
@@ -56,30 +57,35 @@ export function sendRights(fd: int32, data: Slice<uint8>, descriptors: Slice<int
     let message = unsafe(() => zeroed<msghdr>());
     message.msg_iov = unsafe(() => address<iovec>(vector.slice(0)));
     message.msg_iovlen = 1;
-    if (bytes !== 0) {
-        const words = unsafe(() => address<uint64>(control.slice(0)));
-        message.msg_control = words.cast<uint8>();
-        if (linux()) message.msg_controllen = uint64(space);
-        else message.msg_controllen = space;
-        const first = unsafe(() => CMSG_FIRSTHDR(message));
-        if (first === null) throw new Error("EINVAL: Missing control header");
-        let header = unsafe(() => zeroed<cmsghdr>());
-        header.cmsg_level = SOL_SOCKET;
-        header.cmsg_type = SCM_RIGHTS;
-        if (linux()) header.cmsg_len = uint64(unsafe(() => CMSG_LEN(bytes)));
-        else header.cmsg_len = unsafe(() => CMSG_LEN(bytes));
-        unsafe(() => first.write(move(header)));
-        const destination = unsafe(() => CMSG_DATA(first));
-        if (destination === null) throw new Error("EINVAL: Missing control data");
-        const target = destination.cast<int32>();
-        for (let i: uint32 = 0; i < descriptors.count; i += 1) {
-            const cell = unsafe(() => target.offset(int64(i)));
-            const descriptor = descriptors[i];
-            unsafe(() => cell.write(descriptor));
-        }
+    const words = unsafe(() => address<uint64>(control.slice(0)));
+    message.msg_control = words.cast<uint8>();
+    if (linux()) message.msg_controllen = uint64(space);
+    else message.msg_controllen = space;
+    const first = unsafe(() => CMSG_FIRSTHDR(message));
+    if (first === null) throw new Error("EINVAL: Missing control header");
+    let header = unsafe(() => zeroed<cmsghdr>());
+    header.cmsg_level = SOL_SOCKET;
+    header.cmsg_type = SCM_RIGHTS;
+    if (linux()) header.cmsg_len = uint64(unsafe(() => CMSG_LEN(bytes)));
+    else header.cmsg_len = unsafe(() => CMSG_LEN(bytes));
+    unsafe(() => first.write(move(header)));
+    const destination = unsafe(() => CMSG_DATA(first));
+    if (destination === null) throw new Error("EINVAL: Missing control data");
+    const target = destination.cast<int32>();
+    for (let i: uint32 = 0; i < descriptors.count; i += 1) {
+        const cell = unsafe(() => target.offset(int64(i)));
+        const descriptor = descriptors[i];
+        unsafe(() => cell.write(descriptor));
     }
+    return transmit(fd, data, message);
+}
+
+function transmit(fd: int32, data: Slice<uint8>, message: msghdr | null): uint32 | null {
+    const length = uint64(data.count);
     while (true) {
-        const result = unsafe(() => sendmsg(fd, message, MSG_NOSIGNAL));
+        const result = message === null
+            ? unsafe(() => send(fd, data, length, MSG_NOSIGNAL))
+            : unsafe(() => sendmsg(fd, message, MSG_NOSIGNAL));
         if (result >= 0) return uint32(result);
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
