@@ -3,7 +3,7 @@ import { checkSource, programModules } from "@index";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";
-import type { ModuleRow } from "@public/program";
+import { failurePlan, ModuleRow } from "@public/program";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
@@ -165,6 +165,16 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
         checkLines(lines, check, collecting, target.name());
         complain(lines.join("\n"));
         return found;
+    }
+    for (const provider of plan.providers) {
+        const factory = provider.factory;
+        if (factory === null) continue;
+        const chosen = failurePlan(check.program, provider.instance, provider.module, factory);
+        if (chosen === null || plan.failure !== null) {
+            findings.add(settingsName, "FILE05", `Expected one compatible failure factory at ${provider.specifier}.${factory}.`);
+            return report(findings);
+        }
+        plan.failure = move(chosen);
     }
     for (const row of collecting.libraries.packages) {
         plan.natively(row.instance, nativePath(row, "{path}", target.name(), target.ending()));

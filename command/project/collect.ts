@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { Findings } from "../output/finding";
 import { Located, Package, locate, withoutEnding } from "../package/files";
 import { Libraries, Meaning, NoMeaning } from "../package/libraries";
+import { jsonOf, ObjectValue } from "../package/metadata";
 import { installedAt } from "../package/npm";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
 import { Settings, settingsName } from "../settings/package";
@@ -62,12 +63,26 @@ export class Collecting {
         const folder = realpathSync(path);
         if (path !== folder) this.libraries.folders.add(path);
         this.libraries.folders.add(folder);
+        let runtime: string | null = null;
+        if (request.runtime) {
+            try {
+                runtime = this.runtime(request, folder, target.name());
+            } catch (error) {
+                this.findings.add(settingsName, "FILE05", `Invalid runtime of ${wrapper}. ${error.message}`);
+                return;
+            }
+            if (runtime === null) return;
+        }
         const specifier = request.specifier;
         const meaning = this.libraries.fromFolder(folder, false, specifier, target, this.findings);
         if (!this.findings.none()) return;
         if (meaning === null || is<NoMeaning>(meaning)) {
             const reason = meaning === null ? "No installed library covers this name." : meaning.reason;
             this.findings.add(settingsName, "FILE05", `Cannot resolve ${specifier} from ${wrapper}. ${reason}`);
+            return;
+        }
+        if (runtime !== null && this.libraries.packages[meaning.owner].folder !== runtime) {
+            this.findings.add(settingsName, "FILE05", `The runtime of ${wrapper} does not supply ${specifier}.`);
             return;
         }
         const instance = this.libraries.packages[meaning.owner].instance;
@@ -77,6 +92,37 @@ export class Collecting {
         if (this.added.has(`${instance} ${module}`)) return;
         this.add(meaning.owner, module, meaning.file, target);
         addProvider(this.project, instance, module);
+    }
+
+    private runtime(this: mut<Collecting>, request: mut<Provider>, folder: string, target: string): string | null {
+        const file = this.sources.text(join(folder, "package.json"), this.findings);
+        if (file === null) return null;
+        const manifest = jsonOf(file.text);
+        const settings: borrow<ObjectValue | null> = manifest.object("tsonic");
+        const dependencies: borrow<ObjectValue | null> = manifest.object("dependencies");
+        if (manifest.text("name") !== request.wrapper || settings === null || settings.text("target") !== target
+            || dependencies === null) throw new Error("Expected the installed compiler and its target.");
+        const runtime: borrow<ObjectValue | null> = settings.object("runtime");
+        if (runtime === null) throw new Error("Missing runtime metadata.");
+        const name = runtime.text("package");
+        const version = dependencies.text(name);
+        const failure: borrow<ObjectValue | null> = runtime.object("failure");
+        if (failure === null || name.isEmpty || version.isEmpty || name.contains("\\") || name.contains("..") || name.startsWith("/"))
+            throw new Error("Expected a runtime dependency and its failure provider.");
+        const module = failure.text("module");
+        const factory = failure.text("factory");
+        if (module.isEmpty || factory.isEmpty) throw new Error("Missing failure module or factory.");
+        const installed = installedAt(name, folder);
+        if (installed === null) throw new Error(`Cannot find the installed runtime ${name}.`);
+        const root = realpathSync(installed);
+        const declaration = this.sources.text(join(root, "package.json"), this.findings);
+        if (declaration === null) return null;
+        const actual = jsonOf(declaration.text);
+        if (actual.text("name") !== name || actual.text("version") !== version)
+            throw new Error(`Expected the installed runtime ${name} at version ${version}.`);
+        request.specifier = module;
+        request.factory = factory;
+        return root;
     }
 
     // A mistake in the settings of the package of the command.

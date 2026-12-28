@@ -45,12 +45,73 @@ export async function checkContract(command, folder) {
         }
         assert.deepEqual(await readdir(cwd), []);
     });
+    failureProvider(command, folder);
     archives(command, folder);
     report(command, folder);
     interruptions(command, folder);
     checks(command, folder);
     reservations(command, folder);
     limits(command, folder);
+}
+
+function failureProvider(command, folder) {
+    test("a private failure factory supplies checked kinds from the selected installation", async () => {
+        const at = join(folder, "failure-provider");
+        const first = "node_modules/compiler", second = first + "/node_modules/diagnostics";
+        const provider = { module: "reports:errors", factory: "create" };
+        const manifest = (failure, version = "1.0.0") => JSON.stringify({
+            name: "compiler", dependencies: { diagnostics: version },
+            tsonic: { target: "x", runtime: { package: "diagnostics", failure } }
+        });
+        const source = `
+            export class Missing implements ImplicitlyCopyable {}
+            export class Taken implements ImplicitlyCopyable {}
+            export class Detail implements ImplicitlyCopyable {
+                readonly kind: Taken | Missing;
+                readonly nativeCode: int32 | string | null;
+                constructor(k: Taken | Missing, c: int32 | string | null) { this.kind = k; this.nativeCode = c; }
+            }
+            export class Report {
+                readonly text: string;
+                readonly place: string;
+                offered: boolean;
+                readonly detail: Detail | null;
+                constructor(t: string, p: string, d: Detail | null) {
+                    this.text = t; this.place = p; this.offered = false; this.detail = d;
+                }
+            }
+            export function create(t: string, p: string, d: Detail | null): Report { return new Report(t, p, d); }
+            export function other(): int32 { return 0; }
+        `;
+        await write(at, {
+            "src/main.ts": "export function main(): void {}",
+            "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: { x: { runtime: "compiler" } } }),
+            [first + "/package.json"]: manifest(provider),
+            [second + "/package.json"]: JSON.stringify({ name: "diagnostics", version: "1.0.0" }),
+            [second + "/tsonic.json"]: JSON.stringify({ name: "reports:", targets: ["x"] }),
+            [second + "/src/errors.ts"]: source,
+        });
+        const built = await command(at, ["build"]);
+        assert.equal(built.code, 0, built.errors);
+        const kinds = await readFile(join(at, "out/x/kinds.txt"), "utf8");
+        // The checked union order differs from the order written in the field.
+        assert.equal(kinds, "Missing,Taken");
+        for (const wrong of [manifest({ ...provider, factory: "other" }), manifest({ ...provider, factory: "none" }),
+            manifest(provider, "1.0.1"), manifest({ ...provider, module: "other:errors" })]) {
+            await write(at, { [first + "/package.json"]: wrong });
+            const result = await command(at, ["check"]);
+            assert.equal(result.code, 1, result.errors);
+            assert.match(result.errors, /FILE05/);
+        }
+        await write(at, { [first + "/package.json"]: manifest(provider) });
+        for (const wrong of [source.replace("readonly place", "place"), source.replace("offered: boolean", "readonly offered: boolean"),
+            source.replaceAll("int32 | string | null", "int32 | null"), source.replace("return new Report", 'if (t === "") throw new Error(p); return new Report')]) {
+            await write(at, { [second + "/src/errors.ts"]: wrong });
+            const result = await command(at, ["check"]);
+            assert.equal(result.code, 1, result.errors);
+            assert.match(result.errors, /FILE05/);
+        }
+    });
 }
 
 // Small, independent object fixtures let every host exercise both requested machines.

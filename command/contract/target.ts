@@ -1,7 +1,7 @@
 // An invented target for the cases. It knows no platform: it takes the bytes of the frontend from the backend that runs it.
 import type { InputBytes } from "@platform/input";
 import { rowAt, rowCount } from "@platform/list";
-import type { ModuleRow } from "@public/program";
+import type { FailurePlan, ModuleRow } from "@public/program";
 import type { Program } from "@program/rows/program";
 import { programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
@@ -59,6 +59,8 @@ export class Invented<Backend extends Target> implements Target {
         const reads = own.text("reads");
         if (reads !== null) this.reads = reads.text;
         for (const request of own.texts("archives")) this.requests.add(request.text);
+        const runtime = own.text("runtime");
+        if (runtime !== null) plan.runtime(runtime.text);
         readExports(own, plan);
         const entry = own.text("entry");
         if (entry !== null) plan.entry(entry, "go");
@@ -97,6 +99,12 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
+        const failure: borrow<FailurePlan | null> = plan.failure;
+        if (failure !== null) {
+            let kinds: string[] = [];
+            for (let i: uint32 = 0; i < failure.count(); i += 1) kinds.add(failure.name(i));
+            output.text("kinds.txt", kinds.join(","));
+        }
         for (const request of this.requests) {
             const parts = request.split(" ");
             const file = output.archive(parts[0], parts[1], parts[2], parts[3]);

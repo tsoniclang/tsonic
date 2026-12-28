@@ -1,4 +1,5 @@
 // What is built, and where its parts are.
+import type { FailurePlan } from "@public/program";
 import { dirname } from "node:path";
 import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
 import { Entries } from "../settings/exports";
@@ -21,13 +22,17 @@ export class Entry {
 // Only the backend can ask for a private module. Collection fills its resolved identity.
 export class Provider {
     readonly wrapper: string;
-    readonly specifier: string;
+    readonly runtime: boolean;
+    specifier: string;
+    factory: string | null;
     instance: string;
     module: string;
 
-    constructor(wrapper: string, specifier: string) {
+    constructor(wrapper: string, specifier: string | null) {
         this.wrapper = wrapper;
-        this.specifier = specifier;
+        this.runtime = specifier === null;
+        this.specifier = specifier ?? "";
+        this.factory = null;
         this.instance = "";
         this.module = "";
     }
@@ -42,6 +47,7 @@ export class Plan implements Entries {
     readonly test: boolean;
     entries: Entry[];
     providers: Provider[];
+    failure: FailurePlan | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
     private natives: Map<string, string>;
@@ -53,6 +59,7 @@ export class Plan implements Entries {
         this.output = output;
         this.entries = [];
         this.providers = [];
+        this.failure = null;
         this.strays = [];
         this.natives = new Map<string, string>();
     }
@@ -62,6 +69,11 @@ export class Plan implements Entries {
         const module = moduleIn(this.source, path.text);
         if (module === null) this.strays.add(path.at);
         else this.entries.add(new Entry(module, path.at, name));
+    }
+
+    runtime(this: mut<Plan>, wrapper: string): void {
+        for (const row of this.providers) if (row.runtime && row.wrapper === wrapper) return;
+        this.providers.add(new Provider(wrapper, null));
     }
 
     provider(this: mut<Plan>, wrapper: string, specifier: string): void {
