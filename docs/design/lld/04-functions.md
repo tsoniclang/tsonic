@@ -236,6 +236,23 @@ Each function type of the output has a name in `tsonic_types.rs`:
 - Build environment fields from Capture.value in order. Capture.source provides provenance only. For `let f=move(()=>n); n=9` transfer the prepared old n. Use the closure owner's module. Keep fields addressable while active, with part 3's storage for partial moves and replacements.
 - Use local capture storage only with part 24 `inside` and a stable Rust lifetime through every use. Otherwise allocate. In `for(const n of rows) last=()=>n` preserve both environments until Install. End captures last first and free storage, queuing recursive ends on the current stack.
 
+### Row 3. Functions without an environment
+
+For an ordinary private arrow use shared part 24 §2
+`Selection.environmentFree(type)`. When proved, emit a Rust `fn` type
+alias. Write the function item or the zero-capture arrow's routine
+directly. Only an infallible entry in a fallible table needs an adapter
+that returns `Ok`. Preserve the original callee and argument order at
+a call through the value. Invoke the pointer directly, including inside
+a pattern replacement. Keep R2's separate answer for the call result.
+
+Request no storage end for this representation. Pass the same selection
+to the shared end projection for owned inputs, their containers and lost
+results. Retain storage where the ABI or a suspended adapter needs it.
+Use row 13 when a capture or an incoming value prevents the proof.
+Check the form, invocation, end and mixed cases in
+`test/output/deliveries.test.mjs`.
+
 ### Row 13. Owned stored functions
 
 For a stored arrow use its own generated type in `tsonic_types`.
