@@ -35,7 +35,7 @@ function invoke1(link: mut<Link>, needed: RuntimeFunction, input: ExpressionId):
 }
 
 // A checked atomic holds an integer or a boolean. Another width could truncate a store.
-function atomicArray(shape: Shape): Intrinsic {
+export function atomicArray(shape: Shape): Intrinsic {
     if (is<PlainShape>(shape) && shape.form.same(formBoolean)) return intrinsicUint8Array;
     if (is<NumberShape>(shape)) {
         const domain = shape.domain;

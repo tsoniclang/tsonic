@@ -1,3 +1,4 @@
+import { MachineTarget, ReplaceValue } from "@core/operations/machine";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
@@ -23,7 +24,9 @@ export function temporary(rows: Body, id: SlotId): boolean {
 function receiver(rows: Body, operation: Operation): SlotId | null {
     if (!is<Call>(operation)) return null;
     const target = operation.target;
-    if (!is<BuiltInTarget>(target) || !target.operation.inputs.at(0).mutable()) return null;
+    if (is<MachineTarget>(target)) {
+        if (!is<ReplaceValue>(target.operation)) return null;
+    } else if (!is<BuiltInTarget>(target) || !target.operation.inputs.at(0).mutable()) return null;
     const loan = rows.taken(rows.at(operation.inputs, 0));
     if (!is<Id<Slot>>(loan)) throw new Error("Expected a loan");
     return loan;
@@ -33,6 +36,7 @@ function receiver(rows: Body, operation: Operation): SlotId | null {
 export function replacedBy(rows: Body, operation: Operation): SlotId | null {
     if (!is<Call>(operation)) return null;
     const target = operation.target;
+    if (is<MachineTarget>(target)) return receiver(rows, operation);
     if (!is<BuiltInTarget>(target) || !target.operation.replaces()) return null;
     return receiver(rows, operation);
 }

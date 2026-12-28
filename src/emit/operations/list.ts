@@ -32,7 +32,7 @@ function others(inputs: IdList<Expression>): IdList<Expression> {
 }
 
 // Fails outside of the list. Then: list.splice(index, 1)[0]
-function remove(frame: mut<Frame>, source: Source, id: OperationId, packed: boolean, inputs: IdList<Expression>, used: boolean): ExpressionId {
+export function remove(frame: mut<Frame>, source: Source, id: OperationId, packed: boolean, inputs: IdList<Expression>, used: boolean): ExpressionId {
     const list = inputs.at(0);
     const index = inputs.at(1);
     const count = member(frame.link.tree, list, packed ? "count" : "length");

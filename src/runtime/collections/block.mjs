@@ -3,7 +3,7 @@
 const occupied = Symbol("occupied");
 
 export function allocate(count, Kind) {
-    const block = new Kind(count);
+    const block = new globalThis[Kind](count);
     block[occupied] = new Uint8Array(count);
     return block;
 }
@@ -16,7 +16,7 @@ function live(block) {
 
 function extent(block, at, count) {
     const slots = live(block);
-    if (at + count > slots.length) throw new RangeError("Block index out of range");
+    if (at > slots.length || count > slots.length - at) throw new RangeError("Block index out of range");
     return slots;
 }
 
@@ -81,8 +81,8 @@ export function transfer(to, at, from, start, count) {
 export function slide(block, at, from, count) {
     const slots = extent(block, from, count);
     extent(block, at, count);
-    requireRange(slots, from, count, 1);
     if (at === from || count === 0) return;
+    requireRange(slots, from, count, 1);
     const width = Math.min(count, Math.abs(from - at));
     const target = at < from ? at : at + count - width;
     const old = at < from ? from + count - width : from;

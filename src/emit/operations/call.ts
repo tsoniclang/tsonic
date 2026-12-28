@@ -1,3 +1,5 @@
+import { MachineTarget } from "@core/operations/machine";
+import { emitMachine } from "./machine-call.js";
 import { Await, Background } from "@core/operations/control";
 import { wholeSlot } from "@core/bodies/fillers";
 import { Write } from "@core/operations/transfer";
@@ -42,6 +44,7 @@ import { receiver } from "../values/view.js";
 // Whether the operation uses a value that it takes more than once. Then all open expressions get names first.
 export function reusesInput(source: Source, operation: Call): boolean {
     const target = operation.target;
+    if (is<MachineTarget>(target)) return true;
     if (is<BuiltInTarget>(target)) {
         // The place is read and written. A loan that only names it is made of names already.
         const loan = replacedBy(source.code.body, operation);
@@ -254,6 +257,10 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
         return;
     }
     const target = operation.target;
+    if (is<MachineTarget>(target)) {
+        emitMachine(frame, source, homes, id, operation);
+        return;
+    }
     const spread = growth.spread(id);
     if (spread !== null) {
         const from = behind(frame, source, inputAt(source, operation, 0));
