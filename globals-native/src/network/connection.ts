@@ -1,26 +1,13 @@
 import { NativeAddress, addressFamily, lookup } from "./address";
 import { NativeSocket, connectTo, socketOpen, socketIdle, socketClose, socketBind, socketEnd, discard, readFrom, writeTo } from "./socket";
-import { Secure, TlsOptions, NativeSession, startSecure, establish, tlsIdle, readSecure, writeSecure, closeSecure, notify } from "./tls";
 import { Waiters } from "../streams/wait";
 import { Turns, interruptible, within } from "./turns";
 
 export const defaultAttemptLimit: uint32 = 500;
-const handshakeLimit: uint32 = 120_000;
 const closeLimit: uint32 = 2_000;
-
-export class Idle {
-    readonly socket: NativeSocket;
-    readonly session: NativeSession | null;
-
-    constructor(socket: NativeSocket, session: NativeSession | null) {
-        this.socket = socket;
-        this.session = session;
-    }
-}
 
 class Link {
     socket: NativeSocket | null;
-    secure: Shared<Secure> | null;
     received: uint64;
     written: uint64;
     opening: boolean;
@@ -28,21 +15,10 @@ class Link {
 
     constructor() {
         this.socket = null;
-        this.secure = null;
         this.received = 0;
         this.written = 0;
         this.opening = false;
         this.ready = false;
-    }
-}
-
-class Transport {
-    readonly socket: NativeSocket;
-    readonly secure: Shared<Secure> | null;
-
-    constructor(socket: NativeSocket, secure: Shared<Secure> | null) {
-        this.socket = socket;
-        this.secure = copy(secure);
     }
 }
 
@@ -80,10 +56,9 @@ class Channel {
         guard.value.socket = socket;
     }
 
-    ready(secure: Shared<Secure> | null): void {
+    ready(): void {
         this.check();
         using guard = this.state.lock();
-        guard.value.secure = copy(secure);
         guard.value.ready = true;
     }
 
@@ -105,24 +80,10 @@ class Channel {
         return socket;
     }
 
-    current(): Transport {
-        this.check();
-        using guard = this.state.lock();
-        const socket = guard.value.socket;
-        if (!guard.value.ready || socket === null) throw new Error("ENOTCONN: Connection is not ready");
-        return new Transport(socket, guard.value.secure);
-    }
-
-    tls(): Shared<Secure> | null {
-        using guard = this.state.lock();
-        return copy(guard.value.secure);
-    }
-
     idle(): boolean {
         if (this.closed.value.load() || this.retired.value.load() || !this.connected()) return false;
         if (!this.reader.idle() || !this.writer.idle()) return false;
-        const secure = this.tls();
-        return (secure === null || tlsIdle(secure.value.session)) && socketIdle(this.transport());
+        return socketIdle(this.transport());
     }
 
     release(closeSocket: boolean): void {
@@ -133,32 +94,12 @@ class Channel {
             const socket = guard.value.socket;
             if (closeSocket && socket !== null) socketClose(socket);
             guard.value.ready = false;
-            guard.value.secure = null;
             guard.value.socket = null;
         }
         this.changed.wake();
     }
 
     abort(): void { this.release(true); }
-}
-
-async function negotiate(
-    channel: owned<Shared<Channel>>, socket: NativeSocket, options: owned<TlsOptions | null>, server: boolean
-): Task<void> {
-    if (options === null) {
-        channel.value.ready(null);
-        return;
-    }
-    const secure = startSecure(socket, options, channel.value.retired);
-    const handshake = establish(copy(secure), copy(options), copy(channel.value.changed), copy(channel.value.closed));
-    if (server) {
-        if (!await within(move(handshake), handshakeLimit)) {
-            throw new Error("ERR_TLS_HANDSHAKE_TIMEOUT: TLS handshake timeout");
-        }
-    } else {
-        await move(handshake);
-    }
-    channel.value.ready(secure);
 }
 
 async function attempt(
@@ -180,7 +121,7 @@ async function attempt(
 }
 
 async function open(
-    channel: owned<Shared<Channel>>, found: owned<Task<NativeAddress[]>>, options: owned<TlsOptions | null>,
+    channel: owned<Shared<Channel>>, found: owned<Task<NativeAddress[]>>,
     limit: uint32, local: NativeAddress | null
 ): Task<void> {
     channel.value.start();
@@ -201,7 +142,7 @@ async function open(
                 continue;
             }
             if (socket === null) continue;
-            await negotiate(copy(channel), socket, move(options), false);
+            channel.value.ready();
             ready = true;
             return;
         }
@@ -211,12 +152,12 @@ async function open(
     }
 }
 
-async function accept(channel: owned<Shared<Channel>>, socket: NativeSocket, options: owned<TlsOptions | null>): Task<void> {
+async function accept(channel: owned<Shared<Channel>>, socket: NativeSocket): Task<void> {
     channel.value.start();
     let ready = false;
     try {
         channel.value.attach(socket);
-        await negotiate(copy(channel), socket, move(options), true);
+        channel.value.ready();
         ready = true;
     } finally {
         if (!ready) channel.value.abort();
@@ -228,10 +169,8 @@ async function read(channel: owned<Shared<Channel>>, count: uint32): Task<uint8[
     try {
         const wait = channel.value.reader.wait(ticket);
         if (wait !== null) await move(wait);
-        const wire = channel.value.current();
-        const socket = wire.socket;
-        const secure = copy(wire.secure);
-        const data = secure === null ? await readFrom(socket, count) : await readSecure(move(secure), count);
+        const socket = channel.value.transport();
+        const data = await readFrom(socket, count);
         if (data !== null) channel.value.received(data.count);
         return move(data);
     } finally {
@@ -250,13 +189,10 @@ async function write(channel: owned<Shared<Channel>>, bytes: owned<uint8[]>, kee
     try {
         const wait = channel.value.writer.wait(ticket);
         if (wait !== null) await move(wait);
-        const wire = channel.value.current();
-        const socket = wire.socket;
-        const secure = copy(wire.secure);
+        const socket = channel.value.transport();
         if (channel.value.retired.value.load()) throw new Error("EPIPE: Output is closed");
         started = true;
-        if (secure === null) await writeTo(socket, move(bytes));
-        else await writeSecure(move(secure), move(bytes));
+        await writeTo(socket, move(bytes));
         done = true;
     } finally {
         channel.value.writer.leave(ticket);
@@ -267,13 +203,8 @@ async function write(channel: owned<Shared<Channel>>, bytes: owned<uint8[]>, kee
     }
 }
 
-async function shutdown(channel: owned<Shared<Channel>>, closing: boolean): Task<void> {
-    const wire = channel.value.current();
-    const socket = wire.socket;
-    const secure = copy(wire.secure);
-    let complete = false;
-    if (secure !== null && !channel.value.retired.value.load()) complete = await closeSecure(move(secure));
-    socketEnd(socket, closing || complete);
+function shutdown(channel: Shared<Channel>, closing: boolean): void {
+    socketEnd(channel.value.transport(), closing);
     channel.value.retired.value.store(true);
 }
 
@@ -283,7 +214,7 @@ async function end(channel: owned<Shared<Channel>>): Task<void> {
     try {
         const wait = channel.value.writer.wait(ticket);
         if (wait !== null) await move(wait);
-        if (!channel.value.retired.value.load()) await shutdown(copy(channel), false);
+        if (!channel.value.retired.value.load()) shutdown(channel, false);
         done = true;
     } finally {
         channel.value.writer.leave(ticket);
@@ -293,7 +224,7 @@ async function end(channel: owned<Shared<Channel>>): Task<void> {
 
 async function drain(channel: owned<Shared<Channel>>): Task<void> {
     const socket = channel.value.transport();
-    await shutdown(copy(channel), true);
+    shutdown(channel, true);
     const ticket = channel.value.reader.join();
     try {
         const wait = channel.value.reader.wait(ticket);
@@ -323,22 +254,22 @@ export class Connection implements Copyable {
 
     constructor() { this.channel = new Shared<Channel>(new Channel()); }
 
-    connect(host: string, port: uint16, tls: TlsOptions | null): Task<void> {
-        return this.connect(lookup(host, port, 0, false, 0), tls, defaultAttemptLimit);
+    connect(host: string, port: uint16): Task<void> {
+        return this.connect(lookup(host, port, 0, false, 0), defaultAttemptLimit);
     }
 
-    connect(found: owned<Task<NativeAddress[]>>, tls: TlsOptions | null, limit: uint32): Task<void> {
-        return this.connect(move(found), tls, limit, null);
+    connect(found: owned<Task<NativeAddress[]>>, limit: uint32): Task<void> {
+        return this.connect(move(found), limit, null);
     }
 
     connect(
-        found: owned<Task<NativeAddress[]>>, tls: TlsOptions | null, limit: uint32, local: NativeAddress | null
+        found: owned<Task<NativeAddress[]>>, limit: uint32, local: NativeAddress | null
     ): Task<void> {
-        return open(copy(this.channel), move(found), copy(tls), limit, local);
+        return open(copy(this.channel), move(found), limit, local);
     }
 
-    accept(socket: NativeSocket, tls: TlsOptions | null): Task<void> {
-        return accept(copy(this.channel), socket, copy(tls));
+    accept(socket: NativeSocket): Task<void> {
+        return accept(copy(this.channel), socket);
     }
 
     bytesRead(): uint64 {
@@ -353,48 +284,30 @@ export class Connection implements Copyable {
 
     idle(): boolean { return this.channel.value.idle(); }
 
-    detach(): Idle | null {
+    detach(): NativeSocket | null {
         if (!this.idle()) {
             this.abort();
             return null;
         }
-        const pair = new Idle(this.socket(), this.session());
+        const socket = this.socket();
         this.channel.value.release(false);
-        return move(pair);
+        return socket;
     }
 
-    static restore(idle: owned<Idle>): Connection {
+    static restore(socket: NativeSocket): Connection {
         const result = new Connection();
         result.channel.value.start();
-        result.channel.value.attach(idle.socket);
-        const session = idle.session;
-        result.channel.value.ready(session === null ? null : new Shared<Secure>(new Secure(idle.socket, session, result.channel.value.retired)));
+        result.channel.value.attach(socket);
+        result.channel.value.ready();
         return move(result);
     }
 
     socket(): NativeSocket { return this.channel.value.transport(); }
 
-    session(): NativeSession | null {
-        const secure = this.channel.value.tls();
-        return secure === null ? null : secure.value.session;
-    }
-
     read(count: uint32): Task<uint8[] | null> { return read(copy(this.channel), count); }
     write(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), false); }
     upload(data: owned<uint8[]>): Task<void> { return write(copy(this.channel), move(data), true); }
     retire(): void { this.channel.value.retired.value.store(true); }
-    finishNow(): void {
-        try {
-            const secure = this.channel.value.tls();
-            if (secure !== null && !this.channel.value.retired.value.load() &&
-                this.channel.value.writer.idle() && secure.value.writing.idle()) notify(secure);
-        } catch {
-            // A final release closes the descriptor even when the alert cannot be sent.
-        } finally {
-            this.channel.value.abort();
-        }
-    }
-
     end(): Task<void> { return end(copy(this.channel)); }
     close(): Task<void> { return close(copy(this.channel)); }
     abort(): void { this.channel.value.abort(); }

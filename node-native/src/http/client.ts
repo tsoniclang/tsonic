@@ -5,7 +5,7 @@ import type { Duplex } from "../stream";
 import { checkPort } from "../net/addresses";
 import { token } from "../network/token";
 import { URL } from "../url";
-import { Endpoint } from "../url/endpoint";
+import { Endpoint, requirePlain } from "../url/endpoint";
 import { RequestOptions } from "./options";
 import { Destination, Lease, Manager } from "./agent";
 import { Headers, validateHeaderNameStrict } from "./headers";
@@ -86,7 +86,7 @@ function methodName(method: string): string {
 function hostHeader(remote: Destination): string {
     let host = remote.host;
     if (host.find(":") !== null && !host.startsWith("[")) host = "[" + host + "]";
-    if (remote.port === (remote.tls === null ? uint16(80) : uint16(443))) return host;
+    if (remote.port === uint16(80)) return host;
     return `${host}:${remote.port}`;
 }
 
@@ -132,24 +132,26 @@ export function build(
 }
 
 function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest {
+    if (options.protocol !== null) requirePlain(options.protocol.lower());
     if (options.protocol !== null && options.protocol !== "http:") throw new Error("ERR_INVALID_PROTOCOL: Expected http:");
     checkPort(options.port);
-    let slot = new AgentSlot(new Shared<Manager>(new Manager(false)));
+    let slot = new AgentSlot(new Shared<Manager>(new Manager()));
     if (options.agent !== null) options.agent.select(slot);
     const host = options.hostname.isEmpty ? "localhost" : options.hostname;
-    const peer = new Destination(host, uint16(options.port), null, "");
+    const peer = new Destination(host, uint16(options.port));
     const message = new Message(forceGet ? "GET" : options.method, options.path, options.timeout, options.setHost);
     return build(message, options.headers, copy(slot.value), move(peer));
 }
 
-export function endpoint(text: string, secure: boolean): Endpoint {
+function endpoint(text: string): Endpoint {
     const url = new URL(text);
-    if (url.protocol() !== (secure ? "https:" : "http:")) throw new Error("ERR_INVALID_PROTOCOL: Incorrect request protocol");
+    requirePlain(url.protocol());
+    if (url.protocol() !== "http:") throw new Error("ERR_INVALID_PROTOCOL: Incorrect request protocol");
     return new Endpoint(url);
 }
 
 function buildUrlRequest(url: string, method: string | null): ClientRequest {
-    const location = endpoint(url, false);
+    const location = endpoint(url);
     let options = new RequestOptions(location.hostname, uint32(location.port));
     options.path = location.target;
     return buildRequest(options, (method ?? "") === "GET");

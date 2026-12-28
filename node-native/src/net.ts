@@ -53,9 +53,9 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
         this.handle = move(handle);
     }
 
-    connect(options: ConnectOptions): Task<void> { return this.handle.connect(options, null, true); }
+    connect(options: ConnectOptions): Task<void> { return this.handle.connect(options, true); }
     async connect(port: uint32, host: string): Task<void> {
-        await this.handle.connect(new ConnectOptions(host, port), null, true);
+        await this.handle.connect(new ConnectOptions(host, port), true);
     }
 
     connectPath(path: string): Task<void> { return this.handle.path(path, true); }
@@ -112,7 +112,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
 }
 
 function buildServer(options: ServerOptions): Server {
-    return new Server(new ServerHandle(options, null));
+    return new Server(new ServerHandle(options));
 }
 
 export function createServer(options: ServerOptions, connectionListener: owned<(socket: owned<Socket>) => Task<void>>): Server {
@@ -131,7 +131,7 @@ export function createServer(): Server { return buildServer(new ServerOptions())
 
 export async function connect(options: ConnectOptions): Task<Socket> {
     const handle = new SocketHandle();
-    await handle.connect(options, null, false);
+    await handle.connect(options, false);
     return new Socket(move(handle));
 }
 

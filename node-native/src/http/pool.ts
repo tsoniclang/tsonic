@@ -1,4 +1,4 @@
-import type { NativePool } from "../network/pool";
+import type { NativePool } from "../network/context";
 import type { NativeSocket } from "../network/socket";
 
 export declare class NativeAgent implements ImplicitlyCopyable {
@@ -6,7 +6,7 @@ export declare class NativeAgent implements ImplicitlyCopyable {
 }
 
 export declare function newAgent(free: uint32, total: uint32, timeout: uint32, newest: boolean): NativeAgent;
-export declare function globalPool(secure: boolean): NativeAgent;
+export declare function globalPool(): NativeAgent;
 export declare function idlePool(agent: NativeAgent): NativePool;
 export declare function generation(agent: NativeAgent): uint64;
 export declare function track(agent: NativeAgent, socket: NativeSocket): void;

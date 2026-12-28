@@ -102,7 +102,7 @@ export class Server {
 }
 
 function buildServer(options: ServerOptions): Server {
-    const listener = new Listener(new ListenOptions(), null);
+    const listener = new Listener(new ListenOptions());
     return new Server(new ServerHandle(options, move(listener)));
 }
 

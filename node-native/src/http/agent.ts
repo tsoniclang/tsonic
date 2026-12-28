@@ -1,11 +1,10 @@
 import { Connection } from "../network/connection";
 import { NativeSocket, socketKeepAlive, socketNoDelay } from "../network/socket";
-import { TlsOptions } from "../network/context";
-import { checkout, makeRoom, store } from "../network/pool";
+import { makeRoom } from "../network/context";
+import { checkout, store } from "../network/pool";
 import { Waiters } from "../streams/wait";
 import { NativeAgent, idlePool, globalPool, newAgent, track, untrack, generation } from "./pool";
 import type { AgentOptions } from "../http";
-import type { ConnectOptions } from "../tls/options";
 
 const unlimited: uint32 = 4294967295;
 
@@ -15,22 +14,20 @@ export class Manager {
     readonly delay: uint32;
     readonly total: uint32;
     readonly limit: uint32;
-    readonly secure: ConnectOptions | null;
     readonly changed: Waiters;
     private readonly active: Mutex<string[]>;
 
-    constructor(secure: boolean) {
-        this.native = globalPool(secure);
+    constructor() {
+        this.native = globalPool();
         this.keep = true;
         this.delay = 1000;
         this.total = unlimited;
         this.limit = unlimited;
-        this.secure = null;
         this.changed = new Waiters();
         this.active = new Mutex<string[]>([]);
     }
 
-    constructor(options: AgentOptions, defaults: owned<ConnectOptions | null>) {
+    constructor(options: AgentOptions) {
         const order = options.scheduling ?? "lifo";
         if (order !== "lifo" && order !== "fifo") {
             throw new Error("ERR_INVALID_ARG_VALUE: Expected lifo or fifo scheduling");
@@ -44,7 +41,6 @@ export class Manager {
         this.delay = options.keepAliveMsecs ?? 1000;
         this.total = total;
         this.limit = perKey === 0 ? unlimited : perKey;
-        this.secure = move(defaults);
         this.changed = new Waiters();
         this.active = new Mutex<string[]>([]);
     }
@@ -81,13 +77,11 @@ export class Destination {
     readonly host: string;
     readonly port: uint16;
     readonly key: string;
-    readonly tls: TlsOptions | null;
 
-    constructor(host: string, port: uint16, tls: owned<TlsOptions | null>, policy: string) {
+    constructor(host: string, port: uint16) {
         this.host = host;
         this.port = port;
-        this.tls = move(tls);
-        this.key = `${host.byteCount}:${host}:${port}:${policy}`;
+        this.key = `${host.byteCount}:${host}:${port}`;
     }
 }
 
@@ -193,7 +187,7 @@ export class Lease {
         try {
             if (wire !== null && !upgrade) {
                 if (save) store(idlePool(native), this.peer.key, wire);
-                else wire.finishNow();
+                else wire.abort();
             }
         } finally {
             if (reserved) this.manager.value.leave(this.peer.key);
@@ -218,7 +212,7 @@ export async function acquire(lease: owned<Shared<Lease>>): Task<Connection> {
         const available = lease.value.begin(count);
         const wire = lease.value.current();
         if (available === null) {
-            await wire.connect(lease.value.peer.host, lease.value.peer.port, lease.value.peer.tls);
+            await wire.connect(lease.value.peer.host, lease.value.peer.port);
         }
         lease.value.connected(wire.socket());
         return move(wire);

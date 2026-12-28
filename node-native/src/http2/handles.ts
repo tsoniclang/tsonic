@@ -76,7 +76,6 @@ export class Session {
     readonly engine: NativeSession;
     readonly registry: Shared<Registry> | null;
     readonly authority: string;
-    readonly secure: boolean;
     readonly active: Mutex<Map<uint32, StreamPlatform>>;
     readonly pings: Mutex<Shared<Ping>[]>;
     readonly ready: Atomic<boolean>;
@@ -94,12 +93,11 @@ export class Session {
     readonly failure: Mutex<string | null>;
 
     constructor(socket: owned<SocketHandle>, engine: NativeSession, registry: owned<Shared<Registry> | null>,
-        authority: string, secure: boolean) {
+        authority: string) {
         this.socket = move(socket);
         this.engine = engine;
         this.registry = move(registry);
         this.authority = authority;
-        this.secure = secure;
         this.active = new Mutex<Map<uint32, StreamPlatform>>(new Map<uint32, StreamPlatform>());
         this.pings = new Mutex<Shared<Ping>[]>([]);
         this.ready = new Atomic<boolean>(false);

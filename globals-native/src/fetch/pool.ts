@@ -1,5 +1,6 @@
 import type { Connection } from "../network/connection";
-import { NativePool, checkout as take, store as save } from "../network/pool";
+import type { NativePool } from "../network/context";
+import { checkout as take, store as save } from "../network/pool";
 
 declare function fetchPool(): NativePool;
 

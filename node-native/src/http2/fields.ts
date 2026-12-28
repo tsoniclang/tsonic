@@ -51,7 +51,7 @@ export class Block {
             if (!found) { fields.add(":method"); fields.add(copy(method)); }
             if (!authority) { fields.add(":authority"); fields.add(copy(request.value.authority)); }
             if (method !== "CONNECT") {
-                if (!scheme) { fields.add(":scheme"); fields.add(request.value.secure ? "https" : "http"); }
+                if (!scheme) { fields.add(":scheme"); fields.add("http"); }
                 if (!path) { fields.add(":path"); fields.add("/"); }
             }
         } else if (!trailers && !code) {

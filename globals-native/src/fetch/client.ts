@@ -3,12 +3,11 @@ import { AbortSignal } from "../abort";
 import { EventSubscription } from "../events";
 import { Connection } from "../network/connection";
 import { Body, Header, Request as Message, request } from "../network/http";
-import { TlsOptions } from "../network/tls";
 import { ReadableStream } from "../streams";
 import type { StreamLifetime } from "../streams/read";
 import { reportError } from "../subscriptions/report";
 import { URL } from "../url";
-import { Endpoint } from "../url/endpoint";
+import { Endpoint, requirePlain } from "../url/endpoint";
 import { BodyHold } from "./body";
 import { dataResponse } from "./data";
 import { Headers } from "./headers";
@@ -133,6 +132,7 @@ class Route {
         let next = new URL(location, this.url.href());
         next.setHash("");
         if (next.username() !== "" || next.password() !== "") throw new Error("fetch failed");
+        requirePlain(next.protocol());
         if (next.origin() !== this.url.origin()) changeOrigin(this.headers);
         if (((status === 301 || status === 302) && this.method === "POST") ||
             (status === 303 && this.method !== "GET" && this.method !== "HEAD")) {
@@ -159,7 +159,7 @@ async function exchange(input: owned<RequestHead>, address: owned<URL>): Task<Re
     while (true) {
         input.signal.throwIfAborted();
         const scheme = route.url.protocol();
-        if (scheme !== "https:" && scheme !== "http:") throw new Error("fetch failed");
+        if (scheme !== "http:") throw new Error("fetch failed");
         const endpoint = new Endpoint(route.url);
         const key = route.url.origin();
         const available = retry ? null : checkout(key);
@@ -170,8 +170,7 @@ async function exchange(input: owned<RequestHead>, address: owned<URL>): Task<Re
         const message = route.message(endpoint.target, replace(stream, null));
         try {
             if (!reused) {
-                const tls = endpoint.secure ? new TlsOptions(endpoint.hostname) : null;
-                await connection.connect(endpoint.hostname, endpoint.port, tls);
+                await connection.connect(endpoint.hostname, endpoint.port);
             }
             const result = await request(connection, move(message));
             const { status, reason, headers, body } = move(result);
@@ -212,6 +211,7 @@ export async function send(input: owned<RequestHead>): Task<Response> {
         input.handle.body.body();
         return await verified(dataResponse(url, input.signal), metadata);
     }
+    requirePlain(url.protocol());
     const answer = await exchange(move(input), move(url));
     return await verified(move(answer), metadata);
 }

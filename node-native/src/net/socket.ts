@@ -1,6 +1,5 @@
 import { dispatch, Listeners, emitError, emitUncaught } from "../events/transport";
 import { Connection } from "../network/connection";
-import { TlsOptions } from "../network/context";
 import { socketName, socketReset, socketNoDelay, socketKeepAlive } from "../network/socket";
 import { addressFamily } from "../network/address";
 import { Timeout, setTimeout } from "../timers";
@@ -78,7 +77,7 @@ export class Wire {
         if (this.destroyed.load()) return;
         this.destroyed.store(true);
         this.online.store(false);
-        this.connection.finishNow();
+        this.connection.abort();
         this.changed.wake();
         if (this.accepted !== null) this.accepted.value.leave();
         using guard = this.timer.lock();
@@ -226,11 +225,11 @@ function begin(endpoint: Weak<Endpoint>, reconnect: boolean): Shared<Wire> {
 }
 
 async function dial(
-    owner: owned<Weak<Endpoint>>, destination: owned<Destination>, options: owned<TlsOptions | null>, reconnect: boolean
+    owner: owned<Weak<Endpoint>>, destination: owned<Destination>, reconnect: boolean
 ): Task<void> {
     const wire = begin(owner, reconnect);
     try {
-        await wire.value.connection.connect(destination.addresses(), options, destination.limit, destination.local);
+        await wire.value.connection.connect(destination.addresses(), destination.limit, destination.local);
         const socket = wire.value.connection.socket();
         if (addressFamily(socketName(socket, false)) !== 0) socketNoDelay(socket, true);
         wire.value.online.store(true);
@@ -348,12 +347,12 @@ export class SocketHandle implements Copyable {
 
     wire(): Shared<Wire> { return this.endpoint.value.wire(); }
 
-    async connect(options: ConnectOptions, tls: TlsOptions | null, reconnect: boolean): Task<void> {
-        await dial(this.endpoint.weak(), new Destination(options), copy(tls), reconnect);
+    async connect(options: ConnectOptions, reconnect: boolean): Task<void> {
+        await dial(this.endpoint.weak(), new Destination(options), reconnect);
     }
 
     async path(path: string, reconnect: boolean): Task<void> {
-        await dial(this.endpoint.weak(), new Destination(path), null, reconnect);
+        await dial(this.endpoint.weak(), new Destination(path), reconnect);
     }
 
     read(): Task<uint8[] | null> { return read(this.endpoint.weak(), this.wire(), false); }

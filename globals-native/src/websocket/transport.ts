@@ -3,7 +3,6 @@ import { Endpoint } from "../url/endpoint";
 import { crypto } from "../crypto";
 import { encodeBytes } from "../text/base64";
 import { Connection } from "../network/connection";
-import { TlsOptions } from "../network/tls";
 import { token, trimOWS } from "../network/headers";
 import { Header, Request, request } from "../network/http";
 
@@ -98,8 +97,7 @@ export async function handshake(connection: owned<Connection>, target: owned<Sha
     const challenge = key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     const digest = await crypto.subtle().digest("SHA-1", challenge.toBytes());
     const host = target.value.endpoint.hostname;
-    const tls = target.value.endpoint.secure ? new TlsOptions(host) : null;
-    await connection.connect(host, target.value.endpoint.port, tls);
+    await connection.connect(host, target.value.endpoint.port);
     const response = await request(connection, offer(target.value, key));
     if (response.status !== 101) throw rejected();
     const protocol = check(response.headers, encodeBytes(digest, false), target.value.protocols);

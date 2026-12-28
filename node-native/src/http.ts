@@ -27,14 +27,14 @@ export class AgentOptions implements ImplicitlyCopyable {
 export class Agent implements Copyable {
     private readonly pool: Shared<Manager>;
 
-    constructor() { this.pool = new Shared<Manager>(new Manager(new AgentOptions(), null)); }
-    constructor(options: AgentOptions) { this.pool = new Shared<Manager>(new Manager(options, null)); }
+    constructor() { this.pool = new Shared<Manager>(new Manager(new AgentOptions())); }
+    constructor(options: AgentOptions) { this.pool = new Shared<Manager>(new Manager(options)); }
     constructor(slot: AgentSlot) { this.pool = copy(slot.value); }
     select(slot: mut<AgentSlot>): void { slot.value = copy(this.pool); }
     destroy(): void { destroy(this.pool.value.native); }
 }
 
-export function globalAgent(): Agent { return new Agent(new AgentSlot(new Shared<Manager>(new Manager(false)))); }
+export function globalAgent(): Agent { return new Agent(new AgentSlot(new Shared<Manager>(new Manager()))); }
 export function METHODS(): string[] { return methods(); }
 export function STATUS_CODES(): Map<uint32, string> { return statuses(); }
 

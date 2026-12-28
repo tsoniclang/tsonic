@@ -1,18 +1,8 @@
 import { emitError, watchSource } from "../events/transport";
-import { SocketHandle } from "../net/socket";
-import { tlsAlpn } from "../network/tls";
 import { prematureCloseMessage } from "../stream/state";
 import { nativeFeed, nativeOutput } from "./engine";
 import { SessionPlatform, destroySession, setSessionTimeout } from "./handles";
 import { accepted, drain } from "./delivery";
-
-export function checkTransport(socket: SocketHandle): void {
-    const wire = socket.wire();
-    const secure = wire.value.connection.session();
-    if (secure !== null && tlsAlpn(secure) !== "h2") {
-        throw new Error("ERR_HTTP2_SESSION_ERROR: ALPN did not select h2");
-    }
-}
 
 function fail(owner: SessionPlatform, error: Error): void {
     if (owner.value.closed.load()) return;

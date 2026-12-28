@@ -2,24 +2,19 @@ import { EventSubscription } from "../events";
 import { AddressInfo, ConnectOptions, ServerOptions as ListenOptions } from "../net/addresses";
 import { ServerHandle as Listener } from "../net/server";
 import { SocketHandle } from "../net/socket";
-import { TlsOptions } from "../network/context";
-import { buildServer as secureListener } from "../tls/handles";
-import { ConnectOptions as SecureOptions, ServerOptions as TlsServerOptions } from "../tls/options";
-import { clientOptions } from "../tls/settings";
 import { URL } from "../url";
-import { Endpoint } from "../url/endpoint";
-import { checkTransport, handshake, start } from "./driver";
+import { Endpoint, requirePlain } from "../url/endpoint";
+import { handshake, start } from "./driver";
 import { Accept, Failure, Notify, Registry, Request, Session } from "./handles";
 import {
-    ClientSessionOptions, SecureServerOptions, ServerOptions, SettingsSnapshot, snapshot, validateClientSessionOptions
+    ClientSessionOptions, ServerOptions, SettingsSnapshot, snapshot, validateClientSessionOptions
 } from "./options";
 import { startEngine } from "./session";
 import { ClientHttp2Session } from "./sessions";
 
 async function accept(registry: owned<Shared<Registry>>, socket: owned<SocketHandle>): Task<void> {
-    checkTransport(socket);
     const engine = startEngine(true, registry.value.maximum, registry.value.settings);
-    const owner = new Shared<Session>(new Session(move(socket), engine, move(registry), "", false));
+    const owner = new Shared<Session>(new Session(move(socket), engine, move(registry), ""));
     start(owner);
 }
 
@@ -74,51 +69,22 @@ export class ServerHandle {
 }
 
 export function buildServer(options: ServerOptions): ServerHandle {
-    const listener = new Listener(new ListenOptions(), null);
+    const listener = new Listener(new ListenOptions());
     return new ServerHandle(move(listener), snapshot(options.settings), options.peerMaxConcurrentStreams);
-}
-
-export function buildSecureServer(options: owned<SecureServerOptions>): ServerHandle {
-    let settings = new TlsServerOptions(copy(options.key), copy(options.cert));
-    settings.ca = options.ca;
-    settings.passphrase = options.passphrase;
-    settings.minVersion = options.minVersion;
-    settings.maxVersion = options.maxVersion;
-    settings.sniCallback = replace(options.sniCallback, null);
-    if (options.alpnProtocols === null) settings.alpnProtocols = ["h2"];
-    else settings.alpnProtocols = replace(options.alpnProtocols, null);
-    const listener = secureListener(move(settings));
-    return new ServerHandle(copy(listener.server), snapshot(options.settings), options.peerMaxConcurrentStreams);
-}
-
-function security(target: Endpoint, options: ClientSessionOptions): TlsOptions | null {
-    if (!target.secure) return null;
-    let config = new SecureOptions(target.hostname, uint32(target.port));
-    config.servername = options.servername;
-    config.ca = options.ca;
-    config.cert = options.cert;
-    config.key = options.key;
-    config.passphrase = options.passphrase;
-    config.minVersion = options.minVersion;
-    config.maxVersion = options.maxVersion;
-    config.rejectUnauthorized = options.rejectUnauthorized;
-    config.alpnProtocols = ["h2"];
-    return clientOptions(config);
 }
 
 export async function connectTask(authority: string, options: ClientSessionOptions): Task<ClientHttp2Session> {
     validateClientSessionOptions(options);
     const url = new URL(authority);
-    if (url.protocol() !== "https:" && url.protocol() !== "http:") {
-        throw new Error("ERR_INVALID_PROTOCOL: HTTP/2 requires HTTP or HTTPS");
+    requirePlain(url.protocol());
+    if (url.protocol() !== "http:") {
+        throw new Error("ERR_INVALID_PROTOCOL: HTTP/2 requires HTTP");
     }
     const target = new Endpoint(url);
-    const tls = security(target, options);
     const engine = startEngine(false, options.peerMaxConcurrentStreams ?? 100, snapshot(options.settings));
     const socket = new SocketHandle();
-    await socket.connect(new ConnectOptions(target.hostname, uint32(target.port)), tls, false);
-    checkTransport(socket);
-    const owner = new Shared<Session>(new Session(move(socket), engine, null, url.host(), target.secure));
+    await socket.connect(new ConnectOptions(target.hostname, uint32(target.port)), false);
+    const owner = new Shared<Session>(new Session(move(socket), engine, null, url.host()));
     await handshake(copy(owner));
     return new ClientHttp2Session(move(owner));
 }
