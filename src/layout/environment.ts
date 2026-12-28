@@ -74,6 +74,7 @@ export class Environments {
     private shared: Uint32Vector;
     private transfers: PairIndex;
     private tokens: Uint32Vector;
+    namedJobs: PairIndex;
     suppliers: PairIndex;
     views: PairIndex;
 
@@ -101,6 +102,7 @@ export class Environments {
     constructor(program: Program, selected: Selection, releasing: Releasing) {
         this.transfers = new PairIndex();
         this.tokens = zeros(program.types.count());
+        this.namedJobs = new PairIndex();
         this.suppliers = new PairIndex();
         this.views = new PairIndex();
         this.stored = zeros(program.types.count());

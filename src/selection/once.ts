@@ -89,7 +89,10 @@ function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: Pa
                     markJob(program, layout, body, source, fillers);
                     continue;
                 }
-                if (is<Id<InstanceKey>>(source) && !is<Id<Slot>>(value)) continue;
+                if (is<Id<InstanceKey>>(source)) {
+                    if (is<Id<Slot>>(value)) layout.environments.namedJobs.insert(body, value.position, source.position);
+                    continue;
+                }
                 return new Refusal("RUST_LINK", "A forwarded bounded job needs its checked supplier at the invocation", siteOf(program, row.origin));
             }
             if (is<Id<Slot>>(value) && isTemporary(code.body.slot(value))) {

@@ -1,4 +1,5 @@
 import { viewPath } from "../../layout/view.js";
+import { boundReceiver } from "@source/external";
 import { roleAcknowledged } from "@core/storage/origin";
 import { releasedElement } from "@program/types/type-contents";
 import { callableType, plainTable } from "../../layout/deliveries.js";
@@ -10,7 +11,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
 import { callerLoan, pointer } from "../../layout/loan.js";
-import { argument, Position, returnsInput } from "./argument.js";
+import { argument, jobArgument, Position, returnsInput } from "./argument.js";
 import type { Slot } from "@core/storage/slot";
 import { atomicCall, sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
@@ -140,6 +141,14 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = code.body.taken(code.body.at(row.inputs, i));
         if (is<Id<Slot>>(input)) {
+            const bound = is<Id<ExternalKey>>(target) ? program.external(target).rules.input(i).bound : null;
+            if (bound !== null && bound.same(boundReceiver)) {
+                const named = jobArgument(tree, frame, program, code, input);
+                if (named !== null) {
+                    args.append(named);
+                    continue;
+                }
+            }
             const value = taken(tree, frame, program, input);
             if (value === null) return null;
             const slot = code.body.slot(input);
