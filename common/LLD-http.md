@@ -201,12 +201,9 @@ twenty result bytes. Require the same value in exactly one accept
 field. This check establishes protocol agreement. It does not verify
 the peer's identity.
 
-Keep the digest private to this operation. Follow
-[RFC 3174 §§4–6](https://www.rfc-editor.org/rfc/rfc3174#section-6.2).
-Append one set bit, zeros and the original bit count in eight bytes.
-Count padding in uint64. Use big-endian words, a circular sixteen-word
-schedule and wrapping uint32 arithmetic. The opening needs no crypto
-provider or target call. Include the RFC 6455 §1.3 example, an altered
+Use SHA-1 from the [common digest engine](LLD-crypto.md#2-hash-state).
+Keep the challenge and response encoding here. Do not import a
+public crypto provider. Include the RFC 6455 §1.3 example, an altered
 key, duplicate accept fields and a wrong digest in the joint run.
 
 ## 8. Fetch content decoding
@@ -236,19 +233,9 @@ the padded or unpadded base64 values in their existing normalized form.
 Return a fresh readable response on a match and fail on mismatch.
 Do not load the public crypto provider.
 
-Use [RFC 6234 §§4–6](https://www.rfc-editor.org/rfc/rfc6234#section-6).
-Use the same big-endian padded word reader and output byte order as §7.
-The byte length is uint32. Count bits and rounded block positions in
-uint64, including the mandatory one bit. The upper eight length bytes
-of a SHA-384 or SHA-512 block are always zero. No padded copy of the
-message is needed.
-
-Use the eight prescribed initial words for each digest. Keep a
-sixteen-word schedule. The shared round function works on uint32 for
-64 rounds or uint64 for 80. The rotations, logical shifts, constants
-and wrapping additions must all use the selected width. SHA-384 takes
-six final words with its own initial state. The other two take all
-eight. Never use a SHA-512 prefix with the SHA-512 initial values as
-SHA-384. Reject an unknown width. Joint cases include published empty
+Use the same [common digest engine](LLD-crypto.md#2-hash-state)
+as the opening response. Pass the selected canonical name and
+the borrowed bytes without a padded copy of the message.
+Reject an unknown width. Joint cases include published empty
 and abc vectors, lengths 55, 56, 63, 64, 111, 112, 127 and 128, mixed
 metadata strengths and a one-byte mismatch after decompression.

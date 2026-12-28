@@ -24,6 +24,10 @@ The shared check takes an already parsed scheme at the point of a transport atte
 
 For fetch, examine the initial URL before body transfer and each resolved redirect before replay, DNS, socket creation or emission of bytes to the next endpoint. Preserve manual redirect and redirect-error behavior. In follow mode, preserve the limit, relative resolution, method changes, single-use body errors, stripping credentials when crossing origins, disposal of each abandoned response and the original cancellation signal. A check of the final URL after a platform auto-follow is too late. The current JavaScript fetch bridge uses automatic redirects. Require a redirect observer before transport or implement controlled manual hops with the full existing behavior. Cover a loopback redirect to a listener which records zero accepted TCP connections. For HTTP/2 keep cleartext sessions and reject secure options before opening a socket. Verify plain paths reference no TLS modules or symbols.
 
+## Digests and random bytes
+
+[Digest operations](LLD-crypto.md) define the v1 subset and shared hash state.
+
 ## First calculation
 
 Use a single ets SHA-256 implementation for Rust and Mojo. .NET and Node use their own hash operations. The public digest APIs retain validation, ownership, encoding and their asynchronous contract. Put the following internal operations under common/hash/sha256.ts.
@@ -502,7 +506,7 @@ Transfer the owned callback directly to common:tasks.microtask. Drain the execut
 
 ### Modules outside the current review
 
-Leave node:crypto and js:crypto and their own submodules unchanged while their designs are deferred. Only those paths are omitted from the direct-import check. Check every other path, including any attempt to introduce a locale adapter. They grant no demand, exemption for a sibling or right to add suppliers. Continue checking all common calls, manifests and suppliers. Remove each exclusion with that module's conversion.
+Apply the same direct-import check to every native public module, including crypto and its submodules. Only common requests platform operations. Check all common calls, manifests and suppliers.
 
 #### Alarm ownership
 
