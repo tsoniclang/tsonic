@@ -183,54 +183,39 @@ from an import.
 
 * In `src/process.ts` call `std.os.abort` for immediate termination,
   `std.os.chdir` for a change of directory and `std.os.env` for changes
-  of environment on the program thread. Reject embedded zeros, empty
-  keys and equals in a key before a native call. A false result of set
-  or unset is a failure. Set replaces even an empty value.
+  of environment on the program thread. The shared client validates
+  keys and values before the native call. A false result of set or unset
+  is a failure. Set replaces even an empty value.
 * In `src/system/context.ts` read the variable once with `getenv`. A
-  single zero as the default distinguishes missing from empty. The
-  default is an ordinary Mojo String returned without passing it to C.
-  No environment value can contain a zero. Check the same key rule.
-  Worker identity and transfer of a channel belong to the executor.
-* Copy `std.sys.arg.argv` elements into the owned result in original
-  order. Preserve argument zero, empty arguments and non-ASCII text.
-  No native span escapes. For `monotonicTime` read the same signed
-  nanosecond observation as `src/clock.ts`. Convert to unsigned only for
-  the floor clock. Never use that observation as a process birth time.
+  single zero as the Mojo default distinguishes missing from empty. The
+  default is returned as a String without passing it to C. No native
+  environment value can contain a zero. Keep this API detail here.
+* Convert `std.sys.arg.argv` elements from the native static span into
+  owned strings in original order. Keep argument zero, empty arguments
+  and non-ASCII text. No native span escapes. The floor clock is the one
+  nanosecond observation. Shared code owns the other views of time.
 * `src/system/host.ts` reads `CompilationTarget.is_linux` for the target
-  of compilation. `src/os.ts` uses the supported Linux or Darwin system
-  name and x86-64 or ARM64 architecture. These are target facts. The
-  running kernel's machine name requires its own query. Read logical
-  processors with `num_logical_cores`. Do not invent a processor count.
-* Resolve real user ids with `getuid` and user records with `getpwuid`
-  or `getpwnam`. Project only name, ids, login shell and home from one
-  owned observation. A lookup failure propagates. `accountFolder` is
-  the account data, independent of the HOME override handled by the
-  client. Effective identity, group lookup and credential changes need
-  distinct platform operations.
+  of compilation. `src/os.ts` reads the architecture of the supported
+  64-bit x86 or ARM target and the logical processor count from
+  `num_logical_cores`. The running kernel's machine name requires its
+  own query. Shared code owns system names and tables.
+* Resolve user records with `std.pwd.getpwuid` or `getpwnam`. Project
+  name, ids, login shell and home from one owned native observation.
+  Keep account selection, defaults and individual field requests in the
+  common client. Effective identity and group queries need independent
+  native support. Wait for the common shape before supplying a record.
 
-### Children and remaining services
+### Services still open
 
-In `src/child_process/system.ts` an owned preparation retains validated
-arguments, executable, optional working folder and an optional complete
-environment. Keep an empty environment different from inheritance.
-Validate with `common:process/arguments` before retaining a sequence.
-Keep the three stream choices and detached flag independent. The
-caller may configure a plan through another reference to its identity.
-Use a single shared, locally synchronized owner. Never hold a guard
-over a wait or a call to another executor.
+The common client owns the prepared child, validation, arguments,
+environment and stream choices. The [common child state](../common/LLD.md#child-process-collection)
+owns status, pipe ownership, limits, timeout policy and collection.
+Leave launch, wait, signal and stream operations open until a checked
+supplier supports them together. No shell conversion or dummy handle.
 
-The [common child state](../common/LLD.md#child-process-collection) owns
-status, pipe ownership, limits, timeout policy and collection. A platform
-owner gives it one real child and one ChildIO. No command string can
-preserve an argument vector, environment and pipe ownership. Leave
-launch, wait, signal and stream operations open until the checked
-supplier supports these together. No shell conversion or dummy handle.
-
-Use the common controller calculation for process memory. Leave the
-result open without address-space and physical bounds. Keep missing
-host queries, credentials, process resources, streams, program exit
-state, worker state, terminal dimensions, signal and error tables open
-until the corresponding provider exists. Do not supply dummy values.
+Leave platform queries for memory bounds, credentials, process resources,
+streams, terminal dimensions and worker identity open until the
+corresponding provider exists. Keep policies and state in common.
 Check argument order, present empty and absent variables, retained
 account fields, forbidden key bytes, missing users and the shared
 child cases with the completed group.
