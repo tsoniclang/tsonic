@@ -52,7 +52,7 @@
       ]
     },
     {
-      "rule": "select across bounds by arguments, never result, receiver permission or declaration order",
+      "rule": "check receiver eligibility before comparing arguments across bounds, independently of result and declaration order",
       "cases": [
         { "name": "select-across-bounds-by-arguments-1", "accepted": true },
         { "name": "select-across-bounds-by-arguments-2", "accepted": true },
@@ -60,10 +60,7 @@
           "name": "select-across-bounds-by-arguments-3",
           "refused": [{ "code": "CALL04", "at": "(item.f)(true)", "start": 122, "end": 136, "related": [{ "at": "f", "start": 44, "end": 45 }] }]
         },
-        {
-          "name": "select-across-bounds-by-arguments-4",
-          "refused": [{ "code": "CALL04", "at": "(item.f)(true)", "start": 137, "end": 151, "related": [{ "at": "f", "start": 59, "end": 60 }] }]
-        },
+        { "name": "select-across-bounds-by-arguments-4", "accepted": true },
         { "name": "select-across-bounds-by-arguments-5", "accepted": true },
         {
           "name": "select-across-bounds-by-arguments-6",
