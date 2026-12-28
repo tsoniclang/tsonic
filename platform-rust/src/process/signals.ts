@@ -3,7 +3,7 @@ import { File } from "std::fs";
 import { Error as IoError } from "std::io";
 import { OwnedFd } from "std::os::fd";
 import { UnixStream } from "std::os::unix::net";
-import { processSlot } from "../loop";
+import { slot, process } from "../loop";
 import { EBUSY, EINTR, EAGAIN, EWOULDBLOCK } from "libc";
 import { Previous, install, restore } from "../native";
 
@@ -73,7 +73,7 @@ function drain(stream: mut<UnixStream>, nativeCode: (error: Error) => int32 | nu
 }
 
 export function register(number: int32, nativeCode: (error: Error) => int32 | null): File {
-    const channels = processSlot<Mutex<Slot[]>>(create);
+    const channels = slot<Mutex<Slot[]>>(process, create);
     using guard = channels.value.lock();
     const index = uint32(number);
     let stream = guard.value[index].open();
@@ -84,7 +84,7 @@ export function register(number: int32, nativeCode: (error: Error) => int32 | nu
 }
 
 export function unregister(number: int32): void {
-    const channels = processSlot<Mutex<Slot[]>>(create);
+    const channels = slot<Mutex<Slot[]>>(process, create);
     using guard = channels.value.lock();
     guard.value[uint32(number)].deactivate(number);
 }

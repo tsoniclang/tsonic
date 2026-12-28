@@ -8,7 +8,7 @@ import {
     winsize, TIOCGWINSZ, termios, tcgetattr, tcsetattr, cfmakeraw, TCSANOW,
     VMIN, VTIME, EINTR, ENOTTY, EBADF, EINVAL
 } from "libc";
-import { slot } from "../loop";
+import { slot, executor } from "../loop";
 
 export type Terminal = { size: uint32 | null };
 
@@ -106,6 +106,6 @@ export function retireTerminal(state: owned<TerminalState>): void {
 }
 
 export function rawMode(enabled: boolean | null): boolean {
-    const state = slot<TerminalState>(terminalState);
+    const state = slot<TerminalState>(executor, terminalState);
     return updateRawMode(state.value, enabled);
 }

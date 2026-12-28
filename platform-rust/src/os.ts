@@ -6,7 +6,7 @@ import { Interfaces, snapshot } from "./system/interfaces";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
-import { processSlot } from "./loop";
+import { slot, process } from "./loop";
 import {
     uname, getloadavg, sysconf, mach_host_self, host_statistics64, host_processor_info, munmap,
     utsname, c_char, getpriority, setpriority, PRIO_PROCESS, __errno_location, __error,
@@ -148,7 +148,7 @@ function createHost(): MachHost {
 }
 
 function hostPort(): uint32 {
-    return processSlot<MachHost>(createHost).value.port;
+    return slot<MachHost>(process, createHost).value.port;
 }
 
 function setting(key: int32): int64 {

@@ -2,7 +2,7 @@ import { Mutex } from "lang:threads";
 import { unsafe } from "lang:unsafe";
 import { address } from "./pointers";
 import { adopt, Endpoint } from "./io";
-import { processSlot } from "./loop";
+import { slot, process } from "./loop";
 import { register as registerSignal, unregister } from "./process/signals";
 import { File, read_to_string } from "std::fs";
 import { linux } from "./system/host";
@@ -199,7 +199,7 @@ function createMaskLock(): Mutex<MaskLock> {
 }
 
 export function fileMask(mask: uint32 | null): uint32 {
-    const lock = processSlot<Mutex<MaskLock>>(createMaskLock);
+    const lock = slot<Mutex<MaskLock>>(process, createMaskLock);
     using guard = lock.value.lock();
     if (mask !== null) {
         const bits = mask & 0o777;
