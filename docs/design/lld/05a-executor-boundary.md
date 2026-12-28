@@ -92,3 +92,43 @@ provider depend on itself. Keep cycle rejection intact. Check a
 listener success, refusal and replacement, task priority and fallback,
 a live question that reports then returns true, and admission of
 sibling work after acceptance. Check the final status and stderr.
+
+## Consuming worker entry
+
+Implement shared part 16 and common LLD-tasks at reached runtime keys.
+Both starts take the single owned, nullary, consuming Sendable job at
+input zero. Invoke its selected dispatch with the saved binding. The
+signature gives the closed payload. Use Unit for void, returning it
+after the call. Select the same item type and release policy as Task
+for either result, including an owned record with a release hook.
+The callable rules are in [part 4](04-functions.md#consuming-calls-and-thread-guarantees).
+
+Use a single job owner for both starts. An atomic claim transfers the
+callback to execution or unstarted retirement. Run the body under
+Loop.Run on the worker. End the job before leaving the loop and before
+publishing the outcome. If cleanup fails after a result was produced,
+end that result. Keep the original failure when cleanup follows an
+error. A failed start retires the unclaimed callback once on the
+submitting thread and fails synchronously. Never retry the operation.
+
+* thread.handle is the sole platform owner, a Foreign containing a
+  dedicated completion with IDisposable. thread.spawn starts one
+  System.Threading.Thread. thread.join consumes that owner, joins the
+  actual thread, takes the result or propagates the original failure,
+  and retires the handle even on failure. It never pumps the caller's
+  dispatcher. Dispose without a join detaches without waiting or
+  cancelling. Serialize detachment and publication under a private lock.
+  Whoever observes both takes any unclaimed result and ends it outside
+  the lock. The worker retains the completion through publication.
+  No job, release hook or dispatcher action runs under the lock.
+* task.spawn queues the same job on Task.Run. Account for the pending
+  producer with Events.Start before suspension and balance it once on
+  delivery or detachment. Native owns the only recipient. Deliver on the
+  caller's loop. Closing revokes resumption, retires an unclaimed job or
+  leaves a running job responsible for completion. A late successful
+  result goes to its release policy once. A cancelled job has no result.
+  Preserve the separate start, delivery and close failure paths.
+
+Exercise dedicated success, void, worker error, dropping before and
+after completion, competing close and completion, and a taken capture.
+Check the pooled result, void, error, close and the caller's thread.

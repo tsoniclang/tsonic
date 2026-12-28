@@ -520,14 +520,9 @@ on every exit including registration failure.
   its place without a recursive offer. Return to the calling listener
   dispatch on all three paths. Keep the original origin and detail when
   the report escapes.
-* task.spawn moves the input and operation into one worker. Carry the
-  closed payload in the result transport. A worker targeting Task<void>
-  calls its void operation once as a statement and returns default Unit
-  only on success. A value worker returns the result of that single call.
-  Release the callback in the same finally on both paths. Propagate a
-  failing call without fabricating a result. Deliver the answer to one
-  dispatcher recipient. Closing the wait revokes delivery
-  without waiting for the worker. End a late output once with its policy.
+* For task.spawn, thread.handle, thread.spawn and thread.join use the
+  [consuming worker entry](05a-executor-boundary.md#consuming-worker-entry).
+  The checked result supplies the CLR payload and release policy.
 * loop.slot stores an owned shared value per closed nominal type in
   the current Loop. Guard creation, undo a failed creation, give each
   caller a copy and release all installed values in reverse order on

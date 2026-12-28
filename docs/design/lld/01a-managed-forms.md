@@ -38,3 +38,23 @@ Resolve imported identifiers individually inside constructed types too.
 A typed use that the pass cannot account for excludes the substitution.
 A missing shared fact does not authorize a second inference of ownership,
 storage, readiness or failure in the backend.
+
+## Local forms with existing proofs
+
+Apply a proved ready call and wait pair even in a body with another
+suspension. Require a direct synchronous callee, matching slots and
+an empty close path. A physical frame keeps the other waits. Omit
+only each paired task home and its storage cleanup. Count callers
+using those same pairs for removing private wrappers. Use the same
+bounded scan transformation in a task with its own interruption state.
+Never move the saved extent through a label or a cleanup.
+
+A scalar optional local in a task may use Nullable if all touched
+positions accept it, including its frame slot. Keep external signatures,
+wait outputs, kept places and escaping aggregate representations intact.
+A private direct-only synchronous entry may take a read span when all
+its uses fit the ordinary call-bounded proof. A direct call may consume
+a scalar snapshot alongside literal operands. Preserve genuine callee
+and argument side effects. Use the local runtime name resolver for
+small float rounding and binding release actions. Map projected reads,
+explicit ends and text extension at their supplied source position.

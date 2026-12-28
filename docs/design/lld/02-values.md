@@ -129,7 +129,7 @@ Use Test's closed arms even when none match. For `let y:U=x` read the
 answer of `conversion(id)` for Widen, including the possible arms, payload, absence and access. Translate
 each present arm to its target tag, for example `U.Wrap(Detach(ref x))`.
 Preserve an existing interface delivery. Use the checked optional payload
-only for a genuine two-way optional. Null and undefined share absence.
+only for a genuine two-way optional. Null is the absence arm.
 [Part 3](03-loans-and-releases.md) owns lent unions. Interface and function
 values have separate data and dispatch identity, described in
 [part 4](04-functions.md). TypeEvidence, ClassForm and EndKind have

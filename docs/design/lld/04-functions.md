@@ -50,6 +50,28 @@ For a delivery, apply exactly the receiver projection of its selected arm to the
 Never re-evaluate its producer. Keep an entry with the common signature only if a callback needs the method itself or a choice remains.
 A callback registered for the same type does not make local calls indirect.
 
+### Consuming calls and thread guarantees
+
+Use the closed type id, including invocation mode and qualifications,
+for the dispatch table. Program.callableOnce identifies a consuming
+destination. For `once<() => T>`, preserve the checked take into the
+prepared owner before later arguments. Do not take it a second time
+at dispatch. A preparation failure, an abandoned owner, a failed call
+and a successful call all end the live environment on the checked route.
+Mutate its actual fields through Binding.Data. A taken field loses its
+contents there. End only remaining owners in reverse capture order.
+An incoming repeatable implementation keeps its own body and capture
+contract even when the caller has a single invocation right.
+
+`Shape & Sendable` and `(() => void) & Sendable` use the underlying
+interface and callable representation. Retain the selected suppliers,
+origins and modes for the destination, including changes of qualification.
+Program.threadQualified supplies the retained guarantee. Program.threadBound
+excludes transfer and sharing at the source class. Neither requires a CLR
+marker, a wrapper, a runtime test or a new inference from field layouts.
+The checked foreign invocation contract still governs retained calls.
+See [worker entry](05a-executor-boundary.md#consuming-worker-entry).
+
 ### A local capture of a caller's location
 
 For a synchronous arrow with no owned cleanup, follow every whole-slot transfer from the checked local construction to its calls. Require a
@@ -120,7 +142,7 @@ binder or source specialization.
 Use the prepared callee. A write in an argument cannot change it.
 Stage each supplied input once in input order,
 starting with the receiver when present. Each actual take consumes its
-temporary once. A hold of the callable is a read. A repeated observation cannot repeat a take. Preserve
+temporary once. Read the prepared callable at invocation. A repeated observation cannot repeat a take. Preserve
 the ordered uses even in an inlined native operation. If an argument
 fails before entry, end earlier live temporaries on the caller's route.
 The callee owns transferred inputs on entry, including a constructor or a
@@ -142,7 +164,7 @@ a completed change follows FailedEnd. A later result end is separate.
 | `Id<Instance>` | Use the named Instance. Direct static method. |
 | `Id<External>` | One validated link, static type arguments, receiver and exact conversions. Never retry another overload after failure. |
 | `SlotTarget` | Use the slot index of the first input's delivery. Pass the concrete receiver or the explicit first argument according to that method. |
-| `ValueTarget` | Hold the saved function with the supplied access through invocation. Calling it never consumes its owner. End a computed callee at its checked end. KnownCallable selects the instance, closure with its environment or external adapter directly. Otherwise use the closed callable alternatives. |
+| `ValueTarget` | Hold the saved function with the supplied access through invocation. For consuming calls take the owner at preparation and end it on the checked route. For repeatable calls retain the owner. KnownCallable selects the instance, closure with its environment or external adapter directly. Otherwise use the closed callable alternatives. |
 | `BuiltInTarget` | Dispatch by operation and closed type. For replace value use the declared type of the place. Parts 2 and 3 own collection, numeric, position, text, replacement, error and storage behavior. Section 13 owns patterns, part 5 shared primitives and part 6 the nonthrowing `unknown` operations. |
 
 ### Local checks and propagated failures
