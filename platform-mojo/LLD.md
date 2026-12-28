@@ -16,14 +16,14 @@ One scalar result is returned without retention or a callback. Preserve
 nonfinite results. A domain outside the real numbers requires a NaN
 result, never an unchecked call or a caller obligation.
 
-Use a bodyless declaration and one `foreign` row per function under
-shared parts 14 and 16 and Mojo libraries §17. Resolve the same name
-in `std.math` through the installed reader. Keep the ordinary import
-premise unchanged. The warranty here covers only these 21 scalar
-signatures of Mojo 1.3.0 on the CPU. A single Float64 is the width-one
-case. The inputs and result have no address, callback or retained
-state. The scalar paths have no shared mutable state or raising
-operation. They need no caller premise and can run on any thread.
+Import the 21 scalar operations from std.math under local names. At
+the platform function call the selected overload with float64 inputs
+and result. Acknowledge its residual condition in unsafe here. The
+caller of platform:math has no additional obligation. Shared part 14
+admits these pure operations on any thread from the pinned Mojo 1.3.0
+CPU evidence. A single Float64 is the width-one case. These paths take
+no address or callback and retain no state. Require the reader's actual
+projection, including any remaining failure or reentry facts.
 
 For the sources in `std/math/math.mojo` check sqrt at 215, cbrt at
 2273, exp at 523, log at 891, log2 at 945, log10 at 2160, sin at
@@ -76,11 +76,12 @@ existing directories, hard and symbolic links, directories passed to
 unlink, nonempty directories passed to rmdir, denied operations, a
 failed directory change and both termination forms in child processes.
 
-### 3.1. Written declarations for paths and terminal detection
+### 3.1. Ordinary imports for paths and terminal detection
 
-Use shared parts 14 and 16 to bind the six free functions to their
-installed `std.os` names. Keep them local to the platform package.
-Do not change the facts of an ordinary import.
+Import the six functions directly from std.os in fs and process/native.
+Use unsafe for each selected call. Keep the reader's program thread,
+failure and possible reentry checks. Do not restate its signatures in
+the platform package.
 
 In Mojo 1.3.0, `std/os/os.mojo` lines 384, 408, 448, 483 and 544
 accept path arguments through PathLike. Select the ordinary String
@@ -93,8 +94,8 @@ explicitly to mkdir. Its Int projection is int64 on supported CPUs.
 The terminal inquiry at line 598 takes an Int by value, raises
 nothing, stores nothing and consumes no descriptor. The caller
 checks for a negative number before converting it to int64. A
-false answer needs no service request. These declarations make no
-cross-thread promise. Check a directory, both sorts of links,
+false answer needs no service request. These calls stay on the
+program thread. Check a directory, both sorts of links,
 removal of a missing file and terminal and nonterminal descriptors.
 
 ### 3.2. Query the compilation target

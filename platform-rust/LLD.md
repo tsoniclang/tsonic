@@ -1088,17 +1088,13 @@ exclusive receiver. Neither form can consume the slice.
 
 ### S2.11. Worker calls to libc
 
-Use part 14, Linking a function from a platform module, and part 16,
-Functions in platform modules. Declare just the closed libc calls used
-by worker paths. Put forms common to both installations in
-src/system/worker.ts with adjacent rules. Follow parts 13 and 14 for
-native lookup of a proven inactive use. Check every declaration.
-Keep uncertain uses live. Name the original callable, including statfs,
-in the row even if the local identifier differs. Import each native
-type from its defining module. Keep the original ordinary imports
-for constants, value operations, calls outside the worker path
-and forms the reader cannot yet prove. Leave those unresolved forms
-visible to checking. Do not grant permission to a library or a name.
+Use ordinary imports from libc in each calling module under parts 13,
+14 and 16. Select the installed function and its types together. Keep
+the call in unsafe when it has a residual condition. The caller answers
+for that thread, storage, count, lifetime and all documented conditions.
+Do not attach a local declaration or a rules file to an installed name.
+One Rust operation can run on any thread. Transfer, sharing and lifetime
+checks on the actual arguments and results still apply.
 
 * Bind the exact projection for zone conversion with caller storage,
   a borrowed transfer, path and time operations, name and interface
@@ -1106,7 +1102,7 @@ visible to checking. Do not grant permission to a library or a name.
   terminal size or a child wait.
   Check the selected installation and its count, clock and resource
   widths. No wider generic. Bind only the writable winsize for ioctl.
-* Give each declaration its own premise about live storage, bounds,
+* Establish at each call the conditions on live storage, bounds,
   rights and retained results. Keep unsafe at the call. Preserve every
   write mode and escape restriction. Keep the host return value and
   errno test, including retries, before other calls. Never infer a
@@ -1118,24 +1114,19 @@ visible to checking. Do not grant permission to a library or a name.
 
 #### S2.11.1. Reentry at worker calls
 
-For each bound operation in system/worker.ts warrant no reentry into
-Tsonic during that call. These forms take no callback. A transfer,
-poll of terminal size, time conversion, path or process query and
-child wait return synchronously. The same holds for name, account and
-interface lookups and their paired releases. Their providers must not
-call back into Tsonic. Native signal delivery only posts to the owner.
-Keep this premise local to the selected declarations. Test that no
-other form receives it and keep the existing unsafe checks.
+Synchronous libc calls for transfers, poll, time conversion, path and
+process queries, child waits and the paired lookup and release calls
+take no Tsonic callback. Native signal delivery posts to the owner.
+Keep possible reentry whenever the installed reader cannot exclude it.
+Never use unsafe to discard the reader's failure or reentry facts.
 
 #### S2.11.2. System-specific worker declarations
 
-Keep clockid_t and nfds_t from libc in the shared declarations. Their
-selected widths govern the clock query and poll count. Select the
-getrlimit input explicitly under linux() with the unsigned Linux or
-signed Darwin form. Group each system declaration with the module
-that supplies its caller evidence as specified in S2.11.6. Keep the existing
-fixed-system choices at the calls. Do not omit a native lookup for
-a missing use, export or unresolved alias.
+Use the selected libc widths of clockid_t, nfds_t and the resource
+selector. Pass RLIMIT_AS directly to getrlimit on both systems. Keep
+the fixed-system choices at the calls whose names differ. Require each
+active name and explicit re-export. Omit only imports whose uses the
+shared system choice has proved inactive.
 
 Bind only the three inotify calls on Linux. On Darwin use the queue
 constructor and close-on-exec operation, thread and host rights,
@@ -1168,12 +1159,12 @@ map and mach_vm_deallocate in [XNU](https://github.com/apple-oss-distributions/x
 Verify repeated snapshots, accounting and release on a Mac before
 claiming runtime equivalence. No pointer to integer conversion.
 
-For a watch use the projected kevent_ callable on the original kevent
+For a watch import the projected kevent_ call beside the kevent
 record. One change and no output registers. No changes and one writable
 event reads. Keep the zero timeout, interruption retry and EV_ERROR
 checks. Give exactly the declared count for each initialized range.
-The original function name in the Darwin row is kevent. Keep the
-child registration on its ordinary program-only projection.
+Use the same installed function for child registration with its own
+arguments and caller obligations.
 
 #### S2.11.4. Selecting the socket accept operation
 
@@ -1193,27 +1184,22 @@ immediately to detach the thread. A failed spawn still runs collection
 on the current thread. Preserve the interrupted wait retry and the
 damaged path for any unexpected collection failure.
 
-#### S2.11.6. System declarations by caller
+#### S2.11.6. System imports by caller
 
-A platform declaration with no caller in an admitted module still
-needs a native lookup. Only a proven inactive use can remove it.
-Keep each system declaration and its rules in one module reached
-through its caller. Never require an application to import a second
-library for an unrelated inactive use.
+* process selects getrlimit once and keeps the four Darwin thread
+  and task calls under the system choice.
+* fs/events imports the three Linux inotify calls and the Darwin
+  kqueue, fcntl and kevent operations. Keep the record in type position.
+  fs imports the projected statfs_ call beside the statfs record.
+* os imports the six Darwin load, host and processor operations. The
+  clock, date, descriptor, process, system, network, file and child
+  modules import the libc operations they call directly. Preserve
+  local readFd and writeFd names where needed.
 
-* process/linux and process/darwin supply the two resource limit
-  signatures to process. The latter also owns the four Darwin thread
-  and task operations.
-* fs/linux supplies the three inotify calls to fs/events. fs/darwin
-  supplies kqueue, fcntl and kevent_ there. Only the event reader
-  needs the event record in this set of declarations.
-* os/darwin supplies the six Darwin load, host and processor operations
-  to os. Keep the shared declarations with equal projections in
-  system/worker.
-
-Do not change signatures, promises, order, error handling or ownership.
-Compare every row before and after moving it. Check a program with
-no imports, the event type alone and the combined system selection.
+Check the Linux and Darwin projections at the calling modules. Exercise
+a program with no imports, the event type alone, both function and type
+of the same name and the combined system selection. Check all 45 prior
+call signatures, counting the two getrlimit widths separately.
 
 #### S2.11.7. Darwin system query buffers
 
