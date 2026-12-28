@@ -1,4 +1,4 @@
-import { Endpoint, Lease } from "platform:io";
+import { Endpoint, Lease, acquire, descriptor, same } from "platform:io";
 import { slot } from "platform:loop";
 import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
@@ -94,7 +94,7 @@ class Book {
         for (let i: uint32 = 0; i < this.tickets.count; i += 1) {
             const generation = this.tickets[i].generation;
             if (this.tickets[i].id !== id && !reported.has(generation) &&
-                (port === null || this.tickets[i].port !== port)) continue;
+                (port === null || !same(this.tickets[i].port, port))) continue;
             removed.add(generation);
             changed.add(this.tickets[i].fd);
             this.tickets[i].generation = 0;
@@ -264,8 +264,8 @@ export function ready(port: Endpoint, writing: boolean): Task<void> {
 export function readyWhile(port: Endpoint, writing: boolean, referenced: owned<() => boolean>): Task<void> {
     const owner = slot<Broker>(create);
     const weak = owner.weak();
-    const lease = port.acquire();
-    const fd = lease.descriptor();
+    const lease = acquire(port);
+    const fd = descriptor(lease);
     const id = reserve(owner.value);
     return suspend(
         move((resume: owned<Resume>): void => {

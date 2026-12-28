@@ -1,5 +1,6 @@
 import {
     Endpoint, Lease, standard as stream, close as retire,
+    acquire as hold, descriptor as numberOf,
     read as readPort, write as writePort, waitReady as poll
 } from "../io";
 
@@ -9,9 +10,9 @@ export function standard(fd: int32): Endpoint { return stream(fd); }
 
 export function close(port: Endpoint): void { retire(port); }
 
-export function acquire(port: Endpoint): Lease { return port.acquire(); }
+export function acquire(port: Endpoint): Lease { return hold(port); }
 
-export function descriptor(lease: Lease): int32 { return lease.descriptor(); }
+export function descriptor(lease: Lease): int32 { return numberOf(lease); }
 
 export function release(lease: Lease): void {
     // The resource table drops its removed owner after this read call.

@@ -1,4 +1,47 @@
 {
+    "acquire": {
+        "targets": ["rust", "csharp", "mojo"],
+        "inputs": [
+            {"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}
+        ],
+        "result": "Lease",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Hold the open resource through removal of a readiness registration or the end of a wake poll.",
+        "behavior": "Reject a retired endpoint. Return one owned lease that releases its claim automatically.",
+        "demand": "common/src/executor/broker.ts#acquire"
+    },
+    "descriptor": {
+        "targets": ["rust", "csharp", "mojo"],
+        "inputs": [
+            {"name": "lease", "type": "Lease", "mode": "read", "escapes": false}
+        ],
+        "result": "int32",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Obtain the stable descriptor for a poll while the caller holds the lease.",
+        "behavior": "The integer carries no ownership and is valid only through the caller's lease.",
+        "demand": "common/src/executor/wait.ts#descriptor"
+    },
+    "same": {
+        "targets": ["rust", "csharp", "mojo"],
+        "inputs": [
+            {"name": "left", "type": "Endpoint", "mode": "read", "escapes": false},
+            {"name": "right", "type": "Endpoint", "mode": "read", "escapes": false}
+        ],
+        "result": "boolean",
+        "fails": false,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Cancel only registrations of one endpoint even after close or descriptor reuse.",
+        "behavior": "True exactly for copies of the same adoption. Never compare only descriptor numbers.",
+        "demand": "common/src/executor/broker.ts#same"
+    },
     "read": {
         "inputs": [
             {

@@ -1,5 +1,5 @@
 import { now } from "platform:clock";
-import { Endpoint, close as closePort } from "platform:io";
+import { Endpoint, acquire, descriptor, close as closePort } from "platform:io";
 import { channelPair } from "platform:worker_threads/native";
 import { waitReady } from "platform:descriptor";
 import { read, write } from "../io";
@@ -103,8 +103,8 @@ class Interests {
 
     sleep(this: mut<Interests>, reader: Endpoint, milliseconds: int32): uint64[] {
         if (milliseconds < -1) throw new Error("Invalid wait timeout");
-        const lease = reader.acquire();
-        this.fds[0] = lease.descriptor();
+        const lease = acquire(reader);
+        this.fds[0] = descriptor(lease);
         const timed = this.armed && milliseconds !== 0;
         const before: int64 = timed ? now(false) : 0;
         const rows = waitReady(this.fds, this.writing, milliseconds);
