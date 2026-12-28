@@ -91,3 +91,29 @@ For a compressed block with zero sequences, validate the final byte
 and feed the literal bytes to history. Replace the owned literal field
 with an empty vector when returning it. The remaining record must be
 complete at cleanup. Check this route with the same reader build.
+
+## Zstandard writer
+
+Route zstdCompress to zstd/writer.ts with the existing level, chunk and
+maximum-output checks. Use the same frame and length definitions as the
+reader. Start a known-size single segment for one final input, otherwise
+write a 128 KiB window descriptor. Stage at most one block plus its
+encoded output. Carry a partial block across nonfinal inputs. Finalize
+an empty frame or exact boundary with a legal last block. Deliver encoded
+bytes by offset without consuming the next input prematurely.
+
+Use a bounded hash chain over the current block in compression/matches.ts.
+Its only results are start, length and backward distance. Retain the same
+match interface for Brotli. Bound search by the requested level. Negative
+levels skip more candidates. Emit a run for a repeated block. Otherwise
+compare the compressed payload size including literal and sequence headers
+with the plain payload and use the smaller. Literals may be raw or a
+single repeated byte. Use explicit offsets plus three and the predefined
+FSE tables of the reader. Invert a decoding interval to choose the state
+and its low bits for each symbol. Encode sequences in reverse order with
+the RFC terminal bit. Never grow a match past the block.
+
+Check with Node's independent decoder and the common reader, including
+empty, incompressible, repeated, non-ASCII, multiple-block and streamed
+inputs, extreme levels, exact boundaries and tiny delivery chunks.
+The stream need not match another encoder byte for byte.
