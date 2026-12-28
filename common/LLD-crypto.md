@@ -65,7 +65,7 @@ storage bounded independently of the input length.
 
 ## 3. Keyed operations
 
-In `common:hash` implement each construction once over Engine.
+The portable implementations in `common:hash` use Engine.
 A Node update returns a wrapper for the same mutable state. A public
 digest ends it once for all aliases. Only `Hash.copy` makes an
 independent context, before finalization. Keep the public state
@@ -129,12 +129,12 @@ Use the common `engine.ts` on all four targets. Its state can cross
 threads and is shareable. Neither Node's live Hash nor the .NET
 IncrementalHash has those guarantees in its declarations. Keep these
 handles out of the state. Preserve the public form and thread checks.
-JavaScript has no engine override. Only the equal-length comparison
-uses the JavaScript platform package in this module. Remove the engine
+JavaScript has no engine override. Keep the comparison and complete
+message operations independent of the reusable state. Remove the engine
 entries from the platform contract and target file list. Keep the five
 independent suffix, empty update, repeated digest and invalid algorithm
 tests in the common hash client.
-The one-shot operation in `common:hash/digest` uses the selected engine.
+Select complete messages as described in §9.
 Exercise state copy, chunked updates and finalization with the same
 byte vectors through each selection.
 
@@ -195,3 +195,34 @@ Compile an installed client of each of `node:crypto`, `js:crypto`
 and `js:globals` against each native target. Check all three paths
 with the same source on JavaScript. Collect failures by target and
 program. The results do not imply timing guarantees.
+
+## 9. Complete messages
+
+Core decision A-2493 applies to digest, HMAC over one complete message,
+HKDF and PBKDF2. Keep Engine and the reusable Mac common. Put Mac in
+hash/keyed.ts. Re-export it from hash/mac.ts and its target forms.
+The separate mac(name, key, data) computes one tag. Use it for the
+extract step in the portable HKDF. Expansion can reuse prepared state.
+The other portable operations remain available without a host library.
+
+Use hash/limits.ts for both derivations. Check the HKDF info limit
+before the digest size and output limit. For PBKDF2 check the iteration
+and output limits before the digest name. Validate even for an empty
+result. Accept exactly the five canonical names of §1 at this boundary.
+An invalid name fails with ERR_CRYPTO_INVALID_DIGEST. Return a fresh
+empty list for zero output after validation.
+
+Select digest, mac and derive with the js and csharp target suffixes.
+Keep all signatures, error checks, thread properties and slice ranges.
+Each call may use a hash or keyed hash object only within that call.
+Return owned bytes. No platform operation retains the key or message.
+Record each selected file in the target inventory with the core
+decision, measurement and common vectors. Record platform calls with
+their exact typed inputs and the consuming production call.
+
+Run the same fixed vectors through digest and incremental updates,
+complete mac and reusable Mac, and both derivations. Include nonzero
+slice offsets, empty output and invalid lengths and names. Compare a
+64,000,000-byte SHA-256 message on each selected target with its own
+common Engine. Prepare the bytes before the measured calls. Reject
+any difference in results.
