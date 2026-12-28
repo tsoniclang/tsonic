@@ -96,6 +96,13 @@ export class Classes {
         const base = program.types.count();
         let connected = new Graph(base + program.instances());
         let table = zeros(connected.count());
+        for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+            const use = rowAt(selected.demand, i);
+            const delivery = use.subject;
+            if (use.reason !== "Owned" || !is<Id<DeliveryKey>>(delivery)) continue;
+            const owned = program.delivery(delivery);
+            if (releasing.has(owned.concrete)) table.replace(owned.seen.position, 1);
+        }
         for (let i: uint32 = 0; i < program.deliveries(); i += 1) {
             const id = new Id<DeliveryKey>(i);
             if (!selected.index.delivery(id)) continue;
@@ -104,7 +111,7 @@ export class Classes {
             const index = seen.position;
             const prior = this.delivery(seen);
             if (prior === null) this.deliveries.replace(index, i + 1);
-            if (selected.outside.crosses(seen) || (selected.index.ownsDelivery(id) && releasing.has(row.concrete))) table.replace(index, 1);
+            if (selected.outside.crosses(seen)) table.replace(index, 1);
             for (let k: uint32 = 0; k < row.functions.count; k += 1) {
                 const member = program.at(row.functions, k);
                 const signature = program.instance(member).signature;

@@ -8,7 +8,6 @@ import { Borrow } from "@core/operations/transfer";
 import { FieldStep } from "@core/storage/place";
 import type { SlotId } from "@core/storage/slot";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
-import type { LoanNodes } from "@program/loans/nodes";
 import type { Selection } from "@program/targets/selection/selection";
 import { stepAt } from "../model/place.js";
 import { temporary } from "./place.js";
@@ -29,12 +28,12 @@ export function returnsPlace(program: Program, signature: CallSignature): boolea
 // can dispense with the key. All other address consumers seed the same
 // selected graph, including callbacks, member slots and returned loans.
 export class ObjectInputs {
-    private readonly nodes: borrow<LoanNodes, selected>;
+    private readonly flow: borrow<LoanFlow, selected>;
     private readonly objects: Uint32Vector;
 
     constructor(program: Program, selected: Selection) {
         const flow: borrow<LoanFlow> = selected.loans;
-        this.nodes = flow.nodes;
+        this.flow = flow;
         const count = flow.nodes.count();
         let objects = zeros(count);
         for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
@@ -75,7 +74,9 @@ export class ObjectInputs {
         this.objects = move(objects);
     }
 
-    direct(body: uint32, slot: SlotId): boolean { return this.objects.at(this.nodes.slot(body, slot)) !== 0; }
+    node(body: uint32, slot: SlotId): uint32 { return this.flow.nodes.slot(body, slot); }
+
+    direct(body: uint32, slot: SlotId): boolean { return this.objects.at(this.node(body, slot)) !== 0; }
 
     at(program: Program, id: InstanceId, position: uint32): boolean {
         const body: borrow<Body> = program.instance(id).code.body;

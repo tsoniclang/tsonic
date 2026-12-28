@@ -3,7 +3,6 @@ import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import { type Library, libraryAtomic, libraryError, libraryMutex, libraryShared, libraryWeak } from "@names/declarations/standard";
 import { type borrow, is, move, type origins, type uint32 } from "@platform/core";
 import { storage, type StorageUses } from "@program/targets/selection/storage";
-import type { LoanNodes } from "@program/loans/nodes";
 import { SharedOwners } from "@program/targets/shared-owners";
 import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/selection/selection";
@@ -48,7 +47,6 @@ export class Layout {
     readonly tags: Tags;
     readonly inputs: origins<ObjectInputs, selection>;
     readonly storage: StorageUses;
-    readonly nodes: borrow<LoanNodes, selection>;
     readonly maps: Maps;
     readonly classes: Classes;
     readonly fixed: FixedTypes;
@@ -60,7 +58,6 @@ export class Layout {
     // `worker`: the output runs in a worker, so other threads can exist.
     constructor(program: Program, selection: Selection, worker: boolean, test: boolean) {
         this.test = test;
-        this.nodes = selection.loans.nodes;
         this.storage = storage(program, selection);
         const bodies: borrow<BodyList> = selection.bodies;
         const shapes = new Shapes(program);

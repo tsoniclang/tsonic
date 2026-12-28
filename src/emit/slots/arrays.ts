@@ -194,7 +194,7 @@ export class ExactBuilds {
         if (is<ListShape>(shape)) {
             if (!is<ArrayBuild>(build) || !build.result.same(value) || build.elements.count !== 0) return;
             const storage: borrow<StorageUses> = source.layout.storage;
-            const group = storage.group(source.layout.nodes.slot(source.body, owner));
+            const group = storage.group(source.layout.inputs.node(source.body, owner));
             const needs = storage.needs(group);
             if (needs === null || !needs.lengthChange || needs.capacity || needs.removal || needs.changeProjection) return;
             if (!is<NumberShape>(source.layout.shapes.at(shape.element))) return;

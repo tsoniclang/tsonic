@@ -1,4 +1,6 @@
 import { IdList } from "@base/identity/list";
+import type { BuiltInTarget } from "@core/operations/call";
+import { builtFetchAdd } from "@types/builtins/operations";
 import type { OperationId } from "@core/operations/operation";
 import type { TypeId } from "@types/rows/type-rows";
 import { domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8 } from "@names/declarations/standard";
@@ -9,10 +11,11 @@ import { wayAcross, wayLocal } from "../../layout/counts.js";
 import { type RuntimeFunction, runtimeCreateAtomic, runtimeCreateMutex, runtimeCreateMutexAcross, runtimeKeepLocal, runtimeLock, runtimeLockAcross,
     runtimeUnlock, runtimeUnlockAcross } from "../../runtime/catalog.js";
 import { Assign, type Expression, FieldValue } from "../../tree/expression.js";
-import { type Intrinsic, intrinsicAtomicsCompareExchange, intrinsicAtomicsLoad, intrinsicAtomicsStore, intrinsicBigInt64Array, intrinsicBigUint64Array, intrinsicInt16Array,
+import { type Intrinsic, intrinsicAtomicsAdd, intrinsicAtomicsExchange, intrinsicAtomicsCompareExchange, intrinsicAtomicsLoad, intrinsicAtomicsStore, intrinsicBigInt64Array, intrinsicBigUint64Array, intrinsicInt16Array,
     intrinsicInt32Array, intrinsicInt8Array, intrinsicUint16Array, intrinsicUint32Array, intrinsicUint8Array } from "../../tree/intrinsic.js";
 import { Evaluate, If, type Statement } from "../../tree/statement.js";
-import { operatorEqual, operatorNotEqual } from "../../tree/operator.js";
+import { wrap } from "./number.js";
+import { operatorAdd, operatorEqual, operatorNotEqual } from "../../tree/operator.js";
 import { binary, type ExpressionId, integer, invoke, member, object, reference } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
@@ -92,6 +95,38 @@ export function storeAtomic(link: mut<Link>, layout: Layout, type: TypeId, cell:
     inputs.append(value);
     const target = link.tree.expressions.add(intrinsicAtomicsStore);
     return invoke(link.tree, target, inputs);
+}
+
+// Every checked order can use the sequentially consistent shared update.
+// The orders are compile-time facts and add no runtime operands.
+export function atomicUpdate(frame: mut<Frame>, layout: Layout, target: BuiltInTarget, values: IdList<Expression>): ExpressionId {
+    const add = target.operation.same(builtFetchAdd);
+    const type = target.type;
+    if (atomicStorage(layout, type) === null) {
+        const cell = frame.keep(values.at(0), null);
+        const operand = frame.keep(values.at(1), null);
+        const place = member(frame.link.tree, cell, "value");
+        const old = frame.keep(place, "previous");
+        let replacement = operand;
+        if (add) {
+            const payload = layout.shapes.at(payloadOf(layout, type));
+            if (!is<NumberShape>(payload)) throw new Error("Expected an integer fetchAdd payload");
+            const sum = binary(frame.link.tree, operatorAdd, old, operand);
+            replacement = wrap(frame.link.tree, payload.domain, sum);
+        }
+        const write = frame.link.tree.expressions.add(new Assign(place, replacement));
+        frame.statement(new Evaluate(write));
+        return old;
+    }
+    let inputs = new IdList<Expression>();
+    inputs.append(values.at(0));
+    inputs.append(integer(frame.link.tree, 0));
+    inputs.append(values.at(1));
+    const action = frame.link.tree.expressions.add(add ? intrinsicAtomicsAdd : intrinsicAtomicsExchange);
+    const old = invoke(frame.link.tree, action, inputs);
+    if (!layout.shapes.form(payloadOf(layout, type)).same(formBoolean)) return old;
+    const zero = integer(frame.link.tree, 0);
+    return binary(frame.link.tree, operatorNotEqual, old, zero);
 }
 
 // Return the value observed by the operation, including on a failed comparison.

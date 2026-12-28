@@ -88,7 +88,7 @@ export function relation(relation: Relation): BinaryOperator {
 }
 
 // The value of the type that has the same low bits.
-function wrap(tree: mut<Tree>, domain: NumericDomain, value: ExpressionId): ExpressionId {
+export function wrap(tree: mut<Tree>, domain: NumericDomain, value: ExpressionId): ExpressionId {
     if (wide(domain)) return lowBits(tree, domain, value);
     const bits = width(domain);
     if (bits === 32) {

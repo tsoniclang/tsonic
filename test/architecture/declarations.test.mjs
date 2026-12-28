@@ -9,7 +9,7 @@ async function requestForGo() {
 declare function run(): void;
 export function go(x: int32): int32 { run(); return x + x; }`;
     const rule = { fails: false, reenters: false, thread: "any", requires: "nothing" };
-    const named = { text, rules: { unused: rule, run: rule } };
+    const named = [["unused", rule], ["run", rule]];
     const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named };
     const program = accepted(api, await collect(api, false, [root], {}));
     const choices = api.createChoices();

@@ -4,7 +4,7 @@ import { store } from "./build.mjs";
 
 // A single library root. Only declared functions are supplied by the test.
 export async function checked(text, rules) {
-    const named = rules ? { text, rules } : null;
+    const named = rules ? Object.entries(rules) : null;
     const root = { instance: "app", module: "main.ts", bytes: Buffer.from(text), named };
     return accepted(api, await collect(api, false, [root], {}));
 }

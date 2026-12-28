@@ -26,7 +26,7 @@ function importsOf(api, project, instance, list) {
 }
 
 // Makes a project from sources { instance, module, bytes, named, autoImport? }.
-// Use named: null for authored sources or { text, rules } for a programmatic reader.
+// Only a programmatic reader supplies named rows. Authored bytes carry their own contracts.
 //   source(instance, module)      the source of a path, or null
 //   library(instance, specifier)  the source that a name means, or null
 //   others(project, rows)         answers the names that are left
@@ -47,8 +47,8 @@ export async function collect(api, application, roots, { source = () => null, li
         added.add(key);
         api.addModule(project, instance, module, bytes);
         if (named !== null) {
-            const rows = Object.entries(named.rules).map(([name, facts]) => ({ name, facts, id: instance + "/" + module + "#" + name }));
-            nameAll(api, project, { instance, module }, named.text, rows);
+            const rows = named.map(([name, facts]) => ({ name, facts, id: instance + "/" + module + "#" + name }));
+            nameAll(api, project, { instance, module }, bytes.toString("utf8"), rows);
         }
     };
     for (const row of roots) {

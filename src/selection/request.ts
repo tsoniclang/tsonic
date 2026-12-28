@@ -1,11 +1,10 @@
-import { Report, offerReports } from "./failure.js";
+import { Report, reportProviders } from "./failure.js";
 import { ProviderIssue } from "@program/targets/selection/cycles";
-import { Providers } from "@program/targets/selection/providers";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClosureKey, ExternalKey, InstanceKey, ModuleConstantKey } from "@core/storage/key";
-import { type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Entry } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
@@ -71,12 +70,19 @@ export class JavaScriptRequest {
     }
 }
 
-export function prepare(program: Program, choices: JavaScriptChoices): origins<JavaScriptRequest | SelectionIssue, program> {
-    let providers = new Providers();
-    const factory = choices.report.factory;
-    if (factory !== null) offerReports(program, factory, providers);
+export class PreparationIssue implements ImplicitlyCopyable {
+    readonly position: uint32 | null;
+    readonly reason: string;
+    constructor(position: uint32 | null, reason: string) {
+        this.position = position;
+        this.reason = reason;
+    }
+}
+
+export function prepare(program: Program, choices: JavaScriptChoices): origins<JavaScriptRequest | PreparationIssue, program> {
+    const providers = reportProviders(program, choices.report.factory);
     const answer = selectWithProviders(program, choices.rows, providers);
-    if (is<ProviderIssue>(answer)) return new SelectionIssue(null, answer.reason);
-    if (is<SelectionIssue>(answer)) return answer;
+    if (is<ProviderIssue>(answer)) return new PreparationIssue(null, answer.reason);
+    if (is<SelectionIssue>(answer)) return new PreparationIssue(answer.position, answer.reason);
     return new JavaScriptRequest(program, move(answer), choices.report);
 }

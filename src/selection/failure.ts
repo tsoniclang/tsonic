@@ -2,12 +2,12 @@ import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceId } from "@core/storage/key";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { FailurePlan } from "@program/targets/selection/failure";
-import type { Providers } from "@program/targets/selection/providers";
+import { Providers } from "@program/targets/selection/providers";
 import { builtError, builtNativeError } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 
@@ -41,7 +41,9 @@ export class Report {
     }
 }
 
-export function offerReports(program: Program, factory: InstanceId, requests: mut<Providers>): void {
+export function reportProviders(program: Program, factory: InstanceId | null): Providers {
+    let requests = new Providers();
+    if (factory === null) return move(requests);
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const id = new Id<ExternalKey>(i);
         const effects = program.external(id).rules.effects;
@@ -61,4 +63,5 @@ export function offerReports(program: Program, factory: InstanceId, requests: mu
             }
         }
     }
+    return move(requests);
 }

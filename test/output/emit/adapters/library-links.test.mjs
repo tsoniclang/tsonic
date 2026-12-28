@@ -67,7 +67,7 @@ test("the links of Node's modules work on Node", async context => {
 async function describedProgram(source, text, rules) {
     const main = { instance: "app", module: "main.ts", bytes: Buffer.from(source), named: null };
     return accepted(api, await collect(api, false, [main], {
-        source: (instance, module) => ({ instance, module, bytes: Buffer.from(text), named: { text, rules } }),
+        source: (instance, module) => ({ instance, module, bytes: Buffer.from(text), named: Object.entries(rules) }),
     }));
 }
 
