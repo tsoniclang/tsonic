@@ -243,9 +243,9 @@ export function workerData(): string | uint8[] | null {
 
 function portsFromHandles(handles: MessagePortHandle[]): MessagePort[] {
     let ports: MessagePort[] = [];
-    ports.reserve(handles.count);
-    for (let i: uint32 = 0; i < handles.count; i += 1) {
-        ports.add(new MessagePort(copy(handles[i])));
+    ports.reserve(handles.len());
+    for (let i: uint32 = 0; i < handles.len(); i += 1) {
+        ports.push(new MessagePort((handles[i]).clone()));
     }
     return move(ports);
 }

@@ -1,24 +1,24 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
-import { Position } from "lang:text";
+import { Position, byteCount, contains, end, endsWith, find, isEmpty, join, slice, split, start as textStart, startsWith } from "common:text";
+import { Copy } from "lang:capabilities";
 
 // Glob matching for the POSIX and Windows path syntaxes.
 
 export function matchesGlobFor(path: string, pattern: string, windows: boolean): boolean {
     const target = normalizeGlobText(path, windows, false);
     const expression = normalizeGlobText(pattern, windows, true);
-    return matchFrom(target, target.start, expression, expression.start, new Starts(true, true));
+    return matchFrom(target, target.textStart(), expression, expression.textStart(), new Starts(true, true));
 }
 
 function normalizeGlobText(text: string, windows: boolean, isPattern: boolean): string {
     const source = windows || isPattern ? text.split("\\").join("/") : text;
     if (!source.contains("//")) return source;
     let parts: string[] = [];
-    for (const part of source.split("/")) if (!part.isEmpty) parts.add(part);
-    if (parts.count === 0) return "/";
+    for (const part of source.split("/")) if (!part.isEmpty()) parts.push(part);
+    if (parts.len() === 0) return "/";
     return (source.startsWith("/") ? "/" : "") + parts.join("/") + (source.endsWith("/") ? "/" : "");
 }
 
-class Starts implements ImplicitlyCopyable {
+class Starts implements Copy {
     readonly path: boolean;
     readonly pattern: boolean;
 
@@ -42,14 +42,14 @@ function matchFrom(path: string, spIn: Position, pattern: string, ppIn: Position
     let sp = spIn;
     let pp = ppIn;
     let starts = initial;
-    while (pp !== pattern.end) {
-        const code = pp.code ?? 0;
+    while (pp !== pattern.end()) {
+        const code = pp.code() ?? 0;
         if (isExtOperator(code) && nextCodeIs(pattern, pp, char("(").code)) {
-            const open = pp.next() ?? pattern.end;
+            const open = pp.next() ?? pattern.end();
             const close = findGroupClose(pattern, open);
             if (close !== null) {
-                const alts = splitTop(pattern, open.next() ?? pattern.end, close, char("|").code);
-                const rest = pattern.slice(close.next() ?? pattern.end, pattern.end);
+                const alts = splitTop(pattern, open.next() ?? pattern.end(), close, char("|").code);
+                const rest = pattern.slice(close.next() ?? pattern.end(), pattern.end());
                 return matchGroup(code, path, sp, new Group(move(alts), rest), starts);
             }
         }
@@ -58,8 +58,8 @@ function matchFrom(path: string, spIn: Position, pattern: string, ppIn: Position
             const result = brace(path, sp, pattern, pp, starts);
             if (result !== null) return result;
         }
-        if (sp === path.end) return false;
-        const current = sp.code ?? 0;
+        if (sp === path.end()) return false;
+        const current = sp.code() ?? 0;
         if (code === char("?").code) {
             if (current === char("/").code || (starts.path && current === char(".").code)) return false;
         } else if (code === char("[").code) {
@@ -71,43 +71,43 @@ function matchFrom(path: string, spIn: Position, pattern: string, ppIn: Position
                 pp = close;
             } else if (current !== code) return false;
         } else if (current !== code) return false;
-        sp = sp.next() ?? path.end;
-        pp = pp.next() ?? pattern.end;
+        sp = sp.next() ?? path.end();
+        pp = pp.next() ?? pattern.end();
         starts = new Starts(code === char("/").code, code === char("/").code);
     }
-    return sp === path.end || ((sp.code ?? 0) === char("/").code && (sp.next() ?? path.end) === path.end);
+    return sp === path.end() || ((sp.code() ?? 0) === char("/").code && (sp.next() ?? path.end()) === path.end());
 }
 
 function wildcard(path: string, sp: Position, pattern: string, pp: Position, starts: Starts): boolean {
-    let next = pp.next() ?? pattern.end;
-    if (starts.pattern && next !== pattern.end && (next.code ?? 0) === char("*").code) {
-        const after = next.next() ?? pattern.end;
-        if (after === pattern.end) return matchGlobstar(path, sp, pattern, after, starts.path);
-        if ((after.code ?? 0) === char("/").code) {
-            const rest = after.next() ?? pattern.end;
-            if (rest === pattern.end && sp !== path.end && !path.endsWith("/")) return false;
+    let next = pp.next() ?? pattern.end();
+    if (starts.pattern && next !== pattern.end() && (next.code() ?? 0) === char("*").code) {
+        const after = next.next() ?? pattern.end();
+        if (after === pattern.end()) return matchGlobstar(path, sp, pattern, after, starts.path);
+        if ((after.code() ?? 0) === char("/").code) {
+            const rest = after.next() ?? pattern.end();
+            if (rest === pattern.end() && sp !== path.end() && !path.endsWith("/")) return false;
             return matchGlobstar(path, sp, pattern, rest, starts.path);
         }
     }
-    while (next !== pattern.end && (next.code ?? 0) === char("*").code) next = next.next() ?? pattern.end;
+    while (next !== pattern.end() && (next.code() ?? 0) === char("*").code) next = next.next() ?? pattern.end();
     return matchStar(path, sp, pattern, next, starts.path);
 }
 
 function brace(path: string, sp: Position, pattern: string, pp: Position, starts: Starts): boolean | null {
     const close = findBraceClose(pattern, pp);
     if (close === null) return null;
-    const bodyStart = pp.next() ?? pattern.end;
+    const bodyStart = pp.next() ?? pattern.end();
     const options = splitTop(pattern, bodyStart, close, char(",").code);
-    const rest = pattern.slice(close.next() ?? pattern.end, pattern.end);
-    if (options.count > 1) {
+    const rest = pattern.slice(close.next() ?? pattern.end(), pattern.end());
+    if (options.len() > 1) {
         for (const option of options) {
             const combined = option + rest;
-            if (matchFrom(path, sp, combined, combined.start, starts)) return true;
+            if (matchFrom(path, sp, combined, combined.textStart(), starts)) return true;
         }
         return false;
     }
     const parts = splitDoubleDot(pattern, bodyStart, close);
-    return parts.count >= 2 && validRange(parts) ? matchBraceRange(path, sp, parts, rest) : null;
+    return parts.len() >= 2 && validRange(parts) ? matchBraceRange(path, sp, parts, rest) : null;
 }
 
 function isExtOperator(code: uint32): boolean {
@@ -116,21 +116,21 @@ function isExtOperator(code: uint32): boolean {
 }
 
 function nextCodeIs(text: string, at: Position, code: uint32): boolean {
-    const next = at.next() ?? text.end;
-    return next !== text.end && (next.code ?? 0) === code;
+    const next = at.next() ?? text.end();
+    return next !== text.end() && (next.code() ?? 0) === code;
 }
 
 function matchStar(
     path: string, sp: Position, pattern: string, nextPat: Position, segStart: boolean
 ): boolean {
-    if (segStart && sp !== path.end && (sp.code ?? 0) === char(".").code) return false;
-    if (segStart && (sp === path.end || (sp.code ?? 0) === char("/").code)) return false;
+    if (segStart && sp !== path.end() && (sp.code() ?? 0) === char(".").code) return false;
+    if (segStart && (sp === path.end() || (sp.code() ?? 0) === char("/").code)) return false;
     let cand = sp;
     let candSegStart = segStart;
     while (true) {
         if (matchFrom(path, cand, pattern, nextPat, new Starts(candSegStart, false))) return true;
-        if (cand === path.end || (cand.code ?? 0) === char("/").code) return false;
-        cand = cand.next() ?? path.end;
+        if (cand === path.end() || (cand.code() ?? 0) === char("/").code) return false;
+        cand = cand.next() ?? path.end();
         candSegStart = false;
     }
 }
@@ -141,16 +141,16 @@ function matchGlobstar(
 ): boolean {
     if (matchFrom(path, sp, pattern, restPos, new Starts(segStart, true))) return true;
     let cur = sp;
-    while (cur !== path.end) {
-        if ((cur.code ?? 0) === char(".").code) return false;
+    while (cur !== path.end()) {
+        if ((cur.code() ?? 0) === char(".").code) return false;
         let endSeg = cur;
-        while (endSeg !== path.end && (endSeg.code ?? 0) !== char("/").code) {
-            endSeg = endSeg.next() ?? path.end;
+        while (endSeg !== path.end() && (endSeg.code() ?? 0) !== char("/").code) {
+            endSeg = endSeg.next() ?? path.end();
         }
         let next = endSeg;
-        if (next !== path.end) next = next.next() ?? path.end;
+        if (next !== path.end()) next = next.next() ?? path.end();
         if (matchFrom(path, next, pattern, restPos, new Starts(true, true))) return true;
-        if (endSeg === path.end) break;
+        if (endSeg === path.end()) break;
         cur = next;
     }
     return false;
@@ -158,10 +158,10 @@ function matchGlobstar(
 
 function findGroupClose(pattern: string, open: Position): Position | null {
     let depth: uint32 = 1;
-    let at = open.next() ?? pattern.end;
+    let at = open.next() ?? pattern.end();
     let bracket = false;
-    while (at !== pattern.end) {
-        const code = at.code ?? 0;
+    while (at !== pattern.end()) {
+        const code = at.code() ?? 0;
         if (bracket) {
             if (code === char("]").code) bracket = false;
         } else if (code === char("[").code) {
@@ -172,22 +172,22 @@ function findGroupClose(pattern: string, open: Position): Position | null {
             depth -= 1;
             if (depth === 0) return at;
         }
-        at = at.next() ?? pattern.end;
+        at = at.next() ?? pattern.end();
     }
     return null;
 }
 
 function findBraceClose(pattern: string, open: Position): Position | null {
     let depth: uint32 = 1;
-    let at = open.next() ?? pattern.end;
-    while (at !== pattern.end) {
-        const code = at.code ?? 0;
+    let at = open.next() ?? pattern.end();
+    while (at !== pattern.end()) {
+        const code = at.code() ?? 0;
         if (code === char("{").code) depth += 1;
         else if (code === char("}").code) {
             depth -= 1;
             if (depth === 0) return at;
         }
-        at = at.next() ?? pattern.end;
+        at = at.next() ?? pattern.end();
     }
     return null;
 }
@@ -200,7 +200,7 @@ function splitTop(text: string, start: Position, end: Position, sepCode: uint32)
     let braces: uint32 = 0;
     let bracket = false;
     while (at !== end) {
-        const code = at.code ?? 0;
+        const code = at.code() ?? 0;
         if (bracket) {
             if (code === char("]").code) bracket = false;
         } else if (code === char("[").code) bracket = true;
@@ -211,19 +211,19 @@ function splitTop(text: string, start: Position, end: Position, sepCode: uint32)
         else if (code === char("}").code) {
             if (braces > 0) braces -= 1;
         } else if (code === sepCode && parens === 0 && braces === 0) {
-            result.add(text.slice(partStart, at));
+            result.push(text.slice(partStart, at));
             partStart = at.next() ?? end;
         }
         at = at.next() ?? end;
     }
-    result.add(text.slice(partStart, end));
+    result.push(text.slice(partStart, end));
     return move(result);
 }
 
 function matchGroup(op: uint32, path: string, sp: Position, group: Group, starts: Starts): boolean {
     if (op === char("!").code) return matchNegated(path, sp, group, starts);
     const optional = op === char("?").code || op === char("*").code;
-    if (optional && matchFrom(path, sp, group.rest, group.rest.start, new Starts(starts.path, false))) return true;
+    if (optional && matchFrom(path, sp, group.rest, group.rest.textStart(), new Starts(starts.path, false))) return true;
     return scanGroup(path, sp, group, starts, op === char("*").code || op === char("+").code);
 }
 
@@ -232,25 +232,25 @@ function scanGroup(path: string, sp: Position, group: Group, starts: Starts, rep
     let boundary = starts.path;
     while (true) {
         if (matchesAltSlice(path, sp, cand, group, starts)) {
-            if (matchFrom(path, cand, group.rest, group.rest.start, new Starts(boundary, false))) return true;
+            if (matchFrom(path, cand, group.rest, group.rest.textStart(), new Starts(boundary, false))) return true;
             if (repeat && cand !== sp && scanGroup(path, cand, group, new Starts(boundary, starts.pattern), true)) return true;
         }
-        if (cand === path.end) break;
-        boundary = (cand.code ?? 0) === char("/").code;
-        cand = cand.next() ?? path.end;
+        if (cand === path.end()) break;
+        boundary = (cand.code() ?? 0) === char("/").code;
+        cand = cand.next() ?? path.end();
     }
     return false;
 }
 
 function matchNegated(path: string, sp: Position, group: Group, starts: Starts): boolean {
-    if (starts.path && sp !== path.end && (sp.code ?? 0) === char(".").code) return false;
+    if (starts.path && sp !== path.end() && (sp.code() ?? 0) === char(".").code) return false;
     let cand = sp;
     let boundary = starts.path;
     while (true) {
         if (!matchesAltSlice(path, sp, cand, group, starts)
-            && matchFrom(path, cand, group.rest, group.rest.start, new Starts(boundary, false))) return true;
-        if (cand === path.end || (cand.code ?? 0) === char("/").code) break;
-        cand = cand.next() ?? path.end;
+            && matchFrom(path, cand, group.rest, group.rest.textStart(), new Starts(boundary, false))) return true;
+        if (cand === path.end() || (cand.code() ?? 0) === char("/").code) break;
+        cand = cand.next() ?? path.end();
         boundary = false;
     }
     return false;
@@ -259,33 +259,33 @@ function matchNegated(path: string, sp: Position, group: Group, starts: Starts):
 function matchesAltSlice(path: string, sp: Position, ep: Position, group: Group, starts: Starts): boolean {
     const piece = path.slice(sp, ep);
     for (const alt of group.alternatives) {
-        if (matchFrom(piece, piece.start, alt, alt.start, starts)) return true;
+        if (matchFrom(piece, piece.textStart(), alt, alt.textStart(), starts)) return true;
     }
     return false;
 }
 
 function bracketClose(pattern: string, open: Position): Position | null {
-    let at = open.next() ?? pattern.end;
-    if (at === pattern.end) return null;
+    let at = open.next() ?? pattern.end();
+    if (at === pattern.end()) return null;
     let first = true;
-    const lead = at.code ?? 0;
-    if (lead === char("!").code || lead === char("^").code) at = at.next() ?? pattern.end;
-    while (at !== pattern.end) {
-        const code = at.code ?? 0;
+    const lead = at.code() ?? 0;
+    if (lead === char("!").code || lead === char("^").code) at = at.next() ?? pattern.end();
+    while (at !== pattern.end()) {
+        const code = at.code() ?? 0;
         if (code === char("[").code && nextCodeIs(pattern, at, char(":").code)) {
             const after = at.after("[:");
             if (after !== null) {
                 const nameEnd = pattern.find(":]", after);
                 if (nameEnd !== null) {
                     first = false;
-                    at = nameEnd.after(":]") ?? pattern.end;
+                    at = nameEnd.after(":]") ?? pattern.end();
                     continue;
                 }
             }
         }
         if (code === char("]").code && !first) return at;
         first = false;
-        at = at.next() ?? pattern.end;
+        at = at.next() ?? pattern.end();
     }
     return null;
 }
@@ -322,7 +322,7 @@ function bracketMatches(
     let at = open.next() ?? close;
     let negate = false;
     if (at !== close) {
-        const lead = at.code ?? 0;
+        const lead = at.code() ?? 0;
         if (lead === char("!").code || lead === char("^").code) {
             negate = true;
             at = at.next() ?? close;
@@ -339,12 +339,12 @@ function bracketMatches(
                 continue;
             }
         }
-        const low = at.code ?? 0;
+        const low = at.code() ?? 0;
         const next = at.next() ?? close;
-        if (next !== close && (next.code ?? 0) === char("-").code) {
+        if (next !== close && (next.code() ?? 0) === char("-").code) {
             const highPos = next.next() ?? close;
             if (highPos !== close) {
-                const high = highPos.code ?? 0;
+                const high = highPos.code() ?? 0;
                 if (target >= low && target <= high) matched = true;
                 at = highPos.next() ?? close;
                 continue;
@@ -361,10 +361,10 @@ function splitDoubleDot(text: string, start: Position, end: Position): string[] 
     let partStart = start;
     let at = start;
     while (at !== end) {
-        if ((at.code ?? 0) === char(".").code) {
+        if ((at.code() ?? 0) === char(".").code) {
             const next = at.next() ?? end;
-            if (next !== end && (next.code ?? 0) === char(".").code) {
-                result.add(text.slice(partStart, at));
+            if (next !== end && (next.code() ?? 0) === char(".").code) {
+                result.push(text.slice(partStart, at));
                 at = next.next() ?? end;
                 partStart = at;
                 continue;
@@ -372,12 +372,12 @@ function splitDoubleDot(text: string, start: Position, end: Position): string[] 
         }
         at = at.next() ?? end;
     }
-    result.add(text.slice(partStart, end));
+    result.push(text.slice(partStart, end));
     return move(result);
 }
 
 function validRange(parts: string[]): boolean {
-    if (parts.count > 3 || (parts.count === 3 && integer(parts[2]) === null)) return false;
+    if (parts.len() > 3 || (parts.len() === 3 && integer(parts[2]) === null)) return false;
     return (integer(parts[0]) !== null && integer(parts[1]) !== null)
         || (letter(parts[0]) !== null && letter(parts[1]) !== null);
 }
@@ -386,18 +386,18 @@ function validRange(parts: string[]): boolean {
 function matchBraceRange(
     path: string, sp: Position, parts: string[], rest: string
 ): boolean {
-    const given: int64 = parts.count === 3 ? (integer(parts[2]) ?? 1) : 1;
+    const given: int64 = parts.len() === 3 ? (integer(parts[2]) ?? 1) : 1;
     const step: uint64 = given === 0 ? 1 : magnitude(given);
     const first = letter(parts[0]);
     if (first !== null) {
-        const code = sp.code;
+        const code = sp.code();
         if (code === null || !inSequence(int64(code), first, letter(parts[1]) ?? first, step)) return false;
-        return matchFrom(path, sp.next() ?? path.end, rest, rest.start, new Starts(false, false));
+        return matchFrom(path, sp.next() ?? path.end(), rest, rest.textStart(), new Starts(false, false));
     }
     const low = integer(parts[0]) ?? 0;
     const high = integer(parts[1]) ?? 0;
-    const left = parts[0].byteCount;
-    const right = parts[1].byteCount;
+    const left = parts[0].byteCount();
+    const right = parts[1].byteCount();
     const padded = isPadded(parts[0]) || isPadded(parts[1]);
     const width: uint32 = padded ? (left > right ? left : right) : 0;
     const negative = sp.after("-") !== null;
@@ -405,17 +405,17 @@ function matchBraceRange(
     let at = start;
     let value: uint64 = 0;
     let consumed: uint32 = negative ? 1 : 0;
-    while (at !== path.end) {
-        const code = at.code ?? 0;
+    while (at !== path.end()) {
+        const code = at.code() ?? 0;
         if (!canAppend(value, code, negative)) break;
-        if (!padded && at !== start && (start.code ?? 0) === 48) break;
+        if (!padded && at !== start && (start.code() ?? 0) === 48) break;
         value = value * 10 + uint64(code - 48);
-        at = at.next() ?? path.end;
+        at = at.next() ?? path.end();
         consumed += 1;
         if (padded && consumed !== width) continue;
         if (negative && value === 0) continue;
         if (inSequence(signed(value, negative), low, high, step)
-            && matchFrom(path, at, rest, rest.start, new Starts(false, false))) return true;
+            && matchFrom(path, at, rest, rest.textStart(), new Starts(false, false))) return true;
     }
     return false;
 }
@@ -447,28 +447,28 @@ function signed(value: uint64, negative: boolean): int64 {
 }
 
 function letter(text: string): int64 | null {
-    const first = text.start;
-    if ((first.next() ?? text.end) !== text.end) return null;
-    const code = first.code ?? 0;
+    const first = text.textStart();
+    if ((first.next() ?? text.end()) !== text.end()) return null;
+    const code = first.code() ?? 0;
     if ((code >= 65 && code <= 90) || (code >= 97 && code <= 122)) return int64(code);
     return null;
 }
 
 function isPadded(text: string): boolean {
-    const first = text.start.after("-") ?? text.start;
-    return (first.code ?? 0) === 48 && (first.next() ?? text.end) !== text.end;
+    const first = text.textStart().after("-") ?? text.textStart();
+    return (first.code() ?? 0) === 48 && (first.next() ?? text.end()) !== text.end();
 }
 
 function integer(text: string): int64 | null {
     const negative = text.startsWith("-");
-    let at = text.start.after("-") ?? text.start;
-    if (at === text.end) return null;
+    let at = text.textStart().after("-") ?? text.textStart();
+    if (at === text.end()) return null;
     let value: uint64 = 0;
-    while (at !== text.end) {
-        const code = at.code ?? 0;
+    while (at !== text.end()) {
+        const code = at.code() ?? 0;
         if (!canAppend(value, code, negative)) return null;
         value = value * 10 + uint64(code - 48);
-        at = at.next() ?? text.end;
+        at = at.next() ?? text.end();
     }
     return signed(value, negative);
 }

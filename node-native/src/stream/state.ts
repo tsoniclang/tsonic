@@ -1,4 +1,5 @@
-import { Copyable } from "lang:capabilities";
+import { startsWith } from "common:text";
+import { Clone } from "lang:capabilities";
 import { Wake } from "common:tasks/completion";
 
 export function prematureCloseMessage(): string {
@@ -23,15 +24,15 @@ export function isPrematureClose(message: string): boolean {
 
 export function chooseError(current: string | null, incoming: string): string {
     if (current === null) {
-        return copy(incoming);
+        return incoming.clone();
     }
     if (isPrematureClose(current) && !isPrematureClose(incoming)) {
-        return copy(incoming);
+        return incoming.clone();
     }
-    return copy(current);
+    return current.clone();
 }
 
-export class WaitTicket implements Copyable {
+export class WaitTicket implements Clone {
     readonly id: uint64;
     readonly wake: Wake;
 
@@ -53,13 +54,13 @@ export class WaiterSet {
     add(this: mut<WaiterSet>): WaitTicket {
         this.nextId += 1;
         const ticket = new WaitTicket(this.nextId, new Wake());
-        this.items.add(copy(ticket));
+        this.items.push(ticket.clone());
         return move(ticket);
     }
 
     remove(this: mut<WaiterSet>, id: uint64): void {
         let index: uint32 = 0;
-        while (index < this.items.count) {
+        while (index < this.items.len()) {
             if (this.items[index].id === id) {
                 this.items.remove(index);
                 return;
@@ -70,9 +71,9 @@ export class WaiterSet {
 
     drain(this: mut<WaiterSet>): Wake[] {
         let wakes: Wake[] = [];
-        wakes.reserve(this.items.count);
-        for (let i: uint32 = 0; i < this.items.count; i += 1) {
-            wakes.add(copy(this.items[i].wake));
+        wakes.reserve(this.items.len());
+        for (let i: uint32 = 0; i < this.items.len(); i += 1) {
+            wakes.push(this.items[i].wake.clone());
         }
         this.items.clear();
         return move(wakes);
@@ -87,7 +88,7 @@ export class WaiterSet {
         const first = this.isFirst(id);
         this.remove(id);
         let wakes: Wake[] = [];
-        if (first && this.items.count > 0) wakes.add(copy(this.items[0].wake));
+        if (first && this.items.len() > 0) wakes.push(this.items[0].wake.clone());
         return move(wakes);
     }
 }
@@ -104,7 +105,7 @@ export class WriteQueue {
     reserve(this: mut<WriteQueue>, ending: boolean, closed: boolean, failure: string | null): WaitTicket | null {
         if (failure !== null) {
             if (closed && isPrematureClose(failure)) throw new Error(destroyedMessage());
-            throw new Error(copy(failure));
+            throw new Error(failure.clone());
         }
         if (closed) throw new Error(destroyedMessage());
         if (this.requested) {
@@ -119,13 +120,13 @@ export class WriteQueue {
 export { ByteQueue } from "common:streams/bytes";
 
 export function appendWakes(target: mut<Wake[]>, source: owned<Wake[]>): void {
-    for (let i: uint32 = 0; i < source.count; i += 1) {
-        target.add(copy(source[i]));
+    for (let i: uint32 = 0; i < source.len(); i += 1) {
+        target.push((source[i]).clone());
     }
 }
 
 export function wakeAll(wakes: owned<Wake[]>): void {
-    for (let i: uint32 = 0; i < wakes.count; i += 1) {
+    for (let i: uint32 = 0; i < wakes.len(); i += 1) {
         wakes[i].wake();
     }
 }

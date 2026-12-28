@@ -1,4 +1,6 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
 import { Reader, pump } from "./engine";
 
 class Active {
@@ -8,11 +10,11 @@ class Active {
 }
 
 export class Input {
-    readonly reader: Shared<Reader>;
+    readonly reader: Rc<Reader>;
     private readonly active: Mutex<Active>;
 
     constructor(reader: owned<Reader>) {
-        this.reader = new Shared<Reader>(move(reader));
+        this.reader = new Rc<Reader>(move(reader));
         this.active = new Mutex<Active>(new Active());
     }
 
@@ -20,7 +22,7 @@ export class Input {
         this.reader.value.paused.store(true);
         let task: Task<void> | null = null;
         {
-            using guard = this.active.lock();
+            let guard = this.active.lock();
             task = replace(guard.value.task, null);
         }
         task = null;
@@ -31,8 +33,8 @@ export class Input {
         if (this.reader.value.ended.value.load() || this.reader.value.reading.load()) return;
         this.reader.value.paused.store(false);
         this.reader.value.reading.store(true);
-        const task = pump(copy(this.reader));
-        using guard = this.active.lock();
+        const task = pump(this.reader.clone());
+        let guard = this.active.lock();
         guard.value.task = move(task);
     }
 }

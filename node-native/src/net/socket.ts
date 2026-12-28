@@ -1,7 +1,12 @@
-import { Copyable } from "lang:capabilities";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc, Weak } from "common:rc";
+import { isEmpty } from "common:text";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
-import { Mutex, Atomic } from "lang:threads";
+
 import { dispatch, Listeners, emitError, emitUncaught } from "../events/transport";
 import { Connection } from "common:network/connection";
 import { socketName, configure, ResetOnClose, KeepAlive, NoDelay } from "common:network/socket";
@@ -31,7 +36,7 @@ export class Connections {
 // A reconnect creates a new wire. Completions still refer to the one that started them.
 export class Wire {
     readonly connection: Connection;
-    readonly accepted: Shared<Connections> | null;
+    readonly accepted: Rc<Connections> | null;
     readonly halfOpen: boolean;
     readonly paused: Atomic<boolean>;
     readonly reading: Atomic<boolean>;
@@ -49,9 +54,9 @@ export class Wire {
     readonly queued: Atomic<uint64>;
     readonly draining: Atomic<boolean>;
 
-    constructor(connection: owned<Connection>, accepted: Shared<Connections> | null, half: boolean, pause: boolean) {
+    constructor(connection: owned<Connection>, accepted: Rc<Connections> | null, half: boolean, pause: boolean) {
         this.connection = move(connection);
-        this.accepted = copy(accepted);
+        this.accepted = accepted.clone();
         this.halfOpen = half;
         this.paused = new Atomic<boolean>(pause);
         this.reading = new Atomic<boolean>(false);
@@ -72,8 +77,8 @@ export class Wire {
 
     remember(error: Error): void {
         if (this.destroyed.load()) return;
-        using guard = this.failure.lock();
-        if (guard.value === null) guard.value = copy(error.message);
+        let guard = this.failure.lock();
+        if (guard.value === null) guard.value = error.message.clone();
     }
 
     finish(): void {
@@ -83,18 +88,18 @@ export class Wire {
         this.connection.abort();
         this.changed.wake();
         if (this.accepted !== null) this.accepted.value.leave();
-        using guard = this.timer.lock();
+        let guard = this.timer.lock();
         const previous = replace(guard.value, null);
         if (previous !== null) previous.cancel();
     }
 
     decode(data: Slice<uint8>): string {
-        using guard = this.decoder.lock();
+        let guard = this.decoder.lock();
         return guard.value.write(data);
     }
 
     tail(): string {
-        using guard = this.decoder.lock();
+        let guard = this.decoder.lock();
         return guard.value.end();
     }
 
@@ -123,15 +128,15 @@ export class Wire {
 type Callback = () => Task<void>;
 
 export class Endpoint {
-    readonly current: Mutex<Shared<Wire>>;
+    readonly current: Mutex<Rc<Wire>>;
     readonly connected: Listeners<Callback>;
     readonly timeout: Listeners<Callback>;
     readonly drain: Listeners<Callback>;
     readonly errors: Listeners<(error: Error) => void>;
     readonly closed: Listeners<(hadError: boolean) => void>;
 
-    constructor(wire: owned<Shared<Wire>>) {
-        this.current = new Mutex<Shared<Wire>>(move(wire));
+    constructor(wire: owned<Rc<Wire>>) {
+        this.current = new Mutex<Rc<Wire>>(move(wire));
         this.connected = new Listeners<Callback>();
         this.timeout = new Listeners<Callback>();
         this.drain = new Listeners<Callback>();
@@ -139,12 +144,12 @@ export class Endpoint {
         this.closed = new Listeners<(hadError: boolean) => void>();
     }
 
-    wire(): Shared<Wire> {
-        using guard = this.current.lock();
-        return copy(guard.value);
+    wire(): Rc<Wire> {
+        let guard = this.current.lock();
+        return guard.value.clone();
     }
 
-    finish(wire: Shared<Wire>, failed: boolean): void {
+    finish(wire: Rc<Wire>, failed: boolean): void {
         if (wire.value.destroyed.load()) return;
         wire.value.finish();
         for (const entry of this.closed.snapshot()) {
@@ -158,7 +163,7 @@ export class Endpoint {
     }
 }
 
-function fail(owner: Weak<Endpoint>, wire: Shared<Wire>, error: Error): void {
+function fail(owner: Weak<Endpoint>, wire: Rc<Wire>, error: Error): void {
     const endpoint = owner.upgrade();
     if (endpoint === null) return;
     wire.value.remember(error);
@@ -166,12 +171,12 @@ function fail(owner: Weak<Endpoint>, wire: Shared<Wire>, error: Error): void {
     finally { endpoint.value.finish(wire, true); }
 }
 
-function fire(endpoint: Shared<Endpoint>, wire: Shared<Wire>, list: Listeners<Callback>): void {
+function fire(endpoint: Rc<Endpoint>, wire: Rc<Wire>, list: Listeners<Callback>): void {
     for (const entry of list.snapshot()) {
         if (entry.value.id.load() === 0) continue;
-        const errors = copy(endpoint.value.errors);
-        const owner = endpoint.weak();
-        const affected = wire.weak();
+        const errors = endpoint.value.errors.clone();
+        const owner = endpoint.downgrade();
+        const affected = wire.downgrade();
         try {
             const task = entry.value.handler();
             dispatch(move(task), move((error: Error): void => {
@@ -198,10 +203,10 @@ function deadline(owner: Weak<Endpoint>, wire: Weak<Wire>): void {
     if (endpoint !== null) fire(endpoint, active, endpoint.value.timeout);
 }
 
-function touch(owner: Weak<Endpoint>, wire: Shared<Wire>, replaceTimer: boolean): void {
+function touch(owner: Weak<Endpoint>, wire: Rc<Wire>, replaceTimer: boolean): void {
     const delay = wire.value.delay.load();
     if (!replaceTimer && delay === 0) return;
-    using guard = wire.value.timer.lock();
+    let guard = wire.value.timer.lock();
     if (guard.value !== null) {
         if (!replaceTimer && !guard.value.isClosed()) {
             guard.value.refresh();
@@ -211,20 +216,20 @@ function touch(owner: Weak<Endpoint>, wire: Shared<Wire>, replaceTimer: boolean)
         guard.value = null;
     }
     if (delay === 0 || wire.value.destroyed.load()) return;
-    const source = copy(owner);
-    const state = wire.weak();
+    const source = owner.clone();
+    const state = wire.downgrade();
     guard.value = setTimeout(move((): void => { deadline(source, state); }), delay);
 }
 
-function begin(endpoint: Weak<Endpoint>, reconnect: boolean): Shared<Wire> {
+function begin(endpoint: Weak<Endpoint>, reconnect: boolean): Rc<Wire> {
     const live = endpoint.upgrade();
     if (live === null) throw new Error(destroyedMessage());
-    using guard = live.value.current.lock();
+    let guard = live.value.current.lock();
     if (reconnect) {
         if (!guard.value.value.destroyed.load()) throw new Error("EISCONN: Socket is already connected");
-        guard.value = new Shared<Wire>(new Wire(new Connection(), null, false, false));
+        guard.value = new Rc<Wire>(new Wire(new Connection(), null, false, false));
     }
-    return copy(guard.value);
+    return guard.value.clone();
 }
 
 async function dial(
@@ -244,13 +249,13 @@ async function dial(
     if (live !== null) fire(live, wire, live.value.connected);
 }
 
-function finish(owner: Weak<Endpoint>, wire: Shared<Wire>): void {
+function finish(owner: Weak<Endpoint>, wire: Rc<Wire>): void {
     const endpoint = owner.upgrade();
     if (endpoint !== null) endpoint.value.finish(wire, false);
 }
 
 async function read(
-    owner: owned<Weak<Endpoint>>, wire: owned<Shared<Wire>>, endOnClose: boolean
+    owner: owned<Weak<Endpoint>>, wire: owned<Rc<Wire>>, endOnClose: boolean
 ): Task<uint8[] | null> {
     if (wire.value.reading.load()) throw new Error(busyReadMessage());
     if (wire.value.eof.load()) return null;
@@ -286,25 +291,25 @@ async function read(
     }
 }
 
-async function readText(owner: owned<Weak<Endpoint>>, wire: owned<Shared<Wire>>): Task<string | null> {
+async function readText(owner: owned<Weak<Endpoint>>, wire: owned<Rc<Wire>>): Task<string | null> {
     while (true) {
-        const bytes = await read(copy(owner), copy(wire), false);
+        const bytes = await read(owner.clone(), wire.clone(), false);
         if (bytes === null) {
             const text = wire.value.tail();
-            return text.isEmpty ? null : text;
+            return text.isEmpty() ? null : text;
         }
         const text = wire.value.decode(bytes);
-        if (!text.isEmpty) return text;
+        if (!text.isEmpty()) return text;
     }
 }
 
 async function send(
-    owner: owned<Weak<Endpoint>>, wire: owned<Shared<Wire>>, data: owned<uint8[] | null>, end: boolean
+    owner: owned<Weak<Endpoint>>, wire: owned<Rc<Wire>>, data: owned<uint8[] | null>, end: boolean
 ): Task<void> {
     if (wire.value.destroyed.load()) throw new Error(destroyedMessage());
     if (wire.value.ended.load()) throw new Error("ERR_STREAM_WRITE_AFTER_END: Output already ended");
     if (end) wire.value.ended.store(true);
-    const count: uint64 = data === null ? 0 : uint64(data.count);
+    const count: uint64 = data === null ? 0 : uint64(data.len());
     const total = wire.value.queued.load() + count;
     wire.value.queued.store(total);
     if (total !== 0 && total >= wire.value.highWater) wire.value.draining.store(true);
@@ -330,49 +335,49 @@ async function send(
     if (end && wire.value.eof.load()) finish(owner, wire);
 }
 
-async function complete(wire: owned<Shared<Wire>>): Task<void> {
+async function complete(wire: owned<Rc<Wire>>): Task<void> {
     while (!wire.value.destroyed.load()) await wire.value.changed.next();
-    using guard = wire.value.failure.lock();
-    if (guard.value !== null) throw new Error(copy(guard.value));
+    let guard = wire.value.failure.lock();
+    if (guard.value !== null) throw new Error(guard.value.clone());
     if (!wire.value.eof.load() || !wire.value.sent.load()) throw new Error(prematureCloseMessage());
 }
 
-export class SocketHandle implements Copyable {
-    readonly endpoint: Shared<Endpoint>;
+export class SocketHandle implements Clone {
+    readonly endpoint: Rc<Endpoint>;
 
     constructor() {
-        this.endpoint = new Shared<Endpoint>(new Endpoint(new Shared<Wire>(new Wire(new Connection(), null, false, false))));
+        this.endpoint = new Rc<Endpoint>(new Endpoint(new Rc<Wire>(new Wire(new Connection(), null, false, false))));
     }
 
-    constructor(wire: owned<Shared<Wire>>) {
-        this.endpoint = new Shared<Endpoint>(new Endpoint(move(wire)));
+    constructor(wire: owned<Rc<Wire>>) {
+        this.endpoint = new Rc<Endpoint>(new Endpoint(move(wire)));
     }
 
-    wire(): Shared<Wire> { return this.endpoint.value.wire(); }
+    wire(): Rc<Wire> { return this.endpoint.value.wire(); }
 
     async connect(options: ConnectOptions, reconnect: boolean): Task<void> {
-        await dial(this.endpoint.weak(), new Destination(options), reconnect);
+        await dial(this.endpoint.downgrade(), new Destination(options), reconnect);
     }
 
     async path(path: string, reconnect: boolean): Task<void> {
-        await dial(this.endpoint.weak(), new Destination(path), reconnect);
+        await dial(this.endpoint.downgrade(), new Destination(path), reconnect);
     }
 
-    read(): Task<uint8[] | null> { return read(this.endpoint.weak(), this.wire(), false); }
+    read(): Task<uint8[] | null> { return read(this.endpoint.downgrade(), this.wire(), false); }
 
     // A protocol pump owns the transport. Its local close ends a pending
     // read even if the pump itself is released before it can resume.
-    readUntilClosed(): Task<uint8[] | null> { return read(this.endpoint.weak(), this.wire(), true); }
-    readText(): Task<string | null> { return readText(this.endpoint.weak(), this.wire()); }
+    readUntilClosed(): Task<uint8[] | null> { return read(this.endpoint.downgrade(), this.wire(), true); }
+    readText(): Task<string | null> { return readText(this.endpoint.downgrade(), this.wire()); }
     send(data: owned<uint8[] | null>, end: boolean): Task<void> {
-        return send(this.endpoint.weak(), this.wire(), move(data), end);
+        return send(this.endpoint.downgrade(), this.wire(), move(data), end);
     }
     close(): void { this.endpoint.value.finish(this.wire(), false); }
     finished(): Task<void> { return complete(this.wire()); }
     timeout(delay: uint32): void {
         const wire = this.wire();
         wire.value.delay.store(delay);
-        touch(this.endpoint.weak(), wire, true);
+        touch(this.endpoint.downgrade(), wire, true);
     }
     noDelay(value: boolean): void {
         const wire = this.wire();

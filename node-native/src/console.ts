@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import { ConsoleState } from "./console/state";
 import { Writable } from "./stream";
 import {
@@ -41,8 +42,8 @@ export class Console {
         if (options !== null) {
             mode = validateColorMode(options.colorMode ?? "auto");
             ignore = options.ignoreErrors ?? true;
-            out = copy(options.stdout);
-            err = copy(options.stderr);
+            out = options.stdout.clone();
+            err = options.stderr.clone();
         }
         let terminal = false;
         let errorTerminal = false;
@@ -93,7 +94,7 @@ export class Console {
 
     async trace(message: string, ...parts: Slice<string>): Task<void> {
         const formatted = formatConsoleParts(message, parts, this.errColors);
-        const content = traceText(formatted.isEmpty ? null : formatted);
+        const content = traceText(formatted.isEmpty() ? null : formatted);
         const text = indentConsoleText(content, this.state.depth()) + "\n";
         await this.deliver(true, text);
     }
@@ -146,8 +147,8 @@ export class Console {
     async timeLog(label: string, ...parts: Slice<string>): Task<void> {
         const value = this.elapsed(label, false);
         if (value === null) return;
-        let content = copy(value);
-        if (parts.count > 0) {
+        let content = value.clone();
+        if (parts.len() > 0) {
             content += " " + formatConsoleParts(parts[0], parts.slice(1), this.outColors);
         }
         await this.deliver(false, indentConsoleText(content, this.state.depth()) + "\n");
@@ -166,9 +167,9 @@ export class Console {
     private async deliver(isError: boolean, text: string): Task<void> {
         let writer: Writable;
         if (isError) {
-            writer = copy(this.err);
+            writer = this.err.clone();
         } else {
-            writer = copy(this.out);
+            writer = this.out.clone();
         }
         const ignore = this.ignore;
         if (ignore) {

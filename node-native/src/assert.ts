@@ -1,5 +1,5 @@
-import { RegExp } from "lang:text";
-
+import { RegExp } from "common:pattern";
+import { isEmpty, replaceAll, startsWith } from "common:text";
 export function doesNotMatch(actual: string, pattern: string): void {
     doesNotMatch(actual, pattern, null);
 }
@@ -20,7 +20,7 @@ export function doesNotReject(callback: owned<() => Task<void>>): Task<void> {
 export async function doesNotReject(callback: owned<() => Task<void>>, message: string | null): Task<void> {
     let saved: string | null = null;
     if (message !== null) {
-        saved = copy(message);
+        saved = message.clone();
     }
     let rejected = false;
     let actual = "";
@@ -28,7 +28,7 @@ export async function doesNotReject(callback: owned<() => Task<void>>, message: 
         await callback();
     } catch (error) {
         rejected = true;
-        actual = copy(error.message);
+        actual = error.message;
     }
     if (rejected) {
         failWith("Got unwanted rejection.\nActual message: " + inspectText(actual), saved);
@@ -56,13 +56,13 @@ export function fail(message: string | null): never {
 }
 
 function failWith(generated: string, message: string | null): never {
-    const text = message === null || message.isEmpty ? generated : message;
+    const text = message === null || message.isEmpty() ? generated : message;
     throw new Error("ERR_ASSERTION: " + text);
 }
 
 function firstDifference(actual: Slice<uint8>, expected: Slice<uint8>): uint32 | null {
-    const actualCount = actual.count;
-    const expectedCount = expected.count;
+    const actualCount = actual.len();
+    const expectedCount = expected.len();
     const common = actualCount < expectedCount ? actualCount : expectedCount;
     for (let i: uint32 = 0; i < common; i += 1) {
         if (actual[i] !== expected[i]) return i;
@@ -134,7 +134,7 @@ export function rejects(callback: owned<() => Task<void>>): Task<void> {
 export async function rejects(callback: owned<() => Task<void>>, message: string | null): Task<void> {
     let saved: string | null = null;
     if (message !== null) {
-        saved = copy(message);
+        saved = message.clone();
     }
     let rejected = false;
     try {
@@ -156,10 +156,10 @@ export async function rejectsCode(
     code: string,
     message: string | null
 ): Task<void> {
-    const savedCode: string = copy(code);
+    const savedCode: string = code.clone();
     let saved: string | null = null;
     if (message !== null) {
-        saved = copy(message);
+        saved = message.clone();
     }
     let rejected = false;
     let matched = false;
@@ -168,7 +168,7 @@ export async function rejectsCode(
         await callback();
     } catch (error) {
         rejected = true;
-        actual = copy(error.message);
+        actual = error.message;
         matched = actual.startsWith(savedCode);
     }
     if (!rejected) {
@@ -249,7 +249,7 @@ export function throwsCode(callback: () => void, code: string, message: string |
         callback();
     } catch (error) {
         threw = true;
-        actual = copy(error.message);
+        actual = error.message;
     }
     if (!threw) {
         failWith("Missing expected exception.", message);

@@ -1,8 +1,10 @@
+import { Map } from "common:collections";
+import { fromBytes, replaceAll, toBytes } from "common:text";
 import { sortedOrder } from "../text/order";
 
 export function parseEnv(content: string): Map<string, string> {
     const bytes = content.replaceAll("\r", "").toBytes();
-    const len = bytes.count;
+    const len = bytes.len();
     let values = new Map<string, string>();
     let pos: uint32 = 0;
     while (pos < len) {
@@ -13,7 +15,7 @@ export function parseEnv(content: string): Map<string, string> {
 }
 
 function parseLine(bytes: uint8[], start: uint32, values: mut<Map<string, string>>): uint32 {
-    const len = bytes.count;
+    const len = bytes.len();
     let pos = skipHorizontal(bytes, start);
     if (pos >= len) {
         return len;
@@ -47,7 +49,7 @@ function parseLine(bytes: uint8[], start: uint32, values: mut<Map<string, string
 }
 
 function parseValue(bytes: uint8[], start: uint32, key: string, values: mut<Map<string, string>>): uint32 {
-    const len = bytes.count;
+    const len = bytes.len();
     let pos = start;
     let shifted = false;
     while (pos < len && isHorizontal(bytes[pos])) {
@@ -80,7 +82,7 @@ function parseValue(bytes: uint8[], start: uint32, key: string, values: mut<Map<
 }
 
 function parseBare(bytes: uint8[], start: uint32, key: string, values: mut<Map<string, string>>): uint32 {
-    const len = bytes.count;
+    const len = bytes.len();
     let end = start;
     while (end < len && bytes[end] !== 10 && bytes[end] !== 35) {
         end += 1;
@@ -94,11 +96,11 @@ function parseBare(bytes: uint8[], start: uint32, key: string, values: mut<Map<s
 }
 
 function bytesToText(bytes: uint8[], start: uint32, end: uint32): string {
-    return string.fromBytes(bytes.slice(start, end)) ?? "";
+    return fromBytes(bytes.slice(start, end)) ?? "";
 }
 
 function skipHorizontal(bytes: uint8[], start: uint32): uint32 {
-    const len = bytes.count;
+    const len = bytes.len();
     let pos = start;
     while (pos < len && isHorizontal(bytes[pos])) {
         pos += 1;
@@ -107,7 +109,7 @@ function skipHorizontal(bytes: uint8[], start: uint32): uint32 {
 }
 
 function afterLine(bytes: uint8[], start: uint32): uint32 {
-    const len = bytes.count;
+    const len = bytes.len();
     let pos = start;
     while (pos < len && bytes[pos] !== 10) {
         pos += 1;
@@ -123,13 +125,13 @@ function isHorizontal(byte: uint8): boolean {
 }
 
 function hasExportPrefix(bytes: uint8[], start: uint32): boolean {
-    return bytes.count - start >= 7 && bytesToText(bytes, start, start + 7) === "export ";
+    return bytes.len() - start >= 7 && bytesToText(bytes, start, start + 7) === "export ";
 }
 
 function sortMap(source: Map<string, string>): Map<string, string> {
     let keys: string[] = [];
     for (const entry of source) {
-        keys.add(entry.key);
+        keys.push(entry.key);
     }
     const order = sortedOrder(keys);
     let result = new Map<string, string>();

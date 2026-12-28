@@ -1,14 +1,15 @@
-import { Copyable } from "lang:capabilities";
+import { toBytes } from "common:text";
+import { Clone } from "lang:capabilities";
 import { Completion } from "./completion";
 import { StreamCompletion, WritableSink } from "./contracts";
 import { WritableCore } from "./writable-core";
 
-export class Writable implements WritableSink, StreamCompletion, Copyable {
+export class Writable implements WritableSink, StreamCompletion, Clone {
     private readonly core: WritableCore;
 
     constructor(sink: owned<WritableSink>) {
         const completion = new Completion(false, true);
-        this.core = new WritableCore(move(sink), copy(completion));
+        this.core = new WritableCore(move(sink), completion.clone());
     }
 
     write(data: owned<uint8[]>): Task<void> {

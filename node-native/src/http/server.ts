@@ -1,3 +1,4 @@
+import { Rc } from "common:rc";
 import { EventSubscription } from "../events";
 import type { Duplex } from "../stream";
 import { ServerHandle as Listener } from "../net/server";
@@ -10,13 +11,13 @@ import { ServerResponse } from "./response";
 
 export class ServerHandle {
     readonly listener: Listener;
-    readonly registry: Shared<Registry>;
+    readonly registry: Rc<Registry>;
 
     constructor(options: ServerOptions, listener: owned<Listener>) {
-        const state = new Shared<Registry>(new Registry(options, listener.source.value.errors));
-        const registry = copy(state);
+        const state = new Rc<Registry>(new Registry(options, listener.source.value.errors));
+        const registry = state.clone();
         listener.source.value.protocol.add(move((socket: owned<SocketHandle>): Task<void> => {
-            return accept(copy(registry), move(socket));
+            return accept(registry.clone(), move(socket));
         }));
         this.registry = move(state);
         this.listener = move(listener);

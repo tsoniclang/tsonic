@@ -1,5 +1,7 @@
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { AsyncSequence } from "lang:sequences";
-import { Mutex } from "lang:threads";
+
 import {
     Http2StreamCore,
     respond,
@@ -28,7 +30,7 @@ import { StreamResponseState } from "./state";
 
 export function headersFromNative(native: HeaderSnapshot): Headers {
     let result = new Headers();
-    for (let i: uint32 = 0; i < native.names.count; i += 1) {
+    for (let i: uint32 = 0; i < native.names.len(); i += 1) {
         result.setValues(native.names[i], native.values[i]);
     }
     return move(result);
@@ -51,20 +53,20 @@ function subscribeTrailers(
     return subscribeStreamTrailers(native, move(sink));
 }
 
-function deliverResponse(state: Shared<Mutex<StreamResponseState>>, nativeHeaders: owned<HeaderSnapshot>): void {
+function deliverResponse(state: Rc<Mutex<StreamResponseState>>, nativeHeaders: owned<HeaderSnapshot>): void {
     let wakes: Wake[] = [];
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         guard.value.headers = move(nativeHeaders);
         wakes = guard.value.waiters.drain();
     }
     wakeAll(move(wakes));
 }
 
-function failResponseHeaders(state: Shared<Mutex<StreamResponseState>>, message: string): void {
+function failResponseHeaders(state: Rc<Mutex<StreamResponseState>>, message: string): void {
     let wakes: Wake[] = [];
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         if (guard.value.headers === null) {
             guard.value.failure = chooseError(guard.value.failure, message);
             wakes = guard.value.waiters.drain();
@@ -147,34 +149,34 @@ export class ServerHttp2Stream implements ReadableSource, WritableSink, StreamSt
 export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamStage, StreamCompletion {
     private readonly handle: StreamPlatform;
     private readonly core: Http2StreamCore;
-    private readonly response: Shared<Mutex<StreamResponseState>>;
+    private readonly response: Rc<Mutex<StreamResponseState>>;
 
     constructor(handle: owned<StreamPlatform>) {
         this.handle = move(handle);
         this.core = new Http2StreamCore(this.handle);
-        this.response = new Shared<Mutex<StreamResponseState>>(
+        this.response = new Rc<Mutex<StreamResponseState>>(
             new Mutex<StreamResponseState>(new StreamResponseState())
         );
-        const arrived = copy(this.response);
+        const arrived = this.response.clone();
         subscribeStreamResponse(this.handle, move((nativeHeaders: owned<HeaderSnapshot>): void => {
-            deliverResponse(copy(arrived), move(nativeHeaders));
+            deliverResponse(arrived.clone(), move(nativeHeaders));
         }));
-        const failed = copy(this.response);
+        const failed = this.response.clone();
         subscribeStreamError(this.handle, move((error: Error): void => {
-            failResponseHeaders(copy(failed), copy(error.message));
+            failResponseHeaders(failed.clone(), error.message.clone());
         }));
-        const closed = copy(this.response);
+        const closed = this.response.clone();
         subscribeStreamClose(this.handle, move((): void => {
-            failResponseHeaders(copy(closed), "ERR_STREAM_PREMATURE_CLOSE: Premature close");
+            failResponseHeaders(closed.clone(), "ERR_STREAM_PREMATURE_CLOSE: Premature close");
         }));
     }
 
     async responseHeaders(): Task<Headers> {
-        const state = copy(this.response);
+        const state = this.response.clone();
         while (true) {
             let ticket: WaitTicket;
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 if (guard.value.headers !== null) return headersFromNative(guard.value.headers);
                 const failure = guard.value.failure;
                 if (failure !== null) throw new Error(failure);
@@ -183,7 +185,7 @@ export class ClientHttp2Stream implements ReadableSource, WritableSink, StreamSt
             try {
                 await ticket.wake.wait();
             } finally {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 guard.value.waiters.remove(ticket.id);
             }
         }

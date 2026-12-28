@@ -1,3 +1,4 @@
+import { isEmpty, join, toLowercase } from "common:text";
 import { token } from "common:network/token";
 
 class HeaderEntry {
@@ -11,7 +12,7 @@ class HeaderEntry {
 }
 
 export function validateHeaderNameStrict(name: string): void {
-    if (name.isEmpty) {
+    if (name.isEmpty()) {
         throw new Error("ERR_INVALID_HTTP_TOKEN: Header name must be a valid HTTP token");
     }
     for (const code of name) {
@@ -22,7 +23,7 @@ export function validateHeaderNameStrict(name: string): void {
 }
 
 function validateHeaderNamePseudo(name: string): void {
-    if (name.isEmpty) {
+    if (name.isEmpty()) {
         throw new Error("ERR_INVALID_HTTP_TOKEN: Header name must be a valid HTTP token");
     }
     let first = true;
@@ -70,7 +71,7 @@ export function snapshotOutgoingHeaders(headers: Headers): HeaderSnapshot {
         for (const value of list) {
             validateHeaderValueText(name, value);
         }
-        values.add(move(list));
+        values.push(move(list));
     }
     return { names: move(names), values: move(values) };
 }
@@ -84,10 +85,10 @@ export class Headers {
     }
 
     get(name: string): string | null {
-        const key = name.lower();
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
+        const key = name.toLowercase();
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].name === key) {
-                if (this.entries[i].values.count === 0) {
+                if (this.entries[i].values.len() === 0) {
                     return null;
                 }
                 return this.entries[i].values.join(", ");
@@ -97,12 +98,12 @@ export class Headers {
     }
 
     getValues(name: string): string[] {
-        const key = name.lower();
+        const key = name.toLowercase();
         let result: string[] = [];
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].name === key) {
                 for (const value of this.entries[i].values) {
-                    result.add(copy(value));
+                    result.push(value.clone());
                 }
                 break;
             }
@@ -113,9 +114,9 @@ export class Headers {
     set(this: mut<Headers>, name: string, value: string): void {
         validateHeaderNamePseudo(name);
         validateHeaderValueText(name, value);
-        const key = name.lower();
+        const key = name.toLowercase();
         let values: string[] = [];
-        values.add(copy(value));
+        values.push(value.clone());
         this.replaceEntry(key, move(values));
     }
 
@@ -124,10 +125,10 @@ export class Headers {
         for (const value of values) {
             validateHeaderValueText(name, value);
         }
-        const key = name.lower();
+        const key = name.toLowercase();
         let copied: string[] = [];
         for (const value of values) {
-            copied.add(copy(value));
+            copied.push(value.clone());
         }
         this.replaceEntry(key, move(copied));
     }
@@ -135,21 +136,21 @@ export class Headers {
     append(this: mut<Headers>, name: string, value: string): void {
         validateHeaderNamePseudo(name);
         validateHeaderValueText(name, value);
-        const key = name.lower();
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
+        const key = name.toLowercase();
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].name === key) {
-                this.entries[i].values.add(copy(value));
+                this.entries[i].values.push(value.clone());
                 return;
             }
         }
         let values: string[] = [];
-        values.add(copy(value));
-        this.entries.add(new HeaderEntry(key, move(values)));
+        values.push(value.clone());
+        this.entries.push(new HeaderEntry(key, move(values)));
     }
 
     has(name: string): boolean {
-        const key = name.lower();
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
+        const key = name.toLowercase();
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].name === key) {
                 return true;
             }
@@ -159,15 +160,15 @@ export class Headers {
 
     names(): string[] {
         let result: string[] = [];
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
-            result.add(copy(this.entries[i].name));
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
+            result.push(this.entries[i].name.clone());
         }
         return move(result);
     }
 
     remove(this: mut<Headers>, name: string): void {
-        const key = name.lower();
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
+        const key = name.toLowercase();
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].name === key) {
                 this.entries.remove(i);
                 return;
@@ -176,12 +177,12 @@ export class Headers {
     }
 
     private replaceEntry(this: mut<Headers>, name: string, values: owned<string[]>): void {
-        for (let i: uint32 = 0; i < this.entries.count; i += 1) {
+        for (let i: uint32 = 0; i < this.entries.len(); i += 1) {
             if (this.entries[i].name === name) {
                 this.entries[i].values = move(values);
                 return;
             }
         }
-        this.entries.add(new HeaderEntry(name, move(values)));
+        this.entries.push(new HeaderEntry(name, move(values)));
     }
 }

@@ -1,3 +1,4 @@
+import { isEmpty, toBytes } from "common:text";
 import {
     byteLengthText, encodeText, transcodeBytes, isAsciiBytes, isUtf8Bytes, maximumBufferLength, maximumTextLength
 } from "common:buffer";
@@ -27,12 +28,12 @@ export class Buffer {
     }
 
     static compare(a: Slice<uint8>, b: Slice<uint8>): int32 {
-        for (let i: uint32 = 0; i < a.count && i < b.count; i += 1) {
+        for (let i: uint32 = 0; i < a.len() && i < b.len(); i += 1) {
             if (a[i] < b[i]) return -1;
             if (a[i] > b[i]) return 1;
         }
-        if (a.count === b.count) return 0;
-        return a.count < b.count ? -1 : 1;
+        if (a.len() === b.len()) return 0;
+        return a.len() < b.len() ? -1 : 1;
     }
 
     static concat(chunks: Slice<uint8[]>): uint8[] {
@@ -40,7 +41,7 @@ export class Buffer {
     }
 
     static equals(a: Slice<uint8>, b: Slice<uint8>): boolean {
-        return a.count === b.count && Buffer.compare(a, b) === 0;
+        return a.len() === b.len() && Buffer.compare(a, b) === 0;
     }
 
     static from(data: Slice<uint8>): uint8[] {
@@ -52,7 +53,7 @@ export class Buffer {
     }
 
     static from(text: string, encoding: string): uint8[] {
-        if (encoding.isEmpty || encoding === "utf8" || encoding === "utf-8") return text.toBytes();
+        if (encoding.isEmpty() || encoding === "utf8" || encoding === "utf-8") return text.toBytes();
         const name = normalizeEncoding(encoding);
         if (name === "utf8") return text.toBytes();
         return encodeText(text, name);

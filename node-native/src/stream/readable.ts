@@ -1,4 +1,5 @@
-import { Copyable } from "lang:capabilities";
+import { toBytes } from "common:text";
+import { Clone } from "lang:capabilities";
 import { Sequence, AsyncSequence } from "lang:sequences";
 import { Completion } from "./completion";
 import {
@@ -21,18 +22,18 @@ async function* singleChunk(data: owned<uint8[]>): AsyncSequence<uint8[]> {
     yield move(data);
 }
 
-export class Readable implements ReadableSource, StreamCompletion, Copyable {
+export class Readable implements ReadableSource, StreamCompletion, Clone {
     private readonly core: ReadableCore;
 
     constructor(source: owned<AsyncSequence<uint8[]>>) {
         const sequence = new SequenceSource(move(source));
         const completion = new Completion(true, false);
-        this.core = new ReadableCore(move(sequence), copy(completion));
+        this.core = new ReadableCore(move(sequence), completion.clone());
     }
 
     constructor(source: owned<ReadableSource>) {
         const completion = new Completion(true, false);
-        this.core = new ReadableCore(move(source), copy(completion));
+        this.core = new ReadableCore(move(source), completion.clone());
     }
 
     static from(source: owned<AsyncSequence<uint8[]>>): Readable {
@@ -60,11 +61,11 @@ export class Readable implements ReadableSource, StreamCompletion, Copyable {
     }
 
     values(): AsyncSequence<uint8[]> {
-        return valuesOf(copy(this));
+        return valuesOf((this).clone());
     }
 
     pipe(destination: owned<WritableSink>): Task<void> {
-        let source: ReadableSource = copy(this);
+        let source: ReadableSource = (this).clone();
         return pipeline(move(source), move(destination));
     }
 

@@ -1,3 +1,4 @@
+import { contains, end as textEnd, isEmpty, slice, split, start as textStart, startsWith } from "common:text";
 import { hostFailure } from "common:host-failure";
 import { NotDirectory, NotFound, PermissionDenied } from "common:failure";
 import { join, matchesGlob } from "../path";
@@ -30,50 +31,50 @@ export class Walk {
     constructor(root: string, pattern: string, exclude: string[] | null) {
         this.root = root;
         this.recursive = pattern.contains("**");
-        const start = pattern.start.after("./") ?? pattern.start;
-        let end = pattern.end;
+        const start = pattern.textStart().after("./") ?? pattern.textStart();
+        let end = pattern.textEnd();
         while (end !== start) {
             const before = end.previous() ?? start;
-            if ((before.code ?? 0) !== char("/").code) break;
+            if ((before.code() ?? 0) !== char("/").code) break;
             end = before;
         }
-        this.foldersOnly = end !== pattern.end;
+        this.foldersOnly = end !== pattern.textEnd();
         const expression = pattern.slice(start, end);
         this.pattern = expression;
         const parts = expression.split("/");
         let prefix = pattern.startsWith("/") ? "/" : "";
         let skip = false;
-        for (let index: uint32 = 0; index + 1 < parts.count; index += 1) {
+        for (let index: uint32 = 0; index + 1 < parts.len(); index += 1) {
             const part = parts[index];
             if (part.contains("*") || part.contains("?") || part.contains("[") || part.contains("{") || part.contains("(")) break;
-            if (!part.isEmpty) prefix = join(prefix, part);
+            if (!part.isEmpty()) prefix = join(prefix, part);
             if (excluded(prefix, exclude)) {
                 skip = true;
                 break;
             }
         }
-        this.depth = parts.count;
+        this.depth = parts.len();
         this.pending = [];
-        if (!skip) this.pending.add(prefix);
+        if (!skip) this.pending.push(prefix);
     }
 
     next(this: mut<Walk>): string | null {
-        if (this.pending.count === 0) return null;
-        const i = this.pending.count - 1;
+        if (this.pending.len() === 0) return null;
+        const i = this.pending.len() - 1;
         const name = this.pending[i];
         this.pending.remove(i);
         return name;
     }
 
     path(parent: string): string {
-        if (parent.isEmpty) return this.root;
+        if (parent.isEmpty()) return this.root;
         return parent.startsWith("/") ? parent : join(this.root, parent);
     }
 
     rootMatch(parent: string): boolean {
         const pattern = this.pattern;
         if (pattern === null) return false;
-        return (parent.isEmpty && pattern === "**") || pattern === parent + "/**";
+        return (parent.isEmpty() && pattern === "**") || pattern === parent + "/**";
     }
 
     matches(name: string): boolean {
@@ -90,12 +91,12 @@ export class Walk {
     }
 
     include(this: mut<Walk>, parent: string, name: string, kind: uint8, exclude: string[] | null): string | null {
-        const relative = parent.isEmpty || parent === "." ? name :
+        const relative = parent.isEmpty() || parent === "." ? name :
             parent === "/" ? "/" + name : parent + "/" + name;
         if ((this.foldersOnly && kind !== 4) || excluded(relative, exclude)) return null;
-        if (kind === 4 && (this.recursive || relative.split("/").count < this.depth)) {
+        if (kind === 4 && (this.recursive || relative.split("/").len() < this.depth)) {
             if (this.pattern === null || !name.startsWith(".") || this.pattern.contains("/.")) {
-                this.pending.add(relative);
+                this.pending.push(relative);
             }
         }
         return this.matches(relative) ? relative : null;

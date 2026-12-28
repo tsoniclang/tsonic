@@ -1,4 +1,6 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
+import { contains, startsWith, toLowercase, toUppercase } from "common:text";
 import { standardStream } from "common:stream/port";
 import { Signal, prepareSignal, releaseSignal } from "common:process/signals";
 import { nextSignal } from "common:process/signal-wait";
@@ -32,11 +34,11 @@ export function writeOut(text: string): void { output(1, text); }
 export function writeError(text: string): void { output(2, text); }
 
 export function signalSupported(signal: string, child: boolean): boolean {
-    return signals().get(child ? signal.upper() : signal) !== null;
+    return signals().get(child ? signal.toUppercase() : signal) !== null;
 }
 
-async function watch(source: owned<Shared<Signal>>): Task<void> {
-    while (await nextSignal(copy(source))) {
+async function watch(source: owned<Rc<Signal>>): Task<void> {
+    while (await nextSignal(source.clone())) {
         if (source.value.live.load()) dispatchSignal(source.value.number);
     }
 }
@@ -62,7 +64,7 @@ export function onOutputResize(isError: boolean, listener: owned<() => void>): o
             listener();
         })));
     }
-    const previous = new Shared<Atomic<uint32>>(new Atomic<uint32>(terminalSize(fd) ?? 0));
+    const previous = new Rc<Atomic<uint32>>(new Atomic<uint32>(terminalSize(fd) ?? 0));
     return onSignalNative("SIGWINCH", move((): void => {
         const current = terminalSize(fd);
         if (current === null || previous.value.load() === current) return;
@@ -100,7 +102,7 @@ export function colorDepth(error: boolean): uint32 {
         return 1;
     }
     if (variable("NO_COLOR") !== null || variable("NODE_DISABLE_COLORS") !== null) return 1;
-    const term = (variable("TERM") ?? "").lower();
+    const term = (variable("TERM") ?? "").toLowercase();
     if (term === "dumb") return 1;
     const colors = variable("COLORTERM");
     if (colors !== null && (colors === "truecolor" || colors === "24bit")) return 24;

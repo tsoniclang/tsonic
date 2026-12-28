@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 import { privateKey, privateListener, dispatchPrivate, endPrivate, removal } from "../events/registry";
 import { dispatch } from "../events/transport";
 import { setImmediate } from "../timers/promises";
@@ -63,8 +64,8 @@ async function readMessages(handle: owned<MessagePortHandle>): Task<void> {
 
 export function portStart(handle: MessagePortHandle): void {
     if (!beginReading(handle)) return;
-    const target = copy(handle);
-    const work = dispatch(readMessages(copy(handle)), move((error: Error): void => { portFailure(target, error); }));
+    const target = handle.clone();
+    const work = dispatch(readMessages(handle.clone()), move((error: Error): void => { portFailure(target, error); }));
     follow(handle, false, move(work));
 }
 
@@ -76,8 +77,8 @@ async function writeMessages(handle: owned<MessagePortHandle>): Task<void> {
 
 function sending(handle: MessagePortHandle, started: boolean): void {
     if (!started) return;
-    const target = copy(handle);
-    const work = dispatch(writeMessages(copy(handle)), move((error: Error): void => { portFailure(target, error); }));
+    const target = handle.clone();
+    const work = dispatch(writeMessages(handle.clone()), move((error: Error): void => { portFailure(target, error); }));
     follow(handle, true, move(work));
 }
 
@@ -107,14 +108,14 @@ export function onPortMessage(
     listener: owned<(message: owned<string | uint8[]>, ports: MessagePortHandle[]) => void>
 ): origins<() => void, listener> {
     if (portIsClosed(handle)) return (): void => {};
-    const target = copy(handle);
+    const target = handle.clone();
     const ticket = privateListener(keyOf(handle), move((kind: int32): void => {
         if (kind !== 1) return;
         let ports: MessagePortHandle[] = [];
         const port = readPort(target, privateKey());
         if (port !== null) {
             sending(port, resumeWriting(port));
-            ports.add(move(port));
+            ports.push(move(port));
         }
         listener(payload(target), ports);
     }));
@@ -163,7 +164,7 @@ export function onChannelMessage(
 ): origins<() => void, listener> {
     if (channelIsClosed(handle)) return (): void => {};
     const port = roomReader(handle);
-    const target = copy(port);
+    const target = port.clone();
     const ticket = privateListener(keyOf(port), move((kind: int32): void => {
         if (kind === 1) listener(payload(target));
     }));

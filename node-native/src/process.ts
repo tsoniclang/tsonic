@@ -1,3 +1,5 @@
+import { Map } from "common:collections";
+import { isEmpty } from "common:text";
 import { mainProgramThread } from "common:process/current";
 import { cpuNumbers, resourceNumbers, processAge, residentBytes, memoryLimit, availableBytes } from "common:process/observations";
 export {
@@ -101,11 +103,11 @@ export function availableMemory(): int64 { return availableBytes(); }
 export function constrainedMemory(): int64 { return memoryLimit(); }
 
 export function emitWarning(warning: string): void { queueWarning(warning, "Warning", null, null); }
-export function emitWarning(warning: string, type: string): void { queueWarning(warning, type.isEmpty ? "Warning" : type, null, null); }
-export function emitWarning(warning: string, type: string, code: string): void { queueWarning(warning, type.isEmpty ? "Warning" : type, code, null); }
+export function emitWarning(warning: string, type: string): void { queueWarning(warning, type.isEmpty() ? "Warning" : type, null, null); }
+export function emitWarning(warning: string, type: string, code: string): void { queueWarning(warning, type.isEmpty() ? "Warning" : type, code, null); }
 
 export function emitWarning(warning: string, options: WarningOptions): void {
-    queueWarning(warning, (options.type ?? "").isEmpty ? "Warning" : options.type ?? "Warning", options.code, options.detail);
+    queueWarning(warning, (options.type ?? "").isEmpty() ? "Warning" : options.type ?? "Warning", options.code, options.detail);
 }
 
 export function emitWarning(warning: Error): void { queueWarning(warning.message, "Error", null, null); }

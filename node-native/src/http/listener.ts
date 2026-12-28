@@ -1,4 +1,7 @@
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { startsWith, toBytes, toLowercase } from "common:text";
 import { dispatch, Entry, Listeners, emitError } from "../events/transport";
 import { SocketHandle } from "../net/socket";
 import { Decoder } from "common:network/framing";
@@ -51,7 +54,7 @@ export class Registry {
     readonly timeouts: Listeners<(socket: Duplex) => void>;
     readonly errors: Listeners<(error: Error) => void>;
     readonly closing: Atomic<boolean>;
-    private readonly peers: Mutex<Shared<Peer>[]>;
+    private readonly peers: Mutex<Rc<Peer>[]>;
 
     constructor(options: ServerOptions, errors: Listeners<(error: Error) => void>) {
         const request = options.requestTimeout ?? 300000;
@@ -71,20 +74,20 @@ export class Registry {
         this.tunnels = new Listeners<Upgrade>();
         this.clientErrors = new Listeners<ClientError>();
         this.timeouts = new Listeners<(socket: Duplex) => void>();
-        this.errors = copy(errors);
+        this.errors = errors.clone();
         this.closing = new Atomic<boolean>(false);
-        this.peers = new Mutex<Shared<Peer>[]>([]);
+        this.peers = new Mutex<Rc<Peer>[]>([]);
     }
 
-    enter(peer: Shared<Peer>): void {
-        using guard = this.peers.lock();
-        guard.value.add(copy(peer));
+    enter(peer: Rc<Peer>): void {
+        let guard = this.peers.lock();
+        guard.value.push(peer.clone());
     }
 
-    leave(peer: Shared<Peer>): void {
-        using guard = this.peers.lock();
+    leave(peer: Rc<Peer>): void {
+        let guard = this.peers.lock();
         let i: uint32 = 0;
-        while (i < guard.value.count) {
+        while (i < guard.value.len()) {
             if (guard.value[i].value.id === peer.value.id) {
                 guard.value.remove(i);
                 return;
@@ -94,32 +97,32 @@ export class Registry {
     }
 
     disconnect(all: boolean): void {
-        let active: Shared<Peer>[] = [];
+        let active: Rc<Peer>[] = [];
         {
-            using guard = this.peers.lock();
+            let guard = this.peers.lock();
             for (const peer of guard.value) {
-                if (!peer.value.upgraded.load() && (all || peer.value.idle.load())) active.add(copy(peer));
+                if (!peer.value.upgraded.load() && (all || peer.value.idle.load())) active.push(peer.clone());
             }
         }
         for (const peer of active) peer.value.socket.close();
     }
 }
 
-function arm(milliseconds: uint32, peer: Shared<Peer>): void {
+function arm(milliseconds: uint32, peer: Rc<Peer>): void {
     if (milliseconds === 0) {
         peer.value.keep.stop();
         return;
     }
     if (peer.value.keep.renew(milliseconds)) return;
-    const owner = peer.weak();
+    const owner = peer.downgrade();
     peer.value.keep.set(milliseconds, move((): void => {
         const live = owner.upgrade();
         if (live !== null && live.value.idle.load()) live.value.socket.close();
     }));
 }
 
-function limit(clock: Deadline, milliseconds: uint32, state: Shared<Exchange>): void {
-    const owner = state.weak();
+function limit(clock: Deadline, milliseconds: uint32, state: Rc<Exchange>): void {
+    const owner = state.downgrade();
     clock.set(milliseconds, move((): void => {
         const live = owner.upgrade();
         if (live === null || live.value.closed.load()) return;
@@ -128,16 +131,16 @@ function limit(clock: Deadline, milliseconds: uint32, state: Shared<Exchange>): 
     }));
 }
 
-function idleTimer(exchange: Exchange, peer: Shared<Peer>, registry: Registry): void {
+function idleTimer(exchange: Exchange, peer: Rc<Peer>, registry: Registry): void {
     const delay = registry.timeout.load();
     if (delay === 0) return;
-    const owner = peer.weak();
-    const listeners = copy(registry.timeouts);
+    const owner = peer.downgrade();
+    const listeners = registry.timeouts.clone();
     exchange.idle.set(delay, move((): void => {
         const live = owner.upgrade();
         if (live === null) return;
         const snapshot = listeners.snapshot();
-        if (snapshot.count === 0) live.value.socket.close();
+        if (snapshot.len() === 0) live.value.socket.close();
         for (const entry of snapshot) {
             if (entry.value.id.load() !== 0) entry.value.handler(asDuplex(live.value.socket));
         }
@@ -145,13 +148,13 @@ function idleTimer(exchange: Exchange, peer: Shared<Peer>, registry: Registry): 
 }
 
 async function receive(
-    registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>, state: owned<Shared<Exchange>>,
+    registry: owned<Rc<Registry>>, peer: owned<Rc<Peer>>, state: owned<Rc<Exchange>>,
     previous: owned<uint8[]>, subsequent: boolean
-): Task<Shared<Input> | null> {
+): Task<Rc<Input> | null> {
     const wire = peer.value.socket.wire();
     let decoder = new Decoder(false, "", registry.value.fields.load());
     const header = new Deadline();
-    if (subsequent && previous.count === 0) {
+    if (subsequent && previous.len() === 0) {
         arm(registry.value.keepAlive.load(), peer);
         const bytes = await wire.value.connection.read(16384);
         if (bytes === null) return null;
@@ -160,7 +163,7 @@ async function receive(
     if (subsequent) peer.value.idle.store(false);
     let armed = false;
     idleTimer(state.value, peer, registry.value);
-    if (previous.count > 0) decoder.put(move(previous));
+    if (previous.len() > 0) decoder.put(move(previous));
     while (true) {
         const head = decoder.head();
         if (head !== null) {
@@ -168,7 +171,7 @@ async function receive(
             else if (!decoder.done()) limit(state.value.request, registry.value.request.load(), state);
             peer.value.idle.store(false);
             state.value.persistent.store(!head.format.close && (head.version === "HTTP/1.1" || head.format.keep));
-            const input = new Shared<Input>(new Input(move(state), move(head), move(decoder)));
+            const input = new Rc<Input>(new Input(move(state), move(head), move(decoder)));
             input.value.finish();
             return move(input);
         }
@@ -178,7 +181,7 @@ async function receive(
             armed = true;
         }
         const next = await interruptible<uint8[] | null>(
-            wire.value.connection.read(16384), copy(state.value.changed), copy(state.value.expired)
+            wire.value.connection.read(16384), state.value.changed.clone(), state.value.expired.clone()
         );
         if (next === null) return null;
         state.value.idle.touch();
@@ -189,12 +192,12 @@ async function receive(
 type Errors = Listeners<(error: Error) => void>;
 
 async function invoke(
-    entry: owned<Shared<Entry<Request>>>, input: owned<Shared<Input>>, output: owned<Shared<Writer>>, errors: owned<Errors>
+    entry: owned<Rc<Entry<Request>>>, input: owned<Rc<Input>>, output: owned<Rc<Writer>>, errors: owned<Errors>
 ): Task<void> {
-    const exchange = copy(input.value.exchange);
+    const exchange = input.value.exchange.clone();
     try {
         const request = new IncomingMessage(new IncomingMessageHandle(move(input)));
-        const response = new ServerResponse(new ServerResponseHandle(copy(output)));
+        const response = new ServerResponse(new ServerResponseHandle(output.clone()));
         await entry.value.handler(move(request), move(response));
     } catch (error) {
         emitError(errors, error);
@@ -209,18 +212,18 @@ async function invoke(
 }
 
 function deliver(
-    list: Listeners<Request>, input: Shared<Input>, output: Shared<Writer>, errors: Errors
+    list: Listeners<Request>, input: Rc<Input>, output: Rc<Writer>, errors: Errors
 ): void {
     for (const entry of list.snapshot()) {
         if (entry.value.id.load() === 0) continue;
-        const task = invoke(copy(entry), copy(input), copy(output), copy(errors));
-        const failed = copy(errors);
+        const task = invoke(entry.clone(), input.clone(), output.clone(), errors.clone());
+        const failed = errors.clone();
         dispatch(move(task), move((error: Error): void => { emitError(failed, error); }));
     }
 }
 
 function upgrade(
-    list: Listeners<Upgrade>, peer: Shared<Peer>, input: Shared<Input>, errors: Errors
+    list: Listeners<Upgrade>, peer: Rc<Peer>, input: Rc<Input>, errors: Errors
 ): void {
     const data = input.value.rest();
     const socket = asDuplex(peer.value.socket);
@@ -228,11 +231,11 @@ function upgrade(
     input.value.exchange.value.end(false, true);
     for (const entry of list.snapshot()) {
         if (entry.value.id.load() === 0) continue;
-        const request = new IncomingMessage(new IncomingMessageHandle(copy(input)));
+        const request = new IncomingMessage(new IncomingMessageHandle(input.clone()));
         try {
-            const task = entry.value.handler(move(request), copy(socket), [...data]);
-            const failed = copy(errors);
-            const owner = copy(peer);
+            const task = entry.value.handler(move(request), socket.clone(), [...data]);
+            const failed = errors.clone();
+            const owner = peer.clone();
             dispatch(move(task), move((error: Error): void => {
                 owner.value.socket.close();
                 emitError(failed, error);
@@ -245,13 +248,13 @@ function upgrade(
 }
 
 async function serve(
-    registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>, input: owned<Shared<Input>>
+    registry: owned<Rc<Registry>>, peer: owned<Rc<Peer>>, input: owned<Rc<Input>>
 ): Task<void> {
     const method = input.value.head.method;
     const version = input.value.head.version;
-    const exchange = copy(input.value.exchange);
+    const exchange = input.value.exchange.clone();
     const settings = new Reply(version, registry.value.keepAlive.load());
-    const output = new Shared<Writer>(new Writer(copy(exchange), method, "", new Headers(), move(settings)));
+    const output = new Rc<Writer>(new Writer(exchange.clone(), method, "", new Headers(), move(settings)));
     if (version === "HTTP/1.1" && !input.value.head.format.host) {
         exchange.value.persistent.store(false);
         output.value.status(400);
@@ -259,43 +262,43 @@ async function serve(
         return;
     }
     if (method === "CONNECT") {
-        const list = copy(registry.value.tunnels);
-        if (list.snapshot().count === 0) exchange.value.end(false, false);
+        const list = registry.value.tunnels.clone();
+        if (list.snapshot().len() === 0) exchange.value.end(false, false);
         else upgrade(list, peer, input, registry.value.errors);
         return;
     }
     if (input.value.head.format.offered && input.value.head.format.upgrade &&
-        registry.value.upgrades.snapshot().count > 0) {
+        registry.value.upgrades.snapshot().len() > 0) {
         upgrade(registry.value.upgrades, peer, input, registry.value.errors);
         return;
     }
     const expect = version === "HTTP/1.0" ? null : input.value.head.format.expect;
     if (expect === null) {
         deliver(registry.value.requests, input, output, registry.value.errors);
-    } else if (expect.lower() === "100-continue") {
-        if (registry.value.continues.snapshot().count > 0) {
+    } else if (expect.toLowercase() === "100-continue") {
+        if (registry.value.continues.snapshot().len() > 0) {
             deliver(registry.value.continues, input, output, registry.value.errors);
         } else {
             inform(output, 100, new Headers());
             deliver(registry.value.requests, input, output, registry.value.errors);
         }
-    } else if (registry.value.expectations.snapshot().count > 0) {
+    } else if (registry.value.expectations.snapshot().len() > 0) {
         deliver(registry.value.expectations, input, output, registry.value.errors);
     } else {
         output.value.status(417);
         await write(move(output), [], true);
     }
     if (!exchange.value.closed.load() && !exchange.value.ended.load()) {
-        await waitForOutput(copy(input), copy(peer), copy(registry));
+        await waitForOutput(input.clone(), peer.clone(), registry.clone());
     }
     if (exchange.value.closed.load() || !exchange.value.persistent.load()) return;
     if (!input.value.done()) {
-        const message = new IncomingMessage(new IncomingMessageHandle(copy(input)));
+        const message = new IncomingMessage(new IncomingMessageHandle(input.clone()));
         while (await message.read() !== null) {}
     }
 }
 
-async function readAhead(input: owned<Shared<Input>>): Task<void> {
+async function readAhead(input: owned<Rc<Input>>): Task<void> {
     const wire = input.value.exchange.value.wire();
     if (wire === null) return;
     try {
@@ -305,7 +308,7 @@ async function readAhead(input: owned<Shared<Input>>): Task<void> {
             input.value.exchange.value.end(false, false);
             return;
         }
-        using guard = input.value.body.lock();
+        let guard = input.value.body.lock();
         guard.value.put(move(ahead));
     } catch (error) {
         input.value.exchange.value.fail(error);
@@ -313,9 +316,9 @@ async function readAhead(input: owned<Shared<Input>>): Task<void> {
 }
 
 async function waitForOutput(
-    input: owned<Shared<Input>>, peer: owned<Shared<Peer>>, registry: owned<Shared<Registry>>
+    input: owned<Rc<Input>>, peer: owned<Rc<Peer>>, registry: owned<Rc<Registry>>
 ): Task<void> {
-    const exchange = copy(input.value.exchange);
+    const exchange = input.value.exchange.clone();
     const wire = peer.value.socket.wire();
     let ahead: Task<void> | null = null;
     while (!exchange.value.closed.load() && !exchange.value.ended.load()) {
@@ -324,7 +327,7 @@ async function waitForOutput(
             return;
         }
         if (ahead === null && input.value.done() && !input.value.buffered()) {
-            ahead = readAhead(copy(input));
+            ahead = readAhead(input.clone());
             if (exchange.value.closed.load()) break;
         }
         await exchange.value.changed.either(wire.value.changed);
@@ -340,7 +343,7 @@ async function waitForOutput(
 
 function deliverError(registry: Registry, peer: Peer, error: Error): boolean {
     const listeners = registry.clientErrors.snapshot();
-    if (listeners.count === 0) return false;
+    if (listeners.len() === 0) return false;
     const duplex = asDuplex(peer.socket);
     for (const entry of listeners) {
         if (entry.value.id.load() !== 0) entry.value.handler(error, duplex);
@@ -351,9 +354,9 @@ function deliverError(registry: Registry, peer: Peer, error: Error): boolean {
 }
 
 async function rejected(
-    registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>, state: owned<Shared<Exchange>>, error: owned<Error>
+    registry: owned<Rc<Registry>>, peer: owned<Rc<Peer>>, state: owned<Rc<Exchange>>, error: owned<Error>
 ): Task<void> {
-    const wire = copy(peer.value.socket.wire().value.connection);
+    const wire = peer.value.socket.wire().value.connection.clone();
     if (wire.closed() || deliverError(registry.value, peer.value, error)) return;
     if (state.value.committed.load()) return;
     let code: uint32 = 400;
@@ -365,28 +368,28 @@ async function rejected(
     await wire.close();
 }
 
-async function conversations(registry: owned<Shared<Registry>>, peer: owned<Shared<Peer>>): Task<void> {
+async function conversations(registry: owned<Rc<Registry>>, peer: owned<Rc<Peer>>): Task<void> {
     let pending: uint8[] = [];
     let count: uint32 = 0;
     while (!registry.value.closing.load()) {
         peer.value.idle.store(true);
         const wire = peer.value.socket.wire();
-        const state = new Shared<Exchange>(new Exchange(null, copy(wire.value.connection)));
-        let input: Shared<Input> | null = null;
+        const state = new Rc<Exchange>(new Exchange(null, wire.value.connection.clone()));
+        let input: Rc<Input> | null = null;
         try {
-            input = await receive(copy(registry), copy(peer), copy(state), move(pending), count > 0);
+            input = await receive(registry.clone(), peer.clone(), state.clone(), move(pending), count > 0);
             if (input === null) return;
             count += 1;
             const limit = registry.value.maximum.load();
             if (limit !== 0 && count >= limit) state.value.persistent.store(false);
-            await serve(copy(registry), copy(peer), copy(input));
+            await serve(registry.clone(), peer.clone(), input.clone());
             if (peer.value.upgraded.load()) return;
             if (state.value.closed.load() && !state.value.ended.load()) throw state.value.failureOrClosed();
         } catch (error) {
             if (state.value.expired.value.load()) {
-                await rejected(copy(registry), copy(peer), copy(state), state.value.failureOrClosed());
+                await rejected(registry.clone(), peer.clone(), state.clone(), state.value.failureOrClosed());
             } else {
-                await rejected(copy(registry), copy(peer), copy(state), move(error));
+                await rejected(registry.clone(), peer.clone(), state.clone(), move(error));
             }
             return;
         }
@@ -400,13 +403,13 @@ async function conversations(registry: owned<Shared<Registry>>, peer: owned<Shar
     }
 }
 
-export async function accept(registry: owned<Shared<Registry>>, socket: owned<SocketHandle>): Task<void> {
+export async function accept(registry: owned<Rc<Registry>>, socket: owned<SocketHandle>): Task<void> {
     const id = registry.value.next.load();
     registry.value.next.store(id + 1);
-    const peer = new Shared<Peer>(new Peer(move(socket), id));
+    const peer = new Rc<Peer>(new Peer(move(socket), id));
     registry.value.enter(peer);
     try {
-        await conversations(copy(registry), copy(peer));
+        await conversations(registry.clone(), peer.clone());
     } finally {
         registry.value.leave(peer);
         if (!peer.value.upgraded.load()) peer.value.socket.close();

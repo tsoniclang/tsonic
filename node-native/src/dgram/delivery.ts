@@ -1,3 +1,5 @@
+import { replace } from "common:ownership";
+import { Rc, Weak } from "common:rc";
 import { ConnectionRefused } from "common:failure";
 import { hostFailure } from "common:host-failure";
 import { Buffer } from "../buffer";
@@ -18,19 +20,19 @@ function deliverPacket(owner: Weak<Endpoint>, packet: Packet, data: mut<uint8[]>
     const endpoint = owner.upgrade();
     if (endpoint === null || endpoint.value.closed.load()) return;
     const entries = endpoint.value.messages.snapshot();
-    if (entries.count === 0) return;
+    if (entries.len() === 0) return;
     const source = info(packet.source);
     const size = packet.count;
     data.resize(size, 0);
     let received = replace(data, []);
-    for (let i: uint32 = 0; i < entries.count; i += 1) {
+    for (let i: uint32 = 0; i < entries.len(); i += 1) {
         if (endpoint.value.closed.load()) return;
         if (entries[i].value.id.load() === 0) continue;
         const remote = new RemoteInfo(source.address, source.family, source.port, size);
-        const errors = copy(endpoint.value.errors);
+        const errors = endpoint.value.errors.clone();
         try {
             const task = entries[i].value.handler(
-                i + 1 === entries.count ? replace(received, []) : Buffer.from(received), move(remote));
+                i + 1 === entries.len() ? replace(received, []) : Buffer.from(received), move(remote));
             dispatch(move(task), move((error: Error): void => {
                 emitError(errors, error);
             }));
@@ -53,7 +55,7 @@ async function receive(owner: owned<Weak<Endpoint>>, socket: Port): Task<void> {
     let data: uint8[] = [];
     while (active(owner, socket)) {
         try {
-            if (data.count === 0) data.resize(65535, 0);
+            if (data.len() === 0) data.resize(65535, 0);
             const packet = receivePacket(socket, data);
             if (packet === null) {
                 count = 0;
@@ -75,9 +77,9 @@ async function receive(owner: owned<Weak<Endpoint>>, socket: Port): Task<void> {
     }
 }
 
-export function receiving(endpoint: Shared<Endpoint>, socket: Port): void {
-    const source = endpoint.weak();
-    dispatch(receive(copy(source), socket), move((error: Error): void => {
+export function receiving(endpoint: Rc<Endpoint>, socket: Port): void {
+    const source = endpoint.downgrade();
+    dispatch(receive(source.clone(), socket), move((error: Error): void => {
         report(source, error);
     }));
     notify(endpoint.value.listening);

@@ -1,4 +1,5 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { isEmpty } from "common:text";
+import { Copy } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import { terminalSize } from "common:process/terminal";
 import { Readable } from "../stream/readable";
@@ -50,7 +51,7 @@ class OutputSink implements WritableSink {
     close(): void { closeNative(this.port); }
 }
 
-export class WindowSize implements ImplicitlyCopyable {
+export class WindowSize implements Copy {
     readonly columns: uint32;
     readonly rows: uint32;
 
@@ -147,7 +148,7 @@ export class WriteStream implements WritableSink, StreamCompletion {
     }
 
     writable(): Writable {
-        return copy(this.output);
+        return this.output.clone();
     }
 
     onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> {
@@ -180,16 +181,16 @@ export class ReadStream implements ReadableSource, StreamCompletion {
     }
 
     async readText(): Task<string | null> {
-        const handle = copy(this.handle);
-        const source = copy(this.source);
+        const handle = this.handle.clone();
+        const source = this.source.clone();
         while (true) {
             const chunk = await source.read();
             if (chunk === null) {
                 const tail = handle.decodeEnd();
-                return tail.isEmpty ? null : tail;
+                return tail.isEmpty() ? null : tail;
             }
             const text = handle.decodeWrite(chunk);
-            if (!text.isEmpty) return text;
+            if (!text.isEmpty()) return text;
         }
     }
 
@@ -224,7 +225,7 @@ export class ReadStream implements ReadableSource, StreamCompletion {
     }
 
     readable(): Readable {
-        return copy(this.source);
+        return this.source.clone();
     }
 
     onError(listener: owned<(error: Error) => void>): origins<EventSubscription, listener> {

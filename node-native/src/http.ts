@@ -1,11 +1,13 @@
-import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
+import { Map } from "common:collections";
+import { Rc } from "common:rc";
+import { Clone, Copy } from "lang:capabilities";
 import { AgentSlot } from "./http/handles";
 import { Manager, defaultManager } from "common:network/agent";
 import { createAgent } from "./http/pool";
 import { methods, statuses } from "./http/tables";
 import { validateHeaderNameStrict, validateHeaderValueText } from "./http/headers";
 
-export class AgentOptions implements ImplicitlyCopyable {
+export class AgentOptions implements Copy {
     keepAlive: boolean | null;
     keepAliveMsecs: uint32 | null;
     maxSockets: uint32 | null;
@@ -25,13 +27,13 @@ export class AgentOptions implements ImplicitlyCopyable {
     }
 }
 
-export class Agent implements Copyable {
-    private readonly pool: Shared<Manager>;
+export class Agent implements Clone {
+    private readonly pool: Rc<Manager>;
 
     constructor() { this.pool = createAgent(new AgentOptions()); }
     constructor(options: AgentOptions) { this.pool = createAgent(options); }
-    constructor(slot: AgentSlot) { this.pool = copy(slot.value); }
-    select(slot: mut<AgentSlot>): void { slot.value = copy(this.pool); }
+    constructor(slot: AgentSlot) { this.pool = slot.value.clone(); }
+    select(slot: mut<AgentSlot>): void { slot.value = this.pool.clone(); }
     destroy(): void { this.pool.value.destroy(); }
 }
 

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { Headers, HeaderSnapshot } from "../http/headers";
 import { snapshotHeaders } from "./headers";
 import { SessionPlatform } from "./handles";
@@ -30,40 +31,40 @@ export class Block {
         let path = false;
         let authority = false;
         let code = false;
-        for (let i: uint32 = 0; i < names.count; i += 1) {
+        for (let i: uint32 = 0; i < names.len(); i += 1) {
             const name = names[i];
             if (!name.startsWith(":")) continue;
             if (!pseudo(name, request !== null, trailers)) {
                 throw new Error("ERR_HTTP2_INVALID_PSEUDOHEADER: Invalid pseudo-header " + name);
             }
-            if (values[i].count !== 1) {
+            if (values[i].len() !== 1) {
                 throw new Error("ERR_HTTP2_HEADER_SINGLE_VALUE: Expected one value for " + name);
             }
-            if (name === ":method") { found = true; method = copy(values[i][0]); }
-            if (name === ":status") { code = true; status = copy(values[i][0]); }
+            if (name === ":method") { found = true; method = (values[i][0]).clone(); }
+            if (name === ":status") { code = true; status = (values[i][0]).clone(); }
             if (name === ":scheme") scheme = true;
             if (name === ":path") path = true;
             if (name === ":authority") authority = true;
-            fields.add(copy(name));
-            fields.add(copy(values[i][0]));
+            fields.push(name.clone());
+            fields.push((values[i][0]).clone());
         }
         if (request !== null) {
-            if (!found) { fields.add(":method"); fields.add(copy(method)); }
-            if (!authority) { fields.add(":authority"); fields.add(copy(request.value.authority)); }
+            if (!found) { fields.push(":method"); fields.push(method.clone()); }
+            if (!authority) { fields.push(":authority"); fields.push(request.value.authority.clone()); }
             if (method !== "CONNECT") {
-                if (!scheme) { fields.add(":scheme"); fields.add("http"); }
-                if (!path) { fields.add(":path"); fields.add("/"); }
+                if (!scheme) { fields.push(":scheme"); fields.push("http"); }
+                if (!path) { fields.push(":path"); fields.push("/"); }
             }
         } else if (!trailers && !code) {
-            fields.add(":status");
-            fields.add(copy(status));
+            fields.push(":status");
+            fields.push(status.clone());
         }
-        for (let i: uint32 = 0; i < names.count; i += 1) {
+        for (let i: uint32 = 0; i < names.len(); i += 1) {
             if (names[i].startsWith(":")) continue;
             for (const value of values[i]) {
                 regular(names[i], value);
-                fields.add(copy(names[i]));
-                fields.add(copy(value));
+                fields.push((names[i]).clone());
+                fields.push(value.clone());
             }
         }
         this.fields = move(fields);
@@ -74,7 +75,7 @@ export class Block {
 
 export function received(fields: string[]): HeaderSnapshot {
     let headers = new Headers();
-    for (let i: uint32 = 0; i < fields.count; i += 2) {
+    for (let i: uint32 = 0; i < fields.len(); i += 2) {
         headers.append(fields[i], fields[i + 1]);
     }
     return snapshotHeaders(headers);

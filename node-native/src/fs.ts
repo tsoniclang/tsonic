@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import { Sequence } from "lang:sequences";
 import { fileTimes } from "common:fs/times";
 import {
@@ -153,7 +154,7 @@ function* directory(path: owned<string>, recursive: owned<boolean>): Sequence<Di
         let page = directoryPage(folder);
         const names = page.takeNames();
         const kinds = page.takeKinds();
-        for (let j: uint32 = 0; j < names.count; j += 1) {
+        for (let j: uint32 = 0; j < names.len(); j += 1) {
             walk.include(parent, names[j], kinds[j], null);
             yield dirent(names[j], folder, kinds[j]);
         }
@@ -168,7 +169,7 @@ export function readdirEntriesSync(path: string): Dirent[] {
 
 export function readdirEntriesSync(path: string, options: ReadDirectoryEntriesOptions): Dirent[] {
     let result: Dirent[] = [];
-    for (const entry of directory(path, options.recursive ?? false)) result.add(move(entry));
+    for (const entry of directory(path, options.recursive ?? false)) result.push(move(entry));
     return move(result);
 }
 
@@ -187,10 +188,10 @@ function paths(walk: owned<Walk>, exclude: string[] | null): string[] {
             if (walk.ignore(error)) continue;
             throw move(error);
         }
-        if (walk.rootMatch(parent)) result.add(parent.isEmpty ? "." : parent);
-        for (let j: uint32 = 0; j < names.count; j += 1) {
+        if (walk.rootMatch(parent)) result.push(parent.isEmpty() ? "." : parent);
+        for (let j: uint32 = 0; j < names.len(); j += 1) {
             const name = walk.include(parent, names[j], kinds[j], exclude);
-            if (name !== null) result.add(name);
+            if (name !== null) result.push(name);
         }
     }
     return move(result);

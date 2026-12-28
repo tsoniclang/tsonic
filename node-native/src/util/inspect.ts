@@ -1,4 +1,4 @@
-import { Position } from "lang:text";
+import { Position, end as textEnd, find, join, offset16, slice, start } from "common:text";
 import { quoteText } from "common:console/format";
 import { stripVTControlCharacters } from "./terminal";
 import type { ResolvedOptions } from "./options";
@@ -9,14 +9,14 @@ export function inspectText(value: string, options: ResolvedOptions): string {
     const colors: boolean = options.colors ?? false;
     let limit: int32 = options.maxStringLength ?? 10000;
     if (limit < 0) limit = 0;
-    const end: Position = value.end;
-    let pos: Position = value.start;
+    const end: Position = value.textEnd();
+    let pos: Position = value.start();
     let total: int32 = 0;
     let kept: int32 = 0;
     let cut: boolean = false;
-    let cutPos: Position = value.end;
+    let cutPos: Position = value.textEnd();
     while (true) {
-        const code = pos.code;
+        const code = pos.code();
         if (code === null) break;
         const next = pos.next() ?? end;
         const units: int32 = code > 65535 ? 2 : 1;
@@ -32,7 +32,7 @@ export function inspectText(value: string, options: ResolvedOptions): string {
         pos = next;
     }
     let body: string = value;
-    if (cut) body = value.slice(value.start, cutPos);
+    if (cut) body = value.slice(value.start(), cutPos);
     let result = quoteText(body);
     if (colors) result = green(result);
     if (total > limit) {
@@ -60,17 +60,17 @@ function inspectArray<T extends uint8 | float64>(value: Slice<T>, options: Resol
     const shown = limit < 0 ? uint32(0) : uint32(limit);
     const separator = options.numericSeparator ?? false;
     let entries: string[] = [];
-    for (let i: uint32 = 0; i < value.count && i < shown; i += 1) {
+    for (let i: uint32 = 0; i < value.len() && i < shown; i += 1) {
         const text = inspectNumber(float64(value[i]), separator);
-        entries.add(colors ? yellow(text) : text);
+        entries.push(colors ? yellow(text) : text);
     }
     let tails: string[] = [];
-    if (entries.count < value.count) {
-        const remaining = value.count - entries.count;
-        tails.add(`... ${remaining} more item` + (remaining === 1 ? "" : "s"));
+    if (entries.len() < value.len()) {
+        const remaining = value.len() - entries.len();
+        tails.push(`... ${remaining} more item` + (remaining === 1 ? "" : "s"));
     }
-    if (options.showHidden ?? false) addProperties(tails, value.count, options, bytes);
-    const prefix = bytes ? `Uint8Array(${value.count}) ` : "";
+    if (options.showHidden ?? false) addProperties(tails, value.len(), options, bytes);
+    const prefix = bytes ? `Uint8Array(${value.len()}) ` : "";
     return formatBody(move(entries), tails, options, prefix);
 }
 
@@ -78,25 +78,25 @@ function addProperties(items: mut<string[]>, total: uint32, options: ResolvedOpt
     const colors = options.colors ?? false;
     const raw = inspectNumber(float64(total), options.numericSeparator ?? false);
     const count = colors ? yellow(raw) : raw;
-    if (bytes) items.add("[BYTES_PER_ELEMENT]: " + (colors ? yellow("1") : "1"));
-    items.add("[length]: " + count);
+    if (bytes) items.push("[BYTES_PER_ELEMENT]: " + (colors ? yellow("1") : "1"));
+    items.push("[length]: " + count);
     if (bytes) {
-        items.add("[byteLength]: " + count);
-        items.add("[byteOffset]: " + (colors ? yellow("0") : "0"));
-        items.add("[buffer]: ArrayBuffer { [byteLength]: " + count + " }");
+        items.push("[byteLength]: " + count);
+        items.push("[byteOffset]: " + (colors ? yellow("0") : "0"));
+        items.push("[buffer]: ArrayBuffer { [byteLength]: " + count + " }");
     }
 }
 
 function formatBody(
     entries: owned<string[]>, tails: string[], options: ResolvedOptions, prefix: string
 ): string {
-    if (entries.count === 0 && tails.count === 0) return prefix + "[]";
+    if (entries.len() === 0 && tails.len() === 0) return prefix + "[]";
     const compact = options.compact ?? true;
     const force = options.compact ?? false;
     const width = options.breakLength ?? 80;
-    const grouped = compact && !force && entries.count > 6;
+    const grouped = compact && !force && entries.len() > 6;
     let items = grouped ? groupRows(entries, width) : move(entries);
-    for (const tail of tails) items.add(tail);
+    for (const tail of tails) items.push(tail);
     const one = items.join(", ");
     const padding: int32 = force ? 0 : 4;
     if (compact && !grouped && textLength(one) + padding <= width) {
@@ -124,10 +124,10 @@ function groupRows(entries: string[], width: int32): string[] {
         const length = textLength(item);
         if (length > maxWidth) maxWidth = length;
     }
-    const colCount = columnCount(entries.count, maxWidth, width);
+    const colCount = columnCount(entries.len(), maxWidth, width);
     let widths: int32[] = [];
-    for (let i: uint32 = 0; i < colCount; i += 1) widths.add(0);
-    for (let i: uint32 = 0; i < entries.count; i += 1) {
+    for (let i: uint32 = 0; i < colCount; i += 1) widths.push(0);
+    for (let i: uint32 = 0; i < entries.len(); i += 1) {
         const col = i % colCount;
         const len = textLength(entries[i]);
         if (len > widths[col]) widths[col] = len;
@@ -138,10 +138,10 @@ function groupRows(entries: string[], width: int32): string[] {
 function buildGrid(entries: string[], widths: int32[], colCount: uint32): string[] {
     let rows: string[] = [];
     let start: uint32 = 0;
-    while (start < entries.count) {
+    while (start < entries.len()) {
         let cells: string[] = [];
         let c: uint32 = 0;
-        while (c < colCount && start + c < entries.count) {
+        while (c < colCount && start + c < entries.len()) {
             const idx: uint32 = start + c;
             const cell = entries[idx];
             let pad: string = "";
@@ -151,19 +151,19 @@ function buildGrid(entries: string[], widths: int32[], colCount: uint32): string
                 pad += " ";
                 p += 1;
             }
-            cells.add(pad + cell);
+            cells.push(pad + cell);
             c += 1;
         }
-        rows.add(cells.join(", "));
+        rows.push(cells.join(", "));
         start += colCount;
     }
     return move(rows);
 }
 
 function textLength(value: string): int32 {
-    if (value.find("\u001b") === null) return int32(value.offset16(value.end));
+    if (value.find("\u001b") === null) return int32(value.offset16(value.textEnd()));
     const text = stripVTControlCharacters(value);
-    return int32(text.offset16(text.end));
+    return int32(text.offset16(text.textEnd()));
 }
 
 function countText(value: int32): string {

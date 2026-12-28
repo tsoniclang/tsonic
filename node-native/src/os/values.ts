@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 export class CpuInfo {
     readonly model: string;
     readonly speedMhz: uint32;

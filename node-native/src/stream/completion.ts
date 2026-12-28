@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { Wake } from "common:tasks/completion";
 import { chooseError, wakeAll, WaiterSet, WaitTicket } from "./state";
 
@@ -17,11 +19,11 @@ class CompletionState {
     }
 }
 
-export class Completion implements Copyable {
-    private readonly state: Shared<Mutex<CompletionState>>;
+export class Completion implements Clone {
+    private readonly state: Rc<Mutex<CompletionState>>;
 
     constructor(readRequired: boolean, writeRequired: boolean) {
-        this.state = new Shared<Mutex<CompletionState>>(
+        this.state = new Rc<Mutex<CompletionState>>(
             new Mutex<CompletionState>(new CompletionState(readRequired, writeRequired))
         );
     }
@@ -37,7 +39,7 @@ export class Completion implements Copyable {
     private complete(reading: boolean): void {
         let wakes: Wake[] = [];
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             if (reading) guard.value.readDone = true;
             else guard.value.writeDone = true;
             if (guard.value.readDone && guard.value.writeDone) wakes = guard.value.waiters.drain();
@@ -46,10 +48,10 @@ export class Completion implements Copyable {
     }
 
     fail(message: string): void {
-        const state = copy(this.state);
+        const state = this.state.clone();
         let wakes: Wake[] = [];
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             guard.value.errorText = chooseError(guard.value.errorText, message);
             guard.value.readDone = true;
             guard.value.writeDone = true;
@@ -59,20 +61,20 @@ export class Completion implements Copyable {
     }
 
     async finished(): Task<void> {
-        const state = copy(this.state);
+        const state = this.state.clone();
         while (true) {
             let ticket: WaitTicket | null = null;
             {
-                using guard = state.value.lock();
-                if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+                let guard = state.value.lock();
+                if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
                 if (!guard.value.readDone || !guard.value.writeDone) ticket = guard.value.waiters.add();
             }
             if (ticket === null) return;
-            const pending = copy(ticket);
+            const pending = ticket.clone();
             try {
                 await pending.wake.wait();
             } finally {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 guard.value.waiters.remove(pending.id);
             }
         }

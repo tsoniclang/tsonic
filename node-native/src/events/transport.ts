@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc, Weak } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { List, Entry } from "common:events/list";
 export { Entry } from "common:events/list";
 import { uncaught } from "common:tasks";
@@ -10,36 +12,36 @@ export { uncaught } from "common:tasks";
 function detach<F>(list: Weak<Mutex<List<F>>>, id: uint64): void {
     const live = list.upgrade();
     if (live === null) return;
-    let removed: Shared<Entry<F>> | null = null;
+    let removed: Rc<Entry<F>> | null = null;
     {
-        using guard = live.value.lock();
+        let guard = live.value.lock();
         removed = guard.value.remove(id);
     }
 }
 
-export class Listeners<F> implements Copyable {
-    private readonly list: Shared<Mutex<List<F>>>;
+export class Listeners<F> implements Clone {
+    private readonly list: Rc<Mutex<List<F>>>;
 
     constructor() {
-        this.list = new Shared<Mutex<List<F>>>(new Mutex<List<F>>(new List<F>()));
+        this.list = new Rc<Mutex<List<F>>>(new Mutex<List<F>>(new List<F>()));
     }
 
     add(handler: owned<F>): origins<EventSubscription, handler> {
         const id = List.appendLocked<F>(this.list, move(handler));
-        const weak = this.list.weak();
+        const weak = this.list.downgrade();
         return new EventSubscription(move((): void => { detach<F>(weak, id); }));
     }
 
     clear(): void {
-        let entries: Shared<Entry<F>>[] = [];
+        let entries: Rc<Entry<F>>[] = [];
         {
-            using guard = this.list.value.lock();
+            let guard = this.list.value.lock();
             entries = guard.value.drain();
         }
     }
 
-    snapshot(): Shared<Entry<F>>[] {
-        using guard = this.list.value.lock();
+    snapshot(): Rc<Entry<F>>[] {
+        let guard = this.list.value.lock();
         return guard.value.copyEntries();
     }
 }

@@ -7,12 +7,12 @@ import { accepted, drain } from "./delivery";
 function fail(owner: SessionPlatform, error: Error): void {
     if (owner.value.closed.load()) return;
     {
-        using guard = owner.value.failure.lock();
-        guard.value = copy(error.message);
+        let guard = owner.value.failure.lock();
+        guard.value = error.message.clone();
     }
     try {
         emitError(owner.value.errors, error);
-        const registry = copy(owner.value.registry);
+        const registry = owner.value.registry.clone();
         if (registry !== null) emitError(registry.value.failures, error);
     } finally {
         destroySession(owner);
@@ -42,7 +42,7 @@ async function send(owner: owned<SessionPlatform>): Task<void> {
     try {
         while (!owner.value.closed.load()) {
             const bytes = nativeOutput(owner.value.engine);
-            if (bytes.count > 0) {
+            if (bytes.len() > 0) {
                 await owner.value.socket.send(move(bytes), false);
                 owner.value.deadline.touch();
                 drain(owner);
@@ -62,14 +62,14 @@ async function send(owner: owned<SessionPlatform>): Task<void> {
 }
 
 export function start(owner: SessionPlatform): void {
-    const registry = copy(owner.value.registry);
+    const registry = owner.value.registry.clone();
     if (registry !== null) {
         setSessionTimeout(owner, registry.value.delay.load());
         accepted(owner, registry);
     }
     if (owner.value.closed.load()) return;
-    receive(copy(owner));
-    if (!owner.value.closed.load()) send(copy(owner));
+    receive(owner.clone());
+    if (!owner.value.closed.load()) send(owner.clone());
 }
 
 export async function handshake(owner: owned<SessionPlatform>): Task<void> {

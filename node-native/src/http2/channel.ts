@@ -1,3 +1,4 @@
+import { isEmpty, toBytes } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import { EventSubscription } from "../events";
 import { busyReadMessage, prematureCloseMessage, writeAfterEndMessage } from "../stream/state";
@@ -56,7 +57,7 @@ export function sendTrailers(stream: StreamPlatform, names: string[], values: st
 }
 
 function take(stream: StreamPlatform): uint8[] | null {
-    using guard = stream.value.input.lock();
+    let guard = stream.value.input.lock();
     if (guard.value.isEmpty()) return null;
     return guard.value.take();
 }
@@ -69,7 +70,7 @@ async function read(stream: owned<StreamPlatform>): Task<uint8[] | null> {
             stream.value.check();
             const bytes = take(stream);
             if (bytes !== null) {
-                stream.value.credit(bytes.count);
+                stream.value.credit(bytes.len());
                 return move(bytes);
             }
             if (stream.value.eof.load()) return null;
@@ -82,11 +83,11 @@ async function read(stream: owned<StreamPlatform>): Task<uint8[] | null> {
 }
 
 async function readText(stream: owned<StreamPlatform>): Task<string | null> {
-    const bytes = await read(copy(stream));
-    using guard = stream.value.decoder.lock();
+    const bytes = await read(stream.clone());
+    let guard = stream.value.decoder.lock();
     if (bytes !== null) return guard.value.write(bytes);
     const tail = guard.value.end();
-    if (tail.isEmpty) return null;
+    if (tail.isEmpty()) return null;
     return tail;
 }
 
@@ -94,7 +95,7 @@ async function* chunks(stream: owned<StreamPlatform>): AsyncSequence<uint8[]> {
     let done = false;
     try {
         while (true) {
-            const bytes = await read(copy(stream));
+            const bytes = await read(stream.clone());
             if (bytes === null) {
                 done = true;
                 return;
@@ -122,7 +123,7 @@ async function write(stream: owned<StreamPlatform>, data: owned<uint8[]>, last: 
         const wait = stream.value.turns.wait(ticket);
         if (wait !== null) await move(wait);
         if (stream.value.ended.load()) {
-            if (last && data.count === 0) return;
+            if (last && data.len() === 0) return;
             throw new Error(writeAfterEndMessage());
         }
         checkOpen(stream);
@@ -153,26 +154,26 @@ export class Http2StreamCore {
     private readonly stream: StreamPlatform;
 
     constructor(stream: StreamPlatform) {
-        this.stream = copy(stream);
+        this.stream = stream.clone();
     }
 
-    read(): Task<uint8[] | null> { return read(copy(this.stream)); }
-    readText(): Task<string | null> { return readText(copy(this.stream)); }
-    write(data: owned<uint8[]>): Task<void> { return write(copy(this.stream), move(data), false); }
-    writeText(text: string): Task<void> { return write(copy(this.stream), text.toBytes(), false); }
-    end(): Task<void> { return write(copy(this.stream), [], true); }
-    endText(text: string): Task<void> { return write(copy(this.stream), text.toBytes(), true); }
-    endBytes(data: owned<uint8[]>): Task<void> { return write(copy(this.stream), move(data), true); }
+    read(): Task<uint8[] | null> { return read(this.stream.clone()); }
+    readText(): Task<string | null> { return readText(this.stream.clone()); }
+    write(data: owned<uint8[]>): Task<void> { return write(this.stream.clone(), move(data), false); }
+    writeText(text: string): Task<void> { return write(this.stream.clone(), text.toBytes(), false); }
+    end(): Task<void> { return write(this.stream.clone(), [], true); }
+    endText(text: string): Task<void> { return write(this.stream.clone(), text.toBytes(), true); }
+    endBytes(data: owned<uint8[]>): Task<void> { return write(this.stream.clone(), move(data), true); }
     close(): void { reset(this.stream, 0); }
     closeWithCode(code: uint32): void { reset(this.stream, code); }
     id(): uint32 { return this.stream.value.id; }
     closed(): boolean { return this.stream.value.closed.load(); }
     destroyed(): boolean { return this.stream.value.closed.load(); }
-    values(): AsyncSequence<uint8[]> { return chunks(copy(this.stream)); }
-    finished(): Task<void> { return finished(copy(this.stream)); }
+    values(): AsyncSequence<uint8[]> { return chunks(this.stream.clone()); }
+    finished(): Task<void> { return finished(this.stream.clone()); }
 
     setTimeout(milliseconds: uint32): void {
-        const weak = this.stream.weak();
+        const weak = this.stream.downgrade();
         this.stream.value.deadline.set(milliseconds, move((): void => {
             const live = weak.upgrade();
             if (live !== null && !live.value.closed.load()) notify(live.value.timeouts);

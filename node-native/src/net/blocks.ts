@@ -1,7 +1,9 @@
+import { Map } from "common:collections";
+import { contains, split, toLowercase } from "common:text";
 import { IPv6Address, formatIPv6, parseIPv4, parseIPv6 } from "common:network/ip";
 
 function familyName(type: string): string {
-    const family = type.lower();
+    const family = type.toLowercase();
     if (family === "ipv4") return "IPv4";
     if (family === "ipv6") return "IPv6";
     throw new Error(`ERR_INVALID_ARG_VALUE: The property 'options.family' is invalid. Received '${type}'`);
@@ -102,7 +104,7 @@ export class BlockListHandle {
             throw new Error(`ERR_OUT_OF_RANGE: The value of "prefix" is out of range. It must be >= 0 && <= ${limit}. Received ${prefix}`);
         }
         const label = family === "IPv4" ? network : formatIPv6(base);
-        this.subnets.add(new Subnet(base, prefix + (128 - limit), `Subnet: ${family} ${label}/${prefix}`));
+        this.subnets.push(new Subnet(base, prefix + (128 - limit), `Subnet: ${family} ${label}/${prefix}`));
     }
 
     addRange(this: mut<BlockListHandle>, start: string, end: string, type: string): void {
@@ -111,17 +113,17 @@ export class BlockListHandle {
         const last = required(end, family);
         const a = family === "IPv4" ? start : formatIPv6(first);
         if (before(last, first)) {
-            throw new Error(`ERR_INVALID_ARG_VALUE: The argument 'start' must come before end. Received SocketAddress { address: '${a}', port: 0, family: '${family.lower()}', flowlabel: 0 }`);
+            throw new Error(`ERR_INVALID_ARG_VALUE: The argument 'start' must come before end. Received SocketAddress { address: '${a}', port: 0, family: '${family.toLowercase()}', flowlabel: 0 }`);
         }
         const b = family === "IPv4" ? end : formatIPv6(last);
-        this.ranges.add(new Range(first, last, `Range: ${family} ${a}-${b}`));
+        this.ranges.push(new Range(first, last, `Range: ${family} ${a}-${b}`));
     }
 
     check(address: string, type: string): boolean {
-        const ipv4 = type.lower() === "ipv4";
+        const ipv4 = type.toLowercase() === "ipv4";
         const value = parse(address, ipv4);
         if (value === null) return false;
-        if (this.exact.count !== 0 && this.exact.has(formatIPv6(value))) return true;
+        if (this.exact.len() !== 0 && this.exact.containsKey(formatIPv6(value))) return true;
         for (const subnet of this.subnets) {
             if (subnet.contains(value)) return true;
         }
@@ -133,16 +135,16 @@ export class BlockListHandle {
 
     rules(): string[] {
         let result: string[] = [];
-        for (const entry of this.exact) result.add(entry.value);
-        let i = this.subnets.count;
+        for (const entry of this.exact) result.push(entry.value);
+        let i = this.subnets.len();
         while (i !== 0) {
             i -= 1;
-            result.add(this.subnets[i].label);
+            result.push(this.subnets[i].label);
         }
-        i = this.ranges.count;
+        i = this.ranges.len();
         while (i !== 0) {
             i -= 1;
-            result.add(this.ranges[i].label);
+            result.push(this.ranges[i].label);
         }
         return move(result);
     }

@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { Completion } from "./completion";
 import { ReadableSource, StreamCompletion } from "./contracts";
 import { ReadableEndpoint } from "./endpoint";
@@ -31,7 +33,7 @@ class ReadState {
             throw new Error(busyReadMessage());
         }
         if (this.errorText !== null) {
-            let text = copy(this.errorText);
+            let text = this.errorText.clone();
             if (this.closed && isPrematureClose(text)) {
                 text = destroyedMessage();
             }
@@ -47,23 +49,23 @@ class ReadState {
     }
 }
 
-export class ReadableCore implements ReadableSource, StreamCompletion, Copyable {
-    private readonly state: Shared<Mutex<ReadState>>;
-    private readonly endpoint: Shared<ReadableEndpoint>;
+export class ReadableCore implements ReadableSource, StreamCompletion, Clone {
+    private readonly state: Rc<Mutex<ReadState>>;
+    private readonly endpoint: Rc<ReadableEndpoint>;
     private readonly completion: Completion;
 
     constructor(source: owned<ReadableSource>, completion: Completion) {
-        this.state = new Shared<Mutex<ReadState>>(new Mutex<ReadState>(new ReadState()));
-        this.endpoint = new Shared<ReadableEndpoint>(new ReadableEndpoint(move(source)));
-        this.completion = copy(completion);
+        this.state = new Rc<Mutex<ReadState>>(new Mutex<ReadState>(new ReadState()));
+        this.endpoint = new Rc<ReadableEndpoint>(new ReadableEndpoint(move(source)));
+        this.completion = completion.clone();
     }
 
     async read(): Task<uint8[] | null> {
-        const state = copy(this.state);
-        const endpoint = copy(this.endpoint);
-        const completion = copy(this.completion);
+        const state = this.state.clone();
+        const endpoint = this.endpoint.clone();
+        const completion = this.completion.clone();
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (!guard.value.begin()) return null;
         }
         let result: uint8[] | null = null;
@@ -72,26 +74,26 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
         try {
             result = await endpoint.value.read();
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 if (guard.value.errorText !== null) {
-                    failureText = copy(guard.value.errorText);
+                    failureText = guard.value.errorText.clone();
                 } else if (result === null) {
                     guard.value.eof = true;
                     eof = true;
                 }
             }
         } catch (error) {
-            const message = copy(error.message);
+            const message = error.message;
             let chosen = message;
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 chosen = chooseError(guard.value.errorText, message);
-                guard.value.errorText = copy(chosen);
+                guard.value.errorText = chosen.clone();
             }
             failureText = chosen;
         } finally {
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 guard.value.busy = false;
             }
         }
@@ -107,12 +109,12 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
     }
 
     close(): void {
-        const state = copy(this.state);
-        const endpoint = copy(this.endpoint);
-        const completion = copy(this.completion);
+        const state = this.state.clone();
+        const endpoint = this.endpoint.clone();
+        const completion = this.completion.clone();
         let errorText: string | null = null;
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (guard.value.closed) {
                 return;
             }
@@ -122,7 +124,7 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
                 guard.value.errorText = prematureCloseMessage();
             }
             if (guard.value.errorText !== null) {
-                errorText = copy(guard.value.errorText);
+                errorText = guard.value.errorText.clone();
             }
         }
         if (errorText !== null) {
@@ -131,12 +133,12 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
         try {
             endpoint.value.close();
         } catch (error) {
-            const message = copy(error.message);
+            const message = error.message;
             let chosen = message;
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 chosen = chooseError(guard.value.errorText, message);
-                guard.value.errorText = copy(chosen);
+                guard.value.errorText = chosen.clone();
             }
             completion.fail(chosen);
             throw new Error(move(chosen));
@@ -144,19 +146,19 @@ export class ReadableCore implements ReadableSource, StreamCompletion, Copyable 
     }
 
     finished(): Task<void> {
-        const completion = copy(this.completion);
+        const completion = this.completion.clone();
         return completion.finished();
     }
 
     isClosed(): boolean {
-        const state = copy(this.state);
-        using guard = state.value.lock();
+        const state = this.state.clone();
+        let guard = state.value.lock();
         return guard.value.closed;
     }
 
     disturbed(): boolean {
-        const state = copy(this.state);
-        using guard = state.value.lock();
+        const state = this.state.clone();
+        let guard = state.value.lock();
         return guard.value.disturbed;
     }
 }

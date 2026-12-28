@@ -1,3 +1,5 @@
+import { Weak } from "common:rc";
+import { isEmpty } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import { EventSubscription } from "../events";
 import { emitUncaught, uncaught } from "../events/transport";
@@ -9,7 +11,7 @@ import { WatchEvent } from "./stats";
 import { FSWatcherHandle, Source } from "./watch-handles";
 
 function open(path: string, recursive: boolean, persistent: boolean): Watch {
-    const absolute = path.isEmpty ? "" : resolve(path);
+    const absolute = path.isEmpty() ? "" : resolve(path);
     return new Watch(absolute, basename(absolute), recursive, persistent);
 }
 
@@ -51,8 +53,8 @@ async function receive(owner: owned<Weak<Source>>, watch: owned<Watch>): Task<vo
 
 export function startWatchNative(path: string, persistent: boolean, recursive: boolean): FSWatcherHandle {
     const watch = open(path, recursive, persistent);
-    const handle = new FSWatcherHandle(copy(watch));
-    background(receive(handle.source.weak(), move(watch)));
+    const handle = new FSWatcherHandle(watch.clone());
+    background(receive(handle.source.downgrade(), move(watch)));
     return move(handle);
 }
 

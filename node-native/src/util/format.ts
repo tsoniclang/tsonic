@@ -1,4 +1,4 @@
-import { Position } from "lang:text";
+import { Position, end as textEnd, join, slice, start } from "common:text";
 import { FormatOptions, resolveOptions } from "./options";
 import type { ResolvedOptions } from "./options";
 import { inspectBytes, inspectNumber, inspectNumbers, inspectText, numericField } from "./inspect";
@@ -14,26 +14,26 @@ export function formatWithOptionsParts(
     parts: Slice<string>
 ): string {
     const resolved = resolveOptions(options);
-    if (parts.count === 0) {
+    if (parts.len() === 0) {
         return template;
     }
     let out: string[] = [];
-    const end = template.end;
-    let pos: Position = template.start;
-    let literalStart: Position = template.start;
+    const end = template.textEnd();
+    let pos: Position = template.start();
+    let literalStart: Position = template.start();
     let argIndex: uint32 = 0;
     while (true) {
-        const code = pos.code;
+        const code = pos.code();
         if (code === null) break;
         const next = pos.next() ?? end;
         if (code === 37) {
-            const spec = next.code;
-            if (spec !== null && (spec === 37 || (isPlaceholder(spec) && argIndex < parts.count))) {
-                if (literalStart < pos) out.add(template.slice(literalStart, pos));
+            const spec = next.code();
+            if (spec !== null && (spec === 37 || (isPlaceholder(spec) && argIndex < parts.len()))) {
+                if (literalStart < pos) out.push(template.slice(literalStart, pos));
                 if (spec === 37) {
-                    out.add("%");
+                    out.push("%");
                 } else {
-                    out.add(formatPart(resolved, spec, parts[argIndex]));
+                    out.push(formatPart(resolved, spec, parts[argIndex]));
                     argIndex += 1;
                 }
                 pos = next.next() ?? end;
@@ -44,11 +44,11 @@ export function formatWithOptionsParts(
         pos = next;
     }
     if (literalStart < end) {
-        out.add(template.slice(literalStart, end));
+        out.push(template.slice(literalStart, end));
     }
-    while (argIndex < parts.count) {
-        out.add(" ");
-        out.add(parts[argIndex]);
+    while (argIndex < parts.len()) {
+        out.push(" ");
+        out.push(parts[argIndex]);
         argIndex += 1;
     }
     return out.join("");

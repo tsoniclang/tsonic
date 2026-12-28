@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 import { environmentSnapshot } from "../process/environment";
 import type { WorkerCreateOptions, WorkerLimits } from "./native";
 

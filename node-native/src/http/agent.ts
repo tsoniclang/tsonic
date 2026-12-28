@@ -1,5 +1,8 @@
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { byteCount } from "common:text";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { Connection } from "common:network/connection";
 import { Port, configure, NoDelay, KeepAlive } from "common:network/socket";
 import { Manager } from "common:network/agent";
@@ -12,7 +15,7 @@ export class Destination {
     constructor(host: string, port: uint16) {
         this.host = host;
         this.port = port;
-        this.key = `${host.byteCount}:${host}:${port}`;
+        this.key = `${host.byteCount()}:${host}:${port}`;
     }
 }
 
@@ -35,30 +38,30 @@ class State {
 }
 
 export class Lease {
-    readonly manager: Shared<Manager>;
+    readonly manager: Rc<Manager>;
     readonly peer: Destination;
     private readonly state: Mutex<State>;
 
-    constructor(manager: owned<Shared<Manager>>, peer: owned<Destination>) {
+    constructor(manager: owned<Rc<Manager>>, peer: owned<Destination>) {
         this.state = new Mutex<State>(new State(manager.value));
         this.manager = move(manager);
         this.peer = move(peer);
     }
 
     ensureOpen(): void {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         if (guard.value.released) throw new Error("ECONNRESET: Request closed");
     }
 
     delay(enabled: boolean): void {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         guard.value.noDelay = enabled;
         const socket = guard.value.socket;
         if (socket !== null) configure(socket, new NoDelay(enabled));
     }
 
     keepAlive(enabled: boolean, delay: uint32): void {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         guard.value.keep = enabled;
         guard.value.delay = delay;
         const socket = guard.value.socket;
@@ -66,14 +69,14 @@ export class Lease {
     }
 
     begin(id: uint64): boolean {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         if (guard.value.released) return false;
         guard.value.reservation = id;
         return true;
     }
 
     connected(socket: Port): void {
-        using guard = this.state.lock();
+        let guard = this.state.lock();
         if (guard.value.released) throw new Error("ECONNRESET: Request closed");
         configure(socket, new NoDelay(guard.value.noDelay));
         configure(socket, new KeepAlive(guard.value.keep, guard.value.delay));
@@ -83,7 +86,7 @@ export class Lease {
     end(reuse: boolean, upgrade: boolean): void {
         let id: uint64 = 0;
         {
-            using guard = this.state.lock();
+            let guard = this.state.lock();
             if (guard.value.released) return;
             guard.value.released = true;
             guard.value.socket = null;
@@ -99,8 +102,8 @@ export class Lease {
     }
 }
 
-export async function acquire(lease: owned<Shared<Lease>>): Task<Connection> {
-    const manager = copy(lease.value.manager);
+export async function acquire(lease: owned<Rc<Lease>>): Task<Connection> {
+    const manager = lease.value.manager.clone();
     const key = lease.value.peer.key;
     while (true) {
         lease.value.ensureOpen();

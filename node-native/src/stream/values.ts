@@ -1,6 +1,7 @@
+import { Atomic } from "common:atomic";
 import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
-import { Atomic } from "lang:threads";
+
 import { ReadableSource } from "./contracts";
 
 class ReaderHandle {

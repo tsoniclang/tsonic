@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import { AddressInfo, ConnectOptions, checkPort } from "./addresses";
 import { Address, unixAddress, literal, lookup } from "common:network/address";
 import { defaultFamily, defaultTimeout, timeout } from "common:network/settings";
@@ -14,7 +15,7 @@ async function single(address: Address): Task<Address[]> {
 
 async function resolve(host: string, port: uint16, family: int32, automatic: boolean): Task<Address[]> {
     const addresses = await lookup(host, port, family, false, 0);
-    if (!automatic && addresses.count > 1) return [addresses[0]];
+    if (!automatic && addresses.len() > 1) return [addresses[0]];
     return move(addresses);
 }
 
@@ -52,7 +53,7 @@ export class Destination {
         } else this.local = null;
         this.path = null;
         this.automatic = family === 0 && localText === null && (options.autoSelectFamily ?? defaultFamily());
-        this.host = options.host.isEmpty ? "localhost" : options.host;
+        this.host = options.host.isEmpty() ? "localhost" : options.host;
         this.port = uint16(options.port);
         this.family = family;
     }

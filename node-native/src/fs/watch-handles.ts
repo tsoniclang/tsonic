@@ -1,3 +1,4 @@
+import { Rc } from "common:rc";
 import { drop } from "lang:classes";
 import { Listeners } from "../events/transport";
 import type { Watch } from "common:fs/watch";
@@ -29,9 +30,9 @@ export class Source {
 }
 
 export class FSWatcherHandle {
-    readonly source: Shared<Source>;
+    readonly source: Rc<Source>;
 
     constructor(watch: owned<Watch>) {
-        this.source = new Shared<Source>(new Source(move(watch)));
+        this.source = new Rc<Source>(new Source(move(watch)));
     }
 }

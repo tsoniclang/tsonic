@@ -1,3 +1,5 @@
+import { Rc } from "common:rc";
+import { find, fromBytes, isEmpty, startsWith, toBytes, toLowercase } from "common:text";
 import { EventSubscription } from "../events";
 import { dispatch } from "../events/transport";
 import type { WritableSink, StreamCompletion } from "../stream/contracts";
@@ -29,7 +31,7 @@ export class ClientRequest implements WritableSink, StreamCompletion {
         this.handle.request.value.releaseReply();
         this.handle.writer.value.exchange.value.end(false, false);
     }
-    response(): Task<IncomingMessage> { return response(copy(this.handle.request)); }
+    response(): Task<IncomingMessage> { return response(this.handle.request.clone()); }
 
     onResponse(handler: owned<(response: owned<IncomingMessage>) => Task<void>>): origins<EventSubscription, handler> {
         return this.handle.request.value.respond(move(handler));
@@ -56,11 +58,11 @@ export class ClientRequest implements WritableSink, StreamCompletion {
     flushHeaders(): void { flush(this.handle.writer); }
     addTrailers(headers: Headers): void { this.handle.writer.value.trailers(headers); }
 
-    write(data: owned<uint8[]>): Task<void> { return write(copy(this.handle.writer), move(data), false); }
-    write(data: string): Task<void> { return write(copy(this.handle.writer), data.toBytes(), false); }
-    end(): Task<void> { return write(copy(this.handle.writer), [], true); }
-    end(data: string): Task<void> { return write(copy(this.handle.writer), data.toBytes(), true); }
-    end(data: owned<uint8[]>): Task<void> { return write(copy(this.handle.writer), move(data), true); }
+    write(data: owned<uint8[]>): Task<void> { return write(this.handle.writer.clone(), move(data), false); }
+    write(data: string): Task<void> { return write(this.handle.writer.clone(), data.toBytes(), false); }
+    end(): Task<void> { return write(this.handle.writer.clone(), [], true); }
+    end(data: string): Task<void> { return write(this.handle.writer.clone(), data.toBytes(), true); }
+    end(data: owned<uint8[]>): Task<void> { return write(this.handle.writer.clone(), move(data), true); }
 
     setTimeout(milliseconds: uint32): void { setIdle(this.handle.writer.value.exchange, milliseconds); }
 
@@ -71,17 +73,17 @@ export class ClientRequest implements WritableSink, StreamCompletion {
         return this.handle.writer.value.exchange.value.close.active().add(move(handler));
     }
 
-    finished(): Task<void> { return finished(copy(this.handle.writer.value.exchange)); }
+    finished(): Task<void> { return finished(this.handle.writer.value.exchange.clone()); }
 }
 
 function methodName(method: string): string {
-    if (method.isEmpty) return "GET";
+    if (method.isEmpty()) return "GET";
     let bytes: uint8[] = [];
     for (const c of method) {
         if (!token(c.code)) throw new Error("ERR_INVALID_HTTP_TOKEN: Invalid HTTP method");
-        bytes.add(uint8(c.code >= 97 && c.code <= 122 ? c.code - 32 : c.code));
+        bytes.push(uint8(c.code >= 97 && c.code <= 122 ? c.code - 32 : c.code));
     }
-    return string.fromBytes(bytes) ?? "";
+    return fromBytes(bytes) ?? "";
 }
 
 function hostHeader(remote: Destination): string {
@@ -106,7 +108,7 @@ export class Message {
 }
 
 export function build(
-    options: Message, supplied: Headers | null, pool: owned<Shared<Manager>>, peer: owned<Destination>
+    options: Message, supplied: Headers | null, pool: owned<Rc<Manager>>, peer: owned<Destination>
 ): ClientRequest {
     const method = methodName(options.method ?? "GET");
     const path = options.path ?? "/";
@@ -124,24 +126,24 @@ export function build(
     if (!pool.value.keep && pool.value.limit === 4294967295 && !headers.has("Connection")) {
         headers.set("Connection", "close");
     }
-    const lease = new Shared<Lease>(new Lease(move(pool), move(peer)));
-    const state = new Shared<Exchange>(new Exchange(move(lease), null));
-    const writer = new Shared<Writer>(new Writer(copy(state), method, path.isEmpty ? "/" : path, move(headers), null));
+    const lease = new Rc<Lease>(new Lease(move(pool), move(peer)));
+    const state = new Rc<Exchange>(new Exchange(move(lease), null));
+    const writer = new Rc<Writer>(new Writer(state.clone(), method, path.isEmpty() ? "/" : path, move(headers), null));
     const client = new ClientRequest(new ClientRequestHandle(move(writer)));
     if (options.timeout !== null) client.setTimeout(options.timeout);
     return move(client);
 }
 
 function buildRequest(options: RequestOptions, forceGet: boolean): ClientRequest {
-    if (options.protocol !== null) requirePlain(options.protocol.lower());
+    if (options.protocol !== null) requirePlain(options.protocol.toLowercase());
     if (options.protocol !== null && options.protocol !== "http:") throw new Error("ERR_INVALID_PROTOCOL: Expected http:");
     checkPort(options.port);
     let slot = new AgentSlot(defaultManager());
     if (options.agent !== null) options.agent.select(slot);
-    const host = options.hostname.isEmpty ? "localhost" : options.hostname;
+    const host = options.hostname.isEmpty() ? "localhost" : options.hostname;
     const peer = new Destination(host, uint16(options.port));
     const message = new Message(forceGet ? "GET" : options.method, options.path, options.timeout, options.setHost);
-    return build(message, options.headers, copy(slot.value), move(peer));
+    return build(message, options.headers, slot.value.clone(), move(peer));
 }
 
 function endpoint(text: string): Endpoint {

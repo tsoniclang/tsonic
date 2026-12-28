@@ -1,6 +1,11 @@
-import { Copyable } from "lang:capabilities";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc, Weak } from "common:rc";
+import { isEmpty } from "common:text";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
-import { Mutex, Atomic } from "lang:threads";
+
 import { hostFailure } from "common:host-failure";
 import {
     TooManyOpenFiles, SystemFileLimit, NoBuffers, OutOfMemory, FamilyUnsupported, AddressUnavailable
@@ -40,7 +45,7 @@ class Service {
     readonly socket: Mutex<Port | null>;
     readonly phase: Atomic<uint32>;
     readonly limit: Mutex<int32 | null>;
-    readonly clients: Shared<Connections>;
+    readonly clients: Rc<Connections>;
     readonly connections: Listeners<Accept>;
     readonly protocol: Listeners<Accept>;
     readonly listening: Listeners<() => void>;
@@ -55,7 +60,7 @@ class Service {
         this.socket = new Mutex<Port | null>(null);
         this.phase = new Atomic<uint32>(unused);
         this.limit = new Mutex<int32 | null>(null);
-        this.clients = new Shared<Connections>(new Connections());
+        this.clients = new Rc<Connections>(new Connections());
         this.connections = new Listeners<Accept>();
         this.protocol = new Listeners<Accept>();
         this.listening = new Listeners<() => void>();
@@ -70,7 +75,7 @@ class Service {
     }
 
     private remove(expected: Port | null): Port | null {
-        using guard = this.socket.lock();
+        let guard = this.socket.lock();
         if (expected !== null && !expected.matches(guard.value)) return null;
         return replace(guard.value, null);
     }
@@ -88,7 +93,7 @@ class Service {
     }
 
     maximum(): int32 | null {
-        using guard = this.limit.lock();
+        let guard = this.limit.lock();
         return guard.value;
     }
 
@@ -98,13 +103,13 @@ class Service {
     }
 }
 
-function deliver(server: Shared<Service>, socket: SocketHandle, listeners: Listeners<Accept>): void {
+function deliver(server: Rc<Service>, socket: SocketHandle, listeners: Listeners<Accept>): void {
     for (const entry of listeners.snapshot()) {
         if (entry.value.id.load() === 0) continue;
-        const errors = copy(server.value.errors);
-        const peer = socket.endpoint.weak();
+        const errors = server.value.errors.clone();
+        const peer = socket.endpoint.downgrade();
         try {
-            const task = entry.value.handler(copy(socket));
+            const task = entry.value.handler(socket.clone());
             dispatch(move(task), move((error: Error): void => {
                 try { emitError(errors, error); }
                 finally {
@@ -119,13 +124,13 @@ function deliver(server: Shared<Service>, socket: SocketHandle, listeners: Liste
     }
 }
 
-async function serve(owner: owned<Weak<Service>>, socket: Port, wire: owned<Shared<Wire>>): Task<void> {
+async function serve(owner: owned<Weak<Service>>, socket: Port, wire: owned<Rc<Wire>>): Task<void> {
     let connected = false;
     try {
         await wire.value.connection.accept(socket);
         const server = owner.upgrade();
         if (server === null) return;
-        const client = new SocketHandle(copy(wire));
+        const client = new SocketHandle(wire.clone());
         connected = true;
         deliver(server, client, server.value.connections);
         if (!wire.value.destroyed.load()) deliver(server, client, server.value.protocol);
@@ -157,15 +162,15 @@ function accepted(owner: Weak<Service>, socket: Port): void {
     }
     const state = new Wire(new Connection(), server.value.clients, server.value.half, server.value.pause);
     server.value.clients.value.count.store(count + 1);
-    const task = serve(copy(owner), socket, new Shared<Wire>(move(state)));
-    const errors = copy(server.value.errors);
+    const task = serve(owner.clone(), socket, new Rc<Wire>(move(state)));
+    const errors = server.value.errors.clone();
     dispatch(move(task), move((error: Error): void => { emitError(errors, error); }));
 }
 
 function listeningOn(owner: Weak<Service>, listener: Port): boolean {
     const server = owner.upgrade();
     if (server === null || server.value.phase.load() !== listening) return false;
-    using guard = server.value.socket.lock();
+    let guard = server.value.socket.lock();
     return listener.matches(guard.value);
 }
 
@@ -214,19 +219,19 @@ function bind(address: Address): Port {
     }
 }
 
-function launch(server: Shared<Service>, listener: Port): AddressInfo {
+function launch(server: Rc<Service>, listener: Port): AddressInfo {
     let published = false;
     try {
         listenOn(listener, 511);
         const result = info(socketName(listener, false));
         {
-            using guard = server.value.socket.lock();
+            let guard = server.value.socket.lock();
             guard.value = listener;
         }
         published = true;
         server.value.phase.store(listening);
-        const errors = copy(server.value.errors);
-        dispatch(receive(server.weak(), listener), move((error: Error): void => {
+        const errors = server.value.errors.clone();
+        dispatch(receive(server.downgrade(), listener), move((error: Error): void => {
             emitError(errors, error);
         }));
         notify(server.value.listening);
@@ -239,9 +244,9 @@ function launch(server: Shared<Service>, listener: Port): AddressInfo {
 }
 
 async function bindTcp(port: uint32, host: string): Task<Port> {
-    if (!host.isEmpty) {
+    if (!host.isEmpty()) {
         const addresses = await lookup(host, uint16(port), 0, false, 0);
-        if (addresses.count === 0) throw new Error("ENOTFOUND: No address to bind");
+        if (addresses.len() === 0) throw new Error("ENOTFOUND: No address to bind");
         return bind(addresses[0]);
     }
     try {
@@ -255,7 +260,7 @@ async function bindTcp(port: uint32, host: string): Task<Port> {
     }
 }
 
-async function listenTcp(server: owned<Shared<Service>>, port: uint32, host: string): Task<AddressInfo> {
+async function listenTcp(server: owned<Rc<Service>>, port: uint32, host: string): Task<AddressInfo> {
     checkPort(port);
     server.value.begin();
     try {
@@ -268,7 +273,7 @@ async function listenTcp(server: owned<Shared<Service>>, port: uint32, host: str
     }
 }
 
-async function listenPath(server: owned<Shared<Service>>, path: string): Task<void> {
+async function listenPath(server: owned<Rc<Service>>, path: string): Task<void> {
     const address = unixAddress(path);
     server.value.begin();
     try { launch(server, bind(address)); }
@@ -279,21 +284,21 @@ async function listenPath(server: owned<Shared<Service>>, path: string): Task<vo
     }
 }
 
-async function closed(server: owned<Shared<Service>>): Task<void> {
+async function closed(server: owned<Rc<Service>>): Task<void> {
     const phase = server.value.phase.load();
     if (phase !== listening && phase !== draining) return;
     const wait = new CloseWait();
-    const signal = copy(wait.ready);
+    const signal = wait.ready.clone();
     await wait.wait(server.value.closed.add(move((): void => { signal.wake(); })));
 }
 
-async function drain(server: owned<Shared<Service>>): Task<void> {
+async function drain(server: owned<Rc<Service>>): Task<void> {
     while (server.value.clients.value.count.load() !== 0) await server.value.clients.value.changed.next();
     server.value.phase.store(stopped);
     notify(server.value.closed);
 }
 
-async function close(server: owned<Shared<Service>>): Task<void> {
+async function close(server: owned<Rc<Service>>): Task<void> {
     const phase = server.value.phase.load();
     if (phase === unused || phase === binding) throw new Error("ERR_SERVER_NOT_RUNNING: Server is not running");
     if (phase === stopped) return;
@@ -304,33 +309,33 @@ async function close(server: owned<Shared<Service>>): Task<void> {
             await drain(move(server));
             return;
         }
-        const errors = copy(server.value.errors);
-        dispatch(drain(copy(server)), move((error: Error): void => { emitError(errors, error); }));
+        const errors = server.value.errors.clone();
+        dispatch(drain(server.clone()), move((error: Error): void => { emitError(errors, error); }));
     }
     await closed(move(server));
 }
 
-export class ServerHandle implements Copyable {
-    readonly source: Shared<Service>;
+export class ServerHandle implements Clone {
+    readonly source: Rc<Service>;
 
     constructor(options: ServerOptions) {
-        this.source = new Shared<Service>(new Service(options));
+        this.source = new Rc<Service>(new Service(options));
     }
 
     address(): AddressInfo | null {
-        using guard = this.source.value.socket.lock();
+        let guard = this.source.value.socket.lock();
         const socket = guard.value;
         if (socket === null) return null;
         return info(socketName(socket, false));
     }
 
-    listen(port: uint32, host: string): Task<AddressInfo> { return listenTcp(copy(this.source), port, host); }
-    listenPath(path: string): Task<void> { return listenPath(copy(this.source), path); }
-    close(): Task<void> { return close(copy(this.source)); }
-    closed(): Task<void> { return closed(copy(this.source)); }
+    listen(port: uint32, host: string): Task<AddressInfo> { return listenTcp(this.source.clone(), port, host); }
+    listenPath(path: string): Task<void> { return listenPath(this.source.clone(), path); }
+    close(): Task<void> { return close(this.source.clone()); }
+    closed(): Task<void> { return closed(this.source.clone()); }
 
     setMaxConnections(value: int32): void {
-        using guard = this.source.value.limit.lock();
+        let guard = this.source.value.limit.lock();
         guard.value = value;
     }
 }

@@ -1,3 +1,4 @@
+import { fromBytes, join, toBytes, trim } from "common:text";
 export function inspectNumber(value: float64, separator: boolean): string {
     if (value !== value) return "NaN";
     const posInf: float64 = 1.0 / 0.0;
@@ -22,7 +23,7 @@ export function numericField(text: string, spec: uint32): float64 {
 
 function groupedNumber(raw: string): string {
     const bytes: uint8[] = raw.toBytes();
-    const n: uint32 = uint32(bytes.count);
+    const n: uint32 = uint32(bytes.len());
     let start: uint32 = 0;
     if (n > 0 && bytes[0] === 45) {
         start = 1;
@@ -49,26 +50,26 @@ function groupedNumber(raw: string): string {
         hasDot = true;
     }
     let out: string[] = [];
-    if (start === 1) out.add("-");
+    if (start === 1) out.push("-");
     i = start;
     while (i < intEnd) {
         const remaining: uint32 = intEnd - i;
-        if (i > start && remaining % 3 === 0) out.add("_");
-        out.add(sliceText(bytes, i, i + 1));
+        if (i > start && remaining % 3 === 0) out.push("_");
+        out.push(sliceText(bytes, i, i + 1));
         i += 1;
     }
-    if (hasDot) out.add(".");
+    if (hasDot) out.push(".");
     i = fracStart;
     while (i < mantEnd) {
         const offset: uint32 = i - fracStart;
-        if (offset > 0 && offset % 3 === 0) out.add("_");
-        out.add(sliceText(bytes, i, i + 1));
+        if (offset > 0 && offset % 3 === 0) out.push("_");
+        out.push(sliceText(bytes, i, i + 1));
         i += 1;
     }
-    if (exp < n) out.add(sliceText(bytes, exp, n));
+    if (exp < n) out.push(sliceText(bytes, exp, n));
     return out.join("");
 }
 
 function sliceText(bytes: uint8[], start: uint32, end: uint32): string {
-    return string.fromBytes(bytes.slice(start, end)) ?? "";
+    return fromBytes(bytes.slice(start, end)) ?? "";
 }

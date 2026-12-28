@@ -1,3 +1,5 @@
+import { toBytes } from "common:text";
+import { Rc } from "common:rc";
 import { EventSubscription } from "../events";
 import type { WritableSink, StreamCompletion } from "../stream/contracts";
 import { Headers } from "./headers";
@@ -5,8 +7,8 @@ import { finished, setIdle } from "./handles";
 import { Writer, write, flush, inform, deferHead } from "./outgoing";
 
 export class ServerResponseHandle {
-    readonly writer: Shared<Writer>;
-    constructor(writer: owned<Shared<Writer>>) { this.writer = move(writer); }
+    readonly writer: Rc<Writer>;
+    constructor(writer: owned<Rc<Writer>>) { this.writer = move(writer); }
 }
 
 export class ServerResponse implements WritableSink, StreamCompletion {
@@ -46,11 +48,11 @@ export class ServerResponse implements WritableSink, StreamCompletion {
     flushHeaders(): void { flush(this.handle.writer); }
     addTrailers(headers: Headers): void { this.handle.writer.value.trailers(headers); }
 
-    write(data: owned<uint8[]>): Task<void> { return write(copy(this.handle.writer), move(data), false); }
-    write(data: string): Task<void> { return write(copy(this.handle.writer), data.toBytes(), false); }
-    end(): Task<void> { return write(copy(this.handle.writer), [], true); }
-    end(data: string): Task<void> { return write(copy(this.handle.writer), data.toBytes(), true); }
-    end(data: owned<uint8[]>): Task<void> { return write(copy(this.handle.writer), move(data), true); }
+    write(data: owned<uint8[]>): Task<void> { return write(this.handle.writer.clone(), move(data), false); }
+    write(data: string): Task<void> { return write(this.handle.writer.clone(), data.toBytes(), false); }
+    end(): Task<void> { return write(this.handle.writer.clone(), [], true); }
+    end(data: string): Task<void> { return write(this.handle.writer.clone(), data.toBytes(), true); }
+    end(data: owned<uint8[]>): Task<void> { return write(this.handle.writer.clone(), move(data), true); }
 
     setTimeout(milliseconds: uint32): void { setIdle(this.handle.writer.value.exchange, milliseconds); }
 
@@ -61,5 +63,5 @@ export class ServerResponse implements WritableSink, StreamCompletion {
         return this.handle.writer.value.exchange.value.close.active().add(move(handler));
     }
 
-    finished(): Task<void> { return finished(copy(this.handle.writer.value.exchange)); }
+    finished(): Task<void> { return finished(this.handle.writer.value.exchange.clone()); }
 }

@@ -1,4 +1,5 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { Wake } from "common:tasks/completion";
 import {
     appendWakes,
@@ -69,66 +70,66 @@ export class TransformState {
     }
 }
 
-export function reserve(state: Shared<Mutex<TransformState>>, ending: boolean): WaitTicket | null {
-    using guard = state.value.lock();
+export function reserve(state: Rc<Mutex<TransformState>>, ending: boolean): WaitTicket | null {
+    let guard = state.value.lock();
     const closed = guard.value.closed;
-    const failure = copy(guard.value.errorText);
+    const failure = guard.value.errorText.clone();
     return guard.value.queue.reserve(ending, closed, failure);
 }
 
-export async function waitForTurn(state: Shared<Mutex<TransformState>>, ticket: WaitTicket): Task<void> {
-    const live = copy(state);
+export async function waitForTurn(state: Rc<Mutex<TransformState>>, ticket: WaitTicket): Task<void> {
+    const live = state.clone();
     const id = ticket.id;
-    const wake = copy(ticket.wake);
+    const wake = ticket.wake.clone();
     while (true) {
         {
-            using guard = live.value.lock();
-            if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+            let guard = live.value.lock();
+            if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
             if (guard.value.queue.tickets.isFirst(id)) return;
         }
         await wake.wait();
     }
 }
 
-export async function waitWriteEnded(state: Shared<Mutex<TransformState>>): Task<void> {
-    const live = copy(state);
+export async function waitWriteEnded(state: Rc<Mutex<TransformState>>): Task<void> {
+    const live = state.clone();
     while (true) {
         let ticket: WaitTicket | null = null;
         {
-            using guard = live.value.lock();
-            if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+            let guard = live.value.lock();
+            if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
             if (!guard.value.writeDone) ticket = guard.value.writeWaiters.add();
         }
         if (ticket === null) return;
-        const pending = copy(ticket);
+        const pending = ticket.clone();
         try {
             await pending.wake.wait();
         } finally {
-            using guard = live.value.lock();
+            let guard = live.value.lock();
             guard.value.writeWaiters.remove(pending.id);
         }
     }
 }
 
 export async function waitForSpace(
-    state: Shared<Mutex<TransformState>>
+    state: Rc<Mutex<TransformState>>
 ): Task<void> {
-    const live = copy(state);
+    const live = state.clone();
     while (true) {
         let ticket: WaitTicket | null = null;
         {
-            using guard = live.value.lock();
-            if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+            let guard = live.value.lock();
+            if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
             if (guard.value.output.backpressured(guard.value.highWaterMark)) {
                 ticket = guard.value.spaceWaiters.add();
             }
         }
         if (ticket === null) return;
-        const pending = copy(ticket);
+        const pending = ticket.clone();
         try {
             await pending.wake.wait();
         } finally {
-            using guard = live.value.lock();
+            let guard = live.value.lock();
             guard.value.spaceWaiters.remove(pending.id);
         }
     }

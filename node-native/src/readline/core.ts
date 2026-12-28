@@ -1,7 +1,9 @@
-import { Copyable } from "lang:capabilities";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
-import { Mutex } from "lang:threads";
+
 import { Wake } from "common:tasks/completion";
 import { Reader, CLOSE_MESSAGE } from "./engine";
 import { Input } from "./input";
@@ -25,21 +27,21 @@ class LineGuard {
     }
 }
 
-export class InterfaceHandle implements Copyable {
-    readonly input: Shared<Input>;
+export class InterfaceHandle implements Clone {
+    readonly input: Rc<Input>;
 
     constructor(reader: owned<Reader>) {
-        this.input = new Shared<Input>(new Input(move(reader)));
+        this.input = new Rc<Input>(new Input(move(reader)));
     }
 
     askTask(query: string): Task<string> {
-        return question(copy(this), copy(query));
+        return question((this).clone(), query.clone());
     }
 
     query(query: string): void {
         this.input.value.reader.value.answer();
         if (this.isClosed()) return;
-        const editor = copy(this.input.value.reader.value.editor);
+        const editor = this.input.value.reader.value.editor.clone();
         const prior = editor.getPrompt();
         editor.setPrompt(query);
         try {
@@ -68,7 +70,7 @@ export class InterfaceHandle implements Copyable {
             throw new Error("ERR_INVALID_STATE: A lines sequence is already active");
         }
         this.input.value.reader.value.iterating.store(true);
-        const guard = new LineGuard(copy(this));
+        const guard = new LineGuard((this).clone());
         this.resume();
         return lineSequence(move(guard));
     }
@@ -99,23 +101,23 @@ export class InterfaceHandle implements Copyable {
 
 async function question(handle: owned<InterfaceHandle>, query: owned<string>): Task<string> {
     handle.input.value.reader.value.checkOpen(true);
-    const reader = copy(handle.input.value.reader);
-    const result = new Shared<Reply>({ line: new Mutex<string | null>(null), signal: new Wake() });
-    const slot = copy(result);
+    const reader = handle.input.value.reader.clone();
+    const result = new Rc<Reply>({ line: new Mutex<string | null>(null), signal: new Wake() });
+    const slot = result.clone();
     const id = reader.value.request(move((line: string | null): void => {
         {
-            using guard = slot.value.line.lock();
-            guard.value = copy(line);
+            let guard = slot.value.line.lock();
+            guard.value = line.clone();
         }
         slot.value.signal.wake();
     }));
     try {
         handle.query(query);
         await result.value.signal.wait();
-        using guard = result.value.line.lock();
+        let guard = result.value.line.lock();
         const line = guard.value;
-        if (line !== null) return copy(line);
-        using queue = reader.value.queue.lock();
+        if (line !== null) return line.clone();
+        let queue = reader.value.queue.lock();
         throw new Error(queue.value.error ?? CLOSE_MESSAGE);
     } finally {
         reader.value.cancel(id);
@@ -124,7 +126,7 @@ async function question(handle: owned<InterfaceHandle>, query: owned<string>): T
 }
 
 async function* lineSequence(guard: owned<LineGuard>): AsyncSequence<string> {
-    const reader = copy(guard.handle.input.value.reader);
+    const reader = guard.handle.input.value.reader.clone();
     while (true) {
         const line = reader.value.take();
         if (line !== null) yield line;

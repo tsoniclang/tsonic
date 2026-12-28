@@ -1,4 +1,6 @@
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { Rc, Weak } from "common:rc";
 import { EventSubscription } from "../events";
 import { Listeners, emitError, uncaught } from "../events/transport";
 import { Readable } from "../stream/readable";
@@ -18,7 +20,7 @@ class Output {
     readonly stream: Readable | null;
 
     constructor(pipe: NativeStream | null) {
-        this.pipe = copy(pipe);
+        this.pipe = pipe.clone();
         this.stream = pipe === null ? null : readableFromNative(pipe);
     }
 
@@ -54,7 +56,7 @@ class Completion {
     readonly errors: Listeners<(error: Error) => void>;
 
     constructor(child: NativeChild) {
-        this.child = copy(child);
+        this.child = child.clone();
         this.done = new Atomic<boolean>(false);
         this.failure = new Mutex<string | null>(null);
         this.wait = new Waiters();
@@ -65,12 +67,12 @@ class Completion {
     }
 
     failed(message: string): void {
-        using guard = this.failure.lock();
+        let guard = this.failure.lock();
         guard.value = message;
     }
 
     check(): void {
-        using guard = this.failure.lock();
+        let guard = this.failure.lock();
         const message = guard.value;
         if (message !== null) throw new Error(message);
     }
@@ -87,9 +89,9 @@ class Completion {
 }
 
 async function monitor(
-    owner: owned<Shared<Completion>>, pipes: owned<Weak<Pipes>>, timeout: uint32
+    owner: owned<Rc<Completion>>, pipes: owned<Weak<Pipes>>, timeout: uint32
 ): Task<void> {
-    const child = copy(owner.value.child);
+    const child = owner.value.child.clone();
     try {
         await setImmediate();
         const error = problem(child);
@@ -119,23 +121,23 @@ async function monitor(
 }
 
 export class ChildProcess {
-    private readonly state: Shared<Completion>;
-    private readonly pipes: Shared<Pipes>;
+    private readonly state: Rc<Completion>;
+    private readonly pipes: Rc<Pipes>;
     readonly stdin: Writable | null;
     readonly stdout: Readable | null;
     readonly stderr: Readable | null;
     readonly pid: int32 | null;
 
     constructor(handle: owned<ChildProcessHandle>) {
-        const child = copy(handle.child);
+        const child = handle.child.clone();
         const input = childPipe(child, 0);
         this.stdin = input === null ? null : writableFromNative(input);
         this.pid = processId(child);
-        const pipes = new Shared<Pipes>(new Pipes(child));
-        this.stdout = copy(pipes.value.output.stream);
-        this.stderr = copy(pipes.value.errors.stream);
-        const state = new Shared<Completion>(new Completion(child));
-        monitor(copy(state), pipes.weak(), handle.timeout);
+        const pipes = new Rc<Pipes>(new Pipes(child));
+        this.stdout = pipes.value.output.stream.clone();
+        this.stderr = pipes.value.errors.stream.clone();
+        const state = new Rc<Completion>(new Completion(child));
+        monitor(state.clone(), pipes.downgrade(), handle.timeout);
         this.pipes = move(pipes);
         this.state = move(state);
     }
@@ -153,7 +155,7 @@ export class ChildProcess {
     unref(): void { referenceChild(this.state.value.child, false); }
 
     async wait(): Task<ChildExit> {
-        const state = copy(this.state);
+        const state = this.state.clone();
         if (!state.value.done.load()) await state.value.wait.next();
         state.value.check();
         return new ChildExit(exitCodeOf(state.value.child), exitSignalOf(state.value.child));

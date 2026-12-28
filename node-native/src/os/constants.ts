@@ -1,5 +1,5 @@
+import { Map } from "common:collections";
 export { systemErrors as errors, systemSignals as signals } from "common:process/tables";
-
 
 export function priorities(): Map<string, int32> {
     let priority = new Map<string, int32>();

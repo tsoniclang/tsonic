@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { onExit } from "../process";
 import { privateKey, privateListener, dispatchPrivate, endPrivate, removal } from "../events/registry";
 import { setImmediate } from "../timers/promises";
@@ -15,7 +16,7 @@ import { createMessageChannel, endReader, portClose, sendInitial, portPostMessag
 function workerEnvironment(plan: mut<NativePlan>, options: WorkerCreateOptions): void {
     if (options.env === null) return;
     let entries: string[] = [];
-    for (const pair of options.env) entries.add(pair.name + "=" + pair.value);
+    for (const pair of options.env) entries.push(pair.name + "=" + pair.value);
     useEnvironment(plan, move(entries));
 }
 
@@ -23,7 +24,7 @@ function checked(filename: string, options: WorkerCreateOptions, execArgv: strin
     if (!filename.startsWith("/") && !filename.startsWith("./") && !filename.startsWith("../")) {
         throw new Error("ERR_WORKER_PATH: Expected an absolute or relative path");
     }
-    if ((execArgv !== null && execArgv.count !== 0) || options.maxOldGenerationSizeMb !== null ||
+    if ((execArgv !== null && execArgv.len() !== 0) || options.maxOldGenerationSizeMb !== null ||
         options.maxYoungGenerationSizeMb !== null || options.codeRangeSizeMb !== null || options.stackSizeMb !== null) {
         throw new Error("ERR_WORKER_UNSUPPORTED_OPERATION: VM options and limits require an isolate");
     }
@@ -35,7 +36,7 @@ function exitCode(child: NativeChild): int32 {
 }
 
 async function monitor(child: owned<NativeChild>, port: owned<MessagePortHandle>, key: int64, done: owned<Waiters>): Task<void> {
-    const target = copy(child);
+    const target = child.clone();
     const shutdown = onExit(move((code: int32): void => { sendSignal(target, 9); }));
     try {
         await setImmediate();
@@ -59,8 +60,8 @@ async function monitor(child: owned<NativeChild>, port: owned<MessagePortHandle>
 function activate(child: NativeChild, port: MessagePortHandle, options: WorkerCreateOptions): WorkerHandle {
     const done = new Waiters();
     const events = privateKey();
-    monitor(copy(child), copy(port), events, copy(done));
-    return { child: copy(child), endpoint: copy(port), events, label: options.name, done: move(done) };
+    monitor(child.clone(), port.clone(), events, done.clone());
+    return { child: child.clone(), endpoint: port.clone(), events, label: options.name, done: move(done) };
 }
 
 export function createWorker(
@@ -89,8 +90,8 @@ export function createWorker(
 }
 
 export async function terminateWorker(handle: WorkerHandle): Task<int32> {
-    const child = copy(handle.child);
-    const done = copy(handle.done);
+    const child = handle.child.clone();
+    const done = handle.done.clone();
     if (status(child) !== null || processId(child) === null || !sendSignal(child, 9)) {
         throw new Error("ERR_WORKER_ALREADY_TERMINATED: Worker has already been terminated");
     }
@@ -122,7 +123,7 @@ export function onWorkerMessageError(
 export function onWorkerError(
     handle: WorkerHandle, listener: owned<(error: Error) => void>
 ): origins<() => void, listener> {
-    const child = copy(handle.child);
+    const child = handle.child.clone();
     return removal(privateListener(handle.events, move((kind: int32): void => {
         if (kind !== 2) return;
         const code = problem(child) ?? "EIO";
@@ -134,7 +135,7 @@ export function onWorkerError(
 export function onWorkerExit(
     handle: WorkerHandle, listener: owned<(code: int32) => void>
 ): origins<() => void, listener> {
-    const child = copy(handle.child);
+    const child = handle.child.clone();
     return removal(privateListener(handle.events, move((kind: int32): void => {
         if (kind === 3) listener(exitCode(child));
     })));

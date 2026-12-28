@@ -1,5 +1,4 @@
-import { Position } from "lang:text";
-
+import { Position, contains, end as textEnd, find, findLast, isEmpty, join as textJoin, slice, split, start as textStart, startsWith, toLowercase, toUppercase } from "common:text";
 // The rules of `path.win32` of Node. Nothing here reads the file system or depends on a platform.
 import { workingFolder as cwd, variable } from "../system/context";
 import { ParsedPath } from "./parts";
@@ -12,8 +11,8 @@ export { ParsedPath } from "./parts";
 export function basename(path: string): string { return basename(path, ""); }
 
 export function basename(path: string, suffix: string): string {
-    const floor = startsWithDrive(path) ? after(path, after(path, path.start)) : path.start;
-    let end = path.end;
+    const floor = startsWithDrive(path) ? after(path, after(path, path.textStart())) : path.textStart();
+    let end = path.textEnd();
     while (end !== floor && endsWithSeparator(path, end)) end = end.previous() ?? floor;
     let start = end;
     while (start !== floor && !endsWithSeparator(path, start)) start = start.previous() ?? floor;
@@ -21,28 +20,28 @@ export function basename(path: string, suffix: string): string {
 }
 
 export function dirname(path: string): string {
-    if (path.isEmpty) return ".";
-    const second = after(path, path.start);
-    if (second === path.end) return isSeparator(path.start.code) ? path : ".";
+    if (path.isEmpty()) return ".";
+    const second = after(path, path.textStart());
+    if (second === path.textEnd()) return isSeparator(path.textStart().code()) ? path : ".";
     // Where the root ends, if there is one, and from where separators count.
     let root: Position | null = null;
-    let floor = path.start;
-    if (isSeparator(path.start.code)) {
+    let floor = path.textStart();
+    if (isSeparator(path.textStart().code())) {
         floor = second;
         const share = shareOf(path);
         if (share !== null) {
-            if (share.end === path.end) return path;
+            if (share.end === path.textEnd()) return path;
             floor = after(path, share.end);
         }
         root = floor;
     } else if (startsWithDrive(path)) {
         floor = after(path, second);
-        if (isSeparator(floor.code)) floor = after(path, floor);
+        if (isSeparator(floor.code())) floor = after(path, floor);
         root = floor;
     }
     const found = lastSeparator(path, floor) ?? root;
     if (found === null) return ".";
-    return path.slice(path.start, found);
+    return path.slice(path.textStart(), found);
 }
 
 export function delimiter(): string { return ";"; }
@@ -52,9 +51,9 @@ export function extname(path: string): string { return extensionOf(basename(path
 export function format(path: ParsedPath): string { return formatted(path, "\\"); }
 
 export function isAbsolute(path: string): boolean {
-    if (isSeparator(path.start.code)) return true;
+    if (isSeparator(path.textStart().code())) return true;
     if (!startsWithDrive(path)) return false;
-    return isSeparator(after(path, after(path, path.start)).code);
+    return isSeparator(after(path, after(path, path.textStart())).code());
 }
 
 export function join(...parts: Slice<string>): string { return joinAll(parts); }
@@ -64,39 +63,39 @@ export function matchesGlob(path: string, pattern: string): boolean {
 }
 
 export function normalize(path: string): string {
-    if (path.isEmpty) return ".";
-    if (after(path, path.start) === path.end) return path === "/" ? "\\" : path;
+    if (path.isEmpty()) return ".";
+    if (after(path, path.textStart()) === path.textEnd()) return path === "/" ? "\\" : path;
     let root = rootOf(path);
-    if (isSeparator(path.start.code)) {
+    if (isSeparator(path.textStart().code())) {
         const share = shareOf(path);
-        if (share !== null && share.server !== "." && share.server !== "?" && share.end === path.end) {
+        if (share !== null && share.server !== "." && share.server !== "?" && share.end === path.textEnd()) {
             // Only the share: there is nothing to normalize behind it.
             return "\\\\" + share.server + "\\" + share.name + "\\";
         }
         if (share !== null && (share.server === "." || share.server === "?")) root = deviceRoot(path, root);
-    } else if (root.device.isEmpty) {
+    } else if (root.device.isEmpty()) {
         const reserved = reservedRoot(path);
         if (reserved !== null) root = move(reserved);
     }
-    let tail = root.end === path.end ? "" : cleaned(path.slice(root.end), !root.absolute);
-    if (tail.isEmpty && !root.absolute) tail = ".";
-    if (!tail.isEmpty && endsWithSeparator(path, path.end)) tail += "\\";
+    let tail = root.end === path.textEnd() ? "" : cleaned(path.slice(root.end), !root.absolute);
+    if (tail.isEmpty() && !root.absolute) tail = ".";
+    if (!tail.isEmpty() && endsWithSeparator(path, path.textEnd())) tail += "\\";
     return guarded(path, root, tail);
 }
 
 export function parse(path: string): ParsedPath {
-    if (path.isEmpty) return new ParsedPath("", "", "", "", "");
+    if (path.isEmpty()) return new ParsedPath("", "", "", "", "");
     const root = rootOf(path);
     let rootEnd = root.end;
     if (root.device.startsWith("\\\\") && root.device !== "\\\\." && root.device !== "\\\\?"
-        && rootEnd !== path.end && isSeparator(rootEnd.code)) {
+        && rootEnd !== path.textEnd() && isSeparator(rootEnd.code())) {
         rootEnd = after(path, rootEnd);
     }
-    const rootText = path.slice(path.start, rootEnd);
-    let end = path.end;
+    const rootText = path.slice(path.textStart(), rootEnd);
+    let end = path.textEnd();
     while (end !== rootEnd && endsWithSeparator(path, end)) end = end.previous() ?? rootEnd;
     if (end === rootEnd) {
-        if (root.device.isEmpty && !root.absolute) return new ParsedPath("", "", "", "", "");
+        if (root.device.isEmpty() && !root.absolute) return new ParsedPath("", "", "", "", "");
         return new ParsedPath(rootText, rootText, "", "", "");
     }
     let start = end;
@@ -104,15 +103,15 @@ export function parse(path: string): ParsedPath {
     const base = path.slice(start, end);
     const ext = extensionOf(base);
     let name = base;
-    if (!ext.isEmpty) {
+    if (!ext.isEmpty()) {
         const dot = base.findLast(".");
-        if (dot !== null) name = base.slice(base.start, dot);
+        if (dot !== null) name = base.slice(base.textStart(), dot);
     }
     let dir = "";
     if (start !== rootEnd) {
         const before = start.previous();
-        if (before !== null) dir = path.slice(path.start, before);
-    } else if (!root.device.isEmpty || root.absolute) {
+        if (before !== null) dir = path.slice(path.textStart(), before);
+    } else if (!root.device.isEmpty() || root.absolute) {
         dir = rootText;
     }
     return new ParsedPath(rootText, dir, base, ext, name);
@@ -122,25 +121,25 @@ export function relative(from: string, to: string): string {
     if (from === to) return "";
     const source = resolve(from);
     const target = resolve(to);
-    if (source.lower() === target.lower()) return "";
+    if (source.toLowercase() === target.toLowercase()) return "";
     const left = names(source);
     const right = names(target);
     let shared: uint32 = 0;
-    while (shared < left.count && shared < right.count && left[shared].lower() === right[shared].lower()) shared += 1;
-    if (shared === 0 && left.count > 0 && right.count > 0) return target;
+    while (shared < left.len() && shared < right.len() && left[shared].toLowercase() === right[shared].toLowercase()) shared += 1;
+    if (shared === 0 && left.len() > 0 && right.len() > 0) return target;
     let result: string[] = [];
-    for (let i: uint32 = shared; i < left.count; i += 1) result.add("..");
-    for (let i: uint32 = shared; i < right.count; i += 1) result.add(right[i]);
-    return result.join("\\");
+    for (let i: uint32 = shared; i < left.len(); i += 1) result.push("..");
+    for (let i: uint32 = shared; i < right.len(); i += 1) result.push(right[i]);
+    return result.textJoin("\\");
 }
 
 export function resolve(...parts: Slice<string>): string {
-    if (parts.count === 1) {
+    if (parts.len() === 1) {
         const a = parts[0];
         // Node gives the working folder itself for these, with the separators of Windows.
-        if (a.isEmpty || a === ".") {
+        if (a.isEmpty() || a === ".") {
             const folder = cwd();
-            if (isSeparator(folder.start.code)) return folder.split("/").join("\\");
+            if (isSeparator(folder.textStart().code())) return folder.split("/").textJoin("\\");
         }
     }
     return resolveAll(parts);
@@ -149,28 +148,28 @@ export function resolve(...parts: Slice<string>): string {
 export function sep(): string { return "\\"; }
 
 export function toNamespacedPath(path: string): string {
-    if (path.isEmpty) return path;
+    if (path.isEmpty()) return path;
     const resolved = resolve(path);
-    const first = resolved.start.code ?? 0;
+    const first = resolved.textStart().code() ?? 0;
     if (first === char("\\").code) {
-        const second = after(resolved, resolved.start);
-        if ((second.code ?? 0) === char("\\").code) {
+        const second = after(resolved, resolved.textStart());
+        if ((second.code() ?? 0) === char("\\").code) {
             const third = after(resolved, second);
-            const code = third.code;
+            const code = third.code();
             if (code !== null && code !== char("?").code && code !== char(".").code) {
                 return "\\\\?\\UNC\\" + resolved.slice(third);
             }
         }
     } else if (startsWithDrive(resolved)) {
-        const second = after(resolved, resolved.start);
+        const second = after(resolved, resolved.textStart());
         const third = after(resolved, second);
-        if ((third.code ?? 0) === char("\\").code) return "\\\\?\\" + resolved;
+        if ((third.code() ?? 0) === char("\\").code) return "\\\\?\\" + resolved;
     }
     return resolved;
 }
 
 function cleaned(path: string, above: boolean): string {
-    return reduced(path.split("\\").join("/"), above, false, false).split("/").join("\\");
+    return reduced(path.split("\\").textJoin("/"), above, false, false).split("/").textJoin("\\");
 }
 
 // "\\?\COM1:" keeps the reserved name as a part of its root.
@@ -185,25 +184,25 @@ function deviceRoot(path: string, root: Root): Root {
 // The working folder of a drive, as the system of Windows keeps it in a variable.
 function driveFolder(device: string): string {
     const folder = variable("=" + device) ?? cwd();
-    const second = after(folder, folder.start);
+    const second = after(folder, folder.textStart());
     const third = after(folder, second);
-    const start = folder.slice(folder.start, third);
-    if (start.lower() !== device.lower() && (third.code ?? 0) === char("\\").code) return device + "\\";
+    const start = folder.slice(folder.textStart(), third);
+    if (start.toLowercase() !== device.toLowercase() && (third.code() ?? 0) === char("\\").code) return device + "\\";
     return folder;
 }
 
 function endsWithSeparator(path: string, end: Position): boolean {
-    return isSeparator((end.previous() ?? path.start).code);
+    return isSeparator((end.previous() ?? path.textStart()).code());
 }
 
 // Keeps a relative result from being read as a path with a drive or a device.
 function guarded(path: string, root: Root, tail: string): string {
-    if (!root.absolute && root.device.isEmpty && path.contains(":")) {
+    if (!root.absolute && root.device.isEmpty() && path.contains(":")) {
         if (startsWithDrive(tail)) return ".\\" + tail;
         const pieces = path.split(":");
-        for (let i: uint32 = 1; i < pieces.count; i += 1) {
-            const open = i + 1 === pieces.count && pieces[i].isEmpty;
-            if (open || isSeparator(pieces[i].start.code)) return ".\\" + tail;
+        for (let i: uint32 = 1; i < pieces.len(); i += 1) {
+            const open = i + 1 === pieces.len() && pieces[i].isEmpty();
+            if (open || isSeparator(pieces[i].textStart().code())) return ".\\" + tail;
         }
     }
     if (isReserved(beforeColon(path))) return ".\\" + root.device + tail;
@@ -212,15 +211,15 @@ function guarded(path: string, root: Root, tail: string): string {
 
 // The text before the first ":". Without one Node takes all but the last character.
 function beforeColon(path: string): string {
-    const colon = path.find(":") ?? path.end.previous() ?? path.start;
-    return path.slice(path.start, colon);
+    const colon = path.find(":") ?? path.textEnd().previous() ?? path.textStart();
+    return path.slice(path.textStart(), colon);
 }
 
 function isReserved(name: string): boolean {
-    const upper = name.upper();
+    const upper = name.toUppercase();
     if (upper === "CON" || upper === "PRN" || upper === "AUX" || upper === "NUL") return true;
     if (!upper.startsWith("COM") && !upper.startsWith("LPT")) return false;
-    const digit = upper.slice(after(upper, after(upper, after(upper, upper.start))));
+    const digit = upper.slice(after(upper, after(upper, after(upper, upper.textStart()))));
     return digit === "1" || digit === "2" || digit === "3" || digit === "4" || digit === "5" || digit === "6"
         || digit === "7" || digit === "8" || digit === "9" || digit === "¹" || digit === "²" || digit === "³";
 }
@@ -228,31 +227,31 @@ function isReserved(name: string): boolean {
 function joinAll(inputs: Slice<string>): string {
     let used: string[] = [];
     for (const input of inputs) {
-        if (!input.isEmpty) used.add(input);
+        if (!input.isEmpty()) used.push(input);
     }
-    if (used.count === 0) return ".";
-    let joined = used.join("\\");
+    if (used.len() === 0) return ".";
+    let joined = used.textJoin("\\");
     if (!beginsShare(used[0])) joined = withOneSeparator(joined);
     // Reserved names are not normalized.
     for (const part of joined.split("\\")) {
         const colon = part.find(":");
-        if (colon !== null && isReserved(part.slice(part.start, colon))) return joined.split("/").join("\\");
+        if (colon !== null && isReserved(part.slice(part.textStart(), colon))) return joined.split("/").textJoin("\\");
     }
     return normalize(joined);
 }
 
 // Exactly two separators and then a name: the caller means a share of a server.
 function beginsShare(path: string): boolean {
-    const second = after(path, path.start);
-    if (!isSeparator(path.start.code) || !isSeparator(second.code)) return false;
+    const second = after(path, path.textStart());
+    if (!isSeparator(path.textStart().code()) || !isSeparator(second.code())) return false;
     const third = after(path, second);
-    return third !== path.end && !isSeparator(third.code);
+    return third !== path.textEnd() && !isSeparator(third.code());
 }
 
 function withOneSeparator(path: string): string {
-    let place = path.start;
+    let place = path.textStart();
     let found: uint32 = 0;
-    while (isSeparator(place.code)) {
+    while (isSeparator(place.code())) {
         place = after(path, place);
         found += 1;
     }
@@ -261,11 +260,11 @@ function withOneSeparator(path: string): string {
 
 // The separator in front of the last part, at `floor` or behind it.
 function lastSeparator(path: string, floor: Position): Position | null {
-    let place = path.end;
+    let place = path.textEnd();
     let inName = false;
     while (place !== floor) {
         const before = place.previous() ?? floor;
-        if (!isSeparator(before.code)) inName = true;
+        if (!isSeparator(before.code())) inName = true;
         else if (inName) return before;
         place = before;
     }
@@ -276,7 +275,7 @@ function lastSeparator(path: string, floor: Position): Position | null {
 function names(path: string): string[] {
     let found: string[] = [];
     for (const part of path.split("\\")) {
-        if (!part.isEmpty) found.add(part);
+        if (!part.isEmpty()) found.push(part);
     }
     return move(found);
 }
@@ -284,16 +283,16 @@ function names(path: string): string[] {
 // "CON:x" has the reserved name as its device.
 function reservedRoot(path: string): Root | null {
     const colon = path.find(":");
-    if (colon === null || colon === path.start || !isReserved(path.slice(path.start, colon))) return null;
+    if (colon === null || colon === path.textStart() || !isReserved(path.slice(path.textStart(), colon))) return null;
     const end = after(path, colon);
-    return new Root(path.slice(path.start, end), end, false);
+    return new Root(path.slice(path.textStart(), end), end, false);
 }
 
 function resolveAll(inputs: Slice<string>): string {
     let device = "";
     let tail = "";
     let absolute = false;
-    let left = inputs.count;
+    let left = inputs.len();
     let last = false;
     while (!last) {
         let path = "";
@@ -301,24 +300,24 @@ function resolveAll(inputs: Slice<string>): string {
             left -= 1;
             path = inputs[left];
         } else {
-            path = device.isEmpty ? cwd() : driveFolder(device);
+            path = device.isEmpty() ? cwd() : driveFolder(device);
             last = true;
         }
-        if (path.isEmpty) continue;
+        if (path.isEmpty()) continue;
         const root = rootOf(path);
-        if (!root.device.isEmpty) {
-            if (device.isEmpty) device = root.device;
+        if (!root.device.isEmpty()) {
+            if (device.isEmpty()) device = root.device;
             // A path of another device does not apply.
-            else if (root.device.lower() !== device.lower()) continue;
+            else if (root.device.toLowercase() !== device.toLowercase()) continue;
         }
         if (!absolute) {
             tail = path.slice(root.end) + "\\" + tail;
             absolute = root.absolute;
         }
-        if (absolute && !device.isEmpty) break;
+        if (absolute && !device.isEmpty()) break;
     }
     const cleanedTail = cleaned(tail, !absolute);
     if (absolute) return device + "\\" + cleanedTail;
     const result = device + cleanedTail;
-    return result.isEmpty ? "." : result;
+    return result.isEmpty() ? "." : result;
 }

@@ -1,3 +1,4 @@
+import { Rc } from "common:rc";
 import { EventSubscription } from "../events";
 import { AddressInfo, ConnectOptions, ServerOptions as ListenOptions } from "../net/addresses";
 import { ServerHandle as Listener } from "../net/server";
@@ -12,21 +13,21 @@ import {
 import { startEngine } from "./session";
 import { ClientHttp2Session } from "./sessions";
 
-async function accept(registry: owned<Shared<Registry>>, socket: owned<SocketHandle>): Task<void> {
+async function accept(registry: owned<Rc<Registry>>, socket: owned<SocketHandle>): Task<void> {
     const engine = startEngine(true, registry.value.maximum, registry.value.settings);
-    const owner = new Shared<Session>(new Session(move(socket), engine, move(registry), ""));
+    const owner = new Rc<Session>(new Session(move(socket), engine, move(registry), ""));
     start(owner);
 }
 
 export class ServerHandle {
     private readonly listener: Listener;
-    private readonly registry: Shared<Registry>;
+    private readonly registry: Rc<Registry>;
 
     constructor(listener: owned<Listener>, settings: owned<SettingsSnapshot | null>, maximum: uint32 | null) {
-        const server = new Shared<Registry>(new Registry(listener.source.value.errors, move(settings), maximum ?? 100));
-        const registry = copy(server);
+        const server = new Rc<Registry>(new Registry(listener.source.value.errors, move(settings), maximum ?? 100));
+        const registry = server.clone();
         listener.source.value.protocol.add(move((socket: owned<SocketHandle>): Task<void> => {
-            return accept(copy(registry), move(socket));
+            return accept(registry.clone(), move(socket));
         }));
         this.listener = move(listener);
         this.registry = move(server);
@@ -84,7 +85,7 @@ export async function connectTask(authority: string, options: ClientSessionOptio
     const engine = startEngine(false, options.peerMaxConcurrentStreams ?? 100, snapshot(options.settings));
     const socket = new SocketHandle();
     await socket.connect(new ConnectOptions(target.hostname, uint32(target.port)), false);
-    const owner = new Shared<Session>(new Session(move(socket), engine, null, url.host()));
-    await handshake(copy(owner));
+    const owner = new Rc<Session>(new Session(move(socket), engine, null, url.host()));
+    await handshake(owner.clone());
     return new ClientHttp2Session(move(owner));
 }

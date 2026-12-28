@@ -21,12 +21,12 @@ export async function lookupAllTask(
     const addresses = await lookup(hostname, 0, family ?? 0, false, int32(flags));
     for (const address of addresses) {
         const type = address.family;
-        if (first === 0 || type === first) result.add(new LookupAddress(address.text, type));
+        if (first === 0 || type === first) result.push(new LookupAddress(address.text, type));
     }
     if (first !== 0) {
         for (const address of addresses) {
             const type = address.family;
-            if (type !== first) result.add(new LookupAddress(address.text, type));
+            if (type !== first) result.push(new LookupAddress(address.text, type));
         }
     }
     return move(result);
@@ -36,7 +36,7 @@ export async function lookupTask(
     hostname: string, family: int32 | null, hints: uint32 | null, verbatim: boolean | null, order: string | null
 ): Task<LookupAddress> {
     let results = await lookupAllTask(hostname, family, hints, verbatim, order);
-    if (results.count === 0) throw new Error("ENOTFOUND: No matching address");
+    if (results.len() === 0) throw new Error("ENOTFOUND: No matching address");
     return results.remove(0);
 }
 

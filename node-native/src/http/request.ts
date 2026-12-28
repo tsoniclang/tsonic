@@ -1,5 +1,7 @@
+import { Mutex } from "common:mutex";
+import { Rc, Weak } from "common:rc";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { EventSubscription } from "../events";
 import { Listeners, dispatch, emitError, uncaught } from "../events/transport";
 import { Observer, readResponse } from "common:network/client";
@@ -19,7 +21,7 @@ type Information = (statusCode: uint32, headers: owned<Headers>) => void;
 type Timeout = () => Task<void>;
 
 class SavedReply {
-    input: Shared<Input> | null;
+    input: Rc<Input> | null;
     readers: uint32;
     released: boolean;
 
@@ -31,7 +33,7 @@ class SavedReply {
 }
 
 export class Request {
-    readonly writer: Shared<Writer>;
+    readonly writer: Rc<Writer>;
     readonly result: Mutex<SavedReply>;
     readonly replies: Listeners<Reply>;
     readonly information: Listeners<Information>;
@@ -39,7 +41,7 @@ export class Request {
     readonly timeouts: Listeners<Timeout>;
     readonly aborted: Listeners<() => void>;
 
-    constructor(writer: owned<Shared<Writer>>) {
+    constructor(writer: owned<Rc<Writer>>) {
         this.writer = move(writer);
         this.result = new Mutex<SavedReply>(new SavedReply());
         this.replies = new Listeners<Reply>();
@@ -53,7 +55,7 @@ export class Request {
     release(this: mut<Request>): void {
         try {
             {
-                using guard = this.result.lock();
+                let guard = this.result.lock();
                 if (guard.value.input !== null) return;
             }
             this.writer.value.exchange.value.end(false, false);
@@ -64,7 +66,7 @@ export class Request {
 
     releaseReply(): void {
         {
-            using guard = this.result.lock();
+            let guard = this.result.lock();
             guard.value.released = true;
             if (guard.value.readers === 0) guard.value.input = null;
         }
@@ -77,7 +79,7 @@ export class Request {
     }
 
     watch(task: owned<Task<void>>): void {
-        const owner = this.writer.value.exchange.weak();
+        const owner = this.writer.value.exchange.downgrade();
         const errors = this.writer.value.exchange.value.errors.active();
         dispatch(move(task), move((error: Error): void => {
             const live = owner.upgrade();
@@ -87,11 +89,11 @@ export class Request {
     }
 
     respond(handler: owned<Reply>): origins<EventSubscription, handler> {
-        let input: Shared<Input> | null = null;
+        let input: Rc<Input> | null = null;
         {
-            using guard = this.result.lock();
+            let guard = this.result.lock();
             if (guard.value.released) return new EventSubscription(move((): void => {}));
-            input = copy(guard.value.input);
+            input = guard.value.input.clone();
         }
         if (input === null && !this.writer.value.exchange.value.closed.load()) return this.replies.add(move(handler));
         if (input !== null) {
@@ -101,16 +103,16 @@ export class Request {
         return new EventSubscription(move((): void => {}));
     }
 
-    publish(input: Shared<Input>): void {
+    publish(input: Rc<Input>): void {
         {
-            using guard = this.result.lock();
+            let guard = this.result.lock();
             if (guard.value.released) return;
-            guard.value.input = copy(input);
+            guard.value.input = input.clone();
         }
         this.writer.value.exchange.value.changed.wake();
         for (const entry of this.replies.snapshot()) {
             if (entry.value.id.load() === 0) continue;
-            try { this.watch(entry.value.handler(new IncomingMessage(new IncomingMessageHandle(copy(input))))); }
+            try { this.watch(entry.value.handler(new IncomingMessage(new IncomingMessageHandle(input.clone())))); }
             catch (error) { this.report(error); }
         }
         this.replies.clear();
@@ -123,14 +125,14 @@ export class Request {
         }
     }
 
-    switchProtocol(input: Shared<Input>, wire: Connection): void {
-        const duplex = upgraded(copy(wire));
+    switchProtocol(input: Rc<Input>, wire: Connection): void {
+        const duplex = upgraded(wire.clone());
         const bytes = input.value.rest();
         for (const entry of this.upgrades.snapshot()) {
             if (entry.value.id.load() === 0) continue;
             try {
-                const message = new IncomingMessage(new IncomingMessageHandle(copy(input)));
-                this.watch(entry.value.handler(move(message), copy(duplex), [...bytes]));
+                const message = new IncomingMessage(new IncomingMessageHandle(input.clone()));
+                this.watch(entry.value.handler(move(message), duplex.clone(), [...bytes]));
             } catch (error) { this.report(error); }
         }
         this.writer.value.exchange.value.end(false, true);
@@ -170,7 +172,7 @@ class Notifications implements Observer {
     ended(): void { throw new Error("ECONNRESET: socket hang up"); }
 }
 
-async function receive(owner: owned<Weak<Request>>, exchange: owned<Shared<Exchange>>, method: string): Task<void> {
+async function receive(owner: owned<Weak<Request>>, exchange: owned<Rc<Exchange>>, method: string): Task<void> {
     try {
         let wire = exchange.value.wire();
         while (wire === null) {
@@ -179,12 +181,12 @@ async function receive(owner: owned<Weak<Request>>, exchange: owned<Shared<Excha
             wire = exchange.value.wire();
         }
         if (wire === null) return;
-        const result = await readResponse(copy(wire), method, new Notifications(copy(owner)), null);
+        const result = await readResponse(wire.clone(), method, new Notifications(owner.clone()), null);
         const request = owner.upgrade();
         if (request === null || exchange.value.closed.load()) return;
         const { head, decoder } = move(result);
         const upgrade = decoder.upgraded();
-        const input = new Shared<Input>(new Input(copy(exchange), move(head), move(decoder)));
+        const input = new Rc<Input>(new Input(exchange.clone(), move(head), move(decoder)));
         if (upgrade) request.value.switchProtocol(input, wire);
         else request.value.publish(input);
     } catch (error) {
@@ -193,39 +195,39 @@ async function receive(owner: owned<Weak<Request>>, exchange: owned<Shared<Excha
 }
 
 export class ClientRequestHandle {
-    readonly writer: Shared<Writer>;
-    readonly request: Shared<Request>;
+    readonly writer: Rc<Writer>;
+    readonly request: Rc<Request>;
 
-    constructor(writer: owned<Shared<Writer>>) {
-        const request = new Shared<Request>(new Request(copy(writer)));
-        const weak = request.weak();
+    constructor(writer: owned<Rc<Writer>>) {
+        const request = new Rc<Request>(new Request(writer.clone()));
+        const weak = request.downgrade();
         writer.value.exchange.value.timeout.active().add(move((): void => {
             const active = weak.upgrade();
             if (active !== null) active.value.timeout();
         }));
-        const exchange = copy(writer.value.exchange);
-        receive(request.weak(), move(exchange), writer.value.method);
+        const exchange = writer.value.exchange.clone();
+        receive(request.downgrade(), move(exchange), writer.value.method);
         this.writer = move(writer);
         this.request = move(request);
     }
 
-    lease(): Shared<Lease> {
+    lease(): Rc<Lease> {
         if (this.writer.value.exchange.value.lease === null) throw new Error("ERR_INVALID_STATE: Missing client agent");
-        return copy(this.writer.value.exchange.value.lease);
+        return this.writer.value.exchange.value.lease.clone();
     }
 }
 
-export async function response(request: owned<Shared<Request>>): Task<IncomingMessage> {
+export async function response(request: owned<Rc<Request>>): Task<IncomingMessage> {
     {
-        using guard = request.value.result.lock();
+        let guard = request.value.result.lock();
         if (guard.value.released) throw request.value.writer.value.exchange.value.failureOrClosed();
         guard.value.readers += 1;
     }
     try {
         while (true) {
             {
-                using guard = request.value.result.lock();
-                if (guard.value.input !== null) return new IncomingMessage(new IncomingMessageHandle(copy(guard.value.input)));
+                let guard = request.value.result.lock();
+                if (guard.value.input !== null) return new IncomingMessage(new IncomingMessageHandle(guard.value.input.clone()));
             }
             if (request.value.writer.value.exchange.value.closed.load()) {
                 throw request.value.writer.value.exchange.value.failureOrClosed();
@@ -233,7 +235,7 @@ export async function response(request: owned<Shared<Request>>): Task<IncomingMe
             await request.value.writer.value.exchange.value.changed.next();
         }
     } finally {
-        using guard = request.value.result.lock();
+        let guard = request.value.result.lock();
         guard.value.readers -= 1;
         if (guard.value.readers === 0 && guard.value.released) guard.value.input = null;
     }

@@ -10,7 +10,7 @@ export function queueWarning(message: string, name: string, code: string | null,
     const owner = eventOwner();
     if (!owner.enqueue(new Warning(message, name, code, detail))) return;
     try {
-        const active = copy(owner);
+        const active = owner.clone();
         setImmediate(move((): void => { active.flush(pid(), write); }));
     } catch (error) {
         owner.unschedule();

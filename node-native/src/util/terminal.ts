@@ -1,3 +1,4 @@
+import { fromBytes, toBytes } from "common:text";
 export function applyStyle(formats: Slice<string>, text: string): string {
     let opening = "";
     let closing = "";
@@ -63,7 +64,7 @@ function styleSequence(format: string, closing: boolean): string | null {
 
 export function stripVTControlCharacters(text: string): string {
     const bytes = text.toBytes();
-    const count = bytes.count;
+    const count = bytes.len();
     let output: uint8[] = [];
     let index: uint32 = 0;
     while (index < count) {
@@ -82,10 +83,10 @@ export function stripVTControlCharacters(text: string): string {
                 continue;
             }
         }
-        output.add(byte);
+        output.push(byte);
         index += 1;
     }
-    return string.fromBytes(output) ?? "";
+    return fromBytes(output) ?? "";
 }
 
 function consumeEscape(bytes: uint8[], index: uint32, count: uint32): uint32 {

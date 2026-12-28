@@ -1,4 +1,6 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
 import { dispatch } from "../events/transport";
 import { Header } from "common:network/headers";
 import { setImmediate } from "js:timers";
@@ -14,7 +16,7 @@ function fields(headers: Headers): Header[] {
     let result: Header[] = [];
     for (const name of headers.names()) {
         validateHeaderNameStrict(name);
-        for (const item of headers.getValues(name)) result.add(new Header(name, item));
+        for (const item of headers.getValues(name)) result.push(new Header(name, item));
     }
     return move(result);
 }
@@ -80,7 +82,7 @@ export class Reply {
 }
 
 export class Writer {
-    readonly exchange: Shared<Exchange>;
+    readonly exchange: Rc<Exchange>;
     readonly method: string;
     readonly target: string;
     readonly turns: Turns;
@@ -88,7 +90,7 @@ export class Writer {
     private readonly packet: Mutex<Packet>;
 
     constructor(
-        exchange: owned<Shared<Exchange>>, method: string, target: string, headers: owned<Headers>, reply: owned<Reply | null>
+        exchange: owned<Rc<Exchange>>, method: string, target: string, headers: owned<Headers>, reply: owned<Reply | null>
     ) {
         this.exchange = move(exchange);
         this.method = method;
@@ -99,78 +101,78 @@ export class Writer {
     }
 
     set(name: string, value: string): void {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         guard.value.check(name);
         guard.value.fields.set(name, value);
     }
 
     setValues(name: string, values: string[]): void {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         guard.value.check(name);
         guard.value.fields.setValues(name, values);
     }
 
     append(name: string, value: string): void {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         guard.value.check(name);
         guard.value.fields.append(name, value);
     }
 
     first(name: string): string | null {
         const values = this.values(name);
-        return values.count === 0 ? null : values[0];
+        return values.len() === 0 ? null : values[0];
     }
 
     values(name: string): string[] {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         return guard.value.fields.getValues(name);
     }
 
     remove(name: string): void {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         guard.value.check(name);
         guard.value.fields.remove(name);
     }
 
     trailers(headers: Headers): void {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         guard.value.trailers = fields(headers);
     }
 
     status(): uint32 {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         return guard.value.code;
     }
 
     status(code: uint32): void {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         guard.value.check();
         guard.value.code = code;
     }
 
     sent(): boolean {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         return guard.value.sent;
     }
 
     pendingHead(): boolean {
-        using guard = this.packet.lock();
-        return !guard.value.sent || guard.value.pending.count > 0;
+        let guard = this.packet.lock();
+        return !guard.value.sent || guard.value.pending.len() > 0;
     }
 
     failed(): void {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         guard.value.fields = new Headers();
         guard.value.code = 500;
     }
 
     ended(): boolean {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         return guard.value.ended;
     }
 
     head(code: uint32, headers: Headers): void {
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         guard.value.check();
         guard.value.code = code;
         merge(guard.value.fields, headers);
@@ -223,7 +225,7 @@ export class Writer {
             if (this.exchange.value.lease !== null) throw new Error("ECONNRESET: Request closed");
             throw premature();
         }
-        using guard = this.packet.lock();
+        let guard = this.packet.lock();
         if (guard.value.ended) {
             if (final) throw new Error("ERR_STREAM_ALREADY_FINISHED: HTTP message ended");
             throw new Error("ERR_STREAM_WRITE_AFTER_END: HTTP message ended");
@@ -231,9 +233,9 @@ export class Writer {
         let result = new Batch(final);
         const code = guard.value.code;
         const omit = this.omit(code);
-        if (!guard.value.sent) result.head = this.start(guard.value, final, data.count, omit);
+        if (!guard.value.sent) result.head = this.start(guard.value, final, data.len(), omit);
         else result.head = replace(guard.value.pending, []);
-        if (!omit && data.count > 0) result.body = guard.value.payload.piece(move(data));
+        if (!omit && data.len() > 0) result.body = guard.value.payload.piece(move(data));
         if (final) {
             guard.value.ended = true;
             if (!omit) result.tail = guard.value.payload.end(guard.value.trailers);
@@ -243,11 +245,11 @@ export class Writer {
 }
 
 async function send(
-    writer: owned<Shared<Writer>>, data: owned<uint8[]>, end: boolean, prepared: owned<Batch | null>
+    writer: owned<Rc<Writer>>, data: owned<uint8[]>, end: boolean, prepared: owned<Batch | null>
 ): Task<void> {
     const pending = prepared === null ? writer.value.prepare(move(data), end) : move(prepared);
     const id = writer.value.turns.join();
-    const exchange = copy(writer.value.exchange);
+    const exchange = writer.value.exchange.clone();
     try {
         const wait = writer.value.turns.wait(id);
         if (wait !== null) await move(wait);
@@ -255,19 +257,19 @@ async function send(
         let wire = exchange.value.wire();
         if (wire === null) {
             if (exchange.value.lease === null) throw premature();
-            const connection = await acquire(copy(exchange.value.lease));
+            const connection = await acquire(exchange.value.lease.clone());
             exchange.value.attach(connection);
             wire = move(connection);
         }
         if (wire === null) throw premature();
         const { head, body, tail, final } = move(pending);
-        const parts = (head.count > 0 && (body.count > 0 || tail.count > 0)) || (body.count > 0 && tail.count > 0);
-        if (parts && body.count <= 16384 && head.count + body.count + tail.count <= 16384) {
+        const parts = (head.len() > 0 && (body.len() > 0 || tail.len() > 0)) || (body.len() > 0 && tail.len() > 0);
+        if (parts && body.len() <= 16384 && head.len() + body.len() + tail.len() <= 16384) {
             await wire.write([...head, ...body, ...tail]);
         } else {
-            if (head.count > 0) await wire.write(move(head));
-            if (body.count > 0) await wire.write(move(body));
-            if (tail.count > 0) await wire.write(move(tail));
+            if (head.len() > 0) await wire.write(move(head));
+            if (body.len() > 0) await wire.write(move(body));
+            if (tail.len() > 0) await wire.write(move(tail));
         }
         exchange.value.idle.touch();
         if (final) {
@@ -284,27 +286,27 @@ async function send(
     }
 }
 
-export function write(writer: owned<Shared<Writer>>, data: owned<uint8[]>, final: boolean): Task<void> {
+export function write(writer: owned<Rc<Writer>>, data: owned<uint8[]>, final: boolean): Task<void> {
     return send(move(writer), move(data), final, null);
 }
 
-function enqueue(writer: Shared<Writer>, batch: owned<Batch>): void {
-    const pending = send(copy(writer), [], false, move(batch));
+function enqueue(writer: Rc<Writer>, batch: owned<Batch>): void {
+    const pending = send(writer.clone(), [], false, move(batch));
     dispatch(move(pending), move((error: Error): void => {}));
 }
 
-export function flush(writer: Shared<Writer>): void {
+export function flush(writer: Rc<Writer>): void {
     if (writer.value.pendingHead()) enqueue(writer, writer.value.prepare([], false));
 }
 
-export function deferHead(writer: Shared<Writer>): void {
-    const active = copy(writer);
+export function deferHead(writer: Rc<Writer>): void {
+    const active = writer.clone();
     setImmediate(move((): void => {
         if (!active.value.exchange.value.closed.load()) flush(active);
     }));
 }
 
-export function inform(writer: Shared<Writer>, code: uint32, headers: Headers): void {
+export function inform(writer: Rc<Writer>, code: uint32, headers: Headers): void {
     const { head } = answer(code, reason(code) ?? "unknown", fields(headers), false, new Defaults(false, null, true, 0, null));
     let batch = new Batch(false);
     batch.head = move(head);

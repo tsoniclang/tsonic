@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { dispatch, emitError, Listeners } from "../events/transport";
 import { HeaderSnapshot } from "../http/headers";
 import {
@@ -11,7 +13,7 @@ import { received } from "./fields";
 import { ServerHttp2Session } from "./sessions";
 import { ServerHttp2Stream, headersFromNative } from "./streams";
 
-function report(owner: SessionPlatform, registry: Shared<Registry>, stream: StreamPlatform | null, error: Error): void {
+function report(owner: SessionPlatform, registry: Rc<Registry>, stream: StreamPlatform | null, error: Error): void {
     try { emitError(registry.value.errors, error); }
     finally {
         if (stream === null) destroySession(owner);
@@ -20,26 +22,26 @@ function report(owner: SessionPlatform, registry: Shared<Registry>, stream: Stre
 }
 
 function monitor(
-    owner: SessionPlatform, registry: Shared<Registry>, stream: StreamPlatform | null, task: owned<Task<void>>
+    owner: SessionPlatform, registry: Rc<Registry>, stream: StreamPlatform | null, task: owned<Task<void>>
 ): void {
-    const session = copy(owner);
-    const listeners = copy(registry);
-    const channel = copy(stream);
+    const session = owner.clone();
+    const listeners = registry.clone();
+    const channel = stream.clone();
     dispatch(move(task), move((error: Error): void => { report(session, listeners, channel, error); }));
 }
 
-export function accepted(owner: SessionPlatform, registry: Shared<Registry>): void {
+export function accepted(owner: SessionPlatform, registry: Rc<Registry>): void {
     for (const entry of registry.value.sessions.snapshot()) {
         if (entry.value.id.load() === 0) continue;
         try {
-            const work = entry.value.handler(new ServerHttp2Session(copy(owner)));
+            const work = entry.value.handler(new ServerHttp2Session(owner.clone()));
             monitor(owner, registry, null, move(work));
         } catch (error) { report(owner, registry, null, error); }
     }
 }
 
 function request(owner: SessionPlatform, id: uint32, headers: HeaderSnapshot): void {
-    const server = copy(owner.value.registry);
+    const server = owner.value.registry.clone();
     if (server === null) throw new Error("ERR_HTTP2_SESSION_ERROR: Unsolicited stream");
     const stream = openStream(owner, id, false, false);
     let claimed = false;
@@ -47,7 +49,7 @@ function request(owner: SessionPlatform, id: uint32, headers: HeaderSnapshot): v
         if (entry.value.id.load() === 0) continue;
         claimed = true;
         try {
-            const channel = new ServerHttp2Stream(copy(stream));
+            const channel = new ServerHttp2Stream(stream.clone());
             const work = entry.value.handler(move(channel), headersFromNative(headers));
             monitor(owner, server, stream, move(work));
         } catch (error) { report(owner, server, stream, error); }
@@ -72,7 +74,7 @@ function headersReceived(owner: SessionPlatform, id: uint32, fields: string[]): 
         announce(stream.value.trailers, fields);
         return;
     }
-    for (let i: uint32 = 0; i < fields.count; i += 2) {
+    for (let i: uint32 = 0; i < fields.len(); i += 2) {
         if (fields[i] === ":status" && fields[i + 1].startsWith("1")) return;
     }
     stream.value.headers.store(true);
@@ -91,7 +93,7 @@ function goaway(owner: SessionPlatform, last: uint32, code: uint32, bytes: uint8
     for (const entry of owner.value.goaway.snapshot()) {
         if (entry.value.id.load() === 0) continue;
         let payload: uint8[] = [];
-        for (const byte of bytes) payload.add(byte);
+        for (const byte of bytes) payload.push(byte);
         entry.value.handler(code, last, move(payload));
     }
     if (code !== 0) throw new Error(`ERR_HTTP2_SESSION_ERROR: Received GOAWAY with code ${code}`);
@@ -110,7 +112,7 @@ function receiveData(owner: SessionPlatform, id: uint32, bytes: owned<uint8[]>):
     if (stream === null || stream.value.closed.load()) return;
     stream.value.deadline.touch();
     {
-        using guard = stream.value.input.lock();
+        let guard = stream.value.input.lock();
         guard.value.push(move(bytes));
     }
     stream.value.changed.wake();

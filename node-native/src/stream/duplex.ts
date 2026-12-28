@@ -1,6 +1,9 @@
-import { Copyable } from "lang:capabilities";
+import { toBytes } from "common:text";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
-import { Mutex } from "lang:threads";
+
 import { Completion } from "./completion";
 import {
     ReadableSource,
@@ -21,25 +24,25 @@ class DuplexState {
     }
 }
 
-export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
+export class Duplex implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Clone {
     private readonly readerCore: ReadableCore;
     private readonly writerCore: WritableCore;
-    private readonly state: Shared<Mutex<DuplexState>>;
+    private readonly state: Rc<Mutex<DuplexState>>;
     private readonly completion: Completion;
 
     constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>) {
         const completion = new Completion(true, true);
-        this.completion = copy(completion);
-        this.readerCore = new ReadableCore(move(reader), copy(completion));
-        this.writerCore = new WritableCore(move(writer), copy(completion));
-        this.state = new Shared<Mutex<DuplexState>>(new Mutex<DuplexState>(new DuplexState()));
+        this.completion = completion.clone();
+        this.readerCore = new ReadableCore(move(reader), completion.clone());
+        this.writerCore = new WritableCore(move(writer), completion.clone());
+        this.state = new Rc<Mutex<DuplexState>>(new Mutex<DuplexState>(new DuplexState()));
     }
 
     constructor(reader: owned<ReadableSource>, writer: owned<WritableSink>, completion: Completion) {
-        this.completion = copy(completion);
-        this.readerCore = new ReadableCore(move(reader), copy(completion));
-        this.writerCore = new WritableCore(move(writer), copy(completion));
-        this.state = new Shared<Mutex<DuplexState>>(new Mutex<DuplexState>(new DuplexState()));
+        this.completion = completion.clone();
+        this.readerCore = new ReadableCore(move(reader), completion.clone());
+        this.writerCore = new WritableCore(move(writer), completion.clone());
+        this.state = new Rc<Mutex<DuplexState>>(new Mutex<DuplexState>(new DuplexState()));
     }
 
     read(): Task<uint8[] | null> {
@@ -47,7 +50,7 @@ export class Duplex implements ReadableSource, WritableSink, StreamStage, Stream
     }
 
     values(): AsyncSequence<uint8[]> {
-        return valuesOf(copy(this));
+        return valuesOf((this).clone());
     }
 
     write(data: owned<uint8[]>): Task<void> {
@@ -64,31 +67,31 @@ export class Duplex implements ReadableSource, WritableSink, StreamStage, Stream
     }
 
     finished(): Task<void> {
-        const completion = copy(this.completion);
+        const completion = this.completion.clone();
         return completion.finished();
     }
 
     close(): void {
-        const state = copy(this.state);
+        const state = this.state.clone();
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (guard.value.closed) {
                 return;
             }
             guard.value.closed = true;
         }
-        const readerCore = copy(this.readerCore);
-        const writerCore = copy(this.writerCore);
+        const readerCore = this.readerCore.clone();
+        const writerCore = this.writerCore.clone();
         let failureText: string | null = null;
         try {
             readerCore.close();
         } catch (error) {
-            failureText = copy(error.message);
+            failureText = error.message;
         }
         try {
             writerCore.close();
         } catch (error) {
-            failureText = chooseError(failureText, copy(error.message));
+            failureText = chooseError(failureText, error.message);
         }
         if (failureText !== null) {
             throw new Error(move(failureText));
@@ -96,8 +99,8 @@ export class Duplex implements ReadableSource, WritableSink, StreamStage, Stream
     }
 
     isClosed(): boolean {
-        const state = copy(this.state);
-        using guard = state.value.lock();
+        const state = this.state.clone();
+        let guard = state.value.lock();
         return guard.value.closed;
     }
 }

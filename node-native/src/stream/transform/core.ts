@@ -1,5 +1,7 @@
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { Wake } from "common:tasks/completion";
 import { TransformEndpoint } from "../endpoint";
 import {
@@ -40,14 +42,14 @@ function completeTurn(state: mut<TransformState>, id: uint64, settled: boolean, 
 }
 
 export class TransformEngine implements TransformEndpoint {
-    private readonly state: Shared<Mutex<TransformState>>;
-    private readonly definition: Shared<TransformDefinition>;
+    private readonly state: Rc<Mutex<TransformState>>;
+    private readonly definition: Rc<TransformDefinition>;
 
     constructor(definition: owned<TransformDefinition>, highWaterMark: uint32) {
-        this.state = new Shared<Mutex<TransformState>>(
+        this.state = new Rc<Mutex<TransformState>>(
             new Mutex<TransformState>(new TransformState(highWaterMark))
         );
-        this.definition = new Shared<TransformDefinition>(move(definition));
+        this.definition = new Rc<TransformDefinition>(move(definition));
     }
 
     write(data: owned<uint8[]>): Task<void> {
@@ -59,15 +61,15 @@ export class TransformEngine implements TransformEndpoint {
     }
 
     private async submit(data: owned<uint8[] | null>): Task<void> {
-        const state = copy(this.state);
-        const definition = copy(this.definition);
+        const state = this.state.clone();
+        const definition = this.definition.clone();
         const ending = data === null;
         const ticket = reserve(state, ending);
         if (ticket === null) {
             await waitWriteEnded(state);
             return;
         }
-        const pending = copy(ticket);
+        const pending = ticket.clone();
         let responsible = ending;
         let settled = false;
         let failure: string | null = null;
@@ -81,25 +83,25 @@ export class TransformEngine implements TransformEndpoint {
                 result = await definition.value.apply(move(data));
             }
             {
-                using guard = state.value.lock();
-                if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+                let guard = state.value.lock();
+                if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
                 if (result !== null) guard.value.output.push(move(result));
                 if (ending) guard.value.writeDone = true;
             }
             settled = true;
         } catch (error) {
-            failure = copy(error.message);
+            failure = error.message;
         } finally {
             let wakes: Wake[] = [];
             {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 if (failure !== null) {
                     guard.value.errorText = chooseError(guard.value.errorText, failure);
                 } else if (responsible && !settled && guard.value.errorText === null) {
                     guard.value.errorText = prematureCloseMessage();
                 }
                 if (guard.value.errorText !== null) {
-                    failure = copy(guard.value.errorText);
+                    failure = guard.value.errorText.clone();
                     wakes = stop(guard.value);
                 } else {
                     wakes = completeTurn(guard.value, pending.id, settled, ending);
@@ -111,14 +113,14 @@ export class TransformEngine implements TransformEndpoint {
     }
 
     async read(): Task<uint8[] | null> {
-        const state = copy(this.state);
+        const state = this.state.clone();
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (guard.value.readBusy) {
                 throw new Error(busyReadMessage());
             }
             if (guard.value.errorText !== null) {
-                let text = copy(guard.value.errorText);
+                let text = guard.value.errorText.clone();
                 if (guard.value.closed && isPrematureClose(text)) {
                     text = destroyedMessage();
                 }
@@ -135,8 +137,8 @@ export class TransformEngine implements TransformEndpoint {
                 let wakes: Wake[] = [];
                 let ticket: WaitTicket | null = null;
                 {
-                    using guard = state.value.lock();
-                    if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+                    let guard = state.value.lock();
+                    if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
                     if (!guard.value.output.isEmpty()) {
                         chunk = guard.value.output.take();
                         wakes = guard.value.spaceWaiters.drain();
@@ -152,16 +154,16 @@ export class TransformEngine implements TransformEndpoint {
                     wakeAll(move(wakes));
                     return move(chunk);
                 }
-                const pending = copy(ticket);
+                const pending = ticket.clone();
                 try {
                     await pending.wake.wait();
                 } finally {
-                    using guard = state.value.lock();
+                    let guard = state.value.lock();
                     guard.value.outputWaiters.remove(pending.id);
                 }
             }
         } finally {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             guard.value.readBusy = false;
         }
     }
@@ -172,10 +174,10 @@ export class TransformEngine implements TransformEndpoint {
     }
 
     close(): void {
-        const state = copy(this.state);
+        const state = this.state.clone();
         let wakes: Wake[] = [];
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (guard.value.closed) return;
             guard.value.closed = true;
             if (guard.value.errorText === null && !guard.value.complete()) {
@@ -187,28 +189,28 @@ export class TransformEngine implements TransformEndpoint {
     }
 
     async finished(): Task<void> {
-        const state = copy(this.state);
+        const state = this.state.clone();
         while (true) {
             let ticket: WaitTicket | null = null;
             {
-                using guard = state.value.lock();
-                if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
+                let guard = state.value.lock();
+                if (guard.value.errorText !== null) throw new Error(guard.value.errorText.clone());
                 if (!guard.value.complete()) ticket = guard.value.finishWaiters.add();
             }
             if (ticket === null) return;
-            const pending = copy(ticket);
+            const pending = ticket.clone();
             try {
                 await pending.wake.wait();
             } finally {
-                using guard = state.value.lock();
+                let guard = state.value.lock();
                 guard.value.finishWaiters.remove(pending.id);
             }
         }
     }
 
     isClosed(): boolean {
-        const state = copy(this.state);
-        using guard = state.value.lock();
+        const state = this.state.clone();
+        let guard = state.value.lock();
         return guard.value.closed;
     }
 }

@@ -1,5 +1,8 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { Listeners, emitError } from "../events/transport";
 import { Connection } from "common:network/connection";
 import { Decoder } from "common:network/framing";
@@ -13,8 +16,8 @@ import { Lease } from "./agent";
 import { Deadline } from "./deadline";
 
 export class AgentSlot {
-    value: Shared<Manager>;
-    constructor(value: owned<Shared<Manager>>) { this.value = move(value); }
+    value: Rc<Manager>;
+    constructor(value: owned<Rc<Manager>>) { this.value = move(value); }
 }
 
 // Allocate a subscription list only on registration. A delivery never holds the slot lock.
@@ -24,15 +27,15 @@ class Slot<F> {
     constructor() { this.slot = new Mutex<Listeners<F> | null>(null); }
 
     current(): Listeners<F> | null {
-        using guard = this.slot.lock();
-        return copy(guard.value);
+        let guard = this.slot.lock();
+        return guard.value.clone();
     }
 
     active(): Listeners<F> {
-        using guard = this.slot.lock();
-        if (guard.value !== null) return copy(guard.value);
+        let guard = this.slot.lock();
+        if (guard.value !== null) return guard.value.clone();
         const list = new Listeners<F>();
-        guard.value = copy(list);
+        guard.value = list.clone();
         return move(list);
     }
 }
@@ -64,12 +67,12 @@ export function premature(): Error {
 }
 
 export class Exchange {
-    readonly lease: Shared<Lease> | null;
+    readonly lease: Rc<Lease> | null;
     readonly connected: Mutex<Connection | null>;
     readonly closed: Atomic<boolean>;
     readonly ended: Atomic<boolean>;
     readonly committed: Atomic<boolean>;
-    readonly expired: Shared<Atomic<boolean>>;
+    readonly expired: Rc<Atomic<boolean>>;
     readonly received: Atomic<boolean>;
     readonly persistent: Atomic<boolean>;
     readonly changed: Waiters;
@@ -81,13 +84,13 @@ export class Exchange {
     readonly idle: Deadline;
     readonly request: Deadline;
 
-    constructor(lease: owned<Shared<Lease> | null>, connection: owned<Connection | null>) {
+    constructor(lease: owned<Rc<Lease> | null>, connection: owned<Connection | null>) {
         this.lease = move(lease);
         this.connected = new Mutex<Connection | null>(move(connection));
         this.closed = new Atomic<boolean>(false);
         this.ended = new Atomic<boolean>(false);
         this.committed = new Atomic<boolean>(false);
-        this.expired = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.expired = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
         this.received = new Atomic<boolean>(false);
         this.persistent = new Atomic<boolean>(true);
         this.changed = new Waiters();
@@ -101,21 +104,21 @@ export class Exchange {
     }
 
     wire(): Connection | null {
-        using guard = this.connected.lock();
-        return copy(guard.value);
+        let guard = this.connected.lock();
+        return guard.value.clone();
     }
 
     attach(wire: Connection): void {
         {
-            using guard = this.connected.lock();
-            guard.value = copy(wire);
+            let guard = this.connected.lock();
+            guard.value = wire.clone();
         }
         this.changed.wake();
     }
 
     failureOrClosed(): Error {
-        using guard = this.failure.lock();
-        if (guard.value !== null) return new Error(copy(guard.value));
+        let guard = this.failure.lock();
+        if (guard.value !== null) return new Error(guard.value.clone());
         return premature();
     }
 
@@ -140,8 +143,8 @@ export class Exchange {
     reject(error: Error): void {
         if (this.closed.load()) return;
         {
-            using guard = this.failure.lock();
-            if (guard.value === null) guard.value = copy(error.message);
+            let guard = this.failure.lock();
+            if (guard.value === null) guard.value = error.message.clone();
         }
         // Only a server still needs its wire to send an error response.
         this.end(false, this.lease === null);
@@ -150,9 +153,9 @@ export class Exchange {
     fail(error: Error): void {
         if (this.closed.load()) return;
         {
-            using guard = this.failure.lock();
+            let guard = this.failure.lock();
             if (guard.value !== null) return;
-            guard.value = copy(error.message);
+            guard.value = error.message.clone();
         }
         try { report(this.errors, error); }
         finally { this.end(false, false); }
@@ -160,15 +163,15 @@ export class Exchange {
 
 }
 
-export async function finished(exchange: owned<Shared<Exchange>>): Task<void> {
+export async function finished(exchange: owned<Rc<Exchange>>): Task<void> {
     while (!exchange.value.ended.load()) {
         if (exchange.value.closed.load()) throw exchange.value.failureOrClosed();
         await exchange.value.changed.next();
     }
 }
 
-export function setIdle(exchange: Shared<Exchange>, delay: uint32): void {
-    const owner = exchange.weak();
+export function setIdle(exchange: Rc<Exchange>, delay: uint32): void {
+    const owner = exchange.downgrade();
     exchange.value.idle.set(delay, move((): void => {
         const live = owner.upgrade();
         if (live !== null && !live.value.closed.load()) fire(live.value.timeout);
@@ -176,7 +179,7 @@ export function setIdle(exchange: Shared<Exchange>, delay: uint32): void {
 }
 
 export class Input {
-    readonly exchange: Shared<Exchange>;
+    readonly exchange: Rc<Exchange>;
     readonly head: Head;
     readonly body: Mutex<Decoder>;
     readonly text: Mutex<StringDecoder>;
@@ -185,7 +188,7 @@ export class Input {
     readonly closed: Slot<() => void>;
     readonly errors: Slot<(error: Error) => void>;
 
-    constructor(exchange: owned<Shared<Exchange>>, head: owned<Head>, body: owned<Decoder>) {
+    constructor(exchange: owned<Rc<Exchange>>, head: owned<Head>, body: owned<Decoder>) {
         this.exchange = move(exchange);
         this.head = move(head);
         this.body = new Mutex<Decoder>(move(body));
@@ -197,22 +200,22 @@ export class Input {
     }
 
     rest(): uint8[] {
-        using guard = this.body.lock();
+        let guard = this.body.lock();
         return guard.value.rest();
     }
 
     buffered(): boolean {
-        using guard = this.body.lock();
+        let guard = this.body.lock();
         return guard.value.buffered();
     }
 
     reusable(): boolean {
-        using guard = this.body.lock();
+        let guard = this.body.lock();
         return guard.value.reusable();
     }
 
     done(): boolean {
-        using guard = this.body.lock();
+        let guard = this.body.lock();
         return guard.value.done();
     }
 
@@ -234,7 +237,7 @@ export class Input {
     }
 }
 
-export class IncomingMessageHandle implements Copyable {
-    readonly input: Shared<Input>;
-    constructor(input: owned<Shared<Input>>) { this.input = move(input); }
+export class IncomingMessageHandle implements Clone {
+    readonly input: Rc<Input>;
+    constructor(input: owned<Rc<Input>>) { this.input = move(input); }
 }

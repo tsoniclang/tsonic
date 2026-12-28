@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import type { ReadableSource, WritableSink, StreamStage, StreamCompletion } from "./stream/contracts";
 import { EventSubscription } from "./events";
@@ -108,7 +109,7 @@ export class Socket implements ReadableSource, WritableSink, StreamStage, Stream
         return this.handle.endpoint.value.closed.add(move(handler));
     }
 
-    values(): AsyncSequence<uint8[]> { return socketValues(copy(this.handle)); }
+    values(): AsyncSequence<uint8[]> { return socketValues(this.handle.clone()); }
     finished(): Task<void> { return this.handle.finished(); }
 }
 

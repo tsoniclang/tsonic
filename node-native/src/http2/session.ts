@@ -1,3 +1,4 @@
+import { Rc } from "common:rc";
 import { EventSubscription } from "../events";
 import {
     NativeSession, nativeSubmit, nativeSettings, nativeHeaders, nativeGoaway, nativePing
@@ -14,8 +15,8 @@ type RequestFlags = {
 
 function setting(pairs: mut<uint32[]>, id: uint32, value: uint32 | null): void {
     if (value !== null) {
-        pairs.add(id);
-        pairs.add(value);
+        pairs.push(id);
+        pairs.push(value);
     }
 }
 
@@ -71,12 +72,12 @@ function cancelled(): string { return "ERR_HTTP2_PING_CANCEL: Ping cancelled"; }
 
 async function ping(owner: owned<SessionPlatform>, payload: owned<uint8[]>): Task<void> {
     if (owner.value.closing.load() || owner.value.closed.load()) throw new Error(cancelled());
-    const item = new Shared<Ping>(new Ping(move(payload)));
+    const item = new Rc<Ping>(new Ping(move(payload)));
     {
-        using guard = owner.value.pings.lock();
-        if (guard.value.count >= 10) throw new Error(cancelled());
+        let guard = owner.value.pings.lock();
+        if (guard.value.len() >= 10) throw new Error(cancelled());
         nativePing(owner.value.engine, item.value.payload);
-        guard.value.add(copy(item));
+        guard.value.push(item.clone());
     }
     owner.value.output.wake();
     while (!item.value.done.load()) {
@@ -86,13 +87,13 @@ async function ping(owner: owned<SessionPlatform>, payload: owned<uint8[]>): Tas
 }
 
 export function sendPing(owner: SessionPlatform, payload: owned<uint8[] | null>): Task<void> {
-    if (payload === null) return ping(copy(owner), [0, 0, 0, 0, 0, 0, 0, 0]);
-    return ping(copy(owner), move(payload));
+    if (payload === null) return ping(owner.clone(), [0, 0, 0, 0, 0, 0, 0, 0]);
+    return ping(owner.clone(), move(payload));
 }
 
 export function acknowledge(owner: SessionPlatform, bytes: uint8[]): void {
-    using guard = owner.value.pings.lock();
-    for (let i: uint32 = 0; i < guard.value.count; i += 1) {
+    let guard = owner.value.pings.lock();
+    for (let i: uint32 = 0; i < guard.value.len(); i += 1) {
         if (guard.value[i].value.matches(bytes)) {
             const item = guard.value.remove(i);
             item.value.done.store(true);
@@ -116,7 +117,7 @@ async function finish(owner: owned<SessionPlatform>): Task<void> {
     owner.value.check();
 }
 
-export function closeSession(owner: SessionPlatform): Task<void> { return finish(copy(owner)); }
+export function closeSession(owner: SessionPlatform): Task<void> { return finish(owner.clone()); }
 
 export function subscribeSessionSettings(owner: SessionPlatform, sink: owned<Changed>): origins<EventSubscription, sink> {
     return owner.value.settings.add(move(sink));

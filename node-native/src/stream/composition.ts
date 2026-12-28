@@ -1,4 +1,6 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
 import { Completion } from "./completion";
 import { ReadableSource, StreamStage, WritableSink } from "./contracts";
 import { Duplex } from "./duplex";
@@ -27,11 +29,11 @@ class Stages implements Transfers {
 
     constructor(items: owned<StreamStage[]>, completion: Completion) {
         this.items = move(items);
-        this.completion = copy(completion);
+        this.completion = completion.clone();
         this.status = new Mutex<Status>(new Status());
     }
 
-    links(): uint32 { return this.items.count - 1; }
+    links(): uint32 { return this.items.len() - 1; }
     read(link: uint32): Task<uint8[] | null> { return this.items[link].read(); }
     write(link: uint32, data: owned<uint8[]>): Task<void> { return this.items[link + 1].write(move(data)); }
     end(link: uint32): Task<void> { return this.items[link + 1].end(); }
@@ -40,13 +42,13 @@ class Stages implements Transfers {
     endFirst(): Task<void> { return this.items[0].end(); }
 
     check(): void {
-        using guard = this.status.lock();
-        if (guard.value.error !== null) throw new Error(copy(guard.value.error));
+        let guard = this.status.lock();
+        if (guard.value.error !== null) throw new Error(guard.value.error.clone());
         if (guard.value.closed) throw new Error(prematureCloseMessage());
     }
 
     complete(reading: boolean): boolean {
-        using guard = this.status.lock();
+        let guard = this.status.lock();
         if (reading) guard.value.readDone = true;
         else guard.value.writeDone = true;
         return guard.value.readDone && guard.value.writeDone;
@@ -58,14 +60,14 @@ class Stages implements Transfers {
 
     close(cause: string | null): void {
         {
-            using guard = this.status.lock();
+            let guard = this.status.lock();
             if (guard.value.closed) return;
             guard.value.closed = true;
-            guard.value.error = copy(cause);
+            guard.value.error = cause.clone();
         }
         // Stage code may wake other readers. Never hold a guard across it.
-        let failure = copy(cause);
-        let next = this.items.count;
+        let failure = cause.clone();
+        let next = this.items.len();
         while (next > 0) {
             next -= 1;
             try {
@@ -76,8 +78,8 @@ class Stages implements Transfers {
         }
         if (failure !== null) {
             {
-                using guard = this.status.lock();
-                guard.value.error = copy(failure);
+                let guard = this.status.lock();
+                guard.value.error = failure.clone();
             }
             this.completion.fail(failure);
             if (cause === null) throw new Error(move(failure));
@@ -85,9 +87,9 @@ class Stages implements Transfers {
     }
 }
 
-async function pump(stages: owned<Shared<Stages>>): Task<void> {
+async function pump(stages: owned<Rc<Stages>>): Task<void> {
     try {
-        await transfer(copy(stages));
+        await transfer(stages.clone());
     } catch (error) {
         stages.value.fail(error.message);
     }
@@ -96,7 +98,7 @@ async function pump(stages: owned<Shared<Stages>>): Task<void> {
 class Pending {
     task: Task<void> | null;
 
-    constructor(stages: owned<Shared<Stages>>) {
+    constructor(stages: owned<Rc<Stages>>) {
         this.task = null;
         if (stages.value.links() > 0) this.task = pump(move(stages));
     }
@@ -105,18 +107,18 @@ class Pending {
 // Only the outer endpoints hold this owner. Closing either endpoint releases
 // the transfer task outside the lock, even if a stage fails to close.
 class Composition {
-    readonly stages: Shared<Stages>;
+    readonly stages: Rc<Stages>;
     private readonly pending: Mutex<Pending>;
 
-    constructor(stages: owned<Shared<Stages>>) {
-        this.pending = new Mutex<Pending>(new Pending(copy(stages)));
+    constructor(stages: owned<Rc<Stages>>) {
+        this.pending = new Mutex<Pending>(new Pending(stages.clone()));
         this.stages = move(stages);
     }
 
     close(): void {
         let task: Task<void> | null = null;
         {
-            using guard = this.pending.lock();
+            let guard = this.pending.lock();
             task = replace(guard.value.task, null);
         }
         this.stages.value.close(null);
@@ -124,15 +126,15 @@ class Composition {
 }
 
 class Port implements ReadableSource, WritableSink {
-    private readonly owner: Shared<Composition>;
+    private readonly owner: Rc<Composition>;
 
-    constructor(owner: owned<Shared<Composition>>) {
+    constructor(owner: owned<Rc<Composition>>) {
         this.owner = move(owner);
     }
 
     async read(): Task<uint8[] | null> {
-        const owner = copy(this.owner);
-        const stages = copy(owner.value.stages);
+        const owner = this.owner.clone();
+        const stages = owner.value.stages.clone();
         stages.value.check();
         try {
             const data = await stages.value.read(stages.value.links());
@@ -147,7 +149,7 @@ class Port implements ReadableSource, WritableSink {
     }
 
     async write(data: owned<uint8[]>): Task<void> {
-        const stages = copy(this.owner.value.stages);
+        const stages = this.owner.value.stages.clone();
         stages.value.check();
         try {
             await stages.value.writeFirst(move(data));
@@ -160,8 +162,8 @@ class Port implements ReadableSource, WritableSink {
     }
 
     async end(): Task<void> {
-        const owner = copy(this.owner);
-        const stages = copy(owner.value.stages);
+        const owner = this.owner.clone();
+        const stages = owner.value.stages.clone();
         stages.value.check();
         try {
             await stages.value.endFirst();
@@ -180,7 +182,7 @@ class Port implements ReadableSource, WritableSink {
 export function compose(first: owned<StreamStage>, ...others: owned<StreamStage[]>): Duplex {
     const items: StreamStage[] = [move(first), ...move(others)];
     const completion = new Completion(true, true);
-    const stages = new Shared<Stages>(new Stages(move(items), completion));
-    const owner = new Shared<Composition>(new Composition(move(stages)));
-    return new Duplex(new Port(copy(owner)), new Port(move(owner)), completion);
+    const stages = new Rc<Stages>(new Stages(move(items), completion));
+    const owner = new Rc<Composition>(new Composition(move(stages)));
+    return new Duplex(new Port(owner.clone()), new Port(move(owner)), completion);
 }

@@ -1,3 +1,4 @@
+import { Map } from "common:collections";
 export function methods(): string[] {
     return [
         "ACL", "BIND", "CHECKOUT", "CONNECT", "COPY", "DELETE",

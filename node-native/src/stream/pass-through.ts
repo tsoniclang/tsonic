@@ -1,4 +1,4 @@
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import {
     ReadableSource,
@@ -13,7 +13,7 @@ async function identityChunk(chunk: owned<uint8[]>): Task<uint8[]> {
     return move(chunk);
 }
 
-export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Copyable {
+export class PassThrough implements ReadableSource, WritableSink, StreamStage, StreamCompletion, Clone {
     private readonly inner: Transform;
 
     constructor() {
@@ -25,7 +25,7 @@ export class PassThrough implements ReadableSource, WritableSink, StreamStage, S
     }
 
     values(): AsyncSequence<uint8[]> {
-        return valuesOf(copy(this));
+        return valuesOf((this).clone());
     }
 
     write(data: owned<uint8[]>): Task<void> {
@@ -33,7 +33,7 @@ export class PassThrough implements ReadableSource, WritableSink, StreamStage, S
     }
 
     async write(data: string): Task<void> {
-        const inner = copy(this.inner);
+        const inner = this.inner.clone();
         await inner.write(data);
     }
 

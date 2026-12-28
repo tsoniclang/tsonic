@@ -1,3 +1,4 @@
+import { isEmpty } from "common:text";
 import { AsyncSequence } from "lang:sequences";
 import { fileTimes } from "common:fs/times";
 import {
@@ -104,7 +105,7 @@ async function* directory(path: owned<string>, recursive: owned<boolean>): Async
         let page = await directoryTask(folder);
         const names = page.takeNames();
         const kinds = page.takeKinds();
-        for (let j: uint32 = 0; j < names.count; j += 1) {
+        for (let j: uint32 = 0; j < names.len(); j += 1) {
             walk.include(parent, names[j], kinds[j], null);
             yield dirent(names[j], folder, kinds[j]);
         }
@@ -119,7 +120,7 @@ export function readdirEntries(path: string): Task<Dirent[]> {
 
 export async function readdirEntries(path: string, options: ReadDirectoryEntriesOptions): Task<Dirent[]> {
     let result: Dirent[] = [];
-    for await (const entry of directory(path, options.recursive ?? false)) result.add(move(entry));
+    for await (const entry of directory(path, options.recursive ?? false)) result.push(move(entry));
     return move(result);
 }
 
@@ -137,8 +138,8 @@ async function* paths(walk: owned<Walk>, exclude: owned<string[] | null>): Async
             if (walk.ignore(error)) continue;
             throw move(error);
         }
-        if (walk.rootMatch(parent)) yield parent.isEmpty ? "." : parent;
-        for (let j: uint32 = 0; j < names.count; j += 1) {
+        if (walk.rootMatch(parent)) yield parent.isEmpty() ? "." : parent;
+        for (let j: uint32 = 0; j < names.len(); j += 1) {
             const name = walk.include(parent, names[j], kinds[j], exclude);
             if (name !== null) yield name;
         }
@@ -148,7 +149,7 @@ async function* paths(walk: owned<Walk>, exclude: owned<string[] | null>): Async
 export async function readdir(path: string, options: ReadDirectoryOptions): Task<string[]> {
     if (!(options.recursive ?? false)) return await listFolderTask(path);
     let result: string[] = [];
-    for await (const name of paths(new Walk(path, true), null)) result.add(name);
+    for await (const name of paths(new Walk(path, true), null)) result.push(name);
     return move(result);
 }
 

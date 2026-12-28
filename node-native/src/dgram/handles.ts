@@ -1,5 +1,9 @@
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
 import { drop } from "lang:classes";
-import { Mutex, Atomic } from "lang:threads";
+
 import { Listeners } from "../events/transport";
 import { Port, closeSocket } from "common:network/socket";
 import { Turns } from "common:network/turns";
@@ -46,7 +50,7 @@ export class Endpoint {
 
     current(): Port | null {
         if (this.closed.load()) throw new Error("ERR_SOCKET_DGRAM_NOT_RUNNING: Not running");
-        using guard = this.socket.lock();
+        let guard = this.socket.lock();
         return guard.value;
     }
 
@@ -57,7 +61,7 @@ export class Endpoint {
     }
 
     private remove(): Port | null {
-        using guard = this.socket.lock();
+        let guard = this.socket.lock();
         return replace(guard.value, null);
     }
 
@@ -74,9 +78,9 @@ export class Endpoint {
 }
 
 export class SocketHandle {
-    readonly socket: Shared<Endpoint>;
+    readonly socket: Rc<Endpoint>;
 
-    constructor(socket: owned<Shared<Endpoint>>) {
+    constructor(socket: owned<Rc<Endpoint>>) {
         this.socket = move(socket);
     }
 }

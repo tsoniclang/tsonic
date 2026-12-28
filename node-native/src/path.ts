@@ -1,5 +1,4 @@
-import { Position } from "lang:text";
-
+import { Position, end as textEnd, endsWith, findLast, isEmpty, join as textJoin, slice, split, start as textStart, startsWith } from "common:text";
 // The rules of Node for paths with "/". Nothing here reads the file system or depends on a platform.
 import { ParsedPath } from "./path/parts";
 import { extensionOf, formatted, reduced, withoutSuffix } from "./path/lexical";
@@ -18,13 +17,13 @@ export function basename(path: string, suffix: string): string {
 export function delimiter(): string { return ":"; }
 
 export function dirname(path: string): string {
-    if (path.isEmpty) return ".";
+    if (path.isEmpty()) return ".";
     const absolute = path.startsWith("/");
     // The separator in front of the last part. The first character is never that one.
     const before = partStart(path, trimmed(path)).previous();
-    if (before === null || before === path.start) return absolute ? "/" : ".";
-    if (absolute && (path.start.next() ?? path.start) === before) return "//";
-    return path.slice(path.start, before);
+    if (before === null || before === path.textStart()) return absolute ? "/" : ".";
+    if (absolute && (path.textStart().next() ?? path.textStart()) === before) return "//";
+    return path.slice(path.textStart(), before);
 }
 
 export function extname(path: string): string { return extensionOf(basename(path)); }
@@ -36,10 +35,10 @@ export function isAbsolute(path: string): boolean { return path.startsWith("/");
 export function join(...parts: Slice<string>): string {
     let used: string[] = [];
     for (const input of parts) {
-        if (!input.isEmpty) used.add(input);
+        if (!input.isEmpty()) used.push(input);
     }
-    if (used.count === 0) return ".";
-    return normalize(used.join("/"));
+    if (used.len() === 0) return ".";
+    return normalize(used.textJoin("/"));
 }
 
 export function matchesGlob(path: string, pattern: string): boolean {
@@ -47,37 +46,37 @@ export function matchesGlob(path: string, pattern: string): boolean {
 }
 
 export function normalize(path: string): string {
-    if (path.isEmpty) return ".";
+    if (path.isEmpty()) return ".";
     const absolute = path.startsWith("/");
     const trailing = path.endsWith("/");
     const result = reduced(path, !absolute, absolute, trailing);
-    if (result.isEmpty) return trailing ? "./" : ".";
+    if (result.isEmpty()) return trailing ? "./" : ".";
     return result;
 }
 
 export function parse(path: string): ParsedPath {
-    if (path.isEmpty) return new ParsedPath("", "", "", "", "");
+    if (path.isEmpty()) return new ParsedPath("", "", "", "", "");
     const absolute = path.startsWith("/");
     const root = absolute ? "/" : "";
     const end = trimmed(path);
-    if (end === path.start) {
+    if (end === path.textStart()) {
         return new ParsedPath(root, absolute ? "/" : "", "", "", "");
     }
     const start = partStart(path, end);
     const base = path.slice(start, end);
     // Node's POSIX parser counts the root slash when testing for a bare "..".
-    const ext = absolute && start === (path.start.next() ?? path.end) && base === ".." ? "." : extensionOf(base);
+    const ext = absolute && start === (path.textStart().next() ?? path.textEnd()) && base === ".." ? "." : extensionOf(base);
     let name = base;
-    if (!ext.isEmpty) {
+    if (!ext.isEmpty()) {
         const dot = base.findLast(".");
-        if (dot !== null) name = base.slice(base.start, dot);
+        if (dot !== null) name = base.slice(base.textStart(), dot);
     }
     let dir = "";
-    if (start !== path.start) {
+    if (start !== path.textStart()) {
         const before = start.previous();
         if (before !== null) {
-            if (before === path.start) dir = absolute ? "/" : "";
-            else dir = path.slice(path.start, before);
+            if (before === path.textStart()) dir = absolute ? "/" : "";
+            else dir = path.slice(path.textStart(), before);
         }
     } else if (absolute) {
         dir = "/";
@@ -92,11 +91,11 @@ export function relative(from: string, to: string): string {
     const left = parts(source);
     const right = parts(target);
     let shared: uint32 = 0;
-    while (shared < left.count && shared < right.count && left[shared] === right[shared]) shared += 1;
+    while (shared < left.len() && shared < right.len() && left[shared] === right[shared]) shared += 1;
     let result: string[] = [];
-    for (let i: uint32 = shared; i < left.count; i += 1) result.add("..");
-    for (let i: uint32 = shared; i < right.count; i += 1) result.add(right[i]);
-    return result.join("/");
+    for (let i: uint32 = shared; i < left.len(); i += 1) result.push("..");
+    for (let i: uint32 = shared; i < right.len(); i += 1) result.push(right[i]);
+    return result.textJoin("/");
 }
 
 export function resolve(...parts: Slice<string>): string { return resolveAll(parts); }
@@ -110,7 +109,7 @@ function partStart(path: string, end: Position): Position {
     let place = end;
     while (true) {
         const before = place.previous();
-        if (before === null || (before.code ?? 0) === char("/").code) return place;
+        if (before === null || (before.code() ?? 0) === char("/").code) return place;
         place = before;
     }
 }
@@ -118,7 +117,7 @@ function partStart(path: string, end: Position): Position {
 function parts(path: string): string[] {
     let found: string[] = [];
     for (const part of path.split("/")) {
-        if (!part.isEmpty) found.add(part);
+        if (!part.isEmpty()) found.push(part);
     }
     return move(found);
 }
@@ -126,11 +125,11 @@ function parts(path: string): string[] {
 function resolveAll(inputs: Slice<string>): string {
     let result = "";
     let absolute = false;
-    let index = inputs.count;
+    let index = inputs.len();
     while (index > 0 && !absolute) {
         index -= 1;
         const input = inputs[index];
-        if (input.isEmpty) continue;
+        if (input.isEmpty()) continue;
         result = input + "/" + result;
         absolute = input.startsWith("/");
     }
@@ -140,10 +139,10 @@ function resolveAll(inputs: Slice<string>): string {
 
 // The place behind the last character that is not a "/".
 function trimmed(path: string): Position {
-    let place = path.end;
+    let place = path.textEnd();
     while (true) {
         const before = place.previous();
-        if (before === null || (before.code ?? 0) !== char("/").code) return place;
+        if (before === null || (before.code() ?? 0) !== char("/").code) return place;
         place = before;
     }
 }

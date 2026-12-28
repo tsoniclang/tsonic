@@ -1,3 +1,4 @@
+import { toUppercase } from "common:text";
 import { signals } from "../os/constants";
 import { completionError } from "common:process/arguments";
 import { setTimeout, Timer } from "js:timers";
@@ -24,13 +25,13 @@ function argumentsOf(file: string, args: Slice<string>, options: NativeOptions):
 function environment(plan: mut<NativePlan>, options: NativeOptions): void {
     if (options.env === null) return;
     let entries: string[] = [];
-    entries.reserve(options.env.count);
-    for (const pair of options.env) entries.add(pair.name + "=" + pair.value);
+    entries.reserve(options.env.len());
+    for (const pair of options.env) entries.push(pair.name + "=" + pair.value);
     useEnvironment(plan, move(entries));
 }
 
 export function signalNumber(name: string): int32 {
-    const number = signals().get(name.upper());
+    const number = signals().get(name.toUppercase());
     if (number === null) throw new Error("ERR_UNKNOWN_SIGNAL: Unknown signal: " + name);
     return number;
 }
@@ -73,7 +74,7 @@ export function spawnSyncProcess(
         return { pid: null, status: null, signal: null, stdout: [], stderr: [], errorCode: "ERR_INVALID_ARG_VALUE" };
     }
     const handle = launch(move(plan), options);
-    const child = copy(handle.child);
+    const child = handle.child.clone();
     if (input === null) collectSync(child, [], handle.timeout);
     else collectSync(child, input, handle.timeout);
     return {
@@ -84,7 +85,7 @@ export function spawnSyncProcess(
 
 function deadline(child: NativeChild, timeout: uint32): Timer | null {
     if (timeout === 0) return null;
-    const target = copy(child);
+    const target = child.clone();
     return setTimeout(move((): void => { expired(target); }), timeout);
 }
 
@@ -106,14 +107,14 @@ export async function execFileNative(
     file: string, args: owned<string[]>, options: NativeOptions
 ): Task<NativeExecFileOutcome> {
     const handle = spawnProcess(file, args, options);
-    const child = copy(handle.child);
+    const child = handle.child.clone();
     completionError(problem(child));
     closeInput(child);
     const alarm = deadline(child, handle.timeout);
     try {
-        const done = reap(copy(child), 0);
-        const output = readAll(copy(child), 1);
-        const errors = readAll(copy(child), 2);
+        const done = reap(child.clone(), 0);
+        const output = readAll(child.clone(), 1);
+        const errors = readAll(child.clone(), 2);
         await move(output);
         await move(errors);
         await move(done);

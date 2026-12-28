@@ -18,7 +18,7 @@ export function hostTake(port: NativePort): uint8[] | null {
 
 export async function hostWrite(port: owned<NativePort>, data: owned<uint8[]>): Task<void> {
     let waited = false;
-    try { waited = await writePort(copy(port), move(data)); }
+    try { waited = await writePort(port.clone(), move(data)); }
     catch (error) {
         notify(port, false, error.message);
         throw move(error);

@@ -5,7 +5,7 @@ export { randomUUID as uuidText } from "common:hash/random";
 export function draw(count: uint32): uint8[] {
     let bytes: uint8[] = [];
     bytes.reserve(count);
-    while (bytes.count < count) bytes.add(0);
+    while (bytes.len() < count) bytes.push(0);
     fillRandom(bytes);
     return move(bytes);
 }

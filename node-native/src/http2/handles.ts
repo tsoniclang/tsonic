@@ -1,4 +1,8 @@
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Map } from "common:collections";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc, Weak } from "common:rc";
 import { Listeners, emitError } from "../events/transport";
 import { Deadline } from "../http/deadline";
 import { HeaderSnapshot, Headers } from "../http/headers";
@@ -12,8 +16,8 @@ import type { SettingsSnapshot } from "./options";
 import type { ServerHttp2Session } from "./sessions";
 import type { ServerHttp2Stream } from "./streams";
 
-export type SessionPlatform = Shared<Session>;
-export type StreamPlatform = Shared<Stream>;
+export type SessionPlatform = Rc<Session>;
+export type StreamPlatform = Rc<Stream>;
 export type Accept = (session: owned<ServerHttp2Session>) => Task<void>;
 export type Request = (stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>;
 export type Notify = () => void;
@@ -43,7 +47,7 @@ export class Registry {
     readonly maximum: uint32;
 
     constructor(errors: Listeners<Failure>, settings: owned<SettingsSnapshot | null>, maximum: uint32) {
-        this.errors = copy(errors);
+        this.errors = errors.clone();
         this.sessions = new Listeners<Accept>();
         this.streams = new Listeners<Request>();
         this.failures = new Listeners<Failure>();
@@ -64,8 +68,8 @@ export class Ping {
     }
 
     matches(bytes: uint8[]): boolean {
-        if (bytes.count !== this.payload.count) return false;
-        for (let i: uint32 = 0; i < bytes.count; i += 1) {
+        if (bytes.len() !== this.payload.len()) return false;
+        for (let i: uint32 = 0; i < bytes.len(); i += 1) {
             if (bytes[i] !== this.payload[i]) return false;
         }
         return true;
@@ -75,10 +79,10 @@ export class Ping {
 export class Session {
     readonly socket: SocketHandle;
     readonly engine: NativeSession;
-    readonly registry: Shared<Registry> | null;
+    readonly registry: Rc<Registry> | null;
     readonly authority: string;
     readonly active: Mutex<Map<uint32, StreamPlatform>>;
-    readonly pings: Mutex<Shared<Ping>[]>;
+    readonly pings: Mutex<Rc<Ping>[]>;
     readonly ready: Atomic<boolean>;
     readonly closing: Atomic<boolean>;
     readonly sent: Atomic<boolean>;
@@ -93,14 +97,14 @@ export class Session {
     readonly deadline: Deadline;
     readonly failure: Mutex<string | null>;
 
-    constructor(socket: owned<SocketHandle>, engine: NativeSession, registry: owned<Shared<Registry> | null>,
+    constructor(socket: owned<SocketHandle>, engine: NativeSession, registry: owned<Rc<Registry> | null>,
         authority: string) {
         this.socket = move(socket);
-        this.engine = copy(engine);
+        this.engine = engine.clone();
         this.registry = move(registry);
         this.authority = authority;
         this.active = new Mutex<Map<uint32, StreamPlatform>>(new Map<uint32, StreamPlatform>());
-        this.pings = new Mutex<Shared<Ping>[]>([]);
+        this.pings = new Mutex<Rc<Ping>[]>([]);
         this.ready = new Atomic<boolean>(false);
         this.closing = new Atomic<boolean>(false);
         this.sent = new Atomic<boolean>(false);
@@ -117,22 +121,22 @@ export class Session {
     }
 
     idle(): boolean {
-        using guard = this.active.lock();
-        return guard.value.count === 0;
+        let guard = this.active.lock();
+        return guard.value.len() === 0;
     }
 
     find(id: uint32): StreamPlatform | null {
-        using guard = this.active.lock();
-        return copy(guard.value.get(id));
+        let guard = this.active.lock();
+        return guard.value.get(id).clone();
     }
 
     forget(id: uint32): StreamPlatform | null {
-        using guard = this.active.lock();
+        let guard = this.active.lock();
         return guard.value.remove(id);
     }
 
     check(): void {
-        using guard = this.failure.lock();
+        let guard = this.failure.lock();
         if (guard.value !== null) throw new Error(guard.value);
     }
 }
@@ -163,7 +167,7 @@ export class Stream {
     readonly deadline: Deadline;
 
     constructor(owner: SessionPlatform, id: uint32, ended: boolean, trailers: boolean) {
-        this.session = owner.weak();
+        this.session = owner.downgrade();
         this.id = id;
         this.closed = new Atomic<boolean>(false);
         this.eof = new Atomic<boolean>(false);
@@ -195,7 +199,7 @@ export class Stream {
     }
 
     check(): void {
-        using guard = this.failure.lock();
+        let guard = this.failure.lock();
         if (guard.value !== null) throw new Error(guard.value);
     }
 
@@ -223,8 +227,8 @@ export class Stream {
         this.deadline.stop();
         if (reason !== null) {
             {
-                using guard = this.failure.lock();
-                guard.value = copy(reason);
+                let guard = this.failure.lock();
+                guard.value = reason.clone();
             }
             emitError(this.errors, new Error(reason));
         }
@@ -234,9 +238,9 @@ export class Stream {
 }
 
 export function openStream(owner: SessionPlatform, id: uint32, ended: boolean, trailers: boolean): StreamPlatform {
-    const stream = new Shared<Stream>(new Stream(owner, id, ended, trailers));
-    using guard = owner.value.active.lock();
-    guard.value.set(id, copy(stream));
+    const stream = new Rc<Stream>(new Stream(owner, id, ended, trailers));
+    let guard = owner.value.active.lock();
+    guard.value.set(id, stream.clone());
     return move(stream);
 }
 
@@ -255,7 +259,7 @@ export function destroySession(owner: SessionPlatform): void {
     owner.value.socket.close();
     let streams = new Map<uint32, StreamPlatform>();
     {
-        using guard = owner.value.active.lock();
+        let guard = owner.value.active.lock();
         streams = replace(guard.value, new Map<uint32, StreamPlatform>());
     }
     for (const entry of streams) entry.value.value.finish(prematureCloseMessage());
@@ -265,12 +269,12 @@ export function destroySession(owner: SessionPlatform): void {
 }
 
 export function setSessionTimeout(owner: SessionPlatform, delay: uint32): void {
-    const weak = owner.weak();
+    const weak = owner.downgrade();
     owner.value.deadline.set(delay, move((): void => {
         const live = weak.upgrade();
         if (live === null || live.value.closed.load()) return;
         const handled = notify(live.value.timeouts);
-        const registry = copy(live.value.registry);
+        const registry = live.value.registry.clone();
         if (registry !== null && !notify(registry.value.timeouts) && !handled) destroySession(live);
     }));
 }

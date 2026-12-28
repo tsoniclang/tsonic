@@ -1,3 +1,4 @@
+import { end, endsWith, findLast, isEmpty, slice, start } from "common:text";
 import {
     kernelSnapshot, processPriority, setProcessPriority, freeMemory, totalMemory, systemUptime, loadAverages
 } from "common:process/machine";
@@ -31,7 +32,7 @@ export function constants(): OsConstants {
 export function cpus(): CpuInfo[] {
     let result: CpuInfo[] = [];
     for (const sample of cpuSnapshot()) {
-        result.add(new CpuInfo(sample.model, sample.speed, sample.times[0], sample.times[1],
+        result.push(new CpuInfo(sample.model, sample.speed, sample.times[0], sample.times[1],
             sample.times[2], sample.times[3], sample.times[4]));
     }
     return move(result);
@@ -63,15 +64,14 @@ export function networkInterfaces(): NetworkInterface[] {
         let found: NetworkAddress[] = [];
         for (const row of page.rows) {
             if (row.owner !== owner) continue;
-            found.add(new NetworkAddress(
+            found.push(new NetworkAddress(
                 row.address, row.netmask, familyText(row.family), row.mac, row.internal, row.scope
             ));
         }
-        result.add(new NetworkInterface(page.names[owner], move(found)));
+        result.push(new NetworkInterface(page.names[owner], move(found)));
     }
     return move(result);
 }
-
 
 export function release(): string { return kernelSnapshot()[2]; }
 
@@ -85,11 +85,11 @@ export function setPriority(pid: int32, priority: int32): void {
 
 export function tmpdir(): string {
     let folder = env("TMPDIR") ?? "";
-    if (folder.isEmpty) folder = env("TMP") ?? "";
-    if (folder.isEmpty) folder = env("TEMP") ?? "";
-    if (folder.isEmpty) return "/tmp";
+    if (folder.isEmpty()) folder = env("TMP") ?? "";
+    if (folder.isEmpty()) folder = env("TEMP") ?? "";
+    if (folder.isEmpty()) return "/tmp";
     if (folder !== "/" && folder.endsWith("/")) {
-        return folder.slice(folder.start, folder.findLast("/") ?? folder.end);
+        return folder.slice(folder.start(), folder.findLast("/") ?? folder.end());
     }
     return folder;
 }
