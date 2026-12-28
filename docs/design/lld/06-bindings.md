@@ -355,3 +355,17 @@ a compiler guarantee. A referenced assembly gains no source proof.
 Check the same type through two aliases, conflicting simple names,
 a conditioned call, a missing file, a malformed file, and the
 five managed socket operations without an unsafe switch.
+
+In command/source use the evaluated Compile items outside the generated
+output, then add each checked import once. Give the inspector the same
+restored compile images. Compile a deterministic reference image in
+memory and check the full bodies before accepting it. The image consumes
+the ordinary byte and member budgets. Keep its provenance on that one
+Assembly. Do not infer provenance from its name, bytes or folder.
+
+Use each file's declared names to resolve imports before the ordinary
+member walk. Private signature names, other namespaces and overload
+identity remain those of §13. Check aliases of one file, equal basenames
+in separate directories and a public declaration reached only through
+another signature. Record the explicit files excluded by the SDK and
+include them exactly once through the application build targets.

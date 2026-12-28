@@ -224,6 +224,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
     command/
       images.ts
       module-requests.ts
+      source.ts
       raw.ts
       fields.ts
       providers.ts
@@ -324,6 +325,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         exits.mjs
       command/
         module-requests.test.mjs
+        source-import.test.mjs
         event-offer.test.mjs
         pointers.test.mjs
         runtime.test.mjs
