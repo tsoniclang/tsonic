@@ -443,6 +443,8 @@ Reserve each source spelling in its Rust namespace before assigning unnamed temp
 
 For a selected free function use its definition name in its module. For a method use its definition name in its owner. Reserve the worker names in that module, prelude constructors used unqualified in generated expressions and the Clone method used on a copied owner. When several closed bodies share a spelling, the first gets the available source name and later ones get free suffixes, skipping every reserved source name. Keep the worker key separate for generated traversal and fixed-export items. Every reference to the routine, including entries and trait deliveries, uses the selected path.
 
+Use the published SlotName for a parameter or a local with a source name. Keep the spelling beside the generated storage role. Resolve collisions within the body, including generated storage. A use of a loan that only changes the referent does not reassign the binding. A bound parameter is already initialized. Preserve unused source declarations and their effects. Place any necessary spelling or unused binding allowance on that declaration alone.
+
 Use selection.names for all public types. Qualify nominal collisions by the same module rule as entries in §9. Distinguish closed applications with the shared structural code. Use the selected alias or part 24's kind and code for structural types, including the collision extension. Keep both aliases when Rust permits. Reserve public spellings before helpers. Escape keywords with raw identifiers where possible. Encode invalid, reserved, NFC-changing or `ts0_` names under `ts0_` by scalar number. Fail incompatible fixed names at their source.
 
 ## 7. Runtime
