@@ -348,13 +348,18 @@ handlers use the same `events/transport` observer as TCP and UDP.
 
 ### Outgoing message identity
 
-The HTTP operations take exactly the union of Node ClientRequest and
-ServerResponse. Keep this type in http/handles and share it with
-http/outgoing. Pass the handle itself through header checks, trailers,
-write, end and finished. Neither object needs conversion or a wrapper.
-The Node binding receives the original reference. Keep header validation,
-write ownership, completion order and failures. Check both directions,
-including the first committed header and a write after end.
+Use one local JavaScript function outgoing(message) in http/handles.
+Give it two declarations. Each takes one real Node object, a ClientRequest
+or a ServerResponse, and returns that object as OutgoingMessage. Both
+classes already extend OutgoingMessage in Node. This operation only
+returns its input. It cannot fail, retain a reference or call back.
+
+Use that reference for headers, trailers, write, end and finished.
+Keep the original object for request and response operations. The two
+classes have the same JavaScript type tag. Sending a union directly
+would give the native file a tagged container instead of a Node object.
+Check identity on both paths, duplicate headers, trailers and write
+failures. Keep write ownership and completion order.
 
 ### Construction boundary
 
