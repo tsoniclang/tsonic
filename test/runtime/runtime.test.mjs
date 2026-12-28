@@ -50,7 +50,7 @@ test("the catalog lists every function and every import of the files", async () 
         // A file can also import what the one that it needs imports itself.
         const near = needs.map(row => files.get(row)), known = near.concat(near.flatMap(file => file.needs.map(row => files.get(row))));
         assert.ok(near.every(file => imports.includes(file.name)) && imports.every(row => known.some(file => file.name === row)), name);
-        const internal = { "library.mjs": ["closeInputs"], "fault.mjs": ["group", "missing", "order", "reentry", "separator"], "reader.mjs": ["readMistake", "readPattern"] }[name] ?? [];
+        const internal = { "library.mjs": ["closeInputs", "closeWait"], "fault.mjs": ["group", "missing", "order", "reentry", "separator"], "reader.mjs": ["readMistake", "readPattern"] }[name] ?? [];
         assert.deepEqual([...functions, ...internal].sort(), Object.keys(await import(new URL(name, folder))).sort(), name);
     }
 });

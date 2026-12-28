@@ -58,7 +58,7 @@ export function keepRelease(made, value) {
 }
 
 // Throw outside the promise chain. A thread listener can handle the failure.
-function uncaught(reason) {
+export function uncaught(reason) {
     const error = errorFrom(reason);
     queueMicrotask(() => { throw error; });
 }
@@ -66,6 +66,31 @@ function uncaught(reason) {
 export function background(task, release = null) {
     if (release === null) task.catch(uncaught);
     else task.then(release).catch(uncaught);
+}
+
+// Only a subscription created by this runtime supplies a close operation.
+export const closeWait = Symbol("closeWait");
+
+export function startBackground(task) {
+    background(task);
+    return () => {
+        const current = task;
+        task = null;
+        try { current?.[closeWait]?.(); }
+        catch (error) { uncaught(error); }
+    };
+}
+
+export function microtask(callback) {
+    try {
+        queueMicrotask(() => {
+            try { callback(); }
+            finally { callback.release?.(); }
+        });
+    } catch (error) {
+        callback.release?.();
+        throw error;
+    }
 }
 
 function ignore() {}
@@ -78,6 +103,7 @@ export function observed(task) {
 
 // There is no receiver left for a late result or a failure of its cleanup.
 export function abandon(task, release) {
+    task[closeWait]?.();
     if (release === null) task.catch(ignore);
     else task.then(release, ignore).catch(ignore);
 }

@@ -114,3 +114,18 @@ test("native conversion captures code before text, uses the selected tags and pr
     const denied = new Proxy({}, { get() { throw new Error("unavailable"); } });
     assert.equal(failureDetail(errorFrom(denied)), null);
 });
+
+const { suspension } = await import(new URL("../test/cases/command/suspension.mjs", import.meta.resolve("@tsonic/host/build")));
+for (const { name, source, code, trace } of suspension) {
+    test(name, () => {
+        const cwd = project(source);
+        symlinkSync(realpathSync(join(root, "node_modules/@tsonic/node-js")), join(cwd, "node_modules/@tsonic/node-js"), "dir");
+        const dependencies = manifest().dependencies;
+        writeFileSync(join(cwd, "package.json"), JSON.stringify({ type: "module", dependencies: {
+            "@tsonic/common": dependencies["@tsonic/common"], "@tsonic/node-js": dependencies["@tsonic/node-js"]
+        } }));
+        run(cwd, [command, "build"]);
+        run(cwd, ["out/js/start.mjs"], { status: code });
+        assert.equal(readFileSync(join(cwd, "trace"), "utf8"), trace);
+    });
+}

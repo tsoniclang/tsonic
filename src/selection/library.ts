@@ -15,6 +15,7 @@ import { ObjectShape, replaceable, type Shapes } from "../layout/model/shape.js"
 import type { FloatLiteral, Keyword, TextLiteral, TruthLiteral } from "../tree/literal.js";
 import { type Conversion, ConversionCheck, Conversions, convertSpread, present, unknown } from "./conversion.js";
 import { codeProvider, inBody } from "./diagnostic.js";
+import { provided } from "../runtime/catalog.js";
 import { NativeValues } from "./native.js";
 
 // How a function without a body is called.
@@ -382,7 +383,7 @@ function lendsTask(program: Program, external: External, native: NativeValues): 
 
 export function runtimeProblem(foreign: boolean, key: string | null): string | null {
     if (foreign) return "JavaScript cannot call a foreign archive";
-    if (key === null || key === "failure.detail") return null;
+    if (key === null || provided(key) !== null) return null;
     return concat("No JavaScript runtime operation for ", key);
 }
 

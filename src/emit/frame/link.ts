@@ -14,7 +14,7 @@ import type { ModuleId } from "@source/project";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeErrorFrom, runtimeFailureDetail } from "../../runtime/catalog.js";
+import { provided, runtimeErrorFrom } from "../../runtime/catalog.js";
 import type { RuntimeFile, RuntimeFunction } from "../../runtime/catalog.js";
 import type { RuntimeFiles } from "../../runtime/files.js";
 import { codeLimit, inInstance } from "../../selection/diagnostic.js";
@@ -312,7 +312,12 @@ export class Link {
     external(this: mut<Link>, program: Program, id: ExternalId): Id<Binding> {
         const known = this.externals.at(id.position);
         if (known !== null) return known;
-        if ((program.external(id).rules.effects.runtime ?? "") === "failure.detail") return this.runtime(runtimeFailureDetail);
+        const key = program.external(id).rules.effects.runtime;
+        if (key !== null) {
+            const operation = provided(key);
+            if (operation === null) throw new Error("Missing selected runtime operation");
+            return this.runtime(operation);
+        }
         const link = this.links.functions.at(id);
         const name = link.constructs() ? link.target.name : program.external(id).name;
         if (this.links.functions.direct(program, id)) {

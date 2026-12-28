@@ -41,6 +41,7 @@ const mapFile = new RuntimeFile("map.mjs", faultFile.name, null);
 const textFile = new RuntimeFile("text.mjs", faultFile.name, roundFile.name);
 const positionFile = new RuntimeFile("position.mjs", faultFile.name, null);
 const libraryFile = new RuntimeFile("library.mjs", faultFile.name, null);
+const suspensionFile = new RuntimeFile("suspension.mjs", libraryFile.name, null);
 const iterableFile = new RuntimeFile("iterable.mjs", libraryFile.name, null);
 const patternFile = new RuntimeFile("pattern.mjs", positionFile.name, null);
 // `scripts/pattern-reader.mjs` makes it from the frontend.
@@ -53,7 +54,22 @@ export function needsOf(name: string): string | null {
     return name === positionFile.name ? positionFile.needs : null;
 }
 
-export const runtimeFailureDetail = new RuntimeFunction(faultFile, "failureDetail");
+const detail = new RuntimeFunction(faultFile, "failureDetail");
+const suspend = new RuntimeFunction(suspensionFile, "suspend");
+const startBackground = new RuntimeFunction(libraryFile, "startBackground");
+const uncaught = new RuntimeFunction(libraryFile, "uncaught");
+const microtask = new RuntimeFunction(libraryFile, "microtask");
+
+// The command and the emitter both use the checked operation key.
+export function provided(key: string): RuntimeFunction | null {
+    if (key === "failure.detail") return detail;
+    if (key === "task.suspend") return suspend;
+    if (key === "task.background") return startBackground;
+    if (key === "task.uncaught") return uncaught;
+    if (key === "task.microtask") return microtask;
+    return null;
+}
+
 export const runtimeInstallFailure = new RuntimeFunction(faultFile, "installFailure");
 export const runtimeFailure = new RuntimeFunction(faultFile, "Failure");
 export const runtimeDivisor = new RuntimeFunction(faultFile, "divisor");
