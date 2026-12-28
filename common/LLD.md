@@ -1811,3 +1811,11 @@ tree, its maps and its mutex together in common/fs. Use platform leaves
 for system calls, descriptors, native records and native conversion.
 The producer selects these same common operations at its existing
 service roots. C# and Mojo continue to receive handles and values.
+
+For the graph in part 22 §2, keep the resolved declaration as a private
+identity in ClassType. Compare it through sameDeclaration. Expose arguments
+in declaration order, with null for each non-type or unavailable entry.
+JSON compares with the class of Map<string, int32> and reads both argument
+references to select its dictionary codec. A distinct class named Map
+follows ordinary object rules. The host adapter uses checked Program rows,
+where all such classes remain nominal.
