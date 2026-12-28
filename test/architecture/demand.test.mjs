@@ -9,7 +9,7 @@ const request = 'import { read as fetchBytes } from "platform:io";\n';
 const body = "export function work(): void { fetchBytes(); }";
 const operation = {
     inputs: [], result: "void", fails: true, reenters: false, requires: "nothing", thread: "any",
-    demand: "node-native/src/sample.ts#fetchBytes", reason: "Read the selected host endpoint."
+    demand: "common/src/sample.ts#fetchBytes", reason: "Read the selected host endpoint."
 };
 
 function consumerCases() {
@@ -34,9 +34,9 @@ function graphCases() {
     };
     assert.equal(checkDemand(root).requested, 0);
     put("common/contracts/io.json", JSON.stringify({ read: operation }));
-    put("node-native/src/sample.ts", request);
+    put("common/src/sample.ts", request);
     assert.throws(() => checkDemand(root), /No consuming call/);
-    put("node-native/src/sample.ts", request + body);
+    put("common/src/sample.ts", request + body);
     assert.throws(() => checkDemand(root, ["platform-mojo"]), /Missing supplier/);
     put("platform-mojo/src/io.ts", 'import { take as get } from "host:io";' +
         "function helper(): void { get(); } export function read(): void { helper(); }");
@@ -46,6 +46,9 @@ function graphCases() {
     put("host/src/io.ts", 'import type { Owner } from "common:stream"; export function take(): void {}');
     assert.throws(() => checkDemand(root), /cannot depend on common/);
     put("host/src/io.ts", "export function take(): void {}");
+    put("node-native/src/sample.ts", request);
+    assert.throws(() => checkDemand(root), /imports platform directly/);
+    put("node-native/src/sample.ts", "");
     put("host/src/unused.ts", "function a(): void { b(); } function b(): void { a(); }");
     assert.throws(() => checkDemand(root), /Unused supplier host\/unused#a/);
 }

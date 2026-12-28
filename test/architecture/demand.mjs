@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { consumer, functions, provided } from "./demand-source.mjs";
+import { consumer, functions, provided, usesPlatform } from "./demand-source.mjs";
 
 const platforms = ["platform-js", "platform-csharp", "platform-mojo", "platform-rust"];
-const roots = new Set(["common", "globals-native", "node-native", "json", "memory", "simd", "pointers", "gpu"]);
+const roots = new Set(["common", "json", "memory", "simd", "pointers", "gpu"]);
 const compilers = new Set(["tsonic", "tsonic-csharp", "tsonic-mojo", "tsonic-rust", "tsonic-js"]);
 
 function files(folder, extension) {
@@ -115,6 +115,18 @@ function reachable(graph, requested) {
 
 export function checkDemand(root, required = []) {
     const errors = [];
+    for (const pkg of ["node-native", "globals-native"]) {
+        const manifest = join(root, pkg, "package.json");
+        if (existsSync(manifest)) {
+            const data = JSON.parse(readFileSync(manifest, "utf8"));
+            for (const name of Object.keys(data.dependencies ?? {})) {
+                if (name.startsWith("@tsonic/platform-")) errors.push(pkg + " depends directly on " + name);
+            }
+        }
+        for (const file of files(join(root, pkg, "src"), ".ts")) {
+            if (usesPlatform(readFileSync(file, "utf8"))) errors.push(relative(root, file) + " imports platform directly");
+        }
+    }
     const requested = contracts(root, errors);
     const graph = suppliers(root);
     const live = reachable(graph, requested);
