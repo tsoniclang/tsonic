@@ -57,7 +57,6 @@ const runtimeCasts = new Set([
     "core::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) }.cast())",
     ").cast()",
     ".cast::<",
-    "pointer.cast",
 ]);
 
 function inspect(tree) {
@@ -80,6 +79,9 @@ function inspect(tree) {
         if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
             if (/^cast(?:_mut|_const)?$/.test(node.text)) allow("pointer method", ["values/union"]);
             if (/&raw\b|\.cast(?:_mut|_const)?\b|\bas\s+\*(?:mut|const)\b/.test(node.text)) {
+                if (node.text === "pointer.cast" && (file === "emit/adapters/runtime" || file === "printer/runtime")
+                    && ts.isBinaryExpression(node.parent)
+                    && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(node.parent.operatorToken.kind)) return;
                 if (file === "printer/runtime" && runtimeCasts.has(node.text)) return;
                 allow("pointer spelling", ["printer/code", "printer/names", "printer/statement", "printer/step", "printer/parts"]);
             }
@@ -92,7 +94,7 @@ function inspect(tree) {
 export function checkAccess(files, choices) {
     const declarations = new Map();
     for (const [file, text] of files) {
-        const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+        const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
         for (const row of tree.statements) {
             if (ts.isClassDeclaration(row) && row.name && choices.get(row.name.text) === file) declarations.set(row.name.text, file);
         }

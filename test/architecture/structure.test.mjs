@@ -40,6 +40,9 @@ test("the access rules distinguish safe arguments, raw projections and numeric c
     const alias = 'import { Address as At } from "../../tree/expression.js";';
     const runtime = text => checkAccess(new Map([["printer/runtime.ts", text]]), new Map());
     runtime('out.text(").cast()")');
+    check("adapters/runtime", 'if (role !== "pointer.cast") return null;');
+    assert.throws(() => check("adapters/runtime", 'out.text("pointer.cast")'), /pointer spelling/);
+    assert.throws(() => runtime('out.text("pointer.cast")'), /pointer spelling/);
     assert.throws(() => runtime('out.text("other.cast()")'), /pointer spelling/);
     assert.throws(() => runtime('out.text("&raw mut x")'), /pointer spelling/);
     check("adapters/conversion", alias + "new At(at, false, true)");
