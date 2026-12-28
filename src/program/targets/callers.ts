@@ -297,11 +297,16 @@ export class Callers {
             const id = new Id<ExternalKey>(row);
             if (selected !== null && !selected.external(id)) continue;
             const node = this.nodes.external(id);
-            const signature = program.external(id).signature;
+            const external = program.external(id);
+            const signature = external.signature;
+            const factory = (external.rules.effects.runtime ?? "") === "process.slot";
             if (contents.starts(signature.result)) this.starts.replace(node, 1);
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
                 const input = program.input(program.at(signature.inputs, position));
-                if (contents.calls(input.type)) this.unknown.replace(node, 1);
+                // This checked factory can only be called here or discarded.
+                // Its value and release nodes already include unknown suppliers.
+                if (factory && position === 0) this.value(input.type, node);
+                else if (contents.calls(input.type)) this.unknown.replace(node, 1);
                 if (input.content.owned()) this.graph.connect(this.nodes.release(input.type), node);
             }
         }

@@ -2,6 +2,7 @@ import { appendRow, createList, rowCount } from "../../../src/platform/list.js";
 import { kindString } from "../../../src/types/domains/domains.js";
 import { activeType, bindingType, FieldPart, InputPart, optionalPayload, ResultPart,
     TypeContents } from "../../../src/program/types/type-contents.js";
+import { Callers } from "../../../src/program/targets/callers.js";
 import { ById, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { Id } from "../../../src/base/identity/id.js";
@@ -107,6 +108,15 @@ export function canSend(program: Program, position: uint32): boolean {
 
 export function canShare(program: Program, position: uint32): boolean {
     return program.shareable(new Id<TypeRow>(position));
+}
+
+export function startsTask(program: Program): boolean {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    const calls = new Callers(program, selected);
+    return calls.startsTask().body(selected.bodies.instance(program.entry(0).instance));
 }
 
 export function selectedBody(program: Program): boolean {

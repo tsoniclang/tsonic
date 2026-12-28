@@ -327,6 +327,17 @@ export function run(): int32 { const owner = keep<State>(make); return owner.val
     const named = changes => [{ name: "keep", id: "process", facts: { ...facts, ...changes } }];
     const program = compile(entry, { native, named: named({}) });
     assert.equal(api.runtimeRole(program, 0), "process.slot");
+    assert.equal(api.startsTask(program), false);
+    const async = "async function tick(): Task<void> {}";
+    for (const [source, expected] of [
+        [entry.replace("return new State();", "const task = tick(); return new State();") + async, true],
+        [entry.replace("run()", "run(factory: owned<() => State>)").replace("(make);", "(move(factory));"), true],
+        [entry.replace("(make);", "(() => new State());"), false],
+        [entry.replace("(make);", "(() => { const task = tick(); return new State(); });") + async, true],
+    ]) {
+        const checked = compile(source, { native, named: named({}) });
+        assert.equal(api.startsTask(checked), expected, source);
+    }
     for (const invalid of [native.replace("Sendable & ", ""), native.replace(" & Shareable", ""),
         native.replace(" extends Sendable & Shareable", ""), native.replace("Shared<T>", "T")]) {
         compile(entry, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
