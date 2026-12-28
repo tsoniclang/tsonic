@@ -225,3 +225,49 @@ The Unix process setup hook belongs to the separately approved
 platform operation. Do not recognize process functions by name or
 translate closure bodies into post-fork code. Check the omission for
 the native hook in test/libraries/libraries.test.mjs.
+
+## 9. A single owned callback with an ordinary result
+
+For the single foreign call of shared part 14 §9 read a zero-input
+Rust FnOnce with an ordinary owned result, Send and an explicit static
+lifetime. The result may be a type parameter. Preserve its bounds and
+its position in the result of the native operation. The operation can
+still fail, independently of its callback. Keep the original receiver,
+argument order and native error handling. Do not assume success for an
+arbitrary Tsonic function type.
+
+In libraries/forms.ts and libraries/overloads.ts distinguish this leaf
+from a callback returning a Tsonic failure. Publish one owned transfer,
+native acceptance, foreign use during or after entry and no repetition
+or overlap. Keep the native Send and lifetime evidence for the closure.
+Use the existing shared checks for a call on another thread. A retained
+or borrowed function with different obligations needs its own evidence.
+
+In layout/once.ts use the resolved input conversion and the reached
+call, never a function name. Require a direct, uniquely filled closure
+temporary passed by ownership. Require a synchronous body with a
+nonfailing exit in shared selection, including its exit work. Require
+a direct result representation. For this form no capture may need
+an end, a loan or a transfer through an erased handle. Read scalar
+copies are independent. An absent proof is RUST_LINK at the call.
+Do not discard errors, introduce a panic or move a task or a handle
+to satisfy this bound.
+
+Select this form by closure body and local slot before type emission
+in project/emission.ts and layout/environment.ts. It has no effect
+on unrelated values with the same arrow type. Use the ordinary typed
+capture record and the reference input of part 4. In emit/routine.ts
+leave the concrete closure type to Rust. In emit/operations/closure.ts
+and printer/code.ts move the completed record once into a Rust closure
+at its original evaluation point. Call the selected body directly.
+Use an ordinary `impl FnOnce() -> R + Send + 'static` input in
+emit/adapters/foreign.ts and printer/types.ts and pass it through.
+There is no allocation, lock, raw address or generated native code
+for the transfer itself. Use tree/type.ts to mark this call form.
+
+Check the installed standard thread builder with the descriptor number
+captured from an abandoned child. Check a call with no captures, a
+plain return and a body with a failing exit. Check the thread and
+lifetime facts in test/libraries/libraries.test.mjs and the generated
+closure and refusal in test/command/host-graph.test.mjs. The child
+owner decides what to do on failure to start the thread.
