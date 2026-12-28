@@ -4,7 +4,7 @@ import { hrtime, stdout } from "node:process";
 
 function sum(values: Slice<uint8>): uint32 {
     let total: uint32 = 0;
-    for (let i: uint32 = 0; i < values.count; i += 1) total += uint32(values[i]);
+    for (let i: uint32 = 0; i < values.len(); i += 1) total += uint32(values[i]);
     return total;
 }
 

@@ -19,9 +19,9 @@ export function main(): void {
     const empty = unsafe(() => unfilled<uint8>(0));
     const none = unsafe(() => unfilledArray<uint8, 0>());
     const zero: borrow<Slice<uint8>> = none;
-    if (empty.count !== 0 || zero.count !== 0) throw new Error("empty");
+    if (empty.len() !== 0 || zero.len() !== 0) throw new Error("empty");
     let page = unsafe(() => unfilled<uint8>(257));
-    for (let i: uint32 = 0; i < page.count; i += 1) page[i] = uint8(i % 256);
+    for (let i: uint32 = 0; i < page.len(); i += 1) page[i] = uint8(i % 256);
     if (page[255] !== 255 || page[256] !== 0) throw new Error("bytes");
     let pair = unsafe(() => unfilledArray<Point, 2>());
     pair[0] = new Point(20);
