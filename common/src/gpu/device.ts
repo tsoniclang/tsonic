@@ -1,6 +1,6 @@
 import { attr, native } from "lang:attributes";
 import { bfloat16 } from "lang:numbers";
-import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+import { Copy, Plain } from "lang:capabilities";
 import { comptime } from "lang:comptime";
 import type { Grid, Triple } from "./shape";
 import type { Buffer, Room } from "./buffer";
@@ -26,7 +26,7 @@ attr(native({ category: "value", device: true, deviceFeature: "waves" }), {
     first: native({ device: true, types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }),
     join: [native({ device: true, types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: "nothing" }), { combine: native({ escapes: "no", calls: ["during", "repeated"], accepts: "native" }) }]
 });
-export declare class Wave implements ImplicitlyCopyable {
+export declare class Wave implements Copy {
     readonly lane: uint32;
     readonly size: uint32;
     readonly index: uint32;
@@ -66,7 +66,7 @@ attr(native({ runtime: "gpu.at", category: "value", device: true }), {
     scan: native({ device: true, types: [{ takes: "any" }], deviceRole: "barrier", fails: false, reenters: false, thread: "any", requires: "nothing" }),
     from: native({ device: true, types: [{ takes: "any" }], deviceRole: "barrier", devicePlace: true, fails: false, reenters: false, thread: "any", requires: "nothing" })
 });
-export declare class At implements ImplicitlyCopyable {
+export declare class At implements Copy {
     readonly index: uint32;
     readonly global: Triple;
     readonly group: Triple;
@@ -90,7 +90,7 @@ export declare class At implements ImplicitlyCopyable {
     has(feature: string): boolean;
 }
 
-attr(native({ category: "handle", device: true, types: [{ takes: "any" }] }), {
+attr(native({ category: "handle", device: true, types: [{ takes: "any", storage: "stored" }] }), {
     load: native({ device: true, devicePlace: true, fails: false, reenters: false, thread: "any", requires: "nothing" }),
     loadAt: native({ device: true, requires: { text: "The index is less than the cell count." }, fails: false, reenters: false, thread: "any" }),
     store: [native({ device: true, devicePlace: true, fails: false, reenters: false, thread: "any", requires: "nothing" }), { value: native({ escapes: "no" }) }],
@@ -105,7 +105,7 @@ attr(native({ category: "handle", device: true, types: [{ takes: "any" }] }), {
     exchange: [native({ device: true, devicePlace: true, deviceRole: "atomic", fails: false, reenters: false, thread: "any", requires: "nothing" }), { value: native({ escapes: "no" }) }],
     compareExchange: [native({ device: true, devicePlace: true, deviceRole: "atomic", fails: false, reenters: false, thread: "any", requires: "nothing" }), { expected: native({ escapes: "no" }), desired: native({ escapes: "no" }) }]
 });
-export declare class Cells<T extends Plain> implements ImplicitlyCopyable {
+export declare class Cells<T extends Plain> implements Copy {
     load(index: uint32): T;
     loadAt(index: uint32): T;
     store(index: uint32, value: T): void;

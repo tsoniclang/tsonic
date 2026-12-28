@@ -1,3 +1,4 @@
+import { isEmpty } from "../text";
 import {
     type NativeQueue, type Point, type Pending, type Observation,
     claim, synchronize, checkpoint, recording
@@ -22,7 +23,7 @@ export async function observe(point: Point): Task<uint64 | null> {
     const result = await pooled<Observation>(() => waitFor(move(work)));
     if (result.code !== 0) {
         const message = reason(result.code);
-        if (result.place.isEmpty) throw new Error(message);
+        if (result.place.isEmpty()) throw new Error(message);
         throw new Error(message + " at " + result.place);
     }
     return result.stamp;

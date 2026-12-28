@@ -1,11 +1,11 @@
-import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+import { Copy, Plain } from "lang:capabilities";
 import type { NativeBuffer, NativeQueue, Properties } from "platform:gpu";
 import { deviceCount, openQueue, properties, canReach, capacity } from "platform:gpu";
 import { Triple } from "./shape";
 
 export type { NativeQueue } from "platform:gpu";
 
-export class Limits implements ImplicitlyCopyable {
+export class Limits implements Copy {
     readonly groups: Triple;
     readonly threads: Triple;
     readonly threadsPerGroup: uint32;
@@ -30,7 +30,7 @@ export function allQueues(): NativeQueue[] {
     const count = deviceCount();
     let queues: NativeQueue[] = [];
     queues.reserve(count);
-    for (let i: uint32 = 0; i < count; i += 1) queues.add(openQueue(i));
+    for (let i: uint32 = 0; i < count; i += 1) queues.push(openQueue(i));
     return move(queues);
 }
 

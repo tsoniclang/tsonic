@@ -1,9 +1,9 @@
-import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+import { Copy, Plain } from "lang:capabilities";
 import type { NativeBuffer, NativeRoom } from "platform:gpu";
 import { subview, viewRange } from "platform:gpu";
 import { Staging, copyTo, fill, download, downloadInto, writeTo } from "./transfer";
 
-export class Buffer<T extends Plain> implements ImplicitlyCopyable {
+export class Buffer<T extends Plain> implements Copy {
     readonly native: NativeBuffer<T>;
     readonly count: uint32;
 
@@ -46,7 +46,7 @@ export class Buffer<T extends Plain> implements ImplicitlyCopyable {
     }
 }
 
-export class Room<T extends Plain> implements ImplicitlyCopyable {
+export class Room<T extends Plain> implements Copy {
     readonly native: NativeRoom<T>;
 
     constructor(native: NativeRoom<T>) {

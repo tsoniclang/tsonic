@@ -1,5 +1,6 @@
+import { Atomic } from "../atomic";
 import { Plain } from "lang:capabilities";
-import { Atomic } from "lang:threads";
+
 import {
     type NativeBuffer, type NativeQueue, type Pin,
     viewRange, properties, allocate, zero, recording, snapshot, sendPin, readPin, pin, clonePin, pinnedLoad, pinnedStore,
@@ -21,14 +22,14 @@ function crossQueue(source: NativeQueue, target: NativeQueue): void {
 
 export function writeTo<T extends Plain>(queue: NativeQueue, buffer: NativeBuffer<T>, values: Slice<T>): void {
     const range = viewRange<T>(buffer);
-    if (range.count !== values.count) throw new Error("GPU write length does not match the buffer");
+    if (range.count !== values.len()) throw new Error("GPU write length does not match the buffer");
     if (properties(queue).device !== properties(range.home).device) throw new Error("GPU write uses another device");
     crossQueue(range.home, queue);
-    if (values.count !== 0) sendPin<T>(queue, buffer, snapshot<T>(queue, values));
+    if (values.len() !== 0) sendPin<T>(queue, buffer, snapshot<T>(queue, values));
 }
 
 export function upload<T extends Plain>(queue: NativeQueue, values: Slice<T>): NativeBuffer<T> {
-    const buffer = allocate<T>(queue, values.count);
+    const buffer = allocate<T>(queue, values.len());
     writeTo<T>(queue, buffer, values);
     return buffer;
 }
@@ -94,7 +95,7 @@ export function download<T extends Plain>(buffer: NativeBuffer<T>): Task<T[]> {
 }
 
 export async function downloadInto<T extends Plain>(buffer: NativeBuffer<T>, values: owned<T[]>): Task<T[]> {
-    if (values.count !== viewRange<T>(buffer).count) throw new Error("GPU read length does not match the buffer");
+    if (values.len() !== viewRange<T>(buffer).count) throw new Error("GPU read length does not match the buffer");
     return await receive<T>(buffer, move(values));
 }
 

@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import {
     type NativeQueue, type Point, type Graph, recording, checkpoint, depend, capture,
     replayGraph, order, transferFaults, clearFaults, graphHome, pointInfo, properties
@@ -6,7 +6,7 @@ import {
 import { supports } from "./memory";
 import { observe } from "./completion";
 
-export class Mark implements ImplicitlyCopyable {
+export class Mark implements Copy {
     readonly point: Point;
 
     constructor(point: Point) {
@@ -33,7 +33,7 @@ export class Mark implements ImplicitlyCopyable {
     }
 }
 
-export class Steps implements ImplicitlyCopyable {
+export class Steps implements Copy {
     readonly graph: Graph;
 
     constructor(graph: Graph) {

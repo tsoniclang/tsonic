@@ -1,6 +1,6 @@
-import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+import { Copy, Plain } from "lang:capabilities";
 
-export class Triple implements Plain, ImplicitlyCopyable {
+export class Triple implements Plain, Copy {
     readonly x: uint32;
     readonly y: uint32;
     readonly z: uint32;
@@ -12,7 +12,7 @@ export class Triple implements Plain, ImplicitlyCopyable {
     }
 }
 
-export class Grid implements Plain, ImplicitlyCopyable {
+export class Grid implements Plain, Copy {
     readonly groups: Triple;
     readonly threads: Triple;
 

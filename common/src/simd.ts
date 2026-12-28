@@ -1,15 +1,16 @@
+import { BasicType, TypeAst, TypeReference } from "./ast";
+import { ast } from "lang:ast";
 import { attr, native } from "lang:attributes";
 import { bfloat16 } from "lang:numbers";
-import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+import { Copy, Plain } from "lang:capabilities";
 import { operators } from "lang:arithmetic";
 import { unsafe } from "lang:unsafe";
 import { comptime, code } from "lang:comptime";
-import { ast, TypeReference, TypeAst, BasicType } from "lang:ast";
 
 type Numeric = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64 | float16 | bfloat16 | float32 | float64;
 
-attr(native({ runtime: "simd.Packed", category: "value", device: true, types: [{ takes: "any" }] }));
-declare class Packed<T extends Numeric, N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {}
+attr(native({ runtime: "simd.Packed", category: "value", device: true, types: [{ takes: "any", storage: "stored" }] }));
+declare class Packed<T extends Numeric, N extends comptime<uint32>> implements Plain, Copy {}
 
 attr(native({ runtime: "simd.pack", device: true, deviceRole: "uniform", fails: false, reenters: false, thread: "any", requires: "nothing", types: [{ takes: "any" }] }), { values: native({ escapes: "no" }) });
 declare function pack<T extends Numeric, N extends comptime<uint32>>(values: T[N]): Packed<T, N>;
@@ -42,11 +43,11 @@ function indices<N extends comptime<uint32>>(sliceLength: uint32, elementPositio
 }
 
 function activeRange(total: uint32, start: uint32, bits: Slice<uint8>): void {
-    if (start > total || bits.count > total - start) activeTail(total, start, bits);
+    if (start > total || bits.len() > total - start) activeTail(total, start, bits);
 }
 
 function activeTail(total: uint32, start: uint32, bits: Slice<uint8>): void {
-    for (let i: uint32 = 0; i < bits.count; i += 1) {
+    for (let i: uint32 = 0; i < bits.len(); i += 1) {
         if (bits[i] !== 0 && (start > total || i >= total - start)) throw new Error("The mask exceeds the slice");
     }
 }
@@ -56,7 +57,7 @@ function conversion(t: TypeAst): { text: string, types: TypeReference[] } {
     return { text: "x => " + t.name + "(x)", types: [] };
 }
 
-export class Mask<N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {
+export class Mask<N extends comptime<uint32>> implements Plain, Copy {
     private readonly packed: Packed<uint8, N>;
 
     constructor(values: uint8[N]) {
@@ -90,7 +91,7 @@ attr({
     maskedStoreAt: native({ requires: { text: "For each true lane, start plus its index must be within the destination slice." } }),
     storeAt: native({ requires: { text: "The start lies in the slice or at its end and all N lanes fit in the remaining count." } })
 });
-export class Vector<T extends Numeric, N extends comptime<uint32>> implements Plain, ImplicitlyCopyable {
+export class Vector<T extends Numeric, N extends comptime<uint32>> implements Plain, Copy {
     private readonly packed: Packed<T, N>;
 
     constructor(values: T[N]) {
@@ -104,7 +105,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     static load<U extends Numeric, M extends comptime<uint32>>(values: Slice<U>, start: uint32): Vector<U, M> {
-        range(values.count, start, M);
+        range(values.len(), start, M);
         return unsafe(() => Vector.loadAt<U, M>(values, start));
     }
 
@@ -114,7 +115,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     store(values: mut<Slice<T>>, start: uint32): void {
-        range(values.count, start, N);
+        range(values.len(), start, N);
         unsafe(() => this.storeAt(values, start));
     }
 
@@ -125,7 +126,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     static gather<U extends Numeric, M extends comptime<uint32>>(
         source: Slice<U>, positions: Vector<uint32, M>
     ): Vector<U, M> {
-        indices<M>(source.count, positions.lanes());
+        indices<M>(source.len(), positions.lanes());
         return unsafe(() => Vector.gatherAt<U, M>(source, positions));
     }
 
@@ -137,7 +138,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     scatter(destination: mut<Slice<T>>, positions: Vector<uint32, N>): void {
-        indices<N>(destination.count, positions.lanes());
+        indices<N>(destination.len(), positions.lanes());
         unsafe(() => this.scatterAt(destination, positions));
     }
 
@@ -151,7 +152,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
         source: Slice<U>, start: uint32, mask: Mask<M>, fallback: Vector<U, M>
     ): Vector<U, M> {
         const bits = mask.bytes();
-        activeRange(source.count, start, bits);
+        activeRange(source.len(), start, bits);
         return unsafe(() => Vector.maskedLoadAt<U, M>(source, start, mask, fallback));
     }
 
@@ -167,7 +168,7 @@ export class Vector<T extends Numeric, N extends comptime<uint32>> implements Pl
     }
 
     maskedStore(destination: mut<Slice<T>>, start: uint32, mask: Mask<N>): void {
-        activeRange(destination.count, start, mask.bytes());
+        activeRange(destination.len(), start, mask.bytes());
         unsafe(() => this.maskedStoreAt(destination, start, mask));
     }
 

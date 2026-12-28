@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable, Plain } from "lang:capabilities";
+import { Copy, Plain } from "lang:capabilities";
 import { room } from "platform:gpu";
 import { done } from "./completion";
 import { Buffer, Room } from "./buffer";
@@ -21,7 +21,7 @@ export { Grid, Triple, line, plane, space } from "./shape";
 
 export type Queue = Gpu;
 
-export class Gpu implements ImplicitlyCopyable {
+export class Gpu implements Copy {
     private readonly native: NativeQueue;
     readonly limits: Limits;
 
@@ -38,7 +38,7 @@ export class Gpu implements ImplicitlyCopyable {
 
     static async all(): Task<Gpu[]> {
         let devices: Gpu[] = [];
-        for (const queue of allQueues()) devices.add(new Gpu(queue));
+        for (const queue of allQueues()) devices.push(new Gpu(queue));
         return move(devices);
     }
 
