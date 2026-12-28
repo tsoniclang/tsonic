@@ -67,6 +67,7 @@ function preparation(): void {
     if (counter.value.load() !== 3) throw new Error("result");
 }
 async function seed(): Task<int32> { return 2; }
+function inspect(shape: owned<Shape & Sendable>): int32 { return shape.area(); }
 function nothing(): void {}
 export async function main(): Task<void> {
     preparation();
@@ -75,7 +76,7 @@ export async function main(): Task<void> {
     if (await pooled<int32>(() => answer * 2) !== 42) throw new Error("answer");
     const n = await seed();
     const shape: Shape & Sendable = new Square();
-    if (await pooled<int32>(() => shape.area()) !== n * n) throw new Error("interface");
+    if (await pooled<int32>(() => inspect(move(shape))) !== n * n) throw new Error("interface");
     const job: (() => void) & Sendable = nothing;
     const done = spawn<void>(move(job));
     move(done).join();

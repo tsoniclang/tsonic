@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // The test application has no imports from the command's private dependency.
-// Every installed name here differs from its counterpart in the common library.
+// The runtime uses unrelated names. The address provider is a private wrapper import.
 const failure = `
 export class Missing implements ImplicitlyCopyable {}
 export class Taken implements ImplicitlyCopyable {}
@@ -52,9 +52,22 @@ export function cancel(port: Port): void {}
 export function idle(): int64 { return 0; }
 export function retire(): void {}`;
 
+function installAddress(compiler) {
+    const folder = join(compiler, "node_modules/@tsonic/common");
+    mkdirSync(join(folder, "src"), { recursive: true });
+    writeFileSync(join(folder, "package.json"), JSON.stringify({ name: "@tsonic/common", version: "1.0.0" }));
+    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ name: "common:", targets: ["csharp"] }));
+    writeFileSync(join(folder, "src/address.ts"), `import { attr, native } from "lang:attributes";
+import { ImplicitlyCopyable, Plain, ThreadBound } from "lang:capabilities";
+attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any"}]}));
+export declare class Location<T extends Plain> implements ImplicitlyCopyable, ThreadBound {}
+`);
+}
+
 export function installExecutor(folder) {
     const compiler = join(folder, "node_modules/@tsonic/csharp");
     mkdirSync(compiler, { recursive: true });
+    installAddress(compiler);
     const lib = join(folder, "node_modules/runtime-support");
     mkdirSync(join(lib, "src"), { recursive: true });
     const runtime = {
@@ -64,7 +77,7 @@ export function installExecutor(folder) {
         broker: { module: "support:table", readyWhile: "next", handle: "create", wake: "notify", wait: "park", cancel: "cancel", shutdown: "retire", idle: "idle" }
     };
     writeFileSync(join(compiler, "package.json"), JSON.stringify({
-        name: "@tsonic/csharp", version: "0.3.0", dependencies: { "runtime-support": "1.0.0" },
+        name: "@tsonic/csharp", version: "0.3.0", dependencies: { "runtime-support": "1.0.0", "@tsonic/common": "1.0.0" },
         tsonic: { target: "csharp", runtime }
     }));
     writeFileSync(join(lib, "package.json"), JSON.stringify({ name: "runtime-support", version: "1.0.0" }));
