@@ -391,3 +391,14 @@ against the installed reader even when its archive is absent.
 Check repeated reads and changes on one executor, separate executors,
 registration and release, mask restoration and a child with a channel
 against the matching native archive.
+
+## 10. Comparison accumulator
+
+`src/hash.ts` implements `platform:hash.keep(value: uint32): uint32`.
+Call the pinned `std.benchmark.compiler.keep` with the initialized
+scalar by read reference, then return the same value. The reader
+establishes the signature and lifetime as in Mojo LLD 6 §20.
+No address crosses the call. Check the comparison at equal length
+for equal inputs, a difference at each end, and an empty input.
+Read the compiled traversal. Neither this barrier nor one release
+build provides a guarantee on timing.

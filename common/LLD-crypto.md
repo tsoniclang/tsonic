@@ -135,3 +135,19 @@ Mojo. `common:hash/digest` owns the one-shot operation above that
 selection. Keep the selected engine type private. Exercise state
 copy, chunked updates and finalization with the same byte vectors
 through each selection.
+
+## 7. Comparison boundary and demand evidence
+
+A single public length check precedes `equal`. The Node and .NET
+re-exports of §6 supply `Engine` and `equal` together. For Mojo and
+Rust the shared implementation passes the accumulated uint32 to
+`platform:hash.keep` and compares the returned identity with zero.
+The operation cannot throw, retain inputs or change thread.
+
+Check the exact approved re-export paths and names in the architecture
+test. For a contract reached through re-export require a matching
+import of the local source, a real call at that binding, and the same
+re-export to the named platform module in every specified target.
+An unused import or re-export alone never establishes demand.
+Node obtains random bytes directly from its owner in each JavaScript
+provider. Other targets call the existing common system byte source.
