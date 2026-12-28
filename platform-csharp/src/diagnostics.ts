@@ -17,9 +17,6 @@ attr(native({ binds: Diagnostics.fault, thread: "any", requires: "nothing", fail
     { error: native({ escapes: "no" }) });
 export declare function fault(error: Error): Fault | null;
 
-attr(native({ binds: Diagnostics.message, thread: "any", requires: "nothing", fails: false, reenters: false }),
-    { error: native({ escapes: "no" }) });
-export declare function message(error: Error): string;
 attr(native({ runtime: "failure.claim", thread: "any", requires: "nothing", fails: false, reenters: false }),
     { error: native({ escapes: "no", writes: ["contents", "none"] }) });
 export declare function claim(error: mut<Error>): boolean;
