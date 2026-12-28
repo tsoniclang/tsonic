@@ -1,6 +1,6 @@
 import { depthMessage, maxDepth, appendEscaped } from "./path";
 import { locate } from "./scan";
-import { unitCount, plainEnd } from "./units";
+import { plainEnd } from "./token";
 
 export class Writer {
     out: string;
@@ -16,7 +16,7 @@ export class Writer {
     }
 
     error(message: string): Error {
-        const here = locate(this.out, unitCount(this.out));
+        const here = locate(this.out, this.out.end);
         return new Error(here.path + " — " + message);
     }
 
@@ -27,8 +27,8 @@ export class Writer {
     }
 
     quoted(this: mut<Writer>, s: string): void {
-        const end = unsafe(() => plainEnd(s, 0));
-        if (end === unitCount(s)) {
+        const end = plainEnd(s.start);
+        if (end === s.end) {
             this.out += '"';
             this.out += s;
             this.out += '"';

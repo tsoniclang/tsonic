@@ -1,4 +1,19 @@
-import { unit, part, plainEnd } from "./units";
+export const endCode: uint32 = 0x110000;
+
+export function advance(at: Position): Position {
+    const next = at.next();
+    if (next === null) throw new Error("unexpected end");
+    return next;
+}
+
+export function plainEnd(start: Position): Position {
+    let at = start;
+    while (true) {
+        const c = at.code;
+        if (c === null || c < 32 || c > 127 || c === 34 || c === 92) return at;
+        at = advance(at);
+    }
+}
 
 export function digit(c: uint32): boolean { return c >= 48 && c <= 57; }
 
@@ -9,33 +24,21 @@ export function blank(c: uint32): boolean {
 // All starting positions are scalar boundaries in the same immutable source.
 export class Token {
     readonly source: borrow<string, source>;
-    at: uint32;
+    at: Position;
     current: uint32;
-    extra: uint32;
     escaped: boolean;
 
-    constructor(source: string, at: uint32) {
+    constructor(source: string, at: Position) {
         this.source = source;
         this.at = at;
-        this.current = unsafe(() => unit(source, at));
-        this.extra = 0;
+        this.current = at.code ?? endCode;
         this.escaped = false;
     }
 
     take(this: mut<Token>): uint32 {
         const c = this.current;
-        if (c < 128) {
-            this.at += 1;
-        } else if (c === 128) {
-            throw new Error("unexpected end");
-        } else if (c <= 132) {
-            this.at += c - 128;
-            this.extra += c - 129;
-        } else {
-            this.at += c - 132;
-            this.extra += c - 134;
-        }
-        this.current = unsafe(() => unit(this.source, this.at));
+        this.at = advance(this.at);
+        this.current = this.at.code ?? endCode;
         return c;
     }
     expect(this: mut<Token>, c: uint32): void {
@@ -80,26 +83,26 @@ export class Token {
     }
     text(this: mut<Token>, read: boolean): string {
         if (this.current !== 34) throw new Error("unexpected token");
-        const start = this.at + 1;
+        const start = advance(this.at);
         this.escaped = false;
-        this.at = unsafe(() => plainEnd(this.source, start));
-        this.current = unsafe(() => unit(this.source, this.at));
+        this.at = plainEnd(start);
+        this.current = this.at.code ?? endCode;
         if (this.current !== 34) return this.rest(start, read);
         const end = this.at;
         this.take();
-        return read ? unsafe(() => part(this.source, start, end)) : "";
+        return read ? this.source.slice(start, end) : "";
     }
 
-    // The first plain run ends at the current unit. Resume at that unit
+    // The first plain run ends at the current position. Resume there
     // without scanning the prefix again, including for a malformed token.
-    rest(this: mut<Token>, begin: uint32, read: boolean): string {
+    rest(this: mut<Token>, begin: Position, read: boolean): string {
         let value = "";
         let start = begin;
         while (true) {
             const c = this.current;
             if (c === 34 || c === 92) {
                 if (read && this.at !== start) {
-                    const run = unsafe(() => part(this.source, start, this.at));
+                    const run = this.source.slice(start, this.at);
                     if (value === "") value = run;
                     else value += run;
                 }
@@ -118,21 +121,14 @@ export class Token {
                 if (c < 32) throw new Error("unescaped control");
                 this.take();
             }
-            this.at = unsafe(() => plainEnd(this.source, this.at));
-            this.current = unsafe(() => unit(this.source, this.at));
+            this.at = plainEnd(this.at);
+            this.current = this.at.code ?? endCode;
         }
     }
 
     digits(this: mut<Token>): void {
         if (!digit(this.current)) throw new Error("expected digit");
-        let i = this.at + 1;
-        let c = unsafe(() => unit(this.source, i));
-        while (digit(c)) {
-            i += 1;
-            c = unsafe(() => unit(this.source, i));
-        }
-        this.at = i;
-        this.current = c;
+        while (digit(this.current)) this.take();
     }
     number(this: mut<Token>): void {
         if (this.current === 45) this.take();
@@ -158,7 +154,7 @@ export class Token {
     }
 }
 
-export function decoded(source: string, at: uint32): string {
+export function decoded(source: string, at: Position): string {
     let token = new Token(source, at);
     return token.text(true);
 }

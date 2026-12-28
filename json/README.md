@@ -6,10 +6,7 @@ Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc 2.38 or later
 
 Read and write JSON with Tsonic types. [Tsonic 0.3.0](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use) supports `@tsonic/json` on JavaScript, Mojo, C# and Rust.
 
-After installing the npm package, complete the native setup for your target.
-
-- [C#](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/csharp/libraries.md) requires `dotnet add reference node_modules/@tsonic/json/json.csproj` and `dotnet restore`.
-- [Rust](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/libraries.md) requires `cargo add --path node_modules/@tsonic/json` and `cargo fetch`.
+The package contains only Tsonic source and its manifest. The same source handles all four targets.
 
 ## Use the package with Mojo
 

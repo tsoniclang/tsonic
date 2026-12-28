@@ -1,5 +1,4 @@
-import { unitCount, unit, part, plainEnd, same, starts } from "./units";
-import { Token } from "./token";
+import { Token, plainEnd, advance, endCode } from "./token";
 import { Jump, validate, locate } from "./scan";
 import { field } from "./path";
 
@@ -11,8 +10,7 @@ export const arrayKind: uint32 = 4;
 export const objectKind: uint32 = 5;
 
 // A token begins strictly before the end of its source.
-const missing: uint32 = 4294967295;
-export type Place = { at: uint32, id: uint32 };
+export type Place = { at: Position, id: uint32 };
 
 export class Document {
     readonly source: borrow<string, source>;
@@ -23,21 +21,20 @@ export class Document {
         this.jumps = move(jumps);
     }
 
-    code(at: uint32): uint32 {
-        return unsafe(() => unit(this.source, at));
-    }
+    code(at: Position): uint32 { return at.code ?? endCode; }
+    advance(at: Position): Position { return advance(at); }
 
     // Outside validated strings, only whitespace has a code at most 32.
-    space(at: uint32): uint32 {
+    space(at: Position): Position {
         let p = at;
-        while (this.code(p) <= 32) p += 1;
+        while (this.code(p) <= 32) p = advance(p);
         return p;
     }
 
-    root(): Place { return { at: this.space(0), id: 0 }; }
+    root(): Place { return { at: this.space(this.source.start), id: 0 }; }
 
     kind(p: Place): uint32 {
-        if (p.at === missing) return nullKind;
+        if (p.at === this.source.end) return nullKind;
         const c = this.code(p.at);
         if (c === 123) return objectKind;
         if (c === 91) return arrayKind;
@@ -48,11 +45,11 @@ export class Document {
     }
 
     text(p: mut<Place>): string {
-        const start = p.at + 1;
-        const end = unsafe(() => plainEnd(this.source, start));
+        const start = advance(p.at);
+        const end = plainEnd(start);
         if (this.code(end) === 34) {
-            p.at = end + 1;
-            return unsafe(() => part(this.source, start, end));
+            p.at = advance(end);
+            return this.source.slice(start, end);
         }
         let t = new Token(this.source, end);
         const value = t.rest(start, true);
@@ -74,31 +71,31 @@ export class Document {
         let at = p.at;
         let c = this.code(at);
         while (c <= 32) {
-            at += 1;
+            at = advance(at);
             c = this.code(at);
         }
-        p.at = c === 44 ? this.space(at + 1) : at;
+        p.at = c === 44 ? this.space(advance(at)) : at;
     }
 
     colon(p: Place): Place {
-        return { at: this.space(this.space(p.at) + 1), id: p.id };
+        return { at: this.space(advance(this.space(p.at))), id: p.id };
     }
 
     // The syntax pass has proved the spelling. Stop at its first separator.
-    endOfWord(start: uint32): uint32 {
-        let at = start + 1;
+    endOfWord(start: Position): Position {
+        let at = advance(start);
         while (true) {
             const c = this.code(at);
-            if (c <= 32 || c === 44 || c === 93 || c === 125 || c === 128) return at;
-            at += 1;
+            if (c <= 32 || c === 44 || c === 93 || c === 125 || c === endCode) return at;
+            at = advance(at);
         }
     }
 
-    spelling(p: Place, end: uint32): string {
-        return unsafe(() => part(this.source, p.at, end));
+    spelling(p: Place, end: Position): string {
+        return this.source.slice(p.at, end);
     }
 
-    first(p: Place): Place { return { at: this.space(p.at + 1), id: p.id + 1 }; }
+    first(p: Place): Place { return { at: this.space(advance(p.at)), id: p.id + 1 }; }
 
     more(p: Place): boolean {
         const c = this.code(p.at);
@@ -107,7 +104,7 @@ export class Document {
 
     next(p: Place): Place {
         const c = this.code(p.at);
-        let end: uint32 = 0;
+        let end = p.at;
         let id = p.id;
         if (c === 123 || c === 91) {
             end = this.jumps[id].end;
@@ -126,7 +123,7 @@ export class Document {
     member(p: Place): Place {
         let t = new Token(this.source, p.at);
         t.text(false);
-        return { at: this.space(this.space(t.at) + 1), id: p.id };
+        return { at: this.space(advance(this.space(t.at))), id: p.id };
     }
 
     size(p: Place): uint32 {
@@ -141,31 +138,32 @@ export class Document {
         return n;
     }
 
-    present(p: Place): boolean { return p.at !== missing; }
+    present(p: Place): boolean { return p.at !== this.source.end; }
 
     // Compare the raw range when the name is plain. The syntax pass
     // proved that the colon and value follow the closing quote.
     private matches(p: mut<Place>, key: string): boolean {
-        const start = p.at + 1;
-        const end = unsafe(() => plainEnd(this.source, start));
+        const start = advance(p.at);
+        const end = plainEnd(start);
         let matches = false;
         if (this.code(end) === 34) {
-            const n = end - start;
-            matches = n === unitCount(key) && unsafe(() => same(this.source, start, key, 0, n));
-            p.at = end + 1;
+            const after = start.after(key);
+            matches = after !== null && after === end;
+            p.at = advance(end);
         } else {
             let t = new Token(this.source, end);
             matches = t.rest(start, true) === key;
             p.at = t.at;
         }
-        p.at = this.space(this.space(p.at) + 1);
+        p.at = this.space(advance(this.space(p.at)));
         return matches;
     }
 
     find(parent: Place, key: string, label: string, p: mut<Place>): void {
         if (this.present(p)) {
-            if (unsafe(() => starts(this.source, p.at, label))) {
-                p.at = this.space(p.at + unitCount(label));
+            const after = p.at.after(label);
+            if (after !== null) {
+                p.at = this.space(after);
                 return;
             }
             if (this.more(p) && this.matches(p, key)) return;
@@ -179,7 +177,7 @@ export class Document {
             }
             child = this.next(child);
         }
-        p.at = missing;
+        p.at = this.source.end;
     }
 
     error(p: Place, message: string): Error {

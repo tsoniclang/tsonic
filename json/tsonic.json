@@ -1,5 +1,5 @@
 {
     "name": "@tsonic/json",
     "targets": ["js", "mojo", "csharp", "rust"],
-    "internal": ["reader", "scan", "token", "writer", "path", "generate", "units"]
+    "internal": ["reader", "scan", "token", "writer", "path", "generate"]
 }

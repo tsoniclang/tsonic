@@ -55,7 +55,7 @@ function integer(name: string, mode: string): string {
     const signed = name.startsWith("int");
     const limit = cutoff(name);
     const reject = mode === "match" ? "return 0;" : `throw d.error(i,"expected ${name}");`;
-    let body = 'let at=i.at;let c=d.code(at);const minus=c===45;if(minus){at+=1;c=d.code(at);}';
+    let body = 'let at=i.at;let c=d.code(at);const minus=c===45;if(minus){at=d.advance(at);c=d.code(at);}';
     if (!signed) body += 'if(minus&&c!==48){' + reject + '}';
     body += `let value:${name}=0;while(true){`;
     body += 'if(c<48||c>57){if(c===46||c===69||c===101){' + reject + '}break;}';
@@ -66,7 +66,7 @@ function integer(name: string, mode: string): string {
     const last = signed ? "7" : "5";
     body += `if(value>${limit}||(value===${limit}&&x>${last})){${reject}}value=value*10+x;`;
     if (signed) body += "}";
-    return body + "at+=1;c=d.code(at);}" + (mode === "match" ? "return 2;" : "i.at=at;return value;");
+    return body + "at=d.advance(at);c=d.code(at);}" + (mode === "match" ? "return 2;" : "i.at=at;return value;");
 }
 
 function scalar(name: string, mode: string): string {
@@ -80,9 +80,9 @@ function scalar(name: string, mode: string): string {
     const test = kind(word ? name : "number", mode);
     if (word) {
         if (mode === "match") return test + "return 2;";
-        if (name === "null") return test + "if(d.present(i))i.at+=4;return null;";
+        if (name === "null") return test + "if(d.present(i))i.at=d.endOfWord(i.at);return null;";
         if (name === "string") return test + "return d.text(i);";
-        return test + 'const b=d.code(i.at)===116;i.at+=b?4:5;return b;';
+        return test + 'const b=d.code(i.at)===116;i.at=d.endOfWord(i.at);return b;';
     }
     if (name !== "float32" && name !== "float64") return test + integer(name, mode);
     const number = test + `const end=d.endOfWord(i.at);const n=${name}.parse(d.spelling(i,end));`;
@@ -198,7 +198,7 @@ function union(t: UnionType, mode: string, refs: mut<TypeReference[]>): string {
     let body = "";
     if (t.absent) {
         if (mode === "write") body = 'if(x===null){w.put("null");return;}';
-        else body = `if(d.kind(i)===${nullKind})` + (mode === "match" ? "return 2;" : "{if(d.present(i))i.at+=4;return null;}");
+        else body = `if(d.kind(i)===${nullKind})` + (mode === "match" ? "return 2;" : "{if(d.present(i))i.at=d.endOfWord(i.at);return null;}");
     }
     if (t.members.count === 1 && mode !== "write") {
         const a = child(refs, t.members[0]);

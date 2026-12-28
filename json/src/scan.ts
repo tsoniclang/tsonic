@@ -1,24 +1,29 @@
-import { unitCount, same } from "./units";
-import { Token, decoded } from "./token";
+import { Token, decoded, advance, endCode } from "./token";
 import { field, maxDepth, depthMessage } from "./path";
 
-export type Jump = { end: uint32, after: uint32 };
-type Open = { object: boolean, id: uint32, count: uint32, name: uint32 };
-type Name = { start: uint32, end: uint32, escaped: boolean };
+export type Jump = { end: Position, after: uint32 };
+type Open = { object: boolean, id: uint32, count: uint32, name: Position | null };
+type Name = { start: Position, end: Position, escaped: boolean };
 type Location = { path: string, offset: uint32 };
 
-function matches(source: string, raw: Name, text: string): boolean {
-    const n = raw.end - raw.start - 2;
-    return n === unitCount(text) && unsafe(() => same(source, raw.start + 1, text, 0, n));
+function matches(raw: Name, text: string): boolean {
+    const end = advance(raw.start).after(text);
+    const last = raw.end.previous();
+    return end !== null && last !== null && end === last;
 }
 
 function equal(source: string, left: Name, right: Name): boolean {
     if (left.escaped && right.escaped) return decoded(source, left.start) === decoded(source, right.start);
-    if (left.escaped) return matches(source, right, decoded(source, left.start));
-    if (right.escaped) return matches(source, left, decoded(source, right.start));
-    const n = left.end - left.start;
-    if (n !== right.end - right.start) return false;
-    return unsafe(() => same(source, left.start, source, right.start, n));
+    if (left.escaped) return matches(right, decoded(source, left.start));
+    if (right.escaped) return matches(left, decoded(source, right.start));
+    let a = left.start;
+    let b = right.start;
+    while (a !== left.end && b !== right.end) {
+        if ((a.code ?? endCode) !== (b.code ?? endCode)) return false;
+        a = advance(a);
+        b = advance(b);
+    }
+    return a === left.end && b === right.end;
 }
 
 // An object keeps up to eight ranges. Larger objects own a temporary set.
@@ -70,25 +75,21 @@ class Scanner {
     open: Open[];
     jumps: Jump[];
     names: Names;
-    stop: uint32 | null;
+    stop: Position | null;
 
-    constructor(source: string, stop: uint32 | null) {
-        this.token = new Token(source, 0);
+    constructor(source: string, stop: Position | null) {
+        this.token = new Token(source, source.start);
         this.open = [];
         this.jumps = [];
         this.names = new Names();
         this.stop = stop;
-        if (stop === null) {
-            const hint: uint32 = unitCount(source) / 24;
-            this.jumps.reserve(hint > 1024 ? 1024 : hint);
-        }
     }
 
     done(this: mut<Scanner>): void {
         if (this.open.count === 0) return;
         const p = this.open.count - 1;
         this.open[p].count += 1;
-        if (this.stop !== null) this.open[p].name = 0;
+        if (this.stop !== null) this.open[p].name = null;
     }
 
     value(this: mut<Scanner>): void {
@@ -101,8 +102,8 @@ class Scanner {
         }
         if (this.open.count === maxDepth) throw new Error(depthMessage);
         const id = this.jumps.count;
-        if (this.stop === null) this.jumps.add({ end: 0, after: 0 });
-        this.open.add({ object: c === 123, id, count: 0, name: 0 });
+        if (this.stop === null) this.jumps.add({ end: this.token.at, after: 0 });
+        this.open.add({ object: c === 123, id, count: 0, name: null });
         this.token.take();
     }
 
@@ -163,14 +164,17 @@ class Scanner {
             this.value();
         }
         this.token.space();
-        if (this.token.current !== 128) throw new Error("trailing input");
+        if (this.token.current !== endCode) throw new Error("trailing input");
     }
 
     path(): string {
         let parts: string[] = ["$"];
         for (const frame of this.open) {
             if (!frame.object) parts.add(`[${frame.count}]`);
-            else if (frame.name !== 0) parts.add(field(decoded(this.token.source, frame.name)));
+            else {
+                const name = frame.name;
+                if (name !== null) parts.add(field(decoded(this.token.source, name)));
+            }
         }
         return parts.join("");
     }
@@ -178,12 +182,18 @@ class Scanner {
 
 // Replay the same grammar up to a value, a syntax failure or a writer prefix.
 // A failing token leaves its enclosing frames in place.
-export function locate(source: string, at: uint32): Location {
+export function locate(source: string, at: Position): Location {
     let s = new Scanner(source, at);
     try { s.scan(); } catch (error) {
         if (s.token.at !== at) throw move(error);
     }
-    return { path: s.path(), offset: at - s.token.extra };
+    let offset: uint32 = 0;
+    let p = source.start;
+    while (p !== at) {
+        offset += (p.code ?? 0) > 65535 ? 2 : 1;
+        p = advance(p);
+    }
+    return { path: s.path(), offset };
 }
 
 export function validate(source: string): Jump[] {
