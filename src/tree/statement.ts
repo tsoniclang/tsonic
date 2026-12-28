@@ -258,9 +258,7 @@ export class Delivery implements ImplicitlyCopyable {
     readonly failed: Block | null;
     readonly closed: Block | null;
 
-    readonly ready: boolean;
-    constructor(task: Id<Expression>, target: Id<Binding> | null, failed: Block | null, closed: Block | null, ready: boolean) {
-        this.ready = ready;
+    constructor(task: Id<Expression>, target: Id<Binding> | null, failed: Block | null, closed: Block | null) {
         this.task = task;
         this.target = target;
         this.failed = failed;
@@ -375,14 +373,13 @@ export class Grow implements ImplicitlyCopyable {
 // A null future reserves the pin. Its maker fills it at the actual call.
 // Concrete handles use type inference. Only the maker reserves storage.
 export const pinTask: uint32 = 2;
-export const readyTask: uint32 = 3;
-export const pinSequence: uint32 = 4;
-export const pinAsyncSequence: uint32 = 5;
-export const directSequence: uint32 = 6;
+export const pinSequence: uint32 = 3;
+export const pinAsyncSequence: uint32 = 4;
+export const directSequence: uint32 = 5;
 // A running producer takes the inputs directly. The request form either
 // stores a local future or owns a sequence with an independent frame.
-export const runningLocal: uint32 = 7;
-export const runningIndependent: uint32 = 8;
+export const runningLocal: uint32 = 6;
+export const runningIndependent: uint32 = 7;
 
 export class Depart implements ImplicitlyCopyable {
     readonly number: uint32;

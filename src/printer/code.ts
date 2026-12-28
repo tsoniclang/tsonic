@@ -476,7 +476,7 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch): void {
         out.text(".background(");
         quote(out, row.place);
         out.text(")");
-    } else taskResult(out, row.release, row.place, false);
+    } else taskResult(out, row.release, row.place);
     out.text(".expect(\"application task loop\")");
 }
 function shape(out: mut<Writer>, tree: Tree, row: Optional | Payload): void {
@@ -509,13 +509,13 @@ export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
 }
 
 export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
-    if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place, false);
+    if (is<TaskStart>(effect)) taskResult(out, effect.release, effect.place);
     else if (!effect) out.text(")");
 }
-export function taskResult(out: mut<Writer>, release: uint32, place: string | null, ready: boolean): void {
+export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
     if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release");
     else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
-    if (place === null) return out.text(ready ? ")" : ").await");
+    if (place === null) return out.text(").await");
     out.text(", ");
     quote(out, place);
     out.text(")");

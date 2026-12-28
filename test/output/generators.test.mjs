@@ -244,7 +244,7 @@ test("a yield followed by work or protected by finally retains its close path", 
     assert.doesNotMatch(code, /fn step\(&mut self\)/);
 });
 
-test("always-ready contained calls preserve failure until wait and avoid a second poll", async () => {
+test("contained calls preserve failure until wait without a target readiness guess", async () => {
     const { project, diagnostic } = emit(`
 async function one(bad: boolean): Task<int32> {
     if (bad) throw new Error("early");
@@ -257,8 +257,9 @@ export async function run(bad: boolean): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.equal(code.match(/task::ready\(/g)?.length, 2, code);
-    assert.doesNotMatch(code, /pin!|\.wait\(\)\.await/);
+    assert.equal(code.match(/task::local\(/g)?.length, 2, code);
+    assert.equal(code.match(/\.wait\(\)\.await/g)?.length, 2, code);
+    assert.doesNotMatch(code, /task::ready|task::begin/);
     runClient(project, `
 fn main() {
     tsonic_runtime::start::finish(async {

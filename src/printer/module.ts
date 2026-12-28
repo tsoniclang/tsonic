@@ -221,7 +221,7 @@ function exported(out: mut<Writer>, tree: Tree, item: Export, name: string): voi
     invokeEntry(out, tree, item);
     if (gate.contract) out.text(" }");
     if (gate.waits && site !== null) {
-        taskResult(out, gate.release, site, false);
+        taskResult(out, gate.release, site);
         out.text(" }");
         return;
     }

@@ -14,7 +14,7 @@ import type { Program } from "@program/rows/program";
 import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 import { Launch } from "../../tree/expression.js";
-import { walkRound, Assign, PinnedFrame, readyTask, Group, Delivery, Evaluate, Offer, Request, RequestExits, type Statement } from "../../tree/statement.js";
+import { walkRound, Assign, PinnedFrame, Group, Delivery, Evaluate, Offer, Request, RequestExits, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
 import { starts } from "./control.js";
@@ -94,9 +94,7 @@ export function wait(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
         if (value === null) throw new Error("Missing task value");
         const target = op.result;
         const failed = ending.block(tree, paths.failed, false);
-        const task = op.task;
-        const ready = is<Id<Slot>>(task) && ending.frame.uses.localFrame(task.position) === readyTask;
-        const row = new Delivery(value, target === null ? null : ending.frame.name(target), failed, closed, ready);
+        const row = new Delivery(value, target === null ? null : ending.frame.name(target), failed, closed);
         out.append(tree.addStatement(row));
     } else if (is<Yield>(op)) {
         const value = taken(tree, ending.frame, program, op.value);

@@ -9,7 +9,6 @@ const remaining = {
     "runtime/async/poller.rs": [15, 1],
     "runtime/async/sequence.rs": [21, 1],
     "runtime/async/start.rs": [1, 1],
-    "runtime/async/task.rs": [1, 0],
     "runtime/async/traversal.rs": [1, 0],
     "runtime/async/turns.rs": [0, 2],
     "runtime/collections/map.rs": [14, 15],

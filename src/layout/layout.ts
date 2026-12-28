@@ -9,7 +9,6 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { is, move, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
-import { pendingBodies } from "./readiness.js";
 import { Rounds } from "./rounds.js";
 import { Frames } from "@program/targets/control/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
@@ -68,7 +67,6 @@ export class Layout {
     readonly selection: borrow<Selection, selection>;
     readonly rounds: Rounds;
     readonly frames: Frames;
-    readonly pending: Uint32Vector;
     readonly owners: SharedOwners;
     readonly releasing: origins<Releasing, selection>;
 
@@ -95,7 +93,6 @@ export class Layout {
         this.starts = callers.startsTask();
         this.registers = context.timers.count() === 0 ? null : callers.uses(zeros(0), context.timers);
         const frames = new Frames(program, bodies);
-        this.pending = pendingBodies(program, bodies, frames);
         this.rounds = new Rounds(program, selection, frames);
         this.frames = move(frames);
         this.owners = new SharedOwners(program, selection);

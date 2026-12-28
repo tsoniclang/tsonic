@@ -197,7 +197,7 @@ export function run(): Task<int32> {
         const text = project.files.map(file => file.text).join("\n");
         assert.match(text, /pub async unsafe fn closure_\d+\(.*\*mut /);
         assert.match(text, /task::begin\(closure_\d+\(_env\.cast\(\)\)/);
-        assert.match(text, /\(\*environment\d+\)\.field0[\s\S]*task::ready\([\s\S]*\.wait\(\)/);
+        assert.match(text, /\(\*environment\d+\)\.field0[\s\S]*task::local\([\s\S]*\.wait\(\)\.await/);
         checkClient(project, `let task = unsafe { library::run()?.transfer() };
         assert!(matches!(task.wait().await, tsonic_runtime::task::Delivery::Delivered(7)));`);
     });
@@ -537,7 +537,7 @@ test("two stored loans tie their providers but leave a third read independent", 
     assert.match(project.files.find(file => file.path === "lib.rs").text, /a0: &'a tsonic_runtime::Text, a1: &'a tsonic_runtime::Text, a2: &\s*tsonic_runtime::Text.*Borrowed<'a,/);
 });
 
-test("contained calls retain ready deliveries or pinned frames through moves, close and a loop", async () => {
+test("contained calls retain pinned frames through moves, close and a loop", async () => {
     const { project, diagnostic } = emit(`
 async function one(): Task<int32> { return 1; }
 async function recur(n: int32): Task<int32> {
@@ -555,8 +555,8 @@ export async function run(): Task<int32> {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.equal(text.match(/task::ready\(/g)?.length, 2, text);
-    assert.equal(text.match(/task::local\(/g)?.length, 1, text);
+    assert.doesNotMatch(text, /task::ready/);
+    assert.equal(text.match(/task::local\(/g)?.length, 3, text);
     assert.equal(text.match(/task::begin\(/g)?.length, 1, text);
     runClient(project, `
 fn main() {

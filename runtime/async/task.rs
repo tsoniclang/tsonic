@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 use crate::{Failure, turns::{Loop, Runnable, Waiter}};
 use std::cell::RefCell;
 use std::future::{Future, poll_fn};
@@ -62,35 +64,6 @@ pub(crate) fn close_frame<T>(
     }
 }
 
-// A contained maker whose requests are all ready cannot register a
-// pending wait. Execute it at the call and retain an unclaimed answer.
-pub struct Ready<T> {
-    result: Delivery<T>,
-    release: fn(T) -> Result<(), Failure>,
-}
-
-#[inline]
-pub fn ready<T>(future: impl Future<Output = Delivery<T>>, release: fn(T) -> Result<(), Failure>) -> Ready<T> {
-    let mut frame = std::pin::pin!(future);
-    let Poll::Ready(result) = frame.as_mut().poll(&mut Context::from_waker(Waker::noop())) else {
-        panic!("ready task suspended");
-    };
-    Ready { result, release }
-}
-
-impl<T> Ready<T> {
-    #[inline]
-    pub fn wait(self) -> Delivery<T> { self.result }
-}
-
-impl<T> crate::Release for Ready<T> {
-    fn release(self) { self.result.discard(self.release).expect("infallible task close"); }
-}
-
-impl<T> crate::TryRelease for Ready<T> {
-    fn try_release(self) -> Result<(), Failure> { self.result.discard(self.release) }
-}
-
 // The caller has pinned this unique, contained maker. Its first poll uses
 // the parent waker and occurs at Call, even if the use is a later Await.
 pub struct Local<'a, F, T> {
@@ -142,7 +115,7 @@ impl<F: Future<Output = Delivery<T>>, T> crate::TryRelease for Local<'_, F, T> {
 }
 
 struct Frame<F: Future, C, T> {
-    future: RefCell<Option<F>>,
+    future: RefCell<Option<Pin<Box<F>>>>,
     output: RefCell<Option<F::Output>>,
     waiter: RefCell<Option<Waiter>>,
     convert: C,
@@ -179,12 +152,9 @@ impl<F, C, T, U> Runnable for Frame<F, C, T>
 where F: Future<Output = Delivery<U>>, C: Fn(U) -> Delivery<T> {
     fn step(&self, cx: &mut Context<'_>) -> bool {
         let mut slot = self.future.borrow_mut();
-        // The Rc keeps the frame in place. This exclusive borrow exposes
-        // only a pinned projection. Setting None drops the future in place.
-        let mut pinned = unsafe { Pin::new_unchecked(&mut *slot) };
-        let Some(future) = pinned.as_mut().as_pin_mut() else { return true };
-        let Poll::Ready(result) = future.poll(cx) else { return false };
-        pinned.set(None);
+        let Some(future) = slot.as_mut() else { return true };
+        let Poll::Ready(result) = future.as_mut().poll(cx) else { return false };
+        *slot = None;
         self.output.replace(Some(result));
         if let Some(waiter) = self.waiter.take() { waiter.wake(); }
         true
@@ -220,7 +190,7 @@ pub fn begin_with<T: 'static, U: 'static>(
 ) -> Result<Task<T>, Failure> {
     let turns = Loop::current(place)?;
     let frame = Rc::new(Frame {
-        future: RefCell::new(Some(future)),
+        future: RefCell::new(Some(Box::pin(future))),
         output: RefCell::new(None),
         waiter: RefCell::new(None),
         convert,

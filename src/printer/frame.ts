@@ -1,7 +1,7 @@
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { Invoke } from "../tree/expression.js";
-import { type PinnedFrame, directSequence, pinAsyncSequence, pinSequence, readyTask, runningLocal, runningIndependent } from "../tree/statement.js";
+import { type PinnedFrame, directSequence, pinAsyncSequence, pinSequence, runningLocal, runningIndependent } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { expression, taskResult } from "./code.js";
 import { binding } from "./names.js";
@@ -54,14 +54,11 @@ export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         }
         out.text(")) }");
     } else {
-        if (mode === readyTask) out.text("tsonic_runtime::task::ready(");
-        else {
-            out.text("tsonic_runtime::task::local(&mut pin");
-            out.text(index);
-            out.text(", ");
-        }
+        out.text("tsonic_runtime::task::local(&mut pin");
+        out.text(index);
+        out.text(", ");
         expression(out, tree, future);
-        taskResult(out, row.release, null, mode === readyTask);
+        taskResult(out, row.release, null);
     }
     if (manual) out.text(") }");
     out.text(";");

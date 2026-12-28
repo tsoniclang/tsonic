@@ -342,7 +342,7 @@ test("an immediate wait uses the caller frame and propagates the result", () => 
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].waits, true);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /task::ready\(/);
+    assert.match(code, /task::local\([\s\S]*\.wait\(\)\.await/);
     assert.doesNotMatch(code, /Box::pin/);
     checkClient(project, `assert!(matches!(library::next(37)?.wait().await, tsonic_runtime::task::Delivery::Delivered(37)));`);
 });
@@ -373,7 +373,7 @@ test("a named task starts before its wait and a detached task stays on the entry
     `, true);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    const calls = ["task::ready(", "task::begin(", ".background(", ".wait()"].map(s => code.indexOf(s));
+    const calls = ["task::local(", "task::begin(", ".background(", ".wait().await"].map(s => code.indexOf(s));
     assert.ok(calls.every((n,i) => n >= 0 && (!i || n > calls[i-1])), code);
     assert.match(code, /start::run_task/);
 });

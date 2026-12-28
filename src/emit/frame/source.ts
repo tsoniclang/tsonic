@@ -1,7 +1,7 @@
 import { compareText, PlainSubject } from "@types/domains/operators";
 import { builtByteCount, builtSlice } from "@types/builtins/operations";
 import { uniform } from "../../layout/rounds.js";
-import { directSequence, pinTask, readyTask, pinSequence, pinAsyncSequence, runningRound, runningLocal, runningIndependent } from "../../tree/statement.js";
+import { directSequence, pinTask, pinSequence, pinAsyncSequence, runningRound, runningLocal, runningIndependent } from "../../tree/statement.js";
 import { Stays } from "@program/targets/control/stays";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../../layout/layout.js";
@@ -160,11 +160,10 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
         if (result === null || (!form.yields && !waiting)) continue;
         const holders = stays.holders(result);
         if (!uniform(code, result, holders)) continue;
-        const ready = !form.yields && layout.pending.at(layout.selection.bodies.instance(target)) === 0;
         const producer = switches ? (inside ? runningLocal : runningIndependent) :
             layout.rounds.source(body, id) !== 0 ? directSequence : form.waits ? pinAsyncSequence : pinSequence;
-        for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, ready ? readyTask : 1);
-        slots.replace(result.position, form.yields ? producer : ready ? readyTask : pinTask);
+        for (let i: uint32 = 0; i < holders.count(); i += 1) slots.replace(holders.at(i).position, 1);
+        slots.replace(result.position, form.yields ? producer : pinTask);
     }
     return move(slots);
 }
