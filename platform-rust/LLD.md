@@ -1091,8 +1091,12 @@ exclusive receiver. Neither form can consume the slice.
 
 Use part 14, Linking a function from a platform module, and part 16,
 Functions in platform modules. Declare just the closed libc calls used
-by worker paths in src/system/worker.ts with adjacent rules. Import
-each native type from its defining module. Keep the original ordinary
+by worker paths. Put equal forms in src/system/worker.ts. Keep distinct
+forms in src/system/linux.ts and src/system/darwin.ts, each with adjacent
+rules. Select the call with linux(). Use signed Linux and unsigned
+Darwin clock ids, the reverse for getrlimit and 64 or 32 bit poll
+counts respectively. Name the original callable, including statfs,
+in the row even if the local identifier differs. Import each native type from its defining module. Keep the original ordinary
 imports for constants, value operations, calls outside the worker path
 and forms the reader cannot yet prove. Leave those unresolved forms
 visible to checking. Do not grant permission to a library or a name.
