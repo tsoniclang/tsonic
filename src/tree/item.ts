@@ -323,3 +323,45 @@ export class PublicName implements ImplicitlyCopyable {
         this.name = name;
     }
 }
+
+export class DriverCall implements ImplicitlyCopyable {
+    readonly path: string;
+    readonly fails: boolean;
+
+    constructor(path: string, fails: boolean) {
+        this.path = path;
+        this.fails = fails;
+    }
+}
+
+export class DriverEntries implements ImplicitlyCopyable {
+    readonly enter: DriverCall;
+    readonly stop: DriverCall;
+    readonly port: DriverCall;
+    readonly post: DriverCall;
+    readonly run: DriverCall;
+
+    constructor(enter: DriverCall, stop: DriverCall, port: DriverCall, post: DriverCall, run: DriverCall) {
+        this.enter = enter;
+        this.stop = stop;
+        this.port = port;
+        this.post = post;
+        this.run = run;
+    }
+}
+
+export class Driver implements ImplicitlyCopyable {
+    readonly entries: DriverEntries;
+    readonly port: string;
+    readonly resume: string;
+    readonly end: string;
+    readonly offer: string;
+
+    constructor(entries: DriverEntries, port: string, resume: string, end: string, offer: string) {
+        this.entries = entries;
+        this.port = port;
+        this.resume = resume;
+        this.end = end;
+        this.offer = offer;
+    }
+}

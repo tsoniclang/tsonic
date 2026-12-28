@@ -5,6 +5,8 @@ import { type PinnedFrame, directSequence, immediateTask, pinAsyncSequence, pinS
 import type { Tree } from "../tree/tree.js";
 import { expression, taskResult } from "./code.js";
 import { binding } from "./names.js";
+import type { Driver, DriverCall } from "../tree/item.js";
+import { damaged } from "./runtime.js";
 import type { Writer } from "./writer.js";
 
 export function pinned(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
@@ -82,4 +84,78 @@ function walkerInputs(out: mut<Writer>, tree: Tree, row: PinnedFrame): void {
         expression(out, tree, tree.expressions.item(call.inputs, i));
     }
     out.text("))");
+}
+
+function driverResult(out: mut<Writer>, entry: DriverCall, argumentsText: string): void {
+    if (!entry.fails) out.text("Ok(");
+    out.text(entry.path);
+    out.text(argumentsText);
+    if (!entry.fails) out.text(")");
+}
+
+function wakeRight(out: mut<Writer>, row: Driver): void {
+    out.text("    struct Right { port: ");
+    out.text(row.port);
+    out.text(", ticket: u64 }\n");
+    out.text("    impl Wake for Right {\n");
+    out.text("        fn wake(self: Arc<Self>) { self.wake_by_ref(); }\n");
+    out.text("        fn wake_by_ref(self: &Arc<Self>) {\n            ");
+    if (row.entries.post.fails) out.text("if let Err(error) = ");
+    out.text(row.entries.post.path);
+    out.text("(&self.port, self.ticket)");
+    if (row.entries.post.fails) {
+        out.text(" ");
+        damaged(out, "format_args!(\"Could not deliver an executor wake: {:?}\", error)");
+    } else out.text(";");
+    out.text("\n        }\n    }\n");
+}
+
+// Both callbacks share one owner-local cell. The wake right does not.
+function enter(out: mut<Writer>, row: Driver): void {
+    out.text("    pub(super) fn enter<T: 'static, F: Future<Output = Delivery<T>> + 'static>(\n");
+    out.text("        future: F, release: fn(T) -> Result<(), Failure>,\n");
+    out.text("        consume: impl FnOnce(T) -> Result<(), Failure> + 'static, main: bool, independent: bool,\n");
+    out.text("    ) -> Result<u64, Failure> {\n        let port = ");
+    out.text(row.entries.port.path);
+    out.text(row.entries.port.fails ? "()?;\n" : "();\n");
+    out.text("        let frame = Rc::new(Cell::new(Some((Box::pin(future), consume))));\n");
+    out.text("        let active = frame.clone();\n");
+    out.text("        let right = Rc::new(OnceCell::<Waker>::new());\n");
+    out.text("        let poll = right.clone();\n        let resume = ");
+    out.text(row.resume);
+    out.text("::new(move || {\n");
+    out.text("            let (mut future, consume) = active.take().expect(\"resumed inactive frame\");\n");
+    out.text("            let mut cx = Context::from_waker(poll.get().expect(\"poll before registration\"));\n");
+    out.text("            match Pin::as_mut(&mut future).poll(&mut cx) {\n");
+    out.text("                Poll::Pending => { active.set(Some((future, consume))); Ok(false) }\n");
+    out.text("                Poll::Ready(Delivery::Delivered(value)) => consume(value).map(|()| true),\n");
+    out.text("                Poll::Ready(Delivery::Failed(error)) => Err(error),\n");
+    out.text("                Poll::Ready(Delivery::Closed(result)) => result.map(|()| true),\n");
+    out.text("            }\n        });\n        let end = ");
+    out.text(row.end);
+    out.text("::new(move || match frame.take() {\n");
+    out.text("            Some((mut future, _)) => close_frame(Pin::as_mut(&mut future), release),\n");
+    out.text("            None => Ok(()),\n        });\n        let ticket = ");
+    out.text(row.entries.enter.path);
+    out.text("(resume, end, main, independent)");
+    out.text(row.entries.enter.fails ? "?;\n" : ";\n");
+    out.text("        right.set(Waker::from(Arc::new(Right { port, ticket }))).expect(\"duplicate ticket\");\n");
+    out.text("        Ok(ticket)\n    }\n");
+}
+
+export function printDriver(out: mut<Writer>, row: Driver): void {
+    out.text("#[forbid(unsafe_code)]\nmod tsonic_driver {\n");
+    out.text("    use std::{cell::{Cell, OnceCell}, future::Future, pin::Pin, rc::Rc, sync::Arc, task::{Context, Poll, Wake, Waker}};\n");
+    out.text("    use tsonic_runtime::{Failure, task::{Delivery, close_frame}};\n");
+    wakeRight(out, row);
+    enter(out, row);
+    out.text("    pub(super) fn stop(ticket: u64) -> Result<(), Failure> {\n        ");
+    driverResult(out, row.entries.stop, "(ticket)");
+    out.text("\n    }\n");
+    out.text("    pub(super) fn run(offer: impl Fn(&Failure, bool) -> Result<bool, Failure> + 'static) -> Result<i32, Failure> {\n");
+    out.text("        let listener = ");
+    out.text(row.offer);
+    out.text("::new(offer);\n        ");
+    driverResult(out, row.entries.run, "(listener)");
+    out.text("\n    }\n}\n");
 }

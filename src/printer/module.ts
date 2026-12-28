@@ -1,3 +1,4 @@
+import { printDriver } from "./frame.js";
 import { walker } from "./walk.js";
 import { binding } from "./names.js";
 import { Error } from "@platform/core";
@@ -218,6 +219,8 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
         prelude(out, tree, publicTypes);
     }
     if (tree.endpoints) endpoints(out);
+    const driver = tree.driver;
+    if (driver !== null) printDriver(out, driver);
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (provided(out, tree, item)) continue;

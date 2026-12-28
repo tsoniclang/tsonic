@@ -8,6 +8,7 @@ import { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { failurePlan, type FailurePlan } from "@program/targets/selection/failure";
+import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { Providers } from "@program/targets/selection/providers";
 import type { Selection } from "@program/targets/selection/selection";
 import { optionalPayload } from "@program/types/type-contents";
@@ -74,8 +75,9 @@ export class Reports {
         this.report = null;
     }
 
-    request(this: mut<Reports>, program: Program, source: ReportSource | Report | null): Providers | Refusal {
+    request(this: mut<Reports>, program: Program, source: ReportSource | Report | null, executor: ExecutorPlan | null): Providers | Refusal {
         let requests = new Providers();
+        if (executor !== null) requests.executor(executor);
         if (source === null) return move(requests);
         const report = is<Report>(source) ? source : resolve(program, source);
         if (report === null) return invalid();
