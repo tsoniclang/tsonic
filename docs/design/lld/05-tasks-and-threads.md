@@ -548,8 +548,15 @@ environment use the typed binding of part 4 with a consuming receiver
 and FnOnce. In emit/routine move the fields into the body capture slots.
 Their checked moves and exits end just the remainder, including on failure.
 A job never called ends its whole environment through TryRelease.
-A repeatable supplier retains its own body contract and ends after its
-one call. Neither supplier leaves a second owner at the caller.
+Use Closure.type for each body. At a checked Widen between callable
+contracts keep the source in a typed case of the destination. The
+contract can only lose rights, so these cases cannot form a cycle.
+Invoke the original callable with its own receiver and failure form.
+A repeatable supplier keeps its environment until the prepared end.
+A consuming literal takes its fields and leaves an empty case at that
+end. In both cases the checked caller still ends the preparation slot.
+A worker does the equivalent at its boundary. A failing end displaces
+the result and runs its end before publishing the resulting failure.
 
 In emit/adapters/runtime and printer/runtime use the checked runtime
 roles. Both starts take the one nullary job at input zero. Preserve its
