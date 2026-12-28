@@ -90,3 +90,24 @@ Each other target has an engine of its own that is written for its platform. It 
 5. `by` with `$&`, the results of `split` and of empty matches in section 2, a group outside of its match, a position of another text.
 6. `(?i:a)` and one name twice are refused in a literal and in `new RegExp`, also on an engine that knows them.
 7. The comparison of platforms writes down the engine and its Unicode version.
+
+## S6. Literal requests
+
+A token carries its two unmodified strings. Only the caller's package
+selects the factory, including in generated code. At header completion
+check every selected declaration once against part 26, even if there
+is no literal. Reject an invalid signature with LINK07 at the export
+setting. Without a setting, report LINK07 at the opening slash.
+
+The literal requests the ordinary checked call with two read strings.
+Order the call with the other required expressions of the source or
+generated body. Keep the full result during evaluation. On success
+publish only the value field with its closed type. On failure take the
+pattern or flag range from the tag, and map the raw source offset without
+decoding escapes. Report REG01 or REG02 with the supplied reason. A
+malformed error points back to the factory. The request uses the usual
+limits, dependency order and prohibition on external calls.
+
+Only the package parses these strings. The dynamic constructor and the
+pure factory share the same grammar. A project can bind another package,
+including through an alias, without an automatic import.

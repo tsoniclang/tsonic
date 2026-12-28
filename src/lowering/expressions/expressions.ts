@@ -1,4 +1,3 @@
-import { PatternText } from "../../patterns/pattern.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Background } from "../../core/operations/control.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
@@ -78,7 +77,7 @@ class Expressions {
 
     private constant(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, row: TypedExpression, visit: Visit): boolean {
         const op = row.meaning;
-        if (is<Scalar | OpenNumber | string | PatternText>(op)) {
+        if (is<Scalar | OpenNumber | string>(op)) {
             const value = constant(frame, row.type, op);
             const lent = visit.mode !== null && visit.mode.read() && is<Scalar>(op) && op.kind.same(kindAbsence);
             this.put(lent ? stored(frame, row.node, row.type, value, readPassing) : value);

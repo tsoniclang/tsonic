@@ -79,7 +79,7 @@ For CONST04 the reason after the sentence is the message of the error. Show an e
 | FILE01 | the package is not made for this target |
 | FILE03 | all sources together have more than 64 MiB |
 | FILE04 | the output cannot be written to its place (section 7) |
-| FILE05 | a private provider required by the installed backend cannot be resolved (section 6) |
+| FILE05 | a driver export required by the installed backend cannot be resolved (section 6) |
 | FILE06 | a selected foreign definition cannot be linked from its package (section 6) |
 
 A wrong `tsonic.json` of an installed library has the same codes, with the path of that file.
@@ -144,7 +144,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
 | `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
-| `project/plan` | the folders, the functions for other callers, private provider requests and the source root of each installation | resolving imports |
+| `project/plan` | the folders, the functions for other callers, private driver inputs and the source root of each installation | resolving imports |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
 | `output/messages` | the sentence for each code of the frontend | codes of the command and of targets |
@@ -245,11 +245,14 @@ If a prerequisite for the entire question is missing, `describe` calls `answer.r
 
 `Plan` records the package folder, output folder, entries with their logical modules and the source root of each installation for `output.link`. The collector gives the reader the checked `Use.source` during description. Emit from that answer. Never derive a native filename from a Tsonic module.
 
-**Driver inputs.** Give `plan.driver(slot, specifier, exported)` for
+**Driver inputs.** Give `plan.driver(wrapper, slot, specifier, exported)` for
 each selected launcher binding of the [writer interface](program/writers.md#entry-and-executor).
 The installation maps each slot to an ordinary module and exported
 declaration under the same package rules as project code. Resolve from
-the requesting instance. A replacement installation can supply all slots.
+the installed wrapper. Register each resolved identity once with
+`addDriver(project, slot, instance, module, exported)`, even when two
+slots use one file. Leave the application import map unchanged.
+A replacement installation can supply all slots.
 Do not collect an implicit list of symbols by service. Bind the application
 entry as a checked function argument to the driver wrapper at construction
 and specialize it for the application signature. No library root acquires

@@ -1,4 +1,4 @@
-import { Catalog, bindProject, resolveHeaders, typeName } from "../owners/client.mjs";
+import { Catalog, Syntax, bindProject, resolveHeaders, typeName } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { discovered, entry, resolved } from "../fixtures/declarations.ts";
@@ -50,7 +50,7 @@ test("every storage work cut is sticky and separate from alias or signature admi
         const limits = { modules: 1, bytes: text.length, nodes: size, diagnostics: 0, depth: 20, work };
         const { closure, syntax, reports } = discovered(projectOf(root(), [entry(text)], limits));
         const bindings = bindProject(syntax, closure, reports);
-        assert.ok(bindings);
+        assert.ok(bindings && !(bindings instanceof Syntax));
         const headers = resolveHeaders(bindings, reports);
         return { headers, reports, syntax, bindings };
     };

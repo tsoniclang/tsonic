@@ -22,8 +22,6 @@ export async function checkBodyForms() {
     assert.equal(rows.builtInForms(), true);
     const selection = await compileClient("test/program/ownership/selection.tsonic.ts");
     assert.equal(selection.selectionIssues(), true);
-    assert.equal(selection.supportRequests(), true);
-    assert.equal(selection.supportCycles(), true);
     assert.equal(selection.chosenTicket(), true);
     assert.equal(selection.selectedHook(), true);
     assert.equal(selection.implicitEnds(), true);

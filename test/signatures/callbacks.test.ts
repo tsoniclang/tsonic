@@ -1,5 +1,5 @@
 import { nameItem, nameItems, type SourceProject, stateCalls, stateFact, stateRequires, stateThread } from "../owners/client.mjs";
-import { bindProject, resolveHeaders } from "../owners/client.mjs";
+import { Syntax, bindProject, resolveHeaders } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { discovered, entry } from "../fixtures/declarations.ts";
@@ -24,7 +24,7 @@ function operation(text: string, ...statements: Statement[]) {
     for (const state of statements) state(project);
     const { closure, syntax, reports } = discovered(project);
     const bindings = bindProject(syntax, closure, reports);
-    assert.ok(bindings);
+    assert.ok(bindings && !(bindings instanceof Syntax));
     const headers = resolveHeaders(bindings, reports);
     assert.ok(headers, text);
     if (reports.hasErrors()) return reports.rejection(bindings.syntax()).diagnostics.map(row => row.code);

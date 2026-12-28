@@ -193,7 +193,7 @@ class Scan {
             if (selection.indirectCaller(body)) this.outside(program, selection, body);
             if (body < selection.bodies.instances) {
                 const instance = new Id<InstanceKey>(body);
-                if (selection.index.entry(instance) || program.runtimeSource(instance)) this.outside(program, selection, body);
+                if (selection.index.entry(instance)) this.outside(program, selection, body);
             }
             const code = selection.bodies.code(program, body);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) this.operation(program, selection, new Site(body, id));

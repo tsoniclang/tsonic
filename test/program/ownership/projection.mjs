@@ -34,8 +34,8 @@ export function storageTests(client, compile) {
     // Part 28. The ordinary and test decisions are adjacent for each reached bound.
     test("a closed subscript retains just its own acknowledgement through substitution and renumbering", () => {
         const program = compile(`
-    import { ImplicitlyCopyable } from "lang:capabilities"; import { unsafe } from "lang:unsafe";
-    function update<T extends ImplicitlyCopyable>(rows: mut<T[][]>, j: uint32, i: uint32, other: T[], k: uint32): void {
+    import { Copy } from "lang:capabilities"; import { unsafe } from "lang:unsafe";
+    function update<T extends Copy>(rows: mut<T[][]>, j: uint32, i: uint32, other: T[], k: uint32): void {
         unsafe(() => rows[j][i] = other[k]);
     }
     export function run(rows: mut<int32[][]>, j: uint32, i: uint32, other: int32[], k: uint32): void {

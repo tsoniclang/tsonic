@@ -1,6 +1,5 @@
-import { Allocate, Capacity, Enclose, Exclusive, Free, Interior, Open, projection, Put, Read, Storage as BlockOperation,
-    Take, Transfer, Code8, Code16, ErrorAction, FromCode, Len, ListAction, machineFails, MachineTarget, NativeError, PartToChange, Pop,
-    Remove, ReplaceValue, ScalarUnit, SliceAction, Swap, validMachineShape } from "../../core/operations/machine.js";
+import { validAtomicCall, validCollection } from "./machine.js";
+import { Atomic, Allocate, Capacity, Enclose, Exclusive, Free, Interior, Open, projection, Put, Read, Storage as BlockOperation, Take, Transfer, Code8, Code16, ErrorAction, FromCode, ListAction, machineFails, MachineTarget, NativeError, ReplaceValue, ScalarUnit, SliceAction, validMachineShape } from "../../core/operations/machine.js";
 import { validDriverIds } from "../rows/driver.js";
 import { zeroBits } from "../../types/domains/value.js";
 import { contractConversion } from "../../types/relations/relations.js";
@@ -12,8 +11,7 @@ import { ClosureBuild, Widen } from "../../core/operations/build.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { Choose, Protect, Start, Yield } from "../../core/operations/control.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { hasElements, kindList, kindSlice, kindChar, kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence,
-    kindNominal, kindString, kindTask, kindUInt8, kindUInt16, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+import { kindChar, kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence, kindNominal, kindString, kindTask, kindUInt8, kindUInt16, kindUInt32, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { zeroOf } from "../../evaluate/state/constants.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { ConditionFacts } from "../../verify/places/conditions.js";
@@ -201,36 +199,6 @@ export function matchesConversion(program: Program, code: Verified, id: Operatio
     return sameTypeId(row.payload, sole ? payload : null);
 }
 
-function validCollection(program: Program, body: Body, op: Call, target: MachineTarget): boolean {
-    const action = target.operation;
-    const type = target.type;
-    const kind = program.types.kind(type);
-    if (!hasElements(kind)) return false;
-    const input = body.taken(body.at(op.inputs, 0));
-    if (!is<Id<Slot>>(input) || !body.slot(input).type.same(type)) return false;
-    const receiver = body.slot(input).content;
-    const result = op.result;
-    const element = program.types.argument(type, 0);
-    if (is<SliceAction>(action)) {
-        if (result === null) return false;
-        const slot = body.slot(result);
-        if (!program.types.kind(slot.type).same(kindSlice) || !program.types.argument(slot.type, 0).same(element)) return false;
-        const edit = is<PartToChange>(action.action);
-        return !slot.content.owned() && slot.content.mutable() === edit && (!edit || receiver.mutable());
-    }
-    if (!is<ListAction>(action)) return false;
-    const step = action.action;
-    if (is<Len>(step)) return result !== null && program.types.kind(body.slot(result).type).same(kindUInt32);
-    if (!receiver.mutable()) return false;
-    if (is<Swap>(step)) return result === null;
-    if (!kind.same(kindList)) return false;
-    if (is<Pop>(step)) return result !== null;
-    if (is<Remove>(step)) return result !== null && body.slot(result).type.same(element);
-    return result === null;
-}
-
-// Check the exact closed operand and result grants before publication. The type on the
-// target denotes the carrier even for allocation, projection and extraction.
 function validCarrier(program: Program, body: Body, op: Call, target: MachineTarget): boolean {
     const operation = target.operation;
     if (!is<BlockOperation | Interior>(operation)) return false;
@@ -266,6 +234,7 @@ function validMachineCall(program: Program, body: Body, op: Call, target: Machin
     if (type.position >= types.count() || types.open(type) || types.patterned(type)) return false;
     if (!validMachineShape(target, types.carrier(type), op.inputs.count)) return false;
     const action = target.operation;
+    if (is<Atomic>(action)) return validAtomicCall(program, body, op, target, action);
     if (is<ListAction | SliceAction>(action)) return validCollection(program, body, op, target);
     if (is<BlockOperation | Interior>(action)) return validCarrier(program, body, op, target);
     if (is<ReplaceValue>(action)) {

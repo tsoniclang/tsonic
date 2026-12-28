@@ -1,3 +1,6 @@
+import { bindSlash } from "../../signatures/descriptions/slash.js";
+import { bindGraph } from "../../signatures/descriptions/graph.js";
+import type { Headers } from "../../signatures/contracts/completed.js";
 import { Contract, Routine } from "../../syntax/nodes/declaration.js";
 import { contractClass } from "../../syntax/tokens/declaration-roles.js";
 // Bind each marker to a declaration and an optional member or parameter once.
@@ -168,6 +171,11 @@ class Reader {
         }
         return true;
     }
+}
+
+export function bindRequests(bindings: mut<Bindings>, headers: Headers, reports: mut<Reports>): boolean {
+    const graph = bindGraph(bindings, headers, reports);
+    return !reports.stopped() && bindSlash(bindings, headers, reports) && graph;
 }
 
 export function requestsOf(bindings: Bindings, reports: mut<Reports>): Requests | null {

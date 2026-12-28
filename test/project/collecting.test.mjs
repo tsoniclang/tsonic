@@ -1,3 +1,4 @@
+import { addSchema, schemaBytes } from "./graph-schema.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as api from "@tsonic/host";
@@ -16,24 +17,26 @@ function add(project, path, text, instance = "app") { api.addModule(project, ins
 
 // Keep the byte budgets and offsets specific to the source under test.
 function checkCode(text, bytes) {
-    const project = start(text, { bytes });
-    api.beginAutoImports(project, "app", "tsonic.json", 0, 48);
+    const project = start(text, { bytes: bytes + schemaBytes });
+    addSchema(api, project);
+    api.beginAutoImports(project, "app", "tsonic.json", 0, 64);
     api.useAmbient(project, "app", "lang:defaults", "tsonic.json", 16, 31);
     api.useAmbient(project, "app", "lang:comptime", "tsonic.json", 32, 47);
+    api.useAmbient(project, "app", "foreign", "tsonic.json", 48, 56);
     return api.checkSource(project);
 }
 
 test("code pays for UTF-8 from the remaining source bytes", () => {
     const text = 'export function run(): int32 { return code<() => int32>({ text: "() => 1 /*λ😀*/", types: [] })(); }';
     const check = bytes => checkCode(text, bytes);
-    assert.deepEqual(check(102).limit, {
+    assert.deepEqual(api.checkSource(start(text, { bytes: 102 })).limit, {
         kind: "budget", dimension: "bytes", used: 0, requested: 103n, ceiling: 102, operation: "decode",
         trail: [{ instance: "app", module: "main.ts", start: null, end: null, text: null }],
     });
     const place = text.indexOf("code");
     for (const ceiling of [103, 120]) {
         assert.deepEqual(check(ceiling).limit, {
-            kind: "budget", dimension: "bytes", used: 103, requested: 18n, ceiling, operation: "function",
+            kind: "budget", dimension: "bytes", used: schemaBytes + 103, requested: 18n, ceiling: schemaBytes + ceiling, operation: "function",
             trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
         });
     }
@@ -46,7 +49,7 @@ test("two code sites pay for their texts in source order", () => {
     const check = extra => checkCode(text, text.length + extra);
     const place = text.lastIndexOf("code");
     assert.deepEqual(check(13).limit, {
-        kind: "budget", dimension: "bytes", used: text.length + 7, requested: 7n, ceiling: text.length + 13, operation: "function",
+        kind: "budget", dimension: "bytes", used: schemaBytes + text.length + 7, requested: 7n, ceiling: schemaBytes + text.length + 13, operation: "function",
         trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
     });
     assert.ok(check(14).program);
@@ -64,7 +67,7 @@ test("an array size or a class constant does not move an earlier code site to a 
         const check = extra => checkCode(text, text.length + extra);
         for (const [extra, requested, place] of [[0, 7n, text.indexOf("code")], [7, 9n, text.lastIndexOf("code")]]) {
             assert.deepEqual(check(extra).limit, {
-                kind: "budget", dimension: "bytes", used: text.length + extra, requested, ceiling: text.length + extra, operation: "function",
+                kind: "budget", dimension: "bytes", used: schemaBytes + text.length + extra, requested, ceiling: schemaBytes + text.length + extra, operation: "function",
                 trail: [{ instance: "app", module: "main.ts", start: place, end: place + 4, text: null }],
             });
         }

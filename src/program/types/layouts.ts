@@ -1,3 +1,6 @@
+import { issueRESOURCE01 } from "../../diagnostics/codes.js";
+import { Finding } from "../../diagnostics/finding.js";
+import { wordPayload } from "../../signatures/inputs/atomic.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { InstanceId, InstanceKey } from "../../core/storage/key.js";
@@ -17,7 +20,7 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { kindWord, kindBlock, kindUnsafeCell, kindAtomic, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
+import { kindBlock, kindUnsafeCell, kindAtomic, kindWord, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
     kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -145,7 +148,7 @@ export class Layouts {
     shared(headers: Headers, type: TypeId): boolean {
         const types = headers.types();
         const kind = types.kind(type);
-        if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic)) return true;
+        if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindWord)) return true;
         if (!kind.same(kindNominal)) return false;
         const header = headers.at(types.nominalOwner(type));
         return is<ClassHeader>(header) && header.reference;
@@ -302,6 +305,10 @@ export class Layouts {
     private expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const kind = types.kind(type);
+        if (kind.same(kindWord) && !wordPayload(this.bindings, types, types.argument(type, 0), false)) {
+            reports.report(Finding.hinted(issueRESOURCE01, site, null, "A word requires an integer, boolean or native pointer."));
+            return false;
+        }
         if (!supportsCopy(types, type, implicitCopy, reports, site)) {
             this.owners.insert(type.position, 0, 0);
             if (supportsCopy(types, type, explicitCopy, reports, site)) this.written.insert(type.position, 0, 0);
@@ -313,10 +320,6 @@ export class Layouts {
             const contract = types.at(type).contract;
             if (contract === null || (!contract.sends && !contract.shares)) this.conceals.mark(type);
             return this.mention(headers, type, site, reports);
-        }
-        if (kind.same(kindWord)) {
-            this.include(headers, types.argument(type, 0));
-            return reports.admitWork(chargePublication, 1, site);
         }
         if (resource(kind)) {
             this.resource(headers, type);

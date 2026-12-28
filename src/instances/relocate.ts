@@ -1,4 +1,5 @@
-import { ListAction, MachineTarget } from "../core/operations/machine.js";
+import { kindWord } from "../types/domains/domains.js";
+import { ListAction, MachineTarget, wordTarget } from "../core/operations/machine.js";
 import { AtomicOrders, MemoryOrder, mismatch, type OrderArgument } from "../types/builtins/orders.js";
 import { builtCompareExchange } from "../types/builtins/operations.js";
 import { Id } from "../base/identity/id.js";
@@ -208,7 +209,10 @@ export class Relocation {
         }
         if (is<BuiltInTarget>(target)) {
             const view = target.view;
-            return new BuiltInTarget(target.operation, this.type(target.type), view === null ? null : this.type(view), projectedOrders(types, this, target));
+            const orders = projectedOrders(types, this, target);
+            const type = this.type(target.type);
+            if (types.kind(target.type).same(kindWord)) return wordTarget(target.operation, type, orders);
+            return new BuiltInTarget(target.operation, type, view === null ? null : this.type(view), orders);
         }
         if (is<ValueTarget>(target)) {
             const known = target.known;

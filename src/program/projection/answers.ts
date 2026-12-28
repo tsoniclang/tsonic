@@ -1,3 +1,4 @@
+import { SlashLiteral } from "../../syntax/nodes/pattern.js";
 import type { Arena } from "../../base/identity/arena.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { noArguments } from "../../types/rows/type-rows.js";
@@ -12,7 +13,8 @@ import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from ".
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Made } from "../rows/made.js";
 
-export function answerKey(bindings: Bindings, node: NodeId, key: InstanceKey): InstanceKey {
+export function answerKey(bindings: Bindings, node: NodeId, key: InstanceKey): InstanceKey | null {
+    if (is<SlashLiteral>(bindings.syntax().production(node))) return null;
     const member = bindings.memberAt(node);
     if (member === null || !bindings.definition(member).same(node)) return key;
     return new InstanceKey(member, key.owner, noArguments, null);

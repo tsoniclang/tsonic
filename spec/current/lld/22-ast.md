@@ -294,8 +294,24 @@ including all node references, discriminants, modes, mutability and
 constructor restrictions. Follow aliases to their actual exports.
 Resolve the family before requesting the following typed operations.
 Reject missing, conflicting or incoherent graphs at the request.
-No hidden compiler source, target import or hard-coded package identity
-is involved. The reserved function has these two applications.
+Only the two callable signatures belong to the language. Their open
+names and the result of a quoted arrow come from the requesting module.
+Look up `TypeAst`, `TypeReference` and `FunctionAst` through explicit
+bindings first and automatic imports second. Continue through re-exports
+and aliases. All requests in one program must agree on a single family.
+Report LINK07 at the request for missing, conflicting or malformed data.
+Keep the resolved identities for escape checks. A same-spelled unrelated
+class has no effect. No graph declaration comes from compiler source.
+
+Check both unions, including their private future alternatives. Follow
+the fields back to the very same family. Require the read-only fields,
+read and owned inputs, private constructors and reference modes of §2.
+The two private read-only uint32 fields are `TypeReference.type` and
+`ClassType.declaration`. The evaluator writes the closed type and nominal
+owner identities respectively. Only `same` and `sameDeclaration` compare
+them. Keep these methods ordinary checked code.
+
+The reserved function has these two applications.
 
     export declare function ast<T>(): TypeAst;
     export declare function ast(reference: TypeReference): TypeAst;
@@ -304,9 +320,9 @@ So overloads, type arguments, templates and instances treat a call of them like 
 
 - **Whose AST.** `Demand.external` closes the call of `ast<T>()` in an instance, like every other one. For a function of the language it asks `signatures/descriptions/described` for the rows of `T` and of everything that `T` leads to. In the definition of a generic function an open `T` waits for the instance, and a closed one, as in `ast<User>()`, is checked there.
 - **Rows.** `types/rows/described` has a row for each class (the public fields, `construction` and the flags) and for each union (the members in their order, and `absent`). For the other kinds the table of the types says everything. The rows go with the program that an evaluation gets. `ast(reference)` finds them there, because every type that a reference leads to was followed before.
-- **Nodes.** `evaluate/control/call` gives a call of `ast` to `evaluate/operations/describe`. It builds the objects from the layout of the classes of the source of the language, by the names of the classes and the fields. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
+- **Nodes.** `evaluate/control/call` gives a call of `ast` to `evaluate/operations/describe`. It builds objects in the checked public layouts. Follow mandatory edges first. Follow generic arguments with the same work budget and retain a reference only for a complete, showable graph. Unsupported arguments leave null at their own index. Do not suppress a limit or a refusal on a mandatory edge. The nodes are made again for each call, and each time they count in the account of the evaluation: the fields of the node, the elements of its lists and the length of its texts.
 - Evaluation gives each closed type one opaque local identity. A `TypeReference` holds it in a private field. No text, no order and no result can come from it.
-- Section 7 keeps both calls in evaluation. For the finished program, `program/assembly/validation` rejects any external declared in the source of the language. Only the two functions above have such declarations. The operand check in `verify/checks/coverage` rejects `Quoted` in every published body, including closures.
+- Section 7 keeps both calls in evaluation. For the finished program, `program/assembly/validation` rejects any external declared in the source of the language. Only the two language functions above have such declarations. The operand check in `verify/checks/coverage` rejects `Quoted` in every published body, including closures.
 - **Quotations.** `types/formation/quotations` has a row for each arrow of an `ast` parameter: its node, which is its place, the types of its parameters, and its terms. Terms are in left-to-right postorder. A term stands behind those that it reads, so nothing that goes through them needs recursion. The rows of a call belong to the body of the caller, and `DirectCall.quotes` says which they are. They are no arguments of the call. The rows with closed types stand in one table for the whole compilation ([part 23](23-code.md#6-the-place-of-an-ast-argument)), for the instances of the functions with such a parameter.
 - `Quoted { result, type, quotation: QuotationId }` reads an `ast` parameter. In a template the number is its position among the `ast` parameters of the function, and in an instance a row of that table. `evaluate/operations/describe` makes its objects in the same way, all of the arrow at once.
 

@@ -1,4 +1,5 @@
-import { ListAction, MachineTarget, Pop, SliceAction } from "../core/operations/machine.js";
+import { atomicInteger } from "../types/builtins/orders.js";
+import { Atomic, FetchAdd, ListAction, MachineTarget, Pop, SliceAction } from "../core/operations/machine.js";
 import { invalidOrder } from "./orders.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
@@ -13,17 +14,17 @@ import { Arithmetic, Bound, Convert, Find, OpenCompute, Test, Unary } from "../c
 import type { OperationRow } from "../core/operations/operation.js";
 import { Split } from "../core/operations/split.js";
 import { Copy, Write } from "../core/operations/transfer.js";
-import { issueCALL02, issueCALL03, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
+import { issueRESOURCE01, issueCALL02, issueCALL03, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import { kindList } from "../types/domains/domains.js";
+import { kindList, kindWord } from "../types/domains/domains.js";
 import type { Types } from "../types/formation/formation.js";
 import type { NumericBits } from "../platform/bits.js";
 import { allowed } from "../types/relations/keys.js";
-import { builtLook, builtPop } from "../types/builtins/operations.js";
+import { builtFetchAdd, builtLook, builtPop } from "../types/builtins/operations.js";
 import { partition } from "../types/relations/patterns.js";
 import type { Partition, TypeId, TypeRow } from "../types/rows/type-rows.js";
 import { closed, type InvalidShift, length, Numbers } from "./numbers.js";
@@ -44,6 +45,7 @@ export interface Sites {
     index(row: Bound, origin: Origin): Locations;
     // The place of a split or an end of a slice, by its position among the inputs, and the whole call.
     part(origin: Origin, input: uint32): Locations;
+    typeArgument(origin: Origin, input: uint32): Locations;
     array(origin: Origin): Span;
     // The type has no member with the name that is called here.
     lacking(origin: Origin): Finding;
@@ -83,12 +85,22 @@ export class Dimensions {
     }
 
     // An open type did not say whether it has the operation.
+    private integerWord(types: Types, word: TypeId, origin: Origin, reports: mut<Reports>): boolean {
+        if (atomicInteger(types.kind(types.argument(word, 0)))) return true;
+        const sites = this.sites.typeArgument(origin, 0);
+        reports.report(Finding.hinted(issueRESOURCE01, sites.primary, sites.related, "fetchAdd requires an integer word."));
+        return false;
+    }
+
     builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
         const bad = invalidOrder(types, map, target);
         if (bad !== null) {
-            const sites = this.sites.part(origin, bad.input);
+            const sites = types.kind(target.type).same(kindWord) ? this.sites.typeArgument(origin, bad.input) : this.sites.part(origin, bad.input);
             reports.report(Finding.difference(issueCALL03, sites.primary, sites.related, bad.expected, bad.actual));
             return false;
+        }
+        if (target.operation.same(builtFetchAdd) && types.kind(target.type).same(kindWord)) {
+            return this.integerWord(types, map.type(target.type), origin, reports);
         }
         if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;
         reports.report(this.sites.lacking(origin));
@@ -103,6 +115,9 @@ export class Dimensions {
         if (is<BuiltInTarget>(called)) return this.builtIn(types, map, called, row.origin, reports);
         if (is<MachineTarget>(called)) {
             const operation = called.operation;
+            if (is<Atomic>(operation) && is<FetchAdd>(operation.action)) {
+                return this.integerWord(types, map.type(called.type), row.origin, reports);
+            }
             if (is<ListAction>(operation) && is<Pop>(operation.action) && types.open(called.type)
                 && !allowed(types, builtPop, map.type(called.type))) {
                 reports.report(this.sites.lacking(row.origin));

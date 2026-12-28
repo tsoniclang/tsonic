@@ -62,6 +62,21 @@ test("checked list calls, slice rights and whole replacement reach the writer", 
     assert.equal(api.machineSteps(accepted(text, null)), "ReplaceValue");
 });
 
+test("removing never checks bounds without delivering a result, including after substitution", () => {
+    for (const source of [
+        "(to:mut<int32[]>, from:mut<never[]>):void{to.push(from.remove(0));}",
+        "(from:mut<never[]>):never{from.remove(0);}",
+    ]) assert.equal(api.machineSteps(accepted("export function run" + source, null)), "Remove!");
+    accepted(`
+        function take<T>(items:mut<T[]>):T{return items.remove(0);}
+        export function run():string{
+            let items:never[]=[];
+            try { take<never>(items); }
+            catch(e){ return e.message; }
+        }`, null);
+    assert.equal(api.machineSteps(accepted("export function run(a:mut<never[]>):null{return a.pop();}", null)), "Pop");
+});
+
 const carriers = `
     import { Block, allocate as reserve, capacity, put, read, edit, take, end, transfer, slide, free, replace } from "lang:storage";
     import { UnsafeCell, enclose, exclusive, inspect, access, open } from "lang:cell";

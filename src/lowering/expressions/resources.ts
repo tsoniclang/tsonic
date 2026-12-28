@@ -1,7 +1,7 @@
 import { Storage, Interior, Allocate, Capacity, Put, Read, Edit, Take,
     End, Transfer, Slide, Free, Enclose, Open, Exclusive, Access, Inspect,
     CharCode, Clear, Code8, Code16, FromCode, Insert, Len, ListAction, type ListActionKind, MachineTarget,
-    Part, PartToChange, Pop, Push, Remove, ReplaceValue, Reserve, Resize, ScalarUnit, SliceAction, Swap } from "../../core/operations/machine.js";
+    wordTarget, Part, PartToChange, Pop, Push, Remove, ReplaceValue, Reserve, Resize, ScalarUnit, SliceAction, Swap } from "../../core/operations/machine.js";
 import { Id } from "../../base/identity/id.js";
 import { BuiltInTarget, Call, type Target } from "../../core/operations/call.js";
 import { Bound, Find, through as inclusive } from "../../core/operations/compute.js";
@@ -11,7 +11,8 @@ import { EntryStep, type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Error, is, type mut } from "../../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { hasEntries, kindAbsence, kindBoolean, kindEntry } from "../../types/domains/domains.js";
+import { PendingOrders } from "../../types/builtins/orders.js";
+import { kindWord, hasEntries, kindAbsence, kindBoolean, kindEntry } from "../../types/domains/domains.js";
 import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit,
     builtBlockTake, builtBlockEnd, builtBlockTransfer, builtBlockSlide, builtBlockFree,
     builtCellEnclose, builtCellOpen, builtCellExclusive, builtCellAccess, builtCellInspect,
@@ -141,6 +142,8 @@ function targetOf(frame: Frame, call: ResourceCall): Target {
     const last = call.input;
     const view = last === null ? null : last.view;
     if (op.replaces()) return new MachineTarget(new ReplaceValue(), call.type, view);
+    const orders = call.orders;
+    if (frame.targets.kind(call.type).same(kindWord) && !is<PendingOrders>(orders)) return wordTarget(op, call.type, orders);
     if (op.same(builtPart)) return new MachineTarget(new SliceAction(new Part()), call.type, null);
     if (op.same(builtPartToChange)) return new MachineTarget(new SliceAction(new PartToChange()), call.type, null);
     if (op.family.same(familyList) && !hasEntries(frame.targets.kind(call.type))) {

@@ -11,7 +11,7 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Bodies } from "../search/bodies.js";
-import { Execution } from "./constants.js";
+import { Execution } from "./execution.js";
 import { Demand, demandGroup } from "../applications/demand.js";
 import type { Initializers } from "../templates/initializers.js";
 import type { Evaluations } from "./outcomes.js";

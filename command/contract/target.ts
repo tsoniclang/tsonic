@@ -1,10 +1,8 @@
 // An invented target for the cases. It knows no platform: it takes the bytes of the frontend from the backend that runs it.
 import type { InputBytes } from "@platform/input";
 import { createList, rowAt, rowCount } from "@platform/list";
-import type { ExecutorPlan, FailurePlan, ModuleRow } from "@public/program";
-import { type Choice, selectWithProviders, Selection } from "@program/targets/selection/selection";
-import { Callers } from "@program/targets/callers";
-import { Providers } from "@program/targets/selection/providers";
+import type { ModuleRow } from "@public/program";
+import { type Choice, select, Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
@@ -70,14 +68,8 @@ export class Invented<Backend extends Target> implements Target {
         for (const request of own.texts("archives")) this.requests.add(request.text);
         const system = own.text("system");
         if (system !== null) plan.system(system.text);
-        const runtime = own.text("runtime");
-        if (runtime !== null) plan.runtime(runtime.text);
-        const executor = own.text("executor");
-        if (executor !== null) plan.requestExecutor(executor.text);
-        const events = own.text("events");
-        if (events !== null) plan.requestOffer(events.text);
-        const broker = own.text("broker");
-        if (broker !== null) plan.requestBroker(broker.text);
+        const wrapper = own.text("driver");
+        if (wrapper !== null) plan.driver(wrapper.text, "launch", "reports:driver", "startLoop");
         readExports(own, plan);
         const entry = own.text("entry");
         if (entry !== null) plan.entry(entry, "go");
@@ -126,57 +118,13 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
-        const events = plan.events;
-        if (events !== null) {
-            const selected = selectWithProviders(program, createList<Choice>(), new Providers());
-            if (is<Selection>(selected)) {
-                const reached = selected.index.body(selected.bodies.instance(events.offer))
-                    || selected.index.body(selected.bodies.instance(events.eventOwner));
-                output.text("events.txt", reached ? "reached" : "selected");
-                for (const row of plan.providers) {
-                    if (row.needsOffer) output.text("package.txt", plan.packageFolder(row.instance));
-                }
+        if (plan.drivers.count !== 0) {
+            const selected = select(program, createList<Choice>());
+            if (!is<Selection>(selected)) {
+                output.fail(selected.reason);
+                return;
             }
-        }
-        if (plan.broker !== null) {
-            let providers = new Providers();
-            const driver: borrow<ExecutorPlan | null> = plan.executor;
-            if (driver !== null) providers.executor(driver);
-            const chosen = selectWithProviders(program, createList<Choice>(), providers);
-            if (is<Selection>(chosen)) {
-                const reached = chosen.index.body(chosen.bodies.instance(plan.broker.readyWhile));
-                output.text("broker.txt", reached ? "reached" : "selected");
-                if (driver !== null) {
-                    const all = chosen.index.body(chosen.bodies.instance(driver.enter)) && chosen.index.body(chosen.bodies.instance(driver.stop))
-                        && chosen.index.body(chosen.bodies.instance(driver.port)) && chosen.index.body(chosen.bodies.instance(driver.post))
-                        && chosen.index.body(chosen.bodies.instance(driver.run));
-                    const incoming = chosen.outside.gives(driver.resumeType) && chosen.outside.gives(driver.endType)
-                        && chosen.outside.crosses(driver.portType);
-                    let extra = "";
-                    if (chosen.index.body(chosen.bodies.instance(driver.current))) extra += "C";
-                    if (chosen.index.body(chosen.bodies.instance(driver.subscribe))) extra += "S";
-                    if (chosen.index.body(chosen.bodies.instance(driver.cancel))) extra += "X";
-                    if (chosen.index.body(chosen.bodies.instance(driver.microtask))) extra += "M";
-                    if (chosen.index.body(chosen.bodies.instance(driver.uncaught))) extra += "U";
-                    if (chosen.index.body(chosen.bodies.instance(driver.worker))) extra += "W";
-                    if (chosen.outside.gives(driver.deliverType)) extra += "D";
-                    output.text("operations.txt", extra);
-                    const starts = new Callers(program, chosen).startsTask();
-                    const calls = starts.value(driver.resumeType) && starts.value(driver.endType);
-                    const fails = chosen.failures.value(driver.resumeType) && chosen.failures.value(driver.endType);
-                    if (all && incoming && calls && fails && rowCount(chosen.entries) === 1) output.text("loop.txt", "private");
-                    if (!chosen.index.body(chosen.bodies.instance(driver.run)) && !chosen.index.body(chosen.bodies.instance(driver.enter))
-                        && !chosen.index.body(chosen.bodies.instance(driver.stop)) && !chosen.index.body(chosen.bodies.instance(driver.port))
-                        && !chosen.index.body(chosen.bodies.instance(driver.post)) && !chosen.outside.gives(driver.resumeType)
-                        && !chosen.outside.gives(driver.endType) && !chosen.outside.crosses(driver.portType)) output.text("loop.txt", "unused");
-                }
-            }
-        }
-        const failure: borrow<FailurePlan | null> = plan.failure;
-        if (failure !== null) {
-            let kinds: string[] = [];
-            for (let i: uint32 = 0; i < failure.count(); i += 1) kinds.add(failure.name(i));
-            output.text("kinds.txt", kinds.join(","));
+            output.text("driver.txt", selected.driver.start === null ? "unused" : "selected");
         }
         for (const request of this.requests) {
             const parts = request.split(" ");

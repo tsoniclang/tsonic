@@ -17,7 +17,7 @@ export function traversalTests(client, compile) {
             ["async function run(): Task<void> { for (const n of source()) await tick(); }", false],
         ]) {
             const text = `import { source } from "./native"; async function tick(): Task<void> {} export ${body}`;
-            const program = compile({ "entry.ts": text, "native.ts": native }, ["entry.ts"], {}, named);
+            const program = compile({ "entry.ts": text, "native.ts": native }, ["entry.ts"], {}, named, 1000, false, true);
             assert.deepEqual([...api.traversals(program, false)], [expected], body);
             assert.deepEqual([...api.traversals(program, true)], [running], body);
             assert.equal(api.entryStarts(program, api.reachOf(program, 0), 0), starts, body);

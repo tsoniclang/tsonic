@@ -1,7 +1,7 @@
 import type { EntryPoints } from "../rows/driver.js";
 import { bindProviders } from "../../signatures/relations/providers.js";
 import { admitNative } from "./native.js";
-import { requestsOf } from "./requests.js";
+import { bindRequests, requestsOf } from "./requests.js";
 import { validateProgram } from "./validation.js";
 import { packedStorage } from "./packed-addresses.js";
 import { checkPacking } from "./packed-layouts.js";
@@ -42,7 +42,7 @@ import { prepareKernels } from "./kernels.js";
 import { lines, sites } from "../applications/sites.js";
 
 // Every value that a declaration needs, and the types of all initializers. False after a finding.
-function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
+function declarations(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, constants: mut<Constants>,
     reports: mut<Reports>): boolean {
     constants.requests.number(bindings, tasks);
     let order = new Order(constants.evaluations, bodies, constants.requests);
@@ -52,6 +52,7 @@ function declarations(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<B
     if (!ready && !tasks.membersReady(bindings, reports)) return false;
     // A bound can refuse an application in an otherwise complete header, also on the way to independent work.
     if (!tasks.settle(bindings, reports)) return false;
+    if (!reports.hasErrors() && !bindRequests(bindings, tasks.view(), reports)) return false;
     const intact = reports.hasErrors() ? Intact.after(bindings, tasks, reports) : null;
     return !reports.stopped() && order.types(bindings, tasks, intact, reports);
 }

@@ -1,3 +1,4 @@
+import type { Outside } from "../../../src/program/types/outside.js";
 import { Run } from "../../../src/core/storage/run.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
@@ -8,9 +9,9 @@ import { Verified } from "../../../src/core/bodies/verified.js";
 import type { ExternalKey } from "../../../src/core/storage/key.js";
 import { Cleanup, type CleanupPart, ClassForm, ClassLayout, Field } from "../../../src/core/storage/layout.js";
 import { Origin, roleWritten } from "../../../src/core/storage/origin.js";
-import { Definition } from "../../../src/core/storage/signature.js";
+import { CallSignature, Definition } from "../../../src/core/storage/signature.js";
 import type { Declaration } from "../../../src/names/declarations/declaration.js";
-import { Error, is, move, type owned } from "../../../src/platform/core.js";
+import { type borrow, Error, is, move, type owned } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
 import { Loans } from "../../../src/program/loans/positions.js";
 import { type Entry, External, Overload } from "../../../src/program/rows/boundary.js";
@@ -18,7 +19,6 @@ import type { Program } from "../../../src/program/rows/program.js";
 import { project, type Retained } from "../../../src/program/targets/control/releases.js";
 import { Releasing } from "../../../src/program/targets/releasing.js";
 import { ById, type Choice, select, type Selection, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
-import { SharedOwners } from "../../../src/program/targets/shared-owners.js";
 import { ExternalRules, InputRules, type ParameterRule, type PlaceRule } from "../../../src/source/external.js";
 import type { Node } from "../../../src/syntax/nodes/node.js";
 import { kindWeak, kindAtomic, kindMutex, kindInt32, kindList, kindNominal, kindShared } from "../../../src/types/domains/domains.js";
@@ -126,7 +126,9 @@ function graph(expose: boolean, storage: boolean): boolean {
         const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
         const rules = new ExternalRules("record", true, record.rules.effects, null, move(inputs));
         const app = new Application(null, rows.pool.single(shared));
-        rows.externals.append(new External(definition, new Overload(null, 0, null), app, record.signature, move(rules)));
+        // Exposure follows the signature. A generic argument alone sends no value across the boundary.
+        const result = new CallSignature(record.signature.inputs, false, shared, ownedPassing, record.signature.origins);
+        rows.externals.append(new External(definition, new Overload(null, 0, null), app, result, move(rules)));
     }
     addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
     const program = ticketSites(move(types), move(rows));
@@ -139,11 +141,11 @@ function graph(expose: boolean, storage: boolean): boolean {
         const listGroup = end.group(list);
         return !end.has(spare) && group !== null && listGroup !== null && listGroup === group && end.has(node) && needs.at(node.position) === 0;
     }
-    const owners = new SharedOwners(program, selected);
-    if (owners.reached(shared) !== owners.reached(list) || owners.cross(node) !== owners.reached(shared)) {
+    const owners: borrow<Outside> = selected.outside;
+    if (owners.crosses(shared) !== owners.crosses(list) || owners.crosses(node) !== owners.crosses(shared)) {
         throw new Error("Exposure did not follow the payload");
     }
-    return owners.cross(node);
+    return owners.crosses(node);
 }
 
 export function recursiveStorage(): boolean { return graph(false, true); }
