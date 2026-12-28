@@ -51,6 +51,20 @@ function boundaryCases() {
     assert.throws(() => checkDemand(root), /No consuming call/);
     put("common/src/sample.ts", request + body);
     assert.throws(() => checkDemand(root, ["platform-mojo"]), /Missing supplier/);
+    const restrict = targets => put("common/contracts/io.json", JSON.stringify({ read: { ...operation, targets } }));
+    for (const invalid of [[], ["js", "js"], ["other"], [["js"]], null, "js"]) {
+        restrict(invalid);
+        assert.throws(() => checkDemand(root), /Invalid contract targets/);
+    }
+    restrict(["mojo", "js"]);
+    assert.equal(checkDemand(root, ["platform-rust", "platform-csharp"]).requested, 1);
+    assert.throws(() => checkDemand(root, ["platform-js"]), /Missing supplier platform-js/);
+    assert.throws(() => checkDemand(root, ["platform-mojo"]), /Missing supplier platform-mojo/);
+    put("common/src/sample.ts", request);
+    assert.throws(() => checkDemand(root, ["platform-rust"]), /No consuming call/);
+    put("common/src/sample.ts", request + body);
+    put("common/contracts/io.json", JSON.stringify({ read: operation }));
+    assert.throws(() => checkDemand(root, ["platform-rust"]), /Missing supplier platform-rust/);
     put("platform-mojo/src/io.ts", "export function read(): void {}");
     put("platform-rust/src/other.ts", "export function available(): void {}");
     assert.equal(checkDemand(root, ["platform-mojo"]).supplied, 2);
