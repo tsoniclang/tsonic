@@ -401,7 +401,7 @@ export function selectLinks(request: JavaScriptRequest, shapes: Shapes, supplied
         if (effects.runtime !== null) continue;
         const found = supply.at(position);
         let problem: string | null = null;
-        if (found === null) problem = " has no link";
+        if (found === null) problem = " has no JavaScript provider";
         else if (supply.repeated(position)) problem = " has two links";
         else {
             const link = rowAt(supplied.functions, found);

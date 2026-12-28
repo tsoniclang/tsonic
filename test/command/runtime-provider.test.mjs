@@ -200,7 +200,7 @@ for (const [name, body] of [
     test("a reached " + name + " requires a provider at the demand site", () => {
         const cwd = project(bounded + "export function main(): void { " + body + " }");
         const { stderr } = run(cwd, [command, "build"], { status: 1 });
-        assert.match(stderr, /^src\/main\.ts:3:\d+ JS_PROVIDER .*has no link/);
+        assert.match(stderr, /^src\/main\.ts:3:\d+ JS_PROVIDER .*has no JavaScript provider/);
     });
 }
 
@@ -215,6 +215,58 @@ function unused(): void {
     changed.signalAll();
     changed.wait(guard);
 }
+export function main(): void {}`);
+    run(cwd, [command, "build"]);
+    run(cwd, ["out/js/start.mjs"]);
+});
+
+const orders = ["Acquire", "Release", "AcqRel", "SeqCst"];
+for (const order of orders) {
+    test("a reached " + order + " fence requires a JavaScript provider", () => {
+        const cwd = project(`import { fence, ${order} } from "common:threads";
+export function main(): void { fence(${order}); }`);
+        const { stderr } = run(cwd, [command, "build"], { status: 1 });
+        assert.match(stderr, /JS_PROVIDER .*Fence has no JavaScript provider/);
+    });
+}
+
+test("importing memory orders and leaving a fence unused needs no provider", () => {
+    const cwd = project(`import { fence, Relaxed, Acquire, Release, AcqRel, SeqCst } from "common:threads";
+function unused(): void { fence(Release); }
+export function main(): void {
+    if (Relaxed !== 0 || Acquire !== 1 || Release !== 2 || AcqRel !== 3 || SeqCst !== 4) throw new Error("Bad order");
+}`);
+    run(cwd, [command, "build"]);
+    run(cwd, ["out/js/start.mjs"]);
+});
+
+// The pointer package does not target JS. Exercise the unbound declaration
+// path with a local opaque word and no operation that accesses host memory.
+const unbound = `import { attr, native } from "lang:attributes";
+declare class Word {}
+attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { word: native({ escapes: "no" }) });
+declare function readVolatile(word: Word): uint32;
+attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { word: native({ escapes: "no" }), value: native({ escapes: "no" }) });
+declare function writeVolatile(word: Word, value: uint32): void;
+`;
+for (const [name, use] of [["readVolatile", "const v = readVolatile(word);"], ["writeVolatile", "writeVolatile(word, 1);"]]) {
+    test("a demand for unbound " + name + " names the missing JavaScript provider", () => {
+        const cwd = project(unbound + `export function main(): void {
+    let words: Word[] = [];
+    const word = words.pop();
+    if (word === null) return;
+    ${use}
+}`);
+        const { stderr } = run(cwd, [command, "build"], { status: 1 });
+        assert.match(stderr, /JS_PROVIDER/);
+        assert.ok(stderr.includes(name + " has no JavaScript provider"), stderr);
+    });
+}
+
+test("unselected volatile operations need no provider", () => {
+    const cwd = project(unbound + `function unused(word: Word): void { writeVolatile(word, readVolatile(word)); }
 export function main(): void {}`);
     run(cwd, [command, "build"]);
     run(cwd, ["out/js/start.mjs"]);

@@ -30,7 +30,7 @@ class Extent implements ImplicitlyCopyable {
     }
 }
 
-// A Mutex uses compact bytes except where a packed type fixes offsets and stride.
+// The types that a `Mutex` contains, as bytes without gaps.
 export class SharedMemory {
     private sizes: List<Extent | null>;
 
@@ -64,7 +64,7 @@ export class SharedMemory {
         const shape = shapes.at(type);
         let size: Extent | null = null;
         if (is<NumberShape>(shape)) size = new Extent(width(shape.domain) / 8, 1);
-        else if (is<ObjectShape>(shape)) size = this.fields(program, shapes, type, depth);
+        else if (is<ObjectShape>(shape)) size = this.fields(program, shapes, shape, depth);
         else if (is<ArrayShape>(shape)) size = this.elements(program, shapes, shape, depth);
         else if (is<UnionShape>(shape)) size = this.arms(program, shapes, type, depth);
         else {
@@ -75,10 +75,7 @@ export class SharedMemory {
         return size;
     }
 
-    private fields(this: mut<SharedMemory>, program: Program, shapes: Shapes, type: TypeId, depth: uint32): Extent | null {
-        const shape = shapes.at(type);
-        if (!is<ObjectShape>(shape)) return null;
-        const plan = program.packed(type);
+    private fields(this: mut<SharedMemory>, program: Program, shapes: Shapes, shape: ObjectShape, depth: uint32): Extent | null {
         // The object that comes out again is another one.
         const form = shape.form;
         if (form !== null && form.reference) return null;
@@ -90,20 +87,11 @@ export class SharedMemory {
             const size = this.measure(program, shapes, field.type, depth + 1);
             if (size === null) return null;
             if (size.height >= height) height = size.height + 1;
-            if (plan !== null) {
-                // The nested adapter must cover exactly the planned field.
-                const bytes = plan.field(position).size;
-                if (!bytes.fits(32) || bytes.word3 !== size.bytes) return null;
-                continue;
-            }
             const next = joined(total, size.bytes);
             if (next === null) return null;
             total = next;
         }
-        if (plan === null) return new Extent(total, height);
-        const stride = plan.stride();
-        if (stride === null || !stride.fits(32) || stride.word3 > largest) return null;
-        return new Extent(stride.word3, height);
+        return new Extent(total, height);
     }
 
     private elements(this: mut<SharedMemory>, program: Program, shapes: Shapes, shape: ArrayShape, depth: uint32): Extent | null {

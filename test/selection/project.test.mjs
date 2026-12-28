@@ -498,7 +498,7 @@ test("a provider refusal names the first demanding application through its closu
         for (const [name, argument] of [["run", "int32"], ["other", "string"]]) {
             const { code, message, site } = diagnostic(program, [name]);
             assert.equal(code, "JS_PROVIDER");
-            assert.equal(message, "missing has no link in relay<" + argument + ">");
+            assert.equal(message, "missing has no JavaScript provider in relay<" + argument + ">");
             assert.equal(site.start, header.lastIndexOf("missing"));
         }
     }
