@@ -1,0 +1,185 @@
+// Parts 8 §5 and 24 §2. Only a selected invocation can lose a failure
+// premise. The verifier has already decided the exits and all other ways.
+import { Id } from "../../../base/identity/id.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Graph } from "../../../base/order/graph.js";
+import type { Body } from "../../../core/bodies/body.js";
+import { type FailurePaths, type FailureStep, type Verified } from "../../../core/bodies/verified.js";
+import { bodyOfTarget, Call, SlotTarget, ValueTarget } from "../../../core/operations/call.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
+import type { ExternalKey, InstanceKey } from "../../../core/storage/key.js";
+import type { Requirement } from "../../../core/storage/layout.js";
+import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
+import { kindCallable } from "../../../types/domains/domains.js";
+import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
+import { BodyList } from "../../rows/body-list.js";
+import type { DemandIndex } from "../../rows/demand.js";
+import type { Program } from "../../rows/program.js";
+import type { Outside } from "../../types/outside.js";
+import { type Dispatch, type Nodes, valueType } from "../dispatch.js";
+
+// The native node is always marked. Leave unaccounted calls alone.
+function premise(program: Program, nodes: Nodes, rows: Body, id: OperationId): uint32 {
+    const row = rows.row(id).operation;
+    if (!is<Call>(row)) return nodes.native;
+    const target = row.target;
+    const known = bodyOfTarget(target);
+    if (known !== null) return is<Id<InstanceKey>>(known) ? known.position : new BodyList(program).closure(known);
+    if (is<ValueTarget>(target) && target.known === null) {
+        const type = valueType(program, rows, target.callee);
+        if (type !== null) return nodes.value(type);
+    }
+    if (is<SlotTarget>(target)) {
+        const type = valueType(program, rows, rows.taken(rows.at(row.inputs, 0)));
+        if (type !== null) return nodes.requirement(program.requirementAt(type, target.position));
+    }
+    return nodes.native;
+}
+
+// An implication has one or two premises. Process each premise once, even
+// for recursive callers. Several implications can establish the same fact.
+class Implications {
+    private uses: Graph;
+    private missing: Uint32Vector;
+    private results: Uint32Vector;
+    private known: Uint32Vector;
+    private work: Uint32Vector;
+
+    constructor(count: uint32) {
+        this.uses = new Graph(count);
+        this.missing = new Uint32Vector(0xffff_ffff);
+        this.results = new Uint32Vector(0xffff_ffff);
+        this.known = zeros(count);
+        this.work = new Uint32Vector(0xffff_ffff);
+    }
+
+    mark(this: mut<Implications>, id: uint32): void {
+        if (this.known.at(id) !== 0) return;
+        this.known.replace(id, 1);
+        this.work.append(id);
+    }
+
+    imply(this: mut<Implications>, source: uint32, also: uint32 | null, result: uint32): void {
+        const index = this.results.count();
+        this.uses.connect(source, index);
+        if (also !== null) this.uses.connect(also, index);
+        this.missing.append(also === null ? 1 : 2);
+        this.results.append(result);
+    }
+
+    solve(this: owned<Implications>, count: uint32): Uint32Vector {
+        while (this.work.count() !== 0) {
+            const source = this.work.pop();
+            for (let edge = this.uses.first(source); edge !== 0; edge = this.uses.next(edge)) {
+                const index = this.uses.target(edge);
+                const left = this.missing.at(index) - 1;
+                this.missing.replace(index, left);
+                if (left === 0) {
+                    const result = this.results.at(index);
+                    this.mark(result);
+                }
+            }
+        }
+        this.known.truncate(count);
+        const none = zeros(0);
+        const result = move(this.known);
+        this.known = move(none);
+        return move(result);
+    }
+}
+
+function size(program: Program, bodies: BodyList, index: DemandIndex, first: uint32): uint32 {
+    let count = first;
+    for (let i: uint32 = 0; i < bodies.count; i += 1) {
+        if (!index.body(i)) continue;
+        const paths: borrow<FailurePaths | null> = bodies.code(program, i).facts.paths;
+        if (paths !== null) count += paths.count;
+    }
+    return count;
+}
+
+function trace(program: Program, nodes: Nodes, code: Verified, base: uint32, proof: mut<Implications>): void {
+    const paths: borrow<FailurePaths | null> = code.facts.paths;
+    if (paths === null) return;
+    proof.mark(base);
+    for (let i: uint32 = 0; i < paths.steps.count(); i += 1) {
+        const step = paths.steps.at(new Id<FailureStep>(i));
+        const other = step.also;
+        const also = other === null ? null : is<Id<OperationRow>>(other)
+            ? premise(program, nodes, code.body, other) : base + other;
+        proof.imply(base + step.from, also, base + step.to);
+    }
+}
+
+function bodiesOf(program: Program, nodes: Nodes, bodies: BodyList, index: DemandIndex, proof: mut<Implications>): void {
+    let base = nodes.count;
+    for (let i: uint32 = 0; i < bodies.count; i += 1) {
+        if (!index.body(i)) {
+            proof.mark(i);
+            continue;
+        }
+        const form = bodies.form(program, i);
+        if (form.waits || form.yields) continue;
+        const code = bodies.code(program, i);
+        if (!code.facts.fails) continue;
+        const paths: borrow<FailurePaths | null> = code.facts.paths;
+        if (paths === null) proof.mark(i);
+        else {
+            trace(program, nodes, code, base, proof);
+            proof.imply(base + 1, null, i);
+            base += paths.count;
+        }
+    }
+}
+
+function suppliers(program: Program, dispatch: Dispatch, outside: Outside, proof: mut<Implications>): void {
+    const nodes = dispatch.nodes;
+    let given = zeros(nodes.count);
+    for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
+        const target = dispatch.target(i);
+        given.replace(target, 1);
+        proof.imply(dispatch.source(i), null, target);
+    }
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const id = new Id<ExternalKey>(i);
+        if (program.external(id).rules.effects.mayFail) proof.mark(nodes.external(id));
+    }
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (!program.types.kind(type).same(kindCallable)) continue;
+        const node = nodes.value(type);
+        if (given.at(node) === 0 || program.types.open(type) || outside.crosses(type)) proof.mark(node);
+    }
+    for (let i: uint32 = 0; i < program.rows.requirements.count(); i += 1) {
+        const id = new Id<Requirement>(i);
+        const row = program.requirement(id).signature;
+        const type = program.input(program.at(row.inputs, 0)).type;
+        const node = nodes.requirement(id);
+        if (given.at(node) === 0 || program.types.open(type) || outside.crosses(type)) proof.mark(node);
+    }
+}
+
+export class Failures {
+    private readonly nodes: Nodes;
+    private readonly marks: Uint32Vector;
+
+    constructor(program: Program, bodies: BodyList, index: DemandIndex, dispatch: Dispatch, outside: Outside) {
+        const nodes = dispatch.nodes;
+        let proof = new Implications(size(program, bodies, index, nodes.count));
+        proof.mark(nodes.native);
+        suppliers(program, dispatch, outside, proof);
+        bodiesOf(program, nodes, bodies, index, proof);
+        this.nodes = nodes;
+        this.marks = move(proof).solve(nodes.count);
+    }
+
+    body(number: uint32): boolean { return this.marks.at(number) !== 0; }
+    value(type: TypeId): boolean { return this.marks.at(this.nodes.value(type)) !== 0; }
+    requirement(id: Id<Requirement>): boolean { return this.marks.at(this.nodes.requirement(id)) !== 0; }
+
+    operation(program: Program, number: uint32, id: OperationId): boolean {
+        const bodies = new BodyList(program);
+        const code = bodies.code(program, number);
+        return code.fails(id) && this.marks.at(premise(program, this.nodes, code.body, id)) !== 0;
+    }
+}

@@ -20,7 +20,7 @@ import type { BodyList } from "../../../src/program/rows/body-list.js";
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import type { Program } from "../../../src/program/rows/program.js";
-import { Nodes } from "../../../src/program/targets/callers.js";
+import { Nodes } from "../../../src/program/targets/dispatch.js";
 import { Paths } from "../../../src/program/targets/selection/cycles.js";
 import { Selection } from "../../../src/program/targets/selection/selection.js";
 import type { TypeId } from "../../../src/types/rows/type-rows.js";

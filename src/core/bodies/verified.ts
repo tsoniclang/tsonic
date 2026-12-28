@@ -212,10 +212,36 @@ export class FunctionEnds {
     }
 }
 
+// Part 8 §5. A local implication in the proof of an escaping error.
+// 0 is entry, 1 an escape. A second premise is a matching arrival or
+// the failure of the invocation at the indicated operation.
+export class FailureStep implements ImplicitlyCopyable {
+    readonly from: uint32;
+    readonly also: uint32 | OperationId | null;
+    readonly to: uint32;
+
+    constructor(from: uint32, also: uint32 | OperationId | null, to: uint32) {
+        this.from = from;
+        this.also = also;
+        this.to = to;
+    }
+}
+
+export class FailurePaths {
+    readonly steps: Arena<FailureStep>;
+    readonly count: uint32;
+
+    constructor(steps: owned<Arena<FailureStep>>, count: uint32) {
+        this.steps = move(steps);
+        this.count = count;
+    }
+}
+
 // Dense tables are indexed by the identity on the left. Every applicable
 // answer must be supplied before delivery, including an empty run or an exclusion.
 export class Facts {
     readonly effect: Effect;
+    paths: FailurePaths | null;
     readonly fails: boolean;
     pool: Pool;
     ends: FunctionEnds;
@@ -255,6 +281,7 @@ export class Facts {
 
     constructor(effect: Effect) {
         this.effect = effect;
+        this.paths = null;
         this.fails = !effect.same(neverFails);
         this.pool = new Pool();
         this.ends = new FunctionEnds();

@@ -242,6 +242,17 @@ export function reachedBodies(selection: Selection): uint32 {
     return count;
 }
 
+export function selectedFailure(program: Program, selection: Selection, number: uint32, query: string): boolean {
+    const code = selection.bodies.code(program, number);
+    if (query === "original") return code.facts.fails;
+    if (query === "entry") return selection.failures.body(number);
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = code.body.row(id).operation;
+        if (is<Call>(op) && selection.failures.operation(program, number, id)) return true;
+    }
+    return false;
+}
+
 // Whether an operation of this instance can fail.
 export function failing(program: Program, instance: uint32): boolean {
     const code = new BodyList(program).code(program, instance);

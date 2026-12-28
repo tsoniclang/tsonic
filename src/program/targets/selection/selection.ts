@@ -14,6 +14,8 @@ import { Outside } from "../../types/outside.js";
 import { CapturePart, DeliveryPart, ImplementationPart, TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../../types/public-names.js";
 import { type Demand, DemandIndex } from "../../rows/demand.js";
+import { Dispatch } from "../dispatch.js";
+import { Failures } from "./failures.js";
 import { Context, Discovery, SelectedKernels } from "./demand.js";
 import { Paths, type ProviderIssue } from "./cycles.js";
 import { ProviderPlan, type Providers } from "./providers.js";
@@ -81,6 +83,8 @@ export class Selection {
     readonly bodies: BodyList;
     readonly loans: LoanFlow;
     readonly outside: Outside;
+    readonly dispatch: Dispatch;
+    readonly failures: Failures;
     readonly names: TypeNames;
     readonly kernels: SelectedKernels;
     readonly attributes: List<uint32>;
@@ -106,6 +110,9 @@ export class Selection {
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
         const outside = new Outside(program, bodies, contents, index);
+        const dispatch = new Dispatch(program, bodies, index);
+        this.failures = new Failures(program, bodies, index, dispatch, outside);
+        this.dispatch = move(dispatch);
         this.obligations = duties(program, bodies, contents, index, outside);
         this.loans = new LoanFlow(program, new LoanScope(bodies, outside, index));
         this.outside = move(outside);

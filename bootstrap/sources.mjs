@@ -41,7 +41,7 @@ export const sources = [
     "platform/bits.ts", "platform/text.ts", "platform/vocabulary.ts",
     "program/applications/requirements.ts",
     "program/rows/demand.ts", "program/targets/selection/demand.ts",
-    "program/targets/selection/selection.ts",
+    "program/targets/selection/selection.ts", "program/targets/selection/failures.ts", "program/targets/dispatch.ts",
     "program/targets/selection/providers.ts", "program/targets/selection/cycles.ts",
     "program/targets/selection/failure.ts", "program/targets/selection/wait.ts",
     "program/targets/selection/storage.ts",

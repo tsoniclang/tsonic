@@ -154,6 +154,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     let held = move(walk.facts);
     walk.facts = move(spent);
     rule.records.points = move(walk).takePoints();
+    if (facts.fails && !course.effects.contained(bodyOf(handover.owner))) facts.paths = rule.escapes.paths(rule.records.points);
     requestComparisons(course, rule.records);
     solveComparisons(course, rule.records);
     checkComparisons(course, rule.records);

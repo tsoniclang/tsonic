@@ -4,6 +4,7 @@ import { nameAll } from "../../../bootstrap/statements.mjs";
 import { compileClient } from "../build.mjs";
 import { traversalTests } from "./traversals.mjs";
 import { endTests } from "./ends.mjs";
+import { failureTests } from "./failures.mjs";
 
 let api;
 before(async () => { api = await compileClient("test/program/entry/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
@@ -371,6 +372,7 @@ export function run(): int32 { const list: int32[] = [1, 2]; const fixed: int32[
 });
 
 endTests(() => api, compile, types, range);
+failureTests(() => api, compile, range);
 
 test("the layout, constructor and read of a recursive callable field use one type", () => {
     for (const ring of [["Self"], ["A", "B"], ["B", "A"], ["A", "B", "C"]]) {

@@ -4,19 +4,19 @@ import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Body } from "../../core/bodies/body.js";
 import { ClosureBuild } from "../../core/operations/build.js";
 import { BuiltInTarget, Call, SlotTarget, ValueTarget } from "../../core/operations/call.js";
-import { AggregateConstant, CallableConstant, type Constant, FilledConstant } from "../../core/storage/constant.js";
+import { AggregateConstant, type Constant, FilledConstant } from "../../core/storage/constant.js";
 import { Background, Advance, Await, Produce, Yield } from "../../core/operations/control.js";
-import { type DeliveryKey, type ExternalId, ExternalKey, InstanceKey } from "../../core/storage/key.js";
+import { type DeliveryKey, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import { type ClassLayout, type Cleanup, type InterfaceLayout, partType, type Requirement } from "../../core/storage/layout.js";
 import type { Operation } from "../../core/operations/operation.js";
-import type { Taken } from "../../core/storage/place.js";
+import { Dispatch, Nodes, valueType } from "./dispatch.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { Value } from "../../core/bodies/ways.js";
 import { type Action, Lose, RunEnd, type Work } from "../../core/bodies/release.js";
 import { endType } from "../../core/bodies/uses.js";
 import type { Slot } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
+import { type borrow, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { nativeWalks } from "./control/frames.js";
@@ -27,35 +27,6 @@ import { Operands } from "../rows/operands.js";
 import { Outside } from "../types/outside.js";
 import type { Program } from "../rows/program.js";
 import { releasedElement, TypeContents } from "../types/type-contents.js";
-
-// The numbers of the nodes: first the bodies, then for each type its release and the call of a function value, then the
-// constants, the external functions and the requirements of the interfaces.
-export class Nodes implements ImplicitlyCopyable {
-    private readonly bodies: uint32;
-    private readonly types: uint32;
-    private readonly constants: uint32;
-    private readonly externals: uint32;
-    private readonly perType: uint32;
-    readonly native: uint32;
-    readonly count: uint32;
-
-    constructor(program: Program, bodies: BodyList) {
-        const types = program.types.count();
-        this.bodies = bodies.count;
-        this.perType = types;
-        this.types = bodies.count + types * 2;
-        this.constants = this.types + program.values();
-        this.externals = this.constants + program.externals();
-        this.native = this.externals + program.rows.requirements.count();
-        this.count = this.native + 1;
-    }
-
-    release(type: TypeId): uint32 { return this.bodies + type.position; }
-    value(type: TypeId): uint32 { return this.bodies + this.perType + type.position; }
-    constant(id: Id<Constant>): uint32 { return this.types + id.position; }
-    external(id: ExternalId): uint32 { return this.constants + id.position; }
-    requirement(id: Id<Requirement>): uint32 { return this.externals + id.position; }
-}
 
 // One for each body and for the release of each type that reaches something.
 export class Reached {
@@ -103,12 +74,18 @@ export class Callers {
         this.starts = zeros(nodes.count);
         if (is<BodyList>(scope)) {
             const parts = new TypeContents(program);
+            this.deliveries(new Dispatch(program, scope, null));
             this.unknowns(program, new Outside(program, scope, parts, null));
             this.build(program, scope, parts, null);
         } else {
+            this.deliveries(scope.dispatch);
             this.unknowns(program, scope.outside);
             this.build(program, scope.bodies, scope.contents, scope.index);
         }
+    }
+
+    private deliveries(this: mut<Callers>, dispatch: Dispatch): void {
+        for (let i: uint32 = 0; i < dispatch.count(); i += 1) this.graph.connect(dispatch.source(i), dispatch.target(i));
     }
 
     private build(this: mut<Callers>, program: Program, bodies: BodyList, parts: TypeContents, selected: DemandIndex | null): void {
@@ -130,7 +107,7 @@ export class Callers {
                     if (!operation.item.waits && walks.at(operation.source.position) !== 0) this.graph.connect(this.nodes.native, body);
                     else this.unknown.replace(body, 1);
                 } else this.operation(program, rows, body, operation);
-                if (is<ClosureBuild>(operation)) this.arrow(rows, bodies, operation);
+                if (is<ClosureBuild>(operation)) this.arrow(rows, operation);
                 this.read(program, operands, rows, body, operation);
             }
             this.released(program, bodies, code, body, walks);
@@ -201,9 +178,6 @@ export class Callers {
                 for (let part: uint32 = 0; part < row.changes.count; part += 1) {
                     this.graph.connect(this.nodes.constant(program.component(program.at(row.changes, part)).value), to);
                 }
-            } else if (is<CallableConstant>(row)) {
-                const target = row.target;
-                this.graph.connect(is<Id<InstanceKey>>(target) ? target.position : this.nodes.external(target), this.nodes.value(row.type));
             }
         }
     }
@@ -215,9 +189,6 @@ export class Callers {
             if (selected !== null && !selected.delivery(id)) continue;
             const delivery = program.delivery(id);
             this.graph.connect(this.nodes.release(delivery.concrete), this.nodes.release(delivery.seen));
-            for (let slot: uint32 = 0; slot < delivery.functions.count; slot += 1) {
-                this.graph.connect(program.at(delivery.functions, slot).position, this.nodes.requirement(program.requirementAt(delivery.seen, slot)));
-            }
         }
     }
 
@@ -247,9 +218,8 @@ export class Callers {
         }
     }
 
-    private arrow(this: mut<Callers>, rows: Body, bodies: BodyList, arrow: ClosureBuild): void {
+    private arrow(this: mut<Callers>, rows: Body, arrow: ClosureBuild): void {
         const type = rows.slot(arrow.result).type;
-        this.graph.connect(bodies.closure(arrow.body), this.nodes.value(type));
         for (let position: uint32 = 0; position < arrow.captures.count; position += 1) {
             const value = rows.capture(rows.at(arrow.captures, position)).value;
             if (rows.slot(value).content.owned()) {
@@ -336,13 +306,6 @@ export class Callers {
             }
         }
     }
-}
-
-// Null for a constant that is no function.
-function valueType(program: Program, rows: Body, value: Taken): TypeId | null {
-    if (is<Id<Slot>>(value)) return rows.slot(value).type;
-    const constant = program.value(value);
-    return is<CallableConstant>(constant) ? constant.type : null;
 }
 
 // What a value of a type brings with it.

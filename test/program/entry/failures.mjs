@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+export function failureTests(client, compile, range) {
+    function checked(source) {
+        const api = client();
+        const program = compile({ "entry.ts": source });
+        const entries = [...api.programEntries(program)].map(row => row.name);
+        const names = range(api.instanceCount(program)).map(i => api.instanceText(program, i));
+        return (name, first, second) => {
+            const pick = id => {
+                assert.ok(entries.includes(id), id);
+                return entries.indexOf(id);
+            };
+            const selection = second === undefined ? api.reachOf(program, pick(first))
+                : api.reachBoth(program, pick(first), pick(second));
+            const number = names.indexOf(name);
+            assert.ok(number >= 0 && api.reaches(selection, number), name);
+            const read = query => api.selectedFailure(program, selection, number, query);
+            return [read("original"), read("call"), read("entry")];
+        };
+    }
+
+    const functions = `
+type F = (n: int32) => int32;
+function read(n: int32): int32 { return n; }
+function fail(n: int32): int32 { throw new Error("error"); }
+function invoke(f: F, n: int32): int32 { return f(n); }
+export function plain(): int32 { return invoke(read, 1); }
+export function other(): int32 { return invoke(fail, 2); }
+export function supplied(f: F): int32 { return invoke(f, 3); }
+export function exported(): F { return read; }
+export function arrow(): int32 { return invoke((n: int32): int32 => n, 4); }
+export function broken(): int32 { return invoke((n: int32): int32 => { throw new Error("bad"); }, 5); }`;
+    const closed = [true, false, false];
+    const open = [true, true, true];
+
+    test("only private selected deliveries determine the invocation and its callers", () => {
+        const inspect = checked(functions);
+        assert.deepEqual(inspect("invoke", "plain"), closed);
+        assert.deepEqual(inspect("plain", "plain"), closed);
+        assert.deepEqual(inspect("invoke", "arrow"), closed);
+        for (const root of ["other", "supplied", "exported", "broken"]) {
+            assert.deepEqual(inspect("invoke", "plain", root), open, root);
+        }
+        assert.deepEqual(inspect("invoke", "plain"), closed);
+    });
+
+    test("a caught invocation, a failing handler, a finalizer and an independent end keep distinct causes", () => {
+        const inspect = checked(functions + `
+function take(f: F): int32 { try { return f(1); } catch { return 1; } }
+function again(f: F): int32 { try { return f(1); } catch { throw new Error("caught"); } }
+function always(f: F): int32 { try { return f(1); } finally { throw new Error("finally"); } }
+function end(f: F, waits: mut<Task<void>[]>): int32 {
+    try { waits.clear(); return f(1); }
+    catch { throw new Error("cleanup"); }
+}
+function replaced(f: F): int32 { try { return f(1); } finally { return 0; } }
+function saved(f: F): int32 { try { return f(1); } finally { read(1); } }
+export function caught(): int32 { return take(fail); }
+export function handler(): int32 { return again(read); }
+export function finish(): int32 { return always(read); }
+export function cleanup(waits: mut<Task<void>[]>): int32 { return end(read, waits); }
+export function replace(): int32 { return replaced(fail); }
+export function resume(): int32 { return saved(read); }`);
+        assert.deepEqual(inspect("take", "caught"), [false, true, false]);
+        assert.deepEqual(inspect("again", "handler"), closed);
+        assert.deepEqual(inspect("again", "handler", "other"), open);
+        assert.deepEqual(inspect("always", "finish"), [true, false, true]);
+        assert.deepEqual(inspect("end", "cleanup"), [true, false, true]);
+        assert.deepEqual(inspect("replaced", "replace"), [false, true, false]);
+        assert.deepEqual(inspect("saved", "resume"), closed);
+        assert.deepEqual(inspect("saved", "resume", "other"), open);
+    });
+
+    test("an interface requirement follows its own selected implementations", () => {
+        const inspect = checked(`
+interface View { get(): int32; other(): int32; }
+class Item implements View {
+    constructor() {}
+    get(): int32 { return 3; }
+    other(): int32 { throw new Error("unrelated"); }
+}
+class Fault implements View {
+    constructor() {}
+    get(): int32 { throw new Error("related"); }
+    other(): int32 { return 4; }
+}
+function use(row: View): int32 { return row.get(); }
+export function good(): int32 { return use(new Item()); }
+export function bad(): int32 { return use(new Fault()); }
+export function foreign(row: View): int32 { return use(row); }`);
+        assert.deepEqual(inspect("use", "good"), closed);
+        assert.deepEqual(inspect("use", "good", "bad"), open);
+        assert.deepEqual(inspect("use", "good", "foreign"), open);
+    });
+
+    test("a recursive dependency needs a real failure to start propagation", () => {
+        const inspect = checked(functions + `
+function step(f: F, recur: boolean): int32 {
+    if (recur) return step(f, false);
+    return f(1);
+}
+export function run(): int32 { return step(read, true); }`);
+        assert.deepEqual(inspect("step", "run"), closed);
+        assert.deepEqual(inspect("step", "run", "other"), open);
+    });
+}

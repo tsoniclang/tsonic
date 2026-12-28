@@ -185,6 +185,7 @@ allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
 allow("program/targets/selection/providers", "Providers ProviderPlan ProviderUse");
+allow("program/targets/selection/failures", "Failures");
 allow("program/targets/selection/failure", "FailurePlan failurePlan");
 allow("program/targets/selection/wait", "BrokerNames BrokerPlan brokerPlan");
 allow("program/targets/selection/cycles", "ProviderIssue");
@@ -220,6 +221,7 @@ const fieldTypes = new Map([
 ]);
 
 const fields = new Map([
+    ["Failures", words("body value requirement operation")],
     ["Providers", words("operation adapter")],
     ["ProviderPlan", words("count at get")],
     ["Chain", words("count at otherwise")],
