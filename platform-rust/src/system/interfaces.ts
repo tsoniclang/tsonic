@@ -1,10 +1,10 @@
-import { CStr } from "std::ffi";
+import { Pointer, address as firstAddress, copyPrefix } from "../pointers";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import { Ipv4Addr, Ipv6Addr } from "std::net";
 import {
-    ifaddrs, getifaddrs, freeifaddrs, IFF_LOOPBACK, AF_INET, AF_INET6, AF_LINK, AF_PACKET,
-    sockaddr_in, sockaddr_in6, sockaddr_ll, sockaddr_dl, ntohl, memcpy
+    sockaddr, c_char, IF_NAMESIZE, ifaddrs, getifaddrs, freeifaddrs, IFF_LOOPBACK, AF_INET, AF_INET6, AF_LINK, AF_PACKET,
+    sockaddr_in, sockaddr_in6, sockaddr_ll, sockaddr_dl, ntohl
 } from "libc";
 import { linux } from "./host";
 
@@ -26,100 +26,139 @@ function hardware(bytes: Slice<uint8>): string {
     return string.fromBytes(text) ?? "";
 }
 
+function nameOf(name: Pointer<c_char> | null): string {
+    if (name === null) throw new Error("Missing interface name");
+    const start = name.cast<uint8>();
+    let bytes: uint8[] = [];
+    for (let i: uint32 = 0; i < uint32(IF_NAMESIZE); i += 1) {
+        const cell = unsafe(() => start.offset(int64(i)));
+        const byte = unsafe(() => cell.read());
+        if (byte === 0) {
+            const text = string.fromBytes(bytes);
+            if (text === null) throw new Error("Invalid interface name");
+            return text;
+        }
+        bytes.add(byte);
+    }
+    throw new Error("Unterminated interface name");
+}
+
+function familyOf(source: Pointer<sockaddr>): int32 {
+    if (linux()) {
+        const family = source.cast<uint16>();
+        return int32(unsafe(() => family.read()));
+    }
+    const bytes = source.cast<uint8>();
+    if (unsafe(() => bytes.read()) < 2) throw new Error("Short interface address");
+    const family = unsafe(() => bytes.offset(1));
+    return int32(unsafe(() => family.read()));
+}
+
+function lengthOf(source: Pointer<sockaddr>): uint32 {
+    const bytes = source.cast<uint8>();
+    return uint32(unsafe(() => bytes.read()));
+}
+
+// A Darwin netmask may omit its trailing zero bytes.
+function record<T extends Plain>(source: Pointer<sockaddr>, mask: boolean): T {
+    const input = source.cast<T>();
+    if (linux()) return unsafe(() => input.read());
+    const size = uint32(size_of<T>());
+    const length = lengthOf(source);
+    if (length >= size) return unsafe(() => input.read());
+    if (!mask) throw new Error("Short interface address");
+    let row: T[1] = [unsafe(() => zeroed<T>())];
+    const output = unsafe(() => firstAddress<T>(row.slice(0)));
+    if (length > 0) unsafe(() => copyPrefix<uint8>(output.cast<uint8>(), source.cast<uint8>(), length));
+    return unsafe(() => output.read());
+}
+
+function hardwareOf(source: Pointer<sockaddr>, family: int32): string | null {
+    if (linux()) {
+        if (family !== AF_PACKET) return null;
+        const input = source.cast<sockaddr_ll>();
+        const link = unsafe(() => input.read());
+        const count = uint32(link.sll_halen);
+        if (count > link.sll_addr.slice(0).count) throw new Error("Invalid packet address length");
+        return hardware(link.sll_addr.slice(0, count));
+    } else {
+        if (family !== AF_LINK) return null;
+        let row: sockaddr_dl[1] = [unsafe(() => zeroed<sockaddr_dl>())];
+        const length = lengthOf(source);
+        const header = uint32(size_of<sockaddr_dl>()) - row[0].sdl_data.slice(0).count;
+        if (length < header) throw new Error("Short link address");
+        const output = unsafe(() => firstAddress<sockaddr_dl>(row.slice(0)));
+        const input = source.cast<uint8>();
+        unsafe(() => copyPrefix<uint8>(output.cast<uint8>(), input, header));
+        const start = header + uint32(row[0].sdl_nlen);
+        const count = uint32(row[0].sdl_alen);
+        if (start + count > length) throw new Error("Invalid hardware address length");
+        if (count === 0) return "";
+        let data: uint8[] = [];
+        data.resize(count, 0);
+        const bytes = unsafe(() => firstAddress<uint8>(data.slice(0)));
+        const first = unsafe(() => input.offset(int64(start)));
+        unsafe(() => copyPrefix<uint8>(bytes, first, count));
+        return hardware(data.slice(0));
+    }
+}
+
 export function snapshot(): Interfaces {
-    let first: ifaddrs | null = null;
+    let first: Pointer<ifaddrs> | null = null;
     if (unsafe(() => getifaddrs(first)) < 0) throw IoError.last_os_error();
     if (first === null) return { names: [], rows: [] };
+    const head = first;
     try {
         let names: string[] = [];
         let indices = new Map<string, uint32>();
         let links: string[] = [];
         let rows: InterfaceAddress[] = [];
-        let current: ifaddrs | null = first;
+        let current: Pointer<ifaddrs> | null = head;
         while (current !== null) {
-            const key = current.ifa_name;
-            if (key === null) throw new Error("Missing interface name");
-            const name = unsafe(() => CStr.from_ptr(key)).to_str();
+            const pointer = current;
+            const row = unsafe(() => pointer.read());
+            current = row.ifa_next;
+            const name = nameOf(row.ifa_name);
             if (!indices.has(name)) {
                 indices.set(name, names.count);
                 names.add(name);
                 links.add("");
             }
-            const owner = indices.get(name);
-            if (owner === null) throw new Error("Missing interface index");
-            const source = current.ifa_addr;
-            if (source !== null) {
-                if (linux()) {
-                    if (int32(source.sa_family) === AF_PACKET) {
-                        let link = unsafe(() => zeroed<sockaddr_ll>());
-                        unsafe(() => memcpy(link, source, size_of<sockaddr_ll>()));
-                        const count = uint32(link.sll_halen);
-                        if (count > link.sll_addr.count) throw new Error("Invalid packet address length");
-                        links[owner] = hardware(link.sll_addr.slice(0, count));
-                    }
-                } else if (int32(source.sa_family) === AF_LINK) {
-                    let link = unsafe(() => zeroed<sockaddr_dl>());
-                    const length = uint32(source.sa_len);
-                    const header = uint32(size_of<sockaddr_dl>()) - link.sdl_data.count;
-                    if (length < header) throw new Error("Short link address");
-                    unsafe(() => memcpy(link, source, uint64(header)));
-                    const start = header + uint32(link.sdl_nlen);
-                    const end = start + uint32(link.sdl_alen);
-                    if (end > length) throw new Error("Invalid hardware address length");
-                    let data: uint8[] = [];
-                    data.resize(length, 0);
-                    unsafe(() => memcpy(data.slice(0), source, uint64(length)));
-                    links[owner] = hardware(data.slice(start, end));
-                }
-            }
-            current = current.ifa_next;
+            const source = row.ifa_addr;
+            if (source === null) continue;
+            const mac = hardwareOf(source, familyOf(source));
+            if (mac !== null) links[indices[name]] = mac;
         }
-        current = first;
+        current = head;
         while (current !== null) {
-            const source = current.ifa_addr;
-            if (source !== null && (int32(source.sa_family) === AF_INET || int32(source.sa_family) === AF_INET6)) {
-                const key = current.ifa_name;
-                if (key === null) throw new Error("Missing interface name");
-                const owner = indices.get(unsafe(() => CStr.from_ptr(key)).to_str());
-                if (owner === null) throw new Error("Missing interface index");
-                const mask = current.ifa_netmask;
-                if (mask === null) throw new Error("Missing network mask");
-                const internal = (uint32(current.ifa_flags) & uint32(IFF_LOOPBACK)) !== 0;
-                const mac = links[owner];
-                if (int32(source.sa_family) === AF_INET) {
-                    let ip = unsafe(() => zeroed<sockaddr_in>());
-                    let net = unsafe(() => zeroed<sockaddr_in>());
-                    const size = size_of<sockaddr_in>();
-                    let length = size;
-                    if (!linux()) {
-                        if (uint64(source.sa_len) < size) throw new Error("Short IPv4 address");
-                        if (uint64(mask.sa_len) < length) length = uint64(mask.sa_len);
-                    }
-                    unsafe(() => memcpy(ip, source, size));
-                    unsafe(() => memcpy(net, mask, length));
-                    const address = Ipv4Addr.from_bits(ntohl(ip.sin_addr.s_addr)).to_string();
-                    const netmask = Ipv4Addr.from_bits(ntohl(net.sin_addr.s_addr)).to_string();
-                    rows.add({ owner, family: 4, address, netmask, mac, internal, scope: null });
-                } else {
-                    let ip = unsafe(() => zeroed<sockaddr_in6>());
-                    let net = unsafe(() => zeroed<sockaddr_in6>());
-                    const size = size_of<sockaddr_in6>();
-                    let length = size;
-                    if (!linux()) {
-                        if (uint64(source.sa_len) < size) throw new Error("Short IPv6 address");
-                        if (uint64(mask.sa_len) < length) length = uint64(mask.sa_len);
-                    }
-                    unsafe(() => memcpy(ip, source, size));
-                    unsafe(() => memcpy(net, mask, length));
-                    const address = Ipv6Addr.from(ip.sin6_addr.s6_addr).to_string();
-                    const netmask = Ipv6Addr.from(net.sin6_addr.s6_addr).to_string();
-                    rows.add({ owner, family: 6, address, netmask, mac, internal, scope: ip.sin6_scope_id });
-                }
+            const pointer = current;
+            const row = unsafe(() => pointer.read());
+            current = row.ifa_next;
+            const source = row.ifa_addr;
+            if (source === null) continue;
+            const family = familyOf(source);
+            if (family !== AF_INET && family !== AF_INET6) continue;
+            const owner = indices[nameOf(row.ifa_name)];
+            const mask = row.ifa_netmask;
+            if (mask === null) throw new Error("Missing network mask");
+            const internal = (uint32(row.ifa_flags) & uint32(IFF_LOOPBACK)) !== 0;
+            const mac = links[owner];
+            if (family === AF_INET) {
+                const ip = record<sockaddr_in>(source, false);
+                const net = record<sockaddr_in>(mask, true);
+                const address = Ipv4Addr.from_bits(ntohl(ip.sin_addr.s_addr)).to_string();
+                const netmask = Ipv4Addr.from_bits(ntohl(net.sin_addr.s_addr)).to_string();
+                rows.add({ owner, family: 4, address, netmask, mac, internal, scope: null });
+            } else {
+                const ip = record<sockaddr_in6>(source, false);
+                const net = record<sockaddr_in6>(mask, true);
+                const address = Ipv6Addr.from(ip.sin6_addr.s6_addr).to_string();
+                const netmask = Ipv6Addr.from(net.sin6_addr.s6_addr).to_string();
+                rows.add({ owner, family: 6, address, netmask, mac, internal, scope: ip.sin6_scope_id });
             }
-            current = current.ifa_next;
         }
         return { names: move(names), rows: move(rows) };
     } finally {
-        unsafe(() => freeifaddrs(first));
+        unsafe(() => freeifaddrs(head));
     }
 }

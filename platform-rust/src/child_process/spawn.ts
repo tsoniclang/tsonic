@@ -39,7 +39,8 @@ function connect(command: mut<Command>, target: int32, child: owned<File>, paren
     const fd = parent.as_raw_fd();
     const flags = unsafe(() => fcntl(fd, F_GETFL));
     if (flags < 0) throw IoError.last_os_error();
-    if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) throw IoError.last_os_error();
+    const nonblocking: int32 = flags | O_NONBLOCK;
+    if (unsafe(() => fcntl(fd, F_SETFL, nonblocking)) < 0) throw IoError.last_os_error();
     install(command, target, Stdio.from(move(child)));
     return move(parent);
 }
@@ -54,7 +55,7 @@ function prepare(command: mut<Command>, plan: Plan, channel: File | null): void 
     for (const arg of plan.args) command.arg(arg);
     const cwd = plan.cwd;
     if (cwd !== null) command.current_dir(cwd);
-    const environment = plan.environment;
+    const environment: borrow<string[] | null> = plan.environment;
     if (environment === null) throw new Error("EINVAL: Missing child environment");
     command.env_clear();
     for (const entry of environment) {

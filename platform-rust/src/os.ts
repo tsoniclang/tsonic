@@ -3,7 +3,6 @@ import { Interfaces, snapshot } from "./system/interfaces";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
-import { write } from "std::ptr";
 import { processSlot } from "./loop";
 import {
     uname, utsname, c_char, getpriority, setpriority, PRIO_PROCESS, __errno_location, __error,
@@ -30,11 +29,11 @@ export { Account } from "./system/accounts";
 export { Interfaces, InterfaceAddress } from "./system/interfaces";
 export type CpuSample = { model: string, speed: uint32, times: float64[5] };
 
-export function targetArchitecture(): string { return ARCH; }
+export function targetArchitecture(): string { return ARCH(); }
 
 export function processors(): uint32 {
     const count = available_parallelism();
-    return uint32(count.get());
+    return uint32(count);
 }
 
 export function accountDetails(number: uint32): Account { return lookup(number); }
@@ -66,8 +65,9 @@ export function priority(pid: int32, value: int32 | null): int32 {
         if (unsafe(() => setpriority(PRIO_PROCESS, process, value)) < 0) throw IoError.last_os_error();
         return value;
     }
-    if (linux()) unsafe(() => write(unsafe(() => __errno_location()), 0));
-    else unsafe(() => write(unsafe(() => __error()), 0));
+    const cell = linux() ? unsafe(() => __errno_location()) : unsafe(() => __error());
+    if (cell === null) throw new Error("Missing thread error cell");
+    unsafe(() => cell.write(0));
     const result = unsafe(() => getpriority(PRIO_PROCESS, process));
     if (result === -1) {
         const error = IoError.last_os_error();

@@ -21,9 +21,9 @@ export type Launch = {
 
 function collect(pid: int32, blocking: boolean): int32 | null {
     const flags = blocking ? 0 : WNOHANG;
-    let status: int32 = 0;
+    let status: int32[1] = [0];
     while (true) {
-        const result = unsafe(() => waitpid(pid, status, flags));
+        const result = unsafe(() => waitpid(pid, status.slice(0), flags));
         if (result === 0) return null;
         if (result < 0) {
             const error = IoError.last_os_error();
@@ -32,8 +32,9 @@ function collect(pid: int32, blocking: boolean): int32 | null {
             if (code === EINTR) continue;
             throw move(error);
         }
-        if (WIFEXITED(status)) return WEXITSTATUS(status);
-        if (WIFSIGNALED(status)) return -WTERMSIG(status);
+        if (result !== pid) throw new Error("Unexpected child identity");
+        if (WIFEXITED(status[0])) return WEXITSTATUS(status[0]);
+        if (WIFSIGNALED(status[0])) return -WTERMSIG(status[0]);
     }
 }
 
