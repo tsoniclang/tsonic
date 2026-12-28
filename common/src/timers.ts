@@ -31,7 +31,7 @@ class Plan {
 }
 
 class Alarm {
-    readonly plan: Mutex<Plan>;
+    readonly plan: origins<Mutex<Plan>, never>;
     readonly life: Registration;
     readonly delay: uint32;
     readonly repeat: boolean;

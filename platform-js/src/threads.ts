@@ -10,7 +10,6 @@ attr(native({ category: "owner", release: "platform" }), {
     join: native({ thread: "any", requires: "nothing", fails: true, reenters: false })
 });
 export declare class Handle implements Unsafe<Send> {
-    private constructor();
     join(this: owned<Handle>): void;
 }
 

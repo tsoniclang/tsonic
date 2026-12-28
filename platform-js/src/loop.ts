@@ -46,7 +46,6 @@ attr(native({ binds: HostReservation, category: "owner", release: "platform", ty
         { retire: native({ keeps: true, calls: ["later"], accepts: "native" }) }]
 });
 export declare class Reservation<H, T> implements ThreadBound {
-    private constructor();
     current(): Allocation<H, T> | null;
     publish(this: owned<Reservation<H, T>>, id: Allocation<H, T>, retire: owned<once<() => void>>): void;
 }
@@ -59,7 +58,6 @@ attr(native({ binds: HostProcessReservation, category: "owner", release: "platfo
         requires: { text: "Publish a process-lifetime allocation once into this vacant process slot." } })
 });
 export declare class ProcessReservation<H extends Send & Sync, T extends Send & Sync> implements ThreadBound {
-    private constructor();
     current(): Allocation<H, T> | null;
     publish(this: owned<ProcessReservation<H, T>>, id: Allocation<H, T>): void;
 }

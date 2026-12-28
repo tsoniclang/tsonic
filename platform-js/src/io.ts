@@ -7,13 +7,13 @@ import { File as NativeFile, Endpoint as NativeEndpoint, Lease as NativeLease,
 // Only the provider creates a handle. Endpoint identity includes the
 // registration generation. A lease pins its file past endpoint closure.
 attr(native({ binds: NativeFile, category: "owner", release: "platform" }));
-export declare class File implements ThreadBound { private constructor(); }
+export declare class File implements ThreadBound {}
 
 attr(native({ binds: NativeEndpoint, category: "handle", identity: true }));
-export declare class Endpoint implements Copy, ThreadBound { private constructor(); }
+export declare class Endpoint implements Copy, ThreadBound {}
 
 attr(native({ binds: NativeLease, category: "owner", release: "platform" }));
-export declare class Lease implements ThreadBound { private constructor(); }
+export declare class Lease implements ThreadBound {}
 
 attr(native({ binds: takeFile, thread: "any", requires: "nothing", fails: true, reenters: false }));
 export declare function adopt(file: owned<File>): Endpoint;

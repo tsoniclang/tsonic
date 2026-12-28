@@ -7,6 +7,5 @@ attr(native({ binds: NativeHandle, category: "owner", release: "platform" }), {
     clone: native({ thread: "program", fails: false, reenters: false, requires: "nothing", receiver: { escapes: "no" } })
 });
 export declare class Handle implements ThreadBound {
-    private constructor();
     clone(): Handle;
 }

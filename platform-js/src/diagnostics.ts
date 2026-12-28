@@ -7,7 +7,6 @@ attr(native({ binds: HostFault, category: "owner", release: "platform" }), {
     name: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false })
 });
 export declare class Fault {
-    private constructor();
     kind(): uint32;
     code(): int32 | null;
     name(): string | null;

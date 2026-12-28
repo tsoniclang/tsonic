@@ -19,7 +19,7 @@ export class Reader {
     private readonly input: origins<ReadableSource, input>;
     private readonly output: Rc<Writer> | null;
     readonly editor: Editor;
-    readonly queue: Mutex<Lines>;
+    readonly queue: origins<Mutex<Lines>, never>;
     readonly available: Wake;
     readonly paused: Atomic<boolean>;
     readonly reading: Atomic<boolean>;
