@@ -1,8 +1,8 @@
-import type { mut, uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import { closeCall, openCall } from "./code.js";
 import { header, structureStep } from "./step.js";
 import { concat, decimal } from "../platform/format.js";
-import type { Cleanup, SliceView, Struct, Trait } from "../tree/item.js";
+import { type Cleanup, NativeDrop, type SliceView, type Struct, type Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
@@ -57,8 +57,25 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.text("}");
 }
 
-function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanup | null): void {
+function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanup | NativeDrop | null): void {
     if (release === null) return;
+    if (is<NativeDrop>(release)) {
+        out.line();
+        out.text("impl Drop for ");
+        out.text(name);
+        out.text(" { fn drop(&mut self) {");
+        out.depth += 1;
+        out.line();
+        sequence(out, tree, release.actions);
+        out.depth -= 1;
+        out.line();
+        out.text("} }");
+        out.line();
+        out.text("impl tsonic_runtime::Release for ");
+        out.text(name);
+        out.text(" { fn release(self) { drop(self) } }");
+        return;
+    }
     if (release.recursive) return structureStep(out, tree, name, release);
     out.line();
     out.text(release.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");

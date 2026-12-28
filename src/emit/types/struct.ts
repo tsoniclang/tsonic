@@ -6,7 +6,7 @@ import { IdList } from "@base/identity/list";
 import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { Cleanup } from "../../tree/item.js";
+import { Cleanup, NativeDrop } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -94,7 +94,7 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.
-function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: TypeId): Cleanup | Refusal | null {
+function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: TypeId): Cleanup | NativeDrop | Refusal | null {
     if (!layout.ends(type)) return null;
     const cleanup = program.cleanup(type);
     const row: borrow<ClassLayout | null> = program.classLayout(type);
@@ -106,10 +106,12 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
         const receiver = tree.expressions.add(new Receiver(recursive));
         const instance: borrow<Instance> = program.instance(hook);
         let inputs = new IdList<Expression>();
-        inputs.append(tree.expressions.add(new Address(receiver, true, true)));
+        const native = layout.drops(program, type);
+        inputs.append(native ? receiver : tree.expressions.add(new Address(receiver, true, true)));
         const run = tree.expressions.run(inputs);
         const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false, false));
         body.append(tree.addStatement(!instance.code.effect().same(neverFails) ? new Attempt(call, true) : new Evaluate(call)));
+        if (native) return new NativeDrop(tree.block(body));
     }
     if (!schedule(tree, program, layout, type, body)) return internal("struct field release", site);
     return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive);
