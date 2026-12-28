@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { checkNativeFiles, nativeFiles } from "./native-files.mjs";
+
+const approved = [];
+const remaining = [];
+
+test("the shared compiler and its tools have no native sources", () => {
+    checkNativeFiles(process.cwd(), approved, remaining);
+});
+
+function snapshot() {
+    mkdirSync(".temp", { recursive: true });
+    return mkdtempSync(".temp/native-files-");
+}
+
+test("source snapshots count empty and unterminated files and check the exact contents", () => {
+    const root = snapshot();
+    mkdirSync(join(root, "test"));
+    writeFileSync(join(root, "test/empty.mojo"), "");
+    writeFileSync(join(root, "sample.rs"), "abc");
+    writeFileSync(join(root, "sample.cs"), "\n\n");
+    const rows = [
+        ["sample.cs", 2, "75a11da44c802486bc6f65640aa48a730f0f684c5c07a42ba3cd1735eb3fb070"],
+        ["sample.rs", 1, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"],
+        ["test/empty.mojo", 0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"],
+    ];
+    assert.deepEqual(nativeFiles(root), rows);
+    const [first, ...rest] = rows;
+    const decided = [...first, "fixture decision"];
+    checkNativeFiles(root, [decided], rest);
+    assert.throws(() => checkNativeFiles(root, [], rest), /Unlisted native file sample.cs/);
+    assert.throws(() => checkNativeFiles(root, [decided], rows), /Duplicate native file/);
+    assert.throws(() => checkNativeFiles(root, [[...first, " "]], rest), /needs a core decision/);
+    assert.throws(() => checkNativeFiles(root, [], [...rows, ["absent.rs", 1, first[2]]]), /Missing native files/);
+    writeFileSync(join(root, "sample.rs"), "abd");
+    assert.throws(() => checkNativeFiles(root, [decided], rest), /Changed native file sample.rs/);
+});
+
+test("C cannot be approved and a link cannot stand in for a source", () => {
+    const root = snapshot();
+    writeFileSync(join(root, "sample.c"), "");
+    assert.throws(() => checkNativeFiles(root, [["sample.c", 0, "", "fixture"]], []), /cannot be approved/);
+    symlinkSync("sample.c", join(root, "link.rs"));
+    assert.throws(() => nativeFiles(root), /link.rs must be a regular file/);
+});
