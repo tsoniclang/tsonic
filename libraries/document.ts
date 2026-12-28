@@ -1,6 +1,8 @@
 // What `mojo doc` says about a package, as rows.
 // Not here: the form of the text (`json`), what a type means (`signatures`), a name as a name of Tsonic (`homes`).
 // Design: LLD 06 section 3.
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { documentation } from "./tool";
 import { modulePath } from "./homes";
 import { ObjectValue, Value, jsonOf } from "@command/package/metadata";
@@ -14,6 +16,8 @@ export class DocInput {
     readonly passing: string;
     // Whether a call can leave it out.
     readonly given: boolean;
+
+    positional(): boolean { return !this.given && (this.passing === "pos" || this.passing === "pos_or_kw"); }
 
     constructor(row: ObjectValue) {
         this.name = row.text("name");
@@ -85,11 +89,9 @@ export class DocFunction {
 }
 
 export class DocField {
-    readonly path: string;
     readonly name: string;
     readonly type: string;
     constructor(row: ObjectValue) {
-        this.path = row.text("path");
         this.name = row.text("name");
         this.type = row.text("type");
     }
@@ -141,19 +143,22 @@ export class DocModule {
 
     constructor(path: string, row: ObjectValue, callbacks: Set<string>, source: string) {
         this.declared = path;
+        const local = `/${path.split(".").join("/")}`;
         let tokens = new Map<string, string>();
         for (const trait of row.list("traits")) {
             if (!is<ObjectValue>(trait)) continue;
-            const key = `/${path}/${trait.text("name")}`;
+            const key = `${local}/${trait.text("name")}`;
             if (!callbacks.has(key)) continue;
             const methods = functionsOf(trait, callbacks);
             if (methods.count !== 1) continue;
             const method: borrow<DocFunction> = methods[0];
             if (method.name !== "invoke" || !method.raises || method.waits || method.fixed
-                || method.inputs.count !== 3 || method.result !== "" || method.inputs[0].name !== "self") continue;
+                || method.inputs.count !== 3 || method.result !== "" || method.inputs[0].name !== "self"
+                || method.inputs[0].convention !== "imm" || method.parameters.count !== 0
+                || !method.inputs[1].positional() || !method.inputs[2].positional()) continue;
             if (method.inputs[1].path !== "/tsonic_runtime/loop/Loop" || method.inputs[1].convention !== "mut") continue;
             const token: borrow<DocInput> = method.inputs[2];
-            if (token.convention === "imm" && token.path === `/${path}/${token.type}`) tokens.set(key, token.type);
+            if (token.convention === "imm" && token.path === `${local}/${token.type}`) tokens.set(key, token.type);
         }
         this.tokens = move(tokens);
         this.path = source.isEmpty ? path : source;
@@ -198,6 +203,20 @@ function collect(row: ObjectValue, folder: string | null, modules: mut<DocModule
     for (const value of row.list("packages")) if (is<ObjectValue>(value)) collect(value, path, modules, callbacks);
 }
 
+// A file documented by itself still has qualified type paths when it is in a package.
+function sourcePackage(path: string): string {
+    let folder = dirname(path);
+    let prefix = "";
+    while (existsSync(join(folder, "__init__.mojo"))) {
+        const parts = folder.split("/");
+        const parent = dirname(folder);
+        if (parent === folder) break;
+        prefix = `/${parts[parts.count - 1]}${prefix}`;
+        folder = parent;
+    }
+    return prefix;
+}
+
 // The modules of a package, in the order of the text.
 export function documentOf(folder: string, path: string, beside: string, relative: boolean, source: string): DocModule[] {
     let text: string;
@@ -214,9 +233,14 @@ export function documentOf(folder: string, path: string, beside: string, relativ
     const row: borrow<ObjectValue | null> = whole.object("decl");
     if (row !== null) {
         let callbacks = new Set<string>();
-        traits(row, "", callbacks);
+        const prefix = source.isEmpty ? "" : sourcePackage(path);
+        traits(row, prefix, callbacks);
         if (source.isEmpty) collect(row, relative ? null : "", modules, callbacks);
-        else if (row.text("kind") === "module") modules.add(new DocModule(row.text("name"), row, callbacks, source));
+        else if (row.text("kind") === "module") {
+            const name = row.text("name");
+            const declared = prefix.isEmpty ? name : modulePath(prefix.split("/").slice(1).join("."), name);
+            modules.add(new DocModule(declared, row, callbacks, source));
+        }
     }
     return move(modules);
 }

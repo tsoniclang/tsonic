@@ -8,6 +8,7 @@ import { Omission } from "./forms";
 import { freeName, functionId, modulePath } from "./homes";
 import { Before, CallbackLink, NativeLink, Requirement } from "./links";
 import { CallForm, Overload, overloadsOf, scalarCasts, scalarKeeps } from "./overloads";
+import { typeText } from "./signatures";
 import { independent, needsNothing, pinned, scalarCast, scalarKeep } from "./standard";
 import { contentOf, runtime, searched } from "./tool";
 
@@ -434,29 +435,43 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
 }
 
 // §37. Match the documented calling convention. Only the checked declaration can grant a region.
-function boundedMethod(row: DocFunction, generic: boolean): string {
+function boundedMethod(row: DocFunction, payload: string): string {
+    const generic = !payload.isEmpty;
     if (row.fixed || row.waits || row.inputs.count === 0 || row.inputs[0].name !== "self" || row.result !== "") return "";
+    const receiver = row.inputs[0].convention;
+    if (receiver !== "imm" && receiver !== "ref") return "";
     if (generic && row.inputs.count === 1 && row.parameters.count === 0 && !row.raises) return "notify";
-    if (row.inputs.count !== 2 || !row.raises || row.inputs[1].given || row.parameters.count !== 1) return "";
+    if (row.inputs.count !== 2 || !row.raises || !row.inputs[1].positional() || row.parameters.count !== 1) return "";
     const parameter: borrow<DocParameter> = row.parameters[0];
     if (!parameter.inferred) return "";
     const value: borrow<DocInput> = row.inputs[1];
     if (!generic && parameter.path === "/tsonic_runtime/task/Transfer" && value.type === parameter.name && value.convention === "var") return "receiver";
-    if (!generic || parameter.bound !== "Bool" || value.path !== "/tsonic_runtime/mutex/Guard" || value.convention !== "mut") return "";
-    const form = value.type.split(" ").join("");
-    return form === `Guard[Self.T,Read,${parameter.name}]` || form === `Guard[T,Read,${parameter.name}]` ? "exclusive" : "";
+    if (!generic || parameter.path !== "/std/builtin/bool/Bool" || value.path !== "/tsonic_runtime/mutex/Guard" || value.convention !== "mut") return "";
+    const form = typeText(value.type);
+    if (form === null || form.inputs.count !== 3 || form.inputs[2].text() !== parameter.name) return "";
+    const held = form.inputs[0].text();
+    const origin = form.inputs[1].text();
+    if (origin !== "Read" && origin !== "ImmUnsafeAnyOrigin") return "";
+    return held === `Self.${payload}` || held === payload ? "exclusive" : "";
 }
 
 function boundedHandle(home: DocModule, row: DocStruct, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
     if (!row.movable || !row.deinitable || row.parameters.count > 1) return false;
     const generic = row.parameters.count === 1;
-    if (generic && (row.parameters[0].name !== "T" || row.parameters[0].bound !== "Movable" || row.fields.count !== 1
-        || row.fields[0].path !== "/tsonic_runtime/mutex/WaitSet")) return false;
+    const payload = generic ? row.parameters[0].name : "";
+    if (generic && (row.parameters[0].path !== "/std/traits/movable/Movable" || row.parameters[0].given)) return false;
+    // Field rows have no identity path. A dependent field cannot establish a phantom parameter.
+    if (generic) {
+        for (const field of row.fields) {
+            const type = typeText(field.type);
+            if (type === null || type.inputs.count !== 0 || type.name === payload || type.name.startsWith("Self.")) return false;
+        }
+    }
     let names = new Set<string>();
     let matched = false;
     for (const method of row.functions) {
         if (method.name.startsWith("_")) continue;
-        const form = boundedMethod(method, generic);
+        const form = boundedMethod(method, payload);
         if (form === "" || !names.add(method.name)) return false;
         if (form !== "notify") matched = true;
     }
@@ -466,7 +481,7 @@ function boundedHandle(home: DocModule, row: DocStruct, module: mut<DescribedMod
     let item = new DescribedHandle(link);
     for (const method of row.functions) {
         if (method.name.startsWith("_")) continue;
-        const form = boundedMethod(method, generic);
+        const form = boundedMethod(method, payload);
         const text = form === "receiver" ? "(job: owned<() => void>): void" : form === "exclusive" ? "(g: mut<Guard<T>>): void" : "(): void";
         const overload = new Overload(text, form, [], [], false);
         let described = new DescribedFunction(`${home.path}.${row.name}`, method, overload, "", true);
@@ -485,24 +500,35 @@ function boundedHandle(home: DocModule, row: DocStruct, module: mut<DescribedMod
 }
 
 function boundedFunction(home: DocModule, row: DocFunction, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
-    if (!row.raises || row.waits || row.parameters.count === 0 || !row.parameters[0].inferred || row.inputs.count === 0) return false;
+    if (!row.raises || row.waits || row.parameters.count === 0 || row.inputs.count === 0) return false;
+    for (const parameter of row.parameters) if (!parameter.inferred || parameter.given) return false;
+    for (const input of row.inputs) if (!input.positional()) return false;
     const trait = row.parameters[0].callback;
     const fresh = home.tokens.has(trait);
     const first: borrow<DocInput> = row.inputs[0];
     let text: string;
+    let owner: string;
     if (fresh) {
         if (row.parameters.count !== 1 || row.inputs.count !== 2 || row.result !== "" || first.path !== "/tsonic_runtime/loop/Loop"
             || first.convention !== "mut" || row.inputs[1].convention !== "imm" || row.inputs[1].type !== row.parameters[0].name) return false;
-        text = `(body: (s: ${freeName(home.tokens[trait])}) => void): void`;
+        owner = home.tokens[trait];
+        text = `(body: (s: ${freeName(owner)}) => void): void`;
     } else {
         if (row.parameters.count !== 2 || row.inputs.count !== 1 || first.path !== "/tsonic_runtime/mutex/Mutex" || first.convention !== "ref"
-            || row.parameters[0].bound !== "Movable" || !row.parameters[1].inferred || row.parameters[1].bound !== "Bool") return false;
+            || row.parameters[0].path !== "/std/traits/movable/Movable" || row.parameters[1].path !== "/std/builtin/bool/Bool") return false;
         const payload = row.parameters[0].name;
-        if (first.type.split(" ").join("") !== `Mutex[${payload},${row.parameters[1].name}]`) return false;
-        const result = row.result.split("[")[0];
-        if (row.resultPath !== `/${home.declared}/${result}` || row.result !== `${result}[${payload}]`) return false;
-        text = `<T>(mutex: Mutex<T>): ${freeName(result)}<T>`;
+        const mutex = typeText(first.type);
+        if (mutex === null || mutex.inputs.count !== 2 || mutex.inputs[0].text() !== payload || mutex.inputs[1].text() !== row.parameters[1].name) return false;
+        const result = typeText(row.result);
+        if (result === null || result.inputs.count !== 1 || result.inputs[0].text() !== payload) return false;
+        if (row.resultPath !== `/${home.declared.split(".").join("/")}/${result.name}`) return false;
+        owner = result.name;
+        text = `<T>(mutex: Mutex<T>): ${freeName(owner)}<T>`;
     }
+    if (!module.handles.has(owner)) {
+        for (const entry of home.structs) if (entry.name === owner && !boundedHandle(home, entry, module, reader)) return false;
+    }
+    if (!module.handles.has(owner) || module.handles[owner].link.phantom === fresh) return false;
     const form = fresh ? "fresh" : "mutex";
     const overload = new Overload(text, form, [], [], false);
     let described = new DescribedFunction(home.path, row, overload, "", false);
@@ -520,6 +546,7 @@ function boundedFunction(home: DocModule, row: DocFunction, module: mut<Describe
 
 function boundedSource(home: DocModule, name: string, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
     if (name.isEmpty || name.startsWith("_")) return false;
+    if (module.first.has(name)) return true;
     let matches: uint32 = 0;
     for (const row of home.structs) if (row.name === name) matches += 1;
     for (const row of home.functions) if (row.name === name) matches += 1;

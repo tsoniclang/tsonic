@@ -86,13 +86,22 @@ function leave(row: DescribedOmission, owner: string | null, answer: mut<Answer>
     answer.omitCall(row.id, owner, row.name, inputs, row.reason);
 }
 
+// Descriptions use written parameter positions. An instance receiver is a separate subject.
+function bounded(row: DescribedFunction, method: boolean, answer: mut<Answer>): void {
+    const form = row.boundary;
+    if (method) answer.fact(row.id, "receiver", 0, "escapes", "no");
+    if (form === "fresh" || form === "receiver") answer.fact(row.id, "input", 0, "region", form);
+    if (form === "exclusive") answer.fact(row.id, "input", 0, "guard", form);
+    if (form === "exclusive" || form === "mutex") answer.fact(row.id, "input", 0, "escapes", "no");
+    if (form === "mutex") answer.fact(row.id, "type", 0, "takes", "any");
+}
+
 function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): void {
     if (method) answer.member(row.id, row.native, row.text);
     else answer.item(row.id, row.name, row.native, row.text);
     answer.fact(row.id, "whole", 0, "fails", row.fails ? "yes" : "no");
+    if (!row.boundary.isEmpty) return bounded(row, method, answer);
     answer.thread(row.id, row.anyThread ? "any" : "program", 0);
-    // A native signature constrains a binding. The trusted marker alone supplies its grants.
-    if (row.boundary === "mutex") answer.fact(row.id, "type", 0, "takes", "any");
     if (row.resultKind) answer.fact(row.id, "type", 0, "takes", "plain");
     if (row.condition === null) answer.requires(row.id, "whole", 0, "nothing", null);
     else answer.requires(row.id, "whole", 0, "text", row.condition);
