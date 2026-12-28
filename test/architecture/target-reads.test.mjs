@@ -53,6 +53,41 @@ test("part 24 permits reading the shared answers and writing target-owned data",
     `);
 });
 
+test("a body supplies rows only to the checked operand reader", () => {
+    const reader = `
+        import type { Body } from "@core/bodies/body";
+        import { argument as input } from "@program/rows/function-source";
+        function use(body: Body, call) { return input(body.rows, call, 0); }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("input(body.rows, call, 0)", "body.rows")), /Body.rows/);
+    assert.throws(() => check(reader.replace("input(body.rows", "argument(body.rows")
+        + "function argument(rows, call, slot) { return rows; }"), /Body.rows/);
+});
+
+test("the writer reads provider bounds, exact suppliers and closed placement without constructing compiler facts", () => {
+    const reader = `
+        import type { Program } from "@program/rows/program";
+        import type { Selection } from "@program/targets/selection/selection";
+        import { Suppliers } from "@program/targets/suppliers";
+        import { boundReceiver, type ParameterRule } from "@source/external";
+        import type { TypeId } from "@types/rows/type-rows";
+        import type { SlotId } from "@core/storage/slot";
+        import { PackedProjection, PackedPlacement } from "@core/storage/packed";
+        function use(p: Program, s: Selection, t: TypeId, input: ParameterRule, slot: SlotId) {
+            const jobs = new Suppliers(p, s);
+            const plan = p.packed(t);
+            if (input.bound === null || !input.bound.same(boundReceiver) || plan === null) return false;
+            const field = plan.field(0);
+            const point = new PackedProjection(plan.alignment(), field.offset);
+            return point.aligned(field.natural) && jobs.carriesJob(0, slot) && jobs.resolve(p, s, 0, slot) !== null;
+        }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("p.packed(t)", "new PackedPlacement(t, 1, 1, 0)")), /cannot construct PackedPlacement/);
+    assert.throws(() => check(reader.replace("jobs.resolve", "jobs.table.gather")), /unlisted member Suppliers.table/);
+});
+
 test("writers read the declared conditions of a thread promise, without the type bounds table", () => {
     const reader = `
         import type { Program } from "@program/rows/program";

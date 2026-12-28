@@ -41,7 +41,7 @@ allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domai
     librarySequence libraryAsyncSequence libraryError libraryMap librarySet libraryPosition libraryRegExp
     libraryMatch libraryUnknown standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
     shareable TransferCapability movable copyable implicitlyCopyable`);
-allow("types/domains/domains", `Kind kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
+allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
     kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindShared kindWeak kindAtomic kindMutex
     kindGuard kindTask kindSequence kindAsyncSequence kindError kindMap kindSet kindPosition kindRegExp kindMatch
     kindUnknown kindBoolean kindString kindNever kindAbsence kindVoid kindEntry kindStaticValue kindCallable
@@ -64,7 +64,7 @@ allow("types/builtins/operations", `Family Inputs familyList familyText familyMa
     builtReplace builtTake builtInclude builtExclude builtFound builtJoin builtIsEmpty builtByteCount
     builtCharacterCount builtCompare builtContains builtStartsWith builtEndsWith builtSplit builtReplaceAll
     builtTrim builtUpper builtLower builtToBytes builtStart builtEnd builtFind builtFindLast builtSlice
-    builtOffset8 builtAt8 builtOffset16 builtAt16 builtAfter builtNext builtPrevious builtCode builtParse builtFromCode builtFromBytes
+    builtOffset8 builtAt8 builtOffset16 builtAt16 builtAfter builtNext builtPrevious builtCode builtCharCode builtCode8 builtCode16 builtParse builtFromCode builtFromBytes
     builtRegExp builtTest builtMatch builtMatches builtSwap builtSwapAll builtRewrite builtRewriteAll builtDivide
     builtMatchText builtMatchStart builtMatchEnd builtGroup builtGroupStart builtGroupEnd builtNamed builtNamedStart
     builtNamedEnd builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse
@@ -144,7 +144,7 @@ allow("program/types/type-text", "textOfType textOfInstance");
 allow("source/project", "ModuleId ModuleKey");
 allow("source/position", "Position");
 allow("source/span", "Span");
-allow("source/external", "ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation ForeignLink OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
+allow("source/external", "BoundedInput boundFresh boundReceiver boundExclusiveGuard ExternalUse ParameterRule Effects Passing CallRule DeviceClass DeviceOperation ForeignLink OperationSupport OperationRule PlaceRule InputRules RulesId ExternalRules");
 allow("source/facts", `Write writesNothing writesContents writesWhole Subject subjectWhole subjectReceiver subjectInput subjectType
     subjectResult Fails Ends Reenters Keeps Escapes Accepts Writes CallTime calledNever calledDuring calledLater calledRepeated
     calledForeign calledOverlapping AboveMinimum Residual Condition Requires AnyThread ProgramThread InputThread ThreadFact Category
@@ -221,10 +221,11 @@ export function targetSources() {
     return [...modules.keys()].map(path => path + ".ts").filter(path => existsSync(resolve(shared, path)));
 }
 
-const constructible = words("ById ByName BodyList Providers Supply Refusal SourceSite SlotAccess Releasing SharedOwners LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("Suppliers PackedProjection ById ByName BodyList Providers Supply Refusal SourceSite SlotAccess Releasing SharedOwners LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
+    ["source/facts.BoundedInput", words("same")],
     ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
     ["program/loans/nodes.LoanNodes", words("slots outside count slot constant field functionInput functionResult member view guard released")],
@@ -241,9 +242,9 @@ const fields = new Map([
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
     ["DemandIndex", words("body entry external constant delivery release")],
     ["ThreadPromise", words("count parameter capability")],
-    ["Program", words(`main at entry runtimeFunctions runtimeFunction runtimeSource alias attributes kernels aliases site position name types modules module instances instance closure closures entries
+    ["Program", words(`main packed addressCount address at entry runtimeFunctions runtimeFunction runtimeSource alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
-        interfaceLayout requirement requirementAt part cleanup copies threadPromise sendable shareable`)],
+        interfaceLayout requirement requirementAt part cleanup copies threadPromise sendable shareable callableOnce threadQualified threadBound`)],
     ["Verified", words(`body at block start route action release remaining replacement flag change exit proof closing waiting support
         livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached
         live frame uses conversion request prefix blockCount startCount routeCount actionCount releaseCount remainingCount
@@ -253,6 +254,8 @@ const fields = new Map([
         slotCount operationCount scopeCount loopCount placeCount`)],
     ["Outline", words("count size spot operation inside owner scope last scopeOf inBlock contains within")],
     ["Supply", words("at repeated")],
+    ["Suppliers", words("carriesJob resolve")],
+    ["PackedPlacement", words("type cap count at field alignment size stride")],
     ["Types", words(`binding staticValue at count open applied argument arguments typeKind kind element extent parameterCount parameterAccess parameterType resultType
         resultBinding resultBindingId name fixed length alternative alternativeCount argumentCount fieldName member memberCount size`)]
 ]);
@@ -451,6 +454,16 @@ function registration(checker, node, expr, name, key) {
         ts.isCallExpression(node.parent) && node.parent.expression === node && freshLocal(checker, expr, name);
 }
 
+// Part 9 passes Body.rows directly to the two published operand readers.
+// Resolve the actual declaration so a writer cannot substitute a same-named function.
+function operandRows(checker, node) {
+    const call = node.parent;
+    if (!ts.isCallExpression(call) || call.arguments[0] !== node) return false;
+    const reader = checker.getResolvedSignature(call)?.declaration;
+    if (!reader || sharedPath(reader.getSourceFile().fileName) !== "program/rows/function-source") return false;
+    return reader.name?.text === "argument" || reader.name?.text === "buildAt";
+}
+
 function checkMember(checker, node, expr, key, fail) {
     for (const {path, name, type} of owners(checker, expr)) {
         const label = name + "." + key;
@@ -458,6 +471,7 @@ function checkMember(checker, node, expr, key, fail) {
         if (assignment(node) && !constructedHere(checker, expr, name, declared)) fail(node, "write to " + label);
         if (path.startsWith("base/") || path.startsWith("platform/")) continue;
         const permitted = fields.get(name);
+        if (name === "Body" && key === "rows" && operandRows(checker, node)) continue;
         const readable = modules.get(path)?.has(name) ? !permitted || permitted.has(key) : fieldTypes.get(path + "." + name)?.has(key);
         if (!key || !readable) {
             fail(node, "unlisted member " + label);
