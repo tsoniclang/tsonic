@@ -1364,3 +1364,14 @@ type. Use the same rule for fields and callbacks.
 * Where a host class accepts distinct input types for one operation,
   use separate named entries. For example send text and bytes through
   separate WebSocket operations. Do not add an overload to the reader.
+
+### Ending a Web stream producer
+
+A background task can be between two requests when the consumer
+cancels the stream. The stop function of a direct subscription cannot
+stop a task that awaits other tasks. Keep one closed flag with the
+request signal. Releasing the sole callback sets the flag and wakes
+the producer. Check it after every request wait, including the first.
+Leave the loop normally on cancellation so that its own source closes.
+No request may read a further item after that signal. Do not keep an
+idle producer alive merely because a stream can be read later.

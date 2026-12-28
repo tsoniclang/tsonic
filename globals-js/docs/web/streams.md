@@ -278,7 +278,7 @@ A cursor dropped before the first advance also releases its reader.
 `src/streams/sequence.ts` owns the Tsonic generator and the reverse
 direction. For the latter a background loop waits for a request before
 advancing. A wake reports the item, end or error. Only the retained
-next callback owns its stop function. The JavaScript source releases
+next callback signals cancellation and wakes a waiting producer. The JavaScript source releases
 that callback on close, cancellation and failure, after a pending
 call. Fetch uses the same source for both directions. See common LLD,
 JavaScript sequence boundaries.
