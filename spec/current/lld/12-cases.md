@@ -562,6 +562,8 @@ For [prefix permission](program/checked-program.md#prefix-links) check the publi
 
 For a true answer measure work across doubled lengths with unique storage and one initially shared buffer. Check at most one detachment for that sharing, an unchanged alias, geometric capacity where controlled and linear total growth work. For false check ordinary native behavior without imposing a growth bound.
 
+**Test declarations.** Type-check test clients strictly with the declarations in `test/fixtures/node.d.ts` for the Node operations they use. Load no ambient packages. Check every npm dependency of the compiler, bootstrap, build tools and launcher against its exact expected inventory.
+
 **Native source.** Each compiler and library checks its own repository with `checkNativeFiles(root, approved, remaining)` from `test/architecture/native-files.mjs`. The two lists in `test/architecture/native-files.test.mjs` for the shared compiler are empty. A row names a relative path, physical line count and SHA-256 of the bytes. Approved rows also identify the joint decision of the project owner and both core reviewers. No C file can be approved. Remaining rows freeze existing unapproved files, including tests. Remove a row with its file or move it to approved after a decision. Never add to the remaining list. No unapproved source may ship.
 
 `nativeFiles(root)` lists the C#, Rust, Mojo and C files in a source checkout or source snapshot. Include tracked files and new source, excluding generated build output and installed packages. Compare both lists exactly, including empty files. Reject duplicates, missing decisions, links in place of source and changes even at equal length. Use a separately reviewed inventory as the expectation, never the result of the scan.

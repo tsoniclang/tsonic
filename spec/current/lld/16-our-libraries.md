@@ -72,3 +72,36 @@ An ambient module is one whose exports can be used in every file of a package wi
 - **Tsumo** uses the language for lists, maps, text and patterns, `node:` for files, paths, processes and digests, and `js:globals` for mathematics and dates. Its preview uses a native bridge described in [the Tsumo design](https://github.com/tsoniclang/tsumo/blob/main/docs/design.md#6-the-command). The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code is written in Tsonic too, in `src/highlight`, and is the same on every target.
 - **The command line** of the compiler (part 13, section 9) uses `node:fs`, `node:path`, `node:process`. It reads `tsonic.json` with a reader of its own, which gives a place for each error. Its own code checks the fields.
 - The 11 modules that the frontend itself needs are declared in `tsonic/src/platform` (part 13, section 9). No library uses them, and they use no library.
+
+## 5. Common source
+
+In the libraries repository one version of `standard/` supplies the runtime and both families of libraries. Resolve private imports with the ordinary package rules. Keep one compiled identity for a shared module, including nominal types, owners, registrations and state. Pin the version and source hashes at packaging. A program with no provider imports can still use language operations. It incurs no cost for unused providers.
+
+| Directory | Responsibility |
+| --- | --- |
+| `shared/src/` | Algorithms for text, patterns, numbers, collections and sequences. One task implementation for Rust and Mojo. Never import a provider from this layer. |
+| `globals/src/` and `node/src/` | Public modules, validation, error labels and protocols. Keep the reference forms and cases of section 2. |
+| `targets/` | Typed bindings for each target. A complete native implementation takes precedence. The generated protocol parts, such as a future or awaiter, carry no second scheduler or cleanup policy. |
+| `host/` | System operations in Tsonic compiled to Rust. A use from another target requires a separate decision for each operation unavailable there. No boundary for a portable calculation. |
+| `test/` | Check package identity, selected dependencies, boundary behavior and common traces. Each target checks installation and measures the implementation in its native build. |
+
+Use the [two native packages](21-command.md#release-archives) for C#, Rust and Mojo. Share source and rules as required by part 13 P6. Normalize representation differences in the binding. Put a necessary target-specific Tsonic binding alone in a private single-target package. A private binding has no public or ambient export from either family. Do not widen a contract to merge two implementations.
+
+**Typed operations.** The libraries' single table of runtime operations specifies the available leaves. Supply a declared signature, modes, failure, ownership on both outcomes and thread conditions for each used binding. Apply parts 9, 14 and 24. No untyped address or universal value. Adding an operation or an unsafe site requires separate review.
+
+- Use initialized storage, checked ranges and ordinary ownership transfer. Exchange returns the old owner without ending it. Keep the release order of part 18 for map updates. Hash only supported keys and compare on collision.
+- Keep text positions in their own text. Check boundaries, append scalars and transfer the finished text once. Number bit views preserve the represented bits.
+- Use the atomic and guard rules of part 9. Publish an owned message before waking the executor. A refused transfer leaves the owner with the sender. Observe each accepted outcome once, including disposal of a late result. Resume only on the owning executor. JavaScript and .NET use their own scheduling.
+- One wait set serves the runtime and libraries on an executor that needs one. Give read and write separate identities. Preserve the other interest on a change. A queued event retains the identities in force on registration, even across descriptor reuse. Capture both ready directions before dispatch. Discard stale generations. Distinguish wake, timeout and readiness. Recheck the absolute monotonic deadline after interruption. On close retire outstanding interests and quiesce users before release. A language task can close immediately.
+- Restrict the Rust libc dependency to the wait set. Use a standard stream pair to wake it. Adopt only the fresh queue descriptor once. Use epoll creation, control and wait on Linux. On macOS use kqueue, close-on-exec before any inheriting spawn, and kevent for changes and waits. Each unsafe invocation needs its own checked preconditions.
+
+**Host failure.** A private `hostFailure(e: Error): HostFailure | null` borrows for the call only, cannot fail or reenter and works on any thread. An ordinary error gives null. A host error gives an owned immutable detail with a typed kind and `nativeCode: int32 | string | null`. Classify at the originating boundary. Preserve unknown codes under Other. The text is still `e.message`. Rethrow and task delivery preserve the detail. A replacing failure supplies its own. Use the existing catch and cleanup rules of part 8.
+
+    try { stat(path); return true; }
+    catch (e) {
+        const h = hostFailure(e);
+        if (h !== null && is<NotFound>(h.kind)) return false;
+        throw move(e);
+    }
+
+Check missing components, non-directory, permission and existence separately even with identical text. Check a failure before I/O and a failure during cleanup. Compare traces before replacing an implementation. Compare paired optimized runs against the current implementation and native code, including build time and a program without the feature. A regression requires an explicit decision.

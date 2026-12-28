@@ -492,10 +492,13 @@ define the compiler packages for publication.
 Pass the JavaScript and Mojo installations, their runtime library and notice directories,
 then the C# and Rust installations. Use a fresh folder under `.temp` for each run.
 
-A full run prepares 22 archives per host at one version. The launcher, four backend
-wrappers, eight platform libraries and five shared libraries are identical on both hosts.
-Each host adds four native command packages, giving 26 distinct packages across both hosts.
-Each target's Node and globals packages include any files needed for both hosts.
+A full run prepares 18 archives per host at one version. The launcher, four backend
+wrappers, four provider packages and five shared libraries are identical on both hosts.
+Each host adds four native command packages, giving 22 distinct packages across both hosts.
+Use `@tsonic/node-js` and `@tsonic/globals-js` for JavaScript. C#, Rust and Mojo
+use `@tsonic/node-native` and `@tsonic/globals-native` from the libraries repository.
+Include each package once even for several selected targets. Use the same names for
+the editor paths of a new project. Include bindings for both hosts.
 Pack JSON, SIMD, GPU, memory and pointers separately. GPU imports SIMD. A package can
 supply different targets, as in [part 30](target-access/30-memory.md).
 
@@ -507,10 +510,8 @@ command uses Cargo. Neither links the Mojo runtime.
 Follow the [installed dependencies](13-modules.md#6-finding-a-library-name) when ordering
 the release. Prepare both native packages before their wrapper. The Rust
 libraries use the runtime crate in that wrapper. Release SIMD before GPU.
-Only `node-csharp` depends on its globals package at installation. Its project
-copies the macOS libcrypto supplied by `globals-csharp`. The Mojo and Rust Node
-packages carry the sources pinned from their globals repositories, and
-`node-js` uses Node’s own implementations and the installed Node declarations.
+Use the selected target's links and assets. No compiler package, test installation
+or new project depends on external Node type declarations.
 Release the launcher last so every documented target can be installed.
 
 Use `launcher/README.md` for `tsonic` and the files in `launcher/readmes` for
@@ -524,7 +525,7 @@ shared lock file.
 
 Before publication, prepare all four installations on both hosts. Combine
 only complete host inventories whose common archives are byte-identical.
-Run `starter.mjs` with all 26 archives and local Node and undici declarations.
+Run `starter.mjs` with all 22 archives.
 Generate one lock file from this set and use it with `npm ci` on both hosts.
 For both partial and complete trials, disable network access and package
 scripts, compare every installed Tsonic file with its archive, and verify
@@ -539,17 +540,9 @@ package includes the frontend licence, its own `LICENSE` and the corresponding
 `NOTICE-dotnet.txt` or `NOTICE-rust.txt`. Verify the installed version.
 
 Before staging a library, run `npm run prepack` if its package declares that
-script, except for `node-rust`, whose HTTP/2 preparation runs once in the
-fresh staging directory described below.
-The C# Node and globals archives include their project files, `docs/differences.md`,
-licences and runtime files. Use the provider checks against the pinned releases
-before packing. Under `runtimes/<system>/native`, Node supplies c-ares and
-nghttp2 for linux-x64 and osx-arm64. Globals supplies libcrypto for osx-arm64.
-Include the stamp for each library. Reject missing or extra files.
-For node-rust run the package's own HTTP/2 preparation in a fresh staging
-directory before inventory. It verifies the pinned nghttp2 source checksum.
-Include `build.rs`, `native/nghttp2/lib` and `native/nghttp2/COPYING`.
-Do not ship the preparation script, its cache or other build inputs.
+script. Use the library's declared archive inputs and verify the [shared
+source](16-our-libraries.md#5-common-source) revision and hashes. Reject
+unapproved native sources and dependencies, missing files and extra artifacts.
 
 Pack only the native commands. The installation tree of each command
 contains its executable and target files. No Node-hosted compiler,

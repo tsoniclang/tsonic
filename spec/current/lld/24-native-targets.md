@@ -148,6 +148,18 @@ Use one node for each body, each external function, each constant and each requi
 
 Answer Outside.gives by receipt and crosses by either direction. Compute `Selection.outside` once for the selection. Loans, delivered duties, Callers and targets read that same answer. Targets cannot construct Outside. Use the part 0 loan graph directly for accesses, crossings, supports and last uses. A stopped edge limits storage propagation only. The earlier `const n=list.count` cannot be delayed across `change(list)` when `use(n)` follows. Always keep the original temporary if the part 0 nesting proof fails.
 
+### Runtime providers
+
+Select one provision for each reached runtime operation at its closed arguments and delivery mode. Use checked identities. A provision is a direct native operation, a verified Tsonic instance or a mechanical adapter with typed dependencies. These are alternatives, never a retry after failure. Check signatures, modes, loan and effect contracts. External leaves use section 12. See [common source](16-our-libraries.md#5-common-source).
+
+During construction resolve private declarations with other imports. Reserve needed specializations through the existing application demand before publication. Check their bodies and ends under the ordinary limits. When a choice depends on the output, reserve the finite candidates and select only the needed one here. No new public entry, replacement main or amendment of a published program.
+
+Close the selected uses and provider requests together. Include dependencies introduced by layout, conversion, generated protocol parts, failures, implicit ends of captures and elements, delivery, cancellation and abandoned results. A direct leaf needs no generated support. Bind a host summary to its exact build. An emitter uses only resolved requests. A missing, ambiguous, incompatible or late request fails the build before output.
+
+Keep every dependency even when two requests have the same first-use row. Follow a private ordinary body once per closed provider using it, including reached indirect callees. An implementation asking for a runtime operation gives an edge with the requesting site and reason, even for a request for itself. Ordinary recursive calls alone give no such edge. A user callback starts a separate use. Its generated adapter and cleanup remain dependencies of the implementation. Recursive layout and release groups retain the rules of section 4.
+
+Walk the selected graph in discovery order with an explicit stack. Mark unseen, active and complete. An edge back to an active node refuses the first closed chain with its operations, types, sites and reasons under section 13. The walk takes linear work and storage. Check a timer that needs itself through a generated timeout, a map that calls itself, a cycle through the second use of a helper and a release, two entries sharing an acyclic helper, descending closed types, user recursion, an unused alternative and an unselected export.
+
 ## 3. State
 
 **Storage at a departure**
