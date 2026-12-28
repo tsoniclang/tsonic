@@ -105,6 +105,18 @@ export class Member implements ImplicitlyCopyable {
     }
 }
 
+export class ByteRange implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly start: Id<Expression>;
+    readonly end: Id<Expression>;
+
+    constructor(value: Id<Expression>, start: Id<Expression>, end: Id<Expression>) {
+        this.value = value;
+        this.start = start;
+        this.end = end;
+    }
+}
+
 export class Subscript implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly index: Id<Expression>;
@@ -153,4 +165,4 @@ export class TypeValue implements ImplicitlyCopyable {
 }
 
 export type Expression = Reference | Receiver | Intrinsic | TextLiteral | TruthLiteral | IntegerLiteral | FloatLiteral | AbsentLiteral | ListLiteral
-    | Invoke | Specialize | TypeValue | Unary | Binary | Choice | Take | Member | Load | Subscript | Named;
+    | Invoke | Specialize | TypeValue | Unary | Binary | Choice | Take | Member | Load | Subscript | ByteRange | Named;

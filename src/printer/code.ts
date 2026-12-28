@@ -5,7 +5,7 @@ import { Uint32Vector } from "@base/identity/uint32-vector";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import type { Binding } from "../tree/binding.js";
 import type { Block } from "../tree/block.js";
-import { Binary, Choice, type Expression, Invoke, ListLiteral, Load, Member, Subscript, Named, Receiver, Reference, Specialize, Take, TypeValue,
+import { Binary, ByteRange, Choice, type Expression, Invoke, ListLiteral, Load, Member, Subscript, Named, Receiver, Reference, Specialize, Take, TypeValue,
     Unary } from "../tree/expression.js";
 import { Intrinsic } from "../tree/intrinsic.js";
 import type { Method, StructItem } from "../tree/item.js";
@@ -47,6 +47,7 @@ export class Code {
         if (is<Take>(row)) return row.place;
         if (is<Member>(row)) return row.value;
         if (is<Subscript>(row)) return row.value;
+        if (is<ByteRange>(row)) return row.value;
         if (is<Load>(row)) return row.pointer;
         return is<Choice>(row) ? row.yes : null;
     }
@@ -97,6 +98,13 @@ export class Code {
         }
         if (is<Take>(row)) return this.text.out.text("^");
         if (is<Load>(row)) return this.text.out.text("[]");
+        if (is<ByteRange>(row)) {
+            this.text.out.text("[byte=");
+            this.expression(row.start, 0);
+            this.text.out.text(":");
+            this.expression(row.end, 0);
+            return this.text.out.text("]");
+        }
         if (is<Subscript>(row)) {
             this.text.out.text("[");
             this.expression(row.index, 0);

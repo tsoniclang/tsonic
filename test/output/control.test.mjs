@@ -484,3 +484,41 @@ export function main(): void {
     assert.doesNotMatch(entry, /\bnothing\b/);
     assert.equal(runOutput(files, "empty-classes"), "");
 });
+
+test("byte ranges check the owning text before order, and UTF-8 decodes own their bytes", () => {
+    const source = `
+function ranges(s: string, other: string): void {
+    const pos = s.find("π");
+    if (pos === null || s.slice(pos) !== "π🪴" || s.slice(s.start, pos) !== "a") throw new Error("range");
+    if (s.slice(s.end) !== "" || s.slice(pos, pos) !== "") throw new Error("empty");
+    if (s.slice(other.start, other.end) !== s) throw new Error("equal");
+    let checked = false;
+    const foreign = "another";
+    try { const part = s.slice(s.end, foreign.start); }
+    catch (error) { checked = error.message === "The position belongs to another text"; }
+    if (!checked) throw new Error("foreign");
+    try { const part = s.slice(s.end, s.start); }
+    catch (error) { if (error.message === "The end is before the start") return; }
+    throw new Error("order");
+}
+function decode(bytes: mut<uint8[]>): void {
+    const result = string.fromBytes(bytes);
+    bytes[0] = 65;
+    if (result === null || result !== "π") throw new Error("copy");
+    if (string.fromBytes(bytes.slice(1)) !== null) throw new Error("continuation");
+    const empty = string.fromBytes(bytes.slice(2));
+    if (empty === null || empty !== "") throw new Error("empty");
+}
+export function main(): void {
+    ranges("aπ🪴", "aπ🪴");
+    let bytes: uint8[] = [207, 128];
+    decode(bytes);
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.equal(entry.match(/String\(from_utf8=/g)?.length, 1);
+    assert.equal(entry.match(/\[byte=/g)?.length, 2);
+    assert.doesNotMatch(entry, /unsafe_from_utf8|import (?:sliceto|slicefrom|textfrombytes)\b/);
+    assert.equal(runOutput(files, "text-range"), "");
+});

@@ -18,8 +18,8 @@ import { onlyArm } from "../../layout/union.js";
 import { runtimeAfterpart, runtimeCodeatplace, runtimeComparetexts, runtimeContainstext,
     runtimeCountbytes, runtimeCountcharacters, runtimeEndstext, runtimeFindlastplace, runtimeFindplace, runtimeFindplacefrom,
     runtimeJointexts, runtimeLowertext, type RuntimeName, runtimeNextplace, runtimeOffset16, runtimeParsenumber,
-    runtimePlace16, runtimePreviousplace, runtimeReplaceevery, runtimeSlicefrom, runtimeSliceto, runtimeSplittext, runtimeStartstext,
-    runtimeTextbytes, runtimeTextend, runtimeTextfrombytes, runtimeTextfromcode, runtimeTextof16, runtimeTextof32, runtimeTextof64, runtimeTextstart,
+    runtimePlace16, runtimePreviousplace, runtimeReplaceevery, runtimeSplittext, runtimeStartstext,
+    runtimeTextbytes, runtimeTextend, runtimeTextfromcode, runtimeTextof16, runtimeTextof32, runtimeTextof64, runtimeTextstart,
     runtimeTrimtext, runtimeUppertext } from "../../runtime/catalog.js";
 import { Choice, type Expression, Reference } from "../../tree/expression.js";
 import { intrinsicString } from "../../tree/intrinsic.js";
@@ -31,6 +31,7 @@ import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { binary, type ExpressionId, integer, invoke, invoke1, text, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { viewed } from "../adapters/view.js";
+import { decode, range } from "./text-range.js";
 import { numberKind, typed } from "./number.js";
 import { input, inputType, plainCall, seen, variableOf } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
@@ -173,12 +174,12 @@ export function textCall(frame: mut<Frame>, source: Source, id: OperationId, ope
         const type = inputType(source, operation, 0);
         const bytes = input(frame, source, operation, 0);
         const view = viewed(frame.link, type, bytes);
-        return runtimeCall(frame.link, runtimeTextfrombytes, view);
+        return decode(frame.link, view);
     }
     if (built.same(builtIsEmpty)) return isEmpty(frame, source, operation);
     // With a position where the search begins, and with one or two ends of the part.
     if (built.same(builtFind)) return plainCall(frame, source, id, operation, operation.inputs.count === 2 ? runtimeFindplace : runtimeFindplacefrom);
-    if (built.same(builtSlice)) return plainCall(frame, source, id, operation, operation.inputs.count === 2 ? runtimeSlicefrom : runtimeSliceto);
+    if (built.same(builtSlice)) return range(frame, source, operation, id);
     if (built.same(builtJoin)) return joinList(frame, source, operation);
     throw new Error("An operation that does not belong here");
 }
