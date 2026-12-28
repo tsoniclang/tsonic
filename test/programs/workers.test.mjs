@@ -41,6 +41,7 @@ class Square implements Shape { area(): int32 { return 4; } }
 class Ticket {
     readonly ends: Shared<Atomic<int32>>;
     constructor(counter: owned<Shared<Atomic<int32>>>) { this.ends = move(counter); }
+    count(): int32 { return this.ends.value.load(); }
     @drop
     end(this: mut<Ticket>): void {
         this.ends.value.store(this.ends.value.load() + 1);
@@ -56,7 +57,7 @@ function preparation(): void {
     discard(() => move(initial));
     if (counter.value.load() !== 1) throw new Error("unstarted");
     let retained = new Ticket(copy(counter));
-    try { invoke((n: int32) => retained.ends.value.load() + n); }
+    try { invoke((n: int32) => retained.count() + n); }
     catch (e) { if (e.message !== "worker failure") throw move(e); }
     if (counter.value.load() !== 2) throw new Error("prepare");
     {
