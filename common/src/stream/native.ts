@@ -1,10 +1,14 @@
-import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "../atomic";
+import { Mutex } from "../mutex";
+import { replace } from "../ownership";
+import { Rc } from "../rc";
+import { Clone, Copy } from "lang:capabilities";
+
 import { FileRequest } from "../fs/open";
 
 export { FileRequest } from "../fs/open";
 
-export class Range implements ImplicitlyCopyable {
+export class Range implements Copy {
     readonly position: int64 | null;
     readonly count: uint32;
 
@@ -76,17 +80,17 @@ class State {
     }
 }
 
-export class Source implements Copyable {
-    private readonly state: Shared<Mutex<State>>;
+export class Source implements Clone {
+    private readonly state: Rc<Mutex<State>>;
 
     constructor(descriptor: int32 | null, file: boolean, request: FileRequest | null, autoClose: boolean, eof: boolean) {
-        this.state = new Shared<Mutex<State>>(new Mutex<State>(new State(descriptor, file, request, autoClose, eof)));
+        this.state = new Rc<Mutex<State>>(new Mutex<State>(new State(descriptor, file, request, autoClose, eof)));
     }
 
     fileRange(start: int64 | null, end: int64 | null, count: uint32): void {
         const first = start ?? int64(0);
         if (first < 0 || (end !== null && end < 0)) throw new Error("Invalid stream position");
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.opening || guard.value.reading || guard.value.writing || guard.value.ready !== null) {
             throw new Error("Cannot change a pending stream range");
         }
@@ -124,35 +128,35 @@ class Local {
     }
 }
 
-export class Port implements Copyable {
-    private readonly state: Shared<Mutex<State>>;
+export class Port implements Clone {
+    private readonly state: Rc<Mutex<State>>;
     private readonly owns: boolean;
-    private readonly local: Shared<Local>;
+    private readonly local: Rc<Local>;
 
-    constructor(state: Shared<Mutex<State>>, owns: boolean) {
-        this.state = copy(state);
+    constructor(state: Rc<Mutex<State>>, owns: boolean) {
+        this.state = state.clone();
         this.owns = owns;
-        this.local = new Shared<Local>(new Local());
+        this.local = new Rc<Local>(new Local());
     }
 
     standardDescriptor(): int32 | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.descriptor;
     }
 
     regular(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.file;
     }
 
     opening(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.request !== null;
     }
 
     // Null means there is no new job. Other adopters await the same open.
     startOpen(): FileRequest | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.check();
         if (this.local.value.closed.load() || guard.value.closed || guard.value.opening) return null;
         const request = guard.value.request;
@@ -162,7 +166,7 @@ export class Port implements Copyable {
 
     // A rejected result stays with the supplying job for release.
     opened(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed || !guard.value.opening) return false;
         guard.value.opening = false;
         guard.value.request = null;
@@ -170,14 +174,14 @@ export class Port implements Copyable {
     }
 
     failedFile(error: string): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed || guard.value.failure !== null) return false;
         guard.value.fail(error);
         return guard.value.autoClose && this.owns;
     }
 
     ended(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return this.local.value.closed.load() || guard.value.closed || guard.value.eof;
     }
 
@@ -188,7 +192,7 @@ export class Port implements Copyable {
     }
 
     readReady(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.check();
         if (this.local.value.closed.load() || guard.value.closed || guard.value.eof) return true;
         if (this.local.value.paused.load()) return false;
@@ -196,7 +200,7 @@ export class Port implements Copyable {
     }
 
     startRead(ahead: boolean): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (this.local.value.closed.load() || (ahead && this.local.value.paused.load())) return false;
         if (guard.value.request !== null || guard.value.closed || guard.value.eof || guard.value.failure !== null ||
             guard.value.reading || guard.value.ready !== null) return false;
@@ -205,7 +209,7 @@ export class Port implements Copyable {
     }
 
     readRange(): Range {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.check();
         if (!guard.value.reading || guard.value.closed) throw new Error("No pending read");
         return new Range(guard.value.position, guard.value.size());
@@ -213,16 +217,16 @@ export class Port implements Copyable {
 
     // Return true when the platform should retire an owned file or pipe.
     deliver(data: owned<uint8[]>, error: string | null): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed || !guard.value.reading) return false;
         guard.value.reading = false;
         if (error !== null) guard.value.fail(error);
-        else if (data.count > guard.value.size()) guard.value.fail("Invalid stream read count");
-        else if (data.count === 0) guard.value.eof = true;
+        else if (data.len() > guard.value.size()) guard.value.fail("Invalid stream read count");
+        else if (data.len() === 0) guard.value.eof = true;
         else {
-            guard.value.advance(data.count);
+            guard.value.advance(data.len());
             const left = guard.value.remaining;
-            if (left !== null) guard.value.remaining = left - uint64(data.count);
+            if (left !== null) guard.value.remaining = left - uint64(data.len());
             guard.value.ready = move(data);
             return false;
         }
@@ -230,7 +234,7 @@ export class Port implements Copyable {
     }
 
     takeBytes(): uint8[] | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.check();
         if (this.local.value.closed.load() || this.local.value.paused.load() || guard.value.closed) return null;
         return replace(guard.value.ready, null);
@@ -244,12 +248,12 @@ export class Port implements Copyable {
     }
 
     checkWrite(): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         this.writable(guard.value);
     }
 
     beginWrite(): int64 | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         this.writable(guard.value);
         if (guard.value.writing) throw new Error("Write already pending");
         guard.value.writing = true;
@@ -257,7 +261,7 @@ export class Port implements Copyable {
     }
 
     wroteFile(count: uint32): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed) return;
         if (!guard.value.writing) throw new Error("No pending write");
         guard.value.writing = false;
@@ -266,7 +270,7 @@ export class Port implements Copyable {
 
     // Call after flushing. A true result requests closePort on the same adoption.
     endWriting(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.finished) return false;
         this.writable(guard.value);
         if (guard.value.writing) throw new Error("Write still pending");
@@ -279,7 +283,7 @@ export class Port implements Copyable {
         if (this.local.value.closed.load()) return false;
         this.local.value.closed.store(true);
         if (!this.owns) return false;
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.closed) return false;
         if (guard.value.request !== null || guard.value.reading || guard.value.writing) {
             guard.value.fail("ERR_STREAM_PREMATURE_CLOSE: Premature close");

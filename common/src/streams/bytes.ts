@@ -14,7 +14,7 @@ export class ByteQueue {
         this.bytes = 0;
     }
 
-    count(): uint32 { return this.chunks.count(); }
+    count(): uint32 { return this.chunks.len(); }
     byteCount(): uint64 { return this.bytes; }
     isEmpty(): boolean { return !this.chunks.hasValue(); }
 
@@ -31,13 +31,13 @@ export class ByteQueue {
     }
 
     push(this: mut<ByteQueue>, chunk: owned<uint8[]>): void {
-        this.bytes += uint64(chunk.count);
+        this.bytes += uint64(chunk.len());
         this.chunks.push(move(chunk));
     }
 
     take(this: mut<ByteQueue>): uint8[] {
         const chunk = this.chunks.take();
-        this.bytes -= uint64(chunk.count);
+        this.bytes -= uint64(chunk.len());
         return move(chunk);
     }
 

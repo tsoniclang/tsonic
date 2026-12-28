@@ -1,5 +1,8 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "../mutex";
+import { replace } from "../ownership";
+import { Rc } from "../rc";
+import { Clone } from "lang:capabilities";
+
 import { type Endpoint, close, standard } from "platform:io";
 import { ready } from "../executor/broker";
 import { read, write } from "../io";
@@ -9,19 +12,19 @@ import { Waiters } from "../streams/wait";
 import { advanceWrite } from "../stream";
 import { FileRequest, Source, Port, Range, fileRequest as fileSource, standard as standardSource, pipe } from "./native";
 
-export class NativeStream implements Copyable {
+export class NativeStream implements Clone {
     readonly source: Source;
-    readonly handle: Shared<Mutex<Endpoint | null>>;
+    readonly handle: Rc<Mutex<Endpoint | null>>;
     readonly changed: Waiters;
 
     constructor(source: owned<Source>, endpoint: Endpoint | null) {
         this.source = move(source);
-        this.handle = new Shared<Mutex<Endpoint | null>>(new Mutex<Endpoint | null>(endpoint));
+        this.handle = new Rc<Mutex<Endpoint | null>>(new Mutex<Endpoint | null>(endpoint));
         this.changed = new Waiters();
     }
 
     endpoint(): Endpoint {
-        using guard = this.handle.value.lock();
+        let guard = this.handle.value.lock();
         const handle = guard.value;
         if (handle === null) throw new Error("ERR_STREAM_DESTROYED: stream closed");
         return handle;
@@ -30,7 +33,7 @@ export class NativeStream implements Copyable {
     release(): void {
         let endpoint: Endpoint | null = null;
         {
-            using guard = this.handle.value.lock();
+            let guard = this.handle.value.lock();
             endpoint = replace(guard.value, null);
         }
         if (endpoint !== null) close(endpoint);
@@ -61,7 +64,7 @@ async function opening(stream: owned<NativeStream>, port: owned<Port>, request: 
     try {
         const endpoint = await pooled<Endpoint>(() => openJob(move(request)));
         if (port.opened()) {
-            using guard = stream.handle.value.lock();
+            let guard = stream.handle.value.lock();
             guard.value = endpoint;
         } else close(endpoint);
     } catch (error) {
@@ -105,30 +108,30 @@ class Jobs {
     constructor() { this.pending = null; }
 }
 
-export class NativePort implements Copyable {
+export class NativePort implements Clone {
     readonly stream: NativeStream;
     readonly state: Port;
-    private readonly jobs: Shared<Mutex<Jobs>>;
+    private readonly jobs: Rc<Mutex<Jobs>>;
 
     constructor(stream: NativeStream, owns: boolean) {
-        this.stream = copy(stream);
+        this.stream = stream.clone();
         this.state = stream.source.adopt(owns);
-        this.jobs = new Shared<Mutex<Jobs>>(new Mutex<Jobs>(new Jobs()));
+        this.jobs = new Rc<Mutex<Jobs>>(new Mutex<Jobs>(new Jobs()));
         const request = this.state.startOpen();
-        if (request !== null) this.install(opening(copy(stream), copy(this.state), request));
+        if (request !== null) this.install(opening(stream.clone(), this.state.clone(), request));
     }
 
     private install(task: owned<Task<void> | null>): void {
         let retired: Task<void> | null = null;
         {
-            using guard = this.jobs.value.lock();
+            let guard = this.jobs.value.lock();
             retired = replace(guard.value.pending, move(task));
         }
     }
 
     request(ahead: boolean): void {
         if (this.state.regular() && this.state.startRead(ahead)) {
-            this.install(reading(copy(this.stream), copy(this.state)));
+            this.install(reading(this.stream.clone(), this.state.clone()));
         }
     }
 
@@ -190,12 +193,12 @@ class WriteJob {
 
 function writeJob(job: owned<WriteJob>): void {
     let offset: uint32 = 0;
-    while (offset < job.bytes.count) {
+    while (offset < job.bytes.len()) {
         const at = job.position;
         if (at !== null && at > int64(0x7fffffffffffffff) - int64(offset)) throw new Error("File position overflow");
         const n = write(job.endpoint, job.bytes.slice(offset), at === null ? null : at + int64(offset));
         if (n === null) throw new Error("EPIPE: broken pipe");
-        offset = advanceWrite(job.bytes.count, offset, n, true);
+        offset = advanceWrite(job.bytes.len(), offset, n, true);
     }
 }
 
@@ -205,13 +208,13 @@ async function waitOpen(port: owned<NativePort>): Task<void> {
 }
 
 export async function writePort(port: owned<NativePort>, data: owned<uint8[]>): Task<boolean> {
-    await waitOpen(copy(port));
+    await waitOpen(port.clone());
     const endpoint = port.stream.endpoint();
     if (port.state.regular()) {
-        const count = data.count;
+        const count = data.len();
         const job = new WriteJob(endpoint, move(data), port.state.beginWrite());
         try {
-            await pooled<void>(() => writeJob(move(job)));
+            await pooled(() => writeJob(move(job)));
             port.state.checkWrite();
             port.state.wroteFile(count);
         } catch (error) {
@@ -222,19 +225,19 @@ export async function writePort(port: owned<NativePort>, data: owned<uint8[]>): 
     }
     let offset: uint32 = 0;
     let waited = false;
-    while (offset < data.count) {
+    while (offset < data.len()) {
         port.state.checkWrite();
         const count = write(endpoint, data.slice(offset), null);
         if (count === null) throw new Error("EPIPE: broken pipe");
         if (count === 0) {
             await ready(endpoint, true);
             waited = true;
-        } else offset = advanceWrite(data.count, offset, count, false);
+        } else offset = advanceWrite(data.len(), offset, count, false);
     }
     return waited;
 }
 
 export async function hostEnd(port: owned<NativePort>): Task<void> {
-    await waitOpen(copy(port));
+    await waitOpen(port.clone());
     if (port.state.endWriting()) port.close();
 }
