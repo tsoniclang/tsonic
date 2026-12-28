@@ -27,10 +27,8 @@ struct Keep[T: Movable](Movable):
 
     @always_inline
     def __deinit__(deinit self):
-        comptime if conforms_to(Self.T, Deinitable):
-            _ = self.value^
-        else:
-            self.value^.deinit_assert_empty()
+        self.empty()
+        self.value^.deinit_assert_empty()
 
     @always_inline
     def there(self) -> Bool:
@@ -38,11 +36,9 @@ struct Keep[T: Movable](Movable):
 
     @always_inline
     def empty(mut self):
-        comptime if conforms_to(Self.T, Deinitable):
-            self.value = None
-        else:
-            self.value^.deinit_assert_empty()
-            self.value = None
+        comptime if conforms_to(Self.T, Movable & Deinitable):
+            if self.value:
+                _ = self.value.take().open()
 
     @always_inline
     def at(ref self) -> ref[origin_of(self.value.value().value)] Self.T:
@@ -50,8 +46,8 @@ struct Keep[T: Movable](Movable):
 
     @always_inline
     def fill(mut self, var value: Self.T):
-        comptime if not conforms_to(Self.T, Deinitable):
-            self.value^.deinit_assert_empty()
+        self.empty()
+        self.value^.deinit_assert_empty()
         self.value = Held(value^)
 
     @always_inline

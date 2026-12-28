@@ -529,6 +529,6 @@ the frame is still active. Dropping the action never stops the task.
 Keep the ordinary task and function layouts when these roles are
 absent. Never retain a reference into the executor across a call.
 
-Check installed node:console, node:dns, node:dns/promises,
-node:fs/promises, js:timers, node:timers, js:performance and
-node:http2 in one batch through the emitted application.
+Check the installed modules together through emitted applications.
+Include console output, name resolution, file access, timers,
+performance measurements and HTTP/2.

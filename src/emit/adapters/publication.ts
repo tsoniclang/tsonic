@@ -291,8 +291,8 @@ function consume(link: mut<Link>, result: TypeId, loop: ExpressionId, key: Expre
     const action = link.tree.block(takeResult);
     const rejection = link.tree.block(failed);
     add(link, body, new Protect(action, new Handler(caught, rejection), null));
-    const answer = take(link.tree, error);
-    deliver(link, loop, key, answer, body);
+    const failure = take(link.tree, error);
+    deliver(link, loop, key, failure, body);
 }
 
 function pauseWorker(link: mut<Link>, result: TypeId, loop: ExpressionId, key: ExpressionId, cell: ExpressionId, place: ExpressionId, body: mut<IdList<Statement>>): void {

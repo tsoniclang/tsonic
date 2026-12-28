@@ -97,7 +97,7 @@ function workerProblem(program: Program, layout: Layout, site: External): string
 
 function functionProblem(program: Program, layout: Layout, position: uint32, site: External, links: SuppliedLinks): string | null {
     const role = site.rules.effects.runtime;
-    if (role === "task.spawn" || role === "thread.spawn") return workerProblem(program, layout, site);
+    if (role !== null && (role === "task.spawn" || role === "thread.spawn")) return workerProblem(program, layout, site);
     for (let i: uint32 = 0; i < rowCount(links.required); i += 1) {
         const bound: borrow<TypeBound> = rowAt(links.required, i);
         if (!is<uint32>(bound.id) || bound.id !== position) continue;
