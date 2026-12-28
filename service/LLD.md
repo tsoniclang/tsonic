@@ -98,7 +98,8 @@ Lease. A stale token gives EBADF. Reject a token of the wrong resource
 kind. Map the checked bridge/io reader to io. Mojo uses this interface.
 
 Install private readers under bridge for the selected file operations.
-Re-export their public names in `platform-rust/consumer/fs.ts`. Dispatch
+Re-export their public names including Entries and directoryEntries in
+`platform-rust/consumer/fs.ts`. Check this installed export list. Dispatch
 changeMode on the text or Endpoint alternative in the consumer. Use two
 private checked roots in `platform-rust/src/bridge/mode.ts` to call the
 same Rust operation. Keep the public parameter names, union and mode
@@ -111,8 +112,8 @@ use one inner operation returning an owned File. Only the transfer
 producer consumes that File with
 [IntoRawFd](https://doc.rust-lang.org/std/os/fd/trait.IntoRawFd.html)
 before an Endpoint exists. A fixed reply delivers a fresh descriptor.
-Only C# uses it. Guard received descriptors on success before any
-further fallible work. Adopt once or close on failed adoption. A failed
+Only C# uses it. Check corrupt reply padding reaches the terminal
+stop operation. Guard received descriptors before ordinary fallible work. Adopt once or close on failed adoption. A failed
 status delivers no ownership. Keep borrowed descriptors under leases
 only for the duration of the call. Do not retire an Endpoint for transfer.
 
