@@ -81,9 +81,18 @@ Keep the declaring file's real home for types across re-exports. A project
 needs no npm name or manifest. Distinguish two installations and two
 directories containing `pen.js`. Include the consulted declarations, the
 source and its format evidence in the state checked at link. Emit the
-selected file in place with the escaped path from the output (section 8).
-The output directory cannot select another copy by name. Retain the
-installed resolution checks for ordinary package names.
+selected file in place. Use the escaped path from the output for the
+application. For a dependency use the package name and subpath only
+when the isolated Node lookup reaches that exact real file (part 13 B9).
+Otherwise use its escaped path. Retain the installed resolution checks
+for ordinary package names.
+
+Part 21 §7 protects the reader's inputs even for an unused import. Keep
+the spelling used before resolving a link. Register the declaration,
+its consulted type dependencies, source and package metadata through
+`output.uses` when supplying links. Preserve the selected order of calls.
+Check a declaration re-exported from the output folder. The writer must
+refuse replacement with FILE04 and keep that declaration intact.
 
 Exercise both transports, changed inputs, missing and invalid files, two
 equal basenames, a re-export, a class and a call. Check the emitted import
