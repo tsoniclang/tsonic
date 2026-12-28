@@ -216,3 +216,30 @@ Keep the cursor inside the sequence. On cancellation close its input
 and release it without further reads. Check chained encodings, raw
 deflate, adjacent gzip members, a split header, empty input, cancellation
 and a truncated final chunk in the joint run.
+
+## 9. Fetch integrity
+
+`common:network/integrity` supplies only the SHA-256, SHA-384 and
+SHA-512 digest needed by fetch. The provider still parses the metadata
+and selects the strongest recognized algorithm. Collect the decoded
+body once. Lend its bytes for this synchronous calculation. Compare
+the padded or unpadded base64 values in their existing normalized form.
+Return a fresh readable response on a match and fail on mismatch.
+Do not load the public crypto provider.
+
+Use [RFC 6234 §§4–6](https://www.rfc-editor.org/rfc/rfc6234#section-6).
+Use the same big-endian padded word reader and output byte order as §7.
+The byte length is uint32. Count bits and rounded block positions in
+uint64, including the mandatory one bit. The upper eight length bytes
+of a SHA-384 or SHA-512 block are always zero. No padded copy of the
+message is needed.
+
+Use the eight prescribed initial words for each digest. Keep a
+sixteen-word schedule. The shared round function works on uint32 for
+64 rounds or uint64 for 80. The rotations, logical shifts, constants
+and wrapping additions must all use the selected width. SHA-384 takes
+six final words with its own initial state. The other two take all
+eight. Never use a SHA-512 prefix with the SHA-512 initial values as
+SHA-384. Reject an unknown width. Joint cases include published empty
+and abc vectors, lengths 55, 56, 63, 64, 111, 112, 127 and 128, mixed
+metadata strengths and a one-byte mismatch after decompression.

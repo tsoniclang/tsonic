@@ -494,3 +494,11 @@ The copyable common:compression.Compression(format, decompress, members) owns sy
 ### File watch delivery
 
 Start the one receive loop with common:tasks.background after opening the registration. A weak owner prevents a retained receive loop from keeping the public watcher alive. Closing the registration interrupts its outstanding wait. No other watch task launcher or event loop is needed.
+
+### Util and incremental text decoding
+
+Keep Node labels and ERR_ENCODING_NOT_SUPPORTED at node:util. The two native providers use one common:text implementation of TextEncoder, the shared TextDecoder, options, labels, UTF-8, UTF-16 and Windows-1252. Node accepts the additional labels already listed in util/labels. Use ordinary typed input and a mutable decoder in common. No ICU, platform converter or native decoder handle. Neither js:intl nor the global list of accepted labels changes.
+
+Use [Encoding Standard decoding](https://encoding.spec.whatwg.org/) and its [indexes](https://encoding.spec.whatwg.org/indexes.json). Generate the single-byte indexes that the additional labels reach and the Big5, EUC-KR, GB18030, JIS 0208 and JIS 0212 tables. Use the shared integer-table reader. Keep an unmapped entry distinct from U+0000. GBK shares GB18030 decoding. Use the GB18030 ranges and reserved gap. Retain the Big5 two-scalar exceptions, Shift_JIS private-use range, EUC-JP plane selection and the ISO-2022-JP escape and output states. Never guess an encoding from the data.
+
+Own only unfinished bytes between calls. On malformed input consume the invalid prefix, replay following bytes as required and emit a replacement, or fail with ERR_ENCODING_INVALID_ENCODED_DATA in fatal mode. Final input consumes an incomplete prefix as an error. Reset after final input or failure. Verify every split of a multibyte character, restored ASCII after an invalid prefix, empty final input, fatal recovery, escape changes, supplementary output, and the standard decoder options. Keep Node inspection, formatting, argument parsing, terminal styling and environment parsing in their existing typed owners.
