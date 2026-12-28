@@ -28,9 +28,11 @@ trailing point, signed infinity, overflow and underflow in the joint run.
 
 ## 2. js:math
 
-Keep the public class, constants and Number queries in
-`globals-native/src/math.ts`. Start with the operators of part 2 and
-the rounding rule of part 16.
+Expose Math from `globals-native/src/math.ts`. Keep Number queries there
+alongside the number functions of §1. Define the Math class and its
+constants once in `common/src/numbers/math.ts`. That class owns the
+only calls to `platform:math`. There is no extra forwarding function
+per method. Start with part 2 operators and the part 16 rounding rule.
 
 * Use wrapping int32 multiplication for imul, conversion through
   float32 for fround and floating exponentiation for pow. Check the
