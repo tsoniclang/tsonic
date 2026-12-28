@@ -1,19 +1,15 @@
-declare function mkdir(path: string, mode: int64): void;
-declare function unlink(path: string): void;
-declare function rmdir(path: string): void;
-declare function symlink(target: string, path: string): void;
-declare function link(target: string, path: string): void;
+import { mkdir, unlink, rmdir, symlink, link } from "std.os";
 
 export function createDirectory(path: string, mode: uint32): void {
-    mkdir(path, int64(mode));
+    unsafe(() => mkdir(path, int64(mode)));
 }
 
-export function removeFile(path: string): void { unlink(path); }
-export function removeFolder(path: string): void { rmdir(path); }
+export function removeFile(path: string): void { unsafe(() => unlink(path)); }
+export function removeFolder(path: string): void { unsafe(() => rmdir(path)); }
 
 export function createLink(target: string, path: string, symbolic: boolean): void {
-    if (symbolic) symlink(target, path);
-    else link(target, path);
+    if (symbolic) unsafe(() => symlink(target, path));
+    else unsafe(() => link(target, path));
 }
 
 export {

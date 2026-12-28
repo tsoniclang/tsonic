@@ -1,7 +1,0 @@
-{
-    "mkdir": {"foreign": {"module": "std.os", "name": "mkdir"}, "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}, {}]},
-    "unlink": {"foreign": {"module": "std.os", "name": "unlink"}, "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}]},
-    "rmdir": {"foreign": {"module": "std.os", "name": "rmdir"}, "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}]},
-    "symlink": {"foreign": {"module": "std.os", "name": "symlink"}, "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}, {"escapes": "no"}]},
-    "link": {"foreign": {"module": "std.os", "name": "link"}, "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}, {"escapes": "no"}]}
-}

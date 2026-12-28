@@ -1,11 +1,9 @@
-import { read } from "../system/worker";
-import { inotify_init1, inotify_add_watch, inotify_rm_watch } from "./linux";
-import { kqueue, fcntl, kevent_ } from "./darwin";
 import { File, OpenOptions } from "std::fs";
 import { Error as IoError } from "std::io";
 import { CString } from "std::ffi";
 import { size_of, zeroed } from "std::mem";
 import {
+    read, inotify_init1, inotify_add_watch, inotify_rm_watch, kqueue, fcntl, kevent_,
     inotify_event, IN_NONBLOCK, IN_CLOEXEC,
     IN_MODIFY, IN_ATTRIB, IN_CREATE, IN_DELETE, IN_MOVED_FROM, IN_MOVED_TO, IN_MOVE_SELF,
     IN_DELETE_SELF, IN_UNMOUNT, IN_IGNORED, IN_Q_OVERFLOW, IN_ONLYDIR, IN_DONT_FOLLOW, IN_ISDIR,

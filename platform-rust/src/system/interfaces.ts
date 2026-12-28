@@ -1,9 +1,9 @@
-import { getifaddrs, freeifaddrs } from "./worker";
 import { Pointer, address as firstAddress, copyPrefix } from "../pointers";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import { Ipv4Addr, Ipv6Addr } from "std::net";
 import {
+    getifaddrs, freeifaddrs,
     sockaddr, c_char, IF_NAMESIZE, ifaddrs, IFF_LOOPBACK, AF_INET, AF_INET6, AF_LINK, AF_PACKET,
     sockaddr_in, sockaddr_in6, sockaddr_ll, sockaddr_dl, ntohl
 } from "libc";

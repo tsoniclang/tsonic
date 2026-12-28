@@ -1,8 +1,0 @@
-{
-    "getrlimit": {
-        "foreign": {"module": "libc", "name": "getrlimit"},
-        "thread": "any", "fails": false, "reenters": false,
-        "requires": {"text": "Use the address space resource and a writable limit record."},
-        "inputs": [{}, {"writes": ["replace", "none"], "escapes": "no"}]
-    }
-}

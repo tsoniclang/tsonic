@@ -1,4 +1,3 @@
-import { access, statfs_, utimensat } from "./system/worker";
 import {
     metadata, symlink_metadata, Metadata, read_link, read_dir, FileType,
     remove_file, remove_dir, remove_dir_all, hard_link, rename as renamePath, DirBuilder,
@@ -8,7 +7,7 @@ import { chown, lchown, symlink } from "std::os::unix::fs";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
-import { statfs, timespec, AT_FDCWD, AT_SYMLINK_NOFOLLOW, O_SYNC } from "libc";
+import { access, statfs_, utimensat, statfs, timespec, AT_FDCWD, AT_SYMLINK_NOFOLLOW, O_SYNC } from "libc";
 import { adopt, file as leasedFile, Endpoint } from "./io";
 import { now } from "./clock";
 

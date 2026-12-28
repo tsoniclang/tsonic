@@ -1,9 +1,9 @@
-import { waitpid } from "../system/worker";
 import { File } from "std::fs";
 import { Error as IoError, pipe } from "std::io";
 import { zeroed } from "std::mem";
 import { Builder } from "std::thread";
 import {
+    waitpid,
     kill, EINTR, ECHILD, ESRCH, WNOHANG, WIFEXITED, WEXITSTATUS, WIFSIGNALED, WTERMSIG,
     syscall, SYS_pidfd_open, kqueue, kevent, kevent_, timespec, fcntl, F_SETFD, FD_CLOEXEC,
     EVFILT_PROC, EV_ADD, EV_ONESHOT, NOTE_EXIT

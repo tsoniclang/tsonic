@@ -1,17 +1,13 @@
-import { getuid, geteuid, getgid, getegid, getrusage, getgroups } from "./system/worker";
-import { getrlimit as linuxLimit } from "./process/linux";
-import { getrlimit as darwinLimit, pthread_self, pthread_mach_thread_np, thread_info, proc_pidinfo } from "./process/darwin";
 import { address } from "./pointers";
 import { adopt, Endpoint } from "./io";
 import { processSlot } from "./loop";
 import { register as registerSignal, unregister } from "./process/signals";
-import { EINVAL } from "libc";
 import { File, read_to_string } from "std::fs";
-import { umask } from "libc";
 import { linux } from "./system/host";
 import { size_of, zeroed } from "std::mem";
 import {
-    setuid, seteuid, setgid, setegid,
+    EINVAL, umask, getuid, geteuid, getgid, getegid, setuid, seteuid, setgid, setegid,
+    getrusage, getgroups, getrlimit, pthread_self, pthread_mach_thread_np, thread_info, proc_pidinfo,
     rusage, RUSAGE_SELF, RUSAGE_THREAD,
     thread_basic_info,
     THREAD_BASIC_INFO, THREAD_BASIC_INFO_COUNT, KERN_SUCCESS,
@@ -102,11 +98,7 @@ export function initializeGroups(user: string, extraGroup: uint32): void {
 
 export function addressLimit(): int64 | null {
     let limit = unsafe(() => zeroed<rlimit>());
-    if (linux()) {
-        if (unsafe(() => linuxLimit(RLIMIT_AS, limit)) !== 0) throw IoError.last_os_error();
-    } else {
-        if (unsafe(() => darwinLimit(RLIMIT_AS, limit)) !== 0) throw IoError.last_os_error();
-    }
+    if (unsafe(() => getrlimit(RLIMIT_AS, limit)) !== 0) throw IoError.last_os_error();
     const value = limit.rlim_cur;
     if (value === RLIM_INFINITY) return null;
     if (value > uint64(9223372036854775807)) throw new Error("EOVERFLOW: Address limit exceeds int64");

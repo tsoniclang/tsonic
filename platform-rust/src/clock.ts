@@ -1,6 +1,5 @@
 import { zeroed } from "std::mem";
-import { clock_gettime } from "./system/worker";
-import { timespec, CLOCK_REALTIME, CLOCK_MONOTONIC } from "libc";
+import { clock_gettime, timespec, CLOCK_REALTIME, CLOCK_MONOTONIC } from "libc";
 import { Error as IoError } from "std::io";
 
 function nanos(seconds: int64, fraction: int64): int64 {
