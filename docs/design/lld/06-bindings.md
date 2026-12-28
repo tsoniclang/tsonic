@@ -461,3 +461,9 @@ signature. Pin each managed input for the duration of the call and
 release earlier pins if a later preparation fails. Recovered physical
 addresses have no managed owner. Refuse signatures that would lose an
 origin required by the result.
+
+For an imported layout query, read the generic parameter flags, its
+unmanaged marker and the count of constraints together. Expect one
+constraint for the unmanaged parameter and zero for an unconstrained
+one. Compare counts in the unsigned metadata row domain. Refuse other
+constraints before exposing a parameter as `Plain`.
