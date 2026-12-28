@@ -12,6 +12,8 @@ spec: ["BOUNDARIES.md", "lld/14-descriptions.md", "lld/09-concurrency.md"]
 
 If the [platform reader](packages.md#find-the-owner-of-a-name) can describe a library operation, import it directly. Use `declare function` when you supply the implementation in another language yourself. The declaration has a signature and ends in a semicolon. The rest of the program calls it like an ordinary function.
 
+For a symbol in an archive, a runtime key or a raw pointer input, see [Binding a platform operation](platform-bindings.md).
+
 For the C# or Rust version of each project, use the [C#](../csharp/native-files.md)
 or [Rust](../rust/native-files.md) setup. Choose just that target in
 `tsonic.json`. Keep the Tsonic declarations, the rules file and the caller.

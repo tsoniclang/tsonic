@@ -161,6 +161,7 @@ Start with a small program and work through the groups in order, or choose a cha
 - [Project settings](modules/settings.md)
 - [Using an installed package](modules/packages.md)
 - [Writing a source library](modules/writing-libraries.md)
+- [Binding a platform operation](modules/platform-bindings.md)
 - [Declaring an outside function](modules/external.md)
 - [Writing a native file](modules/native-files.md)
 - [Classes from outside the program](modules/external-classes.md)
