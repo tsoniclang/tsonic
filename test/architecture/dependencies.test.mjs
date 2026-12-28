@@ -187,22 +187,29 @@ test("library dependencies and native module imports", async context => {
     if (process.env.TSONIC_MOJO_RELEASE) assert.ok(base, "supply the library trees");
     if (!base) return context.skip("no separate library tree supplied");
     const rows = inventory();
-    for (const name of await packagePaths(base)) {
+    for (const { name, manifest: packaged } of await packagePaths(base)) {
         const path = join(base, name);
-        const pkg = await manifest(join(path, "package.json"));
-        rows.add("library", pkg.name, own.has(pkg.name));
-        dependencies(pkg, rows.add);
+        let area = name;
+        if (packaged) {
+            const pkg = await manifest(join(path, "package.json"));
+            area = pkg.name;
+            rows.add("library", area, own.has(area));
+            dependencies(pkg, rows.add);
+        }
         if (existsSync(join(path, "package-lock.json"))) locked(await manifest(join(path, "package-lock.json")), rows.add);
         const native = join(path, "pixi.toml");
-        if (existsSync(native)) pixi(await read(native), pkg.name, rows.add);
-        await sources(join(path, "src"), pkg.name, rows.add);
+        if (existsSync(native)) pixi(await read(native), area, rows.add);
+        await sources(join(path, "src"), area, rows.add);
     }
     report(context, rows);
 });
 
 test("package discovery includes new libraries and reports half a package", () => {
-    assert.equal(packageRoot("libs/test", ["architecture"]), false);
-    assert.equal(packageRoot("libs/new", ["src", "package.json"]), true);
+    assert.equal(packageRoot("libs/test", ["architecture"]), null);
+    assert.deepEqual(packageRoot("libs/new", ["src", "package.json"]), { name: "libs/new", manifest: true });
+    assert.deepEqual(packageRoot("libs/common", ["src"]), { name: "libs/common", manifest: false });
+    assert.deepEqual(packageRoot("libs/common", ["src", "package.json"]), { name: "libs/common", manifest: true });
+    assert.throws(() => packageRoot("libs/common", ["package.json"]), /missing src/);
     assert.throws(() => packageRoot("libs/new", ["src"]), /missing package.json/);
     assert.throws(() => packageRoot("libs/new", ["package.json"]), /missing src/);
 });

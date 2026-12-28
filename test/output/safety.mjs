@@ -147,7 +147,7 @@ export async function outstanding(files, packages) {
     }
     for (const file of files) collect(counts, "output", file.path, file.text);
     if (packages) {
-        for (const pkg of await packagePaths(packages)) {
+        for (const { name: pkg } of await packagePaths(packages)) {
             await directory(counts, "package", join(packages, pkg, "src"), pkg + "/src/");
         }
     }
