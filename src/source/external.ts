@@ -123,8 +123,10 @@ export class OperationSupport implements ImplicitlyCopyable {
     readonly unsupported: string | null;
 
     readonly foreign: ForeignLink | null;
+    readonly fixed: boolean;
 
-    constructor(condition: string | null, unsupported: string | null, foreign: ForeignLink | null) {
+    constructor(condition: string | null, unsupported: string | null, foreign: ForeignLink | null, fixed: boolean) {
+        this.fixed = fixed;
         this.foreign = foreign;
         this.condition = condition;
         this.unsupported = unsupported;
@@ -161,12 +163,14 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly device: DeviceOperation | null;
     readonly runtime: string | null;
     readonly foreign: ForeignLink | null;
+    readonly fixed: boolean;
     readonly noResultCalls: boolean;
 
     constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport,
         device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean) {
         this.runtime = runtime;
         this.foreign = support.foreign;
+        this.fixed = support.fixed;
         this.noResultCalls = noResultCalls;
         this.device = device;
         this.mayFail = failures.entry;
@@ -181,7 +185,7 @@ export class OperationRule implements ImplicitlyCopyable {
 
     applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
         const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
-        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason, this.foreign), this.device, this.runtime, this.noResultCalls);
+        return new OperationRule(failure, ends, this.independent, new OperationSupport(this.condition, reason, this.foreign, this.fixed), this.device, this.runtime, this.noResultCalls);
     }
 }
 

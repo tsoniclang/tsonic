@@ -14,7 +14,7 @@ import { PartialCall } from "../inputs/callee.js";
 import { Solution } from "./solutions.js";
 import { CheckedCall, DeclaredCall, Invocation, OpenCall, type Selection } from "./calls.js";
 import { type Context } from "../context/context.js";
-import { ScalarCall } from "../values/conversions.js";
+import { CharacterCall, ScalarCall } from "../values/conversions.js";
 import { NewError } from "../branches/errors.js";
 import { bound } from "./effects.js";
 import { ExternalUse } from "./externals.js";
@@ -112,10 +112,12 @@ export class Apply implements ImplicitlyCopyable {
             const result = target.apply(context, rows, node, results.pop(), reports);
             return result === null ? faulty(context, rows, node) : result;
         }
-        if (is<ScalarCall>(target)) {
+        if (is<ScalarCall | CharacterCall>(target)) {
             const operand = results.pop();
             if (is<Faulty>(rows.expressions.at(operand).meaning)) return faulty(context, rows, node);
-            const converted = target.select(context, rows, operand, reports);
+            const converted = is<ScalarCall>(target)
+                ? target.select(context, rows, operand, reports)
+                : target.literal(context, rows, operand, reports);
             return converted === null ? faulty(context, rows, node) : converted;
         }
         if (is<PartialCall | Overloads>(target)) {

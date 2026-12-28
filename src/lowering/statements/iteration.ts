@@ -10,7 +10,7 @@ import { domainUInt32 } from "../../names/declarations/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { opAdd } from "../../syntax/tokens/operators.js";
-import { kindBoolean, kindString, kindUInt32, hasEntries, kindEntry, kindAsyncSequence } from "../../types/domains/domains.js";
+import { kindChar, kindBoolean, kindString, kindUInt32, hasEntries, kindEntry, kindAsyncSequence } from "../../types/domains/domains.js";
 import { modeWrapping, NumericOperation, relationLess } from "../../types/domains/operators.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
@@ -135,7 +135,7 @@ export class Walk implements ImplicitlyCopyable {
                 if (other !== null) this.part(frame, rows, other, entry, false);
                 return;
             }
-            const type = frame.targets.primitive(kindUInt32);
+            const type = kind.same(kindString) ? frame.targets.primitive(kindChar) : frame.targets.primitive(kindUInt32);
             const next = frame.temporary(type);
             if (kind.same(kindString)) {
                 frame.emit(this.origin, new Advance(this.source, new Scalar(next), end));

@@ -220,7 +220,7 @@ $ check
 ! tsonic.json:2:13 SET03 Names that begin with tsonic belong to no library.
 ! tsonic.json:3:13 SET03 The field main is the path of a file in the folder of the sources that ends in .ts.
 ! tsonic.json:5:5 SET03 The field files is a path with the placeholders that it allows.
-! tsonic.json:6:5 SET03 The field native is a path with the placeholders that it allows.
+! tsonic.json:6:5 SET02 The field native is not known.
 ! tsonic.json:7:5 SET03 The field output is a folder that is apart from the package itself and its sources.
 ! tsonic.json:8:22 SET03 Only texts that are not empty can stand here.
 ! tsonic.json:8:25 SET03 The module a is there twice.
@@ -303,7 +303,7 @@ $ check
 ! tsonic.json:3:13 SET03 The field main is the path of a file in the folder of the sources that ends in .ts.
 ! tsonic.json:4:15 SET03 The field source is a folder inside of the package.
 ! tsonic.json:5:5 SET03 The field files is a path with the placeholders that it allows.
-! tsonic.json:6:5 SET03 The field native is a path with the placeholders that it allows.
+! tsonic.json:6:5 SET02 The field native is not known.
 ! tsonic.json:7:5 SET03 The field output is a path with the placeholders that it allows.
 ! tsonic.json:8:17 SET03 Only texts that are not empty can stand here.
 ! tsonic.json:8:21 SET03 Only texts that are not empty can stand here.

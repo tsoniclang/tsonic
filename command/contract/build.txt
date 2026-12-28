@@ -375,28 +375,25 @@ $ build
 = 3
 - out
 
-== two packages with the same native file have a link each
+== two packages that import native files have a link to each source root
 -- tsonic.json
-{ "main": "src/main.ts", "targets": { "x": { "links": true } }, "native": "of-{target}/{path}" }
+{ "main": "src/main.ts", "targets": { "x": { "links": true } } }
 -- installed
 words@1 packages/words
 -- src/main.ts
-import { half } from "./native";
+import { half } from "./of-x/native.native";
+import { other } from "./of-x/more.native";
 import { whole } from "acme/native";
-export function main(): void { half(3.0); whole(3.0); }
--- src/native.ts
-export declare function half(value: float64): float64;
--- src/native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+export function main(): void { half(); other(); whole(); }
 -- src/of-x/native.native
 half
+-- src/of-x/more.native
+other
 -- packages/words/tsonic.json
-{ "name": "acme", "targets": ["x"] }
--- packages/words/src/native.ts
-export declare function whole(value: float64): float64;
--- packages/words/src/native.rules.json
-{ "whole": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
--- packages/words/src/native.native
+{ "name": "acme", "targets": ["x"], "source": "lib" }
+-- packages/words/lib/native.ts
+export { whole } from "./native.native";
+-- packages/words/lib/native.native
 whole
 $ build
 > Wrote out/x
@@ -412,19 +409,15 @@ $ build
 = 0
 + src/of-x/native.native
 half
-+ packages/words/src/native.native
++ packages/words/lib/native.native
 whole
 
 == a link must not lead to a folder with the output
 -- tsonic.json
 { "main": "main.ts", "source": ".", "targets": { "x": { "links": true } } }
 -- main.ts
-import { half } from "./native";
-export function main(): void { half(3.0); }
--- native.ts
-export declare function half(value: float64): float64;
--- native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+import { half } from "./native.native";
+export function main(): void { half(); }
 -- native.native
 half
 $ check

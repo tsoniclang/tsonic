@@ -247,7 +247,7 @@ An element or entry is a step of a place. A slice operation lends a part, and a 
 | --- | --- | --- |
 | Array, list, slice | `Element` supplies a position below the extent fixed at entry. | Read loan of the element |
 | Map or set | `Entry` supplies the position of a live entry in insertion order, skipping removed entries. | Read loans of the key and, for a map, its value |
-| Text | `Scalar` advances by one Unicode scalar. | Owned `uint32` |
+| Text | `Scalar` advances by one Unicode scalar. | Owned `char` |
 | Sequence or asynchronous sequence | `Produce` requests the next item and can fail. An asynchronous request can also suspend. | An owned value, possibly null |
 
 The position of the current element or entry remains valid through cleanup of the round, independently of native cursor progress. After a produced item, `continue` ends the item and requests the next one. Leaving the loop early ends the item and closes the producer once. Exhaustion and failure consume the producer. See [iteration and delegation](lld/15-iteration-and-async.md).

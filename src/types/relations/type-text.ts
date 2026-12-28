@@ -4,7 +4,7 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../../platform/list.js";
 import { appendText, createText, finishText, type TextPieces } from "../../platform/unicode.js";
-import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue,
+import { kindChar, kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue,
     kindString, kindRecord, kindUnion, kindVariable, kindVoid, kindEntry } from "../domains/domains.js";
 import type { Types } from "../formation/formation.js";
 import { whole } from "../domains/integers.js";
@@ -199,6 +199,7 @@ export class TypeWriter<S extends TypeSource> {
         }
         else if (kind.same(kindStaticValue)) this.value(source.types().staticValue(type));
         else if (kind.same(kindBoolean)) this.text("boolean");
+        else if (kind.same(kindChar)) this.text("char");
         else if (kind.same(kindString)) this.text("string");
         else if (kind.same(kindAbsence)) this.text("null");
         else if (kind.same(kindNever)) this.text("never");

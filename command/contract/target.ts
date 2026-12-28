@@ -9,6 +9,7 @@ import type { Program } from "@program/rows/program";
 import { programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { shown } from "../package/sources";
 import { Output } from "../output/output";
 import { Answer, OmittedInput, OmittedType } from "../project/answer";
 import { Plan } from "../project/plan";
@@ -24,7 +25,8 @@ export class Invented<Backend extends Target> implements Target {
     private flag: boolean;
     private suffix: string;
     private unavailable: boolean;
-    // Whether the output links to the native files of each package that has the module `native.ts`.
+    // Link each installation that supplied an explicitly imported file once.
+    private linked: Set<string>;
     private links: boolean;
     // The path of one more file, right or wrong.
     private more: string | null;
@@ -40,6 +42,7 @@ export class Invented<Backend extends Target> implements Target {
         this.suffix = ".native";
         this.unavailable = false;
         this.links = false;
+        this.linked = new Set<string>();
         this.more = null;
         this.reads = null;
         this.requests = [];
@@ -49,7 +52,6 @@ export class Invented<Backend extends Target> implements Target {
     name(): string { return "x"; }
     program(): string { return "tsonic-x 1.0.0"; }
     sourceEnding(): string { return this.suffix; }
-    ending(): string { return ".native"; }
     input(content: owned<uint8[]>): InputBytes { return this.backend.input(move(content)); }
 
     configure(this: mut<Invented<Backend>>, own: mut<Fields>, plan: mut<Plan>): void {
@@ -107,9 +109,10 @@ export class Invented<Backend extends Target> implements Target {
             const path = use.source;
             if (path !== null) {
                 const name = readFileSync(path, "utf8").trim();
+                if (this.links) this.linked.add(use.instance);
                 const instance = `file@${use.instance}`;
                 const id = `${instance}/${use.specifier}`;
-                answer.module(instance, use.specifier, path, name);
+                answer.module(instance, use.specifier, shown(path), name);
                 answer.item(id, name, name, `export declare function ${name}(): int32;`);
                 operation(answer, id);
                 answer.found(row, instance, use.specifier);
@@ -191,12 +194,8 @@ export class Invented<Backend extends Target> implements Target {
                 return;
             }
             if (row.module === "refused.ts") output.refuseAt(row.instance, row.module, 7, "X01", "The platform x cannot build this.");
-            if (row.module === "native.ts") {
-                const native = plan.native(row.instance, row.module) ?? "";
-                if (this.links) output.link(`native/${row.instance}`, row.instance);
-                if (!existsSync(native)) output.refuseAt(row.instance, row.module, 0, "X02", "The native file is missing.");
-            }
         }
+        for (const instance of this.linked) output.link(`native/${instance}`, instance);
         for (const entry of plan.entries) lines.add(`entry ${entry.module} ${entry.name}`);
         lines.add(`flag ${this.flag}`);
         lines.add(`asked ${this.asked}`);

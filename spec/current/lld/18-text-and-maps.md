@@ -20,7 +20,10 @@ Text, maps and sets share the rules below. See [target coverage](../../../docs/h
 | `a.split(b)`, `parts.join(b)` | a `string[]`, and one text from it. A `Slice<string>` has `join` too. |
 | `a.replaceAll(b, c)` | a text under [literal replacement](program/checked-program.md#results) |
 | `a.trim()`, `a.upper()`, `a.lower()` | a text under the [text and pattern rules](program/checked-program.md#language-faults) |
-| `for (const c of text)` | each character as its number, a `uint32` |
+| `for (const c of text)` | each scalar as a `char` |
+| `char("a")` | One Unicode scalar. The argument must be a string literal with exactly one scalar. |
+| `c.code` for a `char` | `uint32`, its scalar number |
+| `c.code8`, `c.code16` | `uint8` or `uint16`, one UTF-8 or UTF-16 unit. Also on known single-character text as for `"a".code`. |
 | `"a".code` | the number of the character, a constant. The text is known at compile time and has exactly one character, otherwise it is an error. |
 | `int32.parse(a)`, and so for each number type | the number, or `null` |
 | `string.fromCode(c)`, `string.fromBytes(data)` | a text, or `null` if the input is not valid. Bytes are UTF-8. `data` is a `Slice<uint8>`, so a whole list or a part of one fits. |
@@ -135,7 +138,23 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 
 **Templates.** The parser asks the scanner for one piece of text after the other, and reads the expression in `${…}` with the same parser as everywhere, because only the parser knows where a pattern begins (part 19, section 3). A piece is a `TextLiteral`, and empty pieces are left out. A template without `${` is a `TextLiteral` alone. A line break in a template is one line feed, whatever the file has. The escapes are those of a string, and `` \` `` and `\$`. A template with a function in front of it is refused.
 
-**Characters.** `for (const c of text)` uses [Advance with Scalar](program/checked-program.md#traversal). It produces a uint32 scalar. Only the target knows how many storage units it traverses. No surrogate half can be an item.
+**Characters.** `for (const c of text)` uses [Advance with Scalar](program/checked-program.md#traversal). It produces a `char`. Only the target knows how many storage units it traverses. No surrogate half can be an item.
+
+A `char` is an immutable, implicitly copyable 32-bit value in U+0000 through
+U+10FFFF excluding U+D800 through U+DFFF. It has no ownership duties. Its
+type remains distinct from every number and text through inference, overloads,
+constant evaluation and publication. There is no arithmetic, numeric cast
+or inference of a character from text. The checker binds the declaration
+from `lang:basics` and checks the literal before forming a scalar constant.
+Equality, inequality and all four ordering operations compare two characters
+by scalar value. A switch uses the same values and equality.
+
+A single UTF-8 unit requires a scalar at most U+007F. A single UTF-16 unit
+requires one at most U+FFFF. Apply the text constant rule below also to
+`.code8` and `.code16`. Refuse a known non-fitting value with TEXT01 at the
+member. On an unknown character use the checked operation at that member,
+with the failure edge and cleanups of part 8. Never truncate or take the
+first unit. The rules for `uint16("😀".code)` and `Position.code` stay intact.
 
 **Comparing positions** is a `Compare` with the subject `position`. It can fail, because the texts have to be equal.
 
@@ -197,6 +216,8 @@ Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except 
 | `builtOffset8`, `builtAt8` | T, P; T, N | N; P or `null` |
 | `builtOffset16`, `builtAt16` | T, P; T, N | N; P or `null` |
 | `builtAfter` | P, T | P or `null` |
+| `builtCharCode` | `char` | N |
+| `builtCode8`, `builtCode16` | `char` | `uint8`, `uint16`. Fail with `faultConversionRange` if the scalar needs several units. |
 | `builtNext`, `builtPrevious`, `builtCode` | P | P or `null`, P or `null`, N or `null` |
 
 - `find` with a start, `slice`, `offset8` and `offset16` fail with `faultForeign` if a position belongs to an unequal text, and `slice` then with `faultOrder` if the end is before the start. A `Compare` of positions fails with `faultForeign`. The texts of the errors are in `types/domains/operators`.

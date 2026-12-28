@@ -1,6 +1,7 @@
+import { Siblings } from "../../syntax/nodes/children.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
-import { issueCALL06, issueSIG01 } from "../../diagnostics/codes.js";
+import { issueBODY05, issueCALL06, issueSIG01 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -11,7 +12,7 @@ import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { FieldHeader } from "../../signatures/types/publication.js";
+import { CallableHeader, FieldHeader } from "../../signatures/types/publication.js";
 import { Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
 import { builtLock } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -24,7 +25,7 @@ import { madeForm } from "./computed.js";
 import { CheckedCall, DeclaredCall, Invocation, OpenCall, type Selection } from "../calls/calls.js";
 import { PartialCall } from "../inputs/callee.js";
 import type { Context } from "../context/context.js";
-import { ScalarCall } from "../values/conversions.js";
+import { CharacterCall, ScalarCall } from "../values/conversions.js";
 import { NewError } from "../branches/errors.js";
 import { acknowledged, refused } from "../calls/externals.js";
 import { misplacedLock } from "../branches/guards.js";
@@ -69,6 +70,13 @@ function doubt(context: mut<Context>, rows: mut<TypedRows>): void {
 }
 
 // The steps of the calls and of the array literals in one expression.
+function fixed(context: Context, family: Family): boolean {
+    const header = context.headers.at(family.first);
+    if (!is<CallableHeader>(header)) return false;
+    const slot = header.external;
+    return slot !== null && context.headers.rules(slot).effects.fixed;
+}
+
 export class Calls {
     stack: Stack;
     // The call that may take a lock.
@@ -83,6 +91,28 @@ export class Calls {
         this.waiting = createList<Brackets>();
         this.solving = createList<Solving>();
         this.locking = locking;
+    }
+
+    // A fixed native member uses the usual static lookup, overload selection and call lowering.
+    staticValue(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, request: Request, data: Member,
+        reports: mut<Reports>): boolean {
+        const root = this.stack.base;
+        const bindings = context.bindings;
+        if (root === null || !bindings.named(root)) return false;
+        const binding = bindings.value(root);
+        if (!is<ClassValue>(binding)) return false;
+        const node = request.node;
+        const name = data.name.of(node);
+        const family = member(context, binding.owner, name, null, reports);
+        if (family === null) {
+            this.stack.results.append(faulty(context, rows, node));
+            return true;
+        }
+        if (!fixed(context, family)) return false;
+        const read = new Invocation(node, node, new Siblings(0, 0), request.checked, request.expected);
+        const selected = read.chosen(context, family, null, null, reports);
+        this.arguments(context, rows, read, selected, reports);
+        return true;
     }
 
     call(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
@@ -151,6 +181,11 @@ export class Calls {
             this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
             const family = member(context, binding.owner, name, null, reports);
+            if (family !== null && fixed(context, family)) {
+                reports.report(Finding.expected(issueBODY05, syntax.span(name), null, "Callable"));
+                this.stack.results.append(faulty(context, rows, invocation.node));
+                return;
+            }
             if (family === null) doubt(context, rows);
             const selected = family === null ? null : invocation.chosen(context, family, null, null, reports);
             this.arguments(context, rows, invocation, selected, reports);
@@ -520,6 +555,7 @@ export class Calls {
                     : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
                 this.input(context, invocation, position, input);
             } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
+            else if (is<CharacterCall>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
             else if (is<ScalarCall>(target)) this.stack.push(new Request(node, target.input(context, node), invocation.checked,false));
             else {
                 // The type of `copy(2)` comes from its operand alone.

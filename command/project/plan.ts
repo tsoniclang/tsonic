@@ -1,6 +1,6 @@
 // What is built, and where its parts are.
 import type { EventPlan, FailurePlan, BrokerNames, BrokerPlan, ExecutorNames, ExecutorPlan } from "@public/program";
-import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
+import { cleaned, holds, staysInside, within } from "../settings/paths";
 import { Entries } from "../settings/exports";
 import { Span, TextValue } from "../settings/value";
 
@@ -65,12 +65,10 @@ export class Provider {
 
 class PackagePaths {
     readonly folder: string;
-    readonly pattern: string;
     readonly source: string;
 
-    constructor(folder: string, source: string, pattern: string) {
+    constructor(folder: string, source: string) {
         this.folder = folder;
-        this.pattern = pattern;
         this.source = source;
     }
 }
@@ -91,7 +89,7 @@ export class Plan implements Entries {
     linux: boolean | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
-    private natives: Map<string, PackagePaths>;
+    private packages: Map<string, PackagePaths>;
 
     constructor(folder: string, source: string, output: string, test: boolean) {
         this.test = test;
@@ -106,7 +104,7 @@ export class Plan implements Entries {
         this.broker = null;
         this.linux = null;
         this.strays = [];
-        this.natives = new Map<string, PackagePaths>();
+        this.packages = new Map<string, PackagePaths>();
     }
 
     // `path` is that of the file for all targets, from the package.
@@ -160,28 +158,17 @@ export class Plan implements Entries {
         this.providers.add(new Provider(wrapper, specifier));
     }
 
-    // `pattern` has `{path}` for the path of a module without its ending.
-    natively(this: mut<Plan>, instance: string, folder: string, source: string, pattern: string): void {
-        this.natives.set(instance, new PackagePaths(folder, source, pattern));
+    packagePaths(this: mut<Plan>, instance: string, folder: string, source: string): void {
+        this.packages.set(instance, new PackagePaths(folder, source));
     }
 
-    packageFolder(instance: string): string {
-        if (!this.natives.has(instance)) throw new Error(`Unknown package instance ${instance}`);
-        return this.natives[instance].folder;
+    private paths(instance: string): borrow<PackagePaths, this> {
+        if (!this.packages.has(instance)) throw new Error(`Unknown package instance ${instance}`);
+        return this.packages[instance];
     }
 
-    // The source root of this installation, including files in different subfolders.
-    nativeFolder(instance: string): string {
-        if (!this.natives.has(instance)) throw new Error(`Unknown package instance ${instance}`);
-        return this.natives[instance].source;
-    }
-
-    // The native file of a module, or `null` for a package without Tsonic sources.
-    native(instance: string, module: string): string | null {
-        if (!this.natives.has(instance)) return null;
-        const end = module.findLast(".ts") ?? module.end;
-        return replaced(this.natives[instance].pattern, "{path}", module.slice(module.start, end));
-    }
+    packageFolder(instance: string): string { return this.paths(instance).folder; }
+    sourceFolder(instance: string): string { return this.paths(instance).source; }
 }
 
 function moduleIn(source: string, path: string): string | null {

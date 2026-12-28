@@ -1,20 +1,18 @@
-== functions without a body have a file with rules
+== the native implementation is selected by an explicit path
 -- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"], "native": "{target}/{path}" }
+{ "main": "src/main.ts", "targets": ["x"] }
 -- src/main.ts
-import { half } from "./native";
-export function main(): void { half(3.0); }
--- src/native.ts
-export declare function half(value: float64): float64;
--- src/native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
+import { half } from "./chosen/value.native";
+export function main(): void { half(); }
+-- src/main.native
+half
 $ check
-! src/native.ts:1:1 X02 The native file is missing.
+! src/main.ts:1:22 LINK07 "./chosen/value.native" No installed library and no library of the target has this name. There is no native source file at src/chosen/value.native.
 = 1
--- src/x/native.native
-code
+-- src/chosen/value.native
+half
 $ check
-> Checked 2 modules
+> Checked 1 modules
 = 0
 
 == a foreign link names a package archive and the slot of a mutable byte count

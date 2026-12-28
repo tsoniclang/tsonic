@@ -1,3 +1,4 @@
+import { beside } from "../../names/declarations/declaration.js";
 // The contract of an external operation: what is stated about its declaration, and the careful value for everything else.
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../../diagnostics/codes.js";
 import { chargeHeaders } from "../../diagnostics/dimensions.js";
@@ -7,7 +8,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallRule, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, ByteCount, ForeignFact, calledDuring, calledForeign,
-    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, Residual, RuntimeRole, type Statement, type Subject,
+    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, Residual, RuntimeRole, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
     subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -54,6 +55,7 @@ class Link {
 // What is stated about the operation as a whole.
 class Whole {
     link: Link;
+    fixed: boolean;
     runtime: string | null;
     noResultCalls: boolean;
     reenters: boolean | null;
@@ -72,6 +74,7 @@ class Whole {
 
     constructor(item: Item) {
         this.link = new Link();
+        this.fixed = false;
         this.runtime = null;
         this.noResultCalls = false;
         this.reenters = null;
@@ -103,6 +106,7 @@ class Whole {
             }
             else if (is<ForeignFact>(fact)) this.link.learn(fact);
             else if (is<RuntimeRole>(fact)) this.runtime = fact.key;
+            else if (is<FixedValue>(fact)) this.fixed = true;
             else if (is<NoResultCalls>(fact)) this.noResultCalls = true;
             else if (is<Reenters>(fact)) this.reenters = fact.possible;
             else if (is<Fails>(fact)) {
@@ -444,6 +448,27 @@ function linkedInput(types: Types, input: Input, stated: Stated, linked: boolean
 }
 
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
+function fixedMember(whole: Whole, bindings: Bindings, head: ExternalHead, types: Types, item: Item): boolean {
+    if (!whole.fixed) return true;
+    const syntax = bindings.syntax();
+    const node = bindings.definition(head.declaration);
+    const owner = head.owner;
+    if (owner === null || head.receiver !== null || !beside(syntax.production(node)) || types.open(owner)
+        || typeParameterCount(syntax, node) !== 0 || bindings.siblings(head.declaration).count() !== 1
+        || !syntax.fileOf(node).parsed.unit().described() || item.place.start === null) return false;
+    const signature = head.signature;
+    if (types.parameterCount(signature) !== 0 || !types.resultType(signature).same(owner)
+        || !types.resultBinding(signature).access.value()) return false;
+    if (whole.fails || whole.reenters !== false || whole.independent !== true || whole.ends === false
+        || whole.requires === null || whole.requires.condition !== null || whole.link.stated()
+        || whole.runtime !== null || whole.device || whole.execution !== null || whole.close !== null) return false;
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        const row = item.at(i);
+        if (!row.subject.same(subjectWhole) || is<MarkerFact | DeviceFact>(row.fact)) return false;
+    }
+    return true;
+}
+
 function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const syntax = bindings.syntax();
     const node = bindings.definition(head.declaration);
@@ -468,6 +493,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const arity = typeParameterCount(syntax, node);
     if (!placed(item, count, arity, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
         || (whole.link.stated() && (link === null || !foreignSignature(whole, head, types, arity)))
+        || !fixedMember(whole, bindings, head, types, item)
         || !markerSignature(item, head, types, arity) || !deviceRule(whole, head, types, arity)
         || (whole.ends !== null && ends !== null && whole.ends !== ends)) {
         reports.report(Finding.plain(issueEXTERNAL02, site, null));
@@ -507,7 +533,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     if (!valid || places === null) return null;
     const condition = requires.condition;
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place) : null;
-    const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported, link);
+    const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported, link, whole.fixed);
     const failures = new Failures(whole.fails, whole.execution, whole.close);
     const effects = new OperationRule(failures, ends, independent, support, device, whole.runtime, whole.noResultCalls);
     const key = whole.runtime;

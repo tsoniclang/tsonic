@@ -12,7 +12,7 @@ Iteration, asynchronous functions and generators share the rules below. See [tar
 | --- | --- | --- |
 | an array `T[N]`, a list `T[]`, a `Slice<T>`, and a class that implements `Indexed<T>` | a loan of the element, for reading | lent for reading. It cannot be changed, moved or lent for change. |
 | `Sequence<T>` | an owned value | belongs to the loop |
-| `string` | each character as a `uint32`, built ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)) | lent for reading |
+| `string` | each character as a `char`, built ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)) | lent for reading |
 | `Map`, `Set` | loans of the key and the value, or of the key ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)) | lent for reading |
 
     interface Indexed<T> {

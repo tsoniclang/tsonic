@@ -45,7 +45,7 @@ import { fixedInput, operatorOverloads } from "../inference/overloads.js";
 import { Apply } from "../calls/application.js";
 import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Replacing, Require, Settle, Then, Through, Weave,
     Selector, Sources } from "./tasks.js";
-import { SelectField, entryName, missingShared } from "../collections/members.js";
+import { SelectField, entryName } from "../collections/members.js";
 import { domainFloat64 } from "../../names/declarations/standard.js";
 import { woven } from "../branches/joining.js";
 import { LiteralInput, writtenNumber } from "../values/literals.js";
@@ -259,10 +259,7 @@ class Spine {
         } else if (is<Member>(data) && !context.bindings.pointed(node)) {
             const receiver = data.receiver.of(node);
             this.calls.stack.base = ungroup(syntax, receiver);
-            if (missingShared(context, this.calls.stack.base, data.name.of(node), reports)) {
-                this.calls.stack.results.append(faulty(context, rows, node));
-                return;
-            }
+            if (this.calls.staticValue(context, rows, request, data, reports)) return;
             this.calls.stack.push(new SelectField(node, data.name.of(node)));
             this.calls.stack.push(request.child(receiver, null));
         } else if (is<Call | Construct>(data)) {

@@ -7,7 +7,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
-import { kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord,
+import { kindChar, kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord,
     kindString, kindUnion, kindVoid, insideAt, kindEntry } from "../domains/domains.js";
 import { type borrow, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
@@ -144,7 +144,7 @@ function bare(types: Types, type: TypeId, open: boolean): boolean {
     const kind = types.kind(type);
     if (kind.library()) return insideAt(kind) === null;
     if (kind.open()) return !open || !types.arbitrary(type);
-    return kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindVoid)
+    return kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString) || kind.same(kindVoid)
         || kind.same(kindNever) || kind.same(kindEntry);
 }
 

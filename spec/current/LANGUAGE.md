@@ -133,7 +133,7 @@ list or claim one of its roles.
 | --- | --- |
 | `lang:numbers` | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64` |
 | `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace` |
-| `lang:basics` | `is`, `Task` (also accepts `Promise`), `Error` |
+| `lang:basics` | `char`, `is`, `Task` (also accepts `Promise`), `Error` |
 | `lang:collections` | `Slice`, `Map`, `Set` |
 | `lang:sharing` | `Shared`, `Weak` |
 | `lang:capabilities` | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `Plain` |
@@ -149,8 +149,8 @@ list or claim one of its roles.
 | `lang:interop` | `Unknown`, `cname` |
 
 `lang:defaults` re-exports the first five modules except `bfloat16`.
-These 26 names are in scope when the package leaves out `autoImport`.
-Import the other 51 where needed. `lang:all` re-exports all 77.
+These 27 names are in scope when the package leaves out `autoImport`.
+Import the other 51 where needed. `lang:all` re-exports all 78.
 Both use ordinary exports and introduce no identities. Numeric names
 also supply the conversion functions. Write `@reference`, `@drop` and
 `@finish` with the imported decorators. The names in `lang:ast` describe
@@ -500,6 +500,14 @@ only the escapes below. Each `H` is one hexadecimal digit.
 | `u{H…}` | One or more hexadecimal digits with value at most U+10FFFF |
 | Physical LF, CR, CRLF, U+2028 or U+2029 | Line continuation contributing no character |
 
+A `char` is one Unicode scalar, held in 32 bits. Write `char("a")` or
+`char("😀")` with a literal of exactly one scalar. A string literal on its
+own always has type `string`. There is no conversion from a variable or
+from a number. Compare two characters by scalar value or use character
+cases in a `switch`. Read `c.code` for the `uint32` number. Read `c.code8`
+or `c.code16` only if a single UTF-8 or UTF-16 unit can hold it. See
+[characters and code units](lld/18-text-and-maps.md#1-text).
+
 Decoded text consists of Unicode scalars. A pair such as `\uD83D\uDE00`
 produces 😀. Unpaired surrogates, malformed hex or Unicode escapes,
 decimal escapes other than the allowed zero, and octal escapes are errors
@@ -562,7 +570,7 @@ file has.
   loop is left, so a change inside is LOAN02. An `await` or a `yield` inside
   requires proof for each live loan, with SUSPEND03 on failure
   ([part 9](lld/09-concurrency.md#loops-that-wait)). Each item is a loan of the element or of the key of a set, a
-  character of a text as a `uint32`, or an entry of a map: `item.key` and
+  character of a text as a `char`, or an entry of a map: `item.key` and
   `item.value` are loans, and `item` alone is no value (MAP02). A map and a
   set give their entries in the order in which the keys were added. The items
   of a sequence are owned, and leaving the loop early closes the sequence once. The item is a new `const` in each

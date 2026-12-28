@@ -9,7 +9,7 @@ import { CallableHeader } from "../../signatures/types/publication.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { ForEach } from "../../syntax/nodes/statement.js";
-import { kindSequence, kindString, kindUInt32, insideAt, kindArray, kindMap, kindAsyncSequence, steps } from "../../types/domains/domains.js";
+import { kindSequence, kindString, kindChar, insideAt, kindArray, kindMap, kindAsyncSequence, steps } from "../../types/domains/domains.js";
 import { ownedPassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
@@ -85,7 +85,7 @@ export class Visited implements ImplicitlyCopyable {
             return new Visited(id, rows.expressions.at(asking.at).type, asking, data.item.of(node), holds);
         }
         const bound = stepped ? null : kind.same(kindArray) ? types.argument(value.type, 1) : value.type;
-        const element = text ? types.existingPrimitive(kindUInt32) : types.argument(value.type, 0);
+        const element = text ? types.existingPrimitive(kindChar) : types.argument(value.type, 0);
         const holds = leaves(context, rows, start, null);
         return new Visited(id, element, bound, data.item.of(node), holds);
     }

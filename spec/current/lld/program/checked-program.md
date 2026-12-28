@@ -301,7 +301,7 @@ The rows fix each scope boundary, the destination of each Borrow and the transfe
 
 Each operation row has an origin. A failure in the last column is direct unless the row explicitly names cleanup. The separate control rows also account for cleanup on every departure.
 
-`SlotId`, `PlaceId` and other suffixed ids name rows in their owning body or program. `Run<Slot>` is a run of slot identities. Inputs called Operand are read where the step says read. A Taken transfers at its take. A numeric domain fixes bit width, signedness or floating format. The operator, relation, conversion rule and arithmetic policy select the precise scalar operation including overflow and rounding. The right operand of a shift or integer power is uint32. A Compare subject selects a number domain, boolean, text, position or identity. A true fails allows the check to fail. For a check with a failure field this field is the same logical answer used by fails(operation) for that check. There is no separate choice of effect. Result types and modes come from the referenced slots. Marks identify the exact scope and loop. A Pin names the path whose stability begins here. Unpin pairs with its hold even on targets where neither emits an instruction. The two Bound comparisons distinguish equality without arithmetic on the length.
+`SlotId`, `PlaceId` and other suffixed ids name rows in their owning body or program. `Run<Slot>` is a run of slot identities. Inputs called Operand are read where the step says read. A Taken transfers at its take. A numeric domain fixes bit width, signedness or floating format. The operator, relation, conversion rule and arithmetic policy select the precise scalar operation including overflow and rounding. The right operand of a shift or integer power is uint32. A Compare subject selects a number domain, character, boolean, text, position or identity. A true fails allows the check to fail. For a check with a failure field this field is the same logical answer used by fails(operation) for that check. There is no separate choice of effect. Result types and modes come from the referenced slots. Marks identify the exact scope and loop. A Pin names the path whose stability begins here. Unpin pairs with its hold even on targets where neither emits an instruction. The two Bound comparisons distinguish equality without arithmetic on the length.
 
     KnownCallable = Id<Instance> | Id<Closure> | Id<External>
     Exit = ReturnExit | ThrowExit | BreakExit | ContinueExit
@@ -410,7 +410,7 @@ A fresh activation starts before the first item. Each request selects one item o
 | --- | --- | --- |
 | Element | Read an array, list or slice in increasing order from zero below its extent fixed at entry. | Read source. On success put the current relative uint32 position in at. Borrow `source.TargetStep.ElementStep(at, null)` for reading. Keep the exact offset and backing of the view. |
 | Entry | Read live entries of a map or set in insertion order, skipping gaps. Removal followed by reinsertion places the key last. | Read source. On success put the present entry in at as Own of Primitive(Entry). Borrow `source.TargetStep.EntryStep(at, true)` for the key and, for a map, then `EntryStep(at, false)` on the same base for the value. There is no program pair. A transient native pair preserves these accesses. |
-| Scalar | Read text in Unicode scalar order from left to right. | Read source. On success put the owned uint32 character number in value. A native storage offset or surrogate half is never an item. |
+| Scalar | Read text in Unicode scalar order from left to right. | Read source. On success put the owned `char` in value. A native storage offset or surrogate half is never an item. |
 | Produce | Take the owned sequence in delivery order. | Take source. On success put the producer back into source once and then put the owned item into value. On exhaustion or failure consume the producer without a result. Only a waiting request can suspend and receive close. |
 
 The Borrow and Write steps in the bindings are separate operations. The request itself never takes or copies a stored collection element. Transfer a produced item to its binding or, for delegation, to Yield. Progress belongs to this loop activation. **The current position stays valid through its last use in the round, including cleanup. It is distinct from progress toward the next item.** A nested traversal has its own progress and position.
@@ -517,6 +517,9 @@ For a constructor, complete the object at delivery after finalizers. If construc
 | `builtAfter` | read position, read text | Read at position and test prefix. Give following position or null. | none |
 | `builtNext` | read position | Give next position or null. | none |
 | `builtPrevious` | read position | Give preceding position or null. | none |
+| `builtCharCode` | read character | Give its scalar number as uint32. | none |
+| `builtCode8` | read character | Give its only UTF-8 unit as uint8. | conversion range above U+007F |
+| `builtCode16` | read character | Give its only UTF-16 unit as uint16. | conversion range above U+FFFF |
 | `builtCode` | read position | Give character number or null. | none |
 | `builtParse` | read text | Parse in selected number type. Give number or null. | none |
 | `builtFromCode` | own number | Give one-character text or null. | none |

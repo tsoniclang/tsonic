@@ -1,3 +1,4 @@
+import { domainUInt32 } from "../../names/declarations/standard.js";
 import { ClassHeader } from "../../signatures/types/publication.js";
 import { issueBODY03 } from "../../diagnostics/codes.js";
 import { Advice } from "../../diagnostics/detail.js";
@@ -7,7 +8,7 @@ import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/cor
 import { Binary, Conditional } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Part } from "../../syntax/nodes/parts.js";
-import { kindArray, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
+import { kindChar, kindArray, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { compareExternal, compareIdentity, comparePosition, compareText, compareTruth, type CompareSubject, type PlainSubject } from "../../types/domains/operators.js";
 import { accepts, joinAbsence } from "../../types/relations/relations.js";
 import { ClassType, ownedPassing, type TypeId } from "../../types/rows/type-rows.js";
@@ -152,6 +153,7 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     const type = first.same(kindNever) ? right.type : left.type;
     const comparison = classComparison(context, type);
     const open = types.openNumbers(type) !== null;
+    if (first.same(kindChar) && second.same(kindChar)) return domainUInt32;
     if (comparison === null && !open && domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindPosition)
         && !subject.same(kindNever)) {
         return invalidOperand(context, left, "Scalar", null, reports);

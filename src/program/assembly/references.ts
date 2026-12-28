@@ -1,3 +1,4 @@
+import { scalarValue } from "../../types/domains/value.js";
 import { Id } from "../../base/identity/id.js";
 import { fits } from "../../base/order/range.js";
 import type { Body } from "../../core/bodies/body.js";
@@ -9,7 +10,7 @@ import type { ClassLayout, Field, InterfaceLayout } from "../../core/storage/lay
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
-import { kindAbsence, kindArray, kindBoolean, kindCallable, kindIndex, kindList, kindRegExp, kindString, kindUInt32, kindUnion,
+import { kindChar, kindAbsence, kindArray, kindBoolean, kindCallable, kindIndex, kindList, kindRegExp, kindString, kindUInt32, kindUnion,
     numeric } from "../../types/domains/domains.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import type { Program } from "../rows/program.js";
@@ -100,6 +101,10 @@ export function validConstant(program: Program, value: Constant, id: ConstantId)
     if (type === null || type.position >= program.types.count()) return false;
     const kind = program.types.kind(type);
     if (is<ScalarConstant>(value)) {
+        if (kind.same(kindChar)) {
+            const bits = value.value.bits;
+            return value.value.kind.same(kindChar) && bits.high === 0 && scalarValue(bits.low);
+        }
         if (kind.same(kindIndex)) {
             const size = program.types.size(program.types.extent(type));
             return size !== null && value.value.kind.same(kindUInt32) && value.value.bits.high === 0 && value.value.bits.low < size;

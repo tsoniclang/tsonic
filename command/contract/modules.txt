@@ -320,7 +320,7 @@ $ check
 > Checked 1 modules
 = 0
 
-== native implementations can live beside a shared Tsonic module
+== unimported native files do not change a shared Tsonic module
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
 -- installed
@@ -329,7 +329,7 @@ words@1 packages/words
 import { one } from "acme";
 export function main(): void { one(); }
 -- packages/words/tsonic.json
-{ "name": "acme", "targets": ["x", "y"], "native": "of-{target}/{path}" }
+{ "name": "acme", "targets": ["x", "y"] }
 -- packages/words/src/index.ts
 export function one(): int32 { return 1; }
 -- packages/words/src/of-x/other.native
@@ -343,7 +343,7 @@ $ check
 > Checked 2 modules
 = 0
 
-== the same native file in a library for one or more targets
+== library enumeration ignores an unimported native file for every target
 -- tsonic.json
 { "name": "acme", "targets": ["x", "y"] }
 -- src/index.ts

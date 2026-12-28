@@ -1,3 +1,4 @@
+import { domainUInt32 } from "../../names/declarations/standard.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueAST05, issueBODY05, issueCODE01, issueLOCAL01 } from "../../diagnostics/codes.js";
@@ -14,7 +15,7 @@ import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEq
     unaryLogicalNot } from "../../syntax/tokens/operation-roles.js";
 import { opAdd } from "../../syntax/tokens/operators.js";
 import { TextLiteral } from "../../syntax/nodes/production.js";
-import { Kind, kindAbsence, kindBoolean, kindFloat64, kindInt32, kindPosition, kindRegExp, kindString, kindUnion, kindVoid } from "../../types/domains/domains.js";
+import { kindChar, Kind, kindAbsence, kindBoolean, kindFloat64, kindInt32, kindPosition, kindRegExp, kindString, kindUnion, kindVoid } from "../../types/domains/domains.js";
 import { unaryFails } from "../../types/builtins/faults.js";
 import { OpenNumber, OpenOperation } from "../../types/builtins/open-numbers.js";
 import { comparePosition, relationEqual, relationNotEqual } from "../../types/domains/operators.js";
@@ -293,6 +294,9 @@ export class Operands implements ImplicitlyCopyable {
             return join(context, rows, node, this.left, this.right);
         }
         const relation = orderedRelation(operator);
+        if (relation !== null && types.kind(first.type).same(kindChar) && first.type.same(second.type)) {
+            return rows.expression(node, logical, new Comparison(relation, domainUInt32, this.left, this.right));
+        }
         if (relation !== null && types.kind(first.type).same(kindPosition)) {
             if (first.type.same(second.type)) {
                 return rows.expression(node, logical, new Comparison(relation, comparePosition, this.left, this.right));

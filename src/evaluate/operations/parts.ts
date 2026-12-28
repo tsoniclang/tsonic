@@ -178,7 +178,7 @@ export function advance(machine: mut<Machine>, source: Source, account: mut<Acco
         const width = unitWidth(scalar);
         if (!account.takeRead(width)) return false;
         for (let i: uint32 = 0; i < width; i += 1) machine.traversal(true);
-        give(machine, item.value, plainCell(Scalar.number(domainUInt32, new NumericBits(0, scalar))));
+        give(machine, item.value, plainCell(Scalar.character(scalar)));
     }
     return true;
 }

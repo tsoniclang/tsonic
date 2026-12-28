@@ -15,7 +15,7 @@ import { Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
 import { prepare, writeOutput } from "./output/write";
 import { Archives } from "./package/archives";
-import { Package, checkInternal, modulesOf, nativePath } from "./package/files";
+import { Package, checkInternal, modulesOf } from "./package/files";
 import { Libraries } from "./package/libraries";
 import { Sources, isFile, shown } from "./package/sources";
 import { Collecting } from "./project/collect";
@@ -169,7 +169,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     selectProviders(check.program, plan, findings);
     if (!findings.none()) return report(findings);
     for (const row of collecting.libraries.packages) {
-        plan.natively(row.instance, row.folder, row.sources(), nativePath(row, "{path}", target.name(), target.ending()));
+        plan.packagePaths(row.instance, row.folder, row.sources());
     }
     if (writes) return finish(target, check.program, plan, collecting, build);
     say(`Checked ${collecting.modules()} modules`);
@@ -227,7 +227,6 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     const place = shown(plan.output);
     const name = target.name();
     const version = build ? target.program() : null;
-    includeFiles(program, plan, output);
     const wrong = prepare(plan, output, name, build);
     if (wrong !== null) {
         let findings = new Findings();
@@ -244,16 +243,6 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     if (left === null) return done;
     complain(left);
     return failed;
-}
-
-// Native modules can name files the target has already registered.
-function includeFiles(program: Program, plan: Plan, output: mut<Output>): void {
-    const modules = programModules(program);
-    for (let position: uint32 = 0; position < rowCount(modules); position += 1) {
-        const module: borrow<ModuleRow> = rowAt(modules, position);
-        const native = plan.native(module.instance, module.module);
-        if (native !== null && isFile(native)) output.uses(native);
-    }
 }
 
 // The findings of a target with the paths and places of the sources.

@@ -84,6 +84,7 @@ export const kindInterface = new Kind(new Builtin(44));
 export const kindWildcard = new Kind(new Builtin(45));
 export const kindVariable = new Kind(new Builtin(46));
 export const kindApplication = new Kind(new Builtin(47));
+export const kindChar = new Kind(new Builtin(48));
 
 export function numeric(kind: Kind): NumericDomain | null { return kind.domain(); }
 
@@ -93,6 +94,7 @@ export function labelOf(kind: Kind): TypeKind {
     if (kind.library()) return kind.family().name();
     if (kind.same(kindBoolean)) return "Boolean";
     if (kind.same(kindString)) return "String";
+    if (kind.same(kindChar)) return "Char";
     if (kind.same(kindNever)) return "Never";
     if (kind.same(kindAbsence)) return "Absence";
     if (kind.same(kindVoid)) return "Void";

@@ -31,27 +31,16 @@ export class Settings {
     }
 }
 
-// Where the file of a target and a native file are, for the path of a module without its ending.
-export class Patterns implements ImplicitlyCopyable {
-    readonly files: string;
-    readonly native: string;
-
-    constructor(files: string, native: string) {
-        this.files = files;
-        this.native = native;
-    }
-}
-
 // Folders are paths from the folder of the package.
 export class Layout implements ImplicitlyCopyable {
     readonly source: string;
     readonly output: string;
-    readonly patterns: Patterns;
+    readonly files: string;
 
-    constructor(source: string, output: string, patterns: Patterns) {
+    constructor(source: string, output: string, files: string) {
         this.source = source;
         this.output = output;
-        this.patterns = patterns;
+        this.files = files;
     }
 }
 
@@ -188,7 +177,7 @@ function targetsOf(fields: mut<Fields>, target: string, own: mut<Value | null>):
 }
 
 // A text with each placeholder at most once, and with those that it needs. `otherwise` is one that was looked at before.
-function pattern(fields: mut<Fields>, name: string, otherwise: string, path: boolean, target: boolean): string {
+function pattern(fields: mut<Fields>, name: string, otherwise: string, module: boolean): string {
     const at = fields.place(name);
     const value = fields.text(name);
     if (value === null) return cleaned(otherwise);
@@ -196,8 +185,8 @@ function pattern(fields: mut<Fields>, name: string, otherwise: string, path: boo
     const paths = text.split("{path}").count - 1;
     const targets = text.split("{target}").count - 1;
     const rest = replaced(replaced(text, "{path}", ""), "{target}", "");
-    const wanted: uint32 = path ? 1 : 0;
-    const right = paths === wanted && (targets === 1 || (targets === 0 && !target)) && !rest.contains("{") && !rest.contains("}");
+    const wanted: uint32 = module ? 1 : 0;
+    const right = paths === wanted && (targets === 1 || (targets === 0 && !module)) && !rest.contains("{") && !rest.contains("}");
     if (!right || !staysInside(text)) fields.refuse(at, `The field ${name} is a path with the placeholders that it allows.`);
     return cleaned(text);
 }
@@ -211,14 +200,13 @@ function sourceOf(fields: mut<Fields>): string {
 
 function layoutOf(fields: mut<Fields>, own: mut<Fields>, target: string): Layout {
     const source = sourceOf(fields);
-    const files = pattern(fields, "files", "{path}.{target}", true, true);
-    const native = pattern(fields, "native", "{path}", true, false);
-    const common = pattern(fields, "output", outputPattern, false, false);
+    const files = pattern(fields, "files", "{path}.{target}", true);
+    const common = pattern(fields, "output", outputPattern, false);
     const at = own.has("output") ? own.place("output") : fields.place("output");
-    const output = replaced(pattern(own, "output", common, false, false), "{target}", target);
+    const output = replaced(pattern(own, "output", common, false), "{target}", target);
     const inside = !source.isEmpty && holds(source, output);
     if (output.isEmpty || inside || holds(output, source)) own.refuse(at, "The field output is a folder that is apart from the package itself and its sources.");
-    return new Layout(source, output, new Patterns(files, native));
+    return new Layout(source, output, files);
 }
 
 function mainOf(fields: mut<Fields>, source: string): TextValue | null {

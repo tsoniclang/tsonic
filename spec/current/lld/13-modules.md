@@ -16,7 +16,7 @@ How an import finds its module, and how one program has different files for diff
 | logical path | the path of a file below `src` without the name of a target, for example `text/render.ts` |
 | library name | the text of an import that does not start with `./` or `../` |
 | described module | a module without a file. A target describes it in memory from the library of the platform. |
-| native file | a file in a language of the platform that implements external declarations |
+| native file | a file in a platform language imported by its explicit relative path |
 
 ## 2. Principles
 
@@ -44,8 +44,12 @@ All languages share one folder. The files of a target stand beside the files tha
             markdown.ts         what every target offers
             markdown.js.ts      the code for JavaScript
             markdown.csharp.ts     the code for .NET
-            render.ts           declares a native function
-            render.mjs  render.cs  render.mojo  render.rs
+            render.ts           the common form
+            render.js.ts        imports ./renderer.js
+            renderer.js         JavaScript implementation
+            renderer.d.ts       its TypeScript declarations
+            render.csharp.ts    imports ./native/Tools.cs
+            native/Tools.cs     C# implementation
     out/<target>/               the output of a build, never edited
 
     { "main": "src/main.ts", "targets": ["js", "csharp"] }         tsonic.json
@@ -57,7 +61,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | P3 | Tsonic package versions belong in `package.json` for every target. Platform dependencies belong in `package.json`, `.csproj`, `pixi.toml` or `Cargo.toml` as appropriate. Keep versions out of source files and `tsonic.json`. |
 | P4 | `name.<target>.ts` belongs to a target if `<target>` is in the list. Any other name with a point, such as `name.test.ts`, is an ordinary module. |
 | P5 | The project files of the platforms stand in the root of the package, and each tool reads its own. `tsonic build` writes its generated files only in the selected output directory. The user owns every platform project file. |
-| P6 | Applications and libraries use the same file selection for each listed target (§4). A library for several targets may supply a file for one of them. Its exports must match the shared form where present (LINK08). The same restrictions on imports of a target-only module apply (LINK09). A shared declaration may have a native implementation per target. Each target checks its implementation and reports a missing one at the declaration. |
+| P6 | Applications and libraries use the same file selection for each listed target (§4). A library for several targets may supply a file for one of them. Its exports must match the shared form where present (LINK08). The same restrictions on imports of a target-only module apply (LINK09). A target file can implement a shared declaration by importing a native file. Check that file at the import, including for a library. |
 
 **Configuration.** `tsonic.json` in the root of the package. Everything has a default, and the project can change it:
 
@@ -68,7 +72,6 @@ All languages share one folder. The files of a target stand beside the files tha
 | `targets` | required | a list of names, or an object with settings for each target |
 | `source` | `src` | the folder with the sources |
 | `files` | `{path}.{target}` | where the file of a target for a module is. Another choice is `{target}/{path}`: `src/csharp/text/markdown.ts`. |
-| `native` | `{path}` | where a native file is. Another choice is `{target}/{path}`. |
 | `output` | `out/{target}` | where a build writes |
 | `autoImport` | `["lang:defaults"]` | modules whose exports are in scope ([part 16](16-our-libraries.md), section 3) |
 | `internal` | none | modules that only the package itself can import |
@@ -79,7 +82,7 @@ All languages share one folder. The files of a target stand beside the files tha
     }
 
 - `output` can also be set for one target. What else a target accepts, such as `project`, belongs to its backend.
-- A project has one pattern for `files` and one for `native`. So there is still only one place for each file, and no search.
+- The `files` pattern selects the Tsonic implementation. A native import names its file directly. There is no search by module name.
 - A field or a placeholder that is not known is an error.
 - A relative import always counts from the place where the file is, for every pattern. So Node, TypeScript and Tsonic find the same file.
 - Two paths that lead to files of the same module are the same module: from `src/csharp/text/markdown.ts` the import `../../text/shared.ts` is `text/shared.ts`.
@@ -384,7 +387,7 @@ The user installs Tsonic packages through npm and prepares the platform dependen
 | B6 | For JavaScript, `package.json` and `node_modules` stand in the root beside `tsonic.json`. The output in `out/js` and the native files belong to that one package, so an import of a library is found from there. No folder below the root has a `package.json`. |
 | B7 | A build for one target reads no project file of another target and needs none of its tools. It checks the package for this target only. Whether all targets of P1 fit is the result of one build for each. |
 | B8 | The user supplies the SDK project and restored dependencies. Inspect current metadata of imported assemblies. Compile local C# and generated sources together without requiring a prebuilt local assembly. Diagnose missing restore data and missing or stale assemblies with the affected input and corrective command specified by the C# writer in chapter 07. The manifest records the identity and digest of every checked reference. |
-| B9 | For JavaScript, the output imports a native file of the package itself by its path from the output. A native file of an installed library is imported by the name of its npm package and its path in it: `@tsonic/node-js/src/process.mjs`. So the output finds it wherever npm has put the library, also when the program is installed as a package of its own. The build asks Node for exactly this text from the folder of the output, with the lookup of an `import` and its default conditions, and compares the real paths. Types beside the file and the options of the process that builds have no influence, and no code of a package runs. If Node finds another file or none, because the library lies inside of another library or its `exports` leave the file out or lead elsewhere, the path is used. Such an output works where it was built. |
+| B9 | For JavaScript, the output imports a native file of the package itself by its path from the output. A native file of an installed library is imported by the name of its npm package and its path in it: `@tsonic/node-js/src/process.js`. So the output finds it wherever npm has put the library, also when the program is installed as a package of its own. The build asks Node for exactly this text from the folder of the output, with the lookup of an `import` and its default conditions, and compares the real paths. Types beside the file and the options of the process that builds have no influence, and no code of a package runs. If Node finds another file or none, because the library lies inside of another library or its `exports` leave the file out or lead elsewhere, the path is used. Such an output works where it was built. |
 
 **The compiler on each platform.** Each backend combines the same frontend and commands with one code generator and a reader for its platform. A build for several targets invokes the backends separately. The [npm installation section](21-command.md#12-installation-with-npm) defines package names, platform selection, the order of calls and error handling. `tsonic build` takes its targets from the project.
 
@@ -471,7 +474,7 @@ A target accepts every form of name that is natural on its platform (N4), except
 
 The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; a shared library can implement its declarations in each native language; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 
-A package can vary a Tsonic implementation per target while keeping one checked module identity and public form. It may also supply native implementations of shared declarations under P6.
+A package can vary a Tsonic implementation per target while keeping one checked module identity and public form. A selected implementation may import a native file under P6.
 
 ## 11. The first build
 

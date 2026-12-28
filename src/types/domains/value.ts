@@ -1,7 +1,9 @@
-import { Kind, kindAbsence, kindBoolean } from "./domains.js";
+import { Kind, kindAbsence, kindBoolean, kindChar } from "./domains.js";
 import { type NumericDomain } from "../../names/declarations/standard.js";
-import { type ImplicitlyCopyable } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
+
+export function scalarValue(code: uint32): boolean { return code < 0xd800 || (code > 0xdfff && code <= 0x10ffff); }
 
 export class Scalar implements ImplicitlyCopyable {
     readonly kind: Kind;
@@ -13,6 +15,7 @@ export class Scalar implements ImplicitlyCopyable {
     }
 
     static number(domain: NumericDomain, bits: NumericBits): Scalar { return new Scalar(new Kind(domain), bits); }
+    static character(value: uint32): Scalar { return new Scalar(kindChar, new NumericBits(0, value)); }
     static logical(value: boolean): Scalar { return new Scalar(kindBoolean, value ? new NumericBits(0, 1) : zeroBits); }
     static absent(): Scalar { return new Scalar(kindAbsence, zeroBits); }
 

@@ -9,7 +9,7 @@ import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { kindAbsence, kindArray, kindBoolean, kindIndex, kindNever, kindUInt32, kindUnion, kindList, kindSlice, lengthVaries,
+import { kindChar, kindAbsence, kindArray, kindBoolean, kindIndex, kindNever, kindUInt32, kindUnion, kindList, kindSlice, lengthVaries,
     kindMap } from "../../types/domains/domains.js";
 import type { Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -84,7 +84,7 @@ function starts(types: Types, element: TypeId, reports: mut<Reports>, site: Span
         type = types.argument(type, 0);
     }
     const kind = types.kind(type);
-    return kind.numeric() || types.openNumbers(type) !== null || kind.same(kindBoolean)
+    return kind.numeric() || types.openNumbers(type) !== null || kind.same(kindBoolean) || kind.same(kindChar)
         || accepts(types, type, types.existingPrimitive(kindAbsence), reports, site);
 }
 

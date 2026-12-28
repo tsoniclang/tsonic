@@ -1,10 +1,14 @@
-import { issueCALL03 } from "../../diagnostics/codes.js";
+import { scalarAt, unitLength } from "../../platform/strings.js";
+import { unitWidth } from "../../platform/text.js";
+import { Scalar } from "../../types/domains/value.js";
+import { TextLiteral } from "../../syntax/nodes/production.js";
+import { issueCALL03, issueTEXT01 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { domainFloat64, type NumericDomain } from "../../names/declarations/standard.js";
-import type { ImplicitlyCopyable, mut } from "../../platform/core.js";
+import { type ImplicitlyCopyable, type mut, is } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { floating, Kind, numeric } from "../../types/domains/domains.js";
+import { kindChar, floating, Kind, numeric } from "../../types/domains/domains.js";
 import { conversionFails } from "../../types/builtins/faults.js";
 import { OpenOperation } from "../../types/builtins/open-numbers.js";
 import { convertingTo, type NumericConversion } from "../../types/domains/operators.js";
@@ -60,5 +64,26 @@ export class ScalarCall implements ImplicitlyCopyable {
         }
         const selected = conversion(rows, convertingTo(from, this.target, this.checked), operand);
         return rows.expression(this.site, result, selected);
+    }
+}
+
+export function oneCharacter(value: string): Scalar | null {
+    const scalar = scalarAt(value, 0);
+    return scalar !== null && unitLength(value) === unitWidth(scalar) ? Scalar.character(scalar) : null;
+}
+
+export class CharacterCall implements ImplicitlyCopyable {
+    readonly site: NodeId;
+
+    constructor(site: NodeId) { this.site = site; }
+
+    literal(context: Context, rows: mut<TypedRows>, operand: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+        const syntax = context.bindings.syntax();
+        const node = rows.expressions.at(operand).node;
+        const written = syntax.production(node);
+        const result = is<TextLiteral>(written) ? oneCharacter(written.text) : null;
+        if (result !== null) return rows.expression(this.site, context.headers.types().existingPrimitive(kindChar), result);
+        reports.report(Finding.plain(issueTEXT01, syntax.span(node), null));
+        return null;
     }
 }

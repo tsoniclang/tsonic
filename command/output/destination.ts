@@ -77,7 +77,7 @@ export function ours(path: string, target: string): boolean {
 }
 
 // The real path of the folder that a link means.
-export function linked(plan: Plan, link: LinkedFolder): string { return realpathSync(plan.nativeFolder(link.instance)); }
+export function linked(plan: Plan, link: LinkedFolder): string { return realpathSync(plan.sourceFolder(link.instance)); }
 
 function broken(path: string): string | null {
     const found = lstatSync(path);

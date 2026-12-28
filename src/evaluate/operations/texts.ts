@@ -5,20 +5,20 @@ import type { Join } from "../../core/operations/build.js";
 import type { BuiltInTarget, Call } from "../../core/operations/call.js";
 import type { Taken } from "../../core/storage/place.js";
 import type { Verified } from "../../core/bodies/verified.js";
-import { domainInt32, domainUInt8, domainUInt32, type NumericDomain } from "../../names/declarations/standard.js";
+import { domainInt32, domainUInt8, domainUInt16, domainUInt32, type NumericDomain } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { findUnits, lastUnits, scalarAt, sliceUnits, unitLength } from "../../platform/strings.js";
 import { SourceText, unitWidth, width8 } from "../../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../../platform/unicode.js";
 import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../../types/domains/domains.js";
-import { builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains,
+import { builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCharCode, builtCode8, builtCode16, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
     builtOffset8, builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
     builtUpper } from "../../types/builtins/operations.js";
-import { type Fault, faultForeign, faultOrder, faultSeparator } from "../../types/domains/operators.js";
+import { type Fault, faultForeign, faultConversionRange, faultOrder, faultSeparator } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
-import { Scalar, truth } from "../../types/domains/value.js";
+import { Scalar, scalarValue, truth } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
 import { isUnion, zeroOf } from "../state/constants.js";
 import { numberIn } from "../../types/domains/numbers.js";
@@ -99,7 +99,6 @@ function encoded(text: string): Uint32Vector {
     }
 }
 
-function character(scalar: uint32): boolean { return scalar < 0xd800 || (scalar > 0xdfff && scalar <= 0x10ffff); }
 
 // The text of bytes in UTF-8, or null if they are none.
 function decoded(bytes: Uint32Vector): string | null {
@@ -116,7 +115,7 @@ function decoded(bytes: Uint32Vector): string | null {
             scalar = (scalar << 6) | (byte & 0x3f);
         }
         // Each character has exactly one form.
-        if (!character(scalar) || width8(scalar) !== size) return null;
+        if (!scalarValue(scalar) || width8(scalar) !== size) return null;
         appendScalar(output, scalar);
         position += size;
     }
@@ -403,11 +402,17 @@ export class TextCall {
 
     run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | null {
         const operation = this.target.operation;
+        if (operation.same(builtCharCode) || operation.same(builtCode8) || operation.same(builtCode16)) {
+            const value = this.number(machine, source, 0);
+            if (operation.same(builtCode8) && value > 127 || operation.same(builtCode16) && value > 65535) return faultConversionRange;
+            const domain = operation.same(builtCode8) ? domainUInt8 : operation.same(builtCode16) ? domainUInt16 : domainUInt32;
+            return this.give(machine, source, numberOf(value, domain));
+        }
         if (operation.same(builtJoin)) return this.together(machine, source, account);
         if (operation.same(builtFromBytes)) return this.fromBytes(machine, source, account);
         if (operation.same(builtFromCode)) {
             const scalar = this.number(machine, source, 0);
-            if (!character(scalar)) return this.give(machine, source, null);
+            if (!scalarValue(scalar)) return this.give(machine, source, null);
             let output = createText();
             appendScalar(output, scalar);
             return this.words(machine, source, account, finishText(output));

@@ -27,7 +27,7 @@ import type { SpreadList } from "../collections/spread.js";
 import type { TypedRows } from "../rows/body.js";
 import { FunctionValue, isFunction } from "../closures/callables.js";
 import type { Context } from "../context/context.js";
-import { ScalarCall } from "../values/conversions.js";
+import { CharacterCall, ScalarCall } from "../values/conversions.js";
 import { DefaultObject, type ExpressionId, Faulty } from "../rows/expressions.js";
 import { NewError } from "../branches/errors.js";
 import { Destination, term } from "../places/findings.js";
@@ -119,11 +119,11 @@ export class CheckedCall implements ImplicitlyCopyable {
 // The other names of the core are types, or are only meant for `new`.
 function called(value: CoreDeclaration): boolean {
     return value.isComptimeOperation() || value.isPatternOperation() || value.isMoveOperation() || value.isCopyOperation()
-        || value.isScalar() || value.isOverflowScope();
+        || value.isScalar() || value.isCharacter() || value.isOverflowScope();
 }
 
 export type Construction = Overloads | DeclaredCall | OpenCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse;
-export type Selection = Overloads | FunctionValue | PartialCall | Collection | SpreadList | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CheckedCall
+export type Selection = Overloads | FunctionValue | PartialCall | Collection | SpreadList | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CharacterCall | CheckedCall
     | Explicit | Pattern | Wrapping;
 
 const noRest = "An array with ... goes only to an input with ..., as in function sum(...values: Slice<int32>). Give the array itself.";
@@ -566,6 +566,7 @@ export class Invocation implements ImplicitlyCopyable {
                 return new Explicit(this.call, callee, this.argument(context.bindings, 0), value.isMoveOperation());
             }
             if (!this.arity(syntax, callee, 1, reports)) return null;
+            if (value.isCharacter()) return new CharacterCall(this.call);
             if (value.isOverflowScope()) return new CheckedCall();
             return new ScalarCall(this.call, callee, scalarDomain(value), this.checked);
         }

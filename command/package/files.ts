@@ -30,14 +30,9 @@ export class Package {
     physical(path: string): string { return forward(relative(this.sources(), path)); }
 }
 
-// The path of the file for a target, or of a native file, for a module without its ending.
+// The path of a target-specific Tsonic module without its ending.
 export function patterned(pattern: string, target: string, name: string): string {
     return replaced(replaced(pattern, "{target}", target), "{path}", name);
-}
-
-// The place of the native file of a module without its ending. It need not be there.
-export function nativePath(owner: Package, name: string, target: string, ending: string): string {
-    return join(owner.sources(), patterned(owner.settings.layout.patterns.native, target, name) + ending);
 }
 
 export class Stand {
@@ -57,7 +52,7 @@ export function original(settings: Settings, path: string): Stand | null {
     if (!path.endsWith(ending)) return null;
     const name = withoutEnding(path);
     for (const target of settings.targets.names) {
-        const parts = replaced(settings.layout.patterns.files, "{target}", target).split("{path}");
+        const parts = replaced(settings.layout.files, "{target}", target).split("{path}");
         const module = between(name, parts[0], parts[1]);
         if (module !== null) return new Stand(module + ending, target);
     }
@@ -82,7 +77,7 @@ export function locate(owner: Package, module: string, target: string): Located 
     const folder = owner.sources();
     const common = join(folder, module);
     if (declaration(common)) return null;
-    const own = join(folder, patterned(owner.settings.layout.patterns.files, target, withoutEnding(module)) + ending);
+    const own = join(folder, patterned(owner.settings.layout.files, target, withoutEnding(module)) + ending);
     const present = isFile(common);
     if (!isFile(own)) return present ? new Located(common, false, null) : null;
     return new Located(own, true, present ? common : null);
@@ -101,7 +96,7 @@ export function checkInternal(owner: Package, findings: mut<Findings>): void {
         const module = row.text + ending;
         let present = original(settings, module) === null && isFile(join(owner.sources(), module));
         for (const target of settings.targets.names) {
-            if (isFile(join(owner.sources(), patterned(settings.layout.patterns.files, target, row.text)) + ending)) present = true;
+            if (isFile(join(owner.sources(), patterned(settings.layout.files, target, row.text)) + ending)) present = true;
         }
         if (!present) findings.at(settings.file, "SET03", row.at, `There is no file for the module ${module}.`);
     }

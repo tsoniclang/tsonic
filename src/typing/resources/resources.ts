@@ -11,7 +11,7 @@ import { unaryGroupedExpression } from "../../syntax/tokens/operation-roles.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { atomicDomain, Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kindList, kindPosition, kindShared, kindString,
-    kindRegExp, kindMatch, kindSequence, kindCallable, kindUInt8, kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain, kindSlice, insideAt } from "../../types/domains/domains.js";
+    kindRegExp, kindMatch, kindSequence, kindCallable, kindUInt8, kindUInt16, kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain, kindSlice, insideAt } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type BuiltIn, builtAtomic, builtMutex, builtResize, builtShared, builtMap, builtSet, builtRegExp,
     builtGet, builtHalves, builtReplaceValue } from "../../types/builtins/operations.js";
@@ -25,7 +25,7 @@ import { Arrival, type ExpressionId, Faulty, Payload, type TypedExpression } fro
 import { Rights } from "../rows/field-rows.js";
 import { Destination } from "../places/findings.js";
 import { unknownName } from "../places/missing.js";
-import { type Form, looking, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
+import { type Form, looking, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeCode8, shapeCode16, shapeGuard, shapeInside, shapeNothing,
     shapeNumber, shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth, shapeByteView,
     shapeSlice, shapeKey, shapePattern, shapeMatch, shapeMatches, shapeRewriter } from "../rows/offers.js";
 import { writtenType } from "../inputs/static.js";
@@ -75,6 +75,8 @@ function optional(context: mut<Context>, type: TypeId, node: NodeId, reports: mu
 function plainKind(shape: Shape): Kind | null {
     if (shape.same(shapeNothing)) return kindVoid;
     if (shape.same(shapeCount)) return kindUInt32;
+    if (shape.same(shapeCode8)) return kindUInt8;
+    if (shape.same(shapeCode16)) return kindUInt16;
     if (shape.same(shapeOrder)) return kindInt32;
     if (shape.same(shapeTruth)) return kindBoolean;
     return shape.same(shapeText) ? kindString : null;

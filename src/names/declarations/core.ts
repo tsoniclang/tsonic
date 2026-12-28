@@ -46,6 +46,7 @@ const copyOperation = new Operation("copy");
 const replaceOperation = new Operation("replace");
 // The name of a type of the syntax. As a value it has only members, such as `string.fromCode`.
 const textMembers = new Operation("string");
+const character = new Operation("char");
 
 class Qualifier implements ImplicitlyCopyable {
     readonly name: string;
@@ -86,6 +87,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         this.meaning = meaning;
     }
 
+    isCharacter(): boolean { return this.operation(character); }
     isScalar(): boolean { return is<NumericDomain>(this.meaning); }
     isLibrary(): boolean { return is<Library>(this.meaning); }
     isIndex(): boolean { return this.denotes(libraryIndex); }
@@ -165,7 +167,7 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
     if (binding === null) return null;
     const meaning = binding.meaning;
     if (is<Decoration | CoreMarker>(meaning)) return null;
-    if (is<Operation>(meaning) && !meaning.same(comptimeOperation)) return null;
+    if (is<Operation>(meaning) && !binding.isCharacter() && !meaning.same(comptimeOperation)) return null;
     return binding;
 }
 
@@ -251,6 +253,7 @@ export class CoreCatalog {
         this.declare(libraryMap);
         this.declare(librarySet);
         this.declare(textMembers);
+        this.declare(character);
         this.declare(sendable);
         this.declare(shareable);
         this.markers();

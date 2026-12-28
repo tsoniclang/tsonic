@@ -127,8 +127,7 @@ The following settings put the sources and output under separate folders. The so
     "targets": ["js", "mojo", "csharp", "rust"],
     "source": "src/kiosk",
     "main": "src/kiosk/main.ts",
-    "files": "{path}.{target}",
-    "native": "{path}"
+    "files": "{path}.{target}"
 }
 ```
 
@@ -147,7 +146,6 @@ npx tsonic check
 | `ambient` | [Library modules available without imports](packages.md) |
 | `source` | Directory containing the modules, normally `src` |
 | `files` | Pattern for a [file specific to a target](targets.md) |
-| `native` | Pattern for a [native implementation](native-files.md) |
 | `output` | Directory for generated files |
 
 ## Correct an invalid setting

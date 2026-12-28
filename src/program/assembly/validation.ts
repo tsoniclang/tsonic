@@ -6,7 +6,7 @@ import { ClosureBuild, Widen } from "../../core/operations/build.js";
 import { suspends } from "../../core/bodies/walk.js";
 import { Choose, Protect, Start, Yield } from "../../core/operations/control.js";
 import type { OperationId } from "../../core/operations/operation.js";
-import { kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence,
+import { kindChar, kindAbsence, kindArray, kindAsyncSequence, kindBoolean, kindError, kindGuard, kindNever, kindSequence,
     kindString, kindTask, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { zeroOf } from "../../evaluate/state/constants.js";
 import type { Types } from "../../types/formation/formation.js";
@@ -45,7 +45,7 @@ function zeroElement(program: Program, element: TypeId, id: ConstantId): boolean
         return arm === null ? null : program.types.kind(arm).same(kindAbsence);
     }
     if (kind.same(kindAbsence)) return is<AbsentConstant>(item) ? true : null;
-    if (!kind.same(kindBoolean) && numeric(kind) === null) return false;
+    if (!kind.same(kindBoolean) && !kind.same(kindChar) && numeric(kind) === null) return false;
     if (!is<ScalarConstant>(item) || !item.value.kind.same(kind)) return null;
     return item.value.bits.high === 0 && item.value.bits.low === 0;
 }

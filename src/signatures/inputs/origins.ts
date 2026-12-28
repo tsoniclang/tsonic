@@ -13,7 +13,7 @@ import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeHeaders } from "../../diagnostics/dimensions.js";
 import { issueORIGIN01 } from "../../diagnostics/codes.js";
-import { kindBoolean, kindCallable, kindInterface, kindNominal, kindRecord, kindString, kindUnion, insideAt, numeric } from "../../types/domains/domains.js";
+import { kindChar, kindBoolean, kindCallable, kindInterface, kindNominal, kindRecord, kindString, kindUnion, insideAt, numeric } from "../../types/domains/domains.js";
 import { type NodeList } from "../../syntax/nodes/node.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { declaredField, declaredStep, namedStep, type StepId } from "../../types/domains/steps.js";
@@ -324,7 +324,7 @@ class Providers {
     private plain(slot: uint32): boolean {
         if (slot === 0 || !this.callable.parameters.access(slot - 1).read()) return false;
         const kind = this.types.kind(this.callable.parameters.types().at(slot - 1));
-        return kind.same(kindString) || kind.same(kindBoolean) || numeric(kind) !== null;
+        return kind.same(kindString) || kind.same(kindBoolean) || kind.same(kindChar) || numeric(kind) !== null;
     }
 
     // Such inputs count if no other one can be the origin.

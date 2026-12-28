@@ -2,7 +2,7 @@ import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type o
 import { routineMethod } from "../../syntax/tokens/declaration-roles.js";
 import { Routine, Field } from "../../syntax/nodes/declaration.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
-import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
+import { kindChar, kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
     kindStaticValue, kindTypeConstructor, kindRecord, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
     kindUnknown, produces, type Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindMatch, kindNever, kindPosition,
     kindRegExp, kindSet, kindString, numeric } from "../../types/domains/domains.js";
@@ -105,7 +105,7 @@ class Demand implements ImplicitlyCopyable {
 
 // One value that nobody can change, a set of such values, or a cell whose operations are safe on every thread.
 function free(kind: Kind): boolean {
-    return numeric(kind) !== null || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever)
+    return numeric(kind) !== null || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever)
         || kind.same(kindIndex) || kind.same(kindPosition) || kind.same(kindError) || kind.same(kindRegExp) || kind.same(kindMatch)
         || kind.same(kindSet) || kind.same(kindAtomic);
 }

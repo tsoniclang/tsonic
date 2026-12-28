@@ -198,6 +198,9 @@ export const builtAt16 = new BuiltIn("at 16", familyText, readingValue, harmless
 export const builtAfter = new BuiltIn("after", familyText, reading, harmless);
 export const builtNext = new BuiltIn("next", familyText, reading, harmless);
 export const builtPrevious = new BuiltIn("previous", familyText, reading, harmless);
+export const builtCharCode = new BuiltIn("char code", familyText, reading, harmless);
+export const builtCode8 = new BuiltIn("code8", familyText, reading, fallible);
+export const builtCode16 = new BuiltIn("code16", familyText, reading, fallible);
 export const builtCode = new BuiltIn("code", familyText, reading, harmless);
 // The type of the call is the number that this gives.
 export const builtParse = new BuiltIn("parse", familyText, reading, harmless);

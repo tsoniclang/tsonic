@@ -14,8 +14,6 @@ export interface Target {
     program(): string;
     // The extension of an ordinary native source import.
     sourceEnding(): string;
-    // The end of the names of native files, for example `.mjs`.
-    ending(): string;
     // Bytes in the form that the frontend reads.
     input(content: owned<uint8[]>): InputBytes;
     // Reads the settings of this target, and names functions for callers in the language of the platform.

@@ -7,7 +7,7 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type TypeBinding, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
-import { Kind, libraryKind, scalarDomain, atomicDomain, kindCallable, kindVoid, kindWildcard, hasEntries } from "../../types/domains/domains.js";
+import { kindChar, Kind, libraryKind, scalarDomain, atomicDomain, kindCallable, kindVoid, kindWildcard, hasEntries } from "../../types/domains/domains.js";
 import { libraryAtomic, libraryTask } from "../../names/declarations/standard.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import { issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08,
@@ -100,8 +100,8 @@ export class NamedTypes {
             }
             return this.annotations.get(syntax.child(node, 1));
         }
-        if (target.isScalar()) {
-            if (!application) return types.primitive(new Kind(scalarDomain(target)));
+        if (target.isScalar() || target.isCharacter()) {
+            if (!application) return types.primitive(target.isCharacter() ? kindChar : new Kind(scalarDomain(target)));
             reports.report(Finding.difference(issueSIG04, syntax.span(head), null, "TypeConstructor", "Type"));
             return null;
         }
@@ -160,7 +160,7 @@ export class NamedTypes {
         const target = bindings.sourceType(head);
         if (target === null) {
             const role = bindings.coreType(head);
-            if (role === null || (hasValue && !role.isScalar())) return null;
+            if (role === null || (hasValue && !role.isScalar() && !role.isCharacter())) return null;
             return this.standard(node, role, types, reports);
         }
         const declaration = syntax.production(typeSource(target).site);

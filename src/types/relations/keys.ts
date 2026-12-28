@@ -1,4 +1,4 @@
-import { insideAt, type Kind, kindAbsence, kindBoolean, kindMap, kindSet, kindString, kindUnion, numeric, floating } from "../domains/domains.js";
+import { kindChar, insideAt, type Kind, kindAbsence, kindBoolean, kindMap, kindSet, kindString, kindUnion, numeric, floating } from "../domains/domains.js";
 import type { Types } from "../formation/formation.js";
 import type { BuiltIn } from "../builtins/operations.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId } from "../rows/type-rows.js";
@@ -7,7 +7,7 @@ import type { uint32 } from "../../platform/core.js";
 // Whether values of this kind can be the keys of a map or a set.
 export function isKey(kind: Kind): boolean {
     const domain = numeric(kind);
-    return kind.same(kindString) || kind.same(kindBoolean) || (domain !== null && !floating(domain));
+    return kind.same(kindString) || kind.same(kindBoolean) || kind.same(kindChar) || (domain !== null && !floating(domain));
 }
 
 // A search only reads a text. A number is smaller than a loan of it.

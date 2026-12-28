@@ -6,7 +6,7 @@ import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, typ
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
 import { NumericBits } from "../../platform/bits.js";
-import { kindAbsence, kindBoolean, kindList, kindString, numeric } from "../../types/domains/domains.js";
+import { kindChar, kindAbsence, kindBoolean, kindList, kindString, numeric } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { type TypeId, UnionType } from "../../types/rows/type-rows.js";
 import { Scalar, truth } from "../../types/domains/value.js";
@@ -38,6 +38,7 @@ export function zeroOf(types: Types, type: TypeId): Cell | null {
     const domain = numeric(kind);
     if (domain !== null) return plainCell(Scalar.number(domain, new NumericBits(0, 0)));
     if (kind.same(kindBoolean)) return plainCell(truth(false));
+    if (kind.same(kindChar)) return plainCell(Scalar.character(0));
     return kind.same(kindAbsence) ? plainCell(Scalar.absent()) : null;
 }
 

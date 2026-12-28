@@ -125,17 +125,12 @@ $ build
 + out/x/rules.json
 { "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
 
-== nor a native file
+== nor an explicitly imported native file
 -- tsonic.json
-{ "main": "src/main.ts", "targets": ["x"] }
--- src/main.ts
-import { half } from "./native";
-export function main(): void { half(3.0); }
--- src/native.ts
-export declare function half(value: float64): float64;
--- src/native.rules.json
-{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
-~ src/native.native ../out/x/half.native
+{ "main": "main.ts", "source": ".", "targets": ["x"] }
+-- main.ts
+import { half } from "./out/x/half.native";
+export function main(): void { half(); }
 -- out/x/half.native
 half
 -- out/x/.tsonic

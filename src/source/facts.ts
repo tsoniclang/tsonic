@@ -313,6 +313,9 @@ export class ByteCount implements ImplicitlyCopyable {
 
 export class NoResultCalls implements ImplicitlyCopyable {}
 
+// A reader-supplied static value of its declaring type.
+export class FixedValue implements ImplicitlyCopyable {}
+
 // A native operation or type states its device properties independently of its name.
 export class DeviceFact implements ImplicitlyCopyable {
     readonly name: string;
@@ -382,7 +385,7 @@ function markerFact(name: string, value: string): MarkerFact | null {
     return null;
 }
 
-export type Fact = ForeignFact | ByteCount | RuntimeRole | NoResultCalls | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
+export type Fact = ForeignFact | ByteCount | RuntimeRole | NoResultCalls | FixedValue | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
@@ -409,7 +412,7 @@ function truthNamed(value: string): boolean | null {
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
-    if (is<ForeignFact | RuntimeRole | NoResultCalls | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
+    if (is<ForeignFact | RuntimeRole | NoResultCalls | FixedValue | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
     if (is<Accepts>(fact) && fact.kernel) return subject.same(subjectInput);
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
     if (is<Takes>(fact) || subject.same(subjectType)) return is<Takes>(fact) && subject.same(subjectType);
@@ -427,6 +430,7 @@ export function factNamed(name: string, value: string): Fact | null {
     if (name === "byteCount") return ByteCount.read(new SourceText(value, 0));
     if (name === "nativeError") return value === "yes" ? new NativeError() : null;
     if (name === "runtime") return RuntimeRole.named(value);
+    if (name === "fixed") return value === "yes" ? new FixedValue() : null;
     if (name === "callsThroughResult") return value === "none" ? new NoResultCalls() : null;
     if (name === "markerSite" || name === "markerNamed" || name === "markerRepeatable") return markerFact(name, value);
     if (name === "device" || name === "encoded" || name === "devicePlace") {
@@ -486,6 +490,7 @@ export function sameKind(first: Fact, second: Fact): boolean {
     if (is<ForeignFact>(first)) return is<ForeignFact>(second) && first.name === second.name;
     if (is<ByteCount>(first)) return is<ByteCount>(second);
     if (is<RuntimeRole>(first)) return is<RuntimeRole>(second);
+    if (is<FixedValue>(first)) return is<FixedValue>(second);
     if (is<NoResultCalls>(first)) return is<NoResultCalls>(second);
     if (is<MarkerFact>(first)) {
         if (!is<MarkerFact>(second) || first.key !== second.key) return false;

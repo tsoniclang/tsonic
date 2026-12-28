@@ -1,10 +1,10 @@
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import { type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindRegExp, kindMatch, kindShared, kindString, kindUnknown,
+import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindRegExp, kindMatch, kindShared, kindString, kindUnknown,
     kindWeak, lengthVaries, hasElements, hasEntries, kindMap } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { allowed } from "../../types/relations/keys.js";
-import { type BuiltIn, builtAdd, builtInsert, builtReplaceAll, builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCompare,
+import { type BuiltIn, builtAdd, builtInsert, builtReplaceAll, builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCharCode, builtCode8, builtCode16, builtCompare,
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
     builtCompareExchange, builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset8, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
@@ -32,6 +32,8 @@ export const shapeKey = new Shape("key");
 // The number type in front of the member, or the one that the call names.
 export const shapeNumber = new Shape("number");
 export const shapeCount = new Shape("count");
+export const shapeCode8 = new Shape("code8");
+export const shapeCode16 = new Shape("code16");
 export const shapeOrder = new Shape("order");
 export const shapeTruth = new Shape("truth");
 export const shapeText = new Shape("text");
@@ -259,6 +261,12 @@ function ofResource(kind: Kind, name: string): Offer | null {
 
 function named(types: Types, type: TypeId, name: string): Offer | null {
     const kind = types.kind(type);
+    if (kind.same(kindChar)) {
+        if (name === "code") return property(builtCharCode, new Result(shapeCount, false));
+        if (name === "code8") return property(builtCode8, new Result(shapeCode8, false));
+        if (name === "code16") return property(builtCode16, new Result(shapeCode16, false));
+        return null;
+    }
     if (kind.same(kindString)) return ofText(name);
     if (kind.same(kindPosition)) return ofPosition(name);
     if (kind.same(kindRegExp)) return ofPattern(name);

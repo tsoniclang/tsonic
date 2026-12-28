@@ -22,8 +22,8 @@ const rules = name => JSON.stringify({ [name]: { fails: false, thread: "any", re
 const sources = {
     "tsonic.json": '{ "main": "src/main.ts", "targets": { "x": { "links": true } } }',
     "src/main.ts": 'import { half } from "./native";\nexport function main(): void { half(3.0); }\n',
-    "src/native.ts": "export declare function half(value: float64): float64;\n",
-    "src/native.rules.json": rules("half"), "src/native.native": "native\n", "mine/a.txt": "mine\n",
+    "src/native.ts": 'import { read } from "./supply.native"; export function half(value: float64): float64 { return value * float64(read()); }\n',
+    "src/supply.native": "read\n", "mine/a.txt": "mine\n",
 };
 
 export async function checkContract(command, folder) {
@@ -111,7 +111,7 @@ function failureProvider(command, folder) {
         await write(at, {
             "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: ["x"] }),
             "src/main.ts": sources["src/main.ts"].replace("./native", "./functions"),
-            "src/functions.ts": sources["src/native.ts"]
+            "src/functions.ts": "export declare function half(value: float64): float64;"
         });
         const run = async foreign => {
             const half = { ...JSON.parse(rules("half")).half, foreign };
@@ -482,13 +482,13 @@ function report(command, folder) {
         const at = join(folder, "one-input");
         await write(at, {
             ...sources,
-            "tsonic.json": sources["tsonic.json"].replace('"links": true', '"reads": "src/native.native"'),
+            "tsonic.json": sources["tsonic.json"].replace('"links": true', '"reads": "src/native.ts"'),
             "count.mjs": `import fs from "node:fs";
                 import { syncBuiltinESMExports } from "node:module";
                 const real = fs.realpathSync;
                 let count = 0;
                 fs.realpathSync = Object.assign((path, ...args) => {
-                    if (String(path).endsWith("/src/native.native")) count += 1;
+                    if (String(path).endsWith("/src/native.ts")) count += 1;
                     return real(path, ...args);
                 }, real);
                 syncBuiltinESMExports();

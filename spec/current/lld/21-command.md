@@ -44,7 +44,7 @@ The folder in which the command runs is the package. No other folder can be name
 | --- | --- | --- | --- |
 | `main` | the module `main` | yes | yes |
 | no `main`, and functions for callers in the language of the platform, in the settings of the target | the modules of these functions | yes | yes |
-| neither: a library for Tsonic | every module that exists for the target | yes, with everything that the frontend and the descriptions can say. `emit` is not called, because there is nothing that starts. What only `emit` finds, such as a missing native file, is found in an application that uses the library. | refused. Such a library is installed with its sources. |
+| neither: a library for Tsonic | every module that exists for the target | yes, with everything that the frontend and the descriptions can say. `emit` is not called, because there is nothing that starts. What only `emit` finds, such as an unavailable output representation, is found in an application that uses the library. | refused. Such a library is installed with its sources. |
 
 ## 2. Results
 
@@ -138,7 +138,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
 | `package/archives` | selected package files, real paths, reuse of inspection and symbol ownership | choosing the requested system |
 | `package/objects` | archive members, object format, machine, visibility and external definitions | package location and build inputs |
-| `package/files` | which file a module has, where its native file is, which module a file is, all modules of a package | library names |
+| `package/files` | which file a module has, which module a file is, all modules of a package | library names |
 | `package/metadata` | JSON objects, arrays, strings and scalar text in installed metadata and tool output | settings, rules, interpretation of fields |
 | `package/npm` | direct dependencies, hoisted installations and package identities on every target | matching an import |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
@@ -146,7 +146,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `project/question` | the package's library status, open names, members and reached library folders | deciding whether the package has an entry, the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
 | `project/rules` | the fields of a rules file, and the calls of the frontend for them | whether a rule fits its declaration |
-| `project/plan` | the folders, the functions for other callers, private provider requests, the place of a native file | whether that file is there |
+| `project/plan` | the folders, the functions for other callers, private provider requests and the source root of each installation | resolving imports |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
 | `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
 | `output/messages` | the sentence for each code of the frontend | codes of the command and of targets |
@@ -204,7 +204,7 @@ The target writes the fields of its manifest in order. The helpers in `output/js
 | `name` | required for an installed library, cannot begin like a path, and must have no `reservedLibraryReason` ([part 11](11-interface.md)) |
 | `main` | a path inside of the package that ends in `.ts` and lies in `source`. The path of the file for all targets is written, also if there is only one for the target. |
 | `source`, `output` | a folder inside of the package. `output` is not the package itself, does not contain the sources and does not lie in them. If the package itself is the folder of the sources, `output` lies in it. |
-| `files`, `native`, `output` | only the placeholders that the field allows, each once |
+| `files`, `output` | only the placeholders that the field allows, each once |
 | `autoImport` | an array of distinct module names. Omission means `["lang:defaults"]`. An empty array imports nothing automatically. Reject the old `ambient` setting. |
 | `internal` | a list of modules of the package, each once: the path in `source` without `.ts`. Each of them has a file, for all targets or for one of `targets`. Only a package with a `name` has the field. |
 
@@ -218,7 +218,6 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
         name(): string;                                                 // "js"
         program(): string;                                              // "tsonic-js 0.3.0"
         sourceEnding(): string;                                 // explicit source imports, e.g. ".js"
-        ending(): string;                                               // of native files: ".mjs"
         input(content: owned<uint8[]>): InputBytes;                     // bytes for the frontend
         configure(this: mut<this>, own: mut<Fields>, plan: mut<Plan>): void;
         installed(folder: string, application: boolean): Installed[];
@@ -245,7 +244,7 @@ An application and a library can both have no open names. The target uses this f
 
 If a prerequisite for the entire question is missing, `describe` calls `answer.refuse(code, sentence)` once and returns. This works even when there are no imports. The command reports that one finding at `tsonic.json`, ends collection and returns 1. No individual replies are required and no missing names are reported. A missing module on a working platform still gets its own `missing` reply.
 
-`Plan` has the folder of the package, the folder of the output, the entries, each with its logical module, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
+`Plan` records the package folder, output folder, entries with their logical modules and the source root of each installation for `output.link`. The collector gives the reader the checked `Use.source` during description. Emit from that answer. Never derive a native filename from a Tsonic module.
 
 A target can request a private module with `plan.provider(wrapper, specifier)` in `configure`. Give the installed backend package name and the import as written from that package. For example the Mojo wrapper can ask for `common:failure`. In `emit`, `plan.providers` records the resolved `instance` and logical `module` of each request. Match these against the module of the private export in [part 24](24-native-targets.md#runtime-providers). Keep these requests out of the application's settings, entry choices and visible dependencies.
 
@@ -334,7 +333,7 @@ The package of the command is the instance `project`. One round answers every op
 
 - **Paths.** For each file, including an installed file or an inactive form, give `nameModule` the logical module, the file path relative to the source folder of its own package and the display path. Use the physical directory also for a hint about an incorrect relative import. A file and its form have the same logical path and each has its own physical path.
 - **Automatic imports.** With the first module of each package, pass a written `autoImport` array to `beginAutoImports`, then `useAmbient` for each entry with its settings span. For an omitted list send neither. The compiler resolves `lang:` internally. Refuse any package claim on that prefix.
-- **File selection.** Apply [part 13 §4](13-modules.md#4-the-file-of-a-module) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Each backend checks the corresponding native implementation during emission.
+- **File selection.** Apply [part 13 §4](13-modules.md#4-the-file-of-a-module) to the root package and every installed library. For example, on C# select `sort.csharp.ts` and load `sort.ts` as its form if present. Check matching exports (LINK08). With only a target file, mark the module as restricted (LINK09). Resolve explicit native imports of the selected source during collection, before checking the program.
 - **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
 - A round without an answer ends the rounds, and so do `complete` and `stopped`. Without a finding and without a limit, `describe` then gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`. The question also gives `libraries`, an ordered list of the distinct installed Tsonic package folders whose modules were reached. The target can check their native prerequisites together.
 - The compiler asks again about nothing that is described, so this happens once.
@@ -370,7 +369,6 @@ An input of an omission can be of several types. `Answer` makes one omission for
 | explicitly imported native sources, at the original path and the checked real path | `project/collect`, when resolving an active request |
 | `tsonic.json` of each package | `package/libraries` |
 | the folder of each installed package of which the target has told, also if it is no library of Tsonic | `package/libraries` |
-| the native file of each module of the program, if it is there | `project/plan` |
 | a file that the output copies | `output/output` |
 | a file that the target has read for itself, including the native project, assembly and all checked inputs (B8) | the target, with `output.uses(path)`. If a platform tool reads an import without reporting it, the command cannot check that path. An unreported import in the output can be lost when the command replaces the folder. |
 
@@ -491,7 +489,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 - The backend's build puts the frontend, `command` and its own sources together and answers `@folder/name` (part 13, section 9). The libraries `node:` for its platform are ordinary dependencies of the backend.
 - Compiler 0.2.0 does not compile `command`. It builds the frontend and the backend, and the result builds the whole program (part 13, section 11). The script for this step gives the compiler a fixed list of files. It has no settings, no patterns and no search. From the next release on, the released command does this step and the script is removed.
 - This first build is a part of the build of the package, and its result is the command that is installed: for JavaScript `dist/start.mjs`. The program behind it is `dist/compiler`, which is also the programming interface of the package. Nothing of the first compiler stays in the package. It finds its own native files by their paths in the package and those of `@tsonic/node-js` by the name of that package (B9). There is no other command line, also not for the tests.
-- The whole program then builds itself again, and the last two results must be equal. For this a script of the backend writes the program as one ordinary package: the sources in `src/frontend`, `src/command` and `src/backend`, a path in place of each name `@folder/name`, and beside each module with functions without a body its rules and a native file. The first result builds this package with `build`, and so does the program that it writes. The two folders have the same bytes in the same files.
+- The whole program then builds itself again, and the last two results must be equal. For this a script of the backend writes the program as one ordinary package: the sources in `src/frontend`, `src/command` and `src/backend`, a path in place of each name `@folder/name`, and explicit relative imports for its native sources. Use ordinary declarations of the platform for those files. The first result builds this package with `build`, and so does the program that it writes. The two folders have the same bytes in the same files.
 
 ## 10. Tests
 

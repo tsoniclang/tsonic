@@ -10,7 +10,7 @@ import { move, Error, is, type borrow, type mut, type owned, type uint32 } from 
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { TypeBounds } from "./bounds.js";
-import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
+import { kindChar, kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
     kindUInt32, kindVoid, kindWildcard, type Kind, numeric, kindEntry, kindUnion } from "../domains/domains.js";
 import { Calculations, Environments, type Environment } from "../rows/environments.js";
 import { NumberSet } from "../builtins/open-numbers.js";
@@ -169,7 +169,7 @@ export class Types {
     }
 
     primitive(this: mut<Types>, kind: Kind): TypeId {
-        if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindString) && !kind.same(kindAbsence)
+        if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar) && !kind.same(kindString) && !kind.same(kindAbsence)
             && !kind.same(kindVoid) && !kind.same(kindNever) && !kind.same(kindEntry)) throw new Error("Expected primitive");
         const known = this.knownPrimitive(kind);
         if (known !== null) return known;
