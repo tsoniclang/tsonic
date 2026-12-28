@@ -7,6 +7,7 @@ import type { ModuleKey } from "../source/project.js";
 
 export { FailurePlan, failurePlan } from "../program/targets/selection/failure.js";
 export { BrokerNames, BrokerPlan, brokerPlan } from "../program/targets/selection/wait.js";
+export { ExecutorNames, ExecutorPlan, executorPlan } from "../program/targets/selection/executor.js";
 
 export class ModuleRow {
     readonly instance: string;

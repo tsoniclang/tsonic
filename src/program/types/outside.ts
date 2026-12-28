@@ -1,9 +1,10 @@
+import type { IdList } from "../../base/identity/list.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../base/identity/uint32-vector.js";
 import type { Verified } from "../../core/bodies/verified.js";
 import { Call, SlotTarget } from "../../core/operations/call.js";
-import type { ExternalKey } from "../../core/storage/key.js";
+import type { ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import type { Requirement } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import type { Slot } from "../../core/storage/slot.js";
@@ -22,7 +23,8 @@ export class Outside {
     private kept: Uint32Vector;
     private readonly types: uint32;
 
-    constructor(program: Program, bodies: BodyList, contents: TypeContents, selected: DemandIndex | null) {
+    constructor(program: Program, bodies: BodyList, contents: TypeContents, selected: DemandIndex | null,
+        driver: IdList<InstanceKey> | null) {
         const types = program.types.count();
         this.types = types;
         this.graph = new Graph(types * 2);
@@ -49,6 +51,11 @@ export class Outside {
         for (let i: uint32 = 0; i < program.entries(); i += 1) {
             const id = program.entry(i).instance;
             if (selected === null || selected.entry(id)) this.begin(program, program.instance(id).signature, types);
+        }
+        if (driver !== null) {
+            for (let i: uint32 = 0; i < driver.count(); i += 1) {
+                this.begin(program, program.instance(driver.at(i)).signature, types);
+            }
         }
         this.graph.spread(this.marks);
         this.retention(program);

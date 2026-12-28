@@ -1,8 +1,10 @@
 // An invented target for the cases. It knows no platform: it takes the bytes of the frontend from the backend that runs it.
 import type { InputBytes } from "@platform/input";
 import { createList, rowAt, rowCount } from "@platform/list";
-import type { FailurePlan, ModuleRow } from "@public/program";
-import { type Choice, select, Selection } from "@program/targets/selection/selection";
+import type { ExecutorPlan, FailurePlan, ModuleRow } from "@public/program";
+import { type Choice, selectWithProviders, Selection } from "@program/targets/selection/selection";
+import { Callers } from "@program/targets/callers";
+import { Providers } from "@program/targets/selection/providers";
 import type { Program } from "@program/rows/program";
 import { programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
@@ -64,7 +66,9 @@ export class Invented<Backend extends Target> implements Target {
         const runtime = own.text("runtime");
         if (runtime !== null) plan.runtime(runtime.text);
         const executor = own.text("executor");
-        if (executor !== null) plan.executor(executor.text);
+        if (executor !== null) plan.requestExecutor(executor.text);
+        const broker = own.text("broker");
+        if (broker !== null) plan.requestBroker(broker.text);
         readExports(own, plan);
         const entry = own.text("entry");
         if (entry !== null) plan.entry(entry, "go");
@@ -104,10 +108,25 @@ export class Invented<Backend extends Target> implements Target {
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
         if (plan.broker !== null) {
-            const chosen = select(program, createList<Choice>());
+            let providers = new Providers();
+            const driver: borrow<ExecutorPlan | null> = plan.executor;
+            if (driver !== null) providers.executor(driver);
+            const chosen = selectWithProviders(program, createList<Choice>(), providers);
             if (is<Selection>(chosen)) {
                 const reached = chosen.index.body(chosen.bodies.instance(plan.broker.readyWhile));
                 output.text("broker.txt", reached ? "reached" : "selected");
+                if (driver !== null) {
+                    const all = chosen.index.body(chosen.bodies.instance(driver.enter)) && chosen.index.body(chosen.bodies.instance(driver.stop))
+                        && chosen.index.body(chosen.bodies.instance(driver.port)) && chosen.index.body(chosen.bodies.instance(driver.post))
+                        && chosen.index.body(chosen.bodies.instance(driver.run));
+                    const incoming = chosen.outside.gives(driver.resumeType) && chosen.outside.gives(driver.endType)
+                        && chosen.outside.gives(driver.offerType) && chosen.outside.crosses(driver.portType);
+                    const starts = new Callers(program, chosen).startsTask();
+                    const calls = starts.value(driver.resumeType) && starts.value(driver.endType) && starts.value(driver.offerType);
+                    const fails = chosen.failures.value(driver.resumeType) && chosen.failures.value(driver.endType)
+                        && chosen.failures.value(driver.offerType);
+                    if (all && incoming && calls && fails && rowCount(chosen.entries) === 1) output.text("loop.txt", "private");
+                }
             }
         }
         const failure: borrow<FailurePlan | null> = plan.failure;

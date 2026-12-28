@@ -3,7 +3,7 @@ import { checkSource, programModules } from "@index";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";
-import { type BrokerNames, failurePlan, ModuleRow, brokerPlan } from "@public/program";
+import { type BrokerNames, type ExecutorNames, failurePlan, ModuleRow, brokerPlan, executorPlan } from "@public/program";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
@@ -192,6 +192,15 @@ function selectProviders(program: Program, plan: mut<Plan>, findings: mut<Findin
         if (broker === null) {
             findings.add(settingsName, "FILE05", `Expected one compatible readiness broker at ${provider.brokerSpecifier}.`);
             return;
+        }
+        const driver: borrow<ExecutorNames | null> = provider.executor;
+        if (driver !== null) {
+            const loop = executorPlan(program, provider.instance, provider.executorModule, driver, broker);
+            if (loop === null) {
+                findings.add(settingsName, "FILE05", `Expected one compatible executor at ${provider.executorSpecifier}.`);
+                return;
+            }
+            plan.executor = move(loop);
         }
         plan.broker = move(broker);
     }

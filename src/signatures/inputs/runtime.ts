@@ -64,7 +64,7 @@ export function liveQuestion(types: Types, type: TypeId): boolean {
     return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindBoolean);
 }
 
-function action(types: Types, type: TypeId): boolean {
+export function action(types: Types, type: TypeId): boolean {
     return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindVoid);
 }
 

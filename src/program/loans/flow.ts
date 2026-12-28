@@ -34,7 +34,7 @@ export class LoanFlow {
     constructor(program: Program, scope: BodyList | LoanScope) {
         const nodes = new LoanNodes(program, is<BodyList>(scope) ? scope : scope.bodies);
         const table = is<BodyList>(scope)
-            ? scanLoans(program, scope, nodes, new Outside(program, scope, new TypeContents(program), null), null)
+            ? scanLoans(program, scope, nodes, new Outside(program, scope, new TypeContents(program), null, null), null)
             : scanLoans(program, scope.bodies, nodes, scope.outside, scope.index);
         let forward = new Graph(nodes.count());
         let backward = new Graph(nodes.count());

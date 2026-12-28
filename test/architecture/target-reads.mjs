@@ -189,6 +189,7 @@ allow("program/targets/selection/providers", "Providers ProviderPlan ProviderUse
 allow("program/targets/selection/failures", "Failures");
 allow("program/targets/selection/failure", "FailurePlan failurePlan");
 allow("program/targets/selection/wait", "BrokerNames BrokerPlan brokerPlan");
+allow("program/targets/selection/executor", "ExecutorNames ExecutorPlan executorPlan");
 allow("program/targets/selection/cycles", "ProviderIssue");
 allow("program/targets/selection/selection", "select selectWithProviders Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
 allow("program/targets/selection/storage", "storage StorageUses StorageNeeds");
@@ -223,7 +224,7 @@ const fieldTypes = new Map([
 
 const fields = new Map([
     ["Failures", words("body value requirement operation")],
-    ["Providers", words("operation adapter")],
+    ["Providers", words("operation adapter executor")],
     ["ProviderPlan", words("count at get")],
     ["Chain", words("count at otherwise")],
     ["TextWalks", words("source")],
@@ -421,7 +422,7 @@ function constructedHere(checker, expr, name, declaration) {
 }
 
 function registration(checker, node, expr, name, key) {
-    return name === "Providers" && (key === "operation" || key === "adapter") &&
+    return name === "Providers" && (key === "operation" || key === "adapter" || key === "executor") &&
         ts.isCallExpression(node.parent) && node.parent.expression === node && freshLocal(checker, expr, name);
 }
 

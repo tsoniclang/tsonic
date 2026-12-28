@@ -1,5 +1,5 @@
 // What is built, and where its parts are.
-import type { FailurePlan, BrokerNames, BrokerPlan } from "@public/program";
+import type { FailurePlan, BrokerNames, BrokerPlan, ExecutorNames, ExecutorPlan } from "@public/program";
 import { dirname } from "node:path";
 import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
 import { Entries } from "../settings/exports";
@@ -25,7 +25,11 @@ export class Provider {
     readonly runtime: boolean;
     specifier: string;
     factory: string | null;
-    executor: boolean;
+    needsBroker: boolean;
+    needsExecutor: boolean;
+    executor: ExecutorNames | null;
+    executorSpecifier: string;
+    executorModule: string;
     broker: BrokerNames | null;
     brokerSpecifier: string;
     brokerModule: string;
@@ -37,7 +41,11 @@ export class Provider {
         this.runtime = specifier === null;
         this.specifier = specifier ?? "";
         this.factory = null;
-        this.executor = false;
+        this.needsBroker = false;
+        this.needsExecutor = false;
+        this.executor = null;
+        this.executorSpecifier = "";
+        this.executorModule = "";
         this.broker = null;
         this.brokerSpecifier = "";
         this.brokerModule = "";
@@ -57,6 +65,7 @@ export class Plan implements Entries {
     providers: Provider[];
     failure: FailurePlan | null;
     broker: BrokerPlan | null;
+    executor: ExecutorPlan | null;
     linux: boolean | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
@@ -70,6 +79,7 @@ export class Plan implements Entries {
         this.entries = [];
         this.providers = [];
         this.failure = null;
+        this.executor = null;
         this.broker = null;
         this.linux = null;
         this.strays = [];
@@ -96,10 +106,20 @@ export class Plan implements Entries {
         this.providers.add(new Provider(wrapper, null));
     }
 
-    executor(this: mut<Plan>, wrapper: string): void {
+    requestBroker(this: mut<Plan>, wrapper: string): void {
+        this.request(wrapper, false);
+    }
+
+    requestExecutor(this: mut<Plan>, wrapper: string): void {
+        this.request(wrapper, true);
+    }
+
+    private request(this: mut<Plan>, wrapper: string, driver: boolean): void {
         this.runtime(wrapper);
         for (let i: uint32 = 0; i < this.providers.count; i += 1) {
-            if (this.providers[i].runtime && this.providers[i].wrapper === wrapper) this.providers[i].executor = true;
+            if (!this.providers[i].runtime || this.providers[i].wrapper !== wrapper) continue;
+            this.providers[i].needsBroker = true;
+            if (driver) this.providers[i].needsExecutor = true;
         }
     }
 

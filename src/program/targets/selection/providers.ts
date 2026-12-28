@@ -1,11 +1,13 @@
+import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import { ordinaryForm } from "../../../core/bodies/function.js";
 import type { OperationId } from "../../../core/operations/operation.js";
-import type { ExternalId, InstanceId } from "../../../core/storage/key.js";
+import type { ExternalId, InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { UseSite } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
+import type { ExecutorPlan } from "./executor.js";
 
 // LLD 24 §2. A source instance carries its checked signature and effects.
 // Distinct paths to the same checked export denote one function.
@@ -57,14 +59,26 @@ export class ProviderUse implements ImplicitlyCopyable {
 }
 
 export class Providers {
+    driver: IdList<InstanceKey>;
     private requests: List<Request>;
     private byOperation: PairIndex;
     private byAdapter: PairIndex;
 
     constructor() {
+        this.driver = new IdList<InstanceKey>();
         this.requests = createList<Request>();
         this.byOperation = new PairIndex();
         this.byAdapter = new PairIndex();
+    }
+
+    // One driver per selection. It is a caller even when main has no explicit wait.
+    executor(this: mut<Providers>, plan: ExecutorPlan): void {
+        this.driver.clear();
+        this.driver.append(plan.enter);
+        this.driver.append(plan.stop);
+        this.driver.append(plan.port);
+        this.driver.append(plan.post);
+        this.driver.append(plan.run);
     }
 
     operation(this: mut<Providers>, body: uint32, id: OperationId, source: InstanceId): uint32 {

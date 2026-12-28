@@ -59,7 +59,7 @@ export class BrokerPlan {
     }
 }
 
-function handle(program: Program, type: TypeId): boolean {
+export function handle(program: Program, type: TypeId): boolean {
     if (program.types.open(type) || !program.types.kind(type).same(kindNominal)) return false;
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
     return layout !== null && !layout.requiresFinish && program.copies(type);
@@ -78,9 +78,7 @@ function endpointOf(program: Program, endpoint: TypeId): boolean {
 
 function accepts(program: Program, id: InstanceId, position: uint32): boolean {
     const source = program.instance(id);
-    if (program.kernels.deviceOnly(id.position) || !source.form.same(ordinaryForm)) return false;
     const signature = source.signature;
-    if (signature.receiver || !signature.content.owned()) return false;
     const count: uint32 = position === 0 ? 3 : position === 3 ? 2 : position === 2 || position === 4 ? 1 : 0;
     if (signature.inputs.count !== count) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
@@ -101,14 +99,23 @@ function accepts(program: Program, id: InstanceId, position: uint32): boolean {
     return program.types.kind(result).same(position === 3 ? kindBoolean : kindVoid);
 }
 
+// Both private entry tables require distinct, ordinary host functions.
+export function runtimeEntry(program: Program, instance: string, module: string, name: string,
+    prior: IdList<InstanceKey>): InstanceId | null {
+    if (name === "") return null;
+    const id = runtimeFunction(program, instance, module, name);
+    if (id === null || program.kernels.deviceOnly(id.position)) return null;
+    const source = program.instance(id);
+    if (!source.form.same(ordinaryForm) || source.signature.receiver || !source.signature.content.owned()) return null;
+    for (let i: uint32 = 0; i < prior.count(); i += 1) if (id.same(prior.at(i))) return null;
+    return id;
+}
+
 export function brokerPlan(program: Program, instance: string, module: string, names: BrokerNames): BrokerPlan | null {
     let ids = new IdList<InstanceKey>();
     for (let i: uint32 = 0; i < 6; i += 1) {
-        const name = names.at(i);
-        if (name === "") return null;
-        const id = runtimeFunction(program, instance, module, name);
+        const id = runtimeEntry(program, instance, module, names.at(i), ids);
         if (id === null || !accepts(program, id, i)) return null;
-        for (let j: uint32 = 0; j < i; j += 1) if (id.same(ids.at(j))) return null;
         ids.append(id);
     }
     const plan = new BrokerPlan(program, ids);

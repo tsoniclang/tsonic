@@ -219,7 +219,7 @@ export function livingLoans(program: Program, body: uint32): uint32 { return loa
 export function lostPlaces(program: Program, body: uint32): uint32 { return loansAcross(program, body, true); }
 
 export function outsideGives(program: Program, type: uint32): boolean {
-    const outside = new Outside(program, new BodyList(program), new TypeContents(program), null);
+    const outside = new Outside(program, new BodyList(program), new TypeContents(program), null, null);
     return outside.gives(new Id<TypeRow>(type));
 }
 

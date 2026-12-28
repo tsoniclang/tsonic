@@ -397,6 +397,19 @@ export class Discovery {
         } else this.put(context.program.alias(id.position).type, layout, use);
     }
 
+    private driver(this: mut<Discovery>, context: Context): void {
+        const providers: borrow<Providers | null> = context.providers;
+        if (providers === null) return;
+        for (let i: uint32 = 0; i < providers.driver.count(); i += 1) {
+            const id = providers.driver.at(i);
+            const source = context.program.instance(id);
+            const at = new UseSite(source.origin, source.module, new Source(source.origin, i), null, null);
+            this.instance(context, id, at);
+            this.signature(context, source.signature, at);
+            this.put(source.signature.result, end, at);
+        }
+    }
+
     roots(this: mut<Discovery>, context: Context, entries: List<Entry>): void {
         let selected = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
@@ -414,6 +427,7 @@ export class Discovery {
             this.signature(context, signature, at);
             if (signature.content.owned()) this.put(signature.result, end, at);
         }
+        this.driver(context);
         for (let i: uint32 = 0; i < context.program.aliases(); i += 1) {
             const row = context.program.alias(i);
             if (selected.lookup(row.root.position, 0) === null) continue;

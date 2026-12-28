@@ -3,7 +3,7 @@ import { activeModules, addForm, addModule, addProvider, addRoot, answerMissing,
     mapModule, nameModule, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
-import { BrokerNames } from "@public/program";
+import { BrokerNames, ExecutorNames } from "@public/program";
 import type { WantedRow } from "@public/wanted";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -78,9 +78,13 @@ export class Collecting {
         if (main === null) return;
         request.instance = this.libraries.packages[main.owner].instance;
         request.module = main.module;
-        if (!request.executor) return;
+        if (!request.needsBroker) return;
         const broker = this.resolve(wrapper, folder, request.brokerSpecifier, runtime, target);
-        if (broker !== null) request.brokerModule = broker.module;
+        if (broker === null) return;
+        request.brokerModule = broker.module;
+        if (!request.needsExecutor) return;
+        const loop = this.resolve(wrapper, folder, request.executorSpecifier, runtime, target);
+        if (loop !== null) request.executorModule = loop.module;
     }
 
     private resolve<T extends Target>(this: mut<Collecting>, wrapper: string, folder: string, specifier: string,
@@ -123,20 +127,8 @@ export class Collecting {
         const module = failure.text("module");
         const factory = failure.text("factory");
         if (module.isEmpty || factory.isEmpty) throw new Error("Missing failure module or factory.");
-        if (request.executor) {
-            const broker: borrow<ObjectValue | null> = runtime.object("broker");
-            if (broker === null) throw new Error("Missing executor broker.");
-            request.brokerSpecifier = broker.text("module");
-            if (request.brokerSpecifier.isEmpty) throw new Error("Missing broker module.");
-            let names = new BrokerNames();
-            names.readyWhile = broker.text("readyWhile");
-            names.handle = broker.text("handle");
-            names.wake = broker.text("wake");
-            names.wait = broker.text("wait");
-            names.cancel = broker.text("cancel");
-            names.shutdown = broker.text("shutdown");
-            request.broker = move(names);
-        }
+        if (request.needsBroker) readBroker(request, runtime);
+        if (request.needsExecutor) readExecutor(request, runtime);
         const installed = installedAt(name, folder);
         if (installed === null) throw new Error(`Cannot find the installed runtime ${name}.`);
         const root = realpathSync(installed);
@@ -310,4 +302,33 @@ function listOf(rows: List<string>): string[] {
     let result: string[] = [];
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) result.add(rowAt(rows, position));
     return move(result);
+}
+
+function readBroker(request: mut<Provider>, runtime: ObjectValue): void {
+    const broker: borrow<ObjectValue | null> = runtime.object("broker");
+    if (broker === null) throw new Error("Missing executor broker.");
+    request.brokerSpecifier = broker.text("module");
+    if (request.brokerSpecifier.isEmpty) throw new Error("Missing broker module.");
+    let names = new BrokerNames();
+    names.readyWhile = broker.text("readyWhile");
+    names.handle = broker.text("handle");
+    names.wake = broker.text("wake");
+    names.wait = broker.text("wait");
+    names.cancel = broker.text("cancel");
+    names.shutdown = broker.text("shutdown");
+    request.broker = move(names);
+}
+
+function readExecutor(request: mut<Provider>, runtime: ObjectValue): void {
+    const driver: borrow<ObjectValue | null> = runtime.object("executor");
+    if (driver === null) throw new Error("Missing executor driver.");
+    request.executorSpecifier = driver.text("module");
+    if (request.executorSpecifier.isEmpty) throw new Error("Missing executor module.");
+    let names = new ExecutorNames();
+    names.enter = driver.text("enter");
+    names.stop = driver.text("stop");
+    names.port = driver.text("port");
+    names.post = driver.text("post");
+    names.run = driver.text("run");
+    request.executor = move(names);
 }

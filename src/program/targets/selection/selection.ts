@@ -109,7 +109,7 @@ export class Selection {
         const index = new DemandIndex(program, bodies, entries, demand);
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
-        const outside = new Outside(program, bodies, contents, index);
+        const outside = new Outside(program, bodies, contents, index, providers === null ? null : providers.driver);
         const dispatch = new Dispatch(program, bodies, index);
         this.failures = new Failures(program, bodies, index, dispatch, outside);
         this.dispatch = move(dispatch);

@@ -35,6 +35,11 @@ export function stageBackend(folder, target, version) {
             wait: "wait", cancel: "cancel", shutdown: "shutdown",
         };
     }
+    if (target === "rust" || target === "mojo") {
+        runtime.executor = {
+            module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run",
+        };
+    }
     write(folder, { ...data, tsonic: { target, runtime }, type: "module", exports: "./program.mjs", files: ["program.mjs"], dependencies, optionalDependencies });
 }
 

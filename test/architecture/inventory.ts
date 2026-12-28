@@ -50,6 +50,7 @@ export const portable = [
     "program/targets/selection/selection.ts", "program/targets/selection/failures.ts", "program/targets/dispatch.ts",
     "program/targets/selection/providers.ts", "program/targets/selection/cycles.ts",
     "program/targets/selection/failure.ts", "program/targets/selection/wait.ts",
+    "program/targets/selection/executor.ts",
     "program/targets/selection/storage.ts",
     "program/targets/control/stays.ts",
     "program/targets/control/releases.ts",

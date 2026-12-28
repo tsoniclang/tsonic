@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { casesOf, exercise } from "./cases.mjs";
 import { treeOf } from "./tree.mjs";
+import { checkDriver } from "./executor.mjs";
 
 const contract = fileURLToPath(new URL("../../../command/contract", import.meta.url));
 const faults = new URL("./faults.mjs", import.meta.url).href;
@@ -109,9 +110,9 @@ function failureProvider(command, folder) {
         const at = join(folder, "failure-provider");
         const first = "node_modules/compiler", second = first + "/node_modules/diagnostics";
         const provider = { module: "reports:errors", factory: "create" };
-        const manifest = (failure, version = "1.0.0", broker) => JSON.stringify({
+        const manifest = (failure, version = "1.0.0", broker, executor) => JSON.stringify({
             name: "compiler", dependencies: { diagnostics: version },
-            tsonic: { target: "x", runtime: { package: "diagnostics", failure, broker } }
+            tsonic: { target: "x", runtime: { package: "diagnostics", failure, broker, executor } }
         });
         const source = `
             export class Missing implements ImplicitlyCopyable {}
@@ -186,7 +187,7 @@ function failureProvider(command, folder) {
             export function end(): void {}
         `;
         const file = first + "/package.json", park = second + "/src/park.ts";
-        const settings = { main: "src/main.ts", targets: { x: { runtime: "compiler", executor: "compiler" } } };
+        const settings = { main: "src/main.ts", targets: { x: { runtime: "compiler", broker: "compiler" } } };
         await write(at, {
             [second + "/src/errors.ts"]: source,
             [file]: manifest(provider, undefined, { ...broker, module: "not:requested" })
@@ -202,6 +203,9 @@ function failureProvider(command, folder) {
         const executor = await command(at, ["build"]);
         assert.equal(executor.code, 0, executor.errors);
         assert.equal(await readFile(join(at, "out/x/broker.txt"), "utf8"), "selected");
+        await checkDriver(at, command, write, settings, {
+            file, second, manifest: names => manifest(provider, undefined, broker, names),
+        });
         // Both importers see the same installed package. The application never calls the shorter wrapper.
         await write(at, {
             installed: "diagnostics@1 " + second + "\n",
