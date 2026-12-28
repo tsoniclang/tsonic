@@ -909,3 +909,16 @@ depth 40, skip 39. After a delivery use only the prior depth plus
 delivered tickets. Saturate the total at uint32 maximum before
 subtracting the current turn. Never defer a nonzero wait. Check
 each boundary and a blocking wait with credit left.
+
+### An impossible pending result
+
+At idle with a live claim, no registration and no worker, find the
+pending main, otherwise the first independent claimant. Recheck the
+post queue before acting. A queued post restarts admission. With no
+producer and no post, retire this frame and run its end outside the
+guard. Report the missing producer once. A failing end replaces that
+error. If the listener accepts, drain its work without offering the
+same stall again. Leave background frames for normal retirement.
+
+Check both kinds of claim, a failing end, a listener that schedules a
+microtask and a post already in the queue.
