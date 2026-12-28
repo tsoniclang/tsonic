@@ -175,3 +175,53 @@ and aliases are irrelevant. A mismatch fails under the common rules.
 
 All targets use the same keys. Preserve the checked callback, close
 and failure facts. No runtime operation goes through a foreign service.
+
+## 6. Completion and readiness
+
+A nonblocking Socket.Connect either completes or reports its exception.
+Common handles pending progress. After readiness read SO_ERROR once
+with GetSocketOption and throw the native SocketException on failure.
+The normal projection of a thrown native value preserves kind and code.
+Socket.Select waits on the entire socket set with separate read, write
+and error interests. Preserve input order and repeated positions even
+when the platform collapses duplicate sockets. Split long waits into
+representable microsecond intervals measured against one Stopwatch
+deadline. Retry interrupted calls using the remaining time. A zero poll
+still makes a call. The service owns non-socket sets. Current consumers
+never construct mixed sets.
+
+## 7. Process and system
+
+Use Environment.Exit and FailFast for final and abnormal termination.
+Honor their non-returning contracts even though CLR metadata uses Void.
+Use ProcessId for the current process. The parent number, credentials,
+resource counters, signal dispositions and descriptors require service
+operations. Console properties cannot observe a specified arbitrary
+descriptor. Ordered environment acquisition also belongs to the service.
+TimeZoneInfo names do not supply the short historical name. Keep zone
+resolution together in the service, including overlap and gap policy.
+
+NetworkInterface.GetAllNetworkInterfaces provides the interface order.
+Project each IP unicast address with its interface index in this list.
+Preserve the physical address and loopback classification. Obtain the
+IPv4 mask directly. For IPv6 expand the reported prefix to the full
+mask and emit the numeric scope separately from the address. Keep all
+format conversions local to the representation of the native observation.
+No guessed addresses or interface lookup by a formatted name.
+
+## 8. File boundaries and raw storage
+
+Only publish a managed open when every flag, creation permission and
+subsequent operation on that handle is expressible. Other opens use
+the service. Do not split one open into creation and chmod. Directory
+listing requires lossless names and all file kinds. A .NET directory
+listing alone is insufficient. Deletion that needs link-safe traversal
+or exact unlink semantics remains a host operation.
+
+A raw pointer must denote stable storage for the full stated lifetime.
+Do not encode an address in a movable array or a temporary reference.
+Allocation, aligned element access, offset, copy and release require
+the checked Plain representation of T, including its stride. Use a
+single pointer type for those operations and the address, view and edit
+runtime keys. Preserve all explicit unsafe preconditions. No implicit
+pinning of arbitrary managed values or hand-written native bridge.
