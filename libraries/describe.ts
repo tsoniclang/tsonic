@@ -404,7 +404,8 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
                 lib.add(move(item));
             } else if (namedType(doc, home.item) && (homes.paths.get(home.item) ?? "") !== home.path) {
                 let row = reference(home, lib, homes, true);
-                if (row.module === lib.module) { wanted.add(spelling(homes.names.get(home.item) ?? "")); }
+                const owner = row.module;
+                if (owner !== null && owner === lib.module) wanted.add(spelling(homes.names.get(home.item) ?? ""));
                 lib.references.add(move(row));
             } else {
                 const first = lib.items.count;
