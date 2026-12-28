@@ -4,7 +4,7 @@ from std.memory.alloc import unsafe_alloc
 
 
 @fieldwise_init
-struct _Owners[H: Movable, T: Movable](Movable):
+struct _Owners[H: Movable, T: Movable](Movable, Deinitable where conforms_to(H, Deinitable) and conforms_to(T, Deinitable)):
     var head: Self.H
     var body: Self.T
 

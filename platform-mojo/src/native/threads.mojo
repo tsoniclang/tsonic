@@ -21,7 +21,7 @@ struct Group(Movable, Deinitable):
         # Reserve before handoff. A refused launch leaves an empty slot.
         var index = len(self._jobs)
         lendmut(self._jobs)[].append(None)
-        var thread = startthread(job^, "")
+        var thread = rebind_var[Thread[NoneType]](startthread(job^, ""))
         lendmut(self._jobs)[][index] = thread^
 
     def _join(deinit self) raises Failure:
@@ -60,7 +60,7 @@ struct Handle(Movable):
 
 def start[W: Transfer, //](var job: W) raises Failure -> Handle where W.Result == NoneType:
     # Creation refusal destroys the unaccepted job through its ets adapter.
-    return Handle(startthread(job^, ""))
+    return Handle(rebind_var[Thread[NoneType]](startthread(job^, "")))
 
 
 @fieldwise_init
