@@ -7,6 +7,7 @@ import { type Expression, type Global, VariantPath, TextValue } from "../tree/ex
 import type { Writer } from "./writer.js";
 import type { Id } from "@base/identity/id";
 import { concat, decimal } from "../platform/format.js";
+import type { RoutineName } from "../tree/routine.js";
 import type { Binding } from "../tree/binding.js";
 import type { Tree } from "../tree/tree.js";
 
@@ -71,4 +72,11 @@ export function functionSpelling(out: mut<Writer>, name: string): void {
             return;
         }
     }
+}
+
+export function routinePath(out: mut<Writer>, item: RoutineName): void {
+    out.text("crate::");
+    out.text(item.scope());
+    out.text("::");
+    out.text(item.name);
 }

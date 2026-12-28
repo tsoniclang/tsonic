@@ -4,11 +4,11 @@ import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import { forwarded, rawPlace, scope } from "./access.js";
+import { forwarded, rawPlace, scope, groupElements, groupedElement, readReference } from "./access.js";
 import { ByteStep, OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
-import { binding, globalName, pattern, patternValue } from "./names.js";
+import { binding, globalName, pattern, patternValue, routinePath } from "./names.js";
 import { byteStep, character, quote, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
@@ -18,6 +18,7 @@ export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): vo
 }
 
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
+    if (readReference(out, tree, id)) return;
     const source = forwarded(tree, id);
     if (source !== null) return plain(out, tree, source, propagate);
     const guard = !out.access && scope(tree, id);
@@ -222,6 +223,7 @@ function nativeMember(out: mut<Writer>, tree: Tree, row: Foreign): void {
     out.text(")");
 }
 function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreign, propagate: boolean): void {
+    const groups = is<Invoke>(row) ? groupElements(out, tree, row.inputs) : null;
     const contract = is<Invoke>(row) && row.contract;
     if (contract) out.text("unsafe { ");
     if (is<Foreign>(row)) {
@@ -235,21 +237,18 @@ function invocation(out: mut<Writer>, tree: Tree, row: Builtin | Invoke | Foreig
     } else if (is<Builtin>(row)) {
         const path = out.direct ? row.runningPath ?? row.path : row.path;
         out.text(path);
-    } else {
-        out.text("crate::");
-        out.text(row.item.scope());
-        out.text("::");
-        out.text(row.item.name);
-    }
+    } else routinePath(out, row.item);
     out.text("(");
     const inputs = is<Foreign>(row) ? row.inputs : is<Builtin>(row) ? row.inputs : row.inputs;
     for (let i: uint32 = 0; i < inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
-        expression(out, tree, tree.expressions.item(inputs, i));
+        if (groups !== null && groups.at(i) !== 0) groupedElement(out, tree, inputs, groups, i);
+        else expression(out, tree, tree.expressions.item(inputs, i));
     }
     const tuple = is<Foreign>(row) && row.premise !== null && inputs.count === 1;
     out.text(tuple ? ",)" : ")");
     if (contract) out.text(" }");
+    if (groups !== null) out.text(" }");
     if (is<Foreign>(row)) {
         acknowledgedCall(out, tree, row);
         out.text(")");

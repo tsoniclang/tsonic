@@ -522,3 +522,23 @@ test("ordered tests keep a thousand integer and text cases flat", () => {
         assert_eq!(library::text(&Text::literal("981")), 981);
         assert_eq!(library::text(&Text::literal("-")), 1000);`);
 });
+
+test("fixed mutable arguments share one checked split per array in source order", () => {
+    const { body } = example(`
+        function change(a: mut<int32>, b: mut<int32>, c: mut<int32>, d: mut<int32>): void {
+            a += b;
+            c += d;
+        }
+        export function update(x: mut<int32[3]>, y: mut<int32[3]>): void {
+            change(x[2], y[1], x[0], y[2]);
+        }
+        export function separate(x: mut<int32[3]>, y: mut<int32[3]>): void {
+            functionPair(x[1], y[1]);
+        }
+        function functionPair(a: mut<int32>, b: mut<int32>): void { a += b; }
+    `);
+    assert.equal(body.match(/\.get_disjoint_mut\(/g)?.length, 2);
+    assert.match(body, /get_disjoint_mut\(\[2usize, 0usize\]\)/);
+    assert.match(body, /get_disjoint_mut\(\[1usize, 2usize\]\)/);
+    assert.doesNotMatch(body, /&raw|\.get_unchecked|unsafe \{/);
+});

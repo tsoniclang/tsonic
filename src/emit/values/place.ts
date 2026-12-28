@@ -12,7 +12,7 @@ import { stepType, SharedStep, ArmStep, EntryStep, PayloadStep, ElementStep, Fie
 import type { Slot } from "@core/storage/slot";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { kindInterface, kindUnion } from "@types/domains/domains";
+import { kindArray, kindInterface, kindUnion } from "@types/domains/domains";
 import { readPath } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { pointer } from "../../layout/loan.js";
@@ -89,7 +89,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             value = selected;
         } else if (is<ElementStep>(step)) {
             const premise = acknowledged(program, code, step, frame.test);
-            const selected = element(tree, new Forms(program, frame.layout), new Address(value, access.write, false), elementIndex(frame, step), premise);
+            const selected = element(tree, new Forms(program, frame.layout), new Address(value, access.write, false), elementIndex(frame, step, program.types.kind(type).same(kindArray)), premise);
             if (selected === null) return null;
             value = selected;
         } else return null;
@@ -129,10 +129,19 @@ function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Express
     return tree.expressions.add(new Load(pointerToEntry, false));
 }
 
-function elementIndex(frame: Frame, step: ElementStep): Id<Binding> | Id<Constant> {
+class Subscript implements ImplicitlyCopyable {
+    readonly index: Id<Binding> | Id<Constant>;
+    readonly fixed: boolean;
+    constructor(index: Id<Binding> | Id<Constant>, fixed: boolean) {
+        this.index = index;
+        this.fixed = fixed;
+    }
+}
+
+function elementIndex(frame: Frame, step: ElementStep, fixed: boolean): Subscript {
     const index = step.index;
-    if (is<Id<Constant>>(index)) return index;
-    return frame.name(index);
+    if (is<Id<Constant>>(index)) return new Subscript(index, fixed && step.bound === null);
+    return new Subscript(frame.name(index), false);
 }
 
 function acknowledged(program: Program, code: Verified, step: ElementStep, test: boolean): string | null {
@@ -145,7 +154,8 @@ function acknowledged(program: Program, code: Verified, step: ElementStep, test:
 }
 
 function element(tree: mut<Tree>, forms: Forms, owner: Address,
-    index: Id<Binding> | Id<Constant>, premise: string | null): Id<Expression> | null {
+    selected: Subscript, premise: string | null): Id<Expression> | null {
+    const index = selected.index;
     if (is<Id<Binding>>(index)) {
         const current = tree.element(index);
         if (current !== null) {
@@ -155,5 +165,5 @@ function element(tree: mut<Tree>, forms: Forms, owner: Address,
     }
     const at = is<Id<Constant>>(index) ? constant(tree, forms, index) : tree.read(index);
     if (at === null) return null;
-    return tree.expressions.add(new Element(owner.place, at, owner.mutable, premise));
+    return tree.expressions.add(new Element(owner.place, at, owner.mutable, premise, selected.fixed));
 }
