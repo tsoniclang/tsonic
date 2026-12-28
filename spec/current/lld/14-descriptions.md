@@ -171,7 +171,11 @@ export declare function count(): uint32;
 ```
 
 Require a named import from a native source, selected by declaration
-identity. Aliasing changes no identity. Require a single compatible
+identity. A free function may instead select a public static method
+directly on an imported class, as in `binds: Threads.scope`. Resolve
+`Threads` by the same rule and select one compatible direct static
+overload. An instance member, a computed lookup or a path through another
+member does not meet this rule. Aliasing changes no identity. Require a single compatible
 native declaration. The reader supplies the provider identity, ABI and
 native signature. The author supplies a contract for a distinct source
 declaration. The original import remains unchanged. Never fill a hole
