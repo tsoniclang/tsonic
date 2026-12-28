@@ -1509,16 +1509,35 @@ handle once. On success let its consumed release discard any unread
 typed result. The callable operation still propagates an admission
 failure to its caller and returns a stop right only on success.
 
-At worker entry move the publication resources and the complete
-Work out of the job before branching. No handler can read a
-partially consumed receiver. Use the owned local once on the chosen
-path. Copy a caught report's message for the native Error conversion
+At worker entry take Work once as in §34.10. Copy a caught report's message for the native Error conversion
 of LLD 5 §13. The source failure remains whole through destruction.
 
 Run the two stream cases, HTTP/2, console, both DNS programs and
 filesystem promises with the compiled command and its corresponding
 runtime. Include worker refusal, failure, late success after
 cancellation and close with work still queued.
+
+### 34.10. Owners across worker failure and traversal exits
+
+The submitted job holds one full `Optional[Work]`. Its consuming
+`finish` takes the work into a local before branching. The worker
+runs it once or the refusal path discards it once. Keep the port,
+cell, ticket and place on the intact receiver through publication.
+The empty optional and those fields end with the job. A job dropped
+before entry still owns the full optional and releases its work
+without publishing. Neither path copies work or shares the job.
+
+An element traversal can leave its loop by a handler that consumes
+the list, or keep borrowing it through another iteration. If the
+source owns a list with manual cleanup, use the existing `Space`
+for that source. Fill it at initialization, borrow from it for
+iteration and take it only on the selected release path. A later
+throw then leaves the empty storage. The checked release actions
+still decide the order and which failure escapes. A borrowed list
+or a list with automatic destruction needs no such storage.
+
+Exercise both paths with console, filesystem promises, both DNS
+programs, HTTP/2 and the four worker programs of §34.9.
 
 ## 35. Mixed functions and tasks (16)
 
