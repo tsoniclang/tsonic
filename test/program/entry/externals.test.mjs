@@ -370,25 +370,23 @@ export function use(): void { const owner = keep<Timeline>(create); }`;
     compile(entry, { native, named: named(facts), refused: ["LINK10"] });
     compile(entry, { native, named: named(quiet) });
     compile(entry, { native, named: named({ ...quiet, inputs: [{}] }), refused: ["LINK10"] });
-    const bound = compile(entry, { native, named: named({ ...quiet, runtime: "loop.slot" }) });
-    assert.equal(api.runtimeRole(bound, 0), "loop.slot");
-    compile(entry, { native, named: named({ ...facts, runtime: "loop.slot" }), refused: ["EXTERNAL02"] });
+    compile(entry, { native, named: named({ ...quiet, runtime: "loop.slot" }), refused: ["IN10"] });
     compile(entry, { native, named: named({ ...quiet, callsThroughResult: "later" }), refused: ["IN10"] });
 });
 
-for (const runtime of ["process.slot", "thread.slot"]) test(`${runtime} consumes its factory on this caller`, () => {
+for (const runtime of ["process.slot", "thread.slot"]) test(`ordinary storage consumes its factory on this caller without ${runtime}`, () => {
     const processWide = runtime === "process.slot";
     const bound = processWide ? " extends Send & Sync" : "";
-    const native = `export declare function keep<T${bound}>(make: owned<() => T>): Shared<T>;`;
+    const native = `export declare function keep<T${bound}>(make: owned<() => T>): T;`;
     const entry = `import { keep } from "./native.ts";
 class State${processWide ? "" : " implements ThreadBound"} { readonly index: int32; constructor() { this.index = 1; } }
 function make(): State { return new State(); }
-export function run(): int32 { const owner = keep<State>(make); return owner.value.index; }`;
-    const facts = { ...whole, fails: true, reenters: true, types: [{ takes: "any" }], runtime,
+export function run(): int32 { const owner = keep<State>(make); return owner.index; }`;
+    const facts = { ...whole, fails: true, reenters: true, types: [{ takes: "any" }],
         callsThroughResult: "none", inputs: [{ calls: ["during"], accepts: "passes", keeps: false }] };
     const named = changes => [{ name: "keep", id: runtime, facts: { ...facts, ...changes } }];
     const program = compile(entry, { native, named: named({}) });
-    assert.equal(api.runtimeRole(program, 0), runtime);
+    assert.equal(api.runtimeRole(program, 0), null);
     assert.equal(api.startsTask(program), false);
     const async = "async function tick(): Task<void> {}";
     for (const [source, expected] of [
@@ -400,16 +398,7 @@ export function run(): int32 { const owner = keep<State>(make); return owner.val
         const checked = compile(source, { native, named: named({}) });
         assert.equal(api.startsTask(checked), expected, source);
     }
-    const missingBounds = processWide ? [native.replace("Send & ", ""), native.replace(" & Sync", ""),
-        native.replace(bound, "")] : [];
-    for (const invalid of [...missingBounds, native.replace("Shared<T>", "T"), native.replace("owned<() => T>", "() => T")]) {
-        compile(entry, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
-    }
-    for (const changes of [{ thread: "program" }, { fails: false }, { reenters: false },
-        { inputs: [{ calls: ["during", "repeated"], accepts: "passes", keeps: false }] },
-        { inputs: [{ calls: ["during"], accepts: "passes", keeps: true }] }]) {
-        compile(entry, { native, named: named(changes), refused: ["EXTERNAL02"] });
-    }
+    compile(entry, { native, named: named({ runtime }), refused: ["IN10"] });
 });
 
 test("a no-call promise conflicts with positive result calls", () => {

@@ -182,7 +182,7 @@ export class Calls {
             const selected = invocation.factory(context, callee, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else if (is<CoreDeclaration>(binding) && binding.hasMembers()) {
-            const selected = invocation.named(context, binding, name, reports);
+            const selected = invocation.wrap(context, name, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
             const family = member(context, binding.owner, name, null, reports);
@@ -301,8 +301,7 @@ export class Calls {
         const checks = this.stack.checks;
         this.stack.push(new Apply(invocation, use, checks));
         for (let remaining = invocation.count(); remaining > 1; remaining -= 1) {
-            const node = invocation.argument(context.bindings, remaining - 1);
-            this.input(context, invocation, remaining - 1, use.expected(context, node, remaining - 1));
+            this.input(context, invocation, remaining - 1, use.expected(context, remaining - 1));
         }
         this.stack.push(new Ready(first));
     }
@@ -528,7 +527,7 @@ export class Calls {
                 this.stack.push(new Request(node, known, invocation.checked,known === null));
             } else if (is<Collection>(target)) this.stack.push(new Request(node, target.input.type, invocation.checked,false));
             else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
-                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, node, position)
+                const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, position)
                     : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
                 if (is<DeclaredCall>(target) && target.target.header.external !== null) {
                     const slot = invocation.parameterSlot(context.bindings, target.target.declaration, position);

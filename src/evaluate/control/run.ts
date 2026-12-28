@@ -14,7 +14,7 @@ import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../core/operations/tra
 import type { Verified } from "../../core/bodies/verified.js";
 import { Replace } from "../../core/bodies/release.js";
 import { Error, is, type mut } from "../../platform/core.js";
-import { familyList, familyMap, familyText } from "../../types/builtins/operations.js";
+import { familyList, familyMap } from "../../types/builtins/operations.js";
 import { hasEntries } from "../../types/domains/domains.js";
 import { compareExternal, type Fault, PlainSubject, platformPower } from "../../types/domains/operators.js";
 import type { Account } from "../state/account.js";
@@ -29,7 +29,7 @@ import { atomic } from "../operations/atomics.js";
 import { interior } from "../operations/interior.js";
 import { storage } from "../operations/storage.js";
 import { ListCall } from "../operations/lists.js";
-import { scalarUnit, TextCall } from "../operations/texts.js";
+import { scalarUnit } from "../operations/scalars.js";
 import { Instruction, otherMember } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import { MapCall } from "../operations/maps.js";
@@ -154,12 +154,6 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         }
         if (!is<BuiltInTarget>(target)) return call(machine, source, account, code, operation);
         const family = target.operation.family;
-        if (family.same(familyText)) {
-            const fault = new TextCall(code, operation, target).run(machine, source, account);
-            if (fault === null) machine.advance(source);
-            else fail(machine, source, account, id, fault);
-            return null;
-        }
         // Maps and sets share count, clear and reserve with lists.
         if (family.same(familyMap) || (family.same(familyList) && hasEntries(source.types().kind(target.type)))) {
             if (new MapCall(code, operation, target, id).run(machine, source, account)) machine.advance(source);

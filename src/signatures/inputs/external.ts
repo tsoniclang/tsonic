@@ -11,7 +11,7 @@ import { systemContract, CallRule, CallTiming, OperationPlatform, DeviceOperatio
 import { Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, BoundedInput, boundReceiver, boundExclusiveGuard, ByteCount, ForeignFact, calledDuring, calledForeign,
     calledLater, calledOverlapping, calledRepeated, CallerExecutor, CallbackExecutor, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, RuntimeRole, type Statement, type Subject,
     HiddenStorage, subjectInput, subjectReceiver, subjectResult, subjectType,
-    slotOperation, subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
+    subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Item } from "../../source/items.js";
@@ -509,7 +509,7 @@ function acceptsInput(types: Types, input: Input, item: Item, whole: Whole, resi
     const runtime = whole.runtime;
     if (accepted === null || runtime === null) return move(accepted);
     if (accepted.condition !== null || accepted.limited()) return null;
-    if (input.access.owned() && accepted.retained !== (!slotOperation(runtime) && (runtime !== "task.suspend" || slot !== 0))) return null;
+    if (input.access.owned() && accepted.retained !== (runtime !== "task.suspend" || slot !== 0)) return null;
     if (input.access.mutable() && (accepted.normal.changes() !== (runtime === "simd.store" || runtime === "failure.claim")
         || accepted.normal.whole() || accepted.failure.changes())) return null;
     return move(accepted);

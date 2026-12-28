@@ -284,9 +284,6 @@ class Reader {
                 if (this.course.evidence.conceals(element)) this.threads.tie(this.owner, site);
                 this.clean(element);
             }
-            if (!is<BuiltInTarget>(target) || !target.operation.effect.calls) return;
-            const called = inputOf(this.course.body, row, row.inputs.count - 1);
-            this.value(called, site);
             return;
         }
         let external = false;

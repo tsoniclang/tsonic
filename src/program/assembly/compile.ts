@@ -30,7 +30,7 @@ import { checkConstructors } from "../../typing/inputs/construction.js";
 import { preparePrimitives } from "../../typing/context/context.js";
 import { Demand, demandCode } from "../applications/demand.js";
 import { Origin, roleWritten } from "../../core/storage/origin.js";
-import { aliasesOf, application, DriverBindings, publishLayouts, reserveExports, type Roots, wrapper } from "../applications/entries.js";
+import { aliasesOf, application, DriverBindings, publishLayouts, reserveExports, type Roots } from "../applications/entries.js";
 import { Intact } from "../rows/intact.js";
 import { Evaluations } from "../evaluation/outcomes.js";
 import { Made } from "../rows/made.js";
@@ -144,9 +144,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     }
     if (reports.stopped() || reports.hasErrors()) return move(bodies);
     let driver = new DriverBindings();
-    if (!driver.resolve(roots, headers, demand, reports)) return move(bodies);
-    const wrappers = roots.wrappers;
-    const start = main === null || wrappers === null ? null : wrapper(wrappers, "start", headers, demand, reports);
+    if (!driver.resolve(roots, headers, demand, rows, reports)) return move(bodies);
     if (reports.hasErrors() || reports.stopped()) return move(bodies);
     if (!constants.finish(demand, headers, bodies, rows, reports)) return move(bodies);
     const places = made.places();
@@ -158,7 +156,7 @@ function build(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, roots: Roots, r
     publishClassForms(bindings, headers, rows);
     if (!publishLayouts(bindings, headers, rows, roots, reports)) return move(bodies);
     if (reports.hasErrors() || reports.stopped()) return move(bodies);
-    return new Start(driver.points(main, start), move(places));
+    return new Start(driver.points(main), move(places));
 }
 
 function name(bindings: Bindings, id: DeclarationId, rows: mut<ProgramRows>): void {

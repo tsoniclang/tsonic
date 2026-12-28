@@ -18,7 +18,7 @@ import type { Headers } from "../../signatures/contracts/completed.js";
 import { declaredText } from "../../signatures/relations/declared-text.js";
 import { AliasHeader, CallableHeader, ClassHeader } from "../../signatures/types/publication.js";
 import { type List, rowAt, rowCount } from "../../platform/list.js";
-import type { DriverInput, ModuleKey } from "../../source/project.js";
+import type { DriverInput, DriverSource, ModuleKey } from "../../source/project.js";
 import { Span } from "../../source/span.js";
 import { Routine, TypeAlias } from "../../syntax/nodes/declaration.js";
 import type { SyntaxFile } from "../../syntax/events/file.js";
@@ -39,9 +39,9 @@ export class Roots {
     readonly positions: borrow<Uint32Vector, positions>;
     readonly drivers: borrow<List<DriverInput>, drivers>;
 
-    readonly wrappers: ModuleKey | null;
+    readonly wrappers: DriverSource | null;
 
-    constructor(application: boolean, positions: Uint32Vector, drivers: List<DriverInput>, wrappers: ModuleKey | null) {
+    constructor(application: boolean, positions: Uint32Vector, drivers: List<DriverInput>, wrappers: DriverSource | null) {
         this.wrappers = wrappers;
         this.application = application;
         this.positions = positions;
@@ -261,12 +261,14 @@ function launchInput(bindings: Bindings, headers: Headers, id: DeclarationId): T
 }
 
 export class DriverBindings {
+    private start: InstanceId | null;
     private executor: TypeId | null;
     private uncaught: ExternalId | null;
     private host: ExternalId | null;
     private claim: ExternalId | null;
 
     constructor() {
+        this.start = null;
         this.executor = null;
         this.uncaught = null;
         this.host = null;
@@ -320,7 +322,8 @@ export class DriverBindings {
         return true;
     }
 
-    resolve(this: mut<DriverBindings>, roots: Roots, headers: mut<Headers>, demand: mut<Demand>, reports: mut<Reports>): boolean {
+    resolve(this: mut<DriverBindings>, roots: Roots, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
+        reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < rowCount(roots.drivers); i += 1) {
             const input = rowAt(roots.drivers, i);
             if (this.bind(input, headers, demand, reports)) continue;
@@ -328,15 +331,23 @@ export class DriverBindings {
             if (!reports.hasErrors()) reports.report(Finding.plain(issueEXTERNAL02, demand.bindings.syntax().span(file.root()), null));
             return false;
         }
+        const driver = roots.wrappers;
+        if (driver === null) return true;
+        if (driver.jobs) {
+            rows.plainJob = wrapper(driver.key, "plain", headers, demand, reports);
+            demand.plainJob = rows.plainJob;
+            if (driver.launch !== null) rows.freshJob = wrapper(driver.key, "fresh", headers, demand, reports);
+        }
+        if (driver.start) this.start = wrapper(driver.key, "start", headers, demand, reports);
         return true;
     }
 
-    points(main: InstanceId | null, start: InstanceId | null): EntryPoints {
-        return new EntryPoints(main, new Driver(start, this.executor, this.uncaught, this.host, this.claim));
+    points(main: InstanceId | null): EntryPoints {
+        return new EntryPoints(main, new Driver(this.start, this.executor, this.uncaught, this.host, this.claim));
     }
 }
 
-export function wrapper(key: ModuleKey, name: string, headers: Headers, demand: mut<Demand>, reports: mut<Reports>): InstanceId | null {
+function wrapper(key: ModuleKey, name: string, headers: Headers, demand: mut<Demand>, reports: mut<Reports>): InstanceId | null {
     const file = driverFile(demand.bindings, key);
     const word = file.findName(name);
     const group = word === null ? null : demand.bindings.exportedValue(word);

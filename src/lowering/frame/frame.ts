@@ -93,6 +93,7 @@ export interface Targets {
     parameter(target: Selected, position: uint32): TypeId | null;
     alternativeCount(type: TypeId): uint32;
     alternative(type: TypeId, position: uint32): TypeId;
+    job(target: Selected, position: uint32): InstanceId | null;
     access(target: Selected, position: uint32): PassingMode;
     primitive(kind: Kind): TypeId;
     // How an operation on a value of this type gets the input at this position.

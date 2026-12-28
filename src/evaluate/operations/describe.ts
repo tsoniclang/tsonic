@@ -16,7 +16,7 @@ import type { Account } from "../state/account.js";
 import { zeroOf } from "../state/constants.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { scalarText } from "./texts.js";
+import { scalarText } from "./scalars.js";
 import { Cell, type ObjectId, type ObjectMark, plainCell, TextValue, type Value } from "../state/value.js";
 
 class Place {
