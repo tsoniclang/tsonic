@@ -409,3 +409,28 @@ calls and unchanged exports in test/command/host-graph.test.mjs. Check
 a completed delivery, a pending wake, stop while waiting, a late post,
 an escaping failure and one failing end with an isolated owner before
 replacing the native loop.
+
+## 14. Program entry on the common loop
+
+In an installed executable with the plan of §13 use the generated
+owner for main. A library export has its caller's lifetime instead.
+Use the checked entry and its call form of §11. A main future is the
+frame itself. A function returning a task starts it once on the owner,
+then waits for its delivery. A synchronous body runs once on the first
+turn. Wrap its success and optional failure in the same delivery. For
+all three, enter one main frame with its unit result end and then run
+the selected loop. No call to the native event loop on this path.
+
+The common loop owns listeners, classification, acceptance and the
+decision to continue. Give the final sink the error by reference.
+Write its Display text once to standard error and leave it unaccepted.
+Return the status from the loop. A failure starting or running it or
+ending an executor slot goes to that sink and exits with status 1.
+Retire the slot scope even on a failed start. Never hold a borrow of
+that scope across a callback. See part 6B §8.
+
+Use printer/module.ts for selecting the start form, printer/frame.ts
+for the owner, printer/writer.ts for the root context. Check that an
+installed main enters and runs through the selected ids. Execute a
+synchronous and an asynchronous success and an unhandled failure,
+including the final status and one diagnostic, in isolated processes.

@@ -205,3 +205,24 @@ nanoseconds as int64, saturating at the upper bound. No second clock.
 Check aliases, distinct closed types, simultaneous process and executor
 owners, recursion, retry, factory release, fresh executors and idle
 observation. Build the stack observation in the same consumer.
+
+### Installed executable
+
+For part 5 §14 the generated owner replaces start::require and
+wait::at_end for loop.slot. The owner keeps a thread-local optional
+stack of release functions. Only a successful first initialization
+registers one. Pop before invoking, allow a new slot from an end,
+continue after a failed end, and clear the active scope last. No task,
+wait or scheduling decision belongs to this stack. Other scopes and
+the distinct process owner retain their existing behavior.
+
+## 9. Failure detail
+
+The checked failure.detail operation reads the optional host detail
+field of the selected report. Check the result payload against the
+exact detail identity of the failure plan in project/emission.ts.
+Without the matching provider refuse the link. Use the supplied
+implicit copy of the detail in emit/adapters/runtime.ts and
+printer/runtime.ts. Do not reconstruct an error from its text or
+code. Exercise the projection with the common broker and reject an
+unrelated payload.
