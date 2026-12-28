@@ -72,7 +72,7 @@ class NativePackage {
         this.failure = null;
         if (!existsSync(join(folder, "__init__.mojo"))) return;
         try {
-            this.modules = documentOf(project, folder, runtime());
+            this.modules = documentOf(project, folder, runtime(), true);
         } catch (error) {
             this.failure = error.message;
         }
@@ -81,7 +81,7 @@ class NativePackage {
     // The module of the native file at a path.
     module(path: string): borrow<DocModule | null, this> {
         const wanted = this.inside(path);
-        for (const module of this.modules) if (module.path.split(".").slice(1).join(".") === wanted) return module;
+        for (const module of this.modules) if (module.path === wanted) return module;
         return null;
     }
 

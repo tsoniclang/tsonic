@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import { entryTests } from "./entry.mjs";
 import { limited, limitedAsync, memoryCheck } from "../support/build.mjs";
 import { environment } from "../support/environment.mjs";
 import { runClient } from "../support/client.mjs";
 import { builtBy, echo, echoApplication, exporting, folder, placed, run, runBuilt, sharedSymbols } from "../support/command.mjs";
-
 console.log("Command memory check", memoryCheck().name);
 const greeter = { name: "greeter", version: "0.3.0", tsonic: "test/command/greeter" };
 const other = { name: "other", version: "1.0.0", tsonic: "test/command/other" };
@@ -597,3 +597,4 @@ test("a shared library exports the source C name", () => {
     assert.equal(symbols.code, 0, symbols.errors);
     assert.match(symbols.out, process.platform === "darwin" ? /\bT _tsonic_echo$/m : /\bT tsonic_echo$/m);
 });
+entryTests();

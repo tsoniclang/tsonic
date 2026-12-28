@@ -150,16 +150,17 @@ function traits(row: ObjectValue, folder: string, callbacks: mut<Set<string>>): 
     for (const item of row.list("packages")) if (is<ObjectValue>(item)) traits(item, path, callbacks);
 }
 
-function collect(row: ObjectValue, folder: string, modules: mut<DocModule[]>, callbacks: Set<string>): void {
+function collect(row: ObjectValue, folder: string | null, modules: mut<DocModule[]>, callbacks: Set<string>): void {
     const name = row.text("name");
-    const path = folder === "" ? name : modulePath(folder, name);
+    // null skips the documented package root as one name, including any dots.
+    const path = folder === null ? "" : folder === "" ? name : modulePath(folder, name);
     if (row.text("kind") === "module") modules.add(new DocModule(path, row, callbacks));
     for (const value of row.list("modules")) if (is<ObjectValue>(value)) collect(value, path, modules, callbacks);
     for (const value of row.list("packages")) if (is<ObjectValue>(value)) collect(value, path, modules, callbacks);
 }
 
 // The modules of a package, in the order of the text.
-export function documentOf(folder: string, path: string, beside: string): DocModule[] {
+export function documentOf(folder: string, path: string, beside: string, relative: boolean): DocModule[] {
     let text: string;
     try {
         text = documentation(folder, path, beside);
@@ -175,7 +176,7 @@ export function documentOf(folder: string, path: string, beside: string): DocMod
     if (row !== null) {
         let callbacks = new Set<string>();
         traits(row, "", callbacks);
-        collect(row, "", modules, callbacks);
+        collect(row, relative ? null : "", modules, callbacks);
     }
     return move(modules);
 }

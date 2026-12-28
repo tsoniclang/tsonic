@@ -179,7 +179,7 @@ export class Descriptions {
             const own = found.name === "std" ? pinned : installation.version(found.name);
             try {
                 const identity = new PackageIdentity(found.name, own, contentOf(found.path));
-                this.libraries.set(found.path, new Library(identity, documentOf(this.folder, found.path, "")));
+                this.libraries.set(found.path, new Library(identity, documentOf(this.folder, found.path, "", false)));
                 reader.packages.add(identity);
             } catch (error) {
                 this.libraries.set(found.path, new NotFound(`Mojo cannot read ${found.path}. ${error.message}`));
