@@ -22,7 +22,7 @@ function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...
     if (whole.thread !== undefined) yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];
     for (const [subject, position, input] of [...receiver === undefined ? [] : [["receiver", 0, receiver]], ...inputs.map((input, i) => ["input", i, input]),
         ...result.map((place, i) => ["result", i, place])]) {
-        for (const name of ["keeps", "escapes", "accepts"]) {
+        for (const name of ["keeps", "escapes", "accepts", "region", "guard"]) {
             if (input[name] !== undefined) yield ["stateFact", id, subject, position, name, word(input[name])];
         }
         if (input.byteCount !== undefined) yield ["stateFact", id, subject, position, "byteCount", String(input.byteCount)];

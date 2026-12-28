@@ -419,6 +419,19 @@ test("a free declaration may select a public static native provider", () => {
     check(imported("Lib.other.size"), "ATTR03");
 });
 
+test("the reader states an exclusive input through the same contract", () => {
+    const project = begin(`import { wait as external } from "./x.rs";
+        attr(native({binds:external,thread:"any",requires:"nothing"}), {g:native({guard:"exclusive",escapes:"no"})});
+        export declare function wait(g:mut<Guard<int32>>):void;`, ["lang:all"]);
+    api.nativeEnding(project, ".rs");
+    api.mapModule(project, "app", "./x.rs", "native", "m");
+    describe(api, project, { instance:"native", module:"m", native:"x.rs", content:"1", items:[
+        {id:"wait", name:"wait", text:"export declare function wait(g:mut<Guard<int32>>):void;",
+            facts:{requires:"nothing", thread:"any", inputs:[{guard:"exclusive",escapes:"no"}]}},
+    ] });
+    check(project);
+});
+
 test("only the exclusive native input can use Guard and only with the live local", () => {
     const wait = `attr(native({thread:"any",requires:"nothing"}), {g:native({guard:"exclusive",escapes:"no"})});
         declare function wait(g:mut<Guard<uint32>>):void;`;

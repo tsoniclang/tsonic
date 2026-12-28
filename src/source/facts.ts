@@ -444,6 +444,8 @@ export function fits(subject: Subject, fact: Fact): boolean {
 
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
+    if (name === "region") return value === "fresh" ? boundFresh : value === "receiver" ? boundReceiver : null;
+    if (name === "guard") return value === "exclusive" ? boundExclusiveGuard : null;
     if (name === "foreignSymbol") return symbolName(new SourceText(value, 0)) ? new ForeignFact(name, value) : null;
     if (name === "foreignArchive") return validLabel(value) ? new ForeignFact(name, value) : null;
     if (name === "byteCount") return ByteCount.read(new SourceText(value, 0));

@@ -6,7 +6,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { is, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { SourceText } from "../../platform/text.js";
-import { AllowedNumber, AllowedText, AllowedTruth, boundExclusiveGuard, boundFresh, boundReceiver, ByteCount, calledNever, callTimeNamed,
+import { AllowedNumber, AllowedText, AllowedTruth, ByteCount, calledNever, callTimeNamed,
     type Fact, factNamed, requiresNamed, Statement, type Subject, subjectInput, subjectReceiver, subjectResult, subjectType, subjectWhole,
     threadNamed, writesNamed } from "../../source/facts.js";
 import type { Item } from "../../source/items.js";
@@ -67,8 +67,6 @@ function scalar(syntax: Syntax, key: string, site: NodeId): Fact | null {
         const slot = ByteCount.read(new SourceText(digits(syntax, input), 0));
         return slot === null ? null : threadNamed("input", slot.position);
     }
-    if (key === "region") return text === null ? null : text === "fresh" ? boundFresh : text === "receiver" ? boundReceiver : null;
-    if (key === "guard") return text !== null && text === "exclusive" ? boundExclusiveGuard : null;
     if (key === "byteCount") {
         const token = syntax.production(site);
         return is<Literal>(token) && token.same(integerLiteral) ? factNamed(key, digits(syntax, site)) : null;
