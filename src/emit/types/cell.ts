@@ -111,7 +111,9 @@ function acquire(link: mut<Link>, pointer: ExpressionId): ExpressionId {
 function cell(link: mut<Link>, payload: TypeId): void {
     let fields = new IdList<StructField>();
     const count = counter(link);
+    link.inside = true;
     const form = valueType(link, payload);
+    link.inside = false;
     const item = typeOf1(link, intrinsicOptional, form);
     fields.append(link.tree.fields.add(new StructField("owners", count)));
     fields.append(link.tree.fields.add(new StructField("item", item)));
@@ -125,7 +127,7 @@ function cell(link: mut<Link>, payload: TypeId): void {
     let methods = new IdList<Method>();
     methods.append(link.tree.methods.add(new Method("__deinit__", conventionEnd, null, end)));
     const name = link.common(concat("SharedCell_", decimal(payload.position)));
-    const layout = new StructForm(false, false, copyNever, null, null);
+    const layout = new StructForm(link.layout.reads(payload), link.layout.changes(payload), copyNever, null, null);
     const rows = link.tree.fields.run(fields);
     const calls = link.tree.methods.run(methods);
     link.item(new StructItem(name, layout, rows, calls, null));
@@ -177,7 +179,9 @@ function ending(link: mut<Link>, payload: TypeId): Method {
 }
 
 function owner(link: mut<Link>, payload: TypeId): void {
+    link.inside = true;
     const arc = cellPointer(link, payload);
+    link.inside = false;
     let fields = new IdList<StructField>();
     fields.append(link.tree.fields.add(new StructField("cell", arc)));
     let methods = new IdList<Method>();
@@ -188,7 +192,7 @@ function owner(link: mut<Link>, payload: TypeId): void {
     methods.append(link.tree.methods.add(another));
     methods.append(link.tree.methods.add(end));
     const name = link.common(concat("SharedOwner_", decimal(payload.position)));
-    const layout = new StructForm(false, false, copyWritten, new StructEnd(null, null), null);
+    const layout = new StructForm(link.layout.reads(payload), link.layout.changes(payload), copyWritten, new StructEnd(null, null), null);
     const rows = link.tree.fields.run(fields);
     const calls = link.tree.methods.run(methods);
     link.item(new StructItem(name, layout, rows, calls, null));

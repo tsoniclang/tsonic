@@ -938,6 +938,36 @@ export function main(): void {
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "arc-failure"), "");
 });
 
+test("shared cells carry the origins of a stored callback into enclosing records", () => {
+    const source = `
+class Job {
+    run: () => int32;
+    constructor(run: owned<() => int32>) { this.run = move(run); }
+}
+class Queue {
+    job: Shared<Job>;
+    constructor(job: owned<Shared<Job>>) { this.job = move(job); }
+}
+function take(job: owned<Queue>): void {
+    const observer = job.job.weak();
+    const last = observer.upgrade();
+    if (last === null || last.value.run() !== 41) throw new Error("callback");
+}
+export function main(): void {
+
+    const job = new Shared<Job>(new Job(() => 41));
+    const weak = job.weak();
+    take(new Queue(move(job)));
+    if (weak.upgrade() !== null) throw new Error("expired");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /struct SharedCell_\d+\[origin_r:/);
+    assert.match(code, /struct SharedOwner_\d+\[origin_r:/);
+    assert.equal(runOutput(files, "arc-callback"), "");
+});
+
 test("a direct loan across a pending turn keeps its owner and the evaluated position", () => {
     const source = `
 import { later as tick } from "./turn";

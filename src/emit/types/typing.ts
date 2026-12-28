@@ -89,6 +89,11 @@ export function changesLoans(link: Link, type: TypeId): boolean { return link.la
 
 function structType(link: mut<Link>, type: TypeId): Id<Type> {
     const binding = link.struct(type);
+    return withOrigins(link, binding, type);
+}
+
+// §32.3.1. Generated wrappers have the same parameters as the payload.
+function withOrigins(link: mut<Link>, binding: Id<Binding>, type: TypeId): Id<Type> {
     let inputs = new IdList<Type>();
     if (readsLoans(link, type)) {
         const reads = origin(link, false);
@@ -189,7 +194,7 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
 
 export function cellType(link: mut<Link>, payload: TypeId): Id<Type> {
     const name = link.common(concat("SharedCell_", decimal(payload.position)));
-    return link.plain(name);
+    return withOrigins(link, name, payload);
 }
 
 export function cellPointer(link: mut<Link>, payload: TypeId): Id<Type> {
@@ -200,7 +205,7 @@ export function cellPointer(link: mut<Link>, payload: TypeId): Id<Type> {
 
 export function cellOwner(link: mut<Link>, payload: TypeId): Id<Type> {
     const name = link.common(concat("SharedOwner_", decimal(payload.position)));
-    return link.plain(name);
+    return withOrigins(link, name, payload);
 }
 
 export function upgradeName(payload: TypeId): string { return concat("upgrade_cell_", decimal(payload.position)); }
