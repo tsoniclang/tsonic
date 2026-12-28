@@ -1,13 +1,4 @@
-// Input, output, error and exit readiness use bits 1, 2, 4 and 8 respectively.
-export interface ChildIO {
-    now(): uint64;
-    wait(interests: uint8, milliseconds: int32): uint8;
-    read(index: int32, maximum: uint32): uint8[] | null;
-    write(bytes: Slice<uint8>): uint32 | null;
-    close(index: int32): void;
-    signal(number: int32): boolean;
-    reap(): int32;
-}
+import type { ChildIO } from "./operations";
 
 function pipe(index: int32): uint8 {
     if (index === 0) return 1;
@@ -102,7 +93,8 @@ export class Child {
     waitStatus(this: mut<Child>, io: ChildIO): void {
         if (!this.running()) return;
         this.exit = io.reap();
-        this.closeInput(io);
+        try { this.closeInput(io); }
+        finally { io.close(3); }
     }
 
     sendSignal(this: mut<Child>, io: ChildIO, number: int32): boolean {

@@ -1,8 +1,6 @@
 import { signals } from "../os/constants";
-import { variable } from "../system/context";
-import { watchSource } from "../events/transport";
+import { completionError } from "common:process/arguments";
 import { setTimeout, Timeout } from "../timers";
-import { Waiters } from "../streams/wait";
 import type { NativeOptions, NativeExecFileOutcome, NativeSpawnSyncOutcome } from "./native";
 import {
     NativeChild, NativePlan, prepare, configure, useEnvironment, startChild, problem,
@@ -23,18 +21,12 @@ function argumentsOf(file: string, args: Slice<string>, options: NativeOptions):
     return prepare(executable, ["-c", command], options.cwd);
 }
 
-function environment(plan: NativePlan, options: NativeOptions): string {
-    const fallback = "/bin:/usr/bin";
-    if (options.env === null) return variable("PATH") ?? fallback;
+function environment(plan: mut<NativePlan>, options: NativeOptions): void {
+    if (options.env === null) return;
     let entries: string[] = [];
     entries.reserve(options.env.count);
-    let path = fallback;
-    for (const pair of options.env) {
-        entries.add(pair.name + "=" + pair.value);
-        if (pair.name === "PATH") path = pair.value;
-    }
-    useEnvironment(plan, entries);
-    return path;
+    for (const pair of options.env) entries.add(pair.name + "=" + pair.value);
+    useEnvironment(plan, move(entries));
 }
 
 export function signalNumber(name: string): int32 {
@@ -62,12 +54,12 @@ export function spawnProcess(file: string, args: Slice<string>, options: NativeO
     return launch(argumentsOf(file, args, options), options);
 }
 
-function launch(plan: NativePlan, options: NativeOptions): ChildProcessHandle {
+function launch(plan: owned<NativePlan>, options: NativeOptions): ChildProcessHandle {
     configure(plan, options.stdin ?? "pipe", options.stdout ?? "pipe", options.stderr ?? "pipe", options.detached ?? false);
-    const path = environment(plan, options);
+    environment(plan, options);
     const signal = options.killSignal === null ? 15 : signalNumber(options.killSignal);
-    const child = startChild(plan, path, options.maxBuffer ?? 1048576, signal);
-    return { child, timeout: options.timeout ?? 0 };
+    const child = startChild(move(plan), options.maxBuffer ?? 1048576, signal);
+    return { child: move(child), timeout: options.timeout ?? 0 };
 }
 
 export function spawnSyncProcess(
@@ -80,8 +72,8 @@ export function spawnSyncProcess(
         // Only an empty executable or an embedded NUL can fail argument conversion.
         return { pid: null, status: null, signal: null, stdout: [], stderr: [], errorCode: "ERR_INVALID_ARG_VALUE" };
     }
-    const handle = launch(plan, options);
-    const child = handle.child;
+    const handle = launch(move(plan), options);
+    const child = copy(handle.child);
     if (input === null) collectSync(child, [], handle.timeout);
     else collectSync(child, input, handle.timeout);
     return {
@@ -92,7 +84,8 @@ export function spawnSyncProcess(
 
 function deadline(child: NativeChild, timeout: uint32): Timeout | null {
     if (timeout === 0) return null;
-    return setTimeout(move((): void => { expired(child); }), timeout);
+    const target = copy(child);
+    return setTimeout(move((): void => { expired(target); }), timeout);
 }
 
 export async function reap(child: NativeChild, timeout: uint32): Task<void> {
@@ -109,24 +102,16 @@ async function readAll(child: NativeChild, index: int32): Task<void> {
     while (!readOutput(child, index)) await outputReady(child, index);
 }
 
-async function watch(child: NativeChild, wait: owned<Waiters>): Task<void> {
-    try { await reap(child, 0); }
-    finally { wait.wake(); }
-}
-
 export async function execFileNative(
     file: string, args: owned<string[]>, options: NativeOptions
 ): Task<NativeExecFileOutcome> {
     const handle = spawnProcess(file, args, options);
-    const child = handle.child;
-    const error = problem(child);
-    if (error !== null) throw new Error(error + ": Child process failed");
+    const child = copy(handle.child);
+    completionError(problem(child));
     closeInput(child);
-    const wait = new Waiters();
-    const done = wait.next();
     const alarm = deadline(child, handle.timeout);
     try {
-        watchSource(watch(child, copy(wait)));
+        const done = reap(child, 0);
         const output = readAll(child, 1);
         const errors = readAll(child, 2);
         await move(output);
@@ -135,7 +120,7 @@ export async function execFileNative(
     } finally {
         if (alarm !== null) alarm.close();
     }
-    if (problem(child) !== null) throw new Error("ERR_CHILD_PROCESS_STDIO_MAXBUFFER: Maximum buffer exceeded");
+    completionError(problem(child));
     return {
         exitCode: exitCodeOf(child), signal: exitSignalOf(child),
         stdout: collect(child, 1), stderr: collect(child, 2)

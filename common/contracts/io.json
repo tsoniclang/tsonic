@@ -145,5 +145,28 @@
         "reason": "Only the OS can synchronously await any requested endpoint direction, including child exit, under a single deadline.",
         "behavior": "Equal nonempty lists. Return ready indices including errors and hangups. Zero polls, negative waits indefinitely. Return an empty result on timeout or interruption.",
         "demand": "common/src/process/terminal.ts#waitReady"
+    },
+    "reference": {
+        "inputs": [
+            {
+                "name": "port",
+                "type": "Endpoint",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "enabled",
+                "type": "boolean",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "void",
+        "fails": false,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the executor can change whether present and future waits on an endpoint keep the program alive.",
+        "demand": "common/src/process/operations.ts#reference"
     }
 }
