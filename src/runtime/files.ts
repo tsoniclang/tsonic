@@ -60,6 +60,7 @@ export function runtimeFiles(used: Runtime): string[] {
 }
 
 function tasks(used: Runtime, files: mut<string[]>): void {
+    if (used.workers) files.add("sharing/Entry.cs");
     if (used.alarms) files.add("async/Alarm.cs");
     if (used.imports) {
         files.add("async/Imports.cs");

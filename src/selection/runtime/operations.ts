@@ -1,6 +1,7 @@
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { TypeId } from "@types/rows/type-rows";
+import { sendable } from "@names/declarations/standard";
 import { kindCallable, kindError, kindInt32, kindNever, kindString } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
 import { endpointPayload } from "./endpoint.js";
@@ -56,6 +57,7 @@ function supports(key: string): boolean {
         || key === "failure.claim" || key === "failure.detail" || key === "failure.host" || key === "failure.damaged"
         || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot" || key === "process.slot"
         || key === "timer.start" || key === "task.background" || key === "task.microtask"
+        || key === "thread.spawn" || key === "thread.join"
         || key === "task.suspend" || key === "task.uncaught" || key === "task.spawn" || key === "target.linux";
 }
 
@@ -67,7 +69,7 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
     if (key === null || !supports(key)) return null;
     const signature = row.signature;
     const output = layout.select(program, signature.result);
-    if (output === null || output.address || output.indirect) return null;
+    if (output === null || output.address || (output.indirect && key !== "thread.join")) return null;
     const returned = resultType(output, signature.content.read(), signature.content.owned());
     let result = new Transport(returned, output, 0, output.keyword);
     if (key === "memory.array") {
@@ -75,11 +77,20 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         if (size === null) return null;
         result.extent = size;
     }
-    if (key === "task.spawn") {
-        const payload = program.types.argument(signature.result, 0);
-        const part = program.types.kind(payload).same(kindNever) ? new Type("void") : layout.select(program, payload);
-        if (part === null) return null;
-        result.taskPart = part;
+    if (key === "task.spawn" || key === "thread.spawn" || key === "thread.join") {
+        if (signature.inputs.count !== 1) return null;
+        const input = program.input(program.at(signature.inputs, 0));
+        if (!input.content.owned()) return null;
+        const join = key === "thread.join";
+        if (!join && (!program.callableOnce(input.type) || !program.threadQualified(input.type, sendable))) return null;
+        const container = join ? input.type : signature.result;
+        if (key !== "task.spawn" && program.threadBound(container)) return null;
+        const payload = program.types.argument(container, 0);
+        const entry = layout.worker(program, payload, key === "task.spawn");
+        if (entry === null) return null;
+        result.workerOwner = entry.keyword;
+        result.taskPart = program.types.kind(payload).same(kindNever) ? new Type("void") : layout.select(program, payload);
+        if (result.taskPart === null) return null;
     }
     let adapter = new Adapter(id, key, result, effects.mayFail, effects.executionMayFail);
     adapter.access = "runtime";

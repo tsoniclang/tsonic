@@ -126,7 +126,7 @@ class Nodes {
     record(this: mut<Nodes>, row: Routine, at: uint32): void {
         const base = this.starts[at];
         for (const input of row.inputs) {
-            if (row.outcome !== null && row.immediate === null && row.slots[input].mode !== "") this.held.replace(base + input, 1);
+            if (row.outcome !== null && !row.inlineBody && row.slots[input].mode !== "") this.held.replace(base + input, 1);
         }
         for (const slot of row.nativeSlots) if (row.slots[slot].mode !== "") this.held.replace(base + slot, 1);
         const output = this.results.get(`F${row.method}`);

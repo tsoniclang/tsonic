@@ -12,7 +12,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
-import { wide, handleValue, blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType, selectedPlain } from "./shape.js";
+import { wide, handleValue, blockKind, foreignType, taskType, workType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType, selectedPlain } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -141,6 +141,13 @@ export class Layout {
             if (!wide(this.shapes, type)) this.widths.add(width);
         }
         return handle;
+    }
+
+    worker(this: mut<Layout>, program: Program, payload: TypeId, pooled: boolean): Type | null {
+        const entry = workType(this.shapes, payload, pooled ? "Entry" : "Dedicated");
+        if (entry === null) return null;
+        if (!program.types.kind(payload).same(kindNever) && !this.element(program, entry, payload)) return null;
+        return entry;
     }
 
     private element(this: mut<Layout>, program: Program, container: Type, type: TypeId): boolean {

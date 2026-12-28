@@ -174,7 +174,7 @@ export async function main(): Task<void> {
 test("process slots share by closed type across aliases and workers and retry failed factories", () => {
     const cwd = processApplication();
     writeFileSync(join(cwd, "src/main.ts"), `
-import { keep, other, spawn } from "./lib";
+import { keep, other, pooled } from "./lib";
 class State { readonly n: int32; constructor(n: int32) { this.n = n; } }
 class Peer { readonly n: int32; constructor(n: int32) { this.n = n; } }
 function fail(): State { throw new Error("failed"); }
@@ -194,7 +194,7 @@ export async function main(): Task<void> {
     const state = keep<State>(() => new State(17));
     const peer = keep<Peer>(() => new Peer(25));
     if (state.value.n + peer.value.n !== 42) throw new Error("identity");
-    const result = await spawn<int32, int32>(5, worker);
+    const result = await pooled<int32>(() => worker(5));
     if (result !== 22 || other<State>(fail).value.n !== 17) throw new Error("worker");
 }`);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);

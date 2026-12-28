@@ -226,7 +226,7 @@ function numericCall(symbols: Symbols, call: NumericCall, site: string): string 
     if (name === "Pow") {
         if (call.type.small()) {
             const wide = `(double)(${operand(symbols, call.left)}), (double)(${operand(symbols, call.right)})`;
-            return rounded(call.type, `global::System.Math.Pow(${wide})`);
+            return rounded(symbols, call.type, `global::System.Math.Pow(${wide})`);
         }
         const math = call.type.keyword === "float" ? "MathF" : "Math";
         return `global::System.${math}.Pow(${args})`;
@@ -238,9 +238,9 @@ function numericCall(symbols: Symbols, call: NumericCall, site: string): string 
     return `${symbols.support("Number")}.${name}(${args}, ${mode}, ${site})`;
 }
 
-function rounded(type: Type, input: string): string {
+function rounded(symbols: Symbols, type: Type, input: string): string {
     const name = type.keyword === "global::Tsonic.Runtime.BFloat" ? "ToBFloat" : "ToHalf";
-    return `global::Tsonic.Runtime.SmallFloat.${name}(${input})`;
+    return `${symbols.support("SmallFloat")}.${name}(${input})`;
 }
 
 function tagged(type: Type, armIndex: uint32, value: string): string {
@@ -303,7 +303,7 @@ function castExpression(symbols: Symbols, value: Cast): string {
     const source = via === "" ? inner : `(${via})(${inner})`;
     if (value.type.small()) {
         const argument = via === "" ? `${value.symbol}(double)(${inner})` : source;
-        return rounded(value.type, argument);
+        return rounded(symbols, value.type, argument);
     }
     let input = value.exact ? symbols.support("Number") + ".Read(" + source + ")" : source;
     if (value.symbol === "-" && name === "ulong") input = "0UL - " + input;
@@ -337,7 +337,7 @@ function binaryExpression(symbols: Symbols, value: Binary, site: string): string
     const inner = `(${left} ${value.operator} ${operand(symbols, value.right)})`;
     const cast = value.cast;
     if (cast !== null && cast.small()) {
-        return rounded(cast, `(double)(${first}) ${value.operator} (double)(${operand(symbols, value.right)})`);
+        return rounded(symbols, cast, `(double)(${first}) ${value.operator} (double)(${operand(symbols, value.right)})`);
     }
     const mode = value.exact ? "checked" : "unchecked";
     return cast === null ? inner : `${mode}((${cast.keyword})${inner})`;

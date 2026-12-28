@@ -34,7 +34,9 @@ export class LoopScope {
 }
 
 export class Routine {
-    immediate: Map<uint32, uint32> | null;
+    readyPairs: Map<uint32, uint32>;
+    inlineBody: boolean;
+    consumesEnvironment: boolean;
     authored: string;
     receiver: uint32 | null;
     onlyReady: boolean;
@@ -158,7 +160,9 @@ export class Routine {
     hasBlock(): boolean { return this.nativeSlots.count !== 0 || this.cells.count !== 0; }
 
     constructor(method: uint32, result: Type) {
-        this.immediate = null;
+        this.readyPairs = new Map<uint32, uint32>();
+        this.inlineBody = false;
+        this.consumesEnvironment = false;
         this.authored = "";
         this.receiver = null;
         this.onlyReady = false;

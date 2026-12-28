@@ -1,6 +1,6 @@
 import { type Expression, Invoke, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
 import type { Routine } from "../tree/routine.js";
-import { type Condition, If, Loop, Switch, Guard, Storage, Try, Round, type Statement, Background, Park, ReceiveItem, Line, Raise, Wait, RequestItem, Assign } from "../tree/statement.js";
+import { Extend, ReleaseValue, type Condition, If, Loop, Switch, Guard, Storage, Try, Round, type Statement, Background, Park, ReceiveItem, Line, Raise, Wait, RequestItem, Assign } from "../tree/statement.js";
 import { expression, invocation, operand } from "./code.js";
 import { extent, leaveWait, statement } from "./statement.js";
 import type { Symbols } from "./types.js";
@@ -13,7 +13,7 @@ class Context {
     constructor(row: Routine, symbols: Symbols) {
         this.row = row;
         this.symbols = symbols;
-        this.waits = row.outcome !== null && row.immediate === null && !row.directIterator;
+        this.waits = row.outcome !== null && !row.inlineBody && !row.directIterator;
     }
 }
 
@@ -21,13 +21,13 @@ function mapped(item: Statement): boolean {
     if (is<Assign>(item)) {
         const value: borrow<Expression> = item.value;
         if (is<Literal | TextLiteral | DefaultValue>(value)) return false;
-        if (is<Reference>(value)) return value.materialize !== null || value.arm !== null;
+        if (is<Reference>(value)) return value.fields.count !== 0 || value.materialize !== null || value.arm !== null;
         return true;
     }
     if (is<If>(item)) return !is<Condition>(item.test);
     if (is<Loop>(item)) return item.test !== null || item.counter !== null;
     if (is<Switch>(item)) return true;
-    return is<Raise | Wait | RequestItem | Background | Park | ReceiveItem>(item);
+    return is<ReleaseValue | Extend | Raise | Wait | RequestItem | Background | Park | ReceiveItem>(item);
 }
 
 // C# advances the logical line after every physical line, including braces.
@@ -88,9 +88,8 @@ function node(cx: Context, lines: mut<string[]>, map: mut<Mapping>, index: uint3
         !row.blocks[item.other].work) { block(cx, lines, map, item.body, at); return; }
     if (is<Loop>(item)) { loop(cx, lines, map, item, at); return; }
     if (is<Switch>(item)) { cases(cx, lines, map, item, at); return; }
-    const pairs: borrow<Map<uint32, uint32> | null> = row.immediate;
-    if (pairs !== null && is<Wait>(item)) return;
-    const wait = pairs === null ? null : pairs.get(index);
+    if (is<Wait>(item) && row.omitted.has(item.task)) return;
+    const wait = row.readyPairs.get(index);
     if (wait !== null) {
         const end: borrow<Statement> = row.nodes[wait];
         if (!is<Assign>(item) || !is<Invoke>(item.value) || !is<Wait>(end)) throw new Error("Missing direct wait");

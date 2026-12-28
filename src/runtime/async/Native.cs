@@ -59,9 +59,13 @@ internal sealed class Native<T> : Gate
 
     private readonly Recipient recipient;
     private readonly Action cancel;
+    private readonly Events? producer;
 
-    internal Native(Flow caller, Task<T> operation, Action cancel, Action<T> dispose)
-        : this(caller, operation, static task => ((Task<T>)task).GetAwaiter().GetResult(), cancel, dispose) {}
+    internal Native(Flow caller, Task<T> operation, Action cancel, Action<T> dispose, Events? producer = null)
+        : this(caller, operation, static task => ((Task<T>)task).GetAwaiter().GetResult(), cancel, dispose)
+    {
+        this.producer = producer;
+    }
 
     internal Native(Flow caller, Task operation)
         : this(caller, operation, static task => { task.GetAwaiter().GetResult(); return default!; },
@@ -85,6 +89,9 @@ internal sealed class Native<T> : Gate
 
     public T GetResult()
     {
+        // The single consumer either takes the answer or detaches.
+        // Completion after detachment may only retire its own result.
+        producer?.Complete();
         if (!closing) return recipient.Read();
         try { if (!recipient.Detach()) cancel(); }
         catch (Exception error) when (Fault.Capture(error, out var fault)) { throw new Closed(fault); }

@@ -21,7 +21,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     const hook = value.hook;
     let call = hook === null ? "" : `M0.${symbols.method(hook)}(ref ${place});`;
     if (group !== null) {
-        const action = value.binding ? "global::Tsonic.Runtime.Binding" : `S${group}`;
+        const action = value.binding ? symbols.support("Binding") : `S${group}`;
         if (value.push) return `Work<${action}>.Push(ref pending, ref ${place});`;
         call = `Work<${action}>.Run(ref ${place});`;
     }
@@ -175,7 +175,7 @@ function branch(symbols: Symbols, row: Routine, value: If): string {
 }
 
 export function statement(symbols: Symbols, row: Routine, value: Statement, callback: boolean): string {
-    const waits = row.outcome !== null && row.immediate === null && !row.directIterator;
+    const waits = row.outcome !== null && !row.inlineBody && !row.directIterator;
     if (is<Park>(value)) return producer(symbols, value, row);
     if (is<BeginScan | Scan>(value)) return scan(symbols, value);
     if (is<RequestItem | ReceiveItem | Round>(value)) return advance(symbols, row, value);

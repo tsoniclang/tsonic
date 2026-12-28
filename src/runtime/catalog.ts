@@ -14,6 +14,7 @@ export class Runtime {
     arrays: boolean;
     textArrays: boolean;
     imports: boolean;
+    workers: boolean;
     boundary: boolean;
     reader: boolean;
     matcher: boolean;
@@ -59,6 +60,7 @@ export class Runtime {
         this.arrays = false;
         this.textArrays = false;
         this.imports = false;
+        this.workers = false;
         this.boundary = false;
         this.reader = false;
         this.matcher = false;
@@ -280,6 +282,10 @@ export class Runtime {
                 if (row.name.startsWith("loop.") || row.name.startsWith("task.") || row.name === "timer.start") this.tasks = true;
                 if (row.name === "timer.start") this.alarms = true;
                 if (row.name === "task.spawn") this.imports = true;
+                if (row.name === "task.spawn" || row.name.startsWith("thread.")) {
+                    this.tasks = true;
+                    this.workers = true;
+                }
             } else if (row.result.type.runner !== "" && row.result.type.item === "") {
                 this.imports = true;
                 this.boundary = true;

@@ -60,7 +60,9 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         `internal ${modifier}${symbols.spelling(typeName(result))} ${symbols.method(row.method)}`;
     lines.add(`    ${automatic(row, row.scalarChoice)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})`);
     lines.add("    {");
-    if (outcome !== null && row.immediate !== null && !row.onlyReady) wrapper(symbols, lines, row, outcome, args.join(", "));
+    // Once entered, the checked body owns remaining captures on all exits.
+    if (row.consumesEnvironment) lines.add(`        context.Data<E${row.method}>().entered = true;`);
+    if (outcome !== null && row.inlineBody && !row.onlyReady) wrapper(symbols, lines, row, outcome, args.join(", "));
     if (row.directIterator) {
         let names: string[] = [];
         for (const id of row.inputs) names.add(forwarded(symbols, row, id));
@@ -69,7 +71,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         lines.add(`    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}(${args.join(", ")})`);
         lines.add("    {");
     }
-    if (outcome === null || row.immediate !== null || row.directIterator) locals(symbols, lines, row, inputs);
+    if (outcome === null || row.inlineBody || row.directIterator) locals(symbols, lines, row, inputs);
     else {
         activation(symbols, lines, row, outcome);
         for (const id of row.nativeSlots) inputs.add(id);
@@ -77,7 +79,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     }
     body(symbols, lines, row);
     lines.add("#line default");
-    if (outcome !== null && row.immediate === null && !row.directIterator)
+    if (outcome !== null && !row.inlineBody && !row.directIterator)
         lines.add("        }");
     lines.add("    }");
 }
@@ -339,6 +341,7 @@ function environment(lines: mut<string[]>, row: Routine): void {
     const name = `E${row.method}`;
     lines.add(row.stackEnvironment ? `    internal ref struct ${name}` : `    private partial struct ${name}`);
     lines.add("    {");
+    if (row.consumesEnvironment) lines.add("        internal bool entered;");
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const slot = row.slots[row.captures[i]];
         const type = typeName(slot.type);

@@ -84,6 +84,28 @@ function hostFailure(lines: mut<string[]>, row: Adapter): void {
     lines.add("        throw global::Tsonic.Runtime.Fault.Host(kind, number, code, a2, a3);");
 }
 
+// The checked input owns the environment. Entry claims its invocation
+// and release together, even if submission fails or the wait is closed.
+function worker(lines: mut<string[]>, row: Adapter): void {
+    const part = row.result.taskPart;
+    if (part === null) throw new Error("Missing worker result type");
+    const empty = part.keyword === "void";
+    const owner = row.result.workerOwner;
+    if (row.name === "thread.join") {
+        const take = empty ? "" : "return ";
+        lines.add(`        try { ${take}a0.As<${owner}>().Join(); }`);
+        lines.add("        finally { a0.End(); }");
+        return;
+    }
+    const call = `${callback(row, 0)}(a0);`;
+    const job = empty ? `() => { ${call} return default; }` : `() => ${callback(row, 0)}(a0)`;
+    const args = `${job}, () => a0.End()`;
+    const output = row.result.type.keyword;
+    if (row.name === "thread.spawn")
+        lines.add(`        return ${output}.Create(${owner}.Start(${args}));`);
+    else lines.add(`        return ${owner}.Start<${output}>(${args}, ${output}.Queue);`);
+}
+
 function body(lines: mut<string[]>, row: Adapter): void {
     if (row.name === "memory.list" || row.name === "memory.array") {
         const extent = row.result.extent;
@@ -113,16 +135,8 @@ function body(lines: mut<string[]>, row: Adapter): void {
     if (row.name === "loop.slot" || row.name === "process.slot") return slot(lines, row);
     if (row.name === "task.microtask") return microtask(lines, row);
     if (row.name === "task.suspend") return suspend(lines, row);
-    if (row.name === "task.spawn") {
-        const part = row.result.taskPart;
-        if (part === null) throw new Error("Missing worker result type");
-        const call = `${callback(row, 1)}(a1, a0);`;
-        const action = part.keyword === "void" ? call + " return default;" : "return " + call;
-        lines.add(`        return ${row.result.type.keyword}.Spawn(() => {`);
-        lines.add(`            try { ${action} }`);
-        lines.add("            finally { a1.End(); }");
-        lines.add("        });");
-    } else if (row.name === "task.background") lines.add("        return global::Tsonic.Runtime.Binding.Import(a0.StartBackground());");
+    if (row.name === "task.spawn" || row.name.startsWith("thread.")) return worker(lines, row);
+    if (row.name === "task.background") lines.add("        return global::Tsonic.Runtime.Binding.Import(a0.StartBackground());");
     else if (row.name === "task.uncaught") lines.add("        global::Tsonic.Runtime.Loop.Current.Report(a0.Exception);");
     else if (row.name === "timer.start") lines.add("        return global::Tsonic.Runtime.Loop.Current.Events.Schedule(a0, a1);");
     else if (row.name === "loop.idle") lines.add("        return global::Tsonic.Runtime.Loop.Current.Events.IdleNanoseconds();");

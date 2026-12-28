@@ -75,7 +75,7 @@ function consumes(item: Statement, slot: uint32): boolean {
     if (!is<Invoke>(value) || value.callee !== null || value.native || !value.direct || value.slot !== null) return false;
     for (let i: uint32 = 0; i < value.arguments.count; i += 1) {
         const arg: borrow<Operand> = value.arguments[i];
-        if (!value.modes[i].isEmpty || !is<Reference>(arg) || !direct(arg)) return false;
+        if (!value.modes[i].isEmpty || !scalarOperand(arg)) return false;
     }
     for (const arg of value.arguments) if (is<Reference>(arg) && arg.slot === slot) return true;
     return false;
@@ -200,14 +200,15 @@ function scans(row: mut<Routine>, block: uint32, skip: mut<Set<uint32>>): void {
 }
 
 function simplify(row: mut<Routine>): void {
-    if (row.outcome !== null && row.immediate === null) return;
+    const suspended = row.outcome !== null && !row.inlineBody;
     const hits = counts(row);
     let skip = new Set<uint32>();
     for (let block: uint32 = 0; block < row.blocks.count; block += 1) {
         scans(row, block, skip);
-        sequence(row, hits, block, skip);
+        if (!suspended) sequence(row, hits, block, skip);
     }
     if (skip.count !== 0) compact(row, skip);
+    if (suspended) return;
     operands(row, hits);
     scalarTails(row);
 }
@@ -319,7 +320,7 @@ function readOnly(row: Routine, item: Statement, slot: uint32): boolean {
 // Projection alone need not make an element read escape. All uses of
 // this routine's projected reads must be stack-safe, including its aliases.
 function span(row: Routine): boolean {
-    if (row.outcome !== null || row.captures.count !== 0 || row.result.view || row.result.address) return false;
+    if ((row.outcome !== null && !row.onlyReady) || row.captures.count !== 0 || row.result.view || row.result.address) return false;
     let found = false;
     for (const slot of row.inputs) if (row.slots[slot].type.listForm === "slice") found = true;
     if (!found) return false;
@@ -351,13 +352,12 @@ function project(row: mut<Routine>): void {
 }
 
 function called(row: Routine, paired: mut<Set<uint32>>, publicJobs: mut<Set<uint32>>): void {
-    const pairs: borrow<Map<uint32, uint32> | null> = row.immediate;
     for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
         const item: borrow<Statement> = row.nodes[i];
         if (!is<Assign>(item) || !is<Invoke>(item.value)) continue;
         const call: borrow<Invoke> = item.value;
         if (call.native || !call.direct || call.slot !== null) continue;
-        if (pairs !== null && pairs.has(i)) paired.add(call.method);
+        if (row.readyPairs.has(i)) paired.add(call.method);
         else publicJobs.add(call.method);
     }
 }
@@ -381,7 +381,7 @@ export function ordinary(tree: mut<Tree>, separate: Set<uint32>, main: uint32 | 
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         let row: mut<Routine> = tree.methods[i];
         if (!separate.has(row.method) && (main === null || row.method !== main) && row.symbol === null && row.attributes.count === 0) {
-            row.onlyReady = row.immediate !== null && paired.has(row.method) && !publicJobs.has(row.method);
+            row.onlyReady = row.inlineBody && paired.has(row.method) && !publicJobs.has(row.method);
             if (span(row)) {
                 spans.add(row.method);
                 project(row);

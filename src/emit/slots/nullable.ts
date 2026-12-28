@@ -63,8 +63,8 @@ class Choices {
             for (let i: uint32 = 0; i < row.slots.count; i += 1) {
                 const local = row.slots[i];
                 if (local.optional.isEmpty || local.captured || external.has(i) ||
-                    row.nativeSlots.has(i) || row.lent.has(i) || row.kept.has(i) ||
-                    (row.outcome !== null && row.immediate === null)) continue;
+                    row.lent.has(i) || row.kept.has(i) || (row.nativeSlots.has(i) &&
+                    (row.outcome === null || local.mode !== "" || row.atBinding.has(i)))) continue;
                 names.set(next + i, local.optional);
             }
             next += row.slots.count;

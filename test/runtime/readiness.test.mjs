@@ -10,6 +10,9 @@ import { endpointApplication } from "../support/executor.mjs";
 // close before it can publish its result. The common broker owns the
 // independent direction and generation rules.
 const table = `import { keep } from "./lib";
+import { Atomic } from "lang:threads";
+import { Shared } from "lang:sharing";
+import { Copyable } from "lang:capabilities";
 import { Endpoint as Port } from "./io";
 type Resume = (error: owned<Error | null>) => void;
 declare function suspend(register: owned<(resume: owned<Resume>) => void>,
@@ -56,7 +59,8 @@ export function verify(value: int32): void {
 ${names.map(name => `    if (new ${name}(value).value !== value) throw new Error("${name}");`).join("\n")}
 }`;
 
-const source = `import { spawn } from "support:lib";
+const source = `import { pooled } from "support:lib";
+import { Mutex } from "lang:threads";
 import { verify } from "./names";
 import { standard, close, Endpoint } from "support:io";
 import { create, next } from "support:table";
@@ -76,7 +80,7 @@ export async function main(): Task<void> {
     }
     const port = standard(1);
     const pending = next(port, false, live);
-    if (!await spawn<Endpoint,boolean>(port,stop)) throw new Error("missed wake");
+    if (!await pooled<boolean>(() => stop(move(port)))) throw new Error("missed wake");
     if (create().state.value.phase.load() !== 3) throw new Error("missed owner cancellation");
 }`;
 

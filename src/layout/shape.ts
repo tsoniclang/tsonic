@@ -256,15 +256,20 @@ export function storage(shapes: Shapes, type: TypeId): boolean {
 export function taskType(shapes: Shapes, type: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
     if (!produces(program.types.kind(type))) return null;
-    const inner = program.types.argument(type, 0);
-    const kind = program.types.kind(inner);
+    return workType(shapes, program.types.argument(type, 0), steps(program.types.kind(type)) ? "Cursor" : "Job");
+}
+
+// LLD 5a. Use exactly the task payload policy for the dedicated owner.
+export function workType(shapes: Shapes, inner: TypeId, name: string): Type | null {
+    const kind = shapes.program.types.kind(inner);
     const part = kind.same(kindVoid) || kind.same(kindNever) ? new Type("global::Tsonic.Runtime.Unit") : elementType(shapes, inner);
     if (part === null || part.handle === "Guard") return null;
     const release = policy(part);
     const args = `${part.keyword}, ${release}`;
-    const generator = steps(program.types.kind(type));
-    let result = new Type(generator ? `Cursor<${part.keyword}>` : `Job<${args}>`);
-    result.runner = generator ? `Producer<${args}>` : `Execution<${args}>`;
+    const generator = name === "Cursor";
+    let result = new Type(generator ? `Cursor<${part.keyword}>` : `${name}<${args}>`);
+    if (generator) result.runner = `Producer<${args}>`;
+    else if (name === "Job") result.runner = `Execution<${args}>`;
     if (generator) { result.item = part.keyword; result.itemPolicy = release; }
     result.policy = part.handle === "" ? part.policy : null;
     result.retained = true;

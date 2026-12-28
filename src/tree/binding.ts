@@ -9,6 +9,7 @@ export class Transport implements ImplicitlyCopyable {
     handleId: uint32 | null;
     product: uint32 | null;
     taskPart: Type | null;
+    workerOwner: string;
     readonly armIndex: uint32;
     mode: string;
     byReference: boolean;
@@ -27,6 +28,7 @@ export class Transport implements ImplicitlyCopyable {
         this.handleId = null;
         this.product = null;
         this.taskPart = null;
+        this.workerOwner = "";
         this.armIndex = armIndex;
         this.native = native;
         this.spelling = native;

@@ -1,5 +1,8 @@
 {
   "approved": [
+    ["src/runtime/sharing/Entry.cs", 144, "e25ea6e2ff3919fa43758f34c250bbecd4d2ac01a1ce496cbcc1c1844e1e0ad5", "Claude and Ada, 28 December 2026, 313 and A-2505. LLD 5a, dedicated completion and pooled job ownership."],
+    ["src/runtime/async/Native.cs", 100, "ed90350f7d0b0e1a8226d065aa207508ec98a9e3a561bc671bddb11d615819ce", "Claude and Ada, 28 December 2026, 313 and A-2505. LLD 5a, dedicated completion and pooled job ownership."],
+    ["src/runtime/async/Imports.cs", 59, "95c993eef05401b108463540312ef2423b2f9f9c7b0fd75d9f8992c7f89c378e", "Claude and Ada, 28 December 2026, 313 and A-2505. LLD 5a, dedicated completion and pooled job ownership."],
     ["libraries/packages/assets.cs", 224, "995e43b757bafd01d4bbf67d141cc78eb6536a8c2bee4610ac6524619f52ab20", "Claude and Ada, 28 December 2026, 260 and A-2468. LLD 6 §21, inspector patch faecbe59."],
     ["src/runtime/Fault.cs", 28, "a94b9eb7da3a2a7ce76cbd91c77b0d88e9daa4541bb65178a9c750ccff7364fb", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40. Claude and Ada, 28 December 2026, 268 and A-2481, LLD 1 §7 namespace only."],
     ["src/runtime/async/Events.cs", 172, "42bff02623316d259006834d5758bad5b73a0247dc35b57a023022290ee103ff", "Jeswin, 28 December 2026, 18:04 IST. Exact C# runtime changes against 86d7b9a, five files +141 -40. Claude and Ada, 28 December 2026, 268 and A-2481, LLD 1 §7 namespace only."],
@@ -16,8 +19,6 @@
     ["src/runtime/async/Background.cs", 27, "87da47a4d96202a4f63105fddb1aedee7c37b3b8f518256d091bc2e2a9dd5bd3"],
     ["src/runtime/async/Closed.cs", 11, "6f7526af2f6ad94dd90330e1594d416d2a2e1c2b943e2a5b872250429a72a1f1"],
     ["src/runtime/async/Host.cs", 9, "f99cb360c53fc0525a623b6cb07f82ab8853b714408e4d984aa666bc4602c4a1"],
-    ["src/runtime/async/Imports.cs", 66, "c1a8bd856dbb76fc328698b9649d12442ffc9fc7bfef54b7afc29474419ecaf2"],
-    ["src/runtime/async/Native.cs", 93, "5350da25fd17c7ec935b908695b73a1e9ad2b4fe36b059773776dfe720d6ce8a"],
     ["src/runtime/async/Outcome.cs", 93, "7acb3dabf6d1a47a32bf4887ab6384d7654a1f874f433ac9b7930f2d25ab692d"],
     ["src/runtime/async/Publication.cs", 33, "804930ced238da1949d528e81bce2f1a2f5f2b84e1403c57cff566cc8676e0dd"],
     ["src/runtime/async/Sequence.cs", 406, "e7592074eb50721d37c44326972b6ddada0f8d0f174e591c1a258a6d49f9e183"],
@@ -47,7 +48,6 @@
     ["src/runtime/patterns/PatternSets.cs", 74, "621305ff52077d3281cfc6b1caf6fdf8d68dcdb7f162610ecf7e23306596ae84"],
     ["src/runtime/patterns/PatternSteps.cs", 164, "76966709e598a711a18b64b8bf8a4070b6c7e01bab9b946060643b3dbaf4dd54"],
     ["src/runtime/sharing/Count.cs", 34, "fbdbd78db124e16cb6c9c48061ffdf188b2c9e74fda154ff8b196a071ae68d20"],
-    ["src/runtime/sharing/Entry.cs", 54, "cb1cf6177b6f9f0f1262f216207de489ffca8217f6e5394dae26b2b27027b80c"],
     ["src/runtime/sharing/Mutex.cs", 123, "e9a9302e6633a35fd2c28d056eb1279d8c2be14dfa06c0203b1e3d9973784606"],
     ["src/runtime/sharing/Shared.cs", 91, "7add71498339796bef07dbf03b5339a816c6a59050e47939e8240692a749d0dc"],
     ["src/runtime/sharing/Uncaught.cs", 8, "c9ead2a854552d8cd874c14a563794208b7f022ec5e7211d7d3c1789606fd6bd"],

@@ -17,12 +17,14 @@ export class Alternatives {
     readonly outside: borrow<Outside, selected>;
     readonly bodies: borrow<BodyList, selected>;
     stack: Set<uint32>;
+    consuming: Set<uint32>;
     functions: Map<uint32, Set<uint32>>;
     suppliers: Map<uint32, Set<uint32>>;
     deliveries: Map<uint32, Set<uint32>>;
 
     constructor(program: Program, selected: Selection) {
         this.stack = new Set<uint32>();
+        this.consuming = new Set<uint32>();
         this.functions = new Map<uint32, Set<uint32>>();
         this.suppliers = new Map<uint32, Set<uint32>>();
         this.bodies = selected.bodies;
@@ -48,7 +50,12 @@ export class Alternatives {
             const code: borrow<Verified> = this.bodies.code(program, method);
             for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
                 const row: Operation = code.body.row(point).operation;
-                if (is<ClosureBuild>(row)) this.add(code.body.slot(row.result).type.position, this.bodies.closure(row.body));
+                if (is<ClosureBuild>(row)) {
+                    const type = code.body.slot(row.result).type;
+                    const arrow = this.bodies.closure(row.body);
+                    this.add(type.position, arrow);
+                    if (program.callableOnce(type)) this.consuming.add(arrow);
+                }
                 if (!is<InterfaceBuild>(row)) continue;
                 const seen = program.delivery(row.delivery).seen.position;
                 if (!this.deliveries.has(seen)) this.deliveries.set(seen, new Set<uint32>());

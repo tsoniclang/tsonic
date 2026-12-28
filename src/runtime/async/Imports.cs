@@ -24,25 +24,18 @@ internal sealed class Imported<T, Policy> : Execution<T, Policy>
 
 internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
 {
-    internal static Job<T, Policy> Spawn(Func<T> run)
+    // LLD 5a. Establish the recipient on the submitting loop. A late
+    // result remains owned by Native even after the awaiter has closed.
+    internal static Job<T, Policy> Queue(Func<T> run, Action cancel)
     {
-        static T Work(Func<T> operation)
-        {
-            T result = default;
-            bool owned = false;
-            try
-            {
-                Loop.Run(() => { result = operation(); owned = true; });
-                return result;
-            }
-            catch
-            {
-                if (owned) Policy.End(ref result);
-                throw;
-            }
-        }
-        var task = Task.Run(() => Work(run));
-        return Import(task, static value => value, true, static value => Policy.End(ref value));
+        var frame = new Imported<T, Policy>();
+        var events = frame.Dispatcher.Events;
+        events.Start();
+        Task<T> operation;
+        try { operation = Task.Run(run); }
+        catch { events.Complete(); throw; }
+        var wait = new Native<T>(frame, operation, cancel, static value => Policy.End(ref value), events);
+        return frame.Attach(frame.Receive(wait, static value => value, true));
     }
 
     internal static Job<T, Policy> Import<U>(Task<U> operation, Func<U, T> convert, bool fails, Action<U>? dispose = null)

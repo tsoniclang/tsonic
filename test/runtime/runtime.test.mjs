@@ -389,12 +389,12 @@ static class Probe {
     }
     static void Main() {
         var caller = Environment.CurrentManagedThreadId;
-        var result = Entry.Start<int,PlainItems<int>>(() => {
+        var result = Dedicated<int,PlainItems<int>>.Start(() => {
             var work = new Execution<int,Mark>();
             work.Attach(Task.FromResult(9)).Background();
             return Environment.CurrentManagedThreadId;
-        }, () => throw new Exception());
-        if (result.GetAwaiter().GetResult() == caller || Mark.ended != 9) throw new Exception();
+        }, () => {});
+        if (result.Join() == caller || Mark.ended != 9) throw new Exception();
     }
 }`);
 });

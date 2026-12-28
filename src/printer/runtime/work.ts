@@ -17,6 +17,7 @@ export function work(symbols: Symbols, lines: mut<string[]>, row: Routine, envir
 
 function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     lines.add(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
+    if (row.consumesEnvironment) lines.add("        if (v0.entered) { pending.Pop(); return; }");
     const element = row.element;
     const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `S${element ?? 0}`;
     if (element !== null && row.result.handle !== "") {

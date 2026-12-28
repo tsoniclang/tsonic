@@ -6,6 +6,25 @@ and refusals. Linux x64 has run generated programs under the SDK and
 NativeAOT. Final packaging and host checks remain open. The private
 source package here is separate from the launcher and host binaries.
 
+## Worker jobs
+
+Use a dedicated thread when the caller needs a synchronous join.
+Use the CLR pool when the caller can await a task.
+
+```ts
+import { spawn, pooled } from "common:threads";
+
+export async function main(): Task<void> {
+    const worker = spawn<int32>(() => 21);
+    const answer = worker.join();
+    if (await pooled<int32>(() => answer * 2) !== 42) throw new Error("answer");
+}
+```
+
+Both starts take one job. The compiler checks that its captures and
+result can cross threads. A join consumes its handle. The worker
+continues if the handle is dropped without a join.
+
 ## Build an application
 
 Start in a Tsonic application with the matching launcher and C# backend

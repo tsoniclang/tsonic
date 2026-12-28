@@ -90,6 +90,12 @@ including `SafeHandle` where appropriate. Explicitly release handles at
 the documented terminal event, including every failed construction
 path. A finalizer cannot be the only way to close.
 
+Use `spawn` from `common:threads` for a dedicated thread and `pooled`
+for a job on the CLR pool. Each takes one owned job. A thread handle can
+be moved to another owner. Joining consumes the handle, including on a
+worker error. Dropping it detaches. A pooled result is an ordinary Task
+owned by its submitting dispatcher.
+
 Async completion enters the [same dispatcher](design/lld/05-tasks-and-threads.md)
 as language tasks. Use .NET asynchronous I/O where available. For a
 blocking platform operation post owned, transferable data to a worker

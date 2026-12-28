@@ -173,7 +173,7 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
     localClosures(tree, choices);
     const missing = dispatch(program, layout, choices, tree);
     if (missing !== null) return missing;
-    stepped(program, layout, tree);
+    stepped(program, layout, tree, choices.consuming);
     foldAccessors(tree);
     consumers(tree);
     selectReady(layout.shapes, tree);
@@ -189,7 +189,7 @@ function instanceEntry(row: Routine, id: uint32): boolean {
     const input = row.slots[id];
     if (row.symbol !== null || row.captures.count !== 0 || row.kept.has(id) || input.type.indirect ||
         (input.type.storage() && (row.constructs || input.mode.isEmpty)) ||
-        row.result.address || row.result.storage() || row.outcome !== null || row.cells.count !== 0) return false;
+        row.result.address || (row.constructs && row.result.storage()) || row.outcome !== null || row.cells.count !== 0) return false;
     if (!row.constructs && input.mode.isEmpty) return false;
     for (const item of row.nodes) {
         if (is<ReleaseValue>(item) && item.group !== null && !item.binding) return false;

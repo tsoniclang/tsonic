@@ -1,5 +1,5 @@
 import { Id } from "@base/identity/id";
-import { zeros } from "@base/identity/uint32-vector";
+import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { Graph } from "@base/order/graph";
 import type { OperationRow } from "@core/operations/operation";
 import type { Shapes } from "../../layout/size.js";
@@ -32,35 +32,41 @@ function paired(tasks: ReadyTasks, row: Routine, index: uint32, calls: Map<uint3
     return previous;
 }
 
-function directEntry(tasks: ReadyTasks, row: Routine, callers: mut<Graph>): Map<uint32, uint32> | null {
+function collect(tasks: ReadyTasks, row: mut<Routine>, callers: mut<Graph>): boolean {
     const outcome = row.outcome;
-    if (outcome === null || row.result.item !== "" || row.iterator || row.captures.count !== 0 ||
-        outcome.storage() || outcome.address || row.cells.count !== 0) return null;
-    let pairs = new Map<uint32, uint32>();
+    if (outcome === null || row.result.item !== "" || row.iterator) return false;
+    let complete = row.captures.count === 0 && !outcome.storage() && !outcome.address && row.cells.count === 0;
     let calls = new Map<uint32, uint32>();
     for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
         const item: borrow<Statement> = row.nodes[i];
         if (is<Assign>(item) && is<Invoke>(item.value) && item.value.operation !== null) {
-            if (calls.has(item.value.operation)) return null;
+            if (calls.has(item.value.operation)) {
+                row.readyPairs.clear();
+                return false;
+            }
             calls.set(item.value.operation, i);
         }
-        if (is<Park>(item) || (is<RequestItem>(item) && item.waits)) return null;
+        if (is<Park>(item) || (is<RequestItem>(item) && item.waits)) complete = false;
         if (!is<Wait>(item)) continue;
         const start = paired(tasks, row, i, calls, callers);
-        if (start === null) return null;
-        pairs.set(start, i);
+        if (start === null) complete = false;
+        else row.readyPairs.set(start, i);
     }
-    return move(pairs);
+    return complete;
 }
 
 // The call writes the result directly. Its task never occupies storage.
-function omitJobs(row: mut<Routine>): void {
-    const pairs: borrow<Map<uint32, uint32> | null> = row.immediate;
-    if (pairs === null || pairs.count === 0) return;
-    for (const pair of pairs) {
-        const item: borrow<Statement> = row.nodes[pair.value];
-        if (is<Wait>(item)) row.omitted.add(item.task);
+function omitJobs(row: mut<Routine>, ordinary: Uint32Vector): void {
+    if (row.readyPairs.count === 0) return;
+    let excluded: uint32[] = [];
+    for (const pair of row.readyPairs) {
+        const call: borrow<Statement> = row.nodes[pair.key];
+        const wait: borrow<Statement> = row.nodes[pair.value];
+        if (!is<Assign>(call) || !is<Invoke>(call.value) || !is<Wait>(wait)) throw new Error("Missing ready pair");
+        if (ordinary.at(call.value.method) !== 0) excluded.add(pair.key);
+        else row.omitted.add(wait.task);
     }
+    for (const id of excluded) row.readyPairs.remove(id);
     for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
         let item: mut<Statement> = row.nodes[i];
         if (!is<Storage>(item)) continue;
@@ -78,19 +84,14 @@ export function selectReady(shapes: Shapes, tree: mut<Tree>): void {
     let callers = new Graph(bodies.count);
     let ordinary = zeros(bodies.count);
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
-        const pairs = directEntry(tasks, tree.methods[i], callers);
-        if (pairs === null) ordinary.replace(tree.methods[i].method, 1);
-        else tree.methods[i].immediate = move(pairs);
+        if (!collect(tasks, tree.methods[i], callers)) ordinary.replace(tree.methods[i].method, 1);
     }
     callers.spread(ordinary);
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         let row: mut<Routine> = tree.methods[i];
-        if (ordinary.at(row.method) === 0) {
-            omitJobs(row);
-            continue;
-        }
-        row.immediate = null;
-        if (row.outcome !== null && row.result.item === "") {
+        row.inlineBody = ordinary.at(row.method) === 0;
+        omitJobs(row, ordinary);
+        if (!row.inlineBody && row.outcome !== null && row.result.item === "") {
             frameSlots(shapes, bodies.code(shapes.program, row.method), row);
         }
     }

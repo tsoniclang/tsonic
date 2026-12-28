@@ -13,10 +13,11 @@ import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
 import { Steps, expand, stepRelease } from "./step.js";
 
-export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void {
+export function stepped(program: Program, layout: Layout, tree: mut<Tree>, consuming: Set<uint32>): void {
     const bodies: borrow<BodyList> = layout.shapes.selected.bodies;
     const steps = new Steps(layout.shapes, layout.releasing);
-    for (const row of tree.methods) {
+    for (let index: uint32 = 0; index < tree.methods.count; index += 1) {
+        const row: borrow<Routine> = tree.methods[index];
         if (row.captures.count === 0) continue;
         const body: borrow<Body> = bodies.code(program, row.method).body;
         let end = new Routine(row.method, new Type(`E${row.method}`));
@@ -30,7 +31,10 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
             place.fields.add(new Member("f", i));
             stepRelease(steps, field.type, place, end, layout.releasing.group(field.type));
         }
-        if (end.nodes.count !== 0) tree.environments.add(move(end));
+        if (end.nodes.count === 0) continue;
+        end.consumesEnvironment = consuming.has(row.method);
+        tree.methods[index].consumesEnvironment = end.consumesEnvironment;
+        tree.environments.add(move(end));
     }
     for (const id of layout.containers) {
         const type = new Id<TypeRow>(id);
