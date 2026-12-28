@@ -346,6 +346,16 @@ handlers use the same `events/transport` observer as TCP and UDP.
 - Each helper has a `src/http/handles.rules.json` entry with fixed inputs, `thread: "program"`, `requires: "nothing"`, `fails` true only where the underlying Node call can throw synchronously, and reentry according to actual listener invocation. No caching, policy, timers, state or second implementation of HTTP behavior.
 
 
+### Outgoing message identity
+
+The HTTP operations take exactly the union of Node ClientRequest and
+ServerResponse. Keep this type in http/handles and share it with
+http/outgoing. Pass the handle itself through header checks, trailers,
+write, end and finished. Neither object needs conversion or a wrapper.
+The Node binding receives the original reference. Keep header validation,
+write ownership, completion order and failures. Check both directions,
+including the first committed header and a write after end.
+
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
