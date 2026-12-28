@@ -32,3 +32,12 @@ anchored literal by equality. JavaScript and C# use their regex engines.
 The host-detail case measures only absence for local errors. The numeric
 case asks only whether each of two finite doubles has an exact int32
 projection. The use clients cover other values outside the timed loop.
+
+## Unicode 17.0
+
+Stage `text/letter-digest.ts` separately under the language profile with
+`node:crypto` and `common:text`. It must return normally. It checks the
+digest of all scalar conversions in blocks of 1024. The short context
+examples run in `text/use.ts`. Run `node --test text/letters.test.mjs`
+with `TSONIC_SHARED` set to the shared compiler root to compare the
+compact tables with the pinned Unicode data.
