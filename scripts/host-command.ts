@@ -50,7 +50,7 @@ class Graph {
         const length = extent === null ? "null" : `${extent}`;
         const identity = `"id":${value.id},"family":${quoted(value.family)},"label":${quoted(value.label)}`;
         const parts = this.parts(value.parts);
-        return `{${identity},"open":${value.open ? "true" : "false"},"extent":${length},"parts":${parts}}`;
+        return `{${identity},"open":${value.open ? "true" : "false"},"implicit":${value.implicit ? "true" : "false"},"extent":${length},"parts":${parts}}`;
     }
 }
 
