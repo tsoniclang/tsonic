@@ -71,7 +71,7 @@ export class Providers {
         this.byAdapter = new PairIndex();
     }
 
-    // One driver per selection. It is a caller even when main has no explicit wait.
+    // Reserve one driver. Discovery makes it a caller only for selected executor work.
     executor(this: mut<Providers>, plan: ExecutorPlan): void {
         this.driver.clear();
         this.driver.append(plan.enter);

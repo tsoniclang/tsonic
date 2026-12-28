@@ -120,12 +120,15 @@ export class Invented<Backend extends Target> implements Target {
                         && chosen.index.body(chosen.bodies.instance(driver.port)) && chosen.index.body(chosen.bodies.instance(driver.post))
                         && chosen.index.body(chosen.bodies.instance(driver.run));
                     const incoming = chosen.outside.gives(driver.resumeType) && chosen.outside.gives(driver.endType)
-                        && chosen.outside.gives(driver.offerType) && chosen.outside.crosses(driver.portType);
+                        && chosen.outside.crosses(driver.portType);
                     const starts = new Callers(program, chosen).startsTask();
-                    const calls = starts.value(driver.resumeType) && starts.value(driver.endType) && starts.value(driver.offerType);
-                    const fails = chosen.failures.value(driver.resumeType) && chosen.failures.value(driver.endType)
-                        && chosen.failures.value(driver.offerType);
+                    const calls = starts.value(driver.resumeType) && starts.value(driver.endType);
+                    const fails = chosen.failures.value(driver.resumeType) && chosen.failures.value(driver.endType);
                     if (all && incoming && calls && fails && rowCount(chosen.entries) === 1) output.text("loop.txt", "private");
+                    if (!chosen.index.body(chosen.bodies.instance(driver.run)) && !chosen.index.body(chosen.bodies.instance(driver.enter))
+                        && !chosen.index.body(chosen.bodies.instance(driver.stop)) && !chosen.index.body(chosen.bodies.instance(driver.port))
+                        && !chosen.index.body(chosen.bodies.instance(driver.post)) && !chosen.outside.gives(driver.resumeType)
+                        && !chosen.outside.gives(driver.endType) && !chosen.outside.crosses(driver.portType)) output.text("loop.txt", "unused");
                 }
             }
         }

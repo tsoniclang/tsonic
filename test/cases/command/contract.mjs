@@ -185,7 +185,7 @@ function failureProvider(command, folder) {
             assert.match(result.errors, /FILE05/);
         }
         const broker = { module: "reports:park", readyWhile: "readyWhile", handle: "make", wake: "notify",
-            wait: "park", cancel: "retire", shutdown: "end" };
+            wait: "park", cancel: "retire", shutdown: "end", idle: "elapsed" };
         const reader = {
             runtime: "failure.detail", fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [{ escapes: "no" }]
         };
@@ -207,6 +207,7 @@ function failureProvider(command, folder) {
             export function notify(s: State): void {}
             export function retire(p: Port): void {}
             export function end(): void {}
+            export function elapsed(): int64 { return 0; }
         `;
         const file = first + "/package.json", park = second + "/src/park.ts";
         const settings = { main: "src/main.ts", targets: { x: { runtime: "compiler", broker: "compiler" } } };
@@ -240,7 +241,7 @@ function failureProvider(command, folder) {
         assert.equal(await readFile(join(at, "out/x/broker.txt"), "utf8"), "reached");
         await write(at, { "src/main.ts": "export function main(): void {}" });
         for (const invalid of [undefined, { ...broker, readyWhile: "ready" }, { ...broker, wake: "end" }, { ...broker, wait: "absent" },
-            { ...broker, module: "other:park" }, { ...broker, shutdown: "" }]) {
+            { ...broker, module: "other:park" }, { ...broker, shutdown: "" }, { ...broker, idle: "" }, { ...broker, idle: "ready" }]) {
             await write(at, { [file]: manifest(provider, undefined, invalid) });
             const result = await command(at, ["check"]);
             assert.equal(result.code, 1, result.errors);

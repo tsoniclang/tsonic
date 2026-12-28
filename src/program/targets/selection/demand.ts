@@ -7,7 +7,7 @@ import type { Action } from "../../../core/bodies/release.js";
 import { endType } from "../../../core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js";
 import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
-import { Yield } from "../../../core/operations/control.js";
+import { Background, Yield } from "../../../core/operations/control.js";
 import type { Operation } from "../../../core/operations/operation.js";
 import { Write } from "../../../core/operations/transfer.js";
 import { AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, storedType } from "../../../core/storage/constant.js";
@@ -20,6 +20,7 @@ import type { Slot } from "../../../core/storage/slot.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
+import { kindAsyncSequence, kindTask } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Entry, ExportedAlias } from "../../rows/boundary.js";
@@ -145,9 +146,11 @@ export class Discovery {
     private paths: mut<Paths, paths>;
     private plan: mut<ProviderPlan, plan>;
     private readonly tracking: boolean;
+    private driving: boolean;
 
     constructor(rows: mut<List<Demand>>, context: Context, paths: mut<Paths>, plan: mut<ProviderPlan>) {
         this.tracking = context.providers !== null;
+        this.driving = false;
         this.paths = paths;
         this.plan = plan;
         const program: borrow<Program> = context.program;
@@ -265,7 +268,10 @@ export class Discovery {
     }
 
     private operation(this: mut<Discovery>, context: Context, body: Body, op: Operation, at: UseSite, asyncItems: boolean): void {
-        if (is<Call>(op)) this.call(context, op, at);
+        if (is<Call>(op)) {
+            this.call(context, op, at);
+            if (op.result !== null) this.task(context, body.slot(op.result).type);
+        } else if (is<Background>(op)) this.driver(context);
         else if (is<Write>(op) && this.subjects !== null) {
             const root = body.place(op.place).root;
             const name = is<Id<Slot>>(root) ? body.slot(root).name : null;
@@ -306,6 +312,7 @@ export class Discovery {
         if (onDevice) return;
         this.index.select(number);
         const form = context.bodies.form(context.program, number);
+        if (form.waits) this.driver(context);
         const providers: borrow<Providers | null> = context.providers;
         const order = written(body, body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
@@ -373,6 +380,11 @@ export class Discovery {
             this.signature(context, context.program.external(id).signature, use);
             this.application(context, context.program.external(id).application, use);
             if (providers !== null && row.reason === "External") {
+                const operation = context.program.external(id);
+                const key = operation.rules.effects.runtime ?? "";
+                if (key === "timer.start" || key === "task.suspend" || key === "task.spawn" || key === "task.background"
+                    || key === "task.microtask" || key === "task.uncaught") this.driver(context);
+                else this.task(context, operation.signature.result);
                 this.requests(context, providers.atAdapter(id), use, id);
             }
         } else if (is<Id<TypeRow>>(id)) {
@@ -397,9 +409,18 @@ export class Discovery {
         } else this.put(context.program.alias(id.position).type, layout, use);
     }
 
+    drives(): boolean { return this.driving; }
+
+    private task(this: mut<Discovery>, context: Context, type: TypeId): void {
+        if (this.driving || context.providers === null) return;
+        const kind = context.program.types.kind(type);
+        if (kind.same(kindTask) || kind.same(kindAsyncSequence)) this.driver(context);
+    }
+
     private driver(this: mut<Discovery>, context: Context): void {
         const providers: borrow<Providers | null> = context.providers;
-        if (providers === null) return;
+        if (this.driving || providers === null || providers.driver.count() === 0) return;
+        this.driving = true;
         for (let i: uint32 = 0; i < providers.driver.count(); i += 1) {
             const id = providers.driver.at(i);
             const source = context.program.instance(id);
@@ -424,10 +445,10 @@ export class Discovery {
             const origin = entry.origin;
             const at = new UseSite(origin, entry.root, new Source(origin, i), null, null);
             const signature = context.program.instance(entry.instance).signature;
+            this.task(context, signature.result);
             this.signature(context, signature, at);
             if (signature.content.owned()) this.put(signature.result, end, at);
         }
-        this.driver(context);
         for (let i: uint32 = 0; i < context.program.aliases(); i += 1) {
             const row = context.program.alias(i);
             if (selected.lookup(row.root.position, 0) === null) continue;

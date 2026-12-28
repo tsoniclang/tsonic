@@ -6,7 +6,7 @@ import type { ExternalKey, InstanceId, InstanceKey } from "../../../core/storage
 import type { ClassLayout } from "../../../core/storage/layout.js";
 import { type borrow, move, type uint32 } from "../../../platform/core.js";
 import { liveQuestion } from "../../../signatures/inputs/runtime.js";
-import { kindBoolean, kindInt32, kindNominal, kindTask, kindUInt32, kindVoid } from "../../../types/domains/domains.js";
+import { kindBoolean, kindInt32, kindInt64, kindNominal, kindTask, kindUInt32, kindVoid } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import { runtimeFunction } from "./providers.js";
@@ -18,6 +18,7 @@ export class BrokerNames {
     wait: string;
     cancel: string;
     shutdown: string;
+    idle: string;
 
     constructor() {
         this.readyWhile = "";
@@ -26,6 +27,7 @@ export class BrokerNames {
         this.wait = "";
         this.cancel = "";
         this.shutdown = "";
+        this.idle = "";
     }
 
     at(index: uint32): string {
@@ -33,7 +35,8 @@ export class BrokerNames {
         if (index === 1) return this.handle;
         if (index === 2) return this.wake;
         if (index === 3) return this.wait;
-        return index === 4 ? this.cancel : this.shutdown;
+        if (index === 4) return this.cancel;
+        return index === 5 ? this.shutdown : this.idle;
     }
 }
 
@@ -46,6 +49,7 @@ export class BrokerPlan {
     readonly wait: InstanceId;
     readonly cancel: InstanceId;
     readonly shutdown: InstanceId;
+    readonly idle: InstanceId;
 
     constructor(program: Program, ids: IdList<InstanceKey>) {
         this.readyWhile = ids.at(0);
@@ -54,6 +58,7 @@ export class BrokerPlan {
         this.wait = ids.at(3);
         this.cancel = ids.at(4);
         this.shutdown = ids.at(5);
+        this.idle = ids.at(6);
         this.endpoint = program.input(program.at(program.instance(this.readyWhile).signature.inputs, 0)).type;
         this.handleType = program.instance(this.handle).signature.result;
     }
@@ -96,6 +101,7 @@ function accepts(program: Program, id: InstanceId, position: uint32): boolean {
     const result = signature.result;
     if (position === 0) return program.types.kind(result).same(kindTask) && program.types.kind(program.types.argument(result, 0)).same(kindVoid);
     if (position === 1) return handle(program, result);
+    if (position === 6) return program.types.kind(result).same(kindInt64);
     return program.types.kind(result).same(position === 3 ? kindBoolean : kindVoid);
 }
 
@@ -113,7 +119,7 @@ export function runtimeEntry(program: Program, instance: string, module: string,
 
 export function brokerPlan(program: Program, instance: string, module: string, names: BrokerNames): BrokerPlan | null {
     let ids = new IdList<InstanceKey>();
-    for (let i: uint32 = 0; i < 6; i += 1) {
+    for (let i: uint32 = 0; i < 7; i += 1) {
         const id = runtimeEntry(program, instance, module, names.at(i), ids);
         if (id === null || !accepts(program, id, i)) return null;
         ids.append(id);

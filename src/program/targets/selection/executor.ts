@@ -3,8 +3,7 @@ import { IdList } from "../../../base/identity/list.js";
 import type { InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import { type ImplicitlyCopyable, move, type uint32 } from "../../../platform/core.js";
 import { action, liveQuestion } from "../../../signatures/inputs/runtime.js";
-import { kindBoolean, kindCallable, kindError, kindInt32, kindUInt64, kindVoid } from "../../../types/domains/domains.js";
-import type { Types } from "../../../types/formation/formation.js";
+import { kindBoolean, kindInt32, kindUInt64, kindVoid } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import { type BrokerPlan, handle, runtimeEntry } from "./wait.js";
@@ -40,7 +39,6 @@ export class ExecutorPlan implements ImplicitlyCopyable {
     readonly run: InstanceId;
     readonly resumeType: TypeId;
     readonly endType: TypeId;
-    readonly offerType: TypeId;
     readonly portType: TypeId;
 
     constructor(program: Program, ids: IdList<InstanceKey>) {
@@ -52,22 +50,13 @@ export class ExecutorPlan implements ImplicitlyCopyable {
         const inputs = program.instance(this.enter).signature.inputs;
         this.resumeType = program.input(program.at(inputs, 0)).type;
         this.endType = program.input(program.at(inputs, 1)).type;
-        this.offerType = program.input(program.at(program.instance(this.run).signature.inputs, 0)).type;
         this.portType = program.instance(this.port).signature.result;
     }
 }
 
-function offer(types: Types, type: TypeId): boolean {
-    if (!types.kind(type).same(kindCallable) || types.parameterCount(type) !== 2) return false;
-    const result = types.resultBinding(type);
-    return result.access.value() && result.count() === 0 && types.kind(types.resultType(type)).same(kindBoolean)
-        && types.parameterAccess(type, 0).read() && types.kind(types.parameterType(type, 0)).same(kindError)
-        && types.parameterAccess(type, 1).read() && types.kind(types.parameterType(type, 1)).same(kindBoolean);
-}
-
 function accepts(program: Program, id: InstanceId, position: uint32): boolean {
     const signature = program.instance(id).signature;
-    const count: uint32 = position === 0 ? 4 : position === 2 ? 0 : position === 3 ? 2 : 1;
+    const count: uint32 = position === 0 ? 4 : position === 1 ? 1 : position === 3 ? 2 : 0;
     if (signature.inputs.count !== count) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const input = program.input(program.at(signature.inputs, slot));
@@ -75,8 +64,6 @@ function accepts(program: Program, id: InstanceId, position: uint32): boolean {
         if (program.types.open(type)) return false;
         if (position === 0 && slot < 2) {
             if (!input.content.owned() || !(slot === 0 ? liveQuestion(program.types, type) : action(program.types, type))) return false;
-        } else if (position === 4) {
-            if (!input.content.owned() || !offer(program.types, type)) return false;
         } else {
             if (!input.content.read()) return false;
             if (position === 3 && slot === 0) continue;

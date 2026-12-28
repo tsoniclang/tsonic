@@ -316,6 +316,7 @@ function readBroker(request: mut<Provider>, runtime: ObjectValue): void {
     names.wait = broker.text("wait");
     names.cancel = broker.text("cancel");
     names.shutdown = broker.text("shutdown");
+    names.idle = broker.text("idle");
     request.broker = move(names);
 }
 

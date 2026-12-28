@@ -428,7 +428,7 @@ test("one table sets dependency versions, host filters and selection errors", ()
         } : undefined);
         assert.deepEqual(data.tsonic.runtime.broker, key === "js" ? undefined : {
             module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle", wake: "wake",
-            wait: "wait", cancel: "cancel", shutdown: "shutdown"
+            wait: "wait", cancel: "cancel", shutdown: "shutdown", idle: "idle"
         });
     }
     for (const row of hosts) assert.equal(select(row.os, row.cpu, row.libc), row);

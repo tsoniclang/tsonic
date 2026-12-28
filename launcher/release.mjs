@@ -32,7 +32,7 @@ export function stageBackend(folder, target, version) {
     if (target !== "js") {
         runtime.broker = {
             module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle", wake: "wake",
-            wait: "wait", cancel: "cancel", shutdown: "shutdown",
+            wait: "wait", cancel: "cancel", shutdown: "shutdown", idle: "idle",
         };
     }
     if (target === "rust" || target === "mojo") {
