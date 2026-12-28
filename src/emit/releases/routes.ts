@@ -1,7 +1,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
-import { type ActionId, Closer, FailedEnd, Finalizer, Handler, Possible, ResumeWaiting, type Route, type RouteId, type Start, type StartId, type WaitingId } from "@core/bodies/release";
+import { type ActionId, Closer, FailedEnd, Finalizer, Handler, Install, Possible, Replace, ResumeWaiting, type Route, type RouteId, type Start, type StartId, type WaitingId } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
 import { ClosingBody, Raising } from "@core/bodies/ways";
 import { Protect } from "@core/operations/control";
@@ -49,6 +49,7 @@ export class Routes {
     private readonly source: borrow<Source, source>;
     flags: origins<Flags, source | projection>;
     open: List<Open>;
+    private discriminates: Uint32Vector;
     private pending: Uint32Vector;
     private names: IdList<Binding>;
     private failures: Uint32Vector;
@@ -59,11 +60,30 @@ export class Routes {
         this.flags = new Flags(source, projection);
         this.open = createList<Open>();
         this.closing = null;
+        this.discriminates = zeros(source.code.body.operationCount());
         this.pending = zeros(source.code.body.operationCount());
         this.names = new IdList<Binding>();
         this.failures = zeros(source.code.actionCount());
         for (let i: uint32 = 0; i < source.code.startCount(); i += 1) {
-            const site = source.code.start(new Id<Start>(i)).site;
+            const start = new Id<Start>(i);
+            const site = source.code.start(start).site;
+            const waiting = source.code.start(start).waiting;
+            if (waiting !== null) {
+                const protect = source.code.waiting(waiting).protect;
+                const answer = source.code.answer(start);
+                if (is<Possible>(answer)) {
+                    let to = source.code.route(answer.route).to;
+                    while (is<ResumeWaiting>(to)) to = source.code.route(source.code.waiting(to.waiting).resume).to;
+                    let needs = projection.matters(start);
+                    // Install writes the same prepared store after all arms.
+                    if (needs && is<Replace>(site) && projection.changes(start).count() === 0) {
+                        const first = source.code.route(answer.route).first;
+                        if (first !== null && is<Install>(source.code.action(first).work)
+                            && source.code.action(first).then === null && projection.changes(first).count() === 0) needs = false;
+                    }
+                    if (needs || is<Finalizer>(to)) this.discriminates.replace(protect.position, 1);
+                }
+            }
             if (is<FailedEnd>(site)) this.failures.replace(site.action.position, i + 1);
         }
     }
@@ -78,6 +98,13 @@ export class Routes {
     // finalizer writes its own selector and leaves its parent's alone.
     begin(this: mut<Routes>, frame: mut<Frame>, protect: OperationId): void {
         if (this.source.code.continuations(protect).count < 2) return;
+        if (this.discriminates.at(protect.position) === 0 && this.closing === null) {
+            let outer = false;
+            for (let i: uint32 = 0; i < rowCount(this.open); i += 1) {
+                if (rowAt(this.open, i).state !== null) outer = true;
+            }
+            if (!outer) return;
+        }
         const binding = frame.link.tree.bindings.add(new Binding("waiting"));
         frame.statement(new Variable(binding, null));
         this.names.append(binding);

@@ -337,3 +337,16 @@ test("an empty owner body still runs its end exactly once", async () => {
     assert.equal(it.n, 5);
     assert.doesNotMatch(text, /try \{\}|finally/);
 });
+
+test("a return through finally evaluates the result before the finalizer", async () => {
+    const { api, text } = await run(`
+        export function choose(n:int32):int32 {
+            let x=n
+            try { if(n>0) return x; return x+1 }
+            finally { x=17 }
+        }
+    `);
+    assert.equal(api.choose(3), 3);
+    assert.equal(api.choose(-3), -2);
+    assert.doesNotMatch(text, /let waiting|return \$\d+/);
+});
