@@ -5,7 +5,7 @@ import { is, type mut, type uint32 } from "@platform/core";
 import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAnswers, runtimeFromnative, runtimeState } from "../../runtime/catalog.js";
-import { convertInt, convertNothing, convertUInt, type FunctionLink, RuntimeLink } from "../../selection/links.js";
+import { ArchiveLink, convertInt, convertNothing, convertUInt, type FunctionLink, RuntimeLink } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, Member, Specialize } from "../../tree/expression.js";
 import { intrinsicInt, intrinsicStringSpan, intrinsicUInt } from "../../tree/intrinsic.js";
@@ -18,6 +18,7 @@ import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
+import { archiveCall } from "./archive.js";
 import { runtimeExpression } from "./runtime.js";
 
 // `Int(value)`, or the value itself.
@@ -112,6 +113,7 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
 // it stands in the source.
 export function foreignCall(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>, place: ExpressionId): ExpressionId {
     const binding = link.names.functions.binding(id);
+    if (is<ArchiveLink>(binding)) return archiveCall(link, id, binding.symbol, given);
     if (is<RuntimeLink>(binding)) return runtimeExpression(link, id, binding.role, given);
     const value = calling(link, loop, id, given);
     const number = link.names.frames.answer(id);

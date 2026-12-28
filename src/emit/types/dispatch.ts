@@ -9,7 +9,7 @@ import type { Program } from "@program/rows/program";
 import { kindNever, kindSlice, kindVoid } from "@types/domains/domains";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { plainType } from "../../layout/shape.js";
-import { type Edge, RuntimeLink } from "../../selection/links.js";
+import { ArchiveLink, type Edge, RuntimeLink } from "../../selection/links.js";
 import { memberName, releaseName } from "../../layout/view.js";
 import { concat } from "../../platform/format.js";
 import { runtimeFailure, runtimeKnown, runtimeKnownview, runtimeNoobject, runtimeTakeobject, runtimeUnreached } from "../../runtime/catalog.js";
@@ -175,6 +175,7 @@ class Dispatch {
 function foreignPlace(link: mut<Link>, id: ExternalId): ExpressionId {
     const row = link.names.functions.binding(id);
     if (is<RuntimeLink>(row)) return text(link.tree, row.role);
+    if (is<ArchiveLink>(row)) return text(link.tree, row.symbol);
     return text(link.tree, concat(concat(row.module, "."), row.name));
 }
 

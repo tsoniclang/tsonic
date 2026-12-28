@@ -57,6 +57,8 @@ export class Link {
     private readonly shared: boolean;
     private imports: List<Import>;
     private items: List<Item>;
+    // External id to the one local archive adapter binding.
+    archives: PairIndex;
     private runtimeNames: TextIndex;
     private runtimeBindings: IdList<Binding>;
     // By row: one more than its binding, or zero.
@@ -96,6 +98,7 @@ export class Link {
         this.test = test;
         this.imports = createList<Import>();
         this.items = createList<Item>();
+        this.archives = new PairIndex();
         this.runtimeNames = new TextIndex(0xffff_fff0);
         this.runtimeBindings = new IdList<Binding>();
         this.instances = zeros(program.instances());
