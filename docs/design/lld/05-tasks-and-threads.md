@@ -239,7 +239,7 @@ For `for (const i of numbers(n)) { if (i == stop) return sum; sum += i; }` the r
 
 A round consumes its item before releasing the producer. Keep a continue of this loop inside the round and execute its step once. A local handler or finalizer still has its checked effect. At an exit crossing the producer, emit the checked action prefix up to its RunEnd. Keep the exact continuation there in the caller, including the current error, jump or pending return. Settle local temporaries before returning False. Catch an escaping failure at the round boundary. Only a failing route crossing RunEnd can propagate it in the caller. The producer cannot catch it.
 
-Run the producer’s closed path once. Consume its result at the saved RunEnd. Honor its guard and apply its changes. On a failed end take its actual failure route including Lose of a displaced return. Otherwise continue the saved route. Preserve enclosing handlers, finalizers and targets. Repeat at each enclosing consumer. Never synthesize a second release from the fact that the loop stopped.
+Run the producer’s closed path once. Consume its result at the saved RunEnd. Honor its guard and apply its changes. On a failed end take its actual failure route including Lose of a displaced return. Otherwise continue the saved route. Preserve enclosing handlers, finalizers and targets. Repeat at each enclosing consumer. An end that raises sets the bypass at its actual destination. A later end after a finalizer cannot make an earlier handler rethrow on the stop bit. Never synthesize a second release from the fact that the loop stopped.
 
 ### Requests
 
