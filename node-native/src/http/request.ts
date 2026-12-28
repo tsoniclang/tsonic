@@ -1,6 +1,6 @@
 import { EventSubscription } from "../events";
 import { Listeners, NativeTurn, dispatch, watchSource, nativeCancel, emitError } from "../events/transport";
-import { Decoder, fieldLimit } from "common:network/framing";
+import { Observer, readResponse } from "common:network/client";
 import { Connection } from "common:network/connection";
 import { Head } from "common:network/headers";
 import type { Duplex } from "../stream";
@@ -137,6 +137,24 @@ export class Request {
     }
 }
 
+class Notifications implements Observer {
+    private readonly owner: Weak<Request>;
+
+    constructor(owner: owned<Weak<Request>>) { this.owner = move(owner); }
+
+    read(): void {
+        const request = this.owner.upgrade();
+        if (request !== null) request.value.writer.value.exchange.value.idle.touch();
+    }
+
+    inform(head: Head): void {
+        const request = this.owner.upgrade();
+        if (request !== null) request.value.inform(head);
+    }
+
+    ended(): void { throw new Error("ECONNRESET: socket hang up"); }
+}
+
 async function receive(owner: owned<Weak<Request>>, exchange: owned<Shared<Exchange>>, method: string): Task<void> {
     // Report a read failure in the reader itself. Cancellation can release a
     // completed child before a separate observer gets its next turn.
@@ -148,28 +166,14 @@ async function receive(owner: owned<Weak<Request>>, exchange: owned<Shared<Excha
             wire = exchange.value.wire();
         }
         if (wire === null) return;
-        let decoder = new Decoder(true, method, fieldLimit);
-        while (true) {
-            const head = decoder.head();
-            if (head === null) {
-                const bytes = await wire.read(16384);
-                if (bytes === null) throw new Error("ECONNRESET: socket hang up");
-                exchange.value.idle.touch();
-                decoder.put(move(bytes));
-                continue;
-            }
-            const request = owner.upgrade();
-            if (request === null) return;
-            if (head.status < 200 && head.status !== 101) {
-                request.value.inform(head);
-                continue;
-            }
-            const upgrade = decoder.upgraded();
-            const input = new Shared<Input>(new Input(copy(exchange), move(head), move(decoder)));
-            if (upgrade) request.value.switchProtocol(input, wire);
-            else request.value.publish(input);
-            return;
-        }
+        const result = await readResponse(copy(wire), method, new Notifications(copy(owner)), null);
+        const request = owner.upgrade();
+        if (request === null || exchange.value.closed.load()) return;
+        const { head, decoder } = move(result);
+        const upgrade = decoder.upgraded();
+        const input = new Shared<Input>(new Input(copy(exchange), move(head), move(decoder)));
+        if (upgrade) request.value.switchProtocol(input, wire);
+        else request.value.publish(input);
     } catch (error) {
         exchange.value.fail(error);
     }

@@ -1,3 +1,9 @@
+import {
+    changeMode, changeTimes, copyContents, readLink, removeFile, statNumbers
+} from "./files";
+import { checkPath } from "./validate";
+import { listFolder, makeFolder, makeLink, statOptional } from "./operations";
+import { absolutePath, fullPath } from "./paths";
 import type { CopyPolicy } from "./types";
 
 // A stable device and file identity, never a pathname. Kinds use DirectoryPage's codes.
@@ -15,18 +21,26 @@ export class CopyEntry {
     }
 }
 
-export interface CopyOperations {
-    inspect(path: string, follow: boolean): CopyEntry;
-    existing(path: string, follow: boolean): CopyEntry | null;
-    absolute(path: string): string;
-    fullPath(path: string): string;
-    listFolder(path: string): string[];
-    makeFolder(path: string, parents: boolean): string | null;
-    changeMode(path: string, permissions: uint32): void;
-    copyFile(from: string, to: string, source: CopyEntry, timestamps: boolean): void;
-    removeFile(path: string): void;
-    readLink(path: string): string;
-    makeLink(target: string, path: string): void;
+function entry(words: int64[8]): CopyEntry {
+    const identity = `${words[4]}:${words[5]}`;
+    const kind = uint8((words[0] & 61440) >> 12);
+    const permissions = uint32(words[0] & 4095);
+    return new CopyEntry(identity, kind, permissions, [words[6], words[7], words[2], words[3]]);
+}
+
+function inspect(path: string, follow: boolean): CopyEntry {
+    return entry(statNumbers(path, follow));
+}
+
+function existing(path: string, follow: boolean): CopyEntry | null {
+    const status = statOptional(path, follow, false);
+    return status === null ? null : entry(status);
+}
+
+function copyFile(from: string, to: string, source: CopyEntry, timestamps: boolean): void {
+    copyContents(from, to);
+    if (timestamps) changeTimes(to, source.times, true);
+    changeMode(to, source.permissions);
 }
 
 class Enter {
@@ -87,16 +101,16 @@ function cycle(): never {
     throw new Error("ERR_FS_CP_EINVAL: Cannot copy a directory into itself");
 }
 
-function checkParents(io: CopyOperations, identity: string, path: string): void {
-    let dir = parent(io.absolute(path));
-    while (io.existing(dir, true) === null) {
+function checkParents(identity: string, path: string): void {
+    let dir = parent(absolutePath(path));
+    while (existing(dir, true) === null) {
         const next = parent(dir);
         if (next === dir) throw new Error("ERR_FS_CP_EINVAL: Cannot resolve destination parent");
         dir = next;
     }
-    dir = io.fullPath(dir);
+    dir = fullPath(dir);
     while (true) {
-        if (io.inspect(dir, true).identity === identity) cycle();
+        if (inspect(dir, true).identity === identity) cycle();
         const next = parent(dir);
         if (next === dir) break;
         dir = next;
@@ -133,50 +147,50 @@ class Traversal {
         this.pending = [new Enter(from, to)];
     }
 
-    private expand(this: mut<Traversal>, io: CopyOperations, item: Enter, source: CopyEntry, create: boolean): void {
-        if (create) io.makeFolder(item.to, false);
-        const target = io.inspect(item.to, true);
+    private expand(this: mut<Traversal>, item: Enter, source: CopyEntry, create: boolean): void {
+        if (create) makeFolder(item.to, false);
+        const target = inspect(item.to, true);
         if (target.identity === source.identity || this.active.has(target.identity)) cycle();
         this.active.add(source.identity);
         this.active.add(target.identity);
         this.pending.add(new Leave(item.to, source.identity, target.identity, create ? source.permissions : null));
-        const entries = io.listFolder(item.from);
+        const entries = listFolder(item.from);
         for (let i = entries.count; i > 0; i -= 1) {
             const name = entries[i - 1];
             this.pending.add(new Enter(child(item.from, name), child(item.to, name)));
         }
     }
 
-    private enter(this: mut<Traversal>, io: CopyOperations, item: Enter, policy: CopyPolicy): void {
-        const source = io.inspect(item.from, policy.links.follow);
+    private enter(this: mut<Traversal>, item: Enter, policy: CopyPolicy): void {
+        const source = inspect(item.from, policy.links.follow);
         if (this.active.has(source.identity)) cycle();
-        const target = io.existing(item.to, policy.links.follow);
+        const target = existing(item.to, policy.links.follow);
         if (!shouldCopy(source, target, policy)) return;
-        if (source.kind === 4 && this.active.count === 0) checkParents(io, source.identity, item.to);
-        if (target === null) io.makeFolder(parent(item.to), true);
+        if (source.kind === 4 && this.active.count === 0) checkParents(source.identity, item.to);
+        if (target === null) makeFolder(parent(item.to), true);
         if (source.kind === 4) {
-            this.expand(io, item, source, target === null);
+            this.expand(item, source, target === null);
             return;
         }
         if (source.kind === 10) {
-            const stored = io.readLink(item.from);
-            const absolute = parent(io.absolute(item.from));
+            const stored = readLink(item.from);
+            const absolute = parent(absolutePath(item.from));
             const link = linkTarget(absolute, stored, policy.links.verbatim);
-            if (target !== null) io.removeFile(item.to);
-            io.makeLink(link, item.to);
+            if (target !== null) removeFile(item.to);
+            makeLink(link, item.to);
             return;
         }
-        if (target !== null) io.removeFile(item.to);
-        io.copyFile(item.from, item.to, source, policy.timestamps);
+        if (target !== null) removeFile(item.to);
+        copyFile(item.from, item.to, source, policy.timestamps);
     }
 
-    run(this: mut<Traversal>, io: CopyOperations, policy: CopyPolicy): void {
+    run(this: mut<Traversal>, policy: CopyPolicy): void {
         while (this.pending.count !== 0) {
             const item = this.pending.remove(this.pending.count - 1);
             if (is<Enter>(item)) {
-                this.enter(io, item, policy);
+                this.enter(item, policy);
             } else {
-                if (item.permissions !== null) io.changeMode(item.path, item.permissions);
+                if (item.permissions !== null) changeMode(item.path, item.permissions);
                 this.active.remove(item.source);
                 this.active.remove(item.destination);
             }
@@ -184,7 +198,9 @@ class Traversal {
     }
 }
 
-export function copyTree(io: CopyOperations, from: string, to: string, policy: CopyPolicy): void {
+export function cpNative(from: string, to: string, policy: owned<CopyPolicy>): void {
+    checkPath(from);
+    checkPath(to);
     let traversal = new Traversal(from, to);
-    traversal.run(io, policy);
+    traversal.run(policy);
 }

@@ -1,11 +1,14 @@
-import { blocking } from "common:tasks/blocking";
-import type { CopyPolicy, DirectoryPage } from "common:fs/types";
+import { blocking } from "../tasks/blocking";
+import type { CopyPolicy, DirectoryPage } from "./types";
 import {
-    accessPath, changeMode, changeOwner, changeTimes, copyContents, directoryPage, fileSystemNumbers,
-    listFolder, makeFolder, makeHardLink, makeLink, makeTemporary, readBytes, readLink, removeEntry,
-    removeFile, removeFolder, statNumbers, statOptional, truncateFile, writeBytes, writeText
-} from "platform:fs";
-import { cpNative as copyWithPolicy, readText, renameEntry } from "./operations";
+    accessPath, changeMode, changeOwner, changeTimes, copyContents, fileSystemNumbers, readBytes,
+    readLink, removeFile, removeFolder, statNumbers, truncateFile, writeBytes
+} from "./files";
+import {
+    directoryPage, listFolder, makeFolder, makeHardLink, makeLink, makeTemporary, readText,
+    removeEntry, renameEntry, statOptional, writeText
+} from "./operations";
+import { cpNative as copyWithPolicy } from "./tree";
 
 type StatPath = { path: string, follow: boolean };
 

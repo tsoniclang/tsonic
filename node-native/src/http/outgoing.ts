@@ -1,7 +1,7 @@
 import { dispatch } from "../events/transport";
 import { Header } from "common:network/headers";
 import { setImmediate } from "../timers";
-import { httpDate } from "./clock";
+import { responseDate } from "./clock";
 import { Payload, Reply as Defaults, answer, outgoing } from "common:network/write";
 import { Turns } from "common:network/turns";
 import { acquire } from "./agent";
@@ -188,7 +188,7 @@ export class Writer {
             packet.fields.remove("Transfer-Encoding");
             if (stream && length === null && !packet.fields.has("Content-Length")) this.exchange.value.persistent.store(false);
         }
-        return new Defaults(reply.legacy, httpDate(), this.exchange.value.persistent.load(), reply.timeout, length);
+        return new Defaults(reply.legacy, responseDate(), this.exchange.value.persistent.load(), reply.timeout, length);
     }
 
     private start(packet: mut<Packet>, final: boolean, count: uint32, omit: boolean): uint8[] {

@@ -24,7 +24,7 @@ export class Reader {
     constructor(input: owned<ReadableSource>, output: owned<Shared<Writer> | null>, editor: Editor) {
         this.input = move(input);
         this.output = move(output);
-        this.editor = editor;
+        this.editor = copy(editor);
         this.queue = new Mutex<Lines>(new Lines());
         this.available = new Wake();
         this.paused = new Atomic<boolean>(false);
