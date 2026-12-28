@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { closeSync, readSync } from "node:fs";
+import { closeSync, readSync, writeSync } from "node:fs";
 import { tags } from "./tags.mjs";
 
 const child = "bridge/child";
@@ -59,14 +59,19 @@ function publish(entry, key, kind, claim) {
     return { exit, output };
 }
 
-function collected(entry, key, exit, claim) {
+function waitReadable(entry, port, claim) {
     const reply = Buffer.alloc(24);
-    const raw = typeof exit === "number";
-    const encoded = Buffer.concat([word(1, 8), raw ? word(exit) : exit]);
+    const raw = typeof port === "number";
+    const encoded = Buffer.concat([word(1, 8), raw ? word(port) : port]);
     const modes = Buffer.concat([word(1, 8), Buffer.of(0)]);
     const wait = entry(raw ? "descriptor" : "bridge/io", "waitReady");
     assert.equal(wait(encoded, BigInt(encoded.length), modes, 9n, 2000, reply, 24n), 1);
     assert.deepEqual(claim(reply), Buffer.concat([word(1, 8), word(0)]));
+}
+
+function collected(entry, key, exit, claim) {
+    const reply = Buffer.alloc(24);
+    waitReadable(entry, exit, claim);
     const reap = entry(child, "reapChild");
     assert.equal(reap(key, 16n, reply, 24n), 0);
     const code = reply.readInt32LE();
@@ -127,6 +132,7 @@ export function checkChildren(host, names, claim) {
     launch(entry, plan("/usr/bin/python3", detachedChild(false), null, true), claim, "ports", false);
     inheritance(entry, claim, false);
     inheritance(entry, claim, true);
+    abandoned(entry, claim);
 }
 
 function detachedChild(channel) {
@@ -140,17 +146,39 @@ function detachedChild(channel) {
     return lines.join("\n");
 }
 
-function inheritance(entry, claim, detached) {
+function withChannel(entry, run) {
     const pair = Buffer.alloc(24);
     assert.equal(entry("bridge/rights", "channelPair")(pair, 24n), 0);
     const source = pair.readInt32LE(), peer = pair.readInt32LE(4);
-    const script = 'printf %s "$TSONIC_PARENT_PID:$TSONIC_PARENT_FD" >&3; printf %s "$VALUE"; exit 23';
     try {
+        run(source, peer);
+    } finally {
+        try { closeSync(source); } finally { closeSync(peer); }
+    }
+}
+
+function inheritance(entry, claim, detached) {
+    const script = 'printf %s "$TSONIC_PARENT_PID:$TSONIC_PARENT_FD" >&3; printf %s "$VALUE"; exit 23';
+    withChannel(entry, (source, peer) => {
         const request = detached ? plan("/usr/bin/python3", detachedChild(true), source, true) : plan("/bin/sh", script, source);
         launch(entry, request, claim, "numbers", false);
         const data = Buffer.alloc(48);
         assert.equal(data.toString("utf8", 0, readSync(peer, data)), String(process.pid) + ":3");
-    } finally {
-        try { closeSync(source); } finally { closeSync(peer); }
-    }
+    });
+}
+
+function abandoned(entry, claim) {
+    const script = [
+        "import os, select",
+        "ready, _, _ = select.select([3], [], [], 3)",
+        "os.write(3, os.read(3, 1) if ready else b'T')"
+    ].join("\n");
+    withChannel(entry, (source, peer) => {
+        launch(entry, plan("/usr/bin/python3", script, source), claim, null, false);
+        assert.equal(writeSync(peer, Buffer.from("R")), 1);
+        waitReadable(entry, peer, claim);
+        const response = Buffer.alloc(1);
+        assert.equal(readSync(peer, response), 1);
+        assert.equal(response.toString(), "R", "Retirement waited for the child before the program could write");
+    });
 }
