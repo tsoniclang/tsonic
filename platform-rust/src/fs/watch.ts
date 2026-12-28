@@ -1,5 +1,5 @@
 import { metadata, read_dir, Metadata } from "std::fs";
-import { Endpoint } from "../io";
+import { adopt, Endpoint } from "../io";
 import { linux } from "../system/host";
 import { Subscription, notifications, subscribe, unsubscribe, nextEvent } from "./events";
 
@@ -168,7 +168,7 @@ export function watchOpen(path: string, name: string, recursive: boolean): Watch
     const file = notifications();
     let tree = new Tree(path, name, recursive);
     tree.start(file.as_raw_fd());
-    return new Watch(new Endpoint(move(file)), move(tree));
+    return new Watch(adopt(move(file)), move(tree));
 }
 
 export function watchNext(source: Watch): WatchRecord | null { return source.poll(); }

@@ -1,4 +1,4 @@
-import { Endpoint } from "./io";
+import { adopt, Endpoint } from "./io";
 import { processSlot } from "./loop";
 import { register as registerSignal, unregister } from "./process/signals";
 import { EINVAL } from "libc";
@@ -209,7 +209,7 @@ export function signalFile(number: int32, nativeCode: (error: Error) => int32 | 
 }
 
 export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
-    return new Endpoint(signalFile(number, nativeCode));
+    return adopt(signalFile(number, nativeCode));
 }
 
 export function releaseSignal(number: int32): void {

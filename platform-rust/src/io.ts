@@ -2,14 +2,15 @@ import { File } from "std::fs";
 import { receive, send, wait } from "./descriptor/calls";
 
 export declare class Endpoint implements ImplicitlyCopyable {
-    constructor(file: owned<File>);
     acquire(): Lease;
 }
 
 export declare class Lease {
-    file(): borrow<File, this>;
     descriptor(): int32;
 }
+
+export declare function adopt(file: owned<File>): Endpoint;
+export declare function file(lease: Lease): borrow<File, lease>;
 
 export function acquire(port: Endpoint): Lease { return port.acquire(); }
 

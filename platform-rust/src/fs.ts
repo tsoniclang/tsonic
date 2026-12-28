@@ -8,7 +8,7 @@ import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import { access, statfs, statfs_, timespec, utimensat, AT_FDCWD, AT_SYMLINK_NOFOLLOW, O_SYNC } from "libc";
-import { Endpoint } from "./io";
+import { adopt, file as leasedFile, Endpoint } from "./io";
 import { now } from "./clock";
 
 export type Entries = { names: string[], kinds: uint8[] };
@@ -95,23 +95,23 @@ export function openFile(path: string, flags: uint32, mode: uint32): File {
 }
 
 export function open(path: string, flags: uint32, mode: uint32): Endpoint {
-    return new Endpoint(openFile(path, flags, mode));
+    return adopt(openFile(path, flags, mode));
 }
 
 export function statFile(port: Endpoint): int64[8] {
     const lease = port.acquire();
-    return numbers(lease.file().metadata());
+    return numbers(leasedFile(lease).metadata());
 }
 
 export function truncateOpen(port: Endpoint, length: int64): void {
     if (length < 0) throw new Error("EINVAL: Negative file length");
     const lease = port.acquire();
-    lease.file().set_len(uint64(length));
+    leasedFile(lease).set_len(uint64(length));
 }
 
 export function syncFile(port: Endpoint): void {
     const lease = port.acquire();
-    lease.file().sync_all();
+    leasedFile(lease).sync_all();
 }
 
 export function changeMode(file: string | Endpoint, mode: uint32): void {
@@ -121,7 +121,7 @@ export function changeMode(file: string | Endpoint, mode: uint32): void {
         return;
     }
     const lease = file.acquire();
-    lease.file().set_permissions(move(permissions));
+    leasedFile(lease).set_permissions(move(permissions));
 }
 
 export function accessPath(path: string, mode: uint32): void {

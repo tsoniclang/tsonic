@@ -8,7 +8,7 @@ import {
     EVFILT_PROC, EV_ADD, EV_ONESHOT, NOTE_EXIT
 } from "libc";
 import { linux, damaged } from "../system/host";
-import { Endpoint } from "../io";
+import { adopt, Endpoint } from "../io";
 import { OwnedFd } from "std::os::fd";
 import { Plan, start } from "./spawn";
 
@@ -149,19 +149,19 @@ function monitor(pid: int32, child: mut<Child>): File {
     }
 }
 
-function adopt(file: owned<File | null>): Endpoint | null {
+function adoptOptional(file: owned<File | null>): Endpoint | null {
     if (file === null) return null;
-    return new Endpoint(move(file));
+    return adopt(move(file));
 }
 
 export function startChild(plan: owned<Plan>): Launch {
     let result = start(plan);
     const pid = result.pid;
     let child = new Child(pid);
-    const exit = new Endpoint(monitor(pid, child));
-    const input = adopt(replace(result.input, null));
-    const output = adopt(replace(result.output, null));
-    const error = adopt(replace(result.error, null));
+    const exit = adopt(monitor(pid, child));
+    const input = adoptOptional(replace(result.input, null));
+    const output = adoptOptional(replace(result.output, null));
+    const error = adoptOptional(replace(result.error, null));
     return { handle: new Handle(move(child)), pid, exit, input, output, error };
 }
 

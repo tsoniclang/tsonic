@@ -9,7 +9,7 @@ import {
     EAGAIN, EWOULDBLOCK, EINPROGRESS, EALREADY, SOL_SOCKET, SO_SNDBUF, SO_RCVBUF, SO_ERROR, MSG_NOSIGNAL
 } from "libc";
 import { address } from "../pointers";
-import { Endpoint, Lease } from "../io";
+import { adopt, Endpoint, Lease } from "../io";
 import { linux } from "../system/host";
 import { Address, Packet, Option } from "./types";
 import { nativeAddress, addressFrom, domain, storageSize, socketAddress, emptyStorage } from "./layout";
@@ -37,7 +37,7 @@ function publish(fd: int32): Endpoint {
         if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) throw IoError.last_os_error();
         integerOption(fd, SOL_SOCKET, SO_NOSIGPIPE, 1);
     }
-    return new Endpoint(move(file));
+    return adopt(move(file));
 }
 
 export function open(family: int32, datagram: boolean): Endpoint {

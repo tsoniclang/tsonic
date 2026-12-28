@@ -11,7 +11,7 @@ import {
 } from "libc";
 import { linux } from "../system/host";
 import { address } from "../pointers";
-import { Endpoint, Lease } from "../io";
+import { adopt, Endpoint, Lease } from "../io";
 
 export type Packet = { count: uint32, handles: Endpoint[] };
 export type Received = { count: uint32, files: File[] };
@@ -27,7 +27,7 @@ export function channelFiles(): { left: File, right: File } {
 
 export function channelPair(): Endpoint[2] {
     const { left, right } = channelFiles();
-    return [new Endpoint(move(left)), new Endpoint(move(right))];
+    return [adopt(move(left)), adopt(move(right))];
 }
 
 function controlArea(size: uint32): uint64[] {
@@ -202,7 +202,7 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
     handles.reserve(packet.files.count);
     while (packet.files.count !== 0) {
         const file = packet.files.remove(0);
-        handles.add(new Endpoint(move(file)));
+        handles.add(adopt(move(file)));
     }
     return { count: packet.count, handles: move(handles) };
 }

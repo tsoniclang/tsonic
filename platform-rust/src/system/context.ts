@@ -4,7 +4,7 @@ import { size_of, zeroed } from "std::mem";
 import { parent_id } from "std::os::unix::process";
 import { fcntl, F_GETFD, F_SETFD, FD_CLOEXEC, getsockopt, SOL_SOCKET, SO_TYPE, SOCK_STREAM, SO_PEERCRED, ucred, SOL_LOCAL, LOCAL_PEERPID, getpeername, AF_UNIX } from "libc";
 import { address } from "../pointers";
-import { Endpoint } from "../io";
+import { adopt, Endpoint } from "../io";
 import { emptyStorage, socketAddress, storageSize } from "../network/layout";
 import { linux } from "./host";
 import { current_dir, vars_os } from "std::env";
@@ -60,5 +60,5 @@ export function adoptParent(parent: int32, fd: int32): Endpoint | null {
     const pid = peer(fd);
     if (pid === null || pid !== parent || int32(parent_id()) !== parent) return null;
     if (unsafe(() => fcntl(fd, F_SETFD, flags | FD_CLOEXEC)) < 0) throw IoError.last_os_error();
-    return new Endpoint(unsafe(() => File.from_raw_fd(fd)));
+    return adopt(unsafe(() => File.from_raw_fd(fd)));
 }

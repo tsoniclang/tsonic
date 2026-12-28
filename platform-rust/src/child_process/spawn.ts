@@ -3,7 +3,7 @@ import { OwnedFd } from "std::os::fd";
 import { Error as IoError, pipe } from "std::io";
 import { Command, Stdio, id } from "std::process";
 import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK, dup2, setsid } from "libc";
-import { Endpoint } from "../io";
+import { file as leasedFile, Endpoint } from "../io";
 import { aboveChannel } from "../descriptor/duplicate";
 
 export type Plan = {
@@ -48,7 +48,7 @@ function connect(command: mut<Command>, target: int32, child: owned<File>, paren
 function channelFile(channel: Endpoint | null): File | null {
     if (channel === null) return null;
     const lease = channel.acquire();
-    return aboveChannel(lease.file());
+    return aboveChannel(leasedFile(lease));
 }
 
 function prepare(command: mut<Command>, plan: Plan, channel: File | null): void {
