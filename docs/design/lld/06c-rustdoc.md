@@ -89,5 +89,8 @@ id. Detect collisions after escaping. No unrelated item or duplicate
 type may silently win a spelling. In `libraries/shapes.ts` prefer the
 evaluated scalar constant from rustdoc to the original expression,
 including for hexadecimal literals. Strip only the verified primitive
-suffix, also through a target alias. Check a renamed function alongside
-its type and an integer constant whose type is a native alias.
+suffix, also through a target alias. Remove decimal digit separators
+from rustdoc's evaluated integer before parsing at full width.
+Preserve the sign. Never evaluate a Rust expression in the reader.
+Check a renamed function alongside its type, an integer constant whose
+type is a native alias and the full unsigned 64-bit maximum.

@@ -53,6 +53,19 @@ Keep the fat slice and any CString alive through the native call.
 expressions in the explicit pointer printer of part 6B. Other pointer
 spellings there still fail.
 
+For a free function taking a raw pointer to a native record,
+`libraries/shapes.ts` offers both a single record and a contiguous
+slice of records. Each eligible input chooses independently. Use
+distinct declaration ids by the positions taking ranges. All retain
+the exact native path. The ordinary overload check selects by input
+type. `libraries/forms.ts` preserves the element and mutability for
+each choice. A mutable slice permits writing its contents. A mutable
+record permits replacing the record. No slice of owner wrappers may
+be reinterpreted as a slice of payloads. Keep the original caller
+premise on every form. Test a record and an array of that record
+under the same import, multiple positions, a read slice and a
+mutable slice with an explicit count.
+
 In the adapter, form a pointer from the selected reference or slice at
 the call. Use its own provenance. Preserve the loan over the call and
 the processing of any result borrowed from it. Keep the allocation live
