@@ -194,6 +194,18 @@ continuations again after selection.
 | SHA-384 | 24199.092 | 66.784 |
 | SHA-512 | 23789.480 | 65.552 |
 
+With paired halves at bcb59bb on the same machine, all five outputs
+and all five worker continuations matched. These are single-run times
+in milliseconds. They include one final hexadecimal conversion.
+
+| Algorithm | Selected | Node | Selected / Node |
+| --- | ---: | ---: | ---: |
+| MD5 | 559.325 | 65.261 | 8.57 |
+| SHA-1 | 717.496 | 27.665 | 25.94 |
+| SHA-256 | 2107.391 | 28.859 | 73.02 |
+| SHA-384 | 4042.171 | 59.721 | 67.68 |
+| SHA-512 | 4106.533 | 61.007 | 67.31 |
+
 ### C# incremental state
 
 On Linux x64 in Release, processing a single 64,000,000-byte SHA-256
