@@ -29,7 +29,25 @@ function captures(): void {
     if (before === null || input.offset16(before) !== 0) throw new Error("Earlier context");
 }
 
+function independent(): void {
+    const source = new RegExp("(?<letter>a)?b");
+    const copy = source.clone();
+    const matches = source.findAll("abb");
+    let count: uint32 = 0;
+    for (const hit of matches) {
+        if (!copy.test("ab")) throw new Error("Clone");
+        const nested = source.find("b");
+        if (nested === null || nested.group("letter") !== null) throw new Error("Nested");
+        if (count === 0 && hit.group("letter") !== "a") throw new Error("Changed capture");
+        count += 1;
+    }
+    if (count !== 2) throw new Error("Shared cursor");
+    for (const hit of matches) count += 1;
+    if (count !== 4) throw new Error("Restart");
+}
+
 export function main(): void {
+    independent();
     verdicts();
     captures();
     const empty = new RegExp("");
