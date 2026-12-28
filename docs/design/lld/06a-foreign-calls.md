@@ -245,7 +245,7 @@ or overlap. Keep the native Send and lifetime evidence for the closure.
 Use the existing shared checks for a call on another thread. A retained
 or borrowed function with different obligations needs its own evidence.
 
-In layout/once.ts use the resolved input conversion and the reached
+In selection/once.ts use the resolved input conversion and the reached
 call, never a function name. Require a direct, uniquely filled closure
 temporary passed by ownership. Require a synchronous body with a
 nonfailing exit in shared selection, including its exit work. Require
