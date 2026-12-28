@@ -144,9 +144,3 @@ export class StatOptions {
 export function validateTextEncoding(name: string): void {
     if (name.isEmpty) throw new Error("ERR_INVALID_ARG_VALUE: Empty encoding selects bytes");
 }
-
-export function validateTime(value: float64): void {
-    if (value !== value || value > 1.7976931348623157e308 || value < -1.7976931348623157e308) {
-        throw new Error("ERR_INVALID_ARG_VALUE: The time in seconds must be finite");
-    }
-}

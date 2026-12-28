@@ -1,3 +1,4 @@
+import { fileTimes } from "common:fs/times";
 import {
     statNumbers, statOptional, pathExists, readBytes, writeBytes, writeText, copyContents,
     makeFolder, makeTemporary, listFolder, fullPath, makeLink, removeFile, removeEntry, accessPath, changeMode,
@@ -11,7 +12,7 @@ import { FileHandleHandle } from "./fs/handle";
 import { dirent, fileEncoding, toStats, validateLength, validatePosition } from "./fs/from-native";
 import {
     CopyOptions, GlobOptions, MakeDirectoryOptions, OpenOptions, ReadDirectoryEntriesOptions, ReadDirectoryOptions,
-    RmOptions, StatOptions, validateTime
+    RmOptions, StatOptions
 } from "./fs/options";
 import { Dirent, StatFs, Stats } from "./fs/stats";
 
@@ -55,15 +56,11 @@ export function truncateSync(path: string, length: int64): void {
 export function rmdirSync(path: string): void { removeFolder(path); }
 
 export function utimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void {
-    validateTime(atimeSeconds);
-    validateTime(mtimeSeconds);
-    changeTimes(path, atimeSeconds, mtimeSeconds, true);
+    changeTimes(path, fileTimes(atimeSeconds, mtimeSeconds), true);
 }
 
 export function lutimesSync(path: string, atimeSeconds: float64, mtimeSeconds: float64): void {
-    validateTime(atimeSeconds);
-    validateTime(mtimeSeconds);
-    changeTimes(path, atimeSeconds, mtimeSeconds, false);
+    changeTimes(path, fileTimes(atimeSeconds, mtimeSeconds), false);
 }
 
 export function statfsSync(path: string): StatFs {

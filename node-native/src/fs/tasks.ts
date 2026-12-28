@@ -192,14 +192,14 @@ export function changeOwnerTask(path: string, uid: int32, gid: int32, follow: bo
     return blocking(move(request), runChangeOwner);
 }
 
-type Times = { path: string, atime: float64, mtime: float64, follow: boolean };
+type Times = { path: string, times: int64[4], follow: boolean };
 
 function runChangeTimes(input: owned<Times>): void {
-    changeTimes(input.path, input.atime, input.mtime, input.follow);
+    changeTimes(input.path, input.times, input.follow);
 }
 
-export function changeTimesTask(path: string, atime: float64, mtime: float64, follow: boolean): Task<void> {
-    const request: Times = { path: path, atime: atime, mtime: mtime, follow: follow };
+export function changeTimesTask(path: string, times: owned<int64[4]>, follow: boolean): Task<void> {
+    const request: Times = { path: path, times: move(times), follow: follow };
     return blocking(move(request), runChangeTimes);
 }
 

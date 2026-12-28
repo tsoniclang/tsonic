@@ -12,10 +12,6 @@ function entry(words: int64[8]): CopyEntry {
     return new CopyEntry(identity, kind, permissions, [words[6], words[7], words[2], words[3]]);
 }
 
-function seconds(whole: int64, fraction: int64): float64 {
-    return float64(whole) + float64(fraction) / 1000000000.0;
-}
-
 export class FileTree implements CopyOperations {
     inspect(path: string, follow: boolean): CopyEntry {
         return entry(statNumbers(path, follow));
@@ -40,11 +36,7 @@ export class FileTree implements CopyOperations {
 
     copyFile(from: string, to: string, source: CopyEntry, timestamps: boolean): void {
         copyContents(from, to);
-        if (timestamps) {
-            const accessed = seconds(source.times[0], source.times[1]);
-            const modified = seconds(source.times[2], source.times[3]);
-            changeTimes(to, accessed, modified, true);
-        }
+        if (timestamps) changeTimes(to, source.times, true);
         changeMode(to, source.permissions);
     }
 }

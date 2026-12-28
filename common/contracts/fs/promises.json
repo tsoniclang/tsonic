@@ -180,7 +180,7 @@
         "completionFails": true
     },
     "changeTimesTask": {
-        "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "atime", "type": "float64", "mode": "read", "escapes": false}, {"name": "mtime", "type": "float64", "mode": "read", "escapes": false}, {"name": "follow", "type": "boolean", "mode": "read", "escapes": false}],
+        "inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "times", "type": "int64[4]", "mode": "owned", "escapes": false, "keeps": true}, {"name": "follow", "type": "boolean", "mode": "read", "escapes": false}],
         "result": "Task<void>",
         "fails": false,
         "reenters": false,
