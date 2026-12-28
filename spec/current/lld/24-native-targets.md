@@ -35,7 +35,7 @@ These are internal interfaces between shared and the writers. They are not a pub
 | `base` and `platform` | Numeric domains, text, identity, immutable runs, containers, diagnostics and the platform operations needed to write source. No route from a container to a program builder. |
 | `types` and `core` | Only the identifiers, enums, operation, operand, signature, checked body, result and storage row types of part 0, the closed type forms of part 1, the tests on those forms and the operation constants of part 0. Read a row only through its body or Program. No construction of a verified row. |
 | `program/rows` | Program and the return types of the queries of part 0 sections 6 and 7. A read-only projection of those fields. No mutation of the source tables. |
-| `program/reads` | Operation order, block and slot enumeration, source origins, Fillers, Outline, SlotAccess and the [placement view](program/construction-and-queries.md#placement-at-one-use). Read ordered operation and action uses. They cannot grant a loan or add a destination. |
+| `program/reads` | Operation order, block and slot enumeration, source origins, Fillers, Outline, SlotAccess, the [placement view](program/construction-and-queries.md#placement-at-one-use) and the loop guard of section 5. Read ordered operation and action uses. They cannot grant a loan or add a destination. |
 | `program/targets/releasing`, `program/targets/shared-owners` | Construct `Releasing(program, selected, own)` and `SharedOwners(program, selected)` for the same selection. Read has, throws, hookThrows, group and reached, cross respectively. |
 | `program/targets` | The read-only kernel plan of part 25 for selected launches and the selection and facts below and their projections. Only a selected program supplies checked results. The writer supplies entries, marked external uses, storage needs and its available links. |
 | Shared queries for loans, names and target access | LoanFlow, LoanSources, the projection and crossing queries of part 0, selected public names, checked attributes and the operations allowed by parts 27 to 30. No target invokes verification, typing, lowering, instance creation or the evaluator to replace an answer. |
@@ -188,6 +188,34 @@ An `await` and the step of a loop take a task or a sequence and do not let it le
 
 In a body that waits the place is in its frame. If a target moves a frame between two steps, it must not point into the frame from there. It then uses an object of its own, which is always correct.
 
+### Storage uses across a selection
+
+Ask `program/targets/selection/storage` once for the selected output. The question is which operations a representation must support. A type tells what *can* be done. Only a complete account of its uses can exclude a need.
+
+    storage(program, selected) → StorageUses
+    StorageUses.group(node, path) → GroupId
+    StorageUses.needs(group) → Unknown | Known(set of Need)
+    Need = LengthChange | Capacity | Removal | Project(access, kept)
+         | TraverseInOrder | EndInOrder | KeepTextRange | RepeatAppend
+
+Start at a typed node of [selected.loans.nodes](program/construction-and-queries.md#order-selection-and-support). Follow a run of PartPath edges from its closed type in selected.contents (section 4). An empty path denotes the position itself. Use the body slot for a local, input, capture or result, the constant node for a constant and the declared field for a field. Use the same field in every instance of one closed layout. A collection has one element position for all indices, a map one for keys and one for values. Keep arms, fields and argument positions distinct. Reuse the position on re-entry into a recursive layout. Group ids belong to this selection only.
+
+1. Form the least equivalence on positions that carry one representation. Join both sides of each whole transfer, store and alias retaining the whole owner. Include all alternatives reaching the same position, owned captures, arguments, returns, task results and yielded items. Join corresponding stored parts too. Follow every selected implementation of a call through a function or interface, including its receiver. Use the existing call, delivery, type and loan links. A common type alone does not connect two locals. Separate a copy only where it already makes independent storage. Never insert a copy to split a group.
+2. A projection can use an owner without carrying its representation. Follow the checked place and its supports to every possible backing. Propagate the needs of the view to those positions. A parameter used only as a borrowed range therefore need not join unrelated callers. If a use requires the whole owner, for example a callee can resize or replace it, join the corresponding owner positions. Propagate this requirement through forwarding calls before closing the groups. Follow returned and captured loans to their origins, including paths through other calls.
+3. Collect the following **may** needs from reached operations and all possible actions, including failure, replacement, close and partial ends. Union needs over a group and propagate through the directed links until nothing grows. Use a work list over the finite positions. A fact added by a later caller or recursive use must reach earlier callers too. Build only demanded positions. Do not enumerate paths through the call graph.
+
+| Need | Evidence |
+| --- | --- |
+| LengthChange, Capacity, Removal | Mark changes of count or membership, requests for room and removal separately. Add changes count. Reserve requests room without changing count. Pop, shrink and clear can both remove and change count. Account for spread appends and their extra room. Initial ArrayBuild, reading count, replacing an element and changing its fields do not resize a list. |
+| Project(access, kept) | A location or range is needed for reading or change. Include a field changed through an element, a slice and an entry loan. Mark kept if the projection can survive the consuming operation or call, including in a result, capture or saved frame. A value read or whole element store alone needs no location beyond the operation. |
+| TraverseInOrder, EndInOrder | Observe traversal through the checked request. Independently mark ordered disposal of live parts with observable duties, including detached ranges. A map with no traversal can still have to end entries in reverse insertion order. |
+| KeepTextRange | A position, match or range keeps its text and boundaries available beyond the immediate use. Preserve earlier views across growth. |
+| RepeatAppend | A prefix can feed another append repeatedly. Follow the [prefix links](program/checked-program.md#prefix-links) and value flow across a loop back edge or recursive calls, including a helper called by a loop. Use a cycle carrying the prefix into another append. Repeating a fresh independent concatenation does not count. |
+
+Use selected.outside and the checked external contract at an open boundary. Mark the affected positions Unknown for unbounded uses, including unconstrained external mutation or retention. Propagate it wherever the missing use could matter. A required checked link that is absent is still an error. Unknown requires the general form. Only Known excludes an unlisted need. Neither a group nor its needs prove aliasing, uniqueness, rights or permission to reuse storage. The [growth bound](program/checked-program.md#capacity-and-cost), `canGive` at each Replace and all public calling conventions still apply.
+
+For `const xs: int32[] = [1, 2, 3]` passed to a local sum that only reads elements, the group needs no length change or capacity. A native array can suffice. With `let xs: int32[] = [1, 2, 3]`, the store `xs[0] = 4` still leaves the length fixed. A reachable `xs.add(4)` through any alias requires growth support throughout the group.
+
 ## 4. Structure
 
 **Properties of closed types and their parts**
@@ -279,6 +307,19 @@ Shorten includes the FailedEnd route for every removed part including the last. 
 Only the finalizer’s last completed operation or Empty on normal completion resumes its waiting transfer. In `try { return f(); } finally { g(); }` a failed g must not resume the return.
 
 At one start or action read every guard on the entering bits, then apply guarded changes first in checked order followed by unconditional ones. Save old values if needed. In `if(c) a=move(b)` a change may depend on the previous presence of b.
+
+### Guard of an ordinary loop
+
+Use `guard(code, nesting, loop: OperationId) → LoopGuard?` in `program/reads/guard`. Supply the [placement view](program/construction-and-queries.md#placement-at-one-use) for this body and the writer's read order.
+
+    LoopGuard { phase: Body | Step, scope: OperationId, choice: OperationId, exit: OperationId }
+
+This **must** answer identifies one existing condition. Read the test operand at choice. True continues and false leaves. Use only a reached Loop with `request(loop) = null`. For Body take the first operation of the body. For Step take the last operation of the step. Take the first candidate that passes, trying Body first. The candidate must be a Scope ending in Choose with an empty yes arm and only a Leave breaking this loop in the no arm. The scope before the choice must be expressible by that one test using the supplied placement and omission permissions. Require one evaluation in the original order. Reject a suspension, an independent statement or a value needed beyond the test.
+
+For every possible context check the starts including empty boundaries. Normal true completion must enter the remainder of the phase, or its ordinary successor if empty. False must reach AfterLoop of this loop. Require both normal routes to have no work or flag changes and to preserve the waiting and closing contexts. Preserve failure at each operand with its original cleanup and destination. Return null if the guard would move work across a scope, handler or finalizer.
+
+A Body guard gives `while (a < b)` when the step is empty. A Step guard gives the test of a do-loop. A surviving continue from the body must run the step, including its test. A continue from the step goes to the body. Keep any preceding step work and all outer jumps. If the native header cannot do this, keep the explicit test and break. A null answer gives the same fallback. No writer recovers a guard from printed statements.
+
 ## 6. Tasks and sequences
 
 **Creation and closing rights**
@@ -301,6 +342,21 @@ The exact recursion group gives the group of bodies that call each other so that
     const t = load(i); … await move(t);              // inside, if nothing waits in between
     const a = signal(e); await other(e); await move(a);   // not inside: `a` has to go on during the `await`
     async function walk(n: Node): Task<int32> { … await walk(n.next); … }    // not inside: a circle
+
+### A task awaited at once
+
+    ready(program, bodies) → ReadyTasks
+    ReadyTasks.at(body: uint32, wait: OperationId) → Immediate?
+    Immediate { call: OperationId, callee: uint32, requiresInlineResume: boolean }
+
+`program/targets/control/ready` takes the selected BodyList. The answer is a **must** proof for this Call and Await only. It has two parts.
+
+1. **Immediate consumption.** From the reached Await follow the unique maker to a direct task call with a known frame body. Require the callee form to have waits and no yields. A synchronous function returning a task has no such frame body. On every successful call path this Await must take the result once in the same block and round. Permit only single-use whole temporary forwarding with no other observation, change, cleanup, failure, exit or pause between them. Check the ordered uses, actions and successors in every context. A saved task used later and a background transfer give no proof.
+2. **Completion at the call.** Start with known task bodies having no reached operation that can suspend. Whenever the call returns, its task has completed, possibly with an execution error. Set requiresInlineResume to false for these bodies. Extend the set only to bodies whose every possible suspension is an Await satisfying rule 1 with a callee already in the set. Mark those additions as requiring inline resumption of completed awaits. Include waits on exceptional and finalizer paths. A waiting producer request, an unknown dependency or a cycle without proof stays out. Compute the least set once. For each body count unproved awaits and revisit only its callers when that count reaches zero. Frame containment supplies no evidence of completion.
+
+Return null unless both proofs hold. If `requiresInlineResume` is true, the result applies only on a platform that guarantees synchronous resumption of every such inner await. Independently, retain the outer await whenever the [platform's order](09-concurrency.md) permits another turn there. Even `await seed()` for a task returning a literal can have this requirement.
+
+Start the body at Call after taking the inputs. Invocation failure still follows the failed call with no task. Keep an execution error, even before the first pause, for the failed Await. Deliver the value once at Await. Preserve the original handlers, ends and transfer of responsibility for any unread result. A writer may use the outcome directly only when its native scheduling, delivery and close rules preserve all of these observations. Otherwise use the ordinary task. This proof changes no starts, reachability or frame obligations in the checked program.
 
 ## 7. What lives across a suspension
 
@@ -420,6 +476,14 @@ All of this is tested without a native backend, in `test/program/entry/native.te
 - **JavaScript.** Consume selection, structure, state, control, their storage projection and Supply. Require byte-identical output on the same shared cases and options.
 
 **Only a running backend can prove** that a program without the additional input, with a plain count or with an environment in place runs correctly: the backend for Mojo with the address checker and the thread checker, on the shared cases.
+
+### Checks of storage, readiness and guards
+
+Use the same independent clients in `test/program/entry/native.test.mjs` and `test/program/entry/slow.tsonic.ts`.
+
+- Walk from each storage position separately. Check equality of required groups and inclusion of every observed need. Contrast two unrelated lists passed to a read-only sum with a resize through a capture, a field shared by two instances, an indirect call and an unknown external mutator. Include reserve alone, an element update, a returned range, deletion and reinsertion, observable cleanup without iteration, and append in a helper called on each round.
+- Expand immediate calls independently until a suspension or a repeated body. Compare unconditional completion, conditional completion and no proof. Cover an early task error caught at Await, a wait in finally, an intervening effect, a saved or background task, a recursive wait and an asynchronous producer request. Writers check native traces according to their platform, including immediate and queued delivery where supported.
+- Trace the condition, body, step and exits with and without a header. Include zero rounds, do with continue, a nonempty step, break to another loop, traversal, a failing test, cleanup on false and a finalizer replacing a continue. Compare the ordered calls, changes, ends and destinations on each path.
 
 ## 15. Public type names
 
