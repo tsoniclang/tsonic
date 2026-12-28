@@ -15,7 +15,7 @@ export class Entries<K extends Key, V> {
         this.link = source.first();
     }
 
-    [operators.next](this: mut<Entries<K, V>>): origins<Entry<K, V> | null, this.source> {
+    [operators.next](this: mut<Entries<K, V>>): origins<Entry<K, V> | null, source> {
         const at = this.link;
         if (at === 0) return null;
         this.link = this.source.next(at);
@@ -33,7 +33,7 @@ export class Keys<K extends Key> {
         this.link = source.first();
     }
 
-    [operators.next](this: mut<Keys<K>>): borrow<K | null, this.source> {
+    [operators.next](this: mut<Keys<K>>): borrow<K | null, source> {
         const at = this.link;
         if (at === 0) return null;
         this.link = this.source.next(at);

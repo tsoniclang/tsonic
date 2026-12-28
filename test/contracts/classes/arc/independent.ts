@@ -27,7 +27,7 @@ class Ticket implements Clone {
         if (!claims.retain()) throw new Error("Closed");
         this.claims = claims;
     }
-    [operators.clone](this: Ticket): origins<Ticket, this.claims> {
+    [operators.clone](this: Ticket): origins<Ticket, claims> {
         return new Ticket(this.claims);
     }
     @drop close(this: mut<Ticket>): void { this.claims.release(); }
