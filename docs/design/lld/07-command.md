@@ -216,3 +216,14 @@ wrapper and its dependencies. Do not write a circular link into the
 checkout's node_modules. Keep the missing-provider tests isolated.
 Cover the new runtime exports separately from the fault constructors
 and include both new source roots in relocation and stale-file checks.
+
+#### 8.4.1. Runtime installation closure
+
+Identify the JavaScript supplier as @tsonic/platform-js in the wrapper
+metadata. The shared launcher validates the installation. The checkout
+lock follows the service edge from the Mojo and C# platform packages
+to libs/service. Discover the archives for the offline installation
+from the actual package dependencies. Resolve sibling checkouts by the
+lock's package paths and check their identities and exact versions.
+Pack each once. A missing transitive checkout fails the trial. Never
+use a fabricated package to make that trial pass.
