@@ -11,3 +11,9 @@ export function createLink(target: string, path: string, symbolic: boolean): voi
     if (symbolic) symlink(target, path);
     else link(target, path);
 }
+
+export {
+    statNumbers, readLink, accessPath, changeMode, changeOwner, changeTimes, fileSystemNumbers,
+    directoryEntries, rename, removeTree, open, statFile, truncateOpen, syncFile
+} from "./host/fs";
+export type { Entries } from "./host/fs";

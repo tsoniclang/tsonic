@@ -17,3 +17,10 @@ export function identityNumber(user: boolean, effective: boolean): uint32 {
     if (user && !effective) return uint32(getuid());
     return hostIdentity(user, effective);
 }
+
+export {
+    processNumber, groupNumbers, executablePath, signalProcess, fileMask, accountNumber,
+    setNumber, setSupplementary, initializeGroups, resourceNumbers, addressLimit, signalSource,
+    taskSnapshot
+} from "./host/process";
+export type { Resources, TaskInfo } from "./host/process";
