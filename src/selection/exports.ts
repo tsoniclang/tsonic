@@ -3,6 +3,7 @@ import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { ProviderIssue } from "@program/targets/selection/cycles";
 import { type Report, Reports } from "./report.js";
+import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { selectWithProviders, type Selection, SelectionIssue } from "@program/targets/selection/selection";
 import { concat, decimal } from "../platform/format.js";
 import { pendingKernel, Providers } from "./links.js";
@@ -24,10 +25,11 @@ export class Selected {
     }
 }
 
-export function selectExports(program: Program, options: RustOptions): Selected | Refusal {
+export function selectExports(program: Program, options: RustOptions, executor: ExecutorPlan | null): Selected | Refusal {
     let reports = new Reports();
-    const requests = reports.request(program, options.report);
+    let requests = reports.request(program, options.report);
     if (is<Refusal>(requests)) return requests;
+    if (executor !== null) requests.executor(executor);
     const result = selectWithProviders(program, options.entries, requests);
     if (is<ProviderIssue>(result)) return new Refusal("RUST_LINK", result.reason, null);
     if (is<SelectionIssue>(result)) {

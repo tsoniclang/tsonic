@@ -78,7 +78,7 @@ export class Rust implements Target {
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
         readExports(own, plan);
         plan.system(outputSystem(plan.folder));
-        plan.runtime("@tsonic/rust");
+        plan.requestExecutor("@tsonic/rust");
         plan.provider("@tsonic/rust", "common:pointers");
     }
 
@@ -102,7 +102,7 @@ export class Rust implements Target {
         let selected = files.prepare(this.reader, program, options, plan, output);
         if (selected === null || output.failure !== null || output.refusals.count > 0) return;
         for (const file of this.reader.files) output.uses(file);
-        const emission = emitSelected(program, options, selected);
+        const emission = emitSelected(program, options, selected, plan.executor);
         const refused = emission.diagnostic;
         if (refused !== null) return reportEmission(output, refused);
         const project: borrow<RustProject | null> = emission.project;

@@ -148,7 +148,7 @@ export class NativeFiles {
     }
 
     prepare(this: mut<NativeFiles>, reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): Selected | null {
-        const selected = selectExports(program, options);
+        const selected = selectExports(program, options, plan.executor);
         if (is<Refusal>(selected)) {
             reportEmission(output, selected);
             return null;

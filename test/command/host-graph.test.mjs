@@ -26,10 +26,23 @@ function supplier(dir) {
     mkdirSync(join(packages, "rust"), { recursive: true });
     cpSync("dist/runtime", join(packages, "rust/runtime"), { recursive: true });
     cpSync(join(libs, "common"), join(packages, "common"), { recursive: true });
-    write("package.json", JSON.stringify({ name: "probe", dependencies: { "@tsonic/rust": "0.3.0" } }));
+    cpSync(join(libs, "platform-rust"), join(packages, "platform-rust"), { recursive: true });
+    write("package.json", JSON.stringify({ name: "probe", dependencies: {
+        "@tsonic/rust": "0.3.0", "@tsonic/platform-rust": "0.3.0"
+    } }));
     write("node_modules/@tsonic/rust/package.json", JSON.stringify({
         name: "@tsonic/rust", version: "0.3.0",
-        tsonic: { target: "rust", runtime: { package: "@tsonic/common", failure: { module: "common:failure", factory: "makeReport" } } },
+        tsonic: { target: "rust", runtime: {
+            package: "@tsonic/common", platform: "@tsonic/platform-rust",
+            failure: { module: "common:failure", factory: "makeReport" },
+            broker: {
+                module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle",
+                wake: "wake", wait: "wait", cancel: "cancel", shutdown: "shutdown"
+            },
+            executor: {
+                module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run"
+            }
+        } },
         dependencies: { "@tsonic/common": "0.3.0" }
     }));
     const exports = { "src/main.ts": ["pair", "guard", "architecture"] };
@@ -51,6 +64,7 @@ path="out/rust/lib.rs"
 [dependencies]
 tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
 libc="0.2"
+platform_rust={path="node_modules/@tsonic/platform-rust"}
 `);
     write("src/main.ts", `import { getuid } from "libc";
 import { id } from "std::process";
