@@ -16,19 +16,19 @@ function request(use: Use): string {
 }
 
 // One environment has one version of each package, so a module is read once for all packages that import it.
-export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): Descriptions | null {
+export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
     const installed = version(question.folder);
     if (installed !== pinned) {
         const reason = installed === "" ? `There is no Mojo here. This target needs ${pinned}.`
             : `This target needs Mojo ${pinned}, and ${installed} is installed.`;
         answer.refuse("MOJO_VERSION", `${reason} Run pixi add mojo==${pinned}. See https://tsonic.org/handbook/mojo/build/`);
-        return null;
+        return;
     }
     let rows = new Descriptions(question.folder, reader.inputs);
     const problem = requirements(question.libraries, rows.installation, reader.inputs);
     if (problem !== null) {
         answer.refuse("MOJO_DEPENDENCY", `Native requirements: https://tsonic.org/handbook/mojo/build/\n${problem}`);
-        return null;
+        return;
     }
     let requests: uint32[] = [];
     let names = new Map<string, string[]>();
@@ -58,7 +58,6 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
         if (instances.has(key)) answer.found(row, instances[key], question.uses[row].specifier);
         else answer.missing(row, missing[key]);
     }
-    return move(rows);
 }
 
 function module(row: DescribedModule, answer: mut<Answer>): void {

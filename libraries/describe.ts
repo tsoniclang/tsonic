@@ -12,16 +12,6 @@ import { needsNothing, pinned, scalarCast } from "./standard";
 import { contentOf, runtime, searched } from "./tool";
 
 // A function: its text in Tsonic, whether it can fail, which inputs it changes, and what a program has to acknowledge, or `null`.
-export class Resolved implements ImplicitlyCopyable {
-    readonly id: string;
-    readonly numeric: string | null;
-
-    constructor(id: string, numeric: string | null) {
-        this.id = id;
-        this.numeric = numeric;
-    }
-}
-
 export class DescribedFunction {
     readonly id: string;
     readonly name: string;
@@ -30,22 +20,11 @@ export class DescribedFunction {
     readonly fails: boolean;
     readonly changes: boolean[];
     readonly condition: string | null;
-    // §17. Match the checked declaration to the same projected overload.
-    readonly form: string;
-    readonly result: string;
-    readonly converts: boolean;
     readonly resultKind: boolean;
-    readonly numeric: string | null;
-    ambiguous: boolean;
 
     constructor(home: string, row: DocFunction, overload: Overload, version: string, method: boolean) {
         this.id = functionId(home, row.signature, overload.form);
-        this.form = overload.form;
-        this.result = overload.result;
-        this.converts = overload.converts();
         this.resultKind = overload.resultKind;
-        this.numeric = overload.numeric ? functionId(home, row.signature, overload.conversions.join(",")) : null;
-        this.ambiguous = false;
         this.name = freeName(row.name);
         this.native = `${home}.${row.name}`;
         const prefix = !method ? "export declare function " : row.fixed ? "static " : "";
@@ -232,8 +211,6 @@ export class Reader {
     }
 }
 
-// The ordinary imports and the written module declarations share the
-// same installed documents until the declaration check is finished.
 export class Descriptions {
     private folder: string;
     private folders: string[];
@@ -308,40 +285,6 @@ export class Descriptions {
         } catch (error) {
             return new NotFound(`Mojo cannot read ${specifier}. ${error.message}`);
         }
-    }
-
-    // §17. The public name can forward a whole group. Use the id of
-    // its first declaration to find that group's defining module.
-    match(this: mut<Descriptions>, specifier: string, name: string, form: string,
-        result: string, fails: boolean, reader: mut<Reader>): Resolved | NotFound {
-        if (name.isEmpty || name.startsWith("_") || specifier.isEmpty) return new NotFound("private or empty name");
-        for (const part of specifier.split(".")) {
-            if (part.isEmpty || part.contains("/") || part.contains("\\")) return new NotFound("invalid module name");
-        }
-        const found = this.read(specifier, [name], reader);
-        if (is<NotFound>(found)) return move(found);
-        const group: borrow<DescribedModule> = this.modules[specifier];
-        const key = freeName(name);
-        for (const omission of group.omissions) {
-            if (omission.name === key && omission.apart === null) return new NotFound(omission.reason);
-        }
-        const first = group.passed.get(key) ?? group.first.get(name);
-        if (first === null) return new NotFound("no public function with this name");
-        for (const entry of this.modules) {
-            const home: borrow<DescribedModule> = entry.value;
-            const head = home.first.get(name);
-            if (head === null || head !== first) continue;
-            for (const item of home.functions) {
-                if (item.native !== `${home.module}.${name}` || item.form !== form) continue;
-                if (item.ambiguous) return new NotFound("several callable overloads have these input types");
-                const handle = home.handles.get(item.result);
-                const actual = handle === null ? item.result : handle.link.id;
-                if (actual !== result) return new NotFound(`the selected result is ${actual}, not ${result}`);
-                if (item.fails && !fails) return new NotFound("the function raises and the rules promise no failure");
-                return new Resolved(item.id, item.numeric);
-            }
-        }
-        return new NotFound(`no overload accepts (${form}) with these access modes`);
     }
 
 }
@@ -449,7 +392,7 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
     const identity = modules[home.path].identity;
     const declared = modules[home.path].first.has(name);
     // By the types of the inputs: the row that is described. One without a conversion comes first.
-    let known = new Map<string, uint32>();
+    let known = new Set<string>();
     let omitted = new Map<string, uint32>();
     for (const converts of [false, true]) {
         for (const row of home.functions) {
@@ -471,14 +414,7 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
             if (handle !== null) describeHandle(identity, home.path, handle, modules[home.path], reader);
             for (const overload of overloads) {
                 if (overload.converts() !== converts) continue;
-                if (known.has(overload.form)) {
-                    const position = known[overload.form];
-                    if (modules[home.path].functions[position].converts === converts) {
-                        modules[home.path].functions[position].ambiguous = true;
-                    }
-                    continue;
-                }
-                known.set(overload.form, modules[home.path].functions.count);
+                if (!known.add(overload.form)) continue;
                 const described = new DescribedFunction(home.path, row, overload, identity.version, false);
                 reader.links.add(linked(described.id, home.path, row, "", overload));
                 if (!modules[home.path].first.has(name)) modules[home.path].first.set(name, described.id);

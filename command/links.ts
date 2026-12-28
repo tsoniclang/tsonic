@@ -25,8 +25,8 @@ import { runtime } from "../libraries/tool";
 
 const code = "MOJO_LINK";
 
-function supply(options: mut<MojoOptions>, row: NativeLink, id: string): void {
-    linkFunction(options, id, row.module, row.owner, row.name);
+function supply(options: mut<MojoOptions>, row: NativeLink): void {
+    linkFunction(options, row.id, row.module, row.owner, row.name);
     for (const conversion of row.conversions) linkValue(options, conversion);
     for (const callback of row.callbacks) linkCallback(options, callback.input, callback.module, callback.trait);
     linkNeeds(options, row.raises, row.looped, row.state);
@@ -42,17 +42,13 @@ function parameters(options: mut<MojoOptions>, found: NativeLink, position: uint
     }
 }
 
-export function supplied(program: Program, order: OutputOrder, options: mut<MojoOptions>, reader: Reader, modules: Map<string, string[]>): void {
+export function supplied(program: Program, order: OutputOrder, options: mut<MojoOptions>, reader: Reader): void {
     for (const row of reader.handles) linkClass(options, row.id, row.module, row.name);
     let needed = new Map<string, uint32>();
     for (let i: uint32 = 0; i < reader.links.count; i += 1) {
         const row: borrow<NativeLink> = reader.links[i];
-        supply(options, row, row.id);
+        supply(options, row);
         if (row.required.count > 0) needed.set(row.id, i);
-        if (modules.has(row.id)) for (const id of modules[row.id]) {
-            supply(options, row, id);
-            if (row.required.count > 0) needed.set(id, i);
-        }
     }
     if (needed.count === 0) return;
     for (let i: uint32 = 0; i < order.externals.count(); i += 1) {
@@ -77,7 +73,7 @@ export function link(program: Program, order: OutputOrder, plan: Plan, options: 
             files.type(new ExternalType(program, layout.form.external, layout), plan, options, output, at);
         } else if (is<Id<ExternalKey>>(key)) {
             const external = program.external(key);
-            if (external.rules.effects.runtime !== null || external.rules.effects.foreignModule !== null) continue;
+            if (external.rules.effects.runtime !== null) continue;
             const foreign = external.rules.effects.foreign;
             if (foreign !== null) {
                 // The build line targets the current CPU. One verified real path can supply several symbols.
@@ -234,7 +230,7 @@ class Natives {
     }
 
     supply(this: mut<Natives>, found: NativeLink, position: uint32, options: mut<MojoOptions>): void {
-        if (this.known.add(found.id)) supply(options, found, found.id);
+        if (this.known.add(found.id)) supply(options, found);
         parameters(options, found, position);
     }
 }
