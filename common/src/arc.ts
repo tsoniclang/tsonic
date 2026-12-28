@@ -22,7 +22,9 @@ class Ticket<T> implements Copy {
     }
 
     releaseWeak(): void {
-        if (this.state().weak.release()) unsafe(() => this.address.dispose());
+        if (!this.state().weak.release()) return;
+        // Storage is free before the returned control ends in ets.
+        const retired = unsafe(() => this.address.release());
     }
 }
 
