@@ -443,3 +443,13 @@ A fixed arity at the source alone does not prove this convention.
   output and failure after a write, callback revocation, an overwritten
   error number and the variadic calling convention on both supported
   hosts. No coverage of these C cases is claimed here.
+
+## 16. Process storage
+
+Apply [Lowering §31](../lowering.md#31-process-storage) in
+`selection/links` on the checked runtime role of a selected provider.
+Report `MOJO_LINK` with the message `this target has no safe value for the whole process`.
+Check an active use and an unselected declaration with the same facts.
+A public safe process owner must support one initializer, recursive
+entry detection, failure rollback, waiting and publication, and
+exactly one end of each factory before this limit can change.

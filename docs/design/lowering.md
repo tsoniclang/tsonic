@@ -680,3 +680,16 @@ place. A direct end may take it instead. Absence adds no work. There
 is no separate allocation for a union payload to free. Do not emit
 a recursive release method beside this traversal. Check the order
 of drops on multiple levels, a native payload and absence.
+
+## 31. Process storage
+
+The shared compiler checks the factory and the two transfer bounds
+under shared LLD 16, Process storage. A selected `process.slot` needs
+one strongly owned value per closed type across all executors. Its
+lifetime extends beyond shutdown of any individual executor. Never
+supply this with an executor cell, thread-local value or private
+global address. In Mojo 1.3 an immutable global constant cannot hold
+a mutable, fallibly initialized owner. Reject this selected role in
+link selection at its use site before emitting files. An unused
+declaration has no effect. A mere spelling such as `processSlot` does
+not identify the role. Signal handling belongs to the service.

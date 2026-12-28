@@ -5,7 +5,7 @@ executable with Mojo. The resulting program runs without Node.js.
 
 Mojo is one of the [four targets in Tsonic 0.3.0](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use). It supports
 raw pointers, CPU vectors and unfilled storage. [GPU execution](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/gpu/first.md)
-requires compatible hardware on Linux.
+requires compatible hardware on Linux. See [Mojo target limits](docs/limits.md) for process storage.
 
 ## Install and run a program
 
