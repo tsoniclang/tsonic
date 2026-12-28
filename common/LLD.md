@@ -639,9 +639,15 @@ and excluded targets on the same fixture and preserve default coverage.
 
 ### Executor wait on borrowed descriptors
 
-Use one private `common:executor/wait` on Rust, C# and Mojo. Follow
-language part 9 §6 and the five synchronous read signatures in part 21.
-The nominal WaitSet shares one state. The executor assigns nonzero
+Only the broker imports `WaitSet` from `common:executor/wait` on Rust,
+C# and Mojo. Follow the wait operations in language part 9 §6.
+`new WaitSet()` acquires the set. Copies name the same state. The
+synchronous methods `change`, `discard`, `arm`, `elapsed`, `sleep`,
+`wake` and `close` read the receiver, borrow inputs only for the call
+and return owned results. Use `discard()` to clear descriptor interests
+while keeping the wake pair. Use `arm()` to enable timing and
+`elapsed()` for the last completed sleep in nanoseconds, zero if
+unmeasured. The executor assigns nonzero
 generation tokens, keeps each endpoint lease through removal, checks
 the returned generations before dispatch and owns the deadline.
 Use the existing descriptor.waitReady service and one registration
