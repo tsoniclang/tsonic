@@ -239,7 +239,7 @@ export function branch(builder: mut<Builder>, test: uint32, yes: uint32, no: uin
     return builder.tree.addStatement(row).position;
 }
 export function repeat(builder: mut<Builder>, label: uint32 | null, test: uint32 | null, step: uint32 | null, body: uint32): uint32 {
-    const row = new Repeat(target(label), optional(test), optional(step), block(builder, body));
+    const row = new Repeat(target(label), optional(test), optional(step), block(builder, body), null);
     return builder.tree.addStatement(row).position;
 }
 export function doWhile(builder: mut<Builder>, label: uint32 | null, body: uint32, test: uint32): uint32 {

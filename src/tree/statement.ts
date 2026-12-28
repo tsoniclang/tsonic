@@ -42,6 +42,30 @@ export class Raise implements ImplicitlyCopyable {
     constructor(value: Id<Expression>) { this.value = value; }
 }
 
+export class Case implements ImplicitlyCopyable {
+    readonly key: Id<Expression>;
+    readonly body: Block;
+    readonly next: Id<Case> | null;
+
+    constructor(key: Id<Expression>, body: Block, next: Id<Case> | null) {
+        this.key = key;
+        this.body = body;
+        this.next = next;
+    }
+}
+
+export class Switch implements ImplicitlyCopyable {
+    readonly value: Id<Expression>;
+    readonly first: Id<Case>;
+    readonly otherwise: Block | null;
+
+    constructor(value: Id<Expression>, first: Id<Case>, otherwise: Block | null) {
+        this.value = value;
+        this.first = first;
+        this.otherwise = otherwise;
+    }
+}
+
 export class If implements ImplicitlyCopyable {
     readonly test: Id<Expression>;
     readonly yes: Block;
@@ -72,12 +96,14 @@ export class ForOf implements ImplicitlyCopyable {
 }
 
 export class Repeat implements ImplicitlyCopyable {
+    readonly index: Id<Binding> | null;
     readonly label: Id<Label> | null;
     readonly test: Id<Expression> | null;
     readonly step: Id<Expression> | null;
     readonly body: Block;
 
-    constructor(label: Id<Label> | null, test: Id<Expression> | null, step: Id<Expression> | null, body: Block) {
+    constructor(label: Id<Label> | null, test: Id<Expression> | null, step: Id<Expression> | null, body: Block, index: Id<Binding> | null) {
+        this.index = index;
         this.label = label;
         this.test = test;
         this.step = step;
@@ -159,4 +185,4 @@ export class Tail implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Evaluate | Constant | Variable | Return | Raise | If | ForOf | Repeat | DoWhile | Break | Continue | Protect | Group | Tail;
+export type Statement = Evaluate | Constant | Variable | Return | Raise | Switch | If | ForOf | Repeat | DoWhile | Break | Continue | Protect | Group | Tail;

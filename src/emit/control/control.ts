@@ -12,11 +12,12 @@ import { type Slot } from "@core/storage/slot";
 import type { Source } from "../frame/source.js";
 import type { Homes } from "../slots/homes.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
-import { Label } from "../../tree/binding.js";
+import { type Binding, Label } from "../../tree/binding.js";
 import { Assign, Binary, Choice, type Expression, Reference, Sequence, Unary } from "../../tree/expression.js";
-import { IntegerLiteral, TruthLiteral } from "../../tree/literal.js";
+import type { Block } from "../../tree/block.js";
+import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
 import { operatorAdd, operatorAnd, operatorBitOr, operatorEqual, operatorLess, operatorNot, operatorNotEqual, operatorOr, operatorShiftUnsigned } from "../../tree/operator.js";
-import { Break, Continue, DoWhile, Evaluate, Group, If, Repeat, type Statement } from "../../tree/statement.js";
+import { Break, Case, Constant, Continue, Raise, Return, Switch, Variable, DoWhile, Evaluate, Group, If, Repeat, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { binary, type ExpressionId, unary } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
@@ -40,9 +41,56 @@ export function choice(tree: mut<Tree>, test: ExpressionId, yes: ExpressionId, n
     return tree.expressions.add(new Choice(test, yes, no));
 }
 
+// Only a strict comparison on a local name can enter a flat case list.
+// A miss has no intervening statements. A bare break cannot be rebound.
+function strict(tree: Tree, test: ExpressionId): Binary | null {
+    const row = tree.expressions.at(test);
+    if (!is<Binary>(row) || !row.operator.same(operatorEqual) || !is<Reference>(tree.expressions.at(row.left))) return null;
+    const key = tree.expressions.at(row.right);
+    return is<IntegerLiteral | TextLiteral | TruthLiteral | WideLiteral | FloatLiteral>(key) ? row : null;
+}
+
+function sameName(tree: Tree, x: ExpressionId, y: ExpressionId): boolean {
+    const a = tree.expressions.at(x);
+    const b = tree.expressions.at(y);
+    return is<Reference>(a) && is<Reference>(b) && a.binding.same(b.binding);
+}
+
+function arm(tree: Tree, block: Block | null): boolean {
+    if (block === null) return true;
+    for (let i: uint32 = 0; i < block.count; i += 1) {
+        const row = tree.statement(block, i);
+        if (!is<Constant | Variable | Evaluate | Return | Raise | Continue>(row)) return false;
+    }
+    return true;
+}
+
+function cases(tree: mut<Tree>, test: ExpressionId, yes: Block, no: Block | null): Switch | null {
+    if (no === null || no.count !== 1) return null;
+    const head = strict(tree, test);
+    if (head === null || !arm(tree, yes)) return null;
+    const last = tree.statement(no, 0);
+    if (is<Switch>(last) && sameName(tree, head.left, last.value)) {
+        const first = tree.cases.add(new Case(head.right, yes, last.first));
+        return new Switch(head.left, first, last.otherwise);
+    }
+    if (!is<If>(last)) return null;
+    const next = strict(tree, last.test);
+    if (next === null || !sameName(tree, head.left, next.left) || !arm(tree, last.yes) || !arm(tree, last.no)) return null;
+    const second = tree.cases.add(new Case(next.right, last.yes, null));
+    const first = tree.cases.add(new Case(head.right, yes, second));
+    return new Switch(head.left, first, last.no);
+}
+
 export function branch(frame: mut<Frame>, test: ExpressionId, yes: IdList<Statement>, no: IdList<Statement>): void {
+    const known = frame.link.tree.expressions.at(test);
+    if (is<TruthLiteral>(known)) {
+        const block = known.value ? frame.link.tree.block(yes) : frame.link.tree.block(no);
+        if (block.count !== 0) frame.statement(new Group(null, block));
+        return;
+    }
     if (yes.count() === 0 && no.count() === 0) {
-        if (!frame.stable(test)) frame.statement(new Evaluate(test));
+        frame.effect(test);
         return;
     }
     // An empty matching arm can still skip a long chain of alternatives.
@@ -55,7 +103,9 @@ export function branch(frame: mut<Frame>, test: ExpressionId, yes: IdList<Statem
     }
     const first = frame.link.tree.block(yes);
     const second = no.count() === 0 ? null : frame.link.tree.block(no);
-    frame.statement(new If(test, first, second));
+    const selection = cases(frame.link.tree, test, first, second);
+    if (selection === null) frame.statement(new If(test, first, second));
+    else frame.statement(selection);
 }
 
 // The loops around the operation that is translated, and their labels.
@@ -136,9 +186,9 @@ export function afterTest(body: IdList<Statement>): IdList<Statement> {
     return move(rest);
 }
 
-export function repeat(frame: mut<Frame>, label: Id<Label> | null, test: ExpressionId | null, step: ExpressionId | null, body: IdList<Statement>): void {
+export function repeat(frame: mut<Frame>, label: Id<Label> | null, test: ExpressionId | null, step: ExpressionId | null, body: IdList<Statement>, index: Id<Binding> | null): void {
     const block = frame.link.tree.block(body);
-    frame.statement(new Repeat(label, test, step, block));
+    frame.statement(new Repeat(label, test, step, block, index));
 }
 
 export function doWhile(frame: mut<Frame>, label: Id<Label> | null, body: IdList<Statement>, test: ExpressionId): void {

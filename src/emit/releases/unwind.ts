@@ -201,7 +201,7 @@ function releaseElements(link: mut<Link>, types: Closed, element: TypeId, value:
     const call = released(link, types.program, types.layout, element, last);
     const inside = one(link.tree, new Evaluate(call));
     const body = link.tree.block(inside);
-    return one(link.tree, new Repeat(null, test, null, body));
+    return one(link.tree, new Repeat(null, test, null, body, null));
 }
 
 // The array or the list goes into the list again, and above it its last element.

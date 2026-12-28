@@ -59,7 +59,7 @@ test("one thousand flat cases return values without nesting the writer", async (
     for (let i = 1; i <= 1000; ++i) assert.equal(api.choose(i), 3 * i);
     assert.equal(api.choose(0), -1);
     assert.equal(api.choose(1001), -1);
-    assert.equal(text.match(/else if \(/g).length, 999);
+    assert.equal(text.match(/case \d+:/g)?.length, 1000);
 });
 
 test("a later test prepares its arguments and can fail only after earlier tests miss", async () => {
@@ -284,4 +284,30 @@ test("a borrowed interface with an exposed receiver keeps the public slot", asyn
     `);
     assert.equal(api.measure(4), 16);
     assert.match(text, /\$m0/);
+});
+
+test("indexed loops keep the binding of a round and continue to the step", async () => {
+    const { text, api } = await run(`
+        export function sum(xs:int32[]):int32 {
+            let n:int32=0
+            for (const x of xs) { if (x<0) continue; n+=x }
+            return n
+        }
+    `);
+    const xs = [1, -2, 4];
+    xs[Symbol.iterator] = () => { throw Error("unexpected iterator"); };
+    assert.equal(api.sum(xs), 5);
+    assert.match(text, /for \(let index = 0; index < xs\.length; index\+\+\)/);
+    assert.match(text, /xs\[index\]/);
+});
+
+test("constant alternatives leave no pure comparisons behind", async () => {
+    const { text, api } = await run(`
+        export function known():int32 {
+            const x:int32=2
+            switch(x) { case 1:return 1; case 2:return 2; default:return 3 }
+        }
+    `);
+    assert.equal(api.known(), 2);
+    assert.doesNotMatch(text, /if \(false\)|x === \d+;/);
 });

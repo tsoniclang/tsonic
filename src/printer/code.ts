@@ -16,7 +16,7 @@ import type { ClassItem } from "../tree/module.js";
 import type { Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
 import { Break, Caught, Constant, Continue, DoWhile, Evaluate, type Finalized, ForOf, Group, If, Protect, Raise, Repeat,
-    Return, Tail, Variable, type Statement } from "../tree/statement.js";
+    Return, Switch, Tail, Variable, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { Names } from "./names.js";
 import { floatText, wideText } from "./numbers.js";
@@ -394,6 +394,7 @@ export class Code {
         if (is<Constant>(row)) return this.constant(row.binding, row.value);
         if (is<Variable>(row)) return this.variable(row);
         if (is<If>(row)) return this.branch(row);
+        if (is<Switch>(row)) return this.cases(row);
         if (is<Return>(row)) return this.simple("return", row.value);
         if (is<Raise>(row)) return this.simple("throw", row.value);
         if (is<ForOf>(row)) return this.forOf(row);
@@ -485,6 +486,34 @@ export class Code {
     }
 
     // A prepared test needs a block inside its else. All these scopes end together.
+    private cases(this: mut<Code>, row: Switch): void {
+        this.out.text("switch (");
+        this.expression(row.value, sequenceStrength);
+        this.out.text(") ");
+        this.out.open();
+        let id = row.first;
+        while (true) {
+            const arm = this.tree.cases.at(id);
+            this.out.line();
+            this.out.text("case ");
+            this.expression(arm.key, sequenceStrength);
+            this.out.text(": ");
+            this.block(arm.body);
+            const last = arm.body.count === 0 ? null : this.tree.statement(arm.body, arm.body.count - 1);
+            if (last === null || !is<Return | Raise | Continue>(last)) this.out.text(" break;");
+            const next = arm.next;
+            if (next === null) break;
+            id = next;
+        }
+        const otherwise = row.otherwise;
+        if (otherwise !== null) {
+            this.out.line();
+            this.out.text("default: ");
+            this.block(otherwise);
+        }
+        this.out.close();
+    }
+
     private branch(this: mut<Code>, first: If): void {
         const mark = this.names.enter();
         let opened: uint32 = 0;
@@ -535,6 +564,21 @@ export class Code {
         this.marked(row.label);
         const test = row.test;
         const step = row.step;
+        const index = row.index;
+        if (index !== null) {
+            const mark = this.names.enter();
+            this.declare(index);
+            this.out.text("for (let ");
+            this.name(index);
+            this.out.text(" = 0; ");
+            if (test !== null) this.expression(test, sequenceStrength);
+            this.out.text("; ");
+            this.name(index);
+            this.out.text("++) ");
+            this.block(row.body);
+            this.names.leave(mark);
+            return;
+        }
         if (step === null) {
             this.out.text("while (");
             if (test === null) this.out.text("true");

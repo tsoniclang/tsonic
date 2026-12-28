@@ -129,7 +129,7 @@ function loop(tree: mut<Tree>, statements: mut<IdList<Statement>>, index: Id<Bin
     const one = integer(tree, 1);
     const next = binary(tree, operatorAdd, counter, one);
     const step = tree.expressions.add(new Assign(counter, next));
-    statements.append(tree.addStatement(new Repeat(null, test, step, body)));
+    statements.append(tree.addStatement(new Repeat(null, test, step, body, null)));
 }
 
 // const position = offset + i * size;

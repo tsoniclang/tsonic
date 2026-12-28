@@ -1,3 +1,4 @@
+import { LoopBody, LoopStep } from "@core/bodies/release";
 import { keywordThis } from "../tree/literal.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -32,10 +33,10 @@ import { type Captured, captured, install, owns, setRelease } from "./operations
 import { compute } from "./operations/compute.js";
 import { afterTest, countedStep, doWhile, headTest, Loops, repeat, separated, stepValue, unitCounter } from "./control/control.js";
 import type { Projection } from "@program/targets/control/releases";
-import { operatorAdd, operatorGreaterEqual } from "../tree/operator.js";
+import { operatorAdd, operatorLess, operatorNot } from "../tree/operator.js";
 import type { Expression } from "../tree/expression.js";
 import { ListShape, MapShape, SliceShape } from "../layout/model/shape.js";
-import { binary, invokeMember, type ExpressionId, integer, member, object, reference } from "./frame/expression.js";
+import { unary, binary, invokeMember, type ExpressionId, integer, member, object, reference } from "./frame/expression.js";
 import { Frame } from "./frame/frame.js";
 import type { Homes } from "./slots/homes.js";
 import { takeApart } from "./operations/parts.js";
@@ -254,10 +255,14 @@ class Writer {
             const counted = is<SliceShape>(shape) || is<ListShape>(shape) && shape.packed;
             const count = member(this.frame.link.tree, source, counted ? "count" : "length");
             const end = this.part(id, wayEnded, operation.end);
-            const test = binary(this.frame.link.tree, operatorGreaterEqual, index, count);
+            const less = binary(this.frame.link.tree, operatorLess, index, count);
+            const test = unary(this.frame.link.tree, operatorNot, less);
             const block = this.frame.link.tree.block(end.statements);
             this.frame.statement(new If(test, block, null));
-            give(this.frame, this.source, this.homes, item.at, new Stored(index, null));
+            const slot = this.homes.receiver(item.at);
+            if (!this.source.nested(slot) && !this.source.boxed(slot) && !this.frame.storage.has(slot)
+                && !this.homes.returned(slot) && !this.homes.written(slot)) this.frame.storage.place(slot, index);
+            else give(this.frame, this.source, this.homes, item.at, new Stored(index, null));
             return;
         }
         if (is<Produce>(item) && !this.source.implicit(operation.source)) {
@@ -418,7 +423,7 @@ class Writer {
         // The step comes after any `continue`, and the body after any step.
         this.frame.enter();
         const counter = this.index;
-        if (counter !== null) {
+        if (counter !== null && loop.step.count !== 0) {
             const index = reference(this.frame.link.tree, counter);
             const one = integer(this.frame.link.tree, 1);
             const next = binary(this.frame.link.tree, operatorAdd, index, one);
@@ -440,16 +445,22 @@ class Writer {
             const item = advance.item;
             if (is<Position>(item)) {
                 const binding = this.frame.link.tree.bindings.add(new Binding("index"));
-                const zero = integer(this.frame.link.tree, 0);
-                this.frame.statement(new Variable(binding, zero));
+                if (loop.step.count !== 0) {
+                    const zero = integer(this.frame.link.tree, 0);
+                    this.frame.statement(new Variable(binding, zero));
+                }
+                // A let in the header is a separate binding for each iteration.
+                if (loop.step.count === 0) this.frame.settle(binding);
                 this.index = binding;
             }
             if (is<Produce>(item)) waitsForItem = item.waits;
         }
+        const index = loop.step.count === 0 ? this.index : null;
+        const header = first === null ? this.source.header(id) : null;
         const step = this.loopStep(loop);
         const value = stepValue(this.frame.link.tree, step);
         // A step that is only the test: `do … while`.
-        const late = step.count() === 1 ? headTest(this.frame.link.tree, step) : null;
+        const late = header !== null && is<LoopStep>(header.phase) && step.count() === 1 ? headTest(this.frame.link.tree, step) : null;
         const separate = value === null && late === null && step.count() !== 0;
         const inner: Id<Label> | null = separate ? this.loops.separate(this.frame.link.tree, loop.mark) : null;
         const outer = this.iteration;
@@ -460,7 +471,8 @@ class Writer {
         const iteration = this.iteration;
         this.iteration = outer;
         this.index = outerIndex;
-        const test = iteration === null && late === null ? headTest(this.frame.link.tree, whole) : null;
+        const leading = first !== null || (header !== null && is<LoopBody>(header.phase));
+        const test = iteration === null && leading ? headTest(this.frame.link.tree, whole) : null;
         const body = test === null ? move(whole) : afterTest(whole);
         this.loops.leave();
         const label = this.loops.label(loop.mark);
@@ -476,10 +488,10 @@ class Writer {
         } else if (inner === null) {
             const stepValueHere = test !== null && value !== null && unitCounter(this.source, this.homes, loop)
                 ? countedStep(this.frame.link.tree, test, value) : value;
-            repeat(this.frame, label, test, stepValueHere, body);
+            repeat(this.frame, label, test, stepValueHere, body, index);
         } else {
             const both = separated(this.frame.link.tree, inner, body, step);
-            repeat(this.frame, label, test, null, both);
+            repeat(this.frame, label, test, null, both, null);
         }
         this.frame.link.tree.from(mark);
     }

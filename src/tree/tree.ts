@@ -10,7 +10,7 @@ import { type Mark, RowMarks } from "./mark.js";
 import type { Method, ModuleItem } from "./module.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import type { Statement } from "./statement.js";
+import type { Case, Statement } from "./statement.js";
 
 // One output module. Its items are printed in the order in which they were added.
 export class Tree {
@@ -21,6 +21,7 @@ export class Tree {
     labels: Rows<Label>;
     expressions: Rows<Expression>;
     fields: Rows<FieldValue>;
+    cases: Rows<Case>;
     private statements: Rows<Statement>;
     properties: Rows<string>;
     methods: Rows<Method>;
@@ -40,6 +41,7 @@ export class Tree {
         this.labels = new Rows<Label>();
         this.expressions = new Rows<Expression>();
         this.fields = new Rows<FieldValue>();
+        this.cases = new Rows<Case>();
         this.statements = new Rows<Statement>();
         this.properties = new Rows<string>();
         this.methods = new Rows<Method>();

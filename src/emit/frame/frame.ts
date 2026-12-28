@@ -6,7 +6,8 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from 
 import { runtimeErrorFrom, type RuntimeFunction } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import type { Block } from "../../tree/block.js";
-import { Element, type Expression, Reference } from "../../tree/expression.js";
+import { operatorEqual, operatorNotEqual } from "../../tree/operator.js";
+import { Binary, Element, type Expression, Reference } from "../../tree/expression.js";
 import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
 import { Caught, Constant, Evaluate, If, Protect, Raise, type Statement } from "../../tree/statement.js";
 import { type ExpressionId, integer, list, nothing, reference, text } from "./expression.js";
@@ -198,7 +199,10 @@ export class Frame {
 
     // Computes a value that nothing uses. Reading a name does nothing.
     effect(this: mut<Frame>, value: ExpressionId): void {
-        if (this.stable(value) || is<Reference>(this.link.tree.expressions.at(value))) return;
+        const row = this.link.tree.expressions.at(value);
+        if (this.stable(value) || is<Reference>(row)) return;
+        if (is<Binary>(row) && (row.operator.same(operatorEqual) || row.operator.same(operatorNotEqual))
+            && (this.stable(row.left) || is<Reference>(this.link.tree.expressions.at(row.left))) && this.stable(row.right)) return;
         this.statement(new Evaluate(value));
     }
 

@@ -1,3 +1,4 @@
+import { guard, type LoopGuard } from "@program/reads/guard";
 import { Addresses } from "../../layout/loans/addresses.js";
 import { Id } from "@base/identity/id";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -114,6 +115,8 @@ export class Source {
         const at = this.originals.at(copy.position);
         return at === 0 ? null : new Id<Place>(at - 1);
     }
+
+    header(id: OperationId): LoopGuard | null { return guard(this.code, this.nesting, id); }
 
     implicit(slot: SlotId): boolean { return this.form.waits && this.iterators.at(slot.position) === 1; }
 

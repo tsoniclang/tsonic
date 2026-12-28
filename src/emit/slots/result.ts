@@ -76,6 +76,10 @@ function define(frame: mut<Frame>, source: Source, slot: SlotId, value: Stored, 
         box(frame, slot, name, value.value);
         return;
     }
+    if (only && name === null && value.key === null && frame.stable(value.value)) {
+        frame.storage.place(slot, value.value);
+        return;
+    }
     const home = only ? constant(frame, name, value.value) : variable(frame, name, value.value);
     frame.storage.place(slot, home);
     const key = value.key;
@@ -99,7 +103,7 @@ export function give(frame: mut<Frame>, source: Source, homes: Homes, part: Slot
         return;
     }
     if (!homes.read(slot)) {
-        if (!frame.stable(value.value)) frame.statement(new Evaluate(value.value));
+        frame.effect(value.value);
         return;
     }
     const home = homes.at(slot);
