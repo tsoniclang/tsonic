@@ -82,16 +82,16 @@ function describe(row, entry, binding, read) {
     const inputs = entry.inputs.map((part, i) => {
         const own = rule.inputs[i];
         if (part.mode !== own.mode || own.escapes !== false) throw Error(own.name + " incompatible loan");
-        if (part.mode === "mut") throw Error(own.name + " needs an explicit write commitment");
+        if (part.mode === "mut" && !own.writes) throw Error(own.name + " needs an explicit write commitment");
         const shape = read(part.type, own.name);
         checkLabel(shape, own.type, own.name);
-        return { shape, name: own.name, mode: part.mode, rust: binding.types[i] };
+        return { shape, name: own.name, mode: part.mode, writes: own.writes, rust: binding.types[i] };
     });
     if (entry.result.mode !== "owned") throw Error("borrowing result");
     const result = read(entry.result.type, "result");
     checkLabel(result, rule.result, "result");
     const symbol = prefix + [...parts, name].map(word => Buffer.byteLength(word) + "_" + word).join("");
-    return { key, parts, name, symbol, inputs, result, fails: binding.fails, call: "crate::" + binding.symbol };
+    return { key, parts, name, symbol, inputs, result, fallible: rule.fails, fails: binding.fails, call: "crate::" + binding.symbol };
 }
 
 export function plan(program, manifest, options, lower) {

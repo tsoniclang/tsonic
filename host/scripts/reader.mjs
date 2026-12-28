@@ -1,5 +1,10 @@
-const cursor = `export function invalid(): never {
-    throw new Error("Invalid shared service transfer");
+import { fixed, fixedResult, zeroed } from "./fixed.mjs";
+
+const cursor = `import { stop } from "./failure";
+import { unsigned } from "./fixed";
+
+export function invalid(): never {
+    return stop("Invalid shared service transfer");
 }
 
 export function storage(size: uint32): uint8[] {
@@ -19,12 +24,8 @@ export class Reader {
     }
 
     unsigned(this: mut<Reader>, width: uint32): uint64 {
-        if (width > 8 || width > this.data.count - this.at) invalid();
-        let n: uint64 = 0;
-        for (let i: uint32 = 0; i < width; i += 1) {
-            n |= uint64(this.data[this.at]) << (8 * i);
-            this.at += 1;
-        }
+        const n = unsigned(this.data, this.at, width);
+        this.at += width;
         return n;
     }
 
@@ -80,18 +81,22 @@ export class Reader {
 const tickets = `import { Reader, invalid, storage } from "./reader";
 import { take, release } from "./tickets";
 import { failed } from "./report";
+import { unsigned } from "./fixed";
+import { stop } from "./failure";
 
-function claim(bytes: owned<uint8[]>): Reader {
-    let ticket = new Reader(move(bytes));
-    const slot = ticket.unsigned(8);
-    const turn = ticket.unsigned(8);
+function claim(ticket: Slice<uint8>): Reader {
+    const slot = unsigned(ticket, 0, 8);
+    const turn = unsigned(ticket, 8, 8);
     let live = true;
     try {
-        const length = ticket.count();
-        ticket.finish(0);
+        const size = unsigned(ticket, 16, 8);
+        if (size > 0xffffffff) throw new Error("Shared service result is too large");
+        const length = uint32(size);
         let payload = storage(length);
         // The fresh initialized list has exactly length bytes and remains exclusive until return.
-        if (unsafe(() => take(slot, turn, payload.slice(0), uint64(length))) !== 0) invalid();
+        if (unsafe(() => take(slot, turn, payload.slice(0), size)) !== 0) {
+            throw new Error("Rejected shared service result");
+        }
         live = false;
         return new Reader(move(payload));
     } finally {
@@ -100,16 +105,18 @@ function claim(bytes: owned<uint8[]>): Reader {
     }
 }
 
-export function response(status: uint32, bytes: owned<uint8[]>, variable: boolean): Reader {
-    if (status === 0 && !variable) return new Reader(move(bytes));
+export function unexpected(status: uint32, ticket: Slice<uint8>): never {
     if (status === 1 || status === 2) {
-        let payload = claim(move(bytes));
+        let payload = claim(ticket);
         if (status === 2) failed(payload);
-        if (!variable) invalid();
-        return move(payload);
     }
-    if (status === 4) throw new Error("Shared service failed outside operation");
-    invalid();
+    if (status === 4) stop("Shared service failed outside operation");
+    return invalid();
+}
+
+export function response(status: uint32, ticket: Slice<uint8>): Reader {
+    if (status !== 1) unexpected(status, ticket);
+    return claim(ticket);
 }
 `;
 
@@ -149,47 +156,46 @@ function argument(input, lines) {
         value = input.id + "Bytes";
         lines.push("const " + value + " = " + input.name + ".toBytes();");
     }
-    return [value + ".slice(0)", "uint64(" + value + ".count)"];
+    const size = input.id + "Count";
+    lines.push("const " + size + " = uint64(" + value + ".count);");
+    return [input.shape.family === "slice" ? value : value + ".slice(0)", size];
 }
 
-function decode(result) {
-    switch (result.kind) {
-        case "boolean": return "reader.flag()";
-        case "string": return "reader.text()";
-        case "bytes": return "reader.bytes()";
-        case "int64": return "reader.signed(8)";
-        case "uint64": return "reader.unsigned(8)";
-        case "float32": return "floatOf32(uint32(reader.unsigned(4)))";
-        case "float64": return "floatOf64(reader.unsigned(8))";
-        default: {
-            const read = result.kind.startsWith("uint") ? "unsigned" : "signed";
-            return result.kind + "(reader." + read + "(" + result.width + "))";
-        }
-    }
+function variableResult(result) {
+    const call = result.kind === "string" ? "text" : "bytes";
+    return [
+        "let reader = response(status, reply);",
+        "const decoded = reader." + call + "();",
+        "reader.finish(0);",
+        result.kind === "string" ? "return decoded;" : "return move(decoded);"
+    ];
 }
 
 function reader(row, index) {
     const params = row.inputs.map(input => input.name + ": " +
-        (input.mode === "read" ? input.shape.label : "owned<" + input.shape.label + ">"));
-    const lines = ["let reply = storage(" + row.capacity + ");"];
+        (input.mode === "read" ? input.shape.label : input.mode + "<" + input.shape.label + ">"));
+    const lines = [zeroed(row.capacity)];
     const args = row.inputs.flatMap(input => argument(input, lines));
     args.push("reply.slice(0)", String(row.capacity));
-    lines.push("// All inputs are stable reads. The exact, initialized reply is fresh and exclusive for this call.");
+    lines.push("// Stable initialized ranges have exact counts. Each writable range and the fresh reply are exclusive.");
     lines.push("const status = unsafe(() => entry" + index + "(" + args.join(", ") + "));");
     const { result } = row;
-    lines.push("let reader = response(status, move(reply), " + (result.width === null) + ");");
-    const returns = result.kind !== "void";
-    if (returns) lines.push("const value = " + decode(result) + ";");
-    lines.push("reader.finish(" + (result.width === null ? 0 : row.capacity - result.width) + ");");
-    if (returns) lines.push(result.span && result.kind !== "string" ? "return move(value);" : "return value;");
+    lines.push(...(result.width === null ? variableResult(result) : fixedResult(result)));
+    const body = row.fallible ? lines : [
+        "try {", ...lines.map(line => "    " + line),
+        "} catch (error) {", '    stop("Damaged shared service at ' + row.key + '");', "}"
+    ];
     return [
         "export function " + row.name + "(" + params.join(", ") + "): " + result.label + " {",
-        ...lines.map(line => "    " + line), "}", ""
+        ...body.map(line => "    " + line), "}", ""
     ].join("\n");
 }
 
 function moduleText(rows, wire) {
-    const imports = new Map([["reader", ["storage"]], ["response", ["response"]]]);
+    const imports = new Map([
+        ["fixed", ["padding", "flag", "unsigned", "signed"]],
+        ["response", ["unexpected", "response"]], ["failure", ["stop"]]
+    ]);
     const methods = [];
     for (const [index, row] of rows) {
         const group = "group" + Math.floor(index / 12);
@@ -207,6 +213,7 @@ function moduleText(rows, wire) {
 }
 
 export function readers(files, operations, info) {
+    files.set("src/host/wire/fixed.ts", fixed);
     files.set("src/host/wire/reader.ts", cursor);
     files.set("src/host/wire/response.ts", tickets);
     files.set("src/host/wire/report.ts", report(info));
