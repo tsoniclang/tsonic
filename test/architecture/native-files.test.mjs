@@ -29,8 +29,8 @@ const approved = [
         "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt."],
     ["platform-csharp/src/native/Text.cs", 25, "c3cb83a5bcdf9ba51ce079c68887501d9d97d327120e64980680ac95dceb03a0",
         "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt."],
-    ["platform-csharp/src/native/Threads.cs", 154, "4b50366f279a8614996c32c1857f2ba0ea41ed817920582f770db7365d73bb28",
-        "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt."],
+    ["platform-csharp/src/native/Threads.cs", 206, "02fbfd4f38c23242ec794433770368173e4196690f998acaaae5b29109891c15",
+        "Claude and Ada, 29 December 2026, 342, A-2638, 738a34a3."],
     ["platform-csharp/src/native/WordAccess.cs", 26, "c5b85be581839ea10ff6eae42f996ab486bda175aa9165f6aa917b5ba85c765f",
         "Claude and Ada, 29 December 2026, 335, 34bb17e and coordination/signatures/csharp-native.txt."],
     ["platform-js/src/native/allocation.js", 36, "562cb345c3d8083a313b43c4bedc5b90e401d56ca19a778835b53941f37c4d63",
@@ -51,6 +51,26 @@ const approved = [
         "Claude and Ada, 29 December 2026, 339, A-2624 and A-2627, c99d6c6 and coordination/signatures/js-native-loop.txt."],
     ["platform-js/src/native/words.js", 7, "2972d339bd4bcc13eb2c68880639cd04020c94d53bddac85627e6164964faa38",
         "Claude and Ada, 29 December 2026, 325 and A-2616. Platform JS LLD §Machine boundary."],
+    ["platform-mojo/src/native/__init__.mojo", 0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
+    ["platform-mojo/src/native/allocation.mojo", 48, "dac0e42b90fd6f3de9aaf7e1d14fb37802df0c0c9a66c9be0363e5bfb62618ff",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
+    ["platform-mojo/src/native/diagnostics.mojo", 90, "b13f9075153bf8c6b7c939cb5c3473d6c4c1065af44fe19348e6463292dd4f0c",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
+    ["platform-mojo/src/native/hash.mojo", 34, "25e03c300f0f80c707d1e57db067fcd2a2b111cad13d05aabfa75063d5b1f28d",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
+    ["platform-mojo/src/native/interop.mojo", 17, "b8d367a4f832d12a9b4e8d24a3a1cd38300453e13ce98e2db07355abc85bf345",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
+    ["platform-mojo/src/native/loop.mojo", 264, "eca85a1f7637e56b45110d0fba4cb6e34974ef19687e622f2bd44d8d21c770ce",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
+    ["platform-mojo/src/native/pointers.mojo", 30, "9c45a78669bc2d3fc9f995d1ee4beb204bc70c34e66060976aeb1906fbc681f2",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
+    ["platform-mojo/src/native/text.mojo", 38, "d4fe939d98c19d5b9efd899de0544d7165e0f60a0ff2317b60912b5be801c499",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
+    ["platform-mojo/src/native/threads.mojo", 169, "d9437b1ac972591e1b62f14c3f87cedfbc051072e5b6b7643ec23948f3c93e94",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
+    ["platform-mojo/src/native/word_ops.mojo", 74, "c8fd0e99e006cc2f5dd8a2e6dd941d7f7295ad5249dc50f9b527d3c05dfaaf4c",
+        "Claude and Ada, 29 December 2026, 341, A-2635, edb988e9 and coordination/signatures/mojo-native.txt."],
     ["platform-rust/src/native/allocation.rs", 75, "0df96903c296021ebb1fdf08d257fb28719a5d7d58188330a886597ad57b62ed",
         "Claude and Ada, 29 December 2026, 335, 4e18171 and coordination/signatures/rust-native.txt."],
     ["platform-rust/src/native/diagnostics.rs", 60, "97b566ec527bcb066335fa5c247065223c80130ea6d1912ed9596092e701252c",
@@ -111,6 +131,17 @@ const remaining = [
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
+    ...[
+        ["child_process/system", "Own the child wait, monitor and reaper.", "child_process/spawn.ts"],
+        ["fs/source", "Keep the watch tree and registrations under one mutex.", "fs/recursive-watch.ts"],
+        ["os/host", "Cache the Mach port and group interface addresses by name.", "os/host-snapshots.ts"],
+        ["process/host", "Serialize mask changes and own the signal table.", "process/signal-release.ts"]
+    ].map(([module, reason, example]) => ({
+        path: `common/src/${module}.rust.ts`,
+        decision: "Claude 341 and Ada A-2636, 2026-12-29. " + reason,
+        measurements: "One implementation for Rust and the service used by C# and Mojo. No timing comparison.",
+        tests: "node-js/contract/cases/" + example
+    })),
     {
         path: "common/src/hash/wide.js.ts",
         decision: "Core 2026-12-28 A-2505 and Claude 263. Pair 32-bit halves inside SHA-384 and SHA-512 compression only.",
@@ -178,6 +209,10 @@ function checkHeaders(target, ts) {
     }
     for (const path of bodies) {
         assert.equal(dirname(path), join(folder, "native"), "Native file outside src/native " + path);
+        if (target === "mojo" && path === join(folder, "native", "__init__.mojo")) {
+            assert.equal(readFileSync(path).length, 0, "Expected an empty Mojo package marker");
+            continue;
+        }
         assert(imports.has(path), "No platform header imports " + path);
     }
 }
