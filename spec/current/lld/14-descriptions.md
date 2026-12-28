@@ -152,21 +152,9 @@ A native file needs no Tsonic attribute, comment, namespace, name or function sh
 | `.mojo` | Use `mojo doc` in the owning module context. Read argument conventions, constraints and `raises`. Preserve the condition when safety or retention is unproved. |
 | `.js` | Read the adjacent ordinary `.d.ts` and link the named JavaScript file. A `.ts` file is Tsonic source. |
 
-### Linking a function from a platform module
+**Installed imports.** Request a platform operation by its ordinary import, including an alias where a local spelling would conflict. Only a finished binary takes `foreign` with exactly `archive` and `symbol`. Reject `module` and `name` and any combination with a runtime role.
 
-Any author on any target may attach `foreign` to the ordinary rules row of a bodyless free function. Use the usual `name(types)` key for each overload. Give exactly one pair of nonempty names, either `module` and `name` or [`archive` and `symbol`](#linking-a-symbol-from-an-archive). Reject mixed, incomplete or extra fields and any combination with `runtime`.
-
-For example, the following fields of a row ask for `sqrt` from `std.math` on a target that provides it.
-
-```json
-{"foreign": {"module": "std.math", "name": "sqrt"}, "thread": "any"}
-```
-
-- Resolve the module as an ordinary platform import from the declaring package against the selected installation. The name identifies a function in that module. Neither string is source to insert into a program. Use the platform reader and its existing identity for the operation and each type. No additional alias table or version selection applies.
-- The reader must find exactly one callable with the declared types under the ordinary platform projections. Check the inputs in order, their modes, the result, loan origins and the native representation of each. A declaration with concrete types may identify one specialization. For a generic declaration check arity, bounds and projections for **every** application it admits. A few working instances do not prove that declaration. Reject a missing or ambiguous match, a contradiction or a match needing an implicit change of type or access. Keep the resolved identity for emission. The writer cannot repeat overload selection. Compare a nominal class in a platform request by the [checked declaration](program/checked-program.md#7-declarations-values-and-entry-points) from `Program.classForm(type)` and the ordered actuals. Match the reader item id or the required checked role, including for a pointer. A display name is insufficient. Do not demand a layout or instantiate an unused function for this check.
-- The author warrants the facts the signature cannot establish. Apply the same admission, defaults and [evidence requirements](#6-what-each-platform-says) as for other written rules. Give a caller premise in `requires` as `{"text": "…"}`. A thread guarantee says nothing about safety, including for an unsafe Rust operation or a Mojo operation without a safety guarantee. These rules apply only to this declaration. Other imports gain no permission.
-- Check every written request in the admitted modules, including an unused declaration. For a [fixed system choice](13-modules.md#7-collecting), check the binding and structure of each excluded declaration, including the module and name pair, fact subjects, arities and incompatible link kinds. Form signatures and native requests only for active declarations. Submit `foreignModule` and `foreignName` as whole-operation facts. Read [the declaration request](program/checked-program.md#7-declarations-values-and-entry-points) and its ordinary rules id. For a reached application the same declaration origin and `rules.effects.foreignModule` identify its request. This field contains the module and name only. The archive link stays absent. Reject a target that cannot establish the required projection.
-- Use the ordinary target calling convention and checked projections for a module function. The archive restrictions below apply only to archive links.
+**Thread and acknowledgement.** A Rust function is callable on any thread. Continue to check the actual values for transfer, sharing and lifetimes. Include the calling thread and every documented condition in the obligation of an unsafe call. A function bound by its safety documentation to the initializing thread cannot be called elsewhere merely because its values transfer. For Mojo, use the pinned standard library evidence for pure scalar `std.math` operations on any thread. Keep `std.os` on the program thread. Preserve possible reentry when the native reader cannot exclude it.
 
 ### Linking a symbol from an archive
 
