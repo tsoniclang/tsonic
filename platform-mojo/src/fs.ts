@@ -1,4 +1,10 @@
-import { link, lstat, mkdir, rmdir, stat, symlink, unlink } from "std.os";
+import { lstat, stat } from "std.os";
+
+declare function mkdir(path: string, mode: int64): void;
+declare function unlink(path: string): void;
+declare function rmdir(path: string): void;
+declare function symlink(target: string, path: string): void;
+declare function link(target: string, path: string): void;
 
 export function statNumbers(path: string, follow: boolean): int64[8] {
     const info = follow ? stat(path) : lstat(path);

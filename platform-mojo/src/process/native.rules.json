@@ -1,0 +1,3 @@
+{
+    "isatty": {"foreign": {"module": "std.os", "name": "isatty"}, "fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}
