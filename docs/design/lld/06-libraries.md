@@ -631,3 +631,14 @@ selected enum definition and issue an integral-to-enum conversion
 to that exact native type. Do not introduce conversions between enums,
 infer a numeric base from the first constant, or narrow a wider input.
 A named constant still uses the selected metadata field directly.
+
+## 14. CLR parameter names in descriptions
+
+An assembly call is positional. A metadata name is not a source binding.
+Give each visible input a unique legal argN name by its position after
+hiding out parameters and omitted defaults. Apply the same numbering to
+callback and expanded inputs. Use exactly those labels in origins.
+Keep this for the receiver. Preserve the original CLR signature, member,
+argument order and output field names. Never publish a reserved word like
+arguments as a binding in an imported constructor. This matters even when
+only a different overload of the same constructor is called.
