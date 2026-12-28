@@ -218,7 +218,7 @@ function compareStandard(reader: mut<Reader>): string {
     let entries = false;
     let fromFd = false;
     for (const item of traits.items) {
-        if (item.name === "from_" && item.owner.endsWith("::File") && item.text.contains("OwnedFd")) {
+        if (item.name === "from" && item.owner.endsWith("::File") && item.text.contains("OwnedFd")) {
             if (fromFd || !item.link.path.contains("From<_>>::from")) throw new Error(item.link.path);
             fromFd = true;
         }
@@ -319,7 +319,7 @@ function checkClass(reader: Reader, item: Item): void {
     }
     if (!copy || !clone) throw new Error("missing native traits");
     if (!item.text.contains("ImplicitlyCopyable, Plain")) throw new Error("missing complete native record evidence " + item.text);
-    if (row.fields.count !== 1 || row.fields[0].source !== "type_" || row.fields[0].native !== "type") {
+    if (row.fields.count !== 1 || row.fields[0].source !== "type" || row.fields[0].native !== "type") {
         throw new Error("lost raw field spelling");
     }
 }

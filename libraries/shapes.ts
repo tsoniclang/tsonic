@@ -52,7 +52,7 @@ function methods(doc: Document, homes: Homes, owner: uint32, traits: mut<Map<uin
             if (j.key(doc.inner(row)) !== "function") { continue; }
             if (inherent && j.field(row, "visibility") !== "public") { continue; }
             const name = j.field(row, "name");
-            if (homes.partial && name !== "new" && !homes.members.has(spelling(name))) continue;
+            if (homes.partial && name !== "new" && !homes.members.has(name)) continue;
             if (!inherent) {
                 const target = doc.item(j.field(trait, "id"));
                 const path = target === 0 ? nativePath(doc, trait) : homes.paths.get(target) ?? "";
@@ -81,7 +81,7 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
         const name = j.field(row, "name");
         const path = owner.path + "::" + name;
         const suffix = repeated.has(name) ? "#" + j.field(row, "id") : "";
-        let member = new Item(lib.instance, spelling(name), path + suffix, lib.instance + "::" + owner.path);
+        let member = new Item(lib.instance, name, path + suffix, lib.instance + "::" + owner.path);
         member.link.path = path;
         const forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
         overload(member, forms, row, false);
@@ -147,7 +147,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
         if (j.field(row, "visibility") !== "public") { continue; }
         const name = j.field(row, "name");
         const form = forms.read(forms.doc.inner(row), "inner");
-        let field = new Item(lib.instance, spelling(name), home.path + "::" + name, owner);
+        let field = new Item(lib.instance, name, home.path + "::" + name, owner);
         field.requiresTypes(form.dependencies);
         field.field = form.text;
         if (!form.error.isEmpty) { field.reason = form.error; }
@@ -172,7 +172,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
 
 function setter(lib: mut<Library>, home: Home, type: string, name: string, form: Form): void {
     const path = home.path + "::" + name;
-    let item = new Item(lib.instance, spelling(name), path + "#write", lib.instance + "::" + home.path);
+    let item = new Item(lib.instance, name, path + "#write", lib.instance + "::" + home.path);
     item.requiresTypes(form.dependencies);
     const input = inputText(form);
     item.text = item.name + "(this: mut<" + type + ">, value: " + input + "): void;";
@@ -199,7 +199,7 @@ function variants(lib: mut<Library>, doc: Document, home: Home, type: string): v
     for (const id of j.children(ids)) {
         const row = doc.item(j.text(id));
         const name = j.field(row, "name");
-        let variant = new Item(lib.instance, spelling(name), home.path + "::" + name, lib.instance + "::" + home.path);
+        let variant = new Item(lib.instance, name, home.path + "::" + name, lib.instance + "::" + home.path);
         if (j.field(doc.inner(row), "kind") === "plain") {
             variant.text = "static " + variant.name + "(): " + type + ";";
             variant.link.result = type;
@@ -416,7 +416,7 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
         const row = doc.item(j.text(id));
         const fn = doc.inner(row);
         if (j.key(fn) !== "function") { item.reason = "associated requirement without a method"; break; }
-        const method = spelling(j.field(row, "name"));
+        const method = j.field(row, "name");
         let member = new Item(lib.instance, method, home.path + "::" + method, item.id);
         const signature = new Forms(doc, homes, fn, name, inner);
         overload(member, signature, row, false);
@@ -485,7 +485,7 @@ function payloadFields(lib: mut<Library>, forms: Forms, row: uint32, owner: stri
     for (const id of j.children(tuple !== 0 ? tuple : j.get(j.get(kind, "struct"), "fields"))) {
         const field = forms.doc.item(j.text(id));
         const value = forms.read(forms.doc.inner(field), "inner");
-        const name = tuple === 0 ? spelling(j.field(field, "name")) : "item" + `${position}`;
+        const name = tuple === 0 ? j.field(field, "name") : "item" + `${position}`;
         let item = new Item(lib.instance, name, path + "::" + name, owner);
         item.text = name + ": " + value.text + ";";
         item.requiresTypes(value.dependencies);
