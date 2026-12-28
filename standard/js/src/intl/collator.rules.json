@@ -1,0 +1,11 @@
+{
+    "NativeCollator": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeCollator.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "nativeCollator": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "nativeAttributes": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}]},
+    "nativeNumeric": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativePunctuation": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeFirst": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeCollation": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeCompare": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]}
+}

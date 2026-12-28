@@ -1,0 +1,9 @@
+{
+    "NativeSegments": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeSegments.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "nativeSegments": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "nativeSegmentCount": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeSegmentText": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeSegmentStart": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeSegmentWord": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
+}

@@ -1,0 +1,67 @@
+function inRange(b: uint8, low: uint8, high: uint8): boolean {
+    return b >= low && b <= high;
+}
+
+function isUnreserved(b: uint8): boolean {
+    if (inRange(b, 0x41, 0x5A)) return true;
+    if (inRange(b, 0x61, 0x7A)) return true;
+    if (inRange(b, 0x30, 0x39)) return true;
+    return b === 0x2D || b === 0x5F || b === 0x2E || b === 0x21
+        || b === 0x7E || b === 0x2A || b === 0x27
+        || b === 0x28 || b === 0x29;
+}
+
+function hexDigit(value: uint8): uint8 {
+    if (value < 10) return 0x30 + value;
+    return 0x41 + (value - 10);
+}
+
+function hexValue(b: uint8): int32 {
+    if (inRange(b, 0x30, 0x39)) return int32(b - 0x30);
+    if (inRange(b, 0x41, 0x46)) return int32(b - 0x41) + 10;
+    if (inRange(b, 0x61, 0x66)) return int32(b - 0x61) + 10;
+    return -1;
+}
+
+export function encodeURIComponent(text: string): string {
+    const source = text.toBytes();
+    let result: uint8[] = [];
+    for (let i: uint32 = 0; i < source.count; i += 1) {
+        const b = source[i];
+        if (isUnreserved(b)) {
+            result.add(b);
+        } else {
+            result.add(0x25);
+            result.add(hexDigit(b >> 4));
+            result.add(hexDigit(b & 0x0F));
+        }
+    }
+    return componentText(result);
+}
+
+export function decodeURIComponent(text: string): string {
+    const source = text.toBytes();
+    let result: uint8[] = [];
+    let i: uint32 = 0;
+    while (i < source.count) {
+        const b = source[i];
+        if (b !== 0x25) {
+            result.add(b);
+            i += 1;
+            continue;
+        }
+        if (source.count - i < 3) throw new Error("A percent escape is incomplete");
+        const high = hexValue(source[i + 1]);
+        const low = hexValue(source[i + 2]);
+        if (high < 0 || low < 0) throw new Error("A percent escape has a non-hexadecimal digit");
+        result.add(uint8(high * 16 + low));
+        i += 3;
+    }
+    return componentText(result);
+}
+
+function componentText(bytes: Slice<uint8>): string {
+    const decoded = string.fromBytes(bytes);
+    if (decoded === null) throw new Error("The decoded bytes are not valid UTF-8");
+    return decoded;
+}

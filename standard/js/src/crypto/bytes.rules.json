@@ -1,0 +1,5 @@
+{
+    "nativeSubtle": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "fillRandom": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no", "writes": ["contents", "none"]}]},
+    "digestBytes": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
+}

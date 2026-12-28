@@ -1,0 +1,7 @@
+{
+  "nativeParseInteger": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+  "nativeParseRadix": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]},
+  "nativeParseFloat": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+  "nativeIsFinite": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+  "nativeIsNaN": {"fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]}
+}

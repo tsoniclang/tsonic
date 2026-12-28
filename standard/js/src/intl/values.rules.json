@@ -1,0 +1,5 @@
+{
+    "nativeGetCanonicalLocales": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
+    "nativeSupportedValuesOf": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeSelected": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]}
+}

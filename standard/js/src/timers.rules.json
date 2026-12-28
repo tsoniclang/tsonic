@@ -1,0 +1,82 @@
+{
+  "nativeSetTimeout": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      { "keeps": true, "calls": ["later"], "accepts": "native" },
+      {}
+    ]
+  },
+  "nativeSetInterval": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native" },
+      {}
+    ]
+  },
+  "nativeSetImmediate": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      { "keeps": true, "calls": ["later"], "accepts": "native" }
+    ]
+  },
+  "nativeQueueMicrotask": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      { "keeps": true, "calls": ["later"], "accepts": "native" }
+    ]
+  },
+  "nativeCancel": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeRefresh": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeHasRef": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeRef": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeUnref": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeCancelled": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

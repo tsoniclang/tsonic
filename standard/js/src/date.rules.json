@@ -1,0 +1,51 @@
+{
+  "nativeNow": {
+    "fails": false,
+    "reenters": false,
+    "thread": "any",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "nativeLocalInstant": {
+    "fails": false,
+    "reenters": false,
+    "thread": "any",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeLocalOffset": {
+    "fails": false,
+    "reenters": false,
+    "thread": "any",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeToUTCString": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeToString": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeToDateString": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  },
+  "nativeToTimeString": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}]
+  }
+}

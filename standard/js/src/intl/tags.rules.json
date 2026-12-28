@@ -1,0 +1,5 @@
+{
+    "nativeOverride": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "nativeOptions": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}]},
+    "nativeSystem": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
+}

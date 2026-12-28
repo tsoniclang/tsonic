@@ -1,0 +1,12 @@
+{
+    "NativeNumber": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeNumber.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "nativeCurrencyDigits": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeUnitName": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "nativeNumber": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "nativeFormatNumber": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "nativeFormatRange": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "nativeRender": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "nativeRange": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "nativeDecimal": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]}
+}

@@ -1,0 +1,9 @@
+{
+    "SigningInput": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "SigningInput.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "signMac": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "verifyMac": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "signing": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "sign": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "verify": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]}
+}

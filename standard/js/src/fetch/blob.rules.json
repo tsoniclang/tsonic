@@ -1,0 +1,9 @@
+{
+    "NativeBlob": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeBlob.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "storeBytes": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]},
+    "byteRange": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "readBytes": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "byteCount": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
+    "mediaTypeOf": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

@@ -1,0 +1,8 @@
+{
+    "NativeDerivation": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeDerivation.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "keyInput": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "bits": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "derived": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "peerInput": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]}
+}

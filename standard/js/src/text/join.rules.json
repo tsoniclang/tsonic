@@ -1,0 +1,3 @@
+{
+    "joinBytes": {"fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{"escapes":"no"}]}
+}

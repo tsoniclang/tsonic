@@ -1,0 +1,6 @@
+{
+    "NativeCipher": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeCipher.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "nativeCipher": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "cipherBytes": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]}
+}

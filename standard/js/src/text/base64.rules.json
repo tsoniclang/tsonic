@@ -1,0 +1,4 @@
+{
+    "encodeBytes": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{"escapes": "no"}, {}]},
+    "decodeText": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}]}
+}

@@ -1,0 +1,6 @@
+{
+    "NativeNames": {"category": "handle", "identity": true, "sendable": false, "shareable": false},
+    "NativeNames.constructor": {"fails": false, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
+    "nativeNames": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
+    "nativeDisplay": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]}
+}
