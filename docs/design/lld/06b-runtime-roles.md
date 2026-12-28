@@ -97,3 +97,26 @@ For program failure requests `src/selection/report.ts` creates one
 local request set and walks only operations reachable in each verified
 body. `src/selection/exports.ts` gives this set to shared selection.
 The selected uses alone decide whether to include the report.
+
+## 5. Process storage
+
+Select `process.slot` by the checked role of part 16, Process storage.
+The closed payload type identifies one generated local static OnceLock of
+the concurrent shared owner. External aliases for that same type use the
+same definition in the root module. Never use the name of the declaration
+or the executor for identity.
+
+A hit clones the published owner. For a miss, serialize initialization
+with a mutex, check again after waiting and detect recursive entry on the
+initializing thread before waiting. Run the synchronous factory on that
+thread. Publish a strong owner only on success. A failed call leaves the
+slot empty for a waiter. Clear the recursion mark and release the lock
+before ending the factory. Consume each factory once through the normal
+callable release, including a hit and a recursive failure. A later release
+error wins. Never carry a mutex guard across a suspension.
+
+Use the normal function invocation and shared allocation forms. Keep the
+process owner across executor shutdown. Check simultaneous first use,
+distinct types and aliases, unused factories, recursion, failed creation
+and retry, release failure and repeated executors. The compiler owns the
+two required transfer bounds.

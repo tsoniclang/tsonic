@@ -129,3 +129,17 @@ flatten a wait into the synchronous step.
 Check a plain iterator, an iterator of directory entry results, failure
 when opening the directory and failure on a request. Check both the
 consuming method and a returned iterator, with and without a close action.
+
+## 7. Native Plain records
+
+Copy alone does not attest the representation. For a complete public
+record with unconditional Copy, check the declared storage recursively
+under part 14, Native value storage. Accept scalars with an exact native
+representation, fixed arrays of admitted elements, nested proven records
+and checked raw address fields. Do not claim Plain for a stripped layout,
+a hidden field, a loan, a reference-counted handle or an element that
+needs a representation change. Keep the independent transfer checks.
+
+Publish both ImplicitlyCopyable and Plain on a proven record. Shared
+checks its fields and the programmer's use of the type. Exercise a nested
+record, a fixed byte array and a Copy record with private state.
