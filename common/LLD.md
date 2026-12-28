@@ -1401,3 +1401,73 @@ once, as for other node:process failures. A negative previous user
 time must yield a message starting with `ERR_INVALID_ARG_VALUE:`.
 Rethrow an uncoded failure unchanged. The snapshot conversion has
 its own range checks.
+
+### Platform types used by existing contracts
+
+Classify a demand by the operation at its call site. In the table **a**
+uses the named existing contract. **b** would move a portable operation
+into common. **c** would require a new system operation and suppliers.
+The 33 names below are types of existing operations. None names another
+free operation. The last five also carry compiler or device identity.
+Do not add a second constructor, operation contract or provider to make
+a type name look like a call.
+
+Use a type import for an annotation, a type argument or a type test.
+Keep a value binding for a constructor expression. A public re-export
+can expose a constructor even if the forwarding file never calls it.
+Remove unused local bindings independently of re-exports. In this table
+“value import” means only the local value binding, never the type or its
+owner. “None” means there is no obsolete implementation to remove.
+
+| Name at the platform boundary | Class | Operation and owner | What is deleted |
+| --- | --- | --- | --- |
+| network/types.Address | a | network/address.resolveHost and network/socket.bind use the same address as the literal parser | Socket value import. Keep construction in address |
+| network/types.Packet | a | network/socket.receive supplies the source and count | Socket value import |
+| network/types.Option | a | network/socket.setOption takes one closed union | Socket value import |
+| network/types.TimeToLive | a | setOption after common checks the hop limit | Local value import |
+| network/types.Membership | a | setOption after common checks matching families | Local value import |
+| network/types.Reuse | a | setOption, address or port reuse | Unused local import |
+| network/types.IPv6Only | a | setOption, IPv6 selection | Unused local import |
+| network/types.ResetOnClose | a | setOption, reset on close | Unused local import |
+| network/types.NoDelay | a | setOption, TCP coalescing | Unused local import |
+| network/types.KeepAlive | a | setOption, idle delay | Unused local import |
+| network/types.BufferSize | a | setOption, receive or send bytes | Unused local import |
+| network/types.Broadcast | a | setOption, datagram broadcast | Unused local import |
+| network/types.MulticastLoopback | a | setOption, local multicast delivery | Unused local import |
+| child_process/system.Plan | a | startChild takes the launch request | Value import |
+| child_process/system.Launch | a | startChild returns the handle and ports together | Value imports |
+| child_process/system.Handle | a | signalChild and reapChild take that same child | Value import |
+| os.ReadCapacity | a | systemQuery request for physical memory | None. Construct the selected tag |
+| os.ReadBootTime | a | systemQuery request for the boot instant | None. Construct the selected tag |
+| os.ReadLoad | a | systemQuery request for the load averages | None. Construct the selected tag |
+| os.Capacity | a | systemQuery result in bytes | Value import |
+| os.BootTime | a | systemQuery result in microseconds | Value import |
+| os.Load | a | systemQuery result with scale | Value import |
+| os.Account | a | accountDetails returns the account | Value import |
+| os.CpuSample | a | nativeCpus returns the samples | Snapshot value import |
+| os.Interfaces | a | networkSnapshot returns related names and rows | Value import |
+| io.Endpoint | a | io.acquire, read, write, close and waitReady use one endpoint identity | Value imports across io, network, process, stream and executor |
+| io.Lease | a | io.acquire returns the owner borrowed by descriptor | Value import |
+| fs/watch.Watch | a | watchOpen returns the registration used by watchNext | Value import |
+| gpu.NativeQueue | a | gpu.openQueue supplies the device queue used by a kernel launch | None. The writer needs the selected queue identity |
+| gpu.NativeBuffer | a | gpu.allocate and subview share device storage | None. Device storage has a target address space |
+| gpu.NativeRoom | a | gpu.room designates a shared memory region | None. The device chooses the backing storage |
+| gpu.Properties | a | gpu.properties describes the selected adapter | None. This is already a type import |
+| pointers.Pointer | a | pointers.heapAllocate and Pointer.offset preserve the selected address representation | Local value import. Keep the public pointer type |
+
+The Rust source of network values and query tags also supplies those
+modules to the generated service used by C# and Mojo. Keep that direction.
+A duplicate declaration in common would give a nominal type a second
+identity. Handles stay with the supplier that creates and retires them.
+JavaScript does not need these native handles to use its own providers.
+
+The service generator emits explicit language imports at the point of
+use. An entry call or a ticket operation needs `unsafe` from `lang:unsafe`.
+An automatically retired handle needs `drop` from `lang:classes`. A copyable
+token needs `ImplicitlyCopyable` from `lang:capabilities`. Use the generator's
+local naming rule to prevent conflicts with authored names. Generated
+readers keep the same call, acknowledgement, ownership and release sites.
+Authored modules keep their own imports. The installed package uses the
+ordinary language defaults. No edits to installed readers or manifest
+are required. Task is the single language name for an asynchronous result.
+Nested tasks retain both waits.
