@@ -1,0 +1,24 @@
+{
+    "name": "@tsonic/platform-host",
+    "version": "0.3.0",
+    "private": true,
+    "license": "MIT",
+    "type": "module",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/tsoniclang/libs.git",
+        "directory": "host"
+    },
+    "files": [
+        "src",
+        "tsonic.json"
+    ],
+    "scripts": {
+        "check:native": "node ../test/architecture/native-files.test.mjs",
+        "prepublishOnly": "node ../test/architecture/native-files.test.mjs --publish",
+        "test": "node test/rename.mjs"
+    },
+    "dependencies": {
+        "@tsonic/platform-rust": "0.3.0"
+    }
+}

@@ -1,0 +1,6 @@
+{
+    "name": "host:",
+    "targets": [
+        "rust"
+    ]
+}
