@@ -758,3 +758,33 @@ This occurs even with a single integer and no recursion. Giving the
 callee its own view ends that temporary at the call. Check a read,
 transfer and subsequent state access in that order. Do not extend
 the owner lifetime, cast a loan or add a heap allocation.
+
+## 32. Shared owners and weak observers (13, 14)
+
+### 32.1. A value with native destruction
+
+Decide once from the closed payload type for both `Shared<T>` and
+`Weak<T>`. If the payload needs no planned end or explicit storage
+release, use `std.memory.ArcPointer[T]` and
+`std.memory.arc_pointer.WeakPointer[T]`. This includes values of
+ordinary classes and strings. An observed owner still ends at the
+point chosen by the shared release plan. A copy acquires a strong
+reference. Moving transfers one. A copied weak observer never keeps
+the value alive.
+
+Move the input into the native constructor once. Read the payload
+through `ptr()`, whose immutable origin comes from the owner. This
+operation cannot give the caller a right to change the payload. A
+separate atomic or lock inside it retains its own access rules.
+Construct the weak pointer with the named `downgrade` input. Use
+`try_upgrade` directly for the optional strong result. Its atomic
+compare and exchange cannot raise a zero strong count. There is no
+check of the count followed by a separate increment in the writer.
+Native destruction at the last owner releases the payload. Storage
+stays with the observers until the last one ends.
+
+Check a read through a copy, a successful upgrade that outlives the
+original, repeated attempts after the last owner, and an observer
+returned from a different function. Check that generated code for
+these operations does not import the runtime's raw counter or access
+a private member of the standard library.
