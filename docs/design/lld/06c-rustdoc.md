@@ -257,3 +257,26 @@ and incoming value can supply the value parameter, its key cannot.
 Check the declaration, the facts and a concrete call with different key
 and value types. Keep the existing direct return and explicit lifetime
 cases.
+
+## 13. Closing a native member
+
+A member can use the parameters of both its function and its declaring
+type. In command/links.ts take the two lists of actual arguments from
+the checked application. Resolve the owner through its class layout
+and external identity. For an automatic import and for a linked
+declaration use one operation in libraries/native.ts to append the
+owner's parameters and arguments after the function's, check each
+arity and close the link. Keep the cached template unchanged. Only
+function arguments belong to the explicit Rust method argument list.
+
+In libraries/forms.ts and libraries/overloads.ts retain a parameter
+conversion at the result leaf even under Option or an origin annotation.
+Include parameters of the declaring type. The conversion is determined
+by the argument at that position. A text key therefore reaches Rust as
+String and an optional previous text becomes Tsonic text on return.
+A scalar stays a scalar.
+
+Check both orders of text and integer in a generic owner, two
+applications of one cached member, missing arguments, and a built
+application using a concrete member. Keep the temporary loan
+restrictions of part 6.

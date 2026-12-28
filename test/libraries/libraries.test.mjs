@@ -190,7 +190,7 @@ test("application probe reads only selected native files and leaves the manifest
 // Run the reader as a Tsonic client. The installed JS command reads only these modules.
 const client = `
 import { Reader } from "./describe";
-import { Declaration, compare, closeLink } from "./native";
+import { Declaration, compare, closeLink, closeMember } from "./native";
 import { Link, Item, Library, InputShape } from "./links";
 function compareStandard(reader: mut<Reader>): string {
     const requested: string[] = ["read_to_string", "rename"];
@@ -325,6 +325,45 @@ function checkClass(reader: Reader, item: Item): void {
     }
 }
 
+function checkOwner(reader: Reader, item: Item): void {
+    const owner = reader.find(item.owner);
+    if (owner === null) throw new Error("missing declaring type");
+    const none: string[] = [];
+    const first: string[] = ["string", "uint32"];
+    const second: string[] = ["uint32", "string"];
+    const one = closeMember(item.link, none, owner, first);
+    const two = closeMember(item.link, none, owner, second);
+    const a: borrow<Link | null> = one.link;
+    const b: borrow<Link | null> = two.link;
+    if (a === null || b === null) throw new Error(one.error + two.error);
+    if (a.conversions[1] !== "string" || a.conversions[3] !== "direct") throw new Error(a.conversions.join(" "));
+    if (b.conversions[2] !== "string" || b.conversions[3] !== "option(string)") throw new Error(b.conversions.join(" "));
+    if (item.link.parameters.count !== 0 || closeMember(item.link, none, owner, none).error.isEmpty) {
+        throw new Error("member arity");
+    }
+}
+
+function checkCarried(reader: mut<Reader>): void {
+    const owners: string[] = ["HashMap"];
+    const lib = reader.select(".", "std::collections", owners);
+    if (!lib.error.isEmpty) throw new Error(lib.error);
+    for (const item of lib.items) {
+        if (item.name !== "insert" || !item.owner.endsWith("::HashMap")) continue;
+        if (item.link.result !== "origins<V | null, this | v>" || !item.text.endsWith(item.link.result + ";")) {
+            throw new Error(item.text);
+        }
+        checkOwner(reader, item);
+        let sources: string[] = [];
+        for (const fact of item.facts) {
+            if (fact.name !== "escapes" || fact.value !== "result") continue;
+            sources.add(fact.subject === "receiver" ? "this" : item.link.names[fact.position + 1]);
+        }
+        if (sources.join(" | ") !== "this | v") throw new Error("wrong generic origins");
+        return;
+    }
+    throw new Error("missing insertion");
+}
+
 function checkPrimitives(reader: mut<Reader>): void {
     const types: string[] = ["f32", "f64"];
     const lib = reader.select(".", "std::primitive", types);
@@ -367,6 +406,7 @@ function checkConversions(reader: mut<Reader>): void {
 function checkMarkers(reader: mut<Reader>): void {
     checkConversions(reader);
     checkPrimitives(reader);
+    checkCarried(reader);
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
     if (!core.error.isEmpty) { throw new Error(core.error); }

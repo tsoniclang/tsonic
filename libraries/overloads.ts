@@ -1,7 +1,7 @@
 import { Fact, InputShape, Item } from "./links";
 import { Forms, inputText } from "./forms";
 import { Json } from "./json";
-import { Form, nameOf, parameter, spelling } from "./signatures";
+import { Form, nameOf, parameter } from "./signatures";
 
 function effects(item: mut<Item>, input: Form, position: uint32, receiver: boolean, escapes: boolean): void {
     const subject = receiver ? "receiver" : "input";
@@ -34,10 +34,20 @@ function safety(item: mut<Item>, docs: string): void {
     item.facts.add(new Fact("whole", 0, "requires", "text", item.id + ": " + parts[1].split("\n# ")[0].trim()));
 }
 
-function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): string {
+function carries(forms: Forms, result: Form, input: Form, receiver: boolean): boolean {
+    const binder = result.binder;
+    if (binder.isEmpty || !result.origin.isEmpty || result.waits) return false;
+    if (!receiver) return input.binder === binder;
+    if (input.conversion !== "&" && input.conversion !== "&mut") return false;
+    for (const local of forms.bounds.names) if (local === binder) return false;
+    return true;
+}
+
+function inputs(item: mut<Item>, forms: Forms, list: uint32, result: mut<Form>): string {
     const j: borrow<Json> = forms.doc.json;
     let args: string[] = [];
     let seen = new Set<string>();
+    let providers: string[] = [];
     let position: uint32 = 0;
     for (const pair of j.children(list)) {
         const name = forms.scalarOwner && j.text(j.first(pair)) === "self" ? "arg0" : nameOf(j, pair, position);
@@ -54,8 +64,8 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
         item.link.inputs.add(text);
         item.link.names.add(name);
         item.link.conversions.add(input.conversion);
-        const generic = j.field(parameter(j, pair), "generic");
-        const carried = !generic.isEmpty && generic !== "Self" && item.link.result === spelling(generic);
+        const carried = carries(forms, result, input, receiver);
+        if (carried) providers.add(name);
         const raw = j.get(parameter(j, pair), "raw_pointer");
         if (raw !== 0) {
             if (!item.link.unsafe) safety(item, "The address is valid for the call only. Check count, layout and initialization on every exit.");
@@ -64,8 +74,11 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
                 item.facts.add(new Fact(receiver ? "receiver" : "input", position, "writes", mode, item.link.immediate === "none" ? "none" : mode));
             }
         }
-        effects(item, input, position, receiver, carried || (" | " + origin + " | ").contains(" | " + name + " | "));
+        effects(item, input, position, receiver, carried || (" | " + result.origin + " | ").contains(" | " + name + " | "));
         if (!receiver) { position += 1; }
+    }
+    if (providers.count !== 0 && item.link.inputs.count > 1) {
+        result.text = "origins<" + result.text + ", " + providers.join(" | ") + ">";
     }
     return args.join(", ");
 }
@@ -145,11 +158,11 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     }
     item.requiresTypes(forms.bounds.dependencies);
     item.requiresForm(result);
+    const fixed = inputs(item, forms, j.get(sig, "inputs"), result);
     item.link.result = result.text;
-    const fixed = inputs(item, forms, j.get(sig, "inputs"), result.origin);
     const args = extra(item, fixed, tail);
     if (!item.reason.isEmpty) { return; }
-    item.link.conversions.add(result.conversion);
+    item.link.conversions.add(forms.leaf(result));
     for (const fact of forms.bounds.proven) item.link.proven.add(fact);
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
     for (let i: uint32 = 0; i < forms.bounds.names.count; i += 1) {

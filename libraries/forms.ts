@@ -137,10 +137,12 @@ export class Forms {
         if (name === "Self" && this.scalarOwner) return primitive(this.owner, side);
         if (name === "Self") return this.owner.isEmpty ? missing("unbound Self") : direct(this.owner, false);
         const text = spelling(name);
-        for (const variable of this.bounds.names) if (variable === text) return direct(text, false);
+        let value = direct(text, false);
+        value.binder = text;
+        for (const variable of this.bounds.names) if (variable === text) return move(value);
         const j: borrow<Json> = this.doc.json;
         for (const param of j.children(j.get(j.get(this.parent, "generics"), "params"))) {
-            if (j.field(param, "name") === name && j.get(j.get(param, "kind"), "type") !== 0) return direct(text, false);
+            if (j.field(param, "name") === name && j.get(j.get(param, "kind"), "type") !== 0) return move(value);
         }
         return missing("unbound implementation type " + name);
     }
@@ -418,12 +420,9 @@ export class Forms {
 
     // Record the conversion leaf before a surrounding form rewrites its type.
     // Rust parameter identifiers cannot contain either delimiter.
-    private leaf(form: Form): string {
-        if (form.conversion !== "direct") { return form.conversion; }
-        for (const parameter of this.bounds.names) {
-            if (form.text === parameter) { return "param(" + parameter + ")"; }
-        }
-        return form.conversion;
+    leaf(form: Form): string {
+        if (form.conversion !== "direct" || form.binder.isEmpty) return form.conversion;
+        return "param(" + form.binder + ")";
     }
 
     private container(type: uint32, kind: string, length: string, side: string): Form {
@@ -437,6 +436,7 @@ export class Forms {
         if (value.text === "void") { return missing(kind === "vec" ? "Vec<()> carries only a count. Return its length from a Rust wrapper." : "A unit element has no Tsonic value. Use a named Rust type."); }
         const conversion = this.leaf(value);
         value.conversion = conversion;
+        if (!optional) value.binder = "";
         const copied = kind === "option" && copiedInput(value);
         if (kind === "option") {
             if (value.text.split(" | null").count > 1) { return missing("Nested Option loses the distinction between None and Some(None). Use a Rust wrapper with an enum for the cases."); }

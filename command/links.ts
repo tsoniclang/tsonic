@@ -17,7 +17,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { Reader, applicationModules, installedModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
-import { closeLink, compareAt, compareClass, CallbackShape, Declaration, Match } from "../libraries/native";
+import { closeLink, closeMember, compareAt, compareClass, CallbackShape, Declaration, Match } from "../libraries/native";
 import { optionalPayload } from "@program/types/type-contents";
 import { ExternalType } from "../src/selection/native";
 import { OutputStructs } from "../src/selection/structs";
@@ -77,7 +77,6 @@ function duringOnly(row: External, index: uint32): boolean {
 
 function declaration(program: Program, row: External, module: string): Declaration {
     const signature = row.signature;
-    const owner = row.application.owner;
     const declaring = row.declaringClass;
     const prefix = declaring === null ? "" : program.name(declaring) + "::";
     const name = row.constructs() ? "new" : row.name;
@@ -98,11 +97,7 @@ function declaration(program: Program, row: External, module: string): Declarati
     const waits = program.types.kind(signature.result).same(kindTask);
     let wanted = new Declaration(path, 0, result, row.rules.effects.mayFail, waits);
     wanted.receiver = signature.receiver;
-    if (owner !== null) {
-        for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
-            wanted.ownerArguments.add(textOfType(program, program.types.argument(owner, i)));
-        }
-    }
+    wanted.ownerArguments = ownerArguments(program, row);
     const condition = row.rules.effects.condition;
     if (condition !== null) wanted.requires = condition;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
@@ -192,7 +187,7 @@ export class NativeFiles {
             const link = reader.find(row.rules.id);
             if (link === null) this.resolve(plan, program, key, options, output);
             else {
-                const closed = closeLink(link, actuals(program, row));
+                const closed = importedMember(program, row, reader, link);
                 supply(options, program, key, closed, output);
             }
         }
@@ -367,6 +362,28 @@ export class NativeFiles {
         const matched = compareAt(lib, wanted, actuals(program, row));
         supply(options, program, key, matched, output);
     }
+}
+
+function ownerArguments(program: Program, row: External): string[] {
+    const owner = row.application.owner;
+    let argumentsOfOwner: string[] = [];
+    if (owner !== null) {
+        for (let i: uint32 = 0; i < program.types.argumentCount(owner); i += 1) {
+            argumentsOfOwner.add(textOfType(program, program.types.argument(owner, i)));
+        }
+    }
+    return move(argumentsOfOwner);
+}
+
+function importedMember(program: Program, row: External, reader: Reader, link: Link): Match {
+    const owner = row.application.owner;
+    const params = actuals(program, row);
+    if (owner === null || program.types.argumentCount(owner) === 0) return closeLink(link, params);
+    const layout: borrow<ClassLayout | null> = program.classLayout(owner);
+    const id = layout === null ? null : layout.form.external;
+    const typeLink = id === null ? null : reader.find(id);
+    if (typeLink === null) return new Match(null, link.path + ": missing generic owner");
+    return closeMember(link, params, typeLink, ownerArguments(program, row));
 }
 
 function actuals(program: Program, row: External): string[] {

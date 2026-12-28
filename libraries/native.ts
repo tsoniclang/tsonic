@@ -152,9 +152,22 @@ function conversions(link: Link, closed: mut<Link>): string {
                 spelling === "mut<Slice<" + parameter + ">>") { return "a loan would point into converted string storage"; }
         }
         if (form.contains("param(")) { return "unbound native conversion parameter"; }
-        closed.conversions[i] = form;
+        closed.conversions[i] = form === "option(direct)" ? "direct" : form;
     }
     return "";
+}
+
+// Only the leading arguments are method arguments in the Rust call.
+export function closeMember(link: Link, actuals: string[], owner: Link, argumentsOfOwner: string[]): Match {
+    if (link.parameters.count !== actuals.count || owner.parameters.count !== argumentsOfOwner.count) {
+        return new Match(null, link.path + ": wrong method or owner argument count");
+    }
+    let combined = link.copy();
+    let values: string[] = [];
+    for (const argument of actuals) values.add(argument);
+    for (const parameter of owner.parameters) combined.parameters.add(parameter);
+    for (const argument of argumentsOfOwner) values.add(argument);
+    return closeLink(combined, values);
 }
 
 // Keep the cached template independent of every reached application.
@@ -259,18 +272,12 @@ function select(lib: Library, declaration: Declaration, supplied: string[] | nul
     }
     const template: borrow<Link> = lib.items[found].link;
     if (supplied !== null) {
-        if (declaration.ownerArguments.count === 0) return compareTypes(template, declaration, supplied, false);
-        // Method parameters stay first. Only those positions appear in Rust's method turbofish.
+        if (declaration.ownerArguments.count === 0) return compareTypes(closeLink(template, supplied), declaration, false);
         const owner = lib.items[found].owner;
         for (const item of lib.items) {
             if (!item.type || item.id !== owner) continue;
-            if (item.link.parameters.count !== declaration.ownerArguments.count) break;
-            let combined = template.copy();
-            let values: string[] = [];
-            for (const argument of supplied) values.add(argument);
-            for (const parameter of item.link.parameters) combined.parameters.add(parameter);
-            for (const argument of declaration.ownerArguments) values.add(argument);
-            return compareTypes(combined, declaration, values, false);
+            let closed = closeMember(template, supplied, item.link, declaration.ownerArguments);
+            return compareTypes(move(closed), declaration, false);
         }
         return new Match(null, declaration.path + ": missing generic owner or wrong owner argument count");
     }
@@ -286,11 +293,10 @@ function select(lib: Library, declaration: Declaration, supplied: string[] | nul
         if (argument.isEmpty) { return new Match(null, declaration.path + ": missing type argument " + parameter); }
         actuals.add(argument);
     }
-    return compareTypes(template, declaration, actuals, true);
+    return compareTypes(closeLink(template, actuals), declaration, true);
 }
 
-function compareTypes(template: Link, declaration: Declaration, actuals: string[], checkBounds: boolean): Match {
-    let matched = closeLink(template, actuals);
+function compareTypes(matched: owned<Match>, declaration: Declaration, checkBounds: boolean): Match {
     const link: borrow<Link | null> = matched.link;
     if (link === null) { return new Match(null, matched.error); }
     const reason = difference(declaration, link, checkBounds);
