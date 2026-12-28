@@ -21,7 +21,10 @@ or GC reachability test decides a language end.
   for region joins. Launch one void job on a fresh thread. The binding
   retains the unaccepted job on start failure. Join waits once or
   disposal detaches. Results, including detached results, live only in
-  the ets shared slot.
+  the ets shared slot. For pooled work submit the owned Action once
+  through Task.Run and return void on acceptance. The ets job owns
+  completion, including failure. Both submission paths receive callbacks
+  with fresh executor evidence. No caller executor crosses the handoff.
 * WordAccess.cs supplies the full memory fence and safe layout queries.
   Keep volatile access in the raw source using Volatile at the exact
   integer width. Use the existing U3 proof for a naturally aligned live
@@ -36,9 +39,6 @@ or GC reachability test decides a language end.
   scope. A key identifies the same header and payload throughout
   its scope, including when two types have identical CLR layouts.
   The package constructs, clones and ends every user value.
-* Timer.cs supplies monotonic waiting to the caller registration.
-  The ets driver owns references and revocation. Dispatch only through
-  the supplied executor. Do not synthesize scope or registration metadata.
 * Pointers.cs uses U3 only for native storage. Allocate by the checked
   byte product and free once. Project a bounded raw span only under
   the pointer grant. Checked loans retain the origin. Managed slices
@@ -81,7 +81,9 @@ Thread and executor slots are confined to their owner. Use a ThreadStatic
 registry for the present thread and one ScopeSlots on each executor.
 On publication link an owned void job to the preceding publication.
 Seal admission before draining. Clear the lookup and run all jobs in
-reverse publication order, preserving the first failure. The executor
+reverse publication order. Detach each job before invoking it. After
+all jobs have run, propagate the last escaping failure, which replaces
+any earlier job or cleanup failure under shared part 8. The executor
 ends before thread retirement. The outermost owner of a dedicated
 thread retires its thread slots in finally, before join returns, even on
 a job failure. A launch, callback, or pooled job does not end its thread.
@@ -95,11 +97,18 @@ Executor is a platform owner. Its checked constructor records the current
 thread. enter invokes its one synchronous callback with the receiver
 as hidden executor, without ambient lookup or a second pump. Only this
 callback has receiver executor evidence. Operations with caller evidence
-take that executor first. The executor owns its slots and a wake signal.
+take that executor first. The native executor owns only its slots.
 Close seals entry and drains the slots on both exits. Dispose also closes
-an unentered owner. Late wake delivery must be inert. Keep dispatch,
-idle accounting, and timer references in ets. A native task completion
-may notify the owner but never runs the user continuation in its place.
+an unentered owner. The ets driver owns the broker pair, notifications
+and idle accounting. Common executor/timer.ts alone owns registration,
+references, deadlines and revocation. There is no native timer module.
+
+For hidden class contents under shared part 14, state both Allocation
+positions as stored. Both reservation positions are pending through
+publication or abandonment. Pointer carries only an address. Its type
+argument is absent from the handle, with raw rights and lifetime proved
+independently at each access. These facts belong to the class and do
+not describe the type parameters of factory functions.
 
 The terminal token, the terminal observation and the mode operation
 are direct service exports. The common package owns the per-executor

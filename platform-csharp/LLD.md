@@ -516,8 +516,8 @@ author supplies the bounded parameter contract. No name implies a role.
 The scope body has a fresh token for one synchronous invocation. The
 token accepts one owned environment per launch, preserving any loans
 until the enclosing call joins. Join all registered workers in registration
-order on both exits. The first worker failure in that order replaces a
-body failure. Never detach a bounded job. Tsonic.Native.ScopeBody<Group>
+order on both exits. The last escaping join failure in that order replaces any
+preceding failure of the body or another join. Never detach a bounded job. Tsonic.Native.ScopeBody<Group>
 lends the token for the call. Reserve space before BoundedJob.Start
 transfers the job and returns its one join action.
 
