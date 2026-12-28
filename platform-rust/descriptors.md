@@ -11,7 +11,7 @@ the lock before any blocking work. Close removes the owner under the same
 lock, retires registrations and disallows new acquisitions. Outstanding
 claims keep the owner alive. The last claim releases an owned descriptor,
 never a borrowed standard descriptor. No operation turns an external
-number into an owner. Readiness and reference state stay at the executor.
+number into an owner. The common broker owns readiness. The reference flag lives in the common source.
 
 A nonempty read and every write attempt one transfer. Use explicit-offset operations for
 positioned I/O, retaining the shared position. Preserve short transfers,
@@ -50,12 +50,13 @@ of the File from that lease and fails on a borrowed standard stream.
 `io.descriptor` observes its number while the lease lives. Never retain
 the number beyond the last use of the lease.
 
-`io.close` takes the open value once, invalidates the registration
-and wakes its waiters as specified in §7. `io.ready` creates one
-cancellable interest in the requested direction. `io.reference`
-adjusts executor liveness for present and future interests. Both
-operations use the registration itself. Close and cancellation retire
-the corresponding interest before the last lease can disappear.
+`io.close` takes the open value once and invalidates the registration.
+The common broker holds a lease through each wait and retires the
+interest on close or cancellation before giving up the lease. The
+third input of suspend reads the ordinary reference flag on the
+owner thread. A change affects existing waits as well as new waits.
+The Rust endpoint supplies neither a second interest table nor an
+executor reference flag.
 Check a renamed declaration, a wrong role, an expired loan, a second
 close and two overlapping claims that outlive retirement.
 
