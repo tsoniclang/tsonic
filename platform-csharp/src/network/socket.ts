@@ -1,16 +1,11 @@
 import { IPAddress, IPEndPoint, SocketAddress } from "System.Net";
-import { SocketFlags } from "System.Net.Sockets";
+import { SocketFlags, SocketException, SocketOptionLevel, SocketOptionName } from "System.Net.Sockets";
 import { AddressFamily, ProtocolType, Socket, SocketShutdown, SocketType } from "System.Net.Sockets";
-import { CancellationTokenSource } from "System.Threading";
+import { Convert } from "System";
 import { Address, Option, Packet } from "./types";
 import { addressOf, endpoint } from "./address";
 import { applyOption } from "./options";
-import type { Endpoint } from "../io";
-
-function socket(port: Endpoint): Socket {
-    if (!is<Socket>(port)) throw new Error("ENOTSOCK: Expected socket");
-    return port;
-}
+import { Endpoint } from "../io";
 
 function familyOf(family: int32): AddressFamily {
     if (family === 4) return AddressFamily.InterNetwork();
@@ -22,7 +17,7 @@ function familyOf(family: int32): AddressFamily {
 function publish(value: Socket): Endpoint {
     try {
         value.Blocking(false);
-        return value;
+        return new Endpoint(value);
     } catch (error) {
         value.Dispose();
         throw move(error);
@@ -37,60 +32,56 @@ export function open(family: int32, datagram: boolean): Endpoint {
 }
 
 export function bind(port: Endpoint, address: Address): void {
-    socket(port).Bind(endpoint(address));
+    port.socket().Bind(endpoint(address));
 }
 
 export function listen(port: Endpoint, backlog: int32): void {
-    socket(port).Listen(backlog);
+    port.socket().Listen(backlog);
 }
 
-export async function connect(port: Endpoint, address: owned<Address>): Task<void> {
-    const cancel = new CancellationTokenSource();
-    let finished = false;
-    try {
-        await socket(port).ConnectAsync(endpoint(address), cancel.Token()).AsTask();
-        finished = true;
-    } finally {
-        try {
-            if (!finished) cancel.Cancel();
-        } finally {
-            cancel.Dispose();
-        }
-    }
+export function connect(port: Endpoint, address: Address): boolean {
+    port.socket().Connect(endpoint(address));
+    return true;
+}
+
+export function finishConnect(port: Endpoint): void {
+    const value = port.socket().GetSocketOption(SocketOptionLevel.Socket(), SocketOptionName.Error());
+    const code = Convert.ToInt32(value);
+    if (code !== 0) throw new SocketException(code);
 }
 
 export function datagramPeer(port: Endpoint, address: Address | null): void {
-    const value = socket(port);
+    const value = port.socket();
     if (address === null) value.Disconnect(true);
     else value.Connect(endpoint(address));
 }
 
 export function name(port: Endpoint, peer: boolean): Address {
-    const value = socket(port);
+    const value = port.socket();
     const selected = peer ? value.RemoteEndPoint() : value.LocalEndPoint();
     if (selected === null) throw new Error("ENOTCONN: Socket address unavailable");
     return addressOf(selected);
 }
 
 export function halfClose(port: Endpoint): void {
-    socket(port).Shutdown(SocketShutdown.Send());
+    port.socket().Shutdown(SocketShutdown.Send());
 }
 
 export function setOption(port: Endpoint, request: Option): void {
-    applyOption(socket(port), request);
+    applyOption(port.socket(), request);
 }
 
 export function bufferSize(port: Endpoint, sending: boolean): uint32 {
-    const value = socket(port);
+    const value = port.socket();
     return uint32(sending ? value.SendBufferSize() : value.ReceiveBufferSize());
 }
 
 export function accept(port: Endpoint): Endpoint | null {
-    return publish(socket(port).Accept());
+    return publish(port.socket().Accept());
 }
 
 export function receive(port: Endpoint): Packet | null {
-    const value = socket(port);
+    const value = port.socket();
     const family = value.AddressFamily();
     const from = new SocketAddress(family);
     const host = family === AddressFamily.InterNetworkV6() ? IPAddress.IPv6Any() : IPAddress.Any();
@@ -103,7 +94,7 @@ export function receive(port: Endpoint): Packet | null {
 }
 
 export function send(port: Endpoint, data: Slice<uint8>, destination: Address | null): boolean {
-    const value = socket(port);
+    const value = port.socket();
     const flags = SocketFlags.None();
     const sent = destination === null ? value.Send(data, flags) : value.SendTo(data, flags, endpoint(destination));
     if (uint32(sent) !== data.count) throw new Error("EMSGSIZE: Incomplete datagram send");
