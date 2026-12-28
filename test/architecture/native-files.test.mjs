@@ -50,12 +50,6 @@ const remaining = [
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
-    {
-        path: "common/src/hash/engine.js.ts",
-        decision: "Core 2026-12-28 A-2483 and Claude 251, 282. Only JavaScript selects the host digest engine.",
-        measurements: "One named re-export of Engine and zero bodies. LLD-crypto §6.",
-        tests: "test/contracts/common/hash.ts"
-    },
     ...["js", "csharp"].map(target => ({
         path: `common/src/hash/equal.${target}.ts`,
         decision: "Core 2026-12-28 A-2483 and Claude 282. Select the host byte comparison independently of Engine.",
