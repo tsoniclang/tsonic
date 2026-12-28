@@ -141,7 +141,7 @@ A slice is always a loan in the checked program. The emitter gets its type from 
 | `m.remove(k)`, `m.replace(k,v)` | Use Optional for the old value. Convert to another union by taking the present value or ending the empty Optional. See §8. |
 | `pop` | `poplast` of the runtime: `None` if it is empty, else `pop()`. If the result is another union than `Optional` of the element, the test is written, with the conversion of the element on one side. |
 | `remove(i)` | the check, then `pop(i)`, which moves the later elements down |
-| `exchange(i, j)` | For arrays, lists and slices, `exchangeat` checks both indices and uses `unsafe_swap_elements` on the span when the indices differ. |
+| `exchange(i, j)` | For arrays, lists and slices, `exchangeat` checks both indices and uses `swap_elements` on the span when the indices differ. |
 | `replace` of a place | `exchangeplace` of the runtime: takes the value and writes the new one. No loan is stored for it. |
 | `clear` and shrinking `resize` | commit the new length before ending removed values. Preserve capacity. Drain detached claims in reverse through the supplied range and failures |
 | larger `resize` | copies of the third input with the copy function of the type |
@@ -151,7 +151,7 @@ A slice is always a loan in the checked program. The emitter gets its type from 
 
 For UnpackList read pattern(body, id) once. Clip intervals to the original count. Use each supplied destination, including the open last interval. Keep named positions in source order.
 
-Use the saved index after the check. Only access `unsafe_get` on its admitted path. A current Element position projects directly from the same base. Indexing elsewhere retains its own check. Evaluate range limits before lending a Span. Use shared part 0, Part and PartToChange for the defaults and order of faults.
+Use the saved index after the check. Use a checked native subscript. Only the explicitly acknowledged index outside test mode reaches the separate helper of [lowering §7](../lowering.md#7-checked-collection-access-and-presence-7-8-11-12-22-25). A current Element position projects directly from the same base. Indexing elsewhere retains its own check. Evaluate range limits before lending a Span. Use shared part 0, Part and PartToChange for the defaults and order of faults.
 
 **Prefix storage.** `emit/slots/append` consumes `prefix(write)`. Index each step once by operation id. Follow Direct to its producer. Arm names a store by Choose id and side. During ordinary emission fill the common prepared slot on the executed side only. Share a build after a choice. Preserve the tag or absence of each Widen. Keep a destination through the exact address dependencies in its uses. This index replaces all inspection of neighboring statements.
 
@@ -217,7 +217,7 @@ When the columns of a map without gaps have to grow and its table is at least ha
 - For builtReplace and builtPut use shared part 0, Steps of built-in calls. On a hit keep the stored key and end the incoming duplicate. Transfer the old value on replacement. Set operations reuse the same probes. Reserve room in both columns and table.
 - The entry index preserves insertion order. In `m.set(a,x); m.set(b,y); m.set(a,z)` iterate a then b. Remove a and reinsert it to get b then a. `find` followed by an update at the found index keeps the row in place. Preserve average constant lookup, insertion and removal cost with the load and gap limits above. An ordered table alone gives no bound on accumulated gaps.
 - `Find` uses a native `Int` wide enough for all UInt32 indices and missing entries. Use the same width for table positions and traversal. Convert the hash to Int before masking. Keep hashes separate from positions. `builtFound` tests presence. Use the same present row for both EntryStep projections (part 4 §9). Key hashing must agree with the equality of the closed key type.
-- `builtPut` keeps a saved incoming value while the old value is detached. Finish installation in EndRemaining on either route. For clear retain the allocation while draining detached entries. Reserve room before committing a new row. Part 3 §9 supplies stepped release. Clearing preserves list and map capacity through success and failure. Refill to the previous count needs no growth.
+- `builtPut` keeps the incoming value and a loan of the selected optional while its old payload is detached. Finish installation in EndRemaining on either route. For clear retain the allocation while draining detached entries. Reserve room before committing a new row. Part 3 §9 supplies stepped release. Clearing preserves list and map capacity through success and failure. Refill to the previous count needs no growth.
 
 `Dict` preserves insertion order but leaves gaps after removal (P9). The table measures two hand-written probes. The prototype stores entries together. The runtime uses parallel lists, so these times describe the probes only.
 

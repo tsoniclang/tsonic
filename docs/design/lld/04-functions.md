@@ -124,7 +124,7 @@ var t_5 = Keep[List[String]]()
 var t_3: Pointer[String, ImmUnsafeAnyOrigin]
 if when:
     t_5.fill(splittext(name, "/", place))
-    t_3 = lend(t_5.at().unsafe_get(0))
+    t_3 = lend(t_5.at()[0])
 else:
     t_3 = lend(name)
 ```
@@ -136,7 +136,7 @@ else:
 | read | `x: T` | the place, or a value |
 | read of a union | the form selected by [part 3](03-loans-and-releases.md#4-loans-that-can-be-missing) | lend the stored arm or pass on its loan |
 | read, a native class or an owner that must keep its address | `ref[ImmUnsafeAnyOrigin] x: T` ([part 3](03-loans-and-releases.md#3-which-form-a-loan-gets)) | `lend(place)[]` |
-| `mut<T>` | `mut x: T` | the place, `rows.unsafe_get(i)` for an element with the base taken once, `p[]` for a stored loan for change |
+| `mut<T>` | `mut x: T` | the place, `rows[i]` for an element with the base taken once, `p[]` for a stored loan for change |
 | `owned<T>` | `var x: T` | `x^`, `x` for a plain value, or a new value |
 | `Slice<T>`, `mut<Slice<T>>` | `x: Span[T, wildcard]` | a part, or the whole |
 
@@ -465,7 +465,7 @@ has this shape, with generated names shortened
         var sum: Int32 = 0
         var i = 0
         while i < len(rows):
-            var row = rows.unsafe_get(i)
+            var row = rows[i]
             if row == limit:
                 raise makefailure("limit", "main.ts:4:31")
             sum += quotient(row, 2)
