@@ -29,6 +29,7 @@ import { emitModule, reserveModule } from "../emit/module.js";
 import { printModule } from "../printer/module.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { CSharpFile } from "./files.js";
+import { Symbols } from "../printer/types.js";
 import { startModule } from "./start.js";
 
 export class Exported implements ImplicitlyCopyable {
@@ -123,10 +124,11 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
     const main = selection.main;
-    if (main !== null) project.files.add(startModule(main, selection.waits));
+    let symbols = new Symbols(tree);
+    if (main !== null) project.files.add(startModule(symbols.method(main), selection.waits));
     const stubs = nativeSymbols(tree.methods);
     if (!stubs.isEmpty) project.files.add(new CSharpFile("generated/NativeSymbols.cs", stubs));
-    const parts = printModule(tree, needsFault(used), used.reader);
+    const parts = printModule(symbols, tree, needsFault(used), used.reader);
     for (const part of parts) {
         if (part.lines.count === 0) continue;
         const source = part.source;
@@ -140,13 +142,13 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
         project.files.add(new CSharpFile("generated/" + name + ".cs", part.text()));
     }
     if (layout.structs.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths)));
-    if (main === null && !options.internalOnly) publish(project, space, exports, layout.hosted, new Notices(tree, types));
+    if (main === null && !options.internalOnly) publish(symbols, project, space, exports, layout.hosted, new Notices(tree, types));
     // Let the command inspect exactly the transports used by the printer.
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
 }
 
-function publish(project: mut<CSharpProject>, space: string, exports: Publication[], hosted: Set<uint32>, notices: Notices): void {
+function publish(symbols: Symbols, project: mut<CSharpProject>, space: string, exports: Publication[], hosted: Set<uint32>, notices: Notices): void {
     if (hosted.count !== 0) {
         project.host = space + ".Host";
         project.runtime.add("async/Host.cs");
@@ -157,7 +159,7 @@ function publish(project: mut<CSharpProject>, space: string, exports: Publicatio
         for (const type of item.types) if (seen.add(type.name)) project.types.add(type.copy());
         project.exports.add(new Exported(item, space + "." + item.owner));
     }
-    project.files.add(new CSharpFile("generated/Exports.cs", library(space, exports, hosted, notices)));
+    project.files.add(new CSharpFile("generated/Exports.cs", library(symbols, space, exports, hosted, notices)));
 }
 
 function publicRuntime(exports: Publication[], used: mut<Runtime>): void {

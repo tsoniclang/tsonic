@@ -21,7 +21,7 @@ import { Plan } from "./slots/plan.js";
 import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import type { BodyList } from "@program/rows/body-list";
-import type { Closure, Instance } from "@core/bodies/function";
+import { type Closure, Instance } from "@core/bodies/function";
 import type { ClosureKey, InstanceKey } from "@core/storage/key";
 import { type Slot, isResult } from "@core/storage/slot";
 import type { Program } from "@program/rows/program";
@@ -42,6 +42,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
     }
     result = resultType(result, instance.signature.content.read(), instance.signature.content.owned());
     let routine = new Routine(method, result);
+    if (is<Instance>(instance)) routine.authored = instance.name;
     routine.sourceModule = program.site(instance.origin).module.position;
     if (instance.form.yields) {
         if (result.item === "") return internal("sequence item", at);
@@ -66,6 +67,8 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
             const name = slot.name;
             return internal("slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
         }
+        const source = slot.name;
+        if (source !== null && source.text !== null) routine.sourceNames.set(i, source.text);
         const actual = listSlot(layout.shapes, reads, method, new Id<Slot>(i), slot, type);
         routine.slots.add(variable(slot, actual, origins, instance.signature.receiver));
     }

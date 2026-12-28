@@ -73,10 +73,10 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
             continue;
         }
         if (index !== null) {
-            if (member.name === "KeyAt" || member.name === "ValueAt") name += `.${member.name}(v${index})`;
-            else if (native && name === base) name += member.name === "variable" ? `[(int)v${index}]` : `[${index}]`;
-            else if (member.inline) name += member.name === "variable" ? `.Data[(int)v${index}]` : `.Data[${index}]`;
-            else name += member.name === "variable" ? `.Element(v${index})` : `.Element(${index}U)`;
+            if (member.name === "KeyAt" || member.name === "ValueAt") name += `.${member.name}(${symbols.slots[index]})`;
+            else if (native && name === base) name += member.name === "variable" ? `[(int)${symbols.slots[index]}]` : `[${index}]`;
+            else if (member.inline) name += member.name === "variable" ? `.Data[(int)${symbols.slots[index]}]` : `.Data[${index}]`;
+            else name += member.name === "variable" ? `.Element(${symbols.slots[index]})` : `.Element(${index}U)`;
             continue;
         }
         name += "." + member.name;
@@ -103,7 +103,8 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
         else args.add(is<Reference>(arg) ? retainedPlace(symbols, arg) : `Loan.Snapshot(${operand(symbols, arg)})`);
     }
     const slot = value.slot;
-    const name = slot === null ? `${value.native ? "N" : value.direct ? (entry === "loan" ? "F" : entry) : "D"}${value.method}` : `I${value.method}_${slot}`;
+    const name = slot !== null ? `I${value.method}_${slot}` : value.native ? `N${value.method}` :
+        !value.direct ? `D${value.method}` : entry === "Ready" ? `Ready${value.method}` : `M0.${symbols.method(value.method)}`;
     const call = `${name}(${args.join(", ")})`;
     return value.address && entry !== "loan" ? call + ".Value" : call;
 }

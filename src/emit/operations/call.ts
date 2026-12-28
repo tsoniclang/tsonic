@@ -12,6 +12,7 @@ import type { Routine } from "../../tree/routine.js";
 import { patternCall } from "../values/pattern.js";
 import { createError, resourceCall } from "../values/shared.js";
 import { valueCall } from "./closure.js";
+import { type Constant, ScalarConstant } from "@core/storage/constant";
 import type { Slot } from "@core/storage/slot";
 import type { CallSignature } from "@core/storage/signature";
 import type { Alternatives } from "../../layout/view.js";
@@ -72,7 +73,8 @@ function invokeCall(shapes: Shapes, rows: Body, operation: Call, signature: Call
     for (let i: uint32 = invoke.slot === null ? 0 : 1; i < operation.inputs.count; i += 1) {
         const argument = rows.taken(rows.at(operation.inputs, i));
         const input = program.input(program.at(signature.inputs, i));
-        let value = argumentValue(shapes, argument, input.content.read());
+        const literal = is<Id<Constant>>(argument) && is<ScalarConstant>(program.value(argument));
+        let value = argumentValue(shapes, argument, input.content.read() && !literal);
         if (value === null) return null;
         if (is<Reference>(value) && input.content.owned() && storage(shapes, input.type)) value.take = true;
         const descriptor = loan(program, input.type, input.content.read());

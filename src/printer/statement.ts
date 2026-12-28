@@ -19,7 +19,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     if (policy !== null) return collect(`M0.R${policy}.End(ref ${place});`, value.collect);
     const group = value.group;
     const hook = value.hook;
-    let call = hook === null ? "" : `F${hook}(ref ${place});`;
+    let call = hook === null ? "" : `M0.${symbols.method(hook)}(ref ${place});`;
     if (group !== null) {
         const action = value.binding ? "Binding" : `S${group}`;
         if (value.push) return `Work<${action}>.Push(ref pending, ref ${place});`;
@@ -32,13 +32,13 @@ function release(symbols: Symbols, value: ReleaseValue): string {
 const enterWait = "{ bool wasInterrupted = Interrupted; try { ";
 const leaveWait = "} finally { if (!wasInterrupted && Interrupted) {";
 
-function suspension(value: Background | Wait | OnClose): string {
-    if (is<Background>(value)) return `v${value.task}.Background();`;
+function suspension(symbols: Symbols, value: Background | Wait | OnClose): string {
+    if (is<Background>(value)) return `${symbols.slots[value.task]}.Background();`;
     if (is<Wait>(value)) {
-        const call = `await v${value.task}.Wait(this)`;
+        const call = `await ${symbols.slots[value.task]}.Wait(this)`;
         const result = value.result;
         if (result === null) return enterWait + call + ";";
-        return enterWait + `var received = ${call}; ` + (value.install ? `v${result}.Set(received);` : `v${result} = received;`);
+        return enterWait + `var received = ${call}; ` + (value.install ? `${symbols.slots[result]}.Set(received);` : `${symbols.slots[result]} = received;`);
     }
     return leaveWait;
 }
@@ -69,21 +69,21 @@ function scan(symbols: Symbols, value: BeginScan | Scan): string {
     const slot = value.source;
     if (is<BeginScan>(value)) {
         const form = symbols.lists.get(slot);
-        const count = form === null ? `v${slot}.Count()` : `(uint)v${slot}.${form === "list" ? "Count" : "Length"}`;
+        const count = form === null ? `${symbols.slots[slot]}.Count()` : `(uint)${symbols.slots[slot]}.${form === "list" ? "Count" : "Length"}`;
         const extent = value.bounded ? ` uint extent${slot} = ${count};` : "";
         return `uint scan${slot} = 0;` + extent;
     }
     const target = value.result;
     const method = value.method;
-    if (method === null) return `bool more${target} = scan${slot} < extent${slot}; if (more${target}) v${target} = scan${slot}++;`;
-    return `bool more${target} = v${slot}.${method}(ref scan${slot}, out var read${target}); if (more${target}) v${target} = read${target};`;
+    if (method === null) return `bool more${target} = scan${slot} < extent${slot}; if (more${target}) ${symbols.slots[target]} = scan${slot}++;`;
+    return `bool more${target} = ${symbols.slots[slot]}.${method}(ref scan${slot}, out var read${target}); if (more${target}) ${symbols.slots[target]} = read${target};`;
 }
 
 // Use the reader at this request only. Step succeeds after Current,
 // so failure in either CLR call consumes the cursor before unwinding.
-function synchronous(value: RequestItem, iterator: boolean): string {
+function synchronous(symbols: Symbols, value: RequestItem, iterator: boolean): string {
     const id = value.result;
-    const cursor = `v${value.cursor}`;
+    const cursor = `${symbols.slots[value.cursor]}`;
     if (value.walk) return `bool more${id} = ${cursor}.Walk(Take${id});`;
     const relay = iterator && value.relay ? `if (Consumer != null) { turn${id} = default; more${id} = ${cursor}.Walk(Consumer); } else ` : "";
     return `${value.item} turn${id}; bool more${id} = false; ` + relay +
@@ -93,9 +93,9 @@ function synchronous(value: RequestItem, iterator: boolean): string {
         `else more${id} = ${cursor}.MoveNext(out turn${id});`;
 }
 
-function asynchronous(value: RequestItem): string {
+function asynchronous(symbols: Symbols, value: RequestItem): string {
     const id = value.result;
-    const cursor = `v${value.cursor}`;
+    const cursor = `${symbols.slots[value.cursor]}`;
     const move = `pendingMove${id}`;
     const reader = `moves${id}`;
     return `Turn<${value.item}> turn${id} = default; Advance<${value.item}>? ${move} = null; ` +
@@ -109,20 +109,20 @@ function asynchronous(value: RequestItem): string {
         `if (${move} != null) ${enterWait}turn${id} = await ${move};`;
 }
 
-function advance(row: Routine, value: RequestItem | IfEnded | ReceiveItem | Round): string {
+function advance(symbols: Symbols, row: Routine, value: RequestItem | IfEnded | ReceiveItem | Round): string {
     const target = value.result;
     const turn = `turn${target}`;
-    if (is<Round>(value)) return value.walk ? `bool Take${target}(${typeName(row.slots[target].type)} ${turn}) { v${target} = ${turn};` : "";
+    if (is<Round>(value)) return value.walk ? `bool Take${target}(${typeName(row.slots[target].type)} ${turn}) { ${symbols.slots[target]} = ${turn};` : "";
     if (is<IfEnded>(value)) {
         const id = value.operation;
         // Exhaustion leaves the protected region by a jump before item delivery.
         const done = id === null ? "" : ` done${id} = true;`;
         return value.waits ? `if (!${turn}.More) {${done}` : `if (!more${target}) {${done}`;
     }
-    const cursor = `v${value.cursor}`;
-    if (is<RequestItem>(value)) return value.waits ? asynchronous(value) : synchronous(value, row.iterator && !row.asyncIterator);
+    const cursor = `${symbols.slots[value.cursor]}`;
+    if (is<RequestItem>(value)) return value.waits ? asynchronous(symbols, value) : synchronous(symbols, value, row.iterator && !row.asyncIterator);
     const item = value.waits ? turn + ".Item" : turn;
-    const take = value.install ? `v${target}.Set(${item});` : `v${target} = ${item};`;
+    const take = value.install ? `${symbols.slots[target]}.Set(${item});` : `${symbols.slots[target]} = ${item};`;
     if (value.walk) return "";
     if (row.iterator && !row.asyncIterator && value.relay) return "if (Consumer == null) " + take;
     return value.waits ? `${cursor} = ${turn}.Rest; ${take}` : take;
@@ -170,13 +170,13 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     const iterator = row.iterator;
     if (is<Park | EndPark>(value)) return producer(symbols, value, row);
     if (is<BeginScan | Scan>(value)) return scan(symbols, value);
-    if (is<RequestItem | ReceiveItem | IfEnded | Round>(value)) return advance(row, value);
-    if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
+    if (is<RequestItem | ReceiveItem | IfEnded | Round>(value)) return advance(symbols, row, value);
+    if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(symbols, value);
     if (is<BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
     if (is<Extend>(value)) return extend(symbols, value);
     if (is<ReleaseValue>(value)) return release(symbols, value);
     if (is<Storage>(value)) return "try {";
-    if (is<StorageEnd>(value)) return endStorage(value);
+    if (is<StorageEnd>(value)) return endStorage(symbols, value);
     if (is<Try>(value)) {
         const id = value.operation;
         const reset = value.reset;
@@ -190,9 +190,9 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     }
     if (is<Catch>(value)) {
         const filter = waits ? ` when (closing${value.slot} == Interrupted)` : "";
-        return `} catch (Fault caught${value.slot})${filter} { v${value.slot} = ErrorValue.Hold(caught${value.slot});`;
+        return `} catch (Fault caught${value.slot})${filter} { ${symbols.slots[value.slot]} = ErrorValue.Hold(caught${value.slot});`;
     }
-    if (is<Raise>(value)) return `throw v${value.slot}.Raise();`;
+    if (is<Raise>(value)) return `throw ${symbols.slots[value.slot]}.Raise();`;
     if (is<Guard>(value)) return `long way${value.id} = -1; ${waits ? "global::System.Exception" : "Fault"}? pending${value.id} = null; try {`;
     if (is<Passage>(value)) return `way${value.guard} = ${value.edge}; goto finish${value.guard};`;
     if (is<Finalize>(value)) {
@@ -212,7 +212,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
         if (iterator) return "yield break;";
         if (slot === null) return waits || resultType.keyword === "Unit" ? "return default;" : "return;";
         if (resultType.address) return `return loan${slot};`;
-        return resultType.storage() ? `return v${slot}.Take();` : `return v${slot};`;
+        return resultType.storage() ? `return ${symbols.slots[slot]}.Take();` : `return ${symbols.slots[slot]};`;
     }
     if (is<If>(value)) return `if (${expression(symbols, value.test, "")}) {`;
     if (is<Else>(value)) return "} else {";
@@ -257,9 +257,9 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
         if (target.address) return `${operand(symbols, target)} = ${next};`;
         const id = target.slot;
         if (waits && row.nativeSlots.has(id)) return `loan${id} = ${next};`;
-        if (!row.atBinding.has(id)) return `loan${id} = ${next}; v${id} = ref loan${id}.Value;`;
+        if (!row.atBinding.has(id)) return `loan${id} = ${next}; ${symbols.slots[id]} = ref loan${id}.Value;`;
         const mode = row.slots[id].mode === "in " ? "ref readonly" : "ref";
-        return `var loan${id} = ${next}; ${mode} var v${id} = ref loan${id}.Value;`;
+        return `var loan${id} = ${next}; ${mode} var ${symbols.slots[id]} = ref loan${id}.Value;`;
     }
     const native = target !== null && !target.constant && target.fields.count === 0 && symbols.lists.has(target.slot);
     if (target !== null && native && value.install && is<DefaultValue>(value.value)) return `${operand(symbols, target)} = [];`;
@@ -281,8 +281,8 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     return assign;
 }
 
-function endStorage(value: StorageEnd): string {
+function endStorage(symbols: Symbols, value: StorageEnd): string {
     let result = "} finally {";
-    for (const slot of value.slots) result += ` v${slot}.End();`;
+    for (const slot of value.slots) result += ` ${symbols.slots[slot]}.End();`;
     return result;
 }

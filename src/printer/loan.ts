@@ -25,7 +25,7 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
             place = choice;
             choice = "";
         } else if (index !== null) {
-            const key = name === "literal" ? `${index}U` : `v${index}`;
+            const key = name === "literal" ? `${index}U` : `${symbols.slots[index]}`;
             const access = name === "KeyAt" || name === "ValueAt" ? name : "Element";
             if (i === 0 && !value.constant && (symbols.lists.get(value.slot) ?? "") === "array") {
                 place = `Loan.Index(${place}.Source, ${key}, static (p, i) => ref p.Value[i])`;

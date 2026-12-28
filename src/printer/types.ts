@@ -1,10 +1,21 @@
+import { className } from "../layout/platform.js";
 import type { Type } from "../tree/type.js";
 import type { Tree } from "../tree/tree.js";
 import type { Routine, Variable } from "../tree/routine.js";
 
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
+function unique(name: string, taken: mut<Set<string>>): string {
+    const stem = className(name);
+    if (taken.add(stem)) return stem;
+    for (let n: uint32 = 2; ; n += 1) {
+        const next = `${stem}_${n}`;
+        if (taken.add(next)) return next;
+    }
+}
+
 export class Symbols {
+    readonly methods: Map<uint32, string>;
     lists: Map<uint32, string>;
     slots: string[];
     defaults: string[];
@@ -12,6 +23,18 @@ export class Symbols {
     private offsets: Map<uint32, uint32>;
 
     constructor(tree: Tree) {
+        let names = new Map<uint32, string>();
+        let taken = new Set<string>();
+        taken.add("M0");
+        for (const row of tree.methods) {
+            if (row.authored.isEmpty) continue;
+            names.set(row.method, unique(row.authored, taken));
+        }
+        for (const row of tree.methods) {
+            if (!row.authored.isEmpty) continue;
+            names.set(row.method, unique(`F${row.method}`, taken));
+        }
+        this.methods = move(names);
         this.lists = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
         let next: uint32 = 0;
@@ -30,9 +53,28 @@ export class Symbols {
         }
     }
 
+    method(id: uint32): string {
+        const name = this.methods.get(id);
+        if (name === null) throw new Error("Missing method name");
+        return name;
+    }
+
     enter(this: mut<Symbols>, row: Routine): void {
         this.lists = new Map<uint32, string>();
+        let taken = new Set<string>();
+        if (row.captures.count !== 0) taken.add("context");
+        if (row.outcome !== null) {
+            taken.add("flow");
+            taken.add("Execute");
+            taken.add("Interrupted");
+        }
+        if (row.savesFailure) taken.add("lastRelease");
+        if (row.collecting) taken.add("releaseError");
+        for (const id of row.kept) taken.add(`loan${id}`);
+        for (const name of row.sourceNames) this.slots[name.key] = unique(name.value, taken);
         for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+            if (!row.sourceNames.has(i)) this.slots[i] = unique(`v${i}`, taken);
+            this.defaults[i] = this.slots[i] + " = default!";
             const form = row.slots[i].type.listForm;
             if (!form.isEmpty) this.lists.set(i, form);
         }
@@ -64,11 +106,11 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
             const mode = variable.mode === "in " ? "ref readonly" : "ref";
             if (row.kept.has(slot)) lines.add(`        Loan<${type}> loan${slot} = default;`);
             lines.add(`        ${type} vacant${slot} = default!;`);
-            lines.add(`        scoped ${mode} ${type} v${slot} = ref vacant${slot};`);
+            lines.add(`        scoped ${mode} ${type} ${symbols.slots[slot]} = ref vacant${slot};`);
             continue;
         }
         if (row.kept.has(slot)) {
-            cell(lines, slot, type, "default!");
+            cell(symbols, lines, slot, type, "default!");
             continue;
         }
         const binding = variable.type.view && !row.result.view && type.startsWith("global::System.") ? "scoped " + type : type;
@@ -82,7 +124,7 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
     for (const entry of positions) lines.add(`        ${entry.key} ${declarations[entry.value].join(", ")};`);
 }
 
-export function cell(lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
+export function cell(symbols: Symbols, lines: mut<string[]>, slot: uint32, type: string, initial: string): void {
     lines.add(`        var loan${slot} = new Loan<${type}>(new Cell<${type}>(${initial}));`);
-    lines.add(`        ref ${type} v${slot} = ref loan${slot}.Value;`);
+    lines.add(`        ref ${type} ${symbols.slots[slot]} = ref loan${slot}.Value;`);
 }

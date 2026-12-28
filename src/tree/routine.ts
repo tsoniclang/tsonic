@@ -5,6 +5,8 @@ import type { Type } from "./type.js";
 
 export class Routine {
     immediate: Map<uint32, uint32> | null;
+    authored: string;
+    sourceNames: Map<uint32, string>;
     sourceModule: uint32;
     symbol: string | null;
     element: uint32 | null;
@@ -43,6 +45,8 @@ export class Routine {
 
     constructor(method: uint32, result: Type) {
         this.immediate = null;
+        this.authored = "";
+        this.sourceNames = new Map<uint32, string>();
         this.sourceModule = 0;
         this.symbol = null;
         this.element = null;

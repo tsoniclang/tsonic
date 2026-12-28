@@ -478,3 +478,20 @@ export async function main():Task<void> { const a = await nested(); if (a!==6) t
     assert.match(code, / = Ready\d+\(\);/);
     assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
 });
+
+test("R7 R12 keep function, argument and local spelling and pass scalar literals directly", () => {
+    const code = run(`function doWork(event:int32, taskID:int32): int32 {
+    let totalScore = event + taskID;
+    let v3 = totalScore + 4;
+    return v3;
+}
+export function main():void {
+    const result = doWork(3, 5);
+    if (result !== 12) throw new Error("names");
+}
+`);
+    assert.match(code, /int doWork\(int @event, int taskID\)/);
+    assert.match(code, /\btotalScore =/);
+    assert.match(code, /\bv3 =/);
+    assert.match(code, /M0\.doWork\(3, 5\)/);
+});

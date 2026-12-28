@@ -1,3 +1,4 @@
+import type { Symbols } from "./types.js";
 import type { Notices } from "./attribute.js";
 import { typeName } from "./types.js";
 import { projections } from "./projection.js";
@@ -105,7 +106,7 @@ class Output {
     }
 }
 
-function method(output: mut<Output>, row: Publication, hosted: boolean, notice: string, index: uint32): void {
+function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted: boolean, notice: string, index: uint32): void {
     let plan = new Arguments();
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         plan.add(row.inputs[i], row.waits && !row.inlineTask, row.parameters[i]);
@@ -122,7 +123,7 @@ function method(output: mut<Output>, row: Publication, hosted: boolean, notice: 
     if (plan.ends.count !== 0) output.calls.add("        try {");
     for (const convert of plan.conversions) output.calls.add(convert);
     if (plan.writes.count !== 0) output.calls.add("            try {");
-    const call = `M0.F${row.id}(${plan.args.join(", ")})`;
+    const call = `M0.${symbols.method(row.id)}(${plan.args.join(", ")})`;
     const transfer = row.result.handleId !== null;
     const exported = transfer ? `${row.result.native}.Encoded_Receive(result)` : converted(row.result, row.readResult && !row.result.type.scalar ? "result.Value" : "result");
     const empty = row.result.native === "void";
@@ -150,7 +151,7 @@ function method(output: mut<Output>, row: Publication, hosted: boolean, notice: 
     output.calls.add("    }");
 }
 
-export function library(namespaceName: string, rows: Publication[], hosted: Set<uint32>, notices: Notices): string {
+export function library(symbols: Symbols, namespaceName: string, rows: Publication[], hosted: Set<uint32>, notices: Notices): string {
     let output = new Output(namespaceName);
     if (hosted.count !== 0) {
         output.api.add("public static class Host {");
@@ -169,7 +170,7 @@ export function library(namespaceName: string, rows: Publication[], hosted: Set<
         output.api.add("{");
         for (let i: uint32 = 0; i < rows.count; i += 1) {
             const item: borrow<Publication> = rows[i];
-            if (item.owner === row.owner) method(output, item, hosted.has(item.id), notices.methods.get(item.id) ?? "", i);
+            if (item.owner === row.owner) method(symbols, output, item, hosted.has(item.id), notices.methods.get(item.id) ?? "", i);
         }
         output.api.add("}");
     }
