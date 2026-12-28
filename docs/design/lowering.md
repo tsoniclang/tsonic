@@ -1146,3 +1146,17 @@ the possible tails is needed.
 Check a nonfailing inner cleanup followed by a failing outer one
 on return, including exactly one discard and the successful path.
 Exercise the broker's own return in the installed application.
+
+### 24.6. Claim an owned failure before the first offer
+
+For the checked `failure.claim` role select the report factory as for
+`failure.detail`. Generate one ordinary local routine with the checked
+mutable argument. Read the report's `offered` field. Return false if set.
+Otherwise set it and return true. The checkout and update take place
+during one exclusive call with no failure, listener, copy or new task.
+Neither the text, location nor optional detail changes. No atomic
+operation is needed. The common owner dispatches listeners only after
+the exclusive call returns.
+
+Check two claims on the same report through a rethrow. The first
+succeeds, the second does not, and the message and detail survive.
