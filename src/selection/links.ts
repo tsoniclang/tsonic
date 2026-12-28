@@ -271,7 +271,10 @@ export class NativeParameter implements ImplicitlyCopyable {
 
 // The link of each external function that the output uses.
 export class FunctionLinks {
+    mixed: boolean;
+    backgrounds: boolean;
     subscription: TypeId | null;
+    readonly workers: IdList<TypeRow>;
     host: ExternalId | null;
     private rows: List<FunctionLink | RuntimeLink | ArchiveLink>;
     // By external function: the position of its row plus one.
@@ -290,6 +293,9 @@ export class FunctionLinks {
 
     constructor(program: Program, supplied: SuppliedLinks) {
         this.host = null;
+        this.mixed = false;
+        this.backgrounds = false;
+        this.workers = new IdList<TypeRow>();
         this.subscription = null;
         this.rows = createList<FunctionLink | RuntimeLink | ArchiveLink>();
         this.positions = zeros(program.externals());
@@ -384,13 +390,15 @@ export class FunctionLinks {
         const selected = operation(role);
         if (selected === null) return concat("No Mojo runtime operation for ", role);
         if (role === "failure.host") this.host = id;
-        if (role === "task.suspend") {
-            this.subscription = program.external(id).signature.result;
+        if (role === "task.suspend" || role === "task.background" || role === "task.spawn") {
+            this.mixed = true;
             this.states.intern("@suspend.serial");
             this.states.intern("@suspend.answers");
-            this.states.intern("@suspend.waiting");
-            this.states.intern("@suspend.ticket");
-            this.states.intern("@suspend.consumer");
+            this.states.intern("@suspend.consumers");
+            this.states.intern("@suspend.background");
+            if (role === "task.suspend") this.subscription = program.external(id).signature.result;
+            if (role === "task.background") this.backgrounds = true;
+            if (role === "task.spawn") this.workers.append(program.external(id).signature.result);
         }
         if (role === "loop.slot") {
             const owner = program.external(id).signature.result;
@@ -471,6 +479,11 @@ export class FunctionLinks {
 
     // The owner moves a single concrete entry frame in and out at resume and close.
     reserveEntry(this: mut<FunctionLinks>): void { this.states.intern("@entry.frame"); }
+
+    reserveTask(this: mut<FunctionLinks>, body: uint32, result: TypeId): void {
+        this.states.intern(concat("@coroutine.", decimal(body)));
+        this.states.intern(concat("@answer.", decimal(result.position)));
+    }
 
     // The callback table follows all states of native libraries.
     afterStates(): uint32 { return this.states.count(); }

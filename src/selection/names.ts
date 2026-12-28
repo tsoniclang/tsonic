@@ -87,9 +87,18 @@ export class OutputNames {
         this.callables = new Callables(program, order, layout.bodies);
         this.variants = new HostInstances(program, order.selection.kernels);
         this.frames = new FrameNames(program, order, layout, names, this.variants);
-        const subscriptions = functions.subscription !== null && executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.subscribe));
+        if (functions.mixed) {
+            for (let i: uint32 = 0; i < this.frames.count(); i += 1) {
+                const row = this.frames.row(i);
+                functions.reserveTask(row.body, row.result);
+            }
+            for (let i: uint32 = 0; i < functions.workers.count(); i += 1) {
+                const result = functions.workers.at(i);
+                functions.reserveTask(this.frames.count() + i, result);
+            }
+        }
         const driving = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.run));
-        const driver = driving ? entryDriver(program, names, subscriptions) : null;
+        const driver = driving ? entryDriver(program, names, functions.mixed) : null;
         if (driver !== null && driver.waiting) functions.reserveEntry();
         this.driver = driver;
         this.functions = move(functions);

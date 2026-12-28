@@ -139,16 +139,10 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
 function checkSubscriptions(order: OutputOrder, names: OutputNames): Refusal | null {
     const subscribed = names.functions.subscription;
     if (subscribed === null) return null;
-    const driver = names.driver;
     const executor = names.executor;
     const selection: borrow<Selection> = order.selection;
     if (executor === null || !selection.index.body(selection.bodies.instance(executor.subscribe))) {
         return new Refusal("MOJO_LINK", "A suspension needs the checked subscription provider", null);
-    }
-    for (let i: uint32 = 0; i < names.frames.count(); i += 1) {
-        const frame = names.frames.row(i);
-        if (driver !== null && driver.waiting && frame.body === driver.main.position) continue;
-        if (frame.result.same(subscribed)) return new Refusal("MOJO_LINK", "A suspension and a native task need separate producers", null);
     }
     for (let i: uint32 = 0; i < rowCount(names.frames.answers); i += 1) {
         if (rowAt(names.frames.answers, i).result.same(subscribed)) {

@@ -1,4 +1,4 @@
-import { stopWait } from "../adapters/subscription.js";
+import { watch, stopWait } from "../adapters/subscription.js";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 // Lowering §34.2. The common loop calls a single step of the entry. No task handle escapes.
 import type { Id } from "@base/identity/id";
@@ -66,7 +66,7 @@ function suspended(link: mut<Link>, driver: Driver, type: Id<Type>, fresh: Expre
     const head = member(link.tree, base, "head");
     const stopping = member(link.tree, head, "closing");
     add(link, body, new Assign(stopping, closing));
-    stopWait(link, loop, closing, head, body);
+    stopWait(link, loop, closing, frame, body);
     const step = method1(link.tree, frame, "step", loop);
     const finished = link.runtime(runtimeStepends);
     const terminal = reference(link.tree, finished);
@@ -82,6 +82,7 @@ function suspended(link: mut<Link>, driver: Driver, type: Id<Type>, fresh: Expre
     const finish = link.tree.block(check);
     add(link, body, new If(complete, finish, null));
 
+    watch(link, loop, frame, body);
     const maker = typeValue(link.tree, optional);
     const transfer = take(link.tree, held);
     const parked = invoke1(link.tree, maker, transfer);
@@ -118,6 +119,10 @@ function target(link: mut<Link>, id: InstanceId, loop: ExpressionId, inputs: mut
 export function writeDriver(link: mut<Link>, driver: Driver, type: Id<Type>, fresh: ExpressionId): void {
     if (driver.waiting) suspended(link, driver, type, fresh);
     else resume(link, driver, type, fresh);
+    writeStart(link, driver);
+}
+
+export function writeStart(link: mut<Link>, driver: Driver): void {
     const plan: borrow<ExecutorPlan | null> = link.names.executor;
     if (plan === null) throw new Error("Missing checked executor for main");
     const enter = plan.enter;

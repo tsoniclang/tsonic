@@ -259,8 +259,7 @@ function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, in
         return link.tree.types.add(new Type(name, run));
     }
     if (kind.same(kindTask)) {
-        const suspended = link.names.functions.subscription;
-        if (suspended !== null && suspended.same(type)) {
+        if (link.names.functions.mixed) {
             const name = link.common("SubscriptionTask");
             return link.plain(name);
         }

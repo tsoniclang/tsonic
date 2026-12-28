@@ -34,6 +34,7 @@ import { writeFrames } from "./types/frames.js";
 import { Link, placeText } from "./frame/link.js";
 import { instanceBody } from "./routine.js";
 import { writeSequence } from "./types/sequence.js";
+import { writeStart } from "./types/driver.js";
 import { writeCells } from "./types/cell.js";
 import { writeSteps } from "./releases/step.js";
 import { writeStruct } from "./types/struct.js";
@@ -60,6 +61,7 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
         const code = waits ? activation(link, program, layout, body) : instanceBody(link, program, layout, id, new IdList<Parameter>());
         const driver = link.names.driver;
         if (driver === null || !driver.waiting || !id.same(driver.main)) link.item(new FunctionItem(name, code));
+        if (driver !== null && driver.synchronous && id.same(driver.main)) writeStart(link, driver);
         if (host === null) break;
     }
     link.gpu.host = null;

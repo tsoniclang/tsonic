@@ -1,3 +1,4 @@
+import { taskForm } from "@core/bodies/function";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { ActionId, Release } from "@core/bodies/release";
@@ -41,6 +42,7 @@ export function childOf(link: Link, source: Source, id: OperationId, operation: 
         if (inside) throw new Error("A contained call must have a known frame");
         return null;
     }
+    if (link.names.functions.mixed && link.layout.bodies.form(source.program, body).same(taskForm)) return null;
     const pending = link.names.frames.at(body).inputs !== null;
     if (pending ? !stays : !inside) return null;
     const traversal = source.layout.frames.traversal(source.body, id, source.running);

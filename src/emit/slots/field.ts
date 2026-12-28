@@ -37,6 +37,7 @@ export class FrameFields {
         // The receiver of the fieldwise initializer and the runtime members.
         names.take(0, "self");
         names.take(0, "base");
+        names.take(0, "awaited");
         names.take(0, "step");
         names.take(0, "drop");
         this.names = move(names);

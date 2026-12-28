@@ -187,10 +187,13 @@ function owner(link: mut<Link>, payload: TypeId): void {
     let methods = new IdList<Method>();
     const first = initializing(link, arc, false);
     const another = initializing(link, arc, true);
-    const end = ending(link, payload);
     methods.append(link.tree.methods.add(first));
     methods.append(link.tree.methods.add(another));
-    methods.append(link.tree.methods.add(end));
+    // A weak-only layout has no strong end and no selected payload release.
+    if (link.layout.demand.release(payload)) {
+        const end = ending(link, payload);
+        methods.append(link.tree.methods.add(end));
+    }
     const name = link.common(concat("SharedOwner_", decimal(payload.position)));
     const layout = new StructForm(link.layout.reads(payload), link.layout.changes(payload), copyWritten, new StructEnd(null, null), null);
     const rows = link.tree.fields.run(fields);
