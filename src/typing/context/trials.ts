@@ -9,7 +9,8 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import type { ParameterList, PassingMode, TypeId, TypeRow } from "../../types/rows/type-rows.js";
+import type { Types } from "../../types/formation/formation.js";
+import type { ParameterList, PassingMode, TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 import { Unresolved } from "../rows/returned.js";
 
 function token(access: PassingMode): uint32 {
@@ -41,6 +42,27 @@ export class BodyFit implements ImplicitlyCopyable {
     }
 }
 
+// One substitution at one call. Written arguments see exactly the same
+// choice as value arguments. It never changes an enclosing trial.
+export class ScalarTrial implements ImplicitlyCopyable {
+    readonly supplied: NodeId | null;
+    readonly parameters: TypeRange;
+    readonly members: TypeRange;
+
+    constructor(supplied: NodeId | null, parameters: TypeRange, members: TypeRange) {
+        this.supplied = supplied;
+        this.parameters = parameters;
+        this.members = members;
+    }
+
+    member(types: Types, type: TypeId): TypeId {
+        for (let i: uint32 = 0; i < this.parameters.count; i += 1) {
+            if (types.argument(this.parameters, i).same(type)) return types.argument(this.members, i);
+        }
+        return type;
+    }
+}
+
 // What the trials of one function have shown.
 export class Trials {
     // A path from an arrow through the types of its names from outside. An arrow always has the same names.
@@ -58,11 +80,13 @@ export class Trials {
     withheld: boolean;
     // Only an overload trial may finish comparing arguments after a failed thread proof.
     ranking: boolean;
+    scalar: ScalarTrial | null;
 
     constructor() {
         this.needsClaim = false;
         this.withheld = false;
         this.ranking = false;
+        this.scalar = null;
         this.steps = new PairIndex();
         this.answers = new PairIndex();
         this.results = new PairIndex();

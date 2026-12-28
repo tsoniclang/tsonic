@@ -1,3 +1,4 @@
+import { ScalarCalls } from "./scalar-calls.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { sendable, type ThreadCapability } from "../../names/declarations/standard.js";
@@ -38,6 +39,7 @@ import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "../types/threads.js
 
 export class Members {
     deviceBodies: PairIndex;
+    scalarCalls: ScalarCalls;
     contracts: Contracts;
     conformance: Conformance;
     storage: Storage;
@@ -46,6 +48,7 @@ export class Members {
     constructor() {
         this.storage = new Storage();
         this.deviceBodies = new PairIndex();
+        this.scalarCalls = new ScalarCalls();
         this.asts = new AstTypes();
         this.contracts = new Contracts();
         this.conformance = new Conformance();
@@ -174,6 +177,8 @@ export class Headers {
         return this.formation.substitutions.project(this.table, environment, type, reports, site);
     }
 
+    scalarCalls(): borrow<ScalarCalls> { return this.members.scalarCalls; }
+    editScalarCalls(this: mut<Headers>): mut<ScalarCalls> { return this.members.scalarCalls; }
     types(): borrow<Types> { return this.table; }
     editTypes(this: mut<Headers>): mut<Types> { return this.table; }
     at(id: DeclarationId): Header | null { return this.declarations.at(id); }
@@ -366,6 +371,7 @@ export class Headers {
     }
 
     // The contract of a function without a body.
+    contract(this: mut<Headers>, rules: owned<ExternalRules>): RulesId { return this.declarations.contract(move(rules)); }
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.declarations.rules(id); }
     completeRules(this: mut<Headers>, id: RulesId, effects: OperationRule): void { this.declarations.completeRules(id, effects); }
 

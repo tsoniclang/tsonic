@@ -31,15 +31,15 @@ export const opPositive = new NumericOperator("Positive");
 export const opNegate = new NumericOperator("Negate");
 export const opComplement = new NumericOperator("Complement");
 
-// Only overloadable operators have a slot in a class's member table.
+// A computed key has its own family, independent of properties of the same spelling.
 class SlotOperator implements ImplicitlyCopyable {
-    readonly operation: NumericOperator;
+    readonly instance: boolean;
     readonly position: uint32;
     // The name of the member without its brackets.
     readonly name: string;
 
-    constructor(operation: NumericOperator, position: uint32, name: string) {
-        this.operation = operation;
+    constructor(instance: boolean, position: uint32, name: string) {
+        this.instance = instance;
         this.position = position;
         this.name = name;
     }
@@ -47,11 +47,19 @@ class SlotOperator implements ImplicitlyCopyable {
 
 export type { SlotOperator };
 
-const slotAdd = new SlotOperator(opAdd, 0, "operators.add");
-const slotSubtract = new SlotOperator(opSubtract, 1, "operators.subtract");
-const slotMultiply = new SlotOperator(opMultiply, 2, "operators.multiply");
-const slotDivide = new SlotOperator(opDivide, 3, "operators.divide");
-const slotRemainder = new SlotOperator(opRemainder, 4, "operators.remainder");
+const slotAdd = new SlotOperator(false, 0, "operators.add");
+const slotSubtract = new SlotOperator(false, 1, "operators.subtract");
+const slotMultiply = new SlotOperator(false, 2, "operators.multiply");
+const slotDivide = new SlotOperator(false, 3, "operators.divide");
+const slotRemainder = new SlotOperator(false, 4, "operators.remainder");
+
+export const slotClone = new SlotOperator(true, 5, "operators.clone");
+export const slotIndex = new SlotOperator(true, 6, "operators.index");
+export const slotIndexMut = new SlotOperator(true, 7, "operators.indexMut");
+export const slotDeref = new SlotOperator(true, 8, "operators.deref");
+export const slotDerefMut = new SlotOperator(true, 9, "operators.derefMut");
+export const slotIterate = new SlotOperator(true, 10, "operators.iterate");
+export const slotNext = new SlotOperator(true, 11, "operators.next");
 
 export function operatorSlot(operator: NumericOperator | null): SlotOperator | null {
     if (operator === null) return null;
@@ -64,6 +72,13 @@ export function operatorSlot(operator: NumericOperator | null): SlotOperator | n
 }
 
 export function operatorKey(name: string): SlotOperator | null {
+    if (name === "clone") return slotClone;
+    if (name === "index") return slotIndex;
+    if (name === "indexMut") return slotIndexMut;
+    if (name === "deref") return slotDeref;
+    if (name === "derefMut") return slotDerefMut;
+    if (name === "iterate") return slotIterate;
+    if (name === "next") return slotNext;
     if (name === "add") return slotAdd;
     if (name === "subtract") return slotSubtract;
     if (name === "multiply") return slotMultiply;

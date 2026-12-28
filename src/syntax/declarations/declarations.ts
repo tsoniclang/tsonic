@@ -7,7 +7,7 @@ import { Members, Opening } from "./members.js";
 import { Call } from "../nodes/expression.js";
 import { issueATTR01, issueBIND01, issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeClass, chargeModule, chargeType } from "../../diagnostics/dimensions.js";
-import { tokenAssign, tokenAt, tokenComma, tokenLParen, tokenDot, tokenEnd, tokenExport, tokenFunction, tokenLBrace, tokenLess,
+import { tokenAssign, tokenAt, tokenComma, tokenLParen, tokenDot, tokenEnd, tokenExport, tokenFunction, tokenLBrace, tokenLBracket, tokenLess,
     tokenRBrace, tokenSemicolon, tokenStar, tokenWord } from "../tokens/terminals.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
@@ -135,8 +135,9 @@ class Parser {
         if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", form);
         if (!this.scanner.scan(reports)) return false;
         while (!this.scanner.kind().same(tokenRBrace)) {
-            const marked = !contract && (this.scanner.kind().same(tokenAt) || this.scanner.kind().same(tokenStar));
-            if (!marked && !word(this.scanner.kind())) {
+            const token = this.scanner.kind();
+            const marked = !contract && (token.same(tokenAt) || token.same(tokenStar) || token.same(tokenLBracket));
+            if (!marked && !word(token)) {
                 if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, reports, form);
                 return failure(this.scanner, reports, "RBrace", form);
             }

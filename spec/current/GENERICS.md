@@ -108,14 +108,20 @@ union together with another bound (KIND01). A bound has no parentheses.
    its closed type: it can leave out ways and never adds one. A known index or
    a `comptime` that is wrong for its type is a finding of the instance, as
    with `N extends comptime<int32>`.
-8. A declaration is selected once, for `T`. Overloads for the single members do
-   not fit a `T`. Two functions that differ only in their bounds are the same
-   declaration twice (BIND01).
+8. If a declaration accepts the open type, it is selected once, for `T`.
+   Use ordinary ranking and report a tie there. Only when none accepts
+   the open type, check every possible choice of the bounded
+   parameters. Each choice must have one winner. An instance uses the winner
+   already proved for its choice. For example, overloads taking and returning
+   `string` and taking and returning `boolean` can give a result of type `T`
+   for `T extends string | boolean`. Two functions that differ only in their
+   bounds are the same declaration twice (BIND01).
 9. The set of a method contains the set that the interface promises (IMPL02).
    Descriptions hold the set in a fixed order, and two forms of a module have
    the same set. A finding names the first member in that order for which
    something is wrong. The order is `int8`, `int16`, `int32`, `int64`, `int128`, `uint8`,
-   `uint16`, `uint32`, `uint64`, `uint128`, `float16`, `bfloat16`, `float32`, `float64`.
+   `uint16`, `uint32`, `uint64`, `uint128`, `float16`, `bfloat16`, `float32`, `float64`,
+   `boolean`, `string`.
 
 ### Interfaces as bounds
 

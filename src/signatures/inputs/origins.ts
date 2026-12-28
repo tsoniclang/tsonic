@@ -15,6 +15,7 @@ import { chargeHeaders } from "../../diagnostics/dimensions.js";
 import { issueORIGIN01 } from "../../diagnostics/codes.js";
 import { kindChar, kindBoolean, kindCallable, kindInterface, kindNominal, kindRecord, kindString, kindUnion, insideAt, numeric } from "../../types/domains/domains.js";
 import { type NodeList } from "../../syntax/nodes/node.js";
+import { moduleReceiver } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { declaredField, declaredStep, namedStep, type StepId } from "../../types/domains/steps.js";
 import { expandOrigins, inputDepth, InputPlace } from "../../types/relations/origin-projection.js";
@@ -280,10 +281,12 @@ class Providers {
                 const leaf = new Id<Node>(position);
                 const kind = syntax.production(leaf);
                 if (is<GroupedType | QualifiedType>(kind) || is<UnionType>(kind)) continue;
-                const parameter = (is<Identifier>(kind) && kind.role.same(typeNameRole)) ? bindings.originParameter(signature, leaf) : null;
+                const self = is<Primitive>(kind) && kind.same(primitiveSelfType);
+                const parameter: uint32 | null = self && moduleReceiver(syntax, signature) ? 0
+                    : is<Identifier>(kind) && kind.role.same(typeNameRole) ? bindings.originParameter(signature, leaf) : null;
                 if (parameter === null && is<Identifier>(kind) && kind.role.same(typeNameRole) && this.absent(leaf)) continue;
                 const slot: uint32 = parameter === null ? 0 : parameter + 1;
-                if ((!(is<Primitive>(kind) && kind.same(primitiveSelfType)) && parameter === null) || !eligible(receiver, parameters, slot, path.access, transferable)
+                if ((!self && parameter === null) || !eligible(receiver, parameters, slot, path.access, transferable)
                     || chosen.insert(slot, 0, position) !== null) {
                     invalid(syntax, leaf, unusable, reports);
                     return false;

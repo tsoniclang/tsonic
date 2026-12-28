@@ -18,10 +18,10 @@ import { Id } from "../../base/identity/id.js";
 import { ClosedTypes, type Quotation, type Quotes } from "../../types/formation/quotations.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 
-// Static members have no applied owner. Only constructors have an
-// applied owner and no receiver among their caller-supplied inputs.
+// Static members have no applied owner. An open scalar requirement has
+// a subject but no receiver. It never constructs its subject.
 export function constructedType(target: Selected): TypeId | null {
-    return target.header.receiver === null ? target.owner : null;
+    return target.bound === null && target.header.receiver === null ? target.owner : null;
 }
 
 // `quotes` is the first arrow that the call gives to an `ast` parameter.
@@ -121,15 +121,37 @@ export class Methods implements Projection {
         this.site = site;
     }
 
-    bound(target: RequirementTarget): TypeRange { return this.headers.bound(target.head).environment.actuals; }
+    bound(target: RequirementTarget): TypeRange {
+        const parameters = this.headers.scalarCalls().parameters(target.head, target.signature);
+        return parameters ?? this.headers.bound(target.head).environment.actuals;
+    }
     term(range: TypeRange, index: uint32): TypeId { return this.headers.types().argument(range, index); }
 
     apply(this: mut<Methods>, term: TypeId, reports: mut<Reports>): TypeId | null {
         return this.context.project(this.headers, term, this.site, reports);
     }
 
+    // The ordinary witness walk has already projected the parameters in
+    // declaration order. Never look up a name or rank another candidate.
+    private scalar(this: mut<Methods>, target: RequirementTarget, wanted: TypeList, reports: mut<Reports>): InstanceKey | null {
+        const domain = this.headers.editTypes().internSequence(wanted);
+        const chosen = this.headers.scalarCalls().selected(target.head, target.signature, domain);
+        const application = new InstanceKey(chosen.declaration, chosen.owner, chosen.actuals, null);
+        const key = project(this.headers, this.context, application, this.site, reports);
+        if (key === null) return null;
+        const actual = appliedHeader(this.bindings, this.headers, key, this.site, reports);
+        if (actual === null) return null;
+        const expected = this.apply(target.signature, reports);
+        if (expected === null) return null;
+        if (!actual.signature.same(expected)) throw new Error("Closed scalar signature differs from its proof");
+        return key;
+    }
+
     method(this: mut<Methods>, target: RequirementTarget, receiver: TypeId, wanted: TypeList,
         actuals: TypeList, reports: mut<Reports>): InstanceKey | SlotTarget | null {
+        if (this.headers.scalarCalls().parameters(target.head, target.signature) !== null) {
+            return this.scalar(target, wanted, reports);
+        }
         if (this.headers.types().kind(receiver).same(kindInterface)) return new SlotTarget(slotOf(this.bindings, target.requirement));
         const bound = this.headers.bound(target.head);
         const claim = this.headers.witness(receiver, bound.environment.owner, wanted, this.site, reports);

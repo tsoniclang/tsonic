@@ -74,6 +74,12 @@ export class ParameterRule {
     // Null if every value is allowed.
     private readonly values: List<AllowedValue> | null;
 
+    sameExecutor(other: ParameterRule): boolean {
+        const a = this.executor;
+        const b = other.executor;
+        return a === null ? b === null : b !== null && a.fresh === b.fresh;
+    }
+
     constructor(writes: Writes, passing: Passing, condition: Condition, calls: CallRule, values: owned<List<AllowedValue> | null>) {
         this.byteCount = passing.byteCount;
         this.bound = passing.bound;

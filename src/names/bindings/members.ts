@@ -156,9 +156,9 @@ export class Members {
             const prior = this.constructors.insert(owner.position, 0, id.position);
             return prior === null ? null : this.join(syntax, prior, id, store);
         }
+        if (is<Routine>(data) && is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
         const key = nameId(syntax, row.name);
         if (beside(data)) {
-            if (is<Routine>(data) && is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
             const prior = this.statics.insert(owner.position, key.position, id.position);
             return prior === null ? null : this.join(syntax, prior, id, store);
         }

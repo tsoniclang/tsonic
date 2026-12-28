@@ -135,6 +135,29 @@ the producers and remove the superseded rows as their consumers move.
   execution rules in the following cuts. Never publish a stub export.
   Test a receiver alias, declaration precedence and a missing automatic import.
 
+#### Computed declarations and receiver calls
+
+Resolve the base of a computed method against the canonical operator
+table. Store its selector in the operator family of the owner. The five
+arithmetic keys require static methods. The seven instance keys in
+[part 26](../26-public-contracts.md) require public synchronous methods.
+Neither kind enters a property table. Check the headers here. S4 and S5
+own the use of the hooks.
+
+A module function can name input zero `this`. Keep it in the ordinary
+signature and origin numbering so that a direct call and a receiver call
+have identical modes. Record the lexical value at the selector. Consult
+it only after ruling out a declared member, including a private member.
+Take only receiver declarations of that family. Place the evaluated base
+in input zero before scheduling the remaining arguments. Use one overload
+trial and one ordinary call path through lowering.
+
+For a restricted class receiver, form the body with the written receiver
+type. Match its method variables against the actual owner first, keeping
+the class bounds and exact argument identities. Check explicit arguments
+against those bindings and discharge the method bounds before accepting
+the call. All other inputs use the ordinary inference rules.
+
 ### S3. Scalar domains and checked calls
 
 * `types/builtins/open-numbers`, `types/formation/bounds`,

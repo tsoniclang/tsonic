@@ -243,7 +243,7 @@ export class Contracts {
         const variable = written.receiver;
         const binder = written.site;
         const self = selfOf(bindings, types, formation, variable);
-        const numbers = types.numbers(variable) !== null;
+        const scalars = types.scalars(variable) !== null;
         let fields = new RecordFields();
         let first: NodeId | null = null;
         for (let slot: uint32 = 0; slot < boundCount(syntax, binder); slot += 1) {
@@ -252,7 +252,7 @@ export class Contracts {
             const type = formation.boundType(bindings, types, bound, self, reports);
             if (reports.stopped()) return false;
             // `signatures/inputs/numeric-bounds` has the set already.
-            if (type === null || numbers || types.kind(type).same(kindInterface)) continue;
+            if (type === null || scalars || types.kind(type).same(kindInterface)) continue;
             if (!types.kind(type).same(kindRecord)) {
                 if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
                 continue;

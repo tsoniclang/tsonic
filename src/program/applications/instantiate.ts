@@ -1,3 +1,4 @@
+import { CallableHeader } from "../../signatures/types/publication.js";
 import { Ways } from "../../core/bodies/ways.js";
 import { Projected } from "./pending.js";
 import { answerKey } from "../projection/answers.js";
@@ -122,15 +123,21 @@ class Filling {
             const id = use.target;
             if (map.externals.lookup(id.position, 0) !== null) continue;
             const key = project(headers, context, this.shared.externals.at(id), this.site, reports);
-            const header = key === null ? null : signature(demand.bindings, headers, key, this.site, reports);
-            if (key === null || header === null) return false;
-            const written = use.origin === null || !demand.bindings.ofLanguage(key.declaration) ? null : demand.span(use.origin.node);
-            const asked = new Asked(this.site, written);
-            const target = demand.external(headers, new Selected(key.declaration, key.owner, key.actuals, header, null), asked, reports);
+            if (key === null) return false;
+            const target = this.external(headers, demand, key, use.origin, reports);
             if (target === null) return false;
             map.externals.insert(id.position, 0, target.position);
         }
         return true;
+    }
+
+    private external(headers: mut<Headers>, demand: mut<Demand>, key: InstanceKey, origin: Origin | null,
+        reports: mut<Reports>): ExternalId | null {
+        const header = signature(demand.bindings, headers, key, this.site, reports);
+        if (header === null) return null;
+        const written = origin === null || !demand.bindings.ofLanguage(key.declaration) ? null : demand.span(origin.node);
+        const selected = new Selected(key.declaration, key.owner, key.actuals, header, null);
+        return demand.external(headers, selected, new Asked(this.site, written), reports);
     }
 
     // False if the work is refused.
@@ -189,6 +196,15 @@ class Filling {
         return witness(methods, target, reports);
     }
 
+    private implementation(headers: mut<Headers>, demand: mut<Demand>, key: InstanceKey | SlotTarget, origin: Origin | null,
+        reports: mut<Reports>): InstanceId | ExternalId | SlotTarget | null {
+        if (is<SlotTarget>(key)) return key;
+        const header = headers.at(key.declaration);
+        if (is<CallableHeader>(header) && header.external !== null) return this.external(headers, demand, key, origin, reports);
+        const place = this.place(demand, origin);
+        return demand.requestAt(key, this.site, place, reports);
+    }
+
     private requirements(headers: mut<Headers>, context: Specialization, demand: mut<Demand>,
         map: mut<Relocation>, reports: mut<Reports>): boolean {
         const selected: borrow<List<RequirementUse>> = this.part.references.requirements;
@@ -198,8 +214,7 @@ class Filling {
             if (map.witnesses.lookup(target) !== null) continue;
             const key = this.supplier(demand, headers, context, target, reports);
             if (key === null) return false;
-            const place = this.place(demand, use.origin);
-            const answer: InstanceId | SlotTarget | null = is<SlotTarget>(key) ? key : demand.requestAt(key, this.site, place, reports);
+            const answer = this.implementation(headers, demand, key, use.origin, reports);
             if (answer === null) return false;
             map.witnesses.remember(target, answer);
         }

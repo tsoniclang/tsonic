@@ -1,3 +1,4 @@
+import type { ScalarTrial } from "../context/trials.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -45,6 +46,7 @@ export class Solution {
     private readonly target: PartialCall | Overloads;
     // The last argument comes first.
     private operands: List<Operand>;
+    private projected: List<Operand> | null;
     private arrays: List<Brackets>;
     private elements: PairIndex;
 
@@ -52,6 +54,7 @@ export class Solution {
         this.invocation = invocation;
         this.target = target;
         this.operands = createList<Operand>();
+        this.projected = null;
         this.arrays = createList<Brackets>();
         this.elements = new PairIndex();
     }
@@ -80,7 +83,32 @@ export class Solution {
         return sound && !reports.stopped();
     }
 
-    private operand(position: uint32): Operand { return rowAt(this.operands, rowCount(this.operands) - 1 - position); }
+    // A trial shadows argument types without modifying an existing row.
+    // The outer Attempt discards the temporary expression ids.
+    specialize(this: mut<Solution>, context: Context, rows: mut<TypedRows>, choice: ScalarTrial): void {
+        let projected = createList<Operand>();
+        for (let i: uint32 = 0; i < rowCount(this.operands); i += 1) {
+            const operand: Operand = rowAt(this.operands, i);
+            if (is<Id<TypedExpression>>(operand)) {
+                const value: TypedExpression = rows.expressions.at(operand);
+                const type = choice.member(context.headers.types(), value.type);
+                if (!type.same(value.type)) {
+                    appendRow<Operand>(projected, rows.expression(value.node, type, value.meaning));
+                    continue;
+                }
+            }
+            appendRow(projected, operand);
+        }
+        this.projected = move(projected);
+    }
+
+    restore(this: mut<Solution>): void { this.projected = null; }
+
+    private operand(position: uint32): Operand {
+        const projected: borrow<List<Operand> | null> = this.projected;
+        const index = rowCount(this.operands) - 1 - position;
+        return projected === null ? rowAt(this.operands, index) : rowAt(projected, index);
+    }
 
     arrow(position: uint32): ArrowSite | null {
         const operand = this.operand(position);

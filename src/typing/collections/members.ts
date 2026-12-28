@@ -1,11 +1,10 @@
-import { issueBODY05, issueDROP02, issueFIELD02, issueLINK10, issueTEXT01,
-    issueMAP02 } from "../../diagnostics/codes.js";
+import { issueBODY05, issueDROP02, issueFIELD02, issueLINK10, issueTEXT01, issueMAP02, issueCALL05, issueSIG03 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type DeclarationId, pointed, spelling } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { Family } from "../../names/declarations/symbol.js";
+import { Family, BinderValue, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../../names/declarations/symbol.js";
 import { domainUInt8, domainUInt16, domainUInt32 } from "../../names/declarations/standard.js";
 import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { FieldHeader } from "../../signatures/types/publication.js";
@@ -27,6 +26,10 @@ import { rights } from "../places/places.js";
 import { offered } from "../rows/offers.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
 import { hasPayload, payload, property, ResourceMember } from "../resources/resources.js";
+import { CoreDeclaration } from "../../names/declarations/core.js";
+import type { Span } from "../../source/span.js";
+import type { Syntax } from "../../syntax/tree/tree.js";
+import { slotDeref } from "../../syntax/tokens/operators.js";
 
 function knownCode(context: Context, rows: mut<TypedRows>, site: NodeId, code: Scalar, name: string): ExpressionId | null {
     if (name === "code8" && code.bits.word3 > 127 || name === "code16" && code.bits.word3 > 65535) return null;
@@ -202,4 +205,59 @@ export class SelectField implements ImplicitlyCopyable {
         const at = new FieldAt(field, slot, rows.places.field(written));
         return rows.expression(this.node, type, new Projection(base, at, null, access));
     }
+}
+
+// The name that a value was declared with, for what can only be called or constructed in another way.
+export function valueSite(context: Context, rows: TypedRows, value: ValueBinding): Span | null {
+    const syntax = context.bindings.syntax();
+    const owner = firstSource(value);
+    if (owner !== null) return syntax.span(context.bindings.nameNode(owner));
+    if (is<BinderValue>(value)) return syntax.span(syntax.child(value.site, 0));
+    if (is<LocalValue>(value)) return syntax.span(syntax.child(value.site, 0));
+    const local = is<ParameterValue>(value) ? rows.locals.resolve(value) : null;
+    return local === null ? null : syntax.span(syntax.child(rows.locals.at(local).site, 0));
+}
+
+// The other names of the core are types, or are only meant for `new`.
+export function callableCore(value: CoreDeclaration): boolean {
+    return value.isComptimeOperation() || value.isPatternOperation() || value.isMoveOperation() || value.isCopyOperation()
+        || value.isScalar() || value.isCharacter() || value.isOverflowScope();
+}
+
+// Whether the class behind `new` has as many type arguments as it needs.
+export function constructorArity(syntax: Syntax, target: NodeId, expected: uint32, reports: mut<Reports>): boolean {
+    const count = syntax.childCount(target) - 1;
+    if (count === expected) return true;
+    reports.report(Finding.difference(issueSIG03, syntax.span(target), null, expected, count));
+    return false;
+}
+
+// Nothing says how the platform makes a value of this class.
+export function notMade(context: Context, owner: DeclarationId, name: NodeId): Finding {
+    const bindings: borrow<Bindings> = context.bindings;
+    const syntax = bindings.syntax();
+    const site = syntax.span(name);
+    const missing = leftOutMember(bindings, owner, "constructor");
+    if (missing === null) {
+        return Finding.expectedName(issueCALL05, site, syntax.span(bindings.nameNode(owner)), "Constructor", spelling(syntax, name));
+    }
+    const omission = syntax.items.omission(missing);
+    return Finding.unavailable(issueLINK10, site, omission.name, omission.reason);
+}
+
+// A declared member shadows a module receiver even if the call to that member will be refused.
+export function receiverFunction(context: Context, type: TypeId, memberSite: NodeId, name: NodeId): Family | null {
+    const bindings: borrow<Bindings> = context.bindings;
+    const family = bindings.receiverBinding(memberSite);
+    if (family === null) return null;
+    const types = context.headers.types();
+    const kind = types.kind(type);
+    if (kind.same(kindNominal) || kind.same(kindInterface)) {
+        const owner = types.nominalOwner(type);
+        if (bindings.instanceMember(owner, name) !== null) return null;
+        const key = spelling(bindings.syntax(), name);
+        if (leftOutMember(bindings, owner, key) !== null) return null;
+        if (key === "value" && bindings.operatorFamily(owner, slotDeref) !== null) return null;
+    }
+    return family;
 }

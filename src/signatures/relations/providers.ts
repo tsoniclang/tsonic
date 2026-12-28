@@ -47,9 +47,7 @@ function sameValue(first: AllowedValue | null, second: AllowedValue | null): boo
 
 function safeInput(source: ParameterRule, native: ParameterRule): boolean {
     if (native.plain !== source.plain) return false;
-    const supplied = native.executor;
-    const expected = source.executor;
-    if (supplied === null ? expected !== null : expected === null || supplied.fresh !== expected.fresh) return false;
+    if (!native.sameExecutor(source)) return false;
     if (native.byteCount === null ? source.byteCount !== null : source.byteCount === null || native.byteCount !== source.byteCount) return false;
     const limit = native.bound;
     const bound = source.bound;

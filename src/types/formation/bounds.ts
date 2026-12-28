@@ -3,7 +3,7 @@ import { Id } from "../../base/identity/id.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import { implicitlyCopyable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
-import { NumberSet } from "../builtins/open-numbers.js";
+import { ScalarSet } from "../builtins/open-numbers.js";
 import { type TypeId, type TypeRow, Variable } from "../rows/type-rows.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -41,7 +41,7 @@ export class TypeBounds {
     private claims: List<TransferCapability>;
     // The record type of a bound by shape.
     private shapes: PairIndex;
-    // The numeric types of a bound.
+    // The scalar alternatives of a bound.
     private sets: PairIndex;
     // The parameters with a default, and the types of those that are formed.
     private defaulted: PairIndex;
@@ -126,7 +126,8 @@ export class TypeBounds {
     }
 
     plainBound(owner: DeclarationId, slot: uint32 | null): boolean {
-        if (slot !== null && this.numbers(owner, slot) !== null) return true;
+        const set = slot === null ? null : this.numbers(owner, slot);
+        if (set !== null) return set.numeric();
         return this.plain.lookup(owner.position, slot === null ? 0 : slot + 1) !== null;
     }
 
@@ -134,7 +135,9 @@ export class TypeBounds {
     arbitrary(type: TypeRow): boolean {
         if (!type.kind().open()) return false;
         const shape = type.shape;
-        return !is<Variable>(shape) || shape.asked || !this.plainBound(shape.declaration, shape.position);
+        if (!is<Variable>(shape) || shape.asked) return true;
+        // A finite scalar set cannot contain a loan, even when it includes non-Plain text.
+        return this.numbers(shape.declaration, shape.position) === null && !this.plainBound(shape.declaration, shape.position);
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
@@ -159,13 +162,13 @@ export class TypeBounds {
         return index === null ? null : new Id<TypeRow>(index);
     }
 
-    declareNumbers(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, set: NumberSet): void {
-        if (this.sets.insert(owner.position, slot, set.bits) !== null) throw new Error("Duplicate numeric bound");
+    declareNumbers(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, set: ScalarSet): void {
+        if (this.sets.insert(owner.position, slot, set.bits) !== null) throw new Error("Duplicate scalar bound");
     }
 
-    numbers(owner: DeclarationId, slot: uint32): NumberSet | null {
+    numbers(owner: DeclarationId, slot: uint32): ScalarSet | null {
         const bits = this.sets.lookup(owner.position, slot);
-        return bits === null ? null : new NumberSet(bits);
+        return bits === null ? null : new ScalarSet(bits);
     }
 
     // A default is written. Its type comes later, and never if it has a finding.
@@ -209,7 +212,7 @@ export class TypeBounds {
         }
     }
 
-    // A number can be sent, shared and copied.
+    // Each admitted scalar can be sent, shared and copied.
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
         return this.numbers(owner, slot) !== null || this.declaredThreadBound(owner, slot, requirement);
     }

@@ -77,6 +77,12 @@ export class Locals {
         this.receivers = 1;
     }
 
+    // A module receiver is also the first written input. It does not shift the other parameter indices.
+    moduleReceiver(this: mut<Locals>, local: Local): void {
+        const id = this.input(local);
+        this.declarations.insert(0, keyReceiver, id.position);
+    }
+
     self(): LocalId | null {
         if (this.receivers !== 0) return new Id<Local>(0);
         const outer = this.declarations.lookup(0, keyReceiver);

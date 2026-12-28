@@ -11,13 +11,13 @@ import type { TypeStep } from "../../names/resolution/type-order.js";
 import { type borrow, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { TypeAlias } from "../../syntax/nodes/declaration.js";
-import { Primitive, primitiveNeverType } from "../../syntax/tokens/leaves.js";
+import { Primitive, primitiveNeverType, primitiveBooleanType, primitiveStringType } from "../../syntax/tokens/leaves.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { GroupedType, TypeApplication, UnionType } from "../../syntax/nodes/type-syntax.js";
-import { scalarDomain } from "../../types/domains/domains.js";
+import { kindBoolean, kindString, scalarDomain } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { noNumbers, type NumberSet } from "../../types/builtins/open-numbers.js";
+import { noScalars, ScalarSet } from "../../types/builtins/open-numbers.js";
 import type { OriginLayouts } from "../../types/rows/origins.js";
 import { Variable } from "../../types/rows/type-rows.js";
 import { givenAt } from "./loan-contents.js";
@@ -39,7 +39,7 @@ class Frame implements ImplicitlyCopyable {
     }
 }
 
-// Reads the bound of one type parameter before any type is formed. What is no numeric type makes the answer null, also if it has
+// Reads the bound of one type parameter before any type is formed. What is no admissible scalar makes the answer null, also if it has
 // an error that is reported later.
 class Members {
     private frames: List<Frame>;
@@ -90,7 +90,7 @@ class Members {
         }
     }
 
-    // What a name stands for. False if that is no numeric type.
+    // What a name stands for. False if that is no admissible scalar.
     private name(this: mut<Members>, bindings: Bindings, layouts: OriginLayouts, node: NodeId, from: uint32): boolean {
         const syntax = bindings.syntax();
         const count = writtenCount(syntax, node);
@@ -119,9 +119,9 @@ class Members {
         return true;
     }
 
-    read(this: mut<Members>, bindings: Bindings, layouts: OriginLayouts, bound: NodeId, reports: mut<Reports>): NumberSet | null {
+    read(this: mut<Members>, bindings: Bindings, layouts: OriginLayouts, bound: NodeId, reports: mut<Reports>): ScalarSet | null {
         const syntax = bindings.syntax();
-        let result = noNumbers;
+        let result = noScalars;
         this.ask(bound, 0);
         while (this.nodes.count() !== 0) {
             const node = this.nodes.pop();
@@ -132,7 +132,11 @@ class Members {
             else if (is<UnionType>(data)) {
                 for (let slot: uint32 = 0; slot < syntax.childCount(node); slot += 1) this.ask(syntax.child(node, slot), frame);
             } else if (is<Primitive>(data)) {
-                if (!data.same(primitiveNeverType)) return null;
+                if (data.same(primitiveNeverType)) continue;
+                if (!data.same(primitiveBooleanType) && !data.same(primitiveStringType)) return null;
+                const member = ScalarSet.member(data.same(primitiveBooleanType) ? kindBoolean : kindString);
+                if (member === null) return null;
+                result = result.withMembers(member);
             } else {
                 const core = bindings.coreType(headOf(syntax, node));
                 if (core !== null) {
@@ -173,7 +177,7 @@ class Sets {
     }
 }
 
-// Finds numeric sets and parameters that cannot carry loans. The remaining bounds are formed with the signatures.
+// Finds scalar sets and parameters that cannot carry loans. The remaining bounds are formed with the signatures.
 export function declareNumbers(bindings: Bindings, order: List<TypeStep>, types: mut<Types>, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
     let ranks = zeros(bindings.count() * 2);

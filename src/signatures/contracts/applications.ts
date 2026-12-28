@@ -16,7 +16,7 @@ import { appendRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { type Environment } from "../../types/rows/environments.js";
 import type { Types } from "../../types/formation/formation.js";
-import type { NumberSet } from "../../types/builtins/open-numbers.js";
+import type { ScalarSet } from "../../types/builtins/open-numbers.js";
 import { inputPosition } from "../../types/relations/requirements.js";
 import type { SignatureFormation } from "../types/annotations.js";
 import { Application, type ConstructorUse } from "../inputs/kinds.js";
@@ -68,17 +68,17 @@ export function permitsThreads(bounds: ThreadBounds, parameter: Variable, input:
         && permitsThread(bounds, parameter, new ThreadClaim(input.site, input.type, shareable), claims, reports);
 }
 
-// Whether each value of the type is of one of the numeric types in the bound. A union of them is no member.
-function permitsNumbers(types: Types, set: NumberSet | null, actual: TypeId): boolean {
+// Whether each value of the type is of one of the scalar types in the bound. A union of them is no member.
+function permitsScalars(types: Types, set: ScalarSet | null, actual: TypeId): boolean {
     if (set === null) return true;
-    const given = types.numbers(actual);
+    const given = types.scalars(actual);
     return given !== null && set.contains(given);
 }
 
 export function permitsValue(types: Types, parameter: Variable, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     const owner = parameter.declaration;
     const slot = parameter.position;
-    if (!permitsNumbers(types, types.bounds.numbers(owner, slot), actual)) return false;
+    if (!permitsScalars(types, types.bounds.numbers(owner, slot), actual)) return false;
     if (types.bounds.plainBound(owner, slot) && !supportsPlain(types, actual, reports, site)) return false;
     const transfer = types.bounds.transferBound(owner, slot);
     if (transfer === null) return true;

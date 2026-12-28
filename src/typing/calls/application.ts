@@ -86,6 +86,14 @@ export class Apply implements ImplicitlyCopyable {
         this.priorChecks = priorChecks;
     }
 
+    // The receiver of a module function was evaluated during member lookup.
+    begin(results: mut<IdList<TypedExpression>>): uint32 {
+        const base = this.invocation.base;
+        if (base === null) return 0;
+        results.append(base.value);
+        return 1;
+    }
+
     finish(context: mut<Context>, rows: mut<TypedRows>, results: mut<IdList<TypedExpression>>,
         checks: uint32, reports: mut<Reports>): ExpressionId {
         const target = this.target;

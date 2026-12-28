@@ -3,7 +3,7 @@ import { domainAt, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, 
 import { NumericBits } from "../../platform/bits.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { NumericOperator, shift } from "../../syntax/tokens/operators.js";
-import { floating } from "../domains/domains.js";
+import { floating, Kind, kindBoolean, kindString } from "../domains/domains.js";
 import { arithmeticFails, conversionFails } from "./faults.js";
 import type { Literal } from "../domains/literals.js";
 import { encodeLiteral, widthOf } from "../domains/numbers.js";
@@ -16,19 +16,38 @@ function bitOf(domain: NumericDomain): uint32 {
     return one << domain.position;
 }
 
-// The numeric types that a type can be.
-export class NumberSet implements ImplicitlyCopyable {
+export const scalarCount: uint32 = numericTypes + 2;
+
+export function scalarKind(position: uint32): Kind {
+    if (position < numericTypes) return new Kind(domainAt(position));
+    return position === numericTypes ? kindBoolean : kindString;
+}
+
+// The catalog order is also the diagnostic order. A set describes a
+// choice of one type for a parameter, never a tagged value.
+export class ScalarSet implements ImplicitlyCopyable {
     readonly bits: uint32;
 
     constructor(bits: uint32) { this.bits = bits; }
 
-    static of(domain: NumericDomain): NumberSet { return new NumberSet(bitOf(domain)); }
+    static of(domain: NumericDomain): ScalarSet { return new ScalarSet(bitOf(domain)); }
 
-    joined(domain: NumericDomain): NumberSet { return new NumberSet(this.bits | bitOf(domain)); }
+    static member(kind: Kind): ScalarSet | null {
+        const domain = kind.domain();
+        if (domain !== null) return ScalarSet.of(domain);
+        const one: uint32 = 1;
+        if (kind.same(kindBoolean)) return new ScalarSet(one << numericTypes);
+        if (kind.same(kindString)) return new ScalarSet(one << (numericTypes + 1));
+        return null;
+    }
+
+    numeric(): boolean { return (this.bits >> numericTypes) === 0; }
+    withMembers(other: ScalarSet): ScalarSet { return new ScalarSet(this.bits | other.bits); }
+    joined(domain: NumericDomain): ScalarSet { return new ScalarSet(this.bits | bitOf(domain)); }
     at(position: uint32): boolean { return ((this.bits >> position) & 1) !== 0; }
     has(domain: NumericDomain): boolean { return (this.bits & bitOf(domain)) !== 0; }
-    contains(other: NumberSet): boolean { return (other.bits & ~this.bits) === 0; }
-    same(other: NumberSet): boolean { return this.bits === other.bits; }
+    contains(other: ScalarSet): boolean { return (other.bits & ~this.bits) === 0; }
+    same(other: ScalarSet): boolean { return this.bits === other.bits; }
     // More than one.
     several(): boolean { return this.bits !== 0 && (this.bits & (this.bits - 1)) !== 0; }
 
@@ -42,7 +61,7 @@ export class NumberSet implements ImplicitlyCopyable {
     }
 }
 
-export const noNumbers = new NumberSet(0);
+export const noScalars = new ScalarSet(0);
 
 // A written number whose type is a parameter. For the integers it has the two's complement in 128 bits. The bits of a kind that is
 // no member are zero.
@@ -62,7 +81,7 @@ export class OpenNumber implements ImplicitlyCopyable {
     }
 
     // The first member that does not have the number, if there is one.
-    static write(type: TypeId, set: NumberSet, value: Literal, negative: boolean): OpenNumber | NumericDomain {
+    static write(type: TypeId, set: ScalarSet, value: Literal, negative: boolean): OpenNumber | NumericDomain {
         for (let position: uint32 = 0; position < numericTypes; position += 1) {
             if (set.at(position) && encodeLiteral(value, negative, domainAt(position)) === null) return domainAt(position);
         }
@@ -129,7 +148,7 @@ export class OpenOperation implements ImplicitlyCopyable {
     }
 
     // Whether `checked` has a meaning for the operation in every member.
-    checkable(set: NumberSet): boolean {
+    checkable(set: ScalarSet): boolean {
         for (let position: uint32 = 0; position < numericTypes; position += 1) {
             if (!set.at(position)) continue;
             const closed = this.close(domainAt(position));
@@ -141,7 +160,7 @@ export class OpenOperation implements ImplicitlyCopyable {
     }
 
     // Whether the operation can fail in one member. Of the operands only the count of a shift is known.
-    fails(set: NumberSet, count: NumericBits | null): boolean {
+    fails(set: ScalarSet, count: NumericBits | null): boolean {
         for (let position: uint32 = 0; position < numericTypes; position += 1) {
             if (!set.at(position)) continue;
             const closed = this.close(domainAt(position));
@@ -163,7 +182,7 @@ export function shifts(operation: SelectedOperation): boolean {
 }
 
 // The width of the first member for which the count of a shift is too high. Null if it is right for all.
-export function exceededWidth(set: NumberSet, count: uint32): uint32 | null {
+export function exceededWidth(set: ScalarSet, count: uint32): uint32 | null {
     for (let position: uint32 = 0; position < numericTypes; position += 1) {
         if (set.at(position) && count >= widthOf(domainAt(position))) return widthOf(domainAt(position));
     }

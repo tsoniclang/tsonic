@@ -348,7 +348,8 @@ export class Inference {
             if (i < this.call.written) continue;
             const syntax = context.bindings.syntax();
             const binder = syntax.child(list, i);
-            const site = slot.site;
+            // A receiver may already have supplied a concrete argument before this trial began.
+            const site = slot.site ?? (this.slots.variable(context.headers.types(), slot.type) === null ? node : null);
             if (site === null) {
                 reports.report(this.open(syntax, node, binder));
                 return null;

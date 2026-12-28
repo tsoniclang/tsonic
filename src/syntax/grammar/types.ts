@@ -214,10 +214,10 @@ class TypeParser {
         return this.scanner.kind().same(tokenLBrace) ? this.record(depth) : this.named(typeHeadName, depth);
     }
 
-    // The bound of a type parameter. A union can begin with `|`, and its first member is written like a bound alone.
-    private limit(this: mut<TypeParser>, depth: uint32): boolean {
+    // Primitive heads of a scalar union use exactly the same syntax as later members.
+    private limit(this: mut<TypeParser>, depth: uint32, primitive: Primitive | null): boolean {
         this.bare = depth;
-        if (this.scanner.kind().same(tokenPipe)) return this.read(depth);
+        if (this.scanner.kind().same(tokenPipe) || primitive !== null) return this.read(depth);
         const first = this.events.count();
         const start = this.scanner.start();
         if (!this.bound(depth)) return false;
@@ -233,11 +233,13 @@ class TypeParser {
         if (joined && !this.next()) return false;
         let free = !joined && this.scanner.kind().same(tokenPipe);
         while (true) {
-            if (this.scanner.kind().same(tokenLBrace)) free = true;
-            if (!free && (!this.scanner.kind().same(tokenWord) || reserved(this.scanner) || builtin(this.scanner) !== null)) {
+            const primitive = builtin(this.scanner);
+            if (this.scanner.kind().same(tokenLBrace) || (primitive !== null
+                && (primitive.same(primitiveBooleanType) || primitive.same(primitiveStringType)))) free = true;
+            if (!free && (!this.scanner.kind().same(tokenWord) || reserved(this.scanner) || primitive !== null)) {
                 return failure(this.scanner, this.reports, "Type", "Constraint");
             }
-            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.limit(depth)) return false;
+            if (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.limit(depth, primitive)) return false;
             free = false;
             if (!this.scanner.kind().same(tokenAmp)) break;
             if (!this.next()) return false;

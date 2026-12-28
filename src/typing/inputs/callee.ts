@@ -1,12 +1,12 @@
 import { GivenConstructor, takesAll } from "../../signatures/relations/constructor-bounds.js";
 import { meetsShape } from "../../signatures/relations/shape-bounds.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueBOUND01, issueKIND02, issueKIND03, issueSEND01, issueSIG03 } from "../../diagnostics/codes.js";
+import { issueBOUND01, issueKIND02, issueKIND03, issueSEND01, issueSIG03, issueCALL02, issueCALL03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { requiredCount } from "../../names/bindings/arguments.js";
-import { typeParameterCount, typeParameters } from "../../names/bindings/inputs.js";
+import { typeParameterCount, typeParameters, parameters } from "../../names/bindings/inputs.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List } from "../../platform/list.js";
 import { Filled, permitsValue, ThreadInput } from "../../signatures/contracts/applications.js";
@@ -14,16 +14,22 @@ import { type CallableHeader, ClassHeader } from "../../signatures/types/publica
 import { Application, Specialization } from "../../signatures/headers/specialize.js";
 import type { Contract } from "../../signatures/contracts/contracts.js";
 import type { Span } from "../../source/span.js";
+import { Routine } from "../../syntax/nodes/declaration.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
-import { kindInterface, kindVoid } from "../../types/domains/domains.js";
+import { kindInterface, kindNominal, kindVariable, kindVoid } from "../../types/domains/domains.js";
 import { sized } from "../../types/relations/requirements.js";
-import { ClassType, ConstructorType, noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow, Variable } from "../../types/rows/type-rows.js";
+import { ClassType, ConstructorType, noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow,
+    Variable } from "../../types/rows/type-rows.js";
 import type { ExpressionId } from "../rows/expressions.js";
 import type { Context } from "../context/context.js";
 import { writtenType } from "./static.js";
 import { Selected } from "../rows/targets.js";
 import { BinderValue, ClassValue, type ValueBinding } from "../../names/declarations/symbol.js";
+import { Advice } from "../../diagnostics/detail.js";
+import type { Bindings } from "../../names/resolution/scopes.js";
+import type { Child, Siblings } from "../../syntax/nodes/children.js";
+import { Spread } from "../../syntax/nodes/expression.js";
 
 // The type argument of an operation that has exactly one. `callee` is what stands before the list.
 export function onlyArgument(syntax: Syntax, callee: NodeId, list: NodeId | null, reports: mut<Reports>): NodeId | null {
@@ -116,7 +122,11 @@ export class WrittenArguments implements ImplicitlyCopyable {
             : context.headers.constructorNamed(context.bindings, site);
         const actual = constructor ?? writtenType(context, site, binder, domain, reports);
         if (actual === null) return null;
-        return new Argument(this.declaration, index).check(context, actual, site, binder, reports);
+        const trial = context.trials.scalar;
+        const supplied = trial === null ? null : trial.supplied;
+        const member = trial !== null && supplied !== null && supplied.same(this.supplied)
+            ? trial.member(context.headers.types(), actual) : actual;
+        return new Argument(this.declaration, index).check(context, member, site, binder, reports);
     }
 
     read(context: mut<Context>, reports: mut<Reports>): IdList<TypeRow> | null {
@@ -222,9 +232,41 @@ export class Callee implements ImplicitlyCopyable {
         if (actuals === null) return null;
         const written = actuals.count();
         for (let slot = written; slot < count; slot += 1) actuals.append(context.headers.editTypes().asked(id, slot));
+        if (receiver !== null && count !== 0 && !this.matchOwner(context, node, actuals, written, reports)) return null;
         const projected = this.apply(context, node, actuals, null, reports);
         if (projected === null || written === count) return projected;
         return new PartialCall(this, projected, written, receiver, false);
+    }
+
+    // Fix method variables from the actual class before projecting any other input.
+    private matchOwner(context: Context, node: NodeId, actuals: mut<TypeList>, written: uint32, reports: mut<Reports>): boolean {
+        const definition = context.bindings.definition(this.declaration);
+        const syntax = context.bindings.syntax();
+        const method = syntax.production(definition);
+        if (!is<Routine>(method) || method.parameters.receiver === null || this.bound !== null) return true;
+        const site = method.parameters.receiver.of(definition);
+        const pattern = context.headers.typeAt(site);
+        const owner = this.owner;
+        const types = context.headers.types();
+        if (pattern === null || owner === null || !types.kind(pattern).same(kindNominal)) return true;
+        for (let i: uint32 = 0; i < types.argumentCount(pattern); i += 1) {
+            const term = types.argument(pattern, i);
+            if (!types.kind(term).same(kindVariable)) continue;
+            const variable = types.variable(term);
+            if (!variable.declaration.same(this.declaration)) continue;
+            const slot = variable.position;
+            const argument = types.argument(owner, i);
+            const previous = actuals.at(slot);
+            const shape = types.at(previous).shape;
+            if (slot >= written && is<Variable>(shape) && shape.asked) actuals.replace(slot, argument);
+            else if (!previous.same(argument)) {
+                const supplied = this.supplied;
+                const wrong = supplied !== null && slot < written ? syntax.child(supplied, slot) : node;
+                reports.report(Finding.plain(issueBOUND01, syntax.span(wrong), syntax.span(site)));
+                return false;
+            }
+        }
+        return true;
     }
 
     private bounds(context: mut<Context>, projection: Specialization, inferred: IdList<Node> | null,
@@ -329,4 +371,87 @@ export class PartialCall implements ImplicitlyCopyable {
     input(context: Context, position: uint32): TypeId {
         return context.headers.types().parameterType(this.pattern.header.signature, position);
     }
+}
+
+// The base has already been evaluated when lookup selects a module function.
+export class SuppliedReceiver implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly value: ExpressionId;
+
+    constructor(node: NodeId, value: ExpressionId) {
+        this.node = node;
+        this.value = value;
+    }
+}
+
+// A call with a supplied receiver, quoted arguments, or both.
+export class CallArguments implements ImplicitlyCopyable {
+    readonly inputs: Siblings;
+    readonly supplied: Child | null;
+    // A function whose `ast` parameters are at the places of the arrows.
+    readonly like: DeclarationId | null;
+    readonly base: SuppliedReceiver | null;
+    readonly quoted: uint32;
+
+    constructor(inputs: Siblings, supplied: Child | null, like: DeclarationId | null, quoted: uint32, base: SuppliedReceiver | null) {
+        this.base = base;
+        this.inputs = inputs;
+        this.supplied = supplied;
+        this.like = like;
+        this.quoted = quoted;
+    }
+}
+
+const noRest = "An array with ... goes only to an input with ..., as in function sum(...values: Slice<int32>). Give the array itself.";
+const oneArray = "An array with ... gives the whole input, so no other value can stand before it there. Put all of them into one array.";
+
+function misplacedSpread(syntax: Syntax, spread: NodeId, site: NodeId | null, reason: string): Finding {
+    return Finding.advised(new Advice(issueCALL03.diagnostic, null, null, reason), syntax.span(spread), site === null ? null : syntax.span(site));
+}
+
+// The final slot is the callee for a receiver-only call and can never be a spread.
+export function lastSpread(syntax: Syntax, call: NodeId, inputs: Siblings): NodeId | null {
+    if (inputs.count === 0) return null;
+    const last = syntax.child(call, inputs.first + inputs.count - 1);
+    return is<Spread>(syntax.production(last)) ? last : null;
+}
+
+export function refuseSpread(syntax: Syntax, call: NodeId, inputs: Siblings, site: NodeId | null, reports: mut<Reports>): boolean {
+    const spread = lastSpread(syntax, call, inputs);
+    if (spread === null) return false;
+    reports.report(misplacedSpread(syntax, spread, site, noRest));
+    return true;
+}
+
+// What is wrong with the number of the arguments for this function, or null.
+export function wrongCount(bindings: Bindings, id: DeclarationId, call: NodeId, inputs: Siblings): Finding | null {
+    const syntax = bindings.syntax();
+    const list = parameters(syntax, bindings.definition(id));
+    const count: uint32 = list === null ? 0 : list.count;
+    const given = inputs.count;
+    const rest = bindings.restSlot(id) !== null;
+    const name = bindings.nameNode(id);
+    const spread = lastSpread(syntax, call, inputs);
+    if (spread !== null && (!rest || given > count)) return misplacedSpread(syntax, spread, name, rest ? oneArray : noRest);
+    const open = rest && spread === null;
+    if (open ? given + 1 >= count : given === count) return null;
+    return Finding.difference(issueCALL02, syntax.span(call), syntax.span(name), open ? count - 1 : count, given);
+}
+
+// The selected overload must quote the same positions as the original choice.
+export function sameQuotes(bindings: Bindings, id: DeclarationId, like: DeclarationId | null, count: uint32): boolean {
+    if (bindings.quotedCount(id) !== count) return false;
+    if (like === null) return true;
+    for (let index: uint32 = 0; index < count; index += 1) {
+        if (bindings.quotedSlot(id, index) !== bindings.quotedSlot(like, index)) return false;
+    }
+    return true;
+}
+
+export function typeCount(syntax: Syntax, site: NodeId, list: NodeId | null, expected: uint32, reports: mut<Reports>): boolean {
+    if (list === null) return true;
+    const count = syntax.childCount(list);
+    if (expected !== 0 && count === expected) return true;
+    reports.report(Finding.difference(issueSIG03, syntax.span(list), syntax.span(site), expected, count));
+    return false;
 }

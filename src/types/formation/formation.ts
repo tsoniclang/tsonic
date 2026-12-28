@@ -15,7 +15,7 @@ import { TypeBounds } from "./bounds.js";
 import { kindChar, kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
     kindUInt32, kindVoid, kindWildcard, type Kind, numeric, kindEntry, kindUnion } from "../domains/domains.js";
 import { Calculations, Environments, type Environment } from "../rows/environments.js";
-import { NumberSet } from "../builtins/open-numbers.js";
+import { ScalarSet } from "../builtins/open-numbers.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "../rows/origins.js";
 import { type FieldNames, type RecordFields, Records } from "../rows/records.js";
 import { Sequences } from "../rows/sequences.js";
@@ -94,22 +94,22 @@ export class Types {
     kind(id: TypeId): Kind { return this.at(id).kind(); }
     patterned(type: TypeId): boolean { return this.at(type).patterned; }
     open(type: TypeId): boolean { return this.at(type).open; }
-
-    // The numeric types that a value of the type can have. Null for a type that is no number, or that a call has not found yet.
-    numbers(type: TypeId): NumberSet | null {
+    scalars(type: TypeId): ScalarSet | null {
         const shape: borrow<Type> = this.at(type).shape;
         if (is<Variable>(shape)) return shape.asked ? null : this.bounds.numbers(shape.declaration, shape.position);
-        const domain = numeric(this.kind(type));
-        return domain === null ? null : NumberSet.of(domain);
+        return ScalarSet.member(this.kind(type));
     }
-    // The type has to be known as numeric.
+    // Arithmetic and numeric literals require every alternative to be numeric.
+    numbers(type: TypeId): ScalarSet | null {
+        const set = this.scalars(type);
+        return set !== null && set.numeric() ? set : null;
+    }
     numericDomain(type: TypeId): NumericDomain {
         const domain = numeric(this.kind(type));
         if (domain === null) throw new Error("Expected a numeric type");
         return domain;
     }
-    // The numeric types of a type parameter that has them as its bound.
-    openNumbers(type: TypeId): NumberSet | null { return this.kind(type).numeric() ? null : this.numbers(type); }
+    openNumbers(type: TypeId): ScalarSet | null { return this.kind(type).numeric() ? null : this.numbers(type); }
 
     arbitrary(type: TypeId): boolean { return this.bounds.arbitrary(this.at(type)); }
 

@@ -50,9 +50,18 @@ half(float32(3));                                                       // Arith
 ### Coverage of an open call
 
 An overload use can be proved by a finite scalar domain. Resolve the
-lexical family and infer any ordinary equations first. For each remaining
-finite parameter, use its distinct admissible members in declaration
-order. Repeated occurrences share a choice. Independent parameters range
+lexical family and rank ordinary candidates on the open arguments first.
+Keep an applicable open winner for all substitutions. Report an open
+tie without retrying. Only when none applies, check the finite product.
+Use the same rule for a method on a known receiver. Keep the receiver
+and its mode, argument origins, result binding and suspension contract
+when all winners agree. An external winner closes to its actual external
+declaration and contract. A written argument and the same inferred
+argument give the same substitution. For each remaining
+finite parameter in declaration order, use its distinct members in
+catalog order, followed by boolean and string. A written bound with
+fewer than two distinct scalars after alias expansion is KIND01. A path
+can restrict an admitted bound to a single member. Repeated occurrences share a choice. Independent parameters range
 over the product of their sets. Preserve all equalities established by
 inference and intersect with facts on the current path. In particular
 `f(x, x)` for a single K never requires a mixed pair.
@@ -60,7 +69,10 @@ inference and intersect with facts on the current path. In particular
 For each reachable combination apply normal applicability and specificity.
 Demand one winner. Reject a gap or tie at the open call even in an unused
 template. Report the first failing substitution and related candidates.
-Require one expressible open result, including passing mode, receiver
+Require one expressible open result. For example, when K ranges over
+string and boolean, overloads returning their input type give result K.
+If no single type expression gives all results, reject the call. Require
+agreement on passing mode, receiver
 rights, argument transfers, origins and outstanding duties. Join possible
 failure, retention, callback and thread effects under the ordinary open
 call rules. Reject incompatible transfers or origins. A function with a

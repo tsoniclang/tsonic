@@ -2,23 +2,22 @@ import { boundExclusiveGuard } from "../../source/facts.js";
 import { Siblings } from "../../syntax/nodes/children.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
-import { issueBODY05, issueCALL06, issueSIG01 } from "../../diagnostics/codes.js";
+import { issueBODY05, issueSIG01 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { CoreDeclaration } from "../../names/declarations/core.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { ClassValue, Family } from "../../names/declarations/symbol.js";
-import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
+import { is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CallableHeader, FieldHeader } from "../../signatures/types/publication.js";
-import { Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
+import { kindNever, kindVoid } from "../../types/domains/domains.js";
 import { builtLock } from "../../types/builtins/operations.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
-import { Collection, Subscript, measured, placed, wanted, lentElement } from "../collections/arrays.js";
+import { Collection, Subscript } from "../collections/arrays.js";
 import { type Brackets, brackets } from "../collections/brackets.js";
 import { FunctionValue, noteFunction } from "../closures/callables.js";
 import { ArrowSite } from "../closures/captures.js";
@@ -41,29 +40,15 @@ import { Apply, type Solving } from "../calls/application.js";
 import { Selector, Elements, FirstElement, Listed, Method, Ready, Replacing, Require, Settle, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "../inference/interfaces.js";
 import { sharedField, WrittenField } from "../places/shared-fields.js";
-import { inRecord, instanceMember, member, SelectField } from "../collections/members.js";
-import { domainFloat64, type NumericDomain } from "../../names/declarations/standard.js";
+import { inRecord, instanceMember, member, receiverFunction, SelectField } from "../collections/members.js";
 import { offered } from "../rows/offers.js";
 import { argumentAt, hasPayload, ResourceMember, ResourceUse } from "../resources/resources.js";
 import { LiteralInput, writtenNumber } from "../values/literals.js";
 import { ArraySite, waiting } from "../calls/waiting.js";
 import { Request } from "../choices/operands.js";
 import { quoting } from "../calls/quoting.js";
-import { elementNode, sourceElement, spreadAt, spreadIn, SpreadList, spreads } from "../collections/spread.js";
+import { sourceElement } from "../collections/spread.js";
 import { Stack } from "./stack.js";
-
-const emptyList = "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
-
-// The element that has been evaluated before the others.
-class Known implements ImplicitlyCopyable {
-    readonly id: ExpressionId;
-    readonly position: uint32;
-
-    constructor(id: ExpressionId, position: uint32) {
-        this.id = id;
-        this.position = position;
-    }
-}
 
 // The function that is called has no meaning, so it can be one that never gives control back.
 function doubt(context: mut<Context>, rows: mut<TypedRows>): void {
@@ -286,74 +271,12 @@ export class Calls {
         else this.stack.results.append(faulty(context, rows, whole.node));
     }
 
-    // `[a, b]`. Without a type from its place, the first element that is no bare number gives the type of all.
-    literal(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, listed: Listed,
-        reports: mut<Reports>): void {
-        const syntax = context.bindings.syntax();
-        const request = listed.request;
-        const data = listed.data;
-        const node = request.node;
-        const count = data.elements.count;
-        const array = wanted(context.headers.types(), request.expected);
-        const several = spreads(syntax, node, data);
-        if (array !== null) {
-            const list = several ? spreadIn(context, node, array, reports) : null;
-            if (several) this.elements(context, rows, listed, list, null);
-            else this.elements(context, rows, listed, placed(context, node, array, count, reports), null);
-            return;
-        }
-        const lent = lentElement(context.headers.types(), request.expected);
-        if (lent !== null) {
-            this.formed(context, rows, listed, lent, null);
-            return;
-        }
-        let domain: NumericDomain | null = null;
-        for (let i: uint32 = 0; i < count; i += 1) {
-            const element = syntax.child(node, data.elements.first + i);
-            const number = spreadAt(syntax, element) ? null : this.stack.peers.inspect(syntax, element, reports);
-            if (reports.stopped()) return;
-            if (number === null) {
-                this.stack.push(new FirstElement(listed, i));
-                this.stack.push(request.child(elementNode(syntax, element), null));
-                return;
-            }
-            if (domain === null || number.same(domainFloat64)) domain = number;
-        }
-        if (domain === null) {
-            reports.report(Finding.hinted(issueCALL06, syntax.span(node), null, emptyList));
-            this.stack.results.append(faulty(context, rows, node));
-            return;
-        }
-        const element = context.headers.types().existingPrimitive(new Kind(domain));
-        const target = measured(context, element, count);
-        this.elements(context, rows, listed, target, null);
+    literal(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, listed: Listed, reports: mut<Reports>): void {
+        this.stack.literal(context, rows, listed, reports);
     }
 
     alike(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, first: FirstElement, reports: mut<Reports>): void {
-        const id = this.stack.results.pop();
-        const value: TypedExpression = rows.expressions.at(id);
-        const nothing = context.headers.types().kind(value.type).same(kindVoid);
-        if (nothing) reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));
-        const node = first.array.request.node;
-        const data = first.array.data;
-        const syntax = context.bindings.syntax();
-        const source = spreadAt(syntax, syntax.child(node, data.elements.first + first.position));
-        const element = nothing || is<Faulty>(value.meaning) ? null : source ? sourceElement(context, value, reports) : value.type;
-        const known = new Known(id, first.position);
-        if (element === null) this.elements(context, rows, first.array, null, known);
-        else this.formed(context, rows, first.array, element, known);
-    }
-
-    // The elements have this type, and the place asks for nothing more.
-    private formed(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, listed: Listed, element: TypeId, known: Known | null): void {
-        const data = listed.data;
-        const several = spreads(context.bindings.syntax(), listed.request.node, data);
-        const list = several ? SpreadList.of(context, element) : null;
-        if (list !== null) this.elements(context, rows, listed, list, known);
-        else {
-            const target = measured(context, element, data.elements.count);
-            this.elements(context, rows, listed, target, known);
-        }
+        this.stack.alike(context, rows, first, reports);
     }
 
     // Types the elements that do not wait. Their values stay on the stack, in the order of the source.
@@ -406,31 +329,6 @@ export class Calls {
         return solving.finish(context, rows, made, reports);
     }
 
-    private elements(this: mut<Calls>, context: Context, rows: mut<TypedRows>, listed: Listed,
-        target: Collection | SpreadList | null, known: Known | null): void {
-        const request = listed.request;
-        const data = listed.data;
-        const node = request.node;
-        if (target === null) {
-            this.stack.results.append(faulty(context, rows, node));
-            return;
-        }
-        const invocation = new Invocation(node, node, data.elements, request.checked, null);
-        const prior = this.stack.checks;
-        this.stack.push(new Apply(invocation, target, prior));
-        const lent = is<SpreadList>(target) ? target.lent : null;
-        const inside = is<SpreadList>(target) ? target.input.type : target.input.type;
-        for (let i = data.elements.count; i > 0; i -= 1) {
-            if (known !== null && known.position === i - 1) this.stack.push(new Ready(known.id));
-            else {
-                const syntax = context.bindings.syntax();
-                const written = syntax.child(node, data.elements.first + i - 1);
-                const type = lent !== null && spreadAt(syntax, written) ? lent : inside;
-                this.stack.push(request.child(elementNode(syntax, written), type));
-            }
-        }
-    }
-
     // An operation of a library type. A lock needs its own place.
     private operate(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, target: ResourceMember,
         reports: mut<Reports>): void {
@@ -480,6 +378,13 @@ export class Calls {
             : sharedField(context, rows, new WrittenField(task.callee, task.name), receiver, reports);
         if (common !== null) {
             this.stored(context, rows, task, common, reports);
+            return;
+        }
+        const extension = faulted || inside ? null : receiverFunction(context, value.type, task.callee, task.name);
+        if (extension !== null) {
+            const call = task.invocation.withBase(context.bindings.syntax(), task.callee, receiver);
+            const selected = call.chosen(context, extension, null, null, reports);
+            this.arguments(context, rows, call, selected, reports);
             return;
         }
         const family = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
@@ -537,9 +442,10 @@ export class Calls {
             this.stack.results.append(faulty(context, rows, invocation.node));
             return;
         }
-        const prior = this.stack.checks;
-        this.stack.push(new Apply(invocation, target, prior));
-        for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
+        const apply = new Apply(invocation, target, this.stack.checks);
+        this.stack.push(apply);
+        const first = apply.begin(this.stack.results);
+        for (let remaining = invocation.count(); remaining > first; remaining -= 1) {
             const node = invocation.argument(context.bindings, remaining - 1);
             const position = remaining - 1;
             if (is<PartialCall | Overloads>(target)) {

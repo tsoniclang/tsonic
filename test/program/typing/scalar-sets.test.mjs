@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { nameAll } from "../../../bootstrap/statements.mjs";
+import { compileClient } from "../build.mjs";
+
+let api;
+before(async () => {
+    api = await compileClient("test/program/entry/project.tsonic.ts", {
+        roots: ["src/index.ts", "test/program/entry/externals.tsonic.ts"],
+    });
+});
+
+function check(text, native) {
+    const project = api.createProject(false);
+    api.limitSource(project, 10, 1000000, 100000, 100);
+    api.limitAnalysis(project, 128, 100000000, 100);
+    api.limitEvaluation(project, 10000, 128, 100000);
+    if (native) {
+        api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+        api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
+        api.addModule(project, "app", "native.ts", Buffer.from(native.text));
+        nameAll(api, project, { instance: "app", module: "native.ts" }, native.text, native.named);
+    }
+    api.addModule(project, "app", "entry.ts", Buffer.from(text));
+    api.addRoot(project, "app", "entry.ts");
+    return api.checkSource(project);
+}
+
+function accepted(text, count, native) {
+    const result = check(text, native);
+    assert.equal(result.issue, null);
+    assert.equal(result.limit, null);
+    assert.deepEqual(result.diagnostics, []);
+    assert.ok(result.program);
+    if (count !== null) assert.equal(api.instanceCount(result.program), count);
+    return result.program;
+}
+
+function refused(text, code, marked, member) {
+    const result = check(text);
+    assert.equal(result.issue, null);
+    assert.equal(result.limit, null);
+    const start = text.lastIndexOf(marked);
+    assert.ok(start >= 0);
+    assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.site.end]), [[code, start, start + marked.length]]);
+    assert.equal(result.program, null);
+    if (member) {
+        const row = result.diagnostics[0];
+        assert.equal(row.actualSource ?? row.reason, member);
+        assert.ok(row.related.length);
+    }
+}
+
+const family = `
+    function pick(x: string): string { return x; }
+    function pick(x: boolean): boolean { return x; }
+`;
+const generic = "function forward<K extends string | boolean>(x: K): K { return pick(x); }";
+
+test("each instance calls just its own overload and preserves the member result", () => {
+    accepted(family + generic + 'export function run(): string { return forward("x"); }', 3);
+    accepted(family + generic + "export function run(): boolean { return forward(true); }", 3);
+    accepted(family + generic + 'export function run(): boolean { const a = forward("x"); return forward(true); }', 5);
+});
+
+test("an ordinary open choice wins even when specialization would tie", () => {
+    accepted(`
+        function pick(x: int32): boolean { return true; }
+        function pick<N extends int32 | float64>(x: N): string { return "open"; }
+        function forward<K extends int32 | float64>(x: K): string { return pick(x); }
+        export function run(): string { return forward<int32>(7); }
+    `, 3);
+});
+
+test("nested aliases, repeated members and a smaller forwarded set", () => {
+    accepted(family + `
+        type Pair = boolean | string;
+        type Keys = Pair | uint32 | string;
+        function pick(x: uint32): uint32 { return x; }
+        function wide<K extends Keys>(x: K): K { return pick(x); }
+        function narrow<S extends Pair>(x: S): S { return wide<S>(x); }
+        export function run(): string { return narrow("x"); }
+    `, 4);
+});
+
+test("repeated occurrences use one member and independent parameters require the whole product", () => {
+    const pairs = ["boolean", "string"].flatMap(a => ["boolean", "string"].map(b =>
+        `function pair(x: ${a}, y: ${b}): ${a} { return x; }`));
+    const run = 'export function run(): string { return forward("x", true); }';
+    const product = "function forward<A extends boolean|string, B extends string|boolean>(x:A,y:B):A{return pair(x,y);}";
+    accepted(pairs.join("") + product + run, 3);
+    const equal = pairs[0] + pairs[3];
+    accepted(equal + "function forward<K extends boolean|string>(x:K):K{return pair(x,x);}" +
+        'export function run(): string { return forward("x"); }', 3);
+    refused(equal + product + run, "CALL03", "pair(x,y)", "A = boolean, B = string");
+});
+
+test("a single fixed declaration cannot silently omit a member even in an unused body", () => {
+    refused("function pick(x:boolean):boolean{return x;}" + generic + "export function run():void{}",
+        "CALL03", "pick(x)", "K = string");
+});
+
+test("a tie on the second member names its substitution", () => {
+    refused(`
+        function pick(x:boolean,y:boolean):boolean{return x;}
+        function pick(x:string,y:boolean):string{return x;}
+        function pick<T>(x:string,y:T):string{return x;}
+        function forward<K extends boolean|string>(x:K):K{return pick(x,true);}
+        export function run():void{}
+    `, "CALL04", "pick(x,true)", "K = string");
+});
+
+test("inferred and written arguments in a member trial agree", () => {
+    for (const call of ["pick(x,x)", "pick<K>(x,x)"]) {
+        accepted(`
+            import type { Copy } from "lang:capabilities";
+            function pick<T extends Copy>(x:string, y:T):T{return y;}
+            function pick<T extends Copy>(x:boolean, y:T):T{return y;}
+            function forward<K extends string|boolean>(x:K):K{return ${call};}
+            export function run():boolean{return forward(true);}
+        `, 3);
+    }
+});
+
+test("a literal must fit every member and is stored with the selected width", () => {
+    const source = `
+        function pick(x:int8, other:int8):int8{return other;}
+        function pick(x:uint16, other:uint16):uint16{return other;}
+        function forward<K extends int8|uint16>(x:K):K{return pick(x,127);}
+        export function run():uint16{return forward<uint16>(1);}
+    `;
+    accepted(source, 3);
+    refused(source.replace("127", "128"), "CALL03", "pick(x,128)", "K = int8");
+});
+
+test("a scalar bound excludes a union value and a singleton declaration", () => {
+    refused(family + generic + "export function run(x:boolean|string):void{forward<boolean|string>(x);}",
+        "BOUND01", "boolean|string");
+    refused("function f<K extends boolean>(x:K):void{} export function run():void{}", "KIND01", "boolean");
+    refused("type One = int32 | int32; function f<K extends One>(x:K):void{} export function run():void{}",
+        "KIND01", "One");
+});
+
+test("the same rule for an overloaded method keeps its receiver", () => {
+    accepted(`
+        class Writer {
+            pick(x:string):string{return x;}
+            pick(x:boolean):boolean{return x;}
+        }
+        function forward<K extends string|boolean>(w:Writer,x:K):K{return w.pick(x);}
+        export function run(w:Writer):boolean{return forward(w,true);}
+    `, 3);
+});
+
+test("a common suspension contract is preserved", () => {
+    accepted(`
+        async function write(x:string):Task<void>{}
+        async function write(x:boolean):Task<void>{}
+        function forward<K extends string|boolean>(x:K):Task<void>{return write(x);}
+        export function run():Task<void>{return forward(true);}
+    `, 3);
+});
+
+test("different result columns without an open result are refused at the call", () => {
+    refused(`
+        function pick(x:string):boolean{return true;}
+        function pick(x:boolean):string{return "x";}
+        function forward<K extends string|boolean>(x:K):void{pick(x);}
+        export function run():void{}
+    `, "CALL03", "pick(x)");
+});
+
+test("the external identity of the selected declaration survives projection", () => {
+    const types = ["string", "boolean"];
+    const text = types.map(t => `export declare function write(x: ${t}): void;`).join("\n");
+    const named = types.map(t => ({ name: `write(${t})`, id: "write-" + t,
+        facts: { fails: t === "boolean", thread: "any", requires: "nothing", reenters: false, inputs: [{ escapes: "no" }] } }));
+    for (const type of types) {
+        const program = accepted(`
+            import { write } from "./native.js";
+            function forward<K extends string|boolean>(x:K):void{write(x);}
+            export function run(x:${type}):void{forward(x);}
+        `, 2, { text, named });
+        assert.equal(api.externalCount(program), 1);
+        assert.equal(api.externalLink(program, 0), "write-" + type);
+    }
+});
