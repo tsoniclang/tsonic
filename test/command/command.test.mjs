@@ -697,3 +697,27 @@ export function main(): void { if (end(null) !== null) throw new Error("unexpect
     assert.notEqual(denied.code, 0);
     assert.match(denied.errors, /UNSAFE01/);
 });
+
+test("an immediate main enters the checked private driver and shares its poll type with an ordinary supplier", () => {
+    const at = placed("private-driver", "test/command/hello", []);
+    const file = join(at, "src/main.ts");
+    for (const failing of [false, true]) {
+        writeFileSync(file, `
+function check(f: () => boolean): boolean { return f(); }
+export async function main(): Task<void> {
+    if (!check(() => true)) throw new Error("ordinary supplier");
+    ${failing ? 'throw new Error("driver rejected");' : ''}
+}
+`);
+        const result = builtBy(at);
+        assert.equal(result.code, failing ? 1 : 0, result.errors);
+        if (failing) assert.equal(result.errors.split("driver rejected").length, 2, result.errors);
+        const start = readFileSync(join(at, "out/mojo/start.mojo"), "utf8");
+        assert.match(start, /import drive_main as program/);
+        const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
+        const text = manifest.files.filter(p => p.endsWith(".mojo") && !p.startsWith("tsonic_runtime/"))
+            .map(p => readFileSync(join(at, "out/mojo", p), "utf8")).join("\n");
+        for (const name of ["submit", "halt", "inbox", "publish", "drain"]) assert.ok(text.includes(`def ${name}(`), name);
+        assert.doesNotMatch(JSON.stringify(manifest.exports), /submit|halt|inbox|publish|drain/);
+    }
+});

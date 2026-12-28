@@ -65,12 +65,20 @@ function privateRuntime(folder) {
     const runtime = join(wrapper, "node_modules/diagnostics");
     mkdirSync(join(runtime, "src"), { recursive: true });
     const failure = { module: "private:report", factory: "problem" };
+    const broker = {
+        module: "private:driver", readyWhile: "interested", handle: "handle", wake: "signal",
+        wait: "poll", cancel: "forget", shutdown: "close"
+    };
+    const executor = {
+        module: "private:driver", enter: "submit", stop: "halt", port: "inbox", post: "publish", run: "drain"
+    };
     writeFileSync(join(wrapper, "package.json"), JSON.stringify({
         name: "@tsonic/mojo", dependencies: { diagnostics: "1.0.0" },
-        tsonic: { target: "mojo", runtime: { package: "diagnostics", failure } }
+        tsonic: { target: "mojo", runtime: { package: "diagnostics", failure, broker, executor } }
     }));
     writeFileSync(join(runtime, "package.json"), JSON.stringify({ name: "diagnostics", version: "1.0.0" }));
     writeFileSync(join(runtime, "tsonic.json"), JSON.stringify({ name: "private:", targets: ["mojo"] }));
+    cpSync(join(import.meta.dirname, "../command/driver.ts"), join(runtime, "src/driver.ts"));
     cpSync(join(import.meta.dirname, "../command/report.ts"), join(runtime, "src/report.ts"));
 }
 
