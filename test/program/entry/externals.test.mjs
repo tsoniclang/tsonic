@@ -518,6 +518,19 @@ test("typed failure construction distinguishes an absent code from no detail", (
     }
 });
 
+test("a program-thread archive entry cannot be reached by a Sendable method", () => {
+    const native = "export declare function use<T extends Sendable>(x: T): void; export declare function local(): void;";
+    const entry = `import { use, local } from "./native.js";
+        class A { work(): void { unsafe(() => local()); } }
+        export function run(a: A): void { use<A>(a); }`;
+    const facts = { ...whole, foreign: { symbol: "local", archive: "host" }, reenters: false,
+        requires: { text: "Use the selected host." }, inputs: [] };
+    for (const thread of ["any", "program"]) {
+        const local = { name: "local", id: "lib#2", facts: { ...facts, thread } };
+        compile(entry, { native, named: [use, local], refused: thread === "any" ? [] : ["SEND01"] });
+    }
+});
+
 test("a foreign link preserves symbol, package archive key and count slots on the actual operation", () => {
     const native = "export declare function copy(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32;";
     const entry = `import { copy } from "./native.ts";
@@ -530,6 +543,7 @@ export function use(): uint32 {
     const inputs = [{ escapes: "no", byteCount: 1 }, {}, { escapes: "no", writes: ["contents", "none"], byteCount: 3 }, {}];
     const facts = { ...whole, foreign, reenters: false, requires: { text: "Supply stable disjoint buffers of the exact size." }, inputs };
     const named = changes => [{ name: "copy", id: "direct", facts: { ...facts, ...changes } }];
+    compile(entry, { native, named: named({ thread: "program" }) });
     const program = compile(entry, { native, named: named({}) });
     assert.deepEqual(range(2).map(i => api.foreignLink(program, i)), ["copy_bytes", "bytes"]);
     assert.deepEqual(range(4).map(i => api.countInput(program, i)), [1, null, 3, null]);
@@ -540,7 +554,7 @@ export function use(): uint32 {
     compile(use, { native, named: named({ foreign: undefined, requires: "nothing" }), refused: ["EXTERNAL02", "EXTERNAL02"] });
     compile(use, { native: native.replace("uint64", "uint32"), named: named({ foreign: undefined }), refused: ["EXTERNAL02"] });
     for (const changes of [{ runtime: "failure.host" },
-        { fails: true }, { reenters: true }, { requires: "nothing" }, { thread: "program" },
+        { fails: true }, { reenters: true }, { requires: "nothing" }, { thread: { input: 0 } }, { thread: undefined },
         ...[{}, { byteCount: 0 }, { byteCount: 2 }, { byteCount: 4 }].map(row => ({ inputs: [{ escapes: "no", ...row }, ...inputs.slice(1)] }))]) {
         compile(use, { native, named: named(changes), refused: ["EXTERNAL02"] });
     }

@@ -421,7 +421,7 @@ function foreignSignature(whole: Whole, head: ExternalHead, types: Types, arity:
     const result = types.kind(types.resultType(head.signature));
     const requires = whole.requires;
     return !whole.device && whole.runtime === null && head.owner === null && head.receiver === null && arity === 0
-        && !whole.fails && whole.execution === null && whole.close === null && (whole.independent ?? false)
+        && !whole.fails && whole.execution === null && whole.close === null && whole.independent !== null && whole.thread === null
         && !(whole.reenters ?? true) && requires !== null && is<Residual>(requires.condition)
         && (result.same(kindVoid) || scalar(result)) && types.resultBinding(head.signature).access.value();
 }

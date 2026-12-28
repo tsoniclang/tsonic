@@ -1,7 +1,7 @@
 // Part 24 §2. The owner loop is called by the generated driver.
 import { IdList } from "../../../base/identity/list.js";
 import type { InstanceId, InstanceKey } from "../../../core/storage/key.js";
-import { move, type uint32 } from "../../../platform/core.js";
+import { type ImplicitlyCopyable, move, type uint32 } from "../../../platform/core.js";
 import { action, liveQuestion } from "../../../signatures/inputs/runtime.js";
 import { kindBoolean, kindCallable, kindError, kindInt32, kindUInt64, kindVoid } from "../../../types/domains/domains.js";
 import type { Types } from "../../../types/formation/formation.js";
@@ -32,7 +32,7 @@ export class ExecutorNames {
     }
 }
 
-export class ExecutorPlan {
+export class ExecutorPlan implements ImplicitlyCopyable {
     readonly enter: InstanceId;
     readonly stop: InstanceId;
     readonly port: InstanceId;
@@ -97,5 +97,5 @@ export function executorPlan(program: Program, instance: string, module: string,
     const plan = new ExecutorPlan(program, ids);
     if (plan.portType.same(broker.endpoint) || plan.portType.same(broker.handleType)) return null;
     if (!program.input(program.at(program.instance(plan.post).signature.inputs, 0)).type.same(plan.portType)) return null;
-    return move(plan);
+    return plan;
 }
