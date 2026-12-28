@@ -47,7 +47,7 @@ export async function main(): Task<void> {
     if (gpu === null) throw new Error("This computer has no usable GPU");
     const values = gpu.buffer<float32>([1, 2, 3, 4]);
     const factor: float32 = 3;
-    gpu.each(values.count, at => {
+    gpu.each(values.len(), at => {
         const cells = at.cells(values);
         cells.store(at.index, cells.load(at.index) * factor);
     });
