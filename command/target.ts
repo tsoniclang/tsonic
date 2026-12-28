@@ -78,7 +78,8 @@ export class Rust implements Target {
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
         readExports(own, plan);
         plan.system(outputSystem(plan.folder));
-        plan.requestExecutor("@tsonic/rust");
+        if (plan.entries.count === 0) plan.requestExecutor("@tsonic/rust");
+        else plan.runtime("@tsonic/rust");
         plan.provider("@tsonic/rust", "common:pointers");
     }
 

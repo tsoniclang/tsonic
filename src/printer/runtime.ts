@@ -162,6 +162,7 @@ export function damaged(out: mut<Writer>, message: string): void {
 
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
+    else if (row.key === "failure.detail") out.text(concat(argument(tree, row, 0), ".field3.clone()"));
     else if (row.key === "failure.damaged") damaged(out, concat(argument(tree, row, 0), ".as_str()"));
     else if (row.key === "loop.idle") {
         out.text("{ tsonic_runtime::start::require(");
@@ -187,7 +188,7 @@ export function slotStart(out: mut<Writer>, tree: Tree, row: OwnerSlot): void {
         printType(out, tree, row.owner);
         out.text(">> = const { std::cell::RefCell::new(None) }; ");
         out.text("static ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; } ");
-        out.text("let result = tsonic_runtime::start::require(");
+        out.text(out.driver ? "let result = crate::tsonic_driver::require(" : "let result = tsonic_runtime::start::require(");
         quote(out, row.site);
         out.text(").and_then(|()| { if let Some(owner) = OWNER.with_borrow(Clone::clone) { return Ok(owner); } ");
         out.text("if ACTIVE.replace(true) { return Err(tsonic_runtime::Failure::new(\"Recursive executor slot initialization\".into(), ");
@@ -210,7 +211,9 @@ export function slotStart(out: mut<Writer>, tree: Tree, row: OwnerSlot): void {
 export function slotEnd(out: mut<Writer>, tree: Tree, row: OwnerSlot): void {
     out.text("; ACTIVE.set(false); ");
     if (row.executor) {
-        out.text("let value = attempt?; tsonic_runtime::wait::at_end(|| OWNER.take().map_or(Ok(()), tsonic_runtime::TryRelease::try_release))?; ");
+        out.text("let value = attempt?; ");
+        out.text(out.driver ? "crate::tsonic_driver::at_end(" : "tsonic_runtime::wait::at_end(");
+        out.text("|| OWNER.take().map_or(Ok(()), tsonic_runtime::TryRelease::try_release))?; ");
         out.text("let owner = ");
         out.text(row.allocate);
         out.text("(value); OWNER.set(Some(owner.clone())); Ok(owner) }); ");

@@ -270,7 +270,7 @@ and returns that failure. No erased pointer is part of the constructor.
 
 Use a function pointer for a plain item. Only an owned stored closure or
 mixed case needs dynamic storage. When the selection includes private
-driver roots, the resume, end and offer ids from the checked plan name
+driver roots, the resume and end ids from the checked plan name
 ordinary arrow types with this same constructor. Never infer a driver
 from its spelling. Keep the declared native function contract for an
 external ABI, and the planned step protocol for a recursive environment.

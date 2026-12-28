@@ -20,6 +20,7 @@ import type { Parameter, Type } from "./type.js";
 export class Tree {
     fault: Fault | null;
     driver: Driver | null;
+    application: boolean;
     endpoints: boolean;
     publicNames: Rows<PublicName>;
     getters: Rows<string>;
@@ -221,6 +222,7 @@ export class Tree {
     constructor() {
         this.fault = null;
         this.driver = null;
+        this.application = false;
         this.endpoints = false;
         this.requests = new Rows<Request>();
         this.relay = null;

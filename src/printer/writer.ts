@@ -9,6 +9,7 @@ export class Writer {
     direct: boolean;
     report: boolean;
     access: boolean;
+    driver: boolean;
 
     constructor() {
         this.pieces = createText();
@@ -16,6 +17,7 @@ export class Writer {
         this.direct = false;
         this.report = false;
         this.access = false;
+        this.driver = false;
         this.depth = 0;
     }
 

@@ -372,7 +372,7 @@ Providers as the report before selectWithProviders. Even an entry with
 no explicit wait can use the loop. Keep enter, stop, port, post and run
 private. Use only the checked ids. In `src/project/emission.ts` call
 Environments.driver immediately after constructing Layout, before any
-type is emitted. The three incoming callback types use part 4 §6. The
+type is emitted. The two incoming callback types use part 4 §6. The
 ordinary links and the public export set retain their own identities.
 
 In `test/command/host-graph.test.mjs` exercise an installed wrapper

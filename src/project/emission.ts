@@ -38,6 +38,7 @@ import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
 import type { InstanceId } from "@core/storage/key";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
+import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath } from "../selection/names.js";
 import { routinePath, routineNames } from "../selection/members.js";
 
@@ -91,8 +92,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (is<Refusal>(types)) return refused(types);
     recordLazy(layout, types);
     let files = createList<RustFile>();
-    let paths = createList<string>();
-    let manifest = new RustManifest(program.main !== null, move(paths), createList<RustExport>());
+    let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
     let root = new Tree();
     const report = output.report;
     if (report !== null) {
@@ -106,7 +106,10 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         const driver = driverOf(layout, executor);
         if (driver === null) return refused(new Refusal("RUST_LINK", "Incompatible executor callback representation", null));
         root.driver = driver;
+        root.application = program.main !== null;
     }
+    const invalid = detailIssue(program, providers, report);
+    if (invalid !== null) return refused(invalid);
     notices(root, program, layout);
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const reason = foreign(root, new Forms(program, layout), providers.externals.at(i), options.links, rowAt(links, i));
@@ -141,6 +144,18 @@ function addModules(program: Program, layout: Layout, root: mut<Tree>, manifest:
         root.items.add(new Module(moduleName(file.id), path));
         appendRow(manifest.files, path);
         appendRow(files, new RustFile(path, printModule(tree, null), concat(moduleName(file.id), "::"), tree, root));
+    }
+    return null;
+}
+
+function detailIssue(program: Program, providers: Providers, report: Report | null): Refusal | null {
+    for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
+        const row = program.external(providers.externals.at(i));
+        if ((row.rules.effects.runtime ?? "") !== "failure.detail") continue;
+        const payload = optionalPayload(program, row.signature.result);
+        if (report === null || payload === null || !payload.same(report.detail)) {
+            return new Refusal("RUST_LINK", "Incompatible failure.detail payload", null);
+        }
     }
     return null;
 }
