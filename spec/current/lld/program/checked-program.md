@@ -465,6 +465,19 @@ Use the selected signature and arguments, including the receiver, to
 validate the link. Never branch on a declaration name. No additional
 operation number or special library family is required.
 
+Read `program.external(id).rules.input(i).bound` in declaration order,
+excluding the receiver. The value is null or a `BoundedInput`. Compare
+by `same` with `boundFresh`, `boundReceiver` and `boundExclusiveGuard`
+from `source/external`. A `Fresh` invocation binds the only callback
+parameter to a new region. The selected `Receiver` call uses that
+parameter as its receiver. The region is particular to the invocation,
+not the type, source site or thread. For each closure supplier use
+`ClosureBuild.body` to read `program.closure(id).signature` and `code`.
+Read `body.capture(program.at(build.captures, i))` for the prepared value,
+original place and use. Preserve borrowed referents in the worker ABI
+through join. Do not assume a preceding instruction is the supplier or
+convert a borrowed callback to one with static lifetime.
+
 At the worker call follow the checked captures, their support and slice
 ranges. Include owned and borrowed roots in `SharedOwners` before
 spreading exposure along `TypeContents.exposure()`. Include concrete
@@ -1107,6 +1120,12 @@ on a checked body belongs to its call contract. A writer must not interpret
 a `native` marker or infer an unstated permission. JavaScript accepts
 ordinary native bindings and refuses a reached archive-only operation without
 a supported implementation. All targets validate the signature before use.
+
+For an [explicit source binding](../14-descriptions.md#binding-a-native-declaration)
+`rules.id` names the selected reader operation, including the member
+overload. The nominal layout has the corresponding reader type id.
+Use the ordinary provider tables for both. The authored contract has
+`described` false. Never mutate the reader's original rules.
 
 For an external the contract identifies the provider operation, its failure and return behavior and whether calls are independent across threads. A condition is a precondition on the named use. An unsupported use carries its reason. Read the write effect of a parameter on the selected exit. Retention, plain passing and the callback rule apply to each actual separately. A numbered place can also have a callback rule. A callback rule records whether it was supplied and whether invocation can be later, overlapping, refused or on a device. The device operation contributes its declared role, feature and place flag. An absent receiver has no receiver rule.
 

@@ -156,6 +156,45 @@ A native file needs no Tsonic attribute, comment, namespace, name or function sh
 
 **Thread and acknowledgement.** For a .NET or Rust operation the reader states `thread=any` for source and installed imports. A more restrictive declared rule still applies. This fact governs where the call can start. It grants no transfer or sharing of the receiver, arguments, captures or result. Check each crossing, loan lifetime and callback under [part 9](09-concurrency.md). Include the calling thread and every documented condition in the obligation of an unsafe call. A function bound by its safety documentation to the initializing thread cannot be called elsewhere merely because its values transfer. For Mojo, use the pinned standard library evidence for pure scalar `std.math` operations on any thread. Keep `std.os` on the program thread. Preserve possible reentry when the native reader cannot exclude it.
 
+### Binding a native declaration
+
+A declaration may bind a public native export by ordinary import.
+`binds` is a name reference, the only nonliteral field of the native
+record. Resolve it in the enclosing module, never by guessing a sibling.
+
+```ts
+import { attr, native } from "lang:attributes";
+import { readCount as readNative } from "./counts.rs";
+
+attr(native({ binds: readNative, thread: "any", requires: "nothing" }));
+export declare function count(): uint32;
+```
+
+Require a named import from a native source, selected by declaration
+identity. Aliasing changes no identity. Require a single compatible
+native declaration. The reader supplies the provider identity, ABI and
+native signature. The author supplies a contract for a distinct source
+declaration. The original import remains unchanged. Never fill a hole
+in a reader contract or combine claims of the two declarations.
+
+Check declaration kind, generic parameters, modes, argument order, result,
+origin obligations, native type identities and any mandatory provider
+conditions. A claim cannot waive a reader requirement or override a
+known failure, retention or thread restriction. Check an imported class
+before matching a constructor or member to a direct declaration under
+that native owner by name and compatible overload signature. Translate
+the paired nominal types during comparison. Refuse a missing, omitted,
+ambiguous or incompatible export, a second provider, a method with a
+separate conflicting owner, or a bind on a checked body (EXTERNAL02).
+An ill-formed name expression is ATTR03. An ordinary direct use of an
+import needs no binding declaration.
+
+Keep the reader's stable link id for program selection and linking. Retain
+the source declaration's own identity, signature, subject spans and rules
+for checking. Choose one route to implementation per declaration among
+a source binding, a checked runtime role and a binary archive. A provider
+cannot interpret a module name as a role.
+
 ### Linking a symbol from an archive
 
 Give an export name and one [package archive key](13-modules.md#4-the-file-of-a-module). An example for `declare function copyBytes(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32` follows.
@@ -327,7 +366,7 @@ Reject a stale, inherited, ambiguous or repeated selection. A parameter key
 names a written input of that declaration. Match it to the formal position
 once. A member array puts its input map last.
 
-Read a nonempty record of facts with literal data. Check each field and
+Read a nonempty record of literal facts, except the [import reference](#binding-a-native-declaration) in `binds`. Check each field and
 nested key once, retaining its span. Keep exact number digits, decoded text
 and ordered lists. Refuse spreads, computations, duplicate or unknown fields
 and conflicting suppliers. Use ATTR01 through ATTR03 for placement, selection
@@ -371,6 +410,8 @@ introduce a platform-specific requirement.
 
 | Field | Values | Function of the frontend |
 | --- | --- | --- |
+| `binds` | imported native declaration | bind the [reader identity](#binding-a-native-declaration) |
+| `region`, `guard` | [bounded input](#bounded-native-inputs) | `stateFact` on the input |
 | `fails`, `failslater`, `failsclose`, `ends`, `reenters` | `true`, `false` | `stateFact` |
 | `category` of a class | `"value"`, `"owner"`, `"handle"` | `stateFact` |
 | `release` of a class | `"platform"`, `"finish"` | `stateFact` |

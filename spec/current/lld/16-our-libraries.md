@@ -219,6 +219,16 @@ order. Keep separately owned shares live. Never substitute executor or
 process storage. An unavailable thread lifetime requires a refusal at
 selection of the operation.
 
+Check the selected payload's complete final release at a thread slot
+use. It must finish synchronously, cannot fail and cannot require an
+executor. Include nested values, indirect releases and cleanup calls.
+Require this on every target because the last owner can be released at
+thread exit. Diagnose an unproved release at the call and suggest the
+executor scope. Do not reject a possible failure merely in initialization.
+Retire explicitly on the main thread and on workers started by the
+runtime. A native exit hook handles foreign threads once. Block recursive
+initialization while retiring and prevent a second release by the hook.
+
 #### Executor operations
 
 **Executor ownership.** The contract marks a local executor operation with `owner: "executor"`. Use the ordinary runtime fact for its declaration as for [suspend](09-concurrency.md). Keep `loop.slot`, `loop.idle`, `timer.start` and `diagnostics.stack` on the calling executor. The contract decides ownership even for scalar inputs and results. Neither the name nor the calling thread establishes it.
