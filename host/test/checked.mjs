@@ -8,7 +8,7 @@ const settings = JSON.parse(readFileSync(new URL("tsonic.json", outside)));
 const pkg = JSON.parse(readFileSync(new URL("package.json", outside)));
 const selection = Object.entries(settings.targets.rust.exports);
 const source = { instance: "common", module: "failure.ts", factory: "makeReport" };
-const options = {
+export const options = {
     identity: pkg.name, version: pkg.version, instance: "project", prefix: "service",
     provider: "sample:", consumerPackage: "@example/client", consumers: ["csharp", "mojo"], systems: ["linux", "macos"],
     resources: [{ retire: "credits.retire", closed: { kind: "Other", code: "CLOSED", message: "Closed credit" } }]
@@ -50,23 +50,24 @@ function detached(program, operations) {
     return JSON.parse(JSON.stringify({ operations, shapes, failurePlan, aliases }));
 }
 
-function manifestFor(program, operations) {
+function emit(program, operations) {
     const opts = api.createOptions();
-    api.selectReport(opts, source.instance, source.module);
+    api.selectReport(opts, source.instance, source.module, source.factory);
     for (const [i, row] of operations.entries()) {
         const names = settings.targets.rust.exports["src/" + row.module];
         if (row.instance === options.instance && names?.includes(row.name)) api.selectEntry(opts, i);
     }
     const result = api.emitRust(program, opts);
     assert(result.project, JSON.stringify(result.diagnostic));
-    return result.project.manifest;
+    return result.project;
 }
 
 const program = example();
 const operations = api.checkedOperations(program);
-const manifest = manifestFor(program, operations);
-const graph = detached(program, operations);
-const command = { ...manifest, start: "lib.rs", types: manifest.types.map(({ category, ...type }) => ({
+export const project = emit(program, operations);
+const { manifest } = project;
+export const graph = detached(program, operations);
+export const command = { ...manifest, target: "rust", start: "lib.rs", types: manifest.types.map(({ category, ...type }) => ({
     ...type, kind: category
 })) };
 const expected = generateHost(program, manifest, { ...options, failure: source });
