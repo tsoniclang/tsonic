@@ -174,7 +174,7 @@ Each Loop is the SynchronizationContext of its program thread. Save the
 previous context on entry and restore it in a finally, including after
 failed cleanup. CreateCopy returns this dispatcher. Post queues work,
 including local posts. Send executes on the owning thread only. A foreign
-Send throws NotSupportedException instead of blocking either thread.
+Send throws NotSupportedException without making either thread wait.
 
 OperationStarted and OperationCompleted count explicit host operations.
 A timer, listener or other source that can wake an awaiting entry only

@@ -116,7 +116,9 @@ submitting thread and fails synchronously. Never retry the operation.
   System.Threading.Thread. thread.join consumes that owner, joins the
   actual thread, takes the result or propagates the original failure,
   and retires the handle even on failure. It never pumps the caller's
-  dispatcher. Dispose without a join detaches without waiting or
+  dispatcher. A named handle requires `move(worker).join()`. A fresh
+  result can go directly to `spawn<int32>(() => 42).join()`.
+  Dispose without a join detaches without waiting or
   cancelling. Serialize detachment and publication under a private lock.
   Whoever observes both takes any unclaimed result and ends it outside
   the lock. The worker retains the completion through publication.

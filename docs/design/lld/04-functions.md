@@ -61,7 +61,13 @@ and a successful call all end the live environment on the checked route.
 Mutate its actual fields through Binding.Data. A taken field loses its
 contents there. End only remaining owners in reverse capture order.
 An incoming repeatable implementation keeps its own body and capture
-contract even when the caller has a single invocation right.
+contract even when the caller has a single invocation right. Read the
+implementation mode from Closure.type. On a reached Widen between two
+callable types or two views of an interface, pass the same descriptor.
+A loan still views the source. An owned conversion transfers the descriptor
+once. Propagate the source's possible bodies, native suppliers or deliveries
+along these directed conversions until the sets stop growing. A single
+source payload here requires neither a union tag nor a new environment.
 
 `Shape & Sendable` and `(() => void) & Sendable` use the underlying
 interface and callable representation. Retain the selected suppliers,
