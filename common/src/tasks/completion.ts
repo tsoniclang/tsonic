@@ -24,22 +24,16 @@ function detach(cell: Weak<Mutex<Cell>>, generation: uint64): void {
     }
 }
 
-function register(cell: owned<Shared<Mutex<Cell>>>, resume: owned<Resume>): () => void {
-    let id: uint64 = 0;
+function register(cell: Shared<Mutex<Cell>>, resume: owned<Resume>): void {
     {
         using guard = cell.value.lock();
-        if (guard.value.pending !== null) throw new Error("ERR_INVALID_STATE: A wake wait is already outstanding");
         if (!guard.value.latched) {
-            guard.value.generation += 1;
-            id = guard.value.generation;
             guard.value.pending = move(resume);
-            const weak = cell.weak();
-            return move((): void => { detach(weak, id); });
+            return;
         }
         guard.value.latched = false;
     }
     resume(null);
-    return (): void => {};
 }
 
 export class Wake implements Copyable {
@@ -49,7 +43,18 @@ export class Wake implements Copyable {
 
     wait(): Task<void> {
         const cell = copy(this.cell);
-        return suspend(move((resume: owned<Resume>): () => void => register(copy(cell), move(resume))));
+        let id: uint64 = 0;
+        {
+            using guard = cell.value.lock();
+            if (guard.value.pending !== null) throw new Error("ERR_INVALID_STATE: A wake wait is already outstanding");
+            guard.value.generation += 1;
+            id = guard.value.generation;
+        }
+        const weak = cell.weak();
+        return suspend(
+            move((resume: owned<Resume>): void => { register(cell, move(resume)); }),
+            move((): void => { detach(weak, id); })
+        );
     }
 
     wake(): void {

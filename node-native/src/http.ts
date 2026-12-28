@@ -1,6 +1,6 @@
 import { AgentSlot } from "./http/handles";
-import { Manager } from "./http/agent";
-import { destroy } from "./http/pool";
+import { Manager, defaultManager } from "common:network/agent";
+import { createAgent } from "./http/pool";
 import { methods, statuses } from "./http/tables";
 import { validateHeaderNameStrict, validateHeaderValueText } from "./http/headers";
 
@@ -27,14 +27,14 @@ export class AgentOptions implements ImplicitlyCopyable {
 export class Agent implements Copyable {
     private readonly pool: Shared<Manager>;
 
-    constructor() { this.pool = new Shared<Manager>(new Manager(new AgentOptions())); }
-    constructor(options: AgentOptions) { this.pool = new Shared<Manager>(new Manager(options)); }
+    constructor() { this.pool = createAgent(new AgentOptions()); }
+    constructor(options: AgentOptions) { this.pool = createAgent(options); }
     constructor(slot: AgentSlot) { this.pool = copy(slot.value); }
     select(slot: mut<AgentSlot>): void { slot.value = copy(this.pool); }
-    destroy(): void { destroy(this.pool.value.native); }
+    destroy(): void { this.pool.value.destroy(); }
 }
 
-export function globalAgent(): Agent { return new Agent(new AgentSlot(new Shared<Manager>(new Manager()))); }
+export function globalAgent(): Agent { return new Agent(new AgentSlot(defaultManager())); }
 export function METHODS(): string[] { return methods(); }
 export function STATUS_CODES(): Map<uint32, string> { return statuses(); }
 

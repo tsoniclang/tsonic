@@ -1,15 +1,18 @@
-import { detach, eventOwner } from "platform:events/registry";
+import { eventOwner } from "common:events/program";
+import { releaseSignal } from "common:process/signals";
 import type { Ticket } from "common:events/registry";
 import type { Notice } from "common:events/types";
 export { Owner, Ticket } from "common:events/registry";
-export {
-    stdinIsRaw, setStdinRawMode, endProgram, eventOwner,
-    prepareSignal, nextSignal, waitSignal, privateKey
-} from "platform:events/registry";
+export { eventOwner } from "common:events/program";
+
+export function privateKey(): int64 { return eventOwner().privateKey(); }
 
 export function removal(ticket: Ticket): () => void {
     const registration = copy(ticket);
-    return move((): void => { detach(registration); });
+    return move((): void => {
+        const number = registration.detach();
+        if (number !== null) releaseSignal(number);
+    });
 }
 
 export function endingListener(before: boolean, listener: owned<(code: int32) => void>): Ticket {
