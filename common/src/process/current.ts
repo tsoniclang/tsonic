@@ -2,12 +2,13 @@ import {
     programArguments, processNumber, identityNumber, groupNumbers, initialThread,
     executablePath, changeDirectory, environmentNames, setVariable,
     abortProgram, signalProcess, fileMask, accountNumber,
-    accountName, setNumber, setSupplementary, initializeGroups
+    setNumber, setSupplementary, initializeGroups
 } from "platform:process";
 import { slot } from "platform:loop";
 import { now } from "platform:clock";
 import { usable, validateEnvironmentValue } from "./context";
 import { workerIdentity } from "./greeting";
+import { account } from "./snapshots";
 import { systemSignals } from "./tables";
 
 export function mainProgramThread(): boolean {
@@ -91,10 +92,10 @@ export function setgroups(groups: string[]): void {
 
 export function initgroups(user: string, extraGroup: uint32): void { credentialChange(); initializeGroups(user, extraGroup); }
 export function initgroups(user: string, extraGroup: string): void { credentialChange(); initializeGroups(user, accountNumber(extraGroup, false)); }
-export function initgroups(user: uint32, extraGroup: uint32): void { credentialChange(); initializeGroups(accountName(user), extraGroup); }
+export function initgroups(user: uint32, extraGroup: uint32): void { credentialChange(); initializeGroups(account(user).username, extraGroup); }
 export function initgroups(user: uint32, extraGroup: string): void {
     credentialChange();
-    initializeGroups(accountName(user), accountNumber(extraGroup, false));
+    initializeGroups(account(user).username, accountNumber(extraGroup, false));
 }
 
 export function umask(): uint32 { return fileMask(null); }

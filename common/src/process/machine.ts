@@ -1,6 +1,6 @@
 import { linux } from "platform:system/host";
 import { now } from "platform:clock";
-import { systemQuery, vmPages, MachineQuery, Capacity, BootTime, Load } from "platform:os";
+import { targetArchitecture, processors, kernelSnapshot as kernel, priority, systemQuery, vmPages, MachineQuery, Capacity, BootTime, Load } from "platform:os";
 import { kernelText } from "./files";
 import { memory, uptime, loads } from "./procfs";
 
@@ -54,4 +54,33 @@ export function loadAverages(): float64[] {
     const data = systemQuery(MachineQuery.Load);
     if (!is<Load>(data)) invalid();
     return [average(data.one, data.scale), average(data.five, data.scale), average(data.fifteen, data.scale)];
+}
+
+export function arch(): string {
+    const raw = targetArchitecture();
+    if (raw === "x86_64" || raw === "amd64") return "x64";
+    if (raw === "aarch64") return "arm64";
+    if (raw === "x86" || raw === "i386" || raw === "i686") return "ia32";
+    if (raw === "powerpc") return "ppc";
+    if (raw === "powerpc64") return "ppc64";
+    return raw;
+}
+
+export function availableParallelism(): uint32 {
+    try {
+        const count = processors();
+        return count === 0 ? 1 : count;
+    }
+    catch { return 1; }
+}
+
+export function kernelSnapshot(): string[5] { return kernel(); }
+
+export function processPriority(pid: int32): int32 { return priority(pid, null); }
+
+export function setProcessPriority(pid: int32, value: int32): void {
+    if (value < -20 || value > 19) {
+        throw new Error("ERR_OUT_OF_RANGE: The priority must be between -20 and 19");
+    }
+    priority(pid, value);
 }

@@ -1,9 +1,9 @@
 import {
-    targetArchitecture, processors, accountFolder, machineName, kernelMachine, releaseName, versionName,
-    systemName, freeMemory, totalMemory, systemUptime, loadAverages, cpuSnapshot, networkSnapshot, accountDetails,
-    processPriority, setProcessPriority
-} from "platform:os";
-import { linux } from "./system/host";
+    kernelSnapshot, processPriority, setProcessPriority, freeMemory, totalMemory, systemUptime, loadAverages
+} from "common:process/machine";
+export { arch, availableParallelism } from "common:process/machine";
+import { networkSnapshot, accountDetails, cpuSnapshot } from "common:process/snapshots";
+import { platformName } from "./system/host";
 import { sortedOrder } from "./text/order";
 import { variable as env } from "./system/context";
 import { errors, priorities, signals } from "./os/constants";
@@ -25,31 +25,15 @@ export {
 
 export function EOL(): string { return "\n"; }
 
-export function arch(): string { return targetArchitecture(); }
-
-export function availableParallelism(): uint32 { return processors(); }
-
 export function constants(): OsConstants {
     return new OsConstants(signals(), errors(), priorities());
 }
 
 export function cpus(): CpuInfo[] {
-    const page = cpuSnapshot();
-    const models = page.models();
-    const speeds = page.speeds();
-    const times = page.times();
     let result: CpuInfo[] = [];
-    for (let i: uint32 = 0; i < models.count; i += 1) {
-        const at = i * 5;
-        result.add(new CpuInfo(
-            models[i],
-            speeds[i],
-            times[at],
-            times[at + 1],
-            times[at + 2],
-            times[at + 3],
-            times[at + 4]
-        ));
+    for (const sample of cpuSnapshot()) {
+        result.add(new CpuInfo(sample.model, sample.speed, sample.times[0], sample.times[1],
+            sample.times[2], sample.times[3], sample.times[4]));
     }
     return move(result);
 }
@@ -58,55 +42,46 @@ export function devNull(): string { return "/dev/null"; }
 
 export function endianness(): string { return "LE"; }
 
-export function freemem(): int64 {
-    return toBytes(
-        freeMemory(),
-        "ERR_OUT_OF_RANGE: The free memory cannot be negative"
-    );
-}
+export function freemem(): int64 { return freeMemory(); }
 
 export function getPriority(): int32 { return processPriority(0); }
 
 export function getPriority(pid: int32): int32 { return processPriority(pid); }
 
-export function homedir(): string { return env("HOME") ?? accountFolder(); }
+export function homedir(): string { return env("HOME") ?? accountDetails().home; }
 
-export function hostname(): string { return machineName(); }
+export function hostname(): string { return kernelSnapshot()[1]; }
 
 export function loadavg(): float64[] { return loadAverages(); }
 
-export function machine(): string { return kernelMachine(); }
+export function machine(): string { return kernelSnapshot()[4]; }
 
 export function networkInterfaces(): NetworkInterface[] {
     const page = networkSnapshot();
-    const names = page.names();
-    const rows = page.rows();
-    const order = sortedOrder(names);
+    const order = sortedOrder(page.names);
     let result: NetworkInterface[] = [];
     for (const owner of order) {
         let found: NetworkAddress[] = [];
-        for (const row of rows) {
-            if (row.owner() !== owner) continue;
+        for (const row of page.rows) {
+            if (row.owner !== owner) continue;
             found.add(new NetworkAddress(
-                row.address(), row.netmask(), familyText(row.family()), row.mac(), row.internal(), row.scope()
+                row.address, row.netmask, familyText(row.family), row.mac, row.internal, row.scope
             ));
         }
-        result.add(new NetworkInterface(names[owner], move(found)));
+        result.add(new NetworkInterface(page.names[owner], move(found)));
     }
     return move(result);
 }
 
-export function platform(): string { return linux() ? "linux" : "darwin"; }
+export function platform(): string { return platformName(); }
 
-export function release(): string { return releaseName(); }
+export function release(): string { return kernelSnapshot()[2]; }
 
 export function setPriority(priority: int32): void {
-    validatePriority(priority);
     setProcessPriority(0, priority);
 }
 
 export function setPriority(pid: int32, priority: int32): void {
-    validatePriority(priority);
     setProcessPriority(pid, priority);
 }
 
@@ -121,24 +96,19 @@ export function tmpdir(): string {
     return folder;
 }
 
-export function totalmem(): int64 {
-    return toBytes(
-        totalMemory(),
-        "ERR_OUT_OF_RANGE: The total memory cannot be negative"
-    );
-}
+export function totalmem(): int64 { return totalMemory(); }
 
-export function type(): string { return systemName(); }
+export function type(): string { return kernelSnapshot()[0]; }
 
 export function uptime(): float64 { return systemUptime(); }
 
 export function userInfo(): UserInfo {
     const entry = accountDetails();
-    const username = entry.username();
-    const uid = entry.uid();
-    const gid = entry.gid();
-    const shell = entry.shell();
-    const home = entry.home();
+    const username = entry.username;
+    const uid = entry.uid;
+    const gid = entry.gid;
+    const shell = entry.shell;
+    const home = entry.home;
     return new UserInfo(
         username,
         toInt32Exact(
@@ -154,17 +124,10 @@ export function userInfo(): UserInfo {
     );
 }
 
-export function version(): string { return versionName(); }
+export function version(): string { return kernelSnapshot()[3]; }
 
 function familyText(family: int32): string {
     return family === 4 ? "IPv4" : "IPv6";
-}
-
-function toBytes(value: int64, message: string): int64 {
-    if (value < 0) {
-        throw new Error(message);
-    }
-    return value;
 }
 
 function toInt32Exact(value: int64, message: string): int32 {
@@ -172,10 +135,4 @@ function toInt32Exact(value: int64, message: string): int32 {
         throw new Error(message);
     }
     return int32(value);
-}
-
-function validatePriority(priority: int32): void {
-    if (priority < -20 || priority > 19) {
-        throw new Error("ERR_OUT_OF_RANGE: The priority must be between -20 and 19");
-    }
 }

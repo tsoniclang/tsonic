@@ -130,16 +130,6 @@
         "reason": "Resolve a user or group name through the system account database.",
         "demand": "common/src/process/current.ts#accountNumber"
     },
-    "accountName": {
-        "inputs": [{"name": "number", "type": "uint32", "mode": "read", "escapes": false}],
-        "result": "string",
-        "fails": true,
-        "reenters": false,
-        "thread": "program",
-        "requires": "nothing",
-        "reason": "Resolve a numeric user through the account database for group initialization.",
-        "demand": "common/src/process/current.ts#accountName"
-    },
     "setNumber": {
         "inputs": [{"name": "user", "type": "boolean", "mode": "read", "escapes": false}, {"name": "effective", "type": "boolean", "mode": "read", "escapes": false}, {"name": "number", "type": "uint32", "mode": "read", "escapes": false}],
         "result": "void",
