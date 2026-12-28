@@ -97,31 +97,33 @@ supplies both facts, the public nativeCode retains the numeric code.
 The host detail can outlive the raw snapshot. Reading it never
 changes the single delivery flag.
 
-| Number | HostKind |
-| ---: | --- |
-| 0 | `Other` |
-| 1 | `NotFound` |
-| 2 | `NotDirectory` |
-| 3 | `PermissionDenied` |
-| 4 | `AlreadyExists` |
-| 5 | `IsDirectory` |
-| 6 | `DirectoryNotEmpty` |
-| 7 | `InvalidInput` |
-| 8 | `ReadOnlyFilesystem` |
-| 9 | `CrossesDevices` |
-| 10 | `TooManyLinks` |
-| 11 | `Busy` |
-| 12 | `NameTooLong` |
-| 13 | `NoSpace` |
-| 14 | `TooManyOpenFiles` |
-| 15 | `SystemFileLimit` |
-| 16 | `NoBuffers` |
-| 17 | `OutOfMemory` |
-| 18 | `FamilyUnsupported` |
-| 19 | `AddressUnavailable` |
-| 20 | `ConnectionRefused` |
-| 21 | `WouldBlock` |
-| 22 | `BrokenPipe` |
+| Number | HostKind | POSIX names |
+| ---: | --- | --- |
+| 0 | `Other` | ELOOP and every unlisted code |
+| 1 | `NotFound` | ENOENT |
+| 2 | `NotDirectory` | ENOTDIR |
+| 3 | `PermissionDenied` | EACCES, EPERM |
+| 4 | `AlreadyExists` | EEXIST |
+| 5 | `IsDirectory` | EISDIR |
+| 6 | `DirectoryNotEmpty` | ENOTEMPTY |
+| 7 | `InvalidInput` | EINVAL |
+| 8 | `ReadOnlyFilesystem` | EROFS |
+| 9 | `CrossesDevices` | EXDEV |
+| 10 | `TooManyLinks` | EMLINK |
+| 11 | `Busy` | EBUSY, ETXTBSY |
+| 12 | `NameTooLong` | ENAMETOOLONG |
+| 13 | `NoSpace` | ENOSPC |
+| 14 | `TooManyOpenFiles` | EMFILE |
+| 15 | `SystemFileLimit` | ENFILE |
+| 16 | `NoBuffers` | ENOBUFS |
+| 17 | `OutOfMemory` | ENOMEM |
+| 18 | `FamilyUnsupported` | EAFNOSUPPORT |
+| 19 | `AddressUnavailable` | EADDRNOTAVAIL |
+| 20 | `ConnectionRefused` | ECONNREFUSED |
+| 21 | `WouldBlock` | EAGAIN, EWOULDBLOCK |
+| 22 | `BrokenPipe` | EPIPE |
+
+On every target, a second close of the same `platform:io` Endpoint fails.
 
 ## Contract programs
 
