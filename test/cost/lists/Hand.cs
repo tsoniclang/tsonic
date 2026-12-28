@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Runtime.InteropServices;
 
 namespace Cost;
 
@@ -63,9 +62,8 @@ internal static partial class Hand
 
     internal static uint Sorted(uint count)
     {
-        var items = new List<uint>();
-        for (uint i = 0; i < count; ++i) items.Add(i * 7919 % 100_003);
-        var rows = CollectionsMarshal.AsSpan(items);
+        var rows = new uint[count];
+        for (uint i = 0; i < count; ++i) rows[i] = i * 7919 % 100_003;
         for (int at = rows.Length / 2; at > 0; --at) Sift(rows, at - 1, rows.Length);
         for (int last = rows.Length - 1; last > 0; --last)
         {
@@ -83,9 +81,9 @@ internal static partial class Hand
 
     internal static double Points(int count)
     {
-        var rows = new List<Point>();
-        for (int i = 0; i < count; ++i) rows.Add(new Point(i % 10, 0.5));
-        foreach (ref var point in CollectionsMarshal.AsSpan(rows)) point.Y += point.X;
+        var rows = new Point[count];
+        for (int i = 0; i < count; ++i) rows[i] = new Point(i % 10, 0.5);
+        foreach (ref var point in rows.AsSpan()) point.Y += point.X;
         double sum = 0;
         foreach (var point in rows) sum += point.Size();
         return sum;
@@ -112,7 +110,14 @@ internal static partial class Hand
     }
 
     internal static List<byte> Spread(List<byte> source) => [.. source];
-    internal static List<byte> Middle(List<byte> source, uint first, uint last) => [1, .. CollectionsMarshal.AsSpan(source)[checked((int)first)..checked((int)last)], 2];
+    internal static List<byte> Middle(List<byte> source, uint first, uint last)
+    {
+        if (first > last || last > source.Count) throw new ArgumentOutOfRangeException();
+        var result = new List<byte>(checked((int)(last - first) + 2)) { 1 };
+        for (int i = (int)first; i < (int)last; ++i) result.Add(source[i]);
+        result.Add(2);
+        return result;
+    }
     internal static List<byte> Transfer(List<byte> source) => source;
     internal static List<string> CopyWords(List<string> source) => [.. source];
 }

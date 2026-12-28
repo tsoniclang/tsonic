@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inspectManaged, inspectOutput, remaining } from "./managed.mjs";
+import { readFileSync } from "node:fs";
+import { approved, pending, shrink, inspectManaged, inspectOutput, remaining } from "./managed.mjs";
 
 test("the ordinary printer and runtime have no native access sites", () => {
     assert.deepEqual(remaining(), []);
@@ -39,4 +40,14 @@ test("only an isolated Cdecl scalar bridge may carry the fixed entry name", () =
         stub.replace("F3","F4"), stub + "\nunsafe { }", stub.replace("v0);","Unsafe.Read(v0));")]) {
         assert.throws(() => inspectOutput(file, code), /forbidden/);
     }
+});
+
+test("core grants no C# unsafe sites and the outstanding package list can only shrink", () => {
+    assert.deepEqual(approved(), []);
+    const prior = readFileSync(new URL("./pending.json",import.meta.url), "utf8");
+    const current = pending();
+    const next = shrink(JSON.parse(prior),current);
+    assert.ok(next === prior, "Remove obsolete rows from test/architecture/pending.json");
+    assert.throws(() => shrink({"a":["unsafe"]},{"a":["unsafe","unsafe"]}), /unapproved/);
+    assert.throws(() => shrink({"a":["unsafe"]},{"b":["unsafe"]}), /unapproved/);
 });

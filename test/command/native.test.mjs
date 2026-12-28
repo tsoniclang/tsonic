@@ -133,7 +133,7 @@ export function main(): void { if (add(2, 3) !== 5) throw new Error("sum"); }`);
     assert.match(report, /src\/main\.ts:2:36 CSHARP_LINK.*add.*input 2.*expected int.*found long/);
 });
 
-test("ordinary builds work with unsafe disabled, absent, or enabled by the caller", () => {
+test("ordinary builds work with AllowUnsafeBlocks disabled, absent, or enabled by the caller", () => {
     const root = mkdtempSync(join(tmpdir(), "csharp evaluated parent "));
     const cwd = join(root, "app");
     mkdirSync(cwd);

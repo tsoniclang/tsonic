@@ -1,9 +1,9 @@
 // LLD 8, Managed output checks. A provider cannot relax these checks.
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 const restricted = [
-    "Unsafe", "MemoryMarshal", "CollectionsMarshal", "Marshal", "GCHandle", "NativeMemory",
+    "ImmutableCollectionsMarshal", "Unsafe", "MemoryMarshal", "CollectionsMarshal", "Marshal", "GCHandle", "NativeMemory",
     "NativeLibrary", "DllImport", "LibraryImport", "UnmanagedCallersOnly", "UnscopedRef"
 ];
 const names = new RegExp("\\b(?:" + restricted.join("|") + ")(?:Attribute)?\\b", "u");
@@ -35,9 +35,12 @@ export function remaining() {
             if (/\.(?:cs|ts)$/.test(file)) template(join(parent,file).replaceAll("\\","/"),rows);
         }
     }
-    for (const file of ["command/setup.ts", "scripts/pattern-reader.mjs", "scripts/target.mjs", "test/support/project.mjs"]) {
-        template(file,rows);
+    for (const parent of ["command","libraries","scripts","test/support"]) {
+        for (const file of readdirSync(parent, {recursive:true})) {
+            if (/\.(?:cs|mjs|csproj|props|targets)$/.test(file)) template(join(parent,file).replaceAll("\\","/"),rows);
+        }
     }
+    template("command/setup.ts",rows);
     return rows.sort();
 }
 
@@ -45,12 +48,15 @@ export function remaining() {
 // text of an import or of this compiler itself, is data. Keep the code of
 // interpolations visible. Unrecognised literal forms fail closed.
 const token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
-export function inspectManaged(file, source) {
-    const code = source.replace(token, (literal, at) => {
+function tokens(source) {
+    return source.replace(token, (literal, at) => {
         if (source[at-1] === "$" || source.slice(at-2,at) === "@$") return literal;
         return literal.replace(/[^\n]/g, " ");
     });
-    const text = decode(code);
+}
+
+export function inspectManaged(file, source) {
+    const text = decode(tokens(source));
     const hit = names.exec(text) || raw.exec(text);
     if (!hit) return;
     const line = text.slice(0,hit.index).split("\n").length;
@@ -73,4 +79,80 @@ export function inspectOutput(file, source) {
     const text = file === "generated/NativeSymbols.cs" ?
         source.replace(stub, "\n\n") : source;
     inspectManaged(file, text);
+}
+
+const exceptions = "/shared/tsonic-reports/12-lowering/unsafe-exceptions.md";
+
+export function approved(file = exceptions) {
+    // A build outside the review workspace has exactly the same empty set.
+    if (!existsSync(file)) return [];
+    const rows = readFileSync(file,"utf8").split(/\r?\n/).filter(line => /^\|\s*C#\s*\|/.test(line));
+    if (rows.length !== 1 || rows[0].split("|")[2].trim() !== "none")
+        throw new Error("Update the C# site proofs to match the signed exceptions before use");
+    return [];
+}
+
+function sources(root, prefix, output) {
+    for (const item of readdirSync(root, {withFileTypes:true})) {
+        const name = item.name;
+        const path = join(root,name);
+        const key = prefix + "/" + name;
+        if (item.isDirectory()) {
+            if (![".git",".analysis",".temp","node_modules","bin","obj","out","dist"].includes(name))
+                sources(path,key,output);
+            continue;
+        }
+        if (!/\.(?:csx?|csproj|props|targets|mjs)$/.test(name)) continue;
+        if (key.startsWith("backend/test/architecture/") || key.startsWith("backend/test/support/")) continue;
+        const source = readFileSync(path,"utf8");
+        const lines = source.split(/\r?\n/);
+        const code = /\.csx?$/.test(name) ? tokens(source).split(/\r?\n/) : lines;
+        const hits = [];
+        for (let i = 0; i < code.length; ++i) {
+            const text = code[i].trim();
+            if (!text || text.startsWith("//")) continue;
+            if (name.endsWith(".mjs") && testInput(key,text)) continue;
+            if (raw.test(decode(text)) || names.test(decode(text))) hits.push(lines[i].trim());
+        }
+        if (hits.length) output.set(key,hits.sort());
+    }
+}
+
+function testInput(key,text) {
+    // These are source language operations, assertions and deliberately
+    // rejected provider declarations from the metadata reader's input.
+    if (!key.startsWith("backend/test/")) return false;
+    if (/^assert\.(?:match|doesNotMatch|throws)\(/.test(text)) return true;
+    if (/\bunsafe\(\(\) =>/.test(text) && !names.test(text)) return true;
+    if (key !== "backend/test/libraries/libraries.test.mjs") return false;
+    return [
+        "<TargetFramework>net11.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks>",
+        "public unsafe static int Flag;",
+        "public unsafe static int Fetch() => 2;",
+        "public unsafe bool MoveNext() => false;",
+        'for (const item of rows.items) if (item.name === "GetEnumerator") throw new Error("Implicit unsafe step");'
+    ].includes(text);
+}
+
+export function pending() {
+    const rows = new Map();
+    sources("test","backend/test",rows);
+    const root = process.env.TSONIC_WORKSPACE ?? resolve("..");
+    for (const [name,env] of [["libs","TSONIC_LIBRARIES"],["globals-csharp","TSONIC_GLOBALS_CSHARP"],["node-csharp","TSONIC_NODE_CSHARP"]]) {
+        sources(process.env[env] ?? join(root,name),name,rows);
+    }
+    return Object.fromEntries([...rows].sort(([left],[right]) => left < right ? -1 : left > right ? 1 : 0));
+}
+
+export function shrink(old, current) {
+    for (const [file,lines] of Object.entries(current)) {
+        const prior = [...(old[file] ?? [])];
+        for (const line of lines) {
+            const i = prior.indexOf(line);
+            if (i < 0) throw new Error(file + " has an unapproved site " + line);
+            prior.splice(i,1);
+        }
+    }
+    return "{\n" + Object.entries(current).map(([key,lines]) =>
+        "  " + JSON.stringify(key) + ": " + JSON.stringify(lines)).join(",\n") + "\n}\n";
 }
