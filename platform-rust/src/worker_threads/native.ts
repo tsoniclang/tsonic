@@ -1,10 +1,9 @@
 import { File } from "std::fs";
-import { OwnedFd } from "std::os::fd";
-import { UnixStream } from "std::os::unix::net";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import {
-    msghdr, iovec, cmsghdr, sendmsg, recvmsg, memcpy, fcntl, F_SETFD, FD_CLOEXEC,
+    socketpair, AF_UNIX, SOCK_STREAM, SOCK_CLOEXEC, SOCK_NONBLOCK, F_GETFL, F_SETFL, O_NONBLOCK,
+    msghdr, iovec, sendmsg, recvmsg, memcpy, fcntl, F_SETFD, FD_CLOEXEC,
     CMSG_FIRSTHDR, CMSG_NXTHDR, CMSG_SPACE, CMSG_LEN, CMSG_DATA,
     SOL_SOCKET, SCM_RIGHTS, MSG_CMSG_CLOEXEC, MSG_CTRUNC, MSG_TRUNC, MSG_NOSIGNAL,
     EINTR, EPIPE, EAGAIN, EWOULDBLOCK
@@ -14,14 +13,26 @@ import { Endpoint, Lease } from "../io";
 
 export type Packet = { count: uint32, handles: Endpoint[] };
 
-function channel(stream: owned<UnixStream>): Endpoint {
-    stream.set_nonblocking(true);
-    return new Endpoint(File.from(OwnedFd.from(move(stream))));
+function configure(file: File): void {
+    const fd = file.as_raw_fd();
+    if (unsafe(() => fcntl(fd, F_SETFD, FD_CLOEXEC)) < 0) throw IoError.last_os_error();
+    const flags = unsafe(() => fcntl(fd, F_GETFL));
+    if (flags < 0) throw IoError.last_os_error();
+    if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) throw IoError.last_os_error();
 }
 
 export function channelPair(): Endpoint[2] {
-    let pair = UnixStream.pair();
-    return [channel(move(pair.first)), channel(move(pair.second))];
+    let descriptors: int32[2] = [-1, -1];
+    let kind = SOCK_STREAM;
+    if (linux()) kind |= SOCK_CLOEXEC | SOCK_NONBLOCK;
+    if (unsafe(() => socketpair(AF_UNIX, kind, 0, descriptors)) < 0) throw IoError.last_os_error();
+    const first = unsafe(() => File.from_raw_fd(descriptors[0]));
+    const second = unsafe(() => File.from_raw_fd(descriptors[1]));
+    if (!linux()) {
+        configure(first);
+        configure(second);
+    }
+    return [new Endpoint(move(first)), new Endpoint(move(second))];
 }
 
 function controlArea(size: uint32): uint64[] {
