@@ -1,4 +1,6 @@
 import { addresses, runtimeBody } from "./runtime.js";
+import { boundFresh, boundReceiver } from "@source/external";
+import { concat } from "../../platform/format.js";
 import { once } from "../../selection/once.js";
 import { lendsInput } from "../../layout/loan.js";
 import { internal } from "../../selection/diagnostic.js";
@@ -15,11 +17,11 @@ import { constantAccess, type Link, type Links } from "../../selection/links.js"
 import { externalName, externalWalk } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
-import { Converted, Completion, type Expression, Foreign, ForeignName, Launch, NativeResult, Variable } from "../../tree/expression.js";
+import { Callback, Indirect, Converted, Completion, type Expression, Foreign, ForeignName, Launch, NativeResult, Variable } from "../../tree/expression.js";
 import { Convention, Effects, Routine, requestsOnly, walkOnly } from "../../tree/routine.js";
 import { Declare, Assign, Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import { Parameter, Type } from "../../tree/type.js";
+import { type ArrowForm, Parameter, Type } from "../../tree/type.js";
 import { Forms, contentType, nativeArgument } from "../types/typing.js";
 import { children, convert, Side } from "./conversion.js";
 
@@ -85,7 +87,9 @@ export function foreign(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Li
     const fails = external.rules.effects.mayFail;
     rows.append(tree.addStatement(new Return(call, fails, false)));
     const body = tree.block(rows);
-    tree.items.add(new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null, false)));
+    let routine = new Routine(externalName(id), inputs, result, body, nativeEffects(fails, premise !== null, false));
+    routine.scoped = receiverJob(program, id);
+    tree.items.add(routine);
     return null;
 }
 
@@ -142,6 +146,29 @@ function nativeWalk(tree: mut<Tree>, value: Id<Expression>): Id<Expression> | nu
     return tree.expressions.add(new Converted(row.source, row.local, form, row.body, row.close));
 }
 
+function receiverJob(program: Program, id: ExternalId): boolean {
+    const row = program.external(id);
+    if (!row.signature.receiver || row.signature.inputs.count !== 2) return false;
+    const bound = row.rules.input(1).bound;
+    return bound !== null && bound.same(boundReceiver);
+}
+
+function fresh(tree: mut<Tree>, variable: Id<Expression>, form: ArrowForm): Id<Expression> {
+    const callback = tree.bindings.add(new Binding(0, "callback", false, null));
+    const token = tree.bindings.add(new Binding(0, "group", false, null));
+    let names = new IdList<Binding>();
+    names.append(token);
+    let args = new IdList<Expression>();
+    args.append(tree.expressions.add(new Variable(token)));
+    const callee = tree.expressions.add(new Variable(callback));
+    const values = tree.expressions.run(args);
+    let invoke = new Indirect(callee, values, !form.plain);
+    invoke.form = form;
+    const result = tree.expressions.add(invoke);
+    const bindings = tree.bindings.run(names);
+    return tree.expressions.add(new Callback(variable, callback, bindings, result, false));
+}
+
 class Arguments {
     readonly inputs: Run<Parameter>;
     readonly values: Run<Expression>;
@@ -170,12 +197,25 @@ function argumentsOf(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
             argumentsList.append(tree.expressions.add(new Variable(binding)));
             continue;
         }
-        const type = contentType(tree, forms, input.type, input.content, true);
+        const scoped = receiverJob(program, id);
+        const type = scoped && i === 0 ? new Type(concat("&", concat(forms.layout.structs.path(input.type), "<'scope, '_>")), null, null, null) :
+            scoped && i === 1 ? new Type("tsonic_runtime::scope::Job<'scope>", null, null, null) :
+            contentType(tree, forms, input.type, input.content, true);
         if (type === null) return internal("native argument", site);
         const name = tree.bindings.add(new Binding(0, null, false, null));
         parameters.append(tree.parameters.add(new Parameter(name, type)));
         if (is<string>(link)) continue;
         const variable = tree.expressions.add(new Variable(name));
+        const bound = external.rules.input(i).bound;
+        if (bound !== null && bound.same(boundFresh)) {
+            const form = forms.layout.arrow(program, input.type);
+            argumentsList.append(fresh(tree, variable, form));
+            continue;
+        }
+        if (scoped && i === 1) {
+            argumentsList.append(variable);
+            continue;
+        }
         const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !lendsInput(program, signature, i), null));
         if (value === null) return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         argumentsList.append(value);

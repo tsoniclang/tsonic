@@ -2,9 +2,9 @@ import { AddressChoice, addressable, addressForm, plainField, platformInteger } 
 import { Json } from "./json";
 import { Document } from "./document";
 import { Homes } from "./homes";
-import { Loans } from "./lifetimes";
+import { Loans, freshToken } from "./lifetimes";
 import { Bounds, defaults, family, traitOf } from "./bounds";
-import { Form, direct, missing, argumentsOf, associated, nativePath, onType, projection, runtime, scalar, spelling } from "./signatures";
+import { Form, lockInput, direct, missing, argumentsOf, associated, nativePath, onType, projection, runtime, scalar, spelling } from "./signatures";
 
 function converted(name: string, child: Form): string { return name + "(" + child.conversion + ")"; }
 
@@ -39,13 +39,23 @@ export class Forms {
         this.owner = owner;
         this.scalarOwner = doc.json.key(parent) === "primitive";
         this.parent = parent;
-        this.loans = new Loans(doc.json, doc.json.get(doc.json.get(fn, "sig"), "inputs"), parent);
+        this.loans = new Loans(doc, doc.json.get(doc.json.get(fn, "sig"), "inputs"), parent);
         this.bounds = new Bounds(doc, homes, doc.json.get(fn, "generics"), fn === parent);
     }
 
     // A by-value Rust call may copy plain storage through a shared
     // input even when the source requires explicit ownership for it.
     argument(type: uint32): Form {
+        const token = freshToken(this.doc, type);
+        if (token !== 0) {
+            const id = this.doc.item(this.doc.json.field(token, "id"));
+            const name = this.homes.names.get(id);
+            const path = this.homes.paths.get(id);
+            if (name === null || path === null) return missing("no public declaration for the group");
+            let body = new Form("(s: " + name + ") => void", "fresh");
+            body.dependencies.add(path);
+            return move(body);
+        }
         let value = this.read(type, "input");
         if (value.copy || value.conversion !== "direct" || !value.error.isEmpty) return move(value);
         const self = this.doc.json.field(type, "generic") === "Self";
@@ -110,7 +120,6 @@ export class Forms {
         }
         return missing("no form for " + kind);
     }
-
     private extent(name: string): boolean {
         if (this.bounds.extents.has(name)) return true;
         const j: borrow<Json> = this.doc.json;
@@ -120,7 +129,6 @@ export class Forms {
         }
         return false;
     }
-
     private generic(key: string, side: string): Form {
         const name = this.bounds.keys.get(key) ?? key;
         if (this.implicit.has(name)) return missing("explicit use of a default type parameter");
@@ -161,7 +169,6 @@ export class Forms {
         const target = this.doc.json.get(row, "type");
         return row !== 0 && addressable(this.doc, this.homes, target);
     }
-
     private address(type: uint32, row: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const input = side === "input";
@@ -196,7 +203,6 @@ export class Forms {
         value.conversion = range ? (write ? "raw-write" : "raw-read") : (write ? "&mut" : "&");
         return move(value);
     }
-
     private reference(row: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const type = j.get(row, "type");
@@ -248,7 +254,6 @@ export class Forms {
         }
         return move(child);
     }
-
     private copyable(type: uint32): boolean {
         const j: borrow<Json> = this.doc.json;
         const path = j.get(type, "resolved_path");
@@ -263,7 +268,6 @@ export class Forms {
         }
         return false;
     }
-
     private fallible(element: uint32, mode: string): Form {
         let value = this.read(element, "result");
         if (value.immediate !== "none" || (!value.waits && value.failure !== "none")) { return missing("Nested Result has two failure paths. Return one Result from a Rust wrapper that combines the errors."); }
@@ -271,7 +275,6 @@ export class Forms {
         else value.failure = mode;
         return move(value);
     }
-
     private path(row: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const name = nativePath(this.doc, row);
@@ -281,6 +284,16 @@ export class Forms {
         if (!builtin.isEmpty) { return direct(builtin, builtin !== "Unknown" && builtin !== "Error"); }
         if (name === "alloc::string::String") { return new Form("string", "string"); }
         const args = argumentsOf(j, row);
+        const thread = this.doc.canonical(j.field(row, "id"));
+        if (thread === "tsonic_runtime::scope::Job") {
+            if (side !== "input" || args.count !== 0) return missing("a bounded job is a consuming input");
+            return new Form("() => void", "job");
+        }
+        if (thread === "tsonic_runtime::mutex::Mutex" || thread === "tsonic_runtime::mutex::Guard") {
+            if (args.count !== 1 || side !== "read-owner") return missing("expected a borrowed lock with one payload");
+            let payload = this.read(args[0], "inner");
+            return lockInput(thread, move(payload));
+        }
         if (args.count === 1 && (name === "alloc::vec::Vec" || name === "core::option::Option")) {
             return this.container(args[0], name === "alloc::vec::Vec" ? "vec" : "option", "", side);
         }
@@ -326,7 +339,6 @@ export class Forms {
         }
         return this.named(row, side, args, name);
     }
-
     private named(row: uint32, side: string, args: uint32[], name: string): Form {
         const j: borrow<Json> = this.doc.json;
         const item = this.doc.item(j.field(row, "id"));
@@ -383,7 +395,6 @@ export class Forms {
         result.dependencies = move(paths);
         return move(result);
     }
-
     private ownerForm(row: uint32, text: string, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const args = j.get(j.get(row, "args"), "angle_bracketed");
@@ -571,11 +582,10 @@ function copiedInput(form: Form): boolean {
 }
 
 export function inputText(form: Form): string {
-    if (copiedInput(form) || form.conversion.startsWith("raw-") || form.conversion === "&" || form.conversion === "&mut" || form.conversion === "str" ||
+    if (form.conversion === "fresh" || copiedInput(form) || form.conversion.startsWith("raw-") || form.conversion === "&" || form.conversion === "&mut" || form.conversion === "str" ||
         form.conversion === "ref-string" || form.conversion === "usize" || form.conversion === "isize") { return form.text; }
     return "owned<" + form.text + ">";
 }
-
 
 export function wrapper(name: string): boolean {
     return name === "alloc::boxed::Box" || name === "alloc::rc::Rc" || name === "alloc::sync::Arc" || name === "alloc::borrow::Cow";

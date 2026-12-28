@@ -73,9 +73,15 @@ export class TextValue implements ImplicitlyCopyable {
 export class AtomicMethod implements ImplicitlyCopyable {
     readonly name: string;
     readonly inputs: Run<Expression>;
-    constructor(name: string, inputs: Run<Expression>) {
+    readonly success: string;
+    readonly failure: string | null;
+    readonly pointer: boolean;
+    constructor(name: string, inputs: Run<Expression>, success: string, failure: string | null, pointer: boolean) {
         this.name = name;
         this.inputs = inputs;
+        this.success = success;
+        this.failure = failure;
+        this.pointer = pointer;
     }
 }
 
@@ -126,7 +132,6 @@ export class Element implements ImplicitlyCopyable {
     readonly list: Id<Expression>;
     readonly index: Id<Expression>;
     readonly mutable: boolean;
-
     readonly fixed: boolean;
     readonly premise: string | null;
     constructor(list: Id<Expression>, index: Id<Expression>, mutable: boolean, premise: string | null, fixed: boolean) {
@@ -191,7 +196,6 @@ export class Initializer implements ImplicitlyCopyable {
 export class ObjectValue implements ImplicitlyCopyable {
     readonly name: string;
     readonly fields: Run<Initializer>;
-
     readonly identity: boolean;
     constructor(name: string, fields: Run<Initializer>, identity: boolean) {
         this.identity = identity;
@@ -251,7 +255,6 @@ export class Rewrite implements ImplicitlyCopyable {
     readonly inputs: Run<Expression>;
     readonly all: boolean;
     readonly fails: boolean;
-
     readonly form: ArrowForm;
     constructor(inputs: Run<Expression>, all: boolean, fails: boolean, form: ArrowForm) {
         this.form = form;
@@ -296,14 +299,14 @@ export class RuntimeOperation implements ImplicitlyCopyable {
 }
 
 export class OwnerSlot implements ImplicitlyCopyable {
-    executor: boolean;
+    scope: uint32;
     readonly owner: Type;
     readonly factory: Id<Binding>;
     readonly call: Id<Expression>;
     readonly allocate: string;
     readonly site: string;
     constructor(owner: Type, factory: Id<Binding>, call: Id<Expression>, allocate: string, site: string) {
-        this.executor = false;
+        this.scope = 0;
         this.owner = owner;
         this.factory = factory;
         this.call = call;
@@ -326,7 +329,6 @@ export class Adapt implements ImplicitlyCopyable {
 export class ForeignName implements ImplicitlyCopyable {
     readonly path: string;
     readonly actuals: Run<Type>;
-
     readonly access: string;
 
     constructor(path: string, actuals: Run<Type>, access: string) {
@@ -339,7 +341,6 @@ export class ForeignName implements ImplicitlyCopyable {
 export class Foreign implements ImplicitlyCopyable {
     readonly target: ForeignName;
     readonly inputs: Run<Expression>;
-
     readonly premise: string | null;
     constructor(target: ForeignName, inputs: Run<Expression>, premise: string | null) {
         this.premise = premise;
@@ -400,7 +401,6 @@ export class Extract implements ImplicitlyCopyable {
     readonly tag: VariantPath;
     readonly write: boolean;
     readonly consume: boolean;
-
     readonly boxed: boolean;
     constructor(value: Id<Expression>, tag: VariantPath, write: boolean, consume: boolean, boxed: boolean) {
         this.boxed = boxed;

@@ -10,7 +10,7 @@ import { readPath, viewPath } from "../../layout/view.js";
 import { kindStaticValue, kindUInt32, kindString, kindUnion, kindTask, kindSequence, kindAsyncSequence, kindInterface, kindCallable, kindShared, kindWeak, kindGuard, kindMutex, kindAtomic, hasEntries, kindSet, kindArray, kindList, kindSlice } from "@types/domains/domains";
 import { readPassing } from "@types/rows/type-rows";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { nativeOwner } from "../../layout/class.js";
+import { nativeOwner, pointerClass } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
 import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
 import { atomicName, scalarType } from "../../layout/shape.js";
@@ -97,7 +97,12 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         return new Type("Option", tree.types.add(payload), null, null);
     }
     if (kind.same(kindAtomic)) {
-        const name = atomicName(program.types.kind(program.types.argument(id, 0)));
+        const payload = program.types.argument(id, 0);
+        if (pointerClass(program, payload)) {
+            const type = nativeArgument(tree, forms, program.types.argument(payload, 0));
+            return type === null ? null : new Type("std::sync::atomic::AtomicPtr", tree.types.add(type), null, null);
+        }
+        const name = atomicName(program.types.kind(payload));
         return name === null ? null : new Type(name, null, null, null);
     }
     const wrapper = resource(forms, id);

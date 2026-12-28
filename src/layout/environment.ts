@@ -73,6 +73,7 @@ export class Environments {
     private stored: Uint32Vector;
     private shared: Uint32Vector;
     private transfers: PairIndex;
+    private tokens: Uint32Vector;
     suppliers: PairIndex;
     views: PairIndex;
 
@@ -99,6 +100,7 @@ export class Environments {
 
     constructor(program: Program, selected: Selection, releasing: Releasing) {
         this.transfers = new PairIndex();
+        this.tokens = zeros(program.types.count());
         this.suppliers = new PairIndex();
         this.views = new PairIndex();
         this.stored = zeros(program.types.count());
@@ -165,6 +167,15 @@ export class Environments {
         this.transfers.insert(body, slot, 1);
         this.shared.replace(closure, 1);
     }
+
+    scoped(this: mut<Environments>, body: uint32, slot: uint32, closure: uint32): void {
+        this.transfers.insert(body, slot, 2);
+        this.shared.replace(closure, checked);
+    }
+
+    job(body: uint32, slot: uint32): boolean { return this.transfers.lookup(body, slot) === 2; }
+    token(this: mut<Environments>, type: TypeId): void { this.tokens.replace(type.position, 1); }
+    group(type: TypeId): boolean { return this.tokens.at(type.position) !== 0; }
 
     transferred(body: uint32, slot: uint32): boolean { return this.transfers.lookup(body, slot) !== null; }
 

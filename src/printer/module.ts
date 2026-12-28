@@ -50,6 +50,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
     if (row.effects.waits && !row.effects.yields) out.text("async ");
     out.text(row.effects.contract ? "unsafe fn " : "fn ");
     out.text(row.item.name);
+    if (row.scoped) out.text("<'scope>");
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
@@ -107,6 +108,7 @@ function fixedExport(out: mut<Writer>, tree: Tree, row: Routine, symbol: string)
         out.text("::");
     }
     out.text(row.item.name);
+    if (row.scoped) out.text("<'scope>");
     out.text("(");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (i !== 0) out.text(", ");
@@ -320,8 +322,9 @@ function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
     typeSpelling(out, item.name);
     out.text("#[allow(dead_code)] pub type ");
     out.text(item.name);
-    out.text(" = ");
+    out.text(item.scoped ? "<'scope, 'env> = " : " = ");
     out.text(item.path);
+    if (item.scoped) out.text("<'scope, 'env>");
     for (let i: uint32 = 0; i < item.args.count; i += 1) {
         out.text(i === 0 ? "<" : ", ");
         printType(out, tree, tree.types.at(tree.types.item(item.args, i)));

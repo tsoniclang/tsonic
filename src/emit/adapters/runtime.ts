@@ -36,7 +36,7 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     tree.usage.role(role);
     const raw = addresses(role);
     const task = tree.application && (role === "task.suspend" || role === "task.background" || role === "task.spawn");
-    const slot = role === "loop.slot" || role === "process.slot";
+    const slot = role === "loop.slot" || role === "process.slot" || role === "thread.slot";
     const thread = role === "thread.spawn" || role === "thread.join";
     if (!thread && !task && !raw && !slot && !endpoint(role) && role !== "loop.idle" && role !== "pointer.cast" &&
         role !== "target.linux" && role !== "diagnostics.stack" && role !== "failure.damaged"
@@ -87,8 +87,8 @@ function ownerSlot(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Pa
     const payload = forms.program.types.argument(row.signature.result, 0);
     const factory = tree.parameters.at(tree.parameters.item(inputs, 0)).name;
     const input = tree.expressions.add(new Variable(factory));
-    const executor = (row.rules.effects.runtime ?? "") === "loop.slot";
-    const scope: uint32 = executor ? 1 : 0;
+    const role = row.rules.effects.runtime;
+    const scope: uint32 = role === "loop.slot" ? 1 : role === "thread.slot" ? 2 : 0;
     const previous = tree.ownerSlots.lookup(payload.position, scope);
     if (previous !== null) {
         let args = new IdList<Expression>();
@@ -99,10 +99,10 @@ function ownerSlot(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Pa
     tree.ownerSlots.insert(payload.position, scope, id.position);
     const release = forms.layout.releasePolicy(payload);
     const allocate = sharedFunction(builtShared, release !== 0, release === 2);
-    if (allocate === null || (result.name !== "tsonic_runtime::shared::Concurrent" && (!executor || result.name !== "tsonic_runtime::shared::Local"))) return null;
+    if (allocate === null || (result.name !== "tsonic_runtime::shared::Concurrent" && (scope === 0 || result.name !== "tsonic_runtime::shared::Local"))) return null;
     const call = tree.expressions.add(new Indirect(input, new Run<Expression>(0, 0), true));
     const place = placeText(forms.program, row.origin);
     let slot = new OwnerSlot(result, factory, call, allocate, place);
-    slot.executor = executor;
+    slot.scope = scope;
     return tree.expressions.add(slot);
 }

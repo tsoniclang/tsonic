@@ -59,6 +59,57 @@ impl<T, C: Count> TryRelease for Shared<T, C> {
     }
 }
 
+// The weak key is specific to the closed state type. One list owns the
+// strong claims for all keys, including keys initialized by other factories.
+pub struct ThreadSlot<T, C: Count> {
+    active: std::cell::Cell<bool>,
+    current: std::cell::RefCell<Option<Weak<T, C>>>,
+}
+
+pub type LocalSlot<T> = ThreadSlot<T, Plain>;
+pub type ConcurrentSlot<T> = ThreadSlot<T, Atomic>;
+
+pub const fn thread_key<T, C: Count>() -> ThreadSlot<T, C> {
+    ThreadSlot { active: std::cell::Cell::new(false), current: std::cell::RefCell::new(None) }
+}
+
+struct Owners(Vec<Box<dyn FnOnce()>>);
+
+impl Drop for Owners {
+    fn drop(&mut self) {
+        while let Some(end) = self.0.pop() { end(); }
+    }
+}
+
+std::thread_local! {
+    static OWNERS: std::cell::RefCell<Owners> = const { std::cell::RefCell::new(Owners(Vec::new())) };
+}
+
+pub fn thread_slot<T: 'static, C: Count + 'static>(
+    key: &'static std::thread::LocalKey<ThreadSlot<T, C>>,
+    make: impl FnOnce() -> Result<Shared<T, C>, Failure>,
+    site: &'static str,
+) -> Result<Shared<T, C>, Failure> {
+    let closed = |_| Failure::new("Thread slots are closing".into(), site);
+    OWNERS.try_with(|owners| {
+        key.try_with(|slot| {
+            if let Some(owner) = slot.current.borrow().as_ref().and_then(upgrade) {
+                return Ok(owner);
+            }
+            if slot.active.replace(true) {
+                return Err(Failure::new("Recursive thread slot initialization".into(), site));
+            }
+            let attempt = make();
+            slot.active.set(false);
+            let owner = attempt?;
+            let strong = owner.clone();
+            owners.borrow_mut().0.push(Box::new(move || strong.release()));
+            slot.current.replace(Some(weaken(&owner)));
+            Ok(owner)
+        }).map_err(closed)?
+    }).map_err(closed)?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

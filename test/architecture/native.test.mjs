@@ -8,6 +8,12 @@ const shared = new URL("../test/architecture/native-files.mjs", import.meta.reso
 const { checkNativeFiles } = await import(shared.href);
 
 const approved = [
+    ["runtime/lib.rs", 104, "d9ec5625cd437400367cfe9d5292532bf67b75802f1f1786bdd838bdb31b90eb",
+        "LLD 2 §14. Core A-2536 approves the scoped worker module beside the mutex."],
+    ["runtime/sharing/scope.rs", 79, "dc2f02e23a5e5cce2c315cba1f0eaad1fdb99260e03686e17db305bd75c36265",
+        "LLD 2 §14. Core A-2536 approves bounded job handoff, refusal cleanup and ordered joins."],
+    ["runtime/sharing/shared.rs", 196, "bc24b57f8a713f6b0b59708bcbfef469a54b8c7b67fe37b170db814bdf89c139",
+        "LLD 2 §14. Core A-2536 approves typed thread slots with reverse retirement."],
     ["runtime/sharing/mutex.rs", 137, "a8e8744e7737d1061323fe59efb2db4bd796e3adbc204aa155dd1fe3a49e0da3",
         "LLD 2 §9. Core A-2521 and A-2530 approve the bound wait set beside the private guard."]
 ];
@@ -32,7 +38,6 @@ const remaining = [
     ["runtime/collections/map.rs", 567, "721c0d1436ba59e3b02ea76c13c03aedb64ebd0e4ae05c4574d017a0968c6d11"],
     ["runtime/collections/slice.rs", 130, "69118889389c981c6f915e391fc9edfa2d583492a0c9974776727eac8927c3a0"],
     ["runtime/fault.rs", 138, "a8ab2d7b0e914d131535d528015b6b10367895a3a1db431c4bbcd27742aa1fb3"],
-    ["runtime/lib.rs", 102, "dfc378df54b0d8460119f7d1fe8f96087fb28d7c58570738678202769d729c50"],
     ["runtime/numbers/number.rs", 94, "75793a6f7275581dd7e8dd0ac369b1c2f7baf8243214cdad25ca6c85c4b304fc"],
     ["runtime/numbers/number_text.rs", 340, "5b3be5a44c85071c80b3dd4f898c21f67b95640eac6365228f0d42b4929ca278"],
     ["runtime/numbers/small.rs", 168, "350713701195f76a727a31ec49b1e689c4fffd380f76091557648bd14e8fde46"],
@@ -40,7 +45,6 @@ const remaining = [
     ["runtime/sharing/block.rs", 67, "47500ebeaab797a59abf67f5dba5b7fbb4e74dd291e1af560deff0df6e7ff950"],
     ["runtime/sharing/count.rs", 63, "f17a5737b1976d3303892518a5a606d4f3be192a728839b56842711540a944b2"],
     ["runtime/sharing/releases.rs", 219, "f3bf7282a7307090e06b2b68380e487e6048ea853106c72bd8133427c457b927"],
-    ["runtime/sharing/shared.rs", 219, "ffa387c2faa8c6d7b1ddf107671d6e4c88da046576239a5e8f567bf5626025a1"],
     ["runtime/sharing/steps.rs", 227, "98d33e8529b250f98562fa29915852aba0c8652beb87f6f36e19dd503940701b"],
     ["runtime/storage/function.rs", 218, "4274dc0145dbf3d250f92f3455bfe5843e93e00d108a8d92872f4f7c405efca3"],
     ["runtime/storage/guard.rs", 143, "1fbe311a5d188a76c6a828eb7f1915c892c766e4359af4d1721353e0936a5c73"],

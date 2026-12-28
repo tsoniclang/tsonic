@@ -37,7 +37,7 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     }
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
-    if (change.from.same(change.to)) return new Assign(result, value);
+    if (change.from.same(change.to) || frame.layout.environments.job(frame.uses.body, row.result.position)) return new Assign(result, value);
     if (program.types.kind(change.from).same(kindInterface) && program.types.kind(change.to).same(kindInterface)) {
         return new Assign(result, value);
     }

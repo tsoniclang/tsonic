@@ -204,10 +204,12 @@ export class StaticValue implements ImplicitlyCopyable {
 }
 
 export class NativeAlias implements ImplicitlyCopyable {
+    scoped: boolean;
     readonly name: string;
     readonly path: string;
     readonly args: Run<Type>;
     constructor(name: string, path: string, args: Run<Type>) {
+        this.scoped = false;
         this.name = name;
         this.path = path;
         this.args = args;

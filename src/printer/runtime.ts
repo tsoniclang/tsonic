@@ -1,6 +1,6 @@
 import { concat } from "../platform/format.js";
 import { Error, type mut, type uint32 } from "@platform/core";
-import type { OwnerSlot, RuntimeOperation } from "../tree/expression.js";
+import type { AtomicMethod, OwnerSlot, RuntimeOperation } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter, WorkerCall } from "../tree/type.js";
 import { binding } from "./names.js";
@@ -250,8 +250,28 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
     else address(out, tree, row);
 }
 
+export function atomicEnd(out: mut<Writer>, row: AtomicMethod): void {
+    out.text(concat("std::sync::atomic::Ordering::", row.success));
+    const failure = row.failure;
+    if (failure !== null) out.text(concat(", std::sync::atomic::Ordering::", failure));
+    out.text(")");
+    if (row.name === "compare_exchange") out.text(".unwrap_or_else(core::convert::identity)");
+    if (row.pointer && row.name !== "store") out.text(").expect(\"non-null atomic pointer\")");
+}
+
 export function slotStart(out: mut<Writer>, tree: Tree, row: OwnerSlot): void {
-    if (row.executor) {
+    if (row.scope === 2) {
+        const inner = row.owner.inner;
+        if (inner === null) throw new Error("Missing thread slot payload");
+        out.text("{ std::thread_local! { static KEY: ");
+        out.text(row.owner.name);
+        out.text("Slot<");
+        printType(out, tree, tree.types.at(inner));
+        out.text("> = const { tsonic_runtime::shared::thread_key() }; } ");
+        out.text("let result = tsonic_runtime::shared::thread_slot(&KEY, || (");
+        return;
+    }
+    if (row.scope === 1) {
         out.text("{ std::thread_local! { static OWNER: std::cell::RefCell<Option<");
         printType(out, tree, row.owner);
         out.text(">> = const { std::cell::RefCell::new(None) }; ");
@@ -278,8 +298,14 @@ export function slotStart(out: mut<Writer>, tree: Tree, row: OwnerSlot): void {
 }
 
 export function slotEnd(out: mut<Writer>, tree: Tree, row: OwnerSlot): void {
-    out.text("; ACTIVE.set(false); ");
-    if (row.executor) {
+    if (row.scope === 2) {
+        out.text(").map(");
+        out.text(row.allocate);
+        out.text("), ");
+        quote(out, row.site);
+        out.text("); ");
+    } else out.text("; ACTIVE.set(false); ");
+    if (row.scope === 1) {
         out.text("let value = attempt?; ");
         const driver = out.driver;
         out.text(driver ? "crate::tsonic_driver::at_end(" : "tsonic_runtime::wait::at_end(");
@@ -287,7 +313,7 @@ export function slotEnd(out: mut<Writer>, tree: Tree, row: OwnerSlot): void {
         out.text("let owner = ");
         out.text(row.allocate);
         out.text("(value); OWNER.set(Some(owner.clone())); Ok(owner) }); ");
-    } else {
+    } else if (row.scope === 0) {
         out.text("attempt.map(|value| OWNER.get_or_init(|| ");
         out.text(row.allocate);
         out.text("(value)).clone()) } }; ");

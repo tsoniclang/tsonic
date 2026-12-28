@@ -1,5 +1,5 @@
-import { beginInvocation, functionItem, adapterInputs, adapterArguments, adapterEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
-import { addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
+import { beginInvocation, functionItem, jobEnd, adapterStart, adapterInputs, adapterArguments, adapterEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
+import { atomicEnd, addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -331,6 +331,12 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
 }
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
     if (row.form.pointer) return functionItem(out, row);
+    if (row.form.job) {
+        out.text("tsonic_runtime::scope::Job::new(");
+        if (capture === null) out.text("()");
+        else expression(out, tree, capture.object);
+        return jobEnd(out, tree, row, capture);
+    }
     if (row.form.once) {
         if (capture !== null) { out.text("{ let environment = "); expression(out, tree, capture.object); out.text("; "); }
         out.text("move || ");
@@ -338,20 +344,8 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         return out.text(capture === null ? "()" : "(&environment) }");
     }
     const typed = row.form.typed;
-    if (!typed && !out.access) {
-        out.text("unsafe { ");
-    }
-    out.text(row.alias);
-    if (capture === null) out.text(typed ? "::Plain(" : "::plain(");
-    else {
-        const local = capture.local;
-        if (typed) out.text(row.form.bound ? "::bind(" : "::new({ let environment = ");
-        else if (local === null) out.text("::owned(");
-        else {
-            out.text("::local(");
-            out.text(binding(tree, local));
-            out.text(", ");
-        }
+    adapterStart(out, tree, row, capture);
+    if (capture !== null) {
         expression(out, tree, capture.object);
         if (!typed) out.text(", ");
     }
@@ -584,17 +578,17 @@ function detached(out: mut<Writer>, tree: Tree, row: Detached): void {
     out.text(" }");
 }
 function atomic(out: mut<Writer>, tree: Tree, row: AtomicMethod): void {
-    const exchange = row.name === "compare_exchange";
+    if (row.pointer && row.name !== "store") out.text("core::ptr::NonNull::new(");
     out.text("(");
     expression(out, tree, tree.expressions.item(row.inputs, 0));
     out.text(").");
     out.text(row.name);
     out.text("(");
     for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
+        if (row.pointer) out.text("(");
         expression(out, tree, tree.expressions.item(row.inputs, i));
+        if (row.pointer) out.text(").as_ptr()");
         out.text(", ");
     }
-    out.text("std::sync::atomic::Ordering::SeqCst");
-    if (exchange) out.text(", std::sync::atomic::Ordering::SeqCst");
-    out.text(exchange ? ").unwrap_or_else(core::convert::identity)" : ")");
+    atomicEnd(out, row);
 }

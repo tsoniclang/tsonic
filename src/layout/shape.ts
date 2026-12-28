@@ -35,7 +35,7 @@ export function numericType(domain: NumericDomain): Type | null {
     return null;
 }
 
-// Atomic cells have no Rust type parameter. Select the concrete width
+// Integer and Boolean atomic cells have no Rust type parameter. Select the concrete width
 // here for both declarations and constructor paths.
 export function atomicName(kind: Kind): string | null {
     if (kind.same(kindBoolean)) return "std::sync::atomic::AtomicBool";

@@ -196,3 +196,15 @@ export function direct(text: string, copy: boolean): Form {
     form.copy = copy;
     return move(form);
 }
+
+export function lockInput(identity: string, payload: owned<Form>): Form {
+    if (!payload.error.isEmpty) return move(payload);
+    if (payload.conversion !== "direct" && !payload.conversion.startsWith("param(")) {
+        return missing("the lock must borrow its original payload representation");
+    }
+    const label = identity === "tsonic_runtime::mutex::Mutex" ? "Mutex" : "Guard";
+    payload.text = label + "<" + payload.text + ">";
+    payload.copy = false;
+    payload.conversion = "direct";
+    return move(payload);
+}

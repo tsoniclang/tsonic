@@ -88,7 +88,9 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
                 if (arg === null) return internal("native class type argument", site);
                 args.append(tree.types.add(arg));
             }
-            tree.items.add(new NativeAlias(forms.structs.name(type), path, tree.types.run(args)));
+            let alias = new NativeAlias(forms.structs.name(type), path, tree.types.run(args));
+            alias.scoped = forms.environments.group(type);
+            tree.items.add(alias);
             continue;
         }
         const method = releaseMethod(tree, program, forms, type);

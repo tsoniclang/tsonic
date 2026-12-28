@@ -3,7 +3,7 @@ import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operations/call";
-import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
+import { CallableConstant, AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { Input } from "@core/storage/signature";
 import type { Slot } from "@core/storage/slot";
@@ -11,7 +11,10 @@ import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/co
 import type { Program } from "@program/rows/program";
 import { kindUnion } from "@types/domains/domains";
 import { pointer, lends, lendsInput } from "../../layout/loan.js";
-import { Address, type Expression } from "../../tree/expression.js";
+import { boundReceiver } from "@source/external";
+import { ArrowForm } from "../../tree/type.js";
+import { plain } from "../adapters/plain.js";
+import { Address, FunctionValue, type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { Forms } from "../types/typing.js";
@@ -51,6 +54,14 @@ function parameter(program: Program, code: Verified, at: Position): Input | null
 export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, at: Position): Id<Expression> | null {
     const target = at.call.target;
     const row = program.value(at.id);
+    if (is<Id<ExternalKey>>(target) && is<CallableConstant>(row)) {
+        const bound = program.external(target).rules.input(at.index).bound;
+        if (bound !== null && bound.same(boundReceiver)) {
+            const item = plain(new Forms(program, frame.layout), row);
+            const form = new ArrowForm(false, "job", false, false, false);
+            return tree.expressions.add(new FunctionValue(item.alias, item.path, 0, item.effect, form));
+        }
+    }
     if (is<ScalarConstant | AbsentConstant>(row)) return constant(tree, new Forms(program, frame.layout), at.id);
     if (is<BuiltInTarget>(target)) {
         if (at.index === 1 && is<TextConstant>(row)) {

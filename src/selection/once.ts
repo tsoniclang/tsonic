@@ -5,7 +5,10 @@ import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
 import { ClosureBuild } from "@core/operations/build";
 import { Call } from "@core/operations/call";
-import type { ExternalKey } from "@core/storage/key";
+import { boundReceiver, boundExclusiveGuard, boundFresh } from "@source/external";
+import { argument, buildAt, functionSource } from "@program/rows/function-source";
+import type { OperationRow } from "@core/operations/operation";
+import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { isTemporary, type Slot } from "@core/storage/slot";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
@@ -28,8 +31,28 @@ export function callbacks(program: Program, layout: mut<Layout>, providers: Prov
         const key = providers.externals.at(i);
         const row = program.external(key);
         for (let j: uint32 = 0; j + 1 < link.count; j += 1) {
-            if (links.conversion(link, j) !== once) continue;
+            const conversion = links.conversion(link, j);
+            const bound = row.rules.input(j).bound;
             const input = program.input(program.at(row.signature.inputs, j));
+            const fresh = bound !== null && bound.same(boundFresh);
+            if (fresh !== (conversion === "fresh")) {
+                return new Refusal("RUST_LINK", "A fresh region needs a matching native callback", siteOf(program, row.origin));
+            }
+            if (fresh) layout.environments.token(program.types.parameterType(input.type, 0));
+            if (bound !== null && bound.same(boundExclusiveGuard) && conversion !== "&mut") {
+                return new Refusal("RUST_LINK", "An exclusive guard needs a mutable native reference", siteOf(program, row.origin));
+            }
+            const job = bound !== null && bound.same(boundReceiver);
+            if (job !== (conversion === "job")) {
+                return new Refusal("RUST_LINK", "A bounded job needs the matching native input and receiver region", siteOf(program, row.origin));
+            }
+            if (job) {
+                const token = program.input(program.at(row.signature.inputs, 0));
+                layout.environments.token(token.type);
+                inputs.insert(key.position, j, 2);
+                continue;
+            }
+            if (conversion !== once) continue;
             const calls = row.rules.input(j).calls;
             if (!input.content.owned() || !program.types.kind(input.type).same(kindCallable) ||
                 !calls.foreign || calls.overlapping || program.types.parameterCount(input.type) !== 0) {
@@ -56,8 +79,19 @@ function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: Pa
         const target = op.target;
         if (!is<Id<ExternalKey>>(target)) continue;
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
-            if (inputs.lookup(target.position, i) === null) continue;
-            const value = code.body.taken(code.body.at(op.inputs, i));
+            const mode = inputs.lookup(target.position, i);
+            if (mode === null) continue;
+            const value = argument(code.body.rows, op, i);
+            if (mode === 2) {
+                const fillers = new Fillers(code.body);
+                const source = functionSource(program.rows, code.body.rows, fillers, value);
+                if (is<Id<OperationRow>>(source)) {
+                    markJob(program, layout, body, source, fillers);
+                    continue;
+                }
+                if (is<Id<InstanceKey>>(source) && !is<Id<Slot>>(value)) continue;
+                return new Refusal("RUST_LINK", "A forwarded bounded job needs its checked supplier at the invocation", siteOf(program, row.origin));
+            }
             if (is<Id<Slot>>(value) && isTemporary(code.body.slot(value))) {
                 const fillers = new Fillers(code.body);
                 const build = fillers.only(value);
@@ -71,6 +105,22 @@ function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: Pa
         }
     }
     return null;
+}
+
+// Every whole-value transfer of this supplier has the same carrier.
+// Do not reconstruct a producer from the preceding instruction.
+function markJob(program: Program, layout: mut<Layout>, body: uint32, source: Id<OperationRow>, fillers: Fillers): void {
+    const code: borrow<Verified> = layout.selection.bodies.code(program, body);
+    const build = buildAt(code.body.rows, source);
+    const closure = layout.selection.bodies.closure(build.body);
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const slot = new Id<Slot>(i);
+        if (!program.types.kind(code.body.slot(slot).type).same(kindCallable)) continue;
+        const supplier = functionSource(program.rows, code.body.rows, fillers, slot);
+        if (is<Id<OperationRow>>(supplier) && supplier.position === source.position) {
+            layout.environments.scoped(body, i, closure);
+        }
+    }
 }
 
 function direct(program: Program, layout: Layout, build: ClosureBuild): boolean {

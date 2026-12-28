@@ -6,6 +6,10 @@ import { Form, nameOf, parameter } from "./signatures";
 function effects(item: mut<Item>, input: Form, position: uint32, receiver: boolean, escapes: boolean): void {
     const subject = receiver ? "receiver" : "input";
     const conversion = input.conversion;
+    if (conversion === "job" || conversion === "fresh") {
+        if (conversion === "job" && (!item.link.receiver || receiver)) item.reason = "a bounded job needs a receiver";
+        return;
+    }
     if (conversion === "copy" || conversion.startsWith("raw-") || conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
         item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
     } else if (inputText(input).startsWith("owned<")) {

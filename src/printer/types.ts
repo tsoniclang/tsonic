@@ -4,8 +4,8 @@ import type { Captured, FunctionValue } from "../tree/expression.js";
 import type { ArrowForm } from "../tree/type.js";
 import type { Arrow } from "../tree/item.js";
 import { quote } from "./words.js";
-import { TaskStart } from "../tree/expression.js";
-import { is, type mut, type uint32 } from "@platform/core";
+import { Tuple, TaskStart } from "../tree/expression.js";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter, Type } from "../tree/type.js";
 import type { Writer } from "./writer.js";
@@ -278,6 +278,58 @@ export function functionItem(out: mut<Writer>, row: FunctionValue): void {
     out.text("(");
     adapterArguments(out, row, false);
     out.text(")");
+}
+
+export function adapterStart(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
+    const typed = row.form.typed;
+    if (!typed && !out.access) {
+        out.text("unsafe { ");
+    }
+    out.text(row.alias);
+    if (capture === null) out.text(typed ? "::Plain(" : "::plain(");
+    else {
+        const local = capture.local;
+        if (typed) out.text(row.form.bound ? "::bind(" : "::new({ let environment = ");
+        else if (local === null) out.text("::owned(");
+        else {
+            out.text("::local(");
+            out.text(binding(tree, local));
+            out.text(", ");
+        }
+    }
+}
+
+// Raw fields belong only to the invocation on the receiving thread. Transfer
+// the original references and owners in a tuple with their real lifetimes.
+function jobEnvironment(out: mut<Writer>, tree: Tree, capture: Captured): void {
+    const parts = tree.expressions.at(capture.object);
+    if (!is<Tuple>(parts)) throw new Error("Missing bounded job tuple");
+    out.text(capture.name);
+    out.text(" { ");
+    for (let i: uint32 = 0; i < parts.parts.count; i += 1) {
+        out.text(concat("field", decimal(i)));
+        out.text(concat(": parts.", decimal(i)));
+        out.text(", ");
+    }
+    out.text("}");
+}
+
+export function jobEnd(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
+    if (capture === null) out.text(", |()| ");
+    else {
+        out.text(", |parts| { let environment = ");
+        jobEnvironment(out, tree, capture);
+        out.text("; let result = ");
+    }
+    openCall(out, row.effect);
+    out.text(row.path);
+    out.text(capture === null ? "()" : "(&environment)");
+    closeCall(out, row.effect);
+    if (capture === null) return out.text(", |()| Ok(()))");
+    out.text("; tsonic_runtime::TryRelease::try_release(environment)?; result }, ");
+    out.text("|parts| tsonic_runtime::TryRelease::try_release(");
+    jobEnvironment(out, tree, capture);
+    out.text("))");
 }
 
 export function adapterInputs(out: mut<Writer>, row: FunctionValue, environment: boolean): void {

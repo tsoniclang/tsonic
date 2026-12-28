@@ -56,6 +56,8 @@ pub mod shared;
 pub mod atomic;
 #[path = "sharing/mutex.rs"]
 pub mod mutex;
+#[path = "sharing/scope.rs"]
+pub mod scope;
 
 #[path = "storage/function.rs"]
 pub mod function;
