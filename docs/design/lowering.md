@@ -123,3 +123,49 @@ Contain panics at entry points and worker roots. Report an internal fault and re
 Use the standard sleeping mutex for supported payloads. Check reentry by current thread identity before any native lock unless the shared proof excludes it. Retain the owner until the guard releases, including unwinding. A shared wait service must retain a wake sent before the wait, release all waiters on shutdown and preserve a registration for the other direction on a partial cancellation. The Mojo loop still owns ordering, logical tokens and deadlines. Only the system wait, wake and thread services that lack a public Mojo primitive cross the boundary. See [part 5](lld/05-tasks-and-threads.md).
 
 For remainder use one native calculation on host and device. Interpret the absolute significands as unsigned integers, align by the exponent difference and reduce modulo the nonzero divisor in shifts that fit the working width. Normalize the residue and restore the sign of the dividend, including zero. A zero divisor, a nonfinite dividend or a NaN divisor produces NaN. A finite dividend modulo infinity returns the dividend. Apply the same rule to both half widths. Never form the floating quotient. Check large finite inputs, subnormals, ties at exponent boundaries and negative zero against independent bit patterns.
+
+## 9. Dependencies and handwritten runtime scope
+
+This is the dependency rule for the compiler, generated projects, runtime, build helpers and our libraries. Use the target owner's library first. For Mojo that is Modular's public standard library, including experimental modules, at the pinned toolchain version. The Node bootstrap may use Node builtins. For shared calculation compile our own ets source to the target. For a missing native service use section 8, with the common ets library built for Rust on Linux x64 and Apple silicon. Its Rust dependencies are limited to the standard library and crates maintained by the Rust project. A missing ets feature goes to core. No third-party package or direct call to a C library becomes acceptable through another dependency. A package chosen by a user for that user's program is outside this inventory.
+
+The architecture test lists direct and indirect package edges, including development, optional and peer dependencies and linked-package lock records. Check the actual package identity. A similar name or scope is insufficient. Scan native modules, the command and generated files for imports. Include our package trees and native dependency manifests in the release check. Reject a missing required inventory, unknown module, unsupported dependency declaration or outside package. Check the foreign operations separately under section 2. Compare every source runtime file with the following table in both directions. A file with no remaining consumer goes away with the use it served.
+
+The table gives the operation that prevents simple substitution and identifies the replaceable part when only a portion belongs in Mojo. A replacement described here gives no permission for an unchecked operation.
+
+| Runtime file under `src/runtime` | Why a platform call alone does not suffice, and what belongs elsewhere |
+|---|---|
+| `fault.mojo` | Language failure carries source position, notification and original error through cleanup. Native Error alone loses these fields. |
+| `async/callback.mojo` | The loop calls a typed function with a captured context and the loop's failure convention. Generate the concrete call at the known type. |
+| `async/epoll.mojo` | The logical watches need one-shot interest and wake delivery. The Linux system binding belongs in the shared wait service and leaves this target. |
+| `async/events.mojo` | First-thread listeners must see the original failure once and preserve the prescribed exit priority. |
+| `async/frame.mojo` | Step, close, pending delivery and typed child storage follow the emitted continuation. A system future cannot supply the programmed cleanup edges. |
+| `async/inbox.mojo` | A reply is addressed to a live turn. Only that executor can deliver or discard it. Use standard locks and a shared wake service. |
+| `async/kqueue.mojo` | Darwin's independent read and write events serve the same logical watches as Linux. The Darwin binding leaves this target with the shared wait service. |
+| `async/loop.mojo` | The submitting thread owns turns, pending failures, timers and program state. Native sleep has no delivery or teardown semantics. |
+| `async/poller.mojo` | Resolves readiness, cancellation and rearming against the current logical tokens. System waiting belongs across section 8. |
+| `async/pool.mojo` | The loop must retain ownership and end discarded requests exactly once at shutdown. Worker creation and the worker queue belong with the host service. |
+| `async/producer.mojo` | Maps synchronous visitor returns and early stops to a producer close, including a failing end. |
+| `async/task.mojo` | Sender ownership and one terminal result per pending task are language obligations. Only typed result delivery belongs in the executor. |
+| `collections/list.mojo` | UInt32 size limits, transfer of partially moved contents and reverse fallible ends remain after direct native operations. |
+| `collections/map.mojo` | Replacement must preserve rank and install the new value even on a failed old end. Removal and reinsertion change rank. |
+| `collections/slice.mojo` | Preserve source bounds faults, order and exact acknowledgement on the zero-copy native span. |
+| `numbers/number.mojo` | Width, overflow, division, rounding and device subnormal rules differ from native operators. Keep only operations that differ. |
+| `numbers/number_text.mojo` | Half rounding and shortest round trips need exact parsing. Pure conversion belongs in shared ets where it cannot use native conversion. |
+| `sharing/block.mojo` | Recursive release needs a work list with a pending parent and a specific last failure. Typed stores replace anonymous addresses. |
+| `sharing/count.mojo` | A last fallible end must be claimed exactly once against a concurrent upgrade. Ordinary reference counting belongs to the platform. |
+| `sharing/futex.mojo` | Only served Linux contention. A public sleeping lock supersedes this system binding. |
+| `sharing/mutex.mojo` | Same-thread reentry must fail before locking. A guard owns the release duty, including failure. |
+| `sharing/shared.mojo` | Shared and weak ownership require checked upgrade and delivery of a failed final end. Use native ownership when no such end is required. |
+| `sharing/unfair.mojo` | Only served Darwin contention. A public sleeping lock supersedes this system binding. |
+| `storage/arm.mojo` | Transfers must distinguish arms with coincident native types. Generate typed arm selection and remove raw word carriers. |
+| `storage/object.mojo` | Dispatch pairs the selected kind with its own capture or receiver. A typed store supersedes anonymous objects. |
+| `storage/place.mojo` | Conditional initialization, change rights and explicit ends must agree at each join. Prefer a native reference or optional for each supported place. |
+| `storage/unknown.mojo` | Preserve the exact numeric representation, distinguish absence and carry a library-owned handle with its own lifetime. |
+| `text/pattern.mojo` | Native string search does not return the language's capture spans and text positions. Retain the target-facing values only. |
+| `text/pattern_create.mojo` | A dynamic pattern must pass the very same reader as a literal. Include that generated reader only at this boundary. |
+| `text/pattern_matches.mojo` | A match iterator implements the generated producer's close and delivery protocol. |
+| `text/pattern_search.mojo` | Capture rollback and step order are language semantics. The search computation belongs in shared ets. |
+| `text/pattern_steps.mojo` | Lower a validated pattern to ordered alternatives with the specified properties. The table computation belongs in shared ets. |
+| `text/position.mojo` | Check that a position belongs to this text before using its byte boundary. A bare index does not establish that. |
+| `text/text.mojo` | Preserve scalar ordering, selected Unicode version and failure sites. Use direct string calls and move pure missing transformations to ets. |
+| `text/unicode.mojo` | Generated Unicode 17 data pins the lookup version. Count data lines separately from handwritten code. |

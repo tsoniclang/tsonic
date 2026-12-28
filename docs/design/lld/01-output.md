@@ -1,8 +1,6 @@
 # 1. Output
 
-[Shared part 0](https://github.com/tsoniclang/tsonic/blob/release-0.3.0/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/release-0.3.0/spec/current/lld/24-native-targets.md) supplies target queries.
-
-From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
+[Shared part 0](https://github.com/tsoniclang/tsonic/blob/release-0.3.0/spec/current/lld/program/checked-program.md) defines meaning. [Shared part 24](https://github.com/tsoniclang/tsonic/blob/release-0.3.0/spec/current/lld/24-native-targets.md) supplies target queries. From `Program` to the files that `mojo build` reads: `src/tree`, `src/printer`, `src/runtime`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
 
@@ -271,6 +269,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       target.ts               the class that implements `Target`
     test/
       architecture/
+        dependencies.test.mjs  dependency closure and native runtime inventory (not written yet)
         functions.mjs         function lengths and explicit inputs of Mojo
         gates.tsonic.ts       native spelling of mutex and guard gates
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
@@ -344,6 +343,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         signatures.mjs        small libraries with each kind of type in each place of a signature
 
 ## 2. Imports
+
 The target folders are ordered `tree`, `runtime`, `printer`, `layout`, `selection`, `emit`, `project`. TypeScript files under `src` import from the same or an earlier folder without cycles. Section 7 gives the dependencies between native runtime modules. [Section 9](#9-files-of-a-build) gives the build order.
 
 The following list specifies the public files of each TypeScript or JavaScript module. A relative import, including a type import or re-export from another folder, uses one of these entries. Names in the second column are relative to their folder. The generated `src/platform/format.ts` has no file in the checkout. The native runtime forms one package from its source folders as described in section 7.
