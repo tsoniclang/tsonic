@@ -285,6 +285,8 @@ No particular package is promised to work. What a package does when loaded or ca
 
 ## 7. Collecting
 
+> **Proposal pending Jeswin’s decision.** The system query, inactive branch removal and resolving an import only at an active use await approval.
+
 **System choice.** A library may give an ordinary zero-input Boolean declaration the [runtime role](16-our-libraries.md#5-common-source) `target.linux`. Import it by the ordinary rules. For a system-specific build the constant is true for Linux and false for macOS. Use the selected target system, never the operating system of the compiling process. Check the declaration before relying on its result. No identifier is reserved.
 
 For an `if` with a known system condition, determine active uses before asking for target names and members. A named import alone does not ask the target for the named operation. Resolve every active use, including an explicit re-export, normally. Keep source module discovery and syntax checking. A local function with the same spelling and a runtime condition receive the ordinary checks of both arms.

@@ -4,6 +4,8 @@ A target receives a finite, closed description of one program. It supplies an im
 
 Read the example first. Sections 2–4 give the vocabulary, section 5 gives control and cleanup, section 6 gives evidence and section 7 gives the enclosing tables. Only a well-formed program can be published. A target can read the execution rules directly. It needs no syntax tree, overload search, type inference or second ownership check.
 
+> **Proposal pending Jeswin's decision.** `ExternalValue` for native value equality follows the proposal in [part 14](../14-descriptions.md). The comparison has the same approval status.
+
 ## 1. Level and assumptions
 
 Assume that a provider honors the closed signature, retention, failure and thread behavior of each selected external. Use distinct activations and preserve the order of effects, including before failure. A language failure follows its checked route. Host resource exhaustion, process termination and corrupted foreign state are outside those routes. A text or list too large for the platform is resource exhaustion, including at a native boundary. Exceeding the maximum uint32 collection count terminates execution without wrap, a catchable fault or additional cleanup.
