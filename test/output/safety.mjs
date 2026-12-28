@@ -49,15 +49,6 @@ function required(path, word) {
     return null;
 }
 
-function admission(path, line, word, shipped) {
-    // Numeric bitcast checks the width at specialization. It cannot change a pointer's type.
-    if (word === "bitcast") return "checked";
-    if (!shipped || word !== "external_call" || path !== "numbers/remainder.mojo") return "blocked";
-    if (line === "from std.ffi import external_call" ||
-        line === 'return external_call["fmod", Float64](left, right)') return "boundary";
-    return "blocked";
-}
-
 // Row 22 is a single projection with an unchanged origin. A matching word alone,
 // or the same function in generated or package code, grants nothing.
 function acknowledgedLine(path, lines, shipped) {
@@ -80,7 +71,8 @@ export function inventory(path, source, shipped = false) {
             const word = match[0];
             const index = i === acknowledged && word === "unsafe_get";
             const row = index ? 22 : required(path, word);
-            const status = index ? "boundary" : admission(path, line.trim(), word, shipped);
+            // Numeric bitcast checks the width at specialization.
+            const status = index ? "boundary" : word === "bitcast" ? "checked" : "blocked";
             found.push({ path, line: i + 1, column: match.index + 1, word, row, status });
         }
     }

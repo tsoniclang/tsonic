@@ -3,7 +3,6 @@
 
 from std.bit import count_leading_zeros
 from std.memory import bitcast
-from std.ffi import external_call
 from std.math import trunc
 from std.sys import is_gpu
 from std.sys.info import bit_width_of
@@ -70,7 +69,7 @@ def modulo[D: DType](left: Scalar[D], right: Scalar[D], place: StaticString) rai
     return remainder(left, right)
 
 
-def _device_remainder[U: DType, fraction: Int, exponent: Int, D: DType](left: Scalar[D], right: Scalar[D]) -> Scalar[D]:
+def _binary_remainder[U: DType, fraction: Int, exponent: Int, D: DType](left: Scalar[D], right: Scalar[D]) -> Scalar[D]:
     # Modulo with truncation keeps the dividend sign. Work on integers so a device
     # that flushes subnormals still sees the divisor and can return a tiny remainder.
     comptime sign = Scalar[U](1) << Scalar[U](fraction + exponent)
@@ -100,18 +99,12 @@ def _device_remainder[U: DType, fraction: Int, exponent: Int, D: DType](left: Sc
 
 @always_inline
 def remainder32(left: Float32, right: Float32) -> Float32:
-    comptime if is_gpu():
-        return _device_remainder[.uint32, 23, 8](left, right)
-    else:
-        return external_call["fmodf", Float32](left, right)
+    return _binary_remainder[.uint32, 23, 8](left, right)
 
 
 @always_inline
 def remainder64(left: Float64, right: Float64) -> Float64:
-    comptime if is_gpu():
-        return _device_remainder[.uint64, 52, 11](left, right)
-    else:
-        return external_call["fmod", Float64](left, right)
+    return _binary_remainder[.uint64, 52, 11](left, right)
 
 
 # With `checked(...)`: the exact result, or a failure.
@@ -365,14 +358,10 @@ def toBfloat[D: DType](value: Scalar[D]) -> BFloat16:
 
 
 def remainder16[D: DType](left: Scalar[D], right: Scalar[D]) -> Scalar[D]:
-    comptime if is_gpu():
-        comptime if D == DType.float16:
-            return _device_remainder[.uint16, 10, 5](left, right)
-        else:
-            return _device_remainder[.uint16, 7, 8](left, right)
+    comptime if D == DType.float16:
+        return _binary_remainder[.uint16, 10, 5](left, right)
     else:
-        return remainder32(Float32(left), Float32(right)).cast[D]()
-
+        return _binary_remainder[.uint16, 7, 8](left, right)
 
 
 @always_inline

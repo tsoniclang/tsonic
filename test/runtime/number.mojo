@@ -2,7 +2,7 @@
 from std.memory import bitcast
 from std.sys import exit
 from tsonic_runtime.number_text import textof16, parsenumber
-from tsonic_runtime.number import (_device_remainder, toBfloat, toHalf, bfloatBits, halfBits, remainder16)
+from tsonic_runtime.number import (toBfloat, toHalf, bfloatBits, halfBits, remainder16)
 from std.math import copysign, isnan
 from std.sys.info import bit_width_of
 from std.utils.numerics import inf, nan
@@ -160,12 +160,20 @@ def edges(mut r: Report):
     r.expect("exact decimal", parsenumber[.float16]("1.000488281250000000001").value() == halfBits(0x3C01))
     r.expect("out of range", not parsenumber[.float16]("65520"))
     r.expect("shortest", textof16(halfBits(0x3C01)) == "1.001" and textof16(bfloatBits(1)) == "9e-41")
+    r.expect("large quotient", remainder64(1e300, 7) == 1)
+    r.expect("exponent transition", remainder64(9007199254740992.0, 3.0) == 2.0)
+    r.expect("float32 transition", remainder32(16777216.0, 3.0) == 1.0)
+    r.expect("tiny half", remainder16(halfBits(3), halfBits(2)) == halfBits(1))
+    var small64 = bitcast[.float64](UInt64(3))
+    r.expect("tiny double", bitcast[.uint64](remainder64(small64, bitcast[.float64](UInt64(2)))) == 1)
+    r.expect("negative zero", bitcast[.uint32](remainder32(-4.0, 2.0)) == 0x80000000)
+    r.expect("NaN divisor", isnan(remainder64(5.0, nan64)))
     r.expect("small remainder", remainder16(Float16(-5.5), Float16(2)) == -1.5)
-    r.expect("tiny remainder", _device_remainder[.uint16, 7, 8](bfloatBits(3), bfloatBits(2)) == bfloatBits(1))
-    r.expect("device negative", _device_remainder[.uint32, 23, 8](Float32(-5.5), Float32(2)) == -1.5)
-    r.expect("device signed zero", copysign(Float64(1), _device_remainder[.uint64, 52, 11](Float64(-4), Float64(2))) == -1)
-    r.expect("device zero divisor", isnan(_device_remainder[.uint32, 23, 8](Float32(2), Float32(0))))
-    r.expect("device infinite", _device_remainder[.uint32, 23, 8](Float32(3), infinity32) == 3)
+    r.expect("tiny remainder", remainder16(bfloatBits(3), bfloatBits(2)) == bfloatBits(1))
+    r.expect("binary negative", remainder32(Float32(-5.5), Float32(2)) == -1.5)
+    r.expect("binary signed zero", copysign(Float64(1), remainder64(Float64(-4), Float64(2))) == -1)
+    r.expect("binary zero divisor", isnan(remainder32(Float32(2), Float32(0))))
+    r.expect("binary infinite", remainder32(Float32(3), infinity32) == 3)
 
 
 def main():

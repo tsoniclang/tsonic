@@ -24,7 +24,7 @@ test("count every name in code, excluding string contents and comments", () => {
 test("a row, a matching path or an unknown spelling cannot grant permission", () => {
     const path = "numbers/remainder.mojo";
     const call = 'return external_call["fmod", Float64](left, right)';
-    assert.equal(inventory(path, call, true)[0].status, "boundary");
+    assert.equal(inventory(path, call, true)[0].status, "blocked");
     for (const row of [inventory(path, call), inventory("elsewhere.mojo", call, true),
         inventory(path, call.replace("Float64", "Float32"), true), inventory(path, "unsafe_other()", true),
         inventory("async/loop.mojo", "from std.ffi import external_call", true)]) {
