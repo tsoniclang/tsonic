@@ -239,9 +239,12 @@ that reference. The lease is a platform owner with deterministic Dispose.
 Do not use a file descriptor as identity. The program carries neither
 an integer registry key nor a second copy of the underlying resource.
 
-Prove the endpoint payload at binding time. Match the initialized
-constructor parameter to the result lent by every reachable file
-projection via its acquiring method and lease type. Reject a different
+Prove the endpoint payload at binding time. Bind io.adopt and io.file
+only as free functions. The closed result of io.adopt identifies the
+endpoint and its owned input identifies the payload. The closed input
+of io.file identifies the lease and its result borrows the payload
+from that input. Match these through the receiver and result of each
+reachable io.acquire. Keep native resource types off class members. Reject a different
 nominal type or a different closed union even when their CLR carriers
 are identical. A standard endpoint requires an arm for SafeFileHandle
 when its projection is reached. Accept the exact framework Socket and
