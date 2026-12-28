@@ -275,7 +275,8 @@ shape and failure evidence only. The authored declaration owns
 the thread and safety contract. The import by itself grants neither.
 
 * For a fixed integer word, resolve the standard Mojo Pointer by
-  declaration path. Keep its width and sign. Refer once per module
+  declaration path. Use the reader’s wholeNumbers list and homes.has
+  for both scalar and element names. Keep width and sign. Refer once per module
   to the shared `pointer.Pointer` role. A pointer parameter may have
   mutable or immutable untracked origin. Mojo can narrow a mutable
   pointer to read-only at the call. A returned pointer must have
