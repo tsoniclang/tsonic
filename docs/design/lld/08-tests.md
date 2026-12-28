@@ -386,3 +386,7 @@ Check the approved row 25 printer instructions individually. Check that only the
 ## Handwritten sources
 
 Every handwritten native file, including tests, requires a recorded decision from Jeswin, Claude and Ada. C is forbidden. Keep generated output outside the repository. The shared architecture check `checkNativeFiles` in `architecture/native.test.mjs` uses an independent literal list of approved paths with lines, SHA-256 and decision, and an initially frozen list of files awaiting replacement. Include the test files in this inventory. The latter list can only lose entries. Neither list is learned from the inspected checkout. A pending file has no approval to ship. Approval of a single unsafe instruction does not approve its file. Compare against the previous register when history is present. An archive without history must still match every listed byte.
+
+## Fixed symbol boundary
+
+Check the exact authorized attribute in the approved site list. Inspect the original Rust function, forwarding call, argument order and absence of a second export. Cover zero and several arguments, signed and unsigned scalars, an ordinary internal caller, duplicate symbols and an incompatible signature. Exercise the dynamic symbols from outside the generated crate. Compare the optimized instructions before and after isolation.
