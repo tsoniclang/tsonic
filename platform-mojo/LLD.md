@@ -121,3 +121,37 @@ Check a redirected channel, retirement of an adoption followed by
 another adoption, a terminal without a size, a partial read, EOF and
 the four identity combinations. Verify both clocks at the signed
 boundary, including a failing host observation.
+
+## 6. Addresses
+
+Use the single opaque `Pointer<T extends Plain>` of
+[the pointer package](../pointers/docs/design.md#3-machine-operations)
+for the three range bindings and all six machine operations. Identify
+the type by the checked `pointer.Pointer` runtime role. Keep the
+receiver a read input. Copy the address with identity, without a loan,
+owner, integer constructor or cross-thread capability. Use the exact
+preconditions in `common/contracts/pointers.json`. No operation
+retains a borrowed argument, reenters or calls a callback. Only heap
+allocation can fail.
+
+| Operation | Required Mojo behavior |
+| --- | --- |
+| heapAllocate | Check multiplication before forming the layout. Return aligned storage or its empty sentinel, without reading it. |
+| freeBlock | Recover exactly the original live block and layout once. Skip the empty sentinel. |
+| copyPrefix | Transfer only initialized, disjoint elements. A zero count forms no address. |
+| Pointer.offset | Offset in whole elements within a single allocation through one past its end. Keep provenance. |
+| Pointer.read | Read one complete aligned live initialized element including aggregates. |
+| Pointer.write | Capture the whole input before the write. Initialize a complete element without reading old storage. |
+
+Declare the boundary and obligations in `src/pointers.ts` and its rules.
+The ordinary module reader cannot expose an untracked address today.
+Mojo 1.3.0 `std/memory/alloc.mojo` lines 325–344 and 928–955 separate
+a movable allocation from the untracked pointer. A retained span would
+impose an extra loan. A movable allocation cannot be an implicitly
+copied raw address. Neither a foreign integer nor a copied buffer
+preserves the contract. Keep the implementation unavailable until a
+reviewed projection exists. No raw address crosses the host service.
+
+The joint cases need empty storage, zero-sized elements, aggregate
+transfer, coincident value and target, growth through a user allocator,
+one-past arithmetic and the refusal of cross-thread capture.

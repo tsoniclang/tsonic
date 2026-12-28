@@ -346,3 +346,59 @@ read after half-close, empty accept, descriptor retirement, failed setup,
 peer disconnect, empty and maximum packets, short writes, both buffer
 directions, multicast families and rejected interface selectors. The
 writer must select the platform-specific declarations before linking.
+
+## 13. Resource and time observations
+
+In process.ts distinguish the initial thread by Linux gettid versus
+the current PID or Darwin pthread_main_np. Do not infer the initial
+thread from a name. Use one getrusage for all process counters.
+Select RUSAGE_THREAD for Linux threads. Darwin uses thread_info on
+the current pthread's borrowed Mach thread port. Keep the validated
+foreign count in integer units. No acquired send right. Read Darwin
+start and sizes from one zero-initialized proc_taskallinfo with the
+exact output size. Check all scale operations and signed conversions.
+Reject unavailable Darwin-only queries on Linux. Resolve OS-specific
+items only in their selected compile-time branches.
+
+Use uname on an initialized native record. Read each bounded name
+through its first zero and validate UTF-8. For systemQuery on Darwin
+use sysctlbyname with one typed value for hw.memsize, kern.boottime or
+vm.loadavg. Check the exact returned byte size, including the scale in
+the last record. Decode no fixed host fields by guessed byte offsets.
+
+In date.ts convert signed milliseconds to floor seconds. For an instant
+use the host's reentrant local time conversion with one initialized
+record. Use its actual offset and its abbreviation for that instant.
+Keep any returned view within its lifetime. Format the zone abbreviation
+with a literal prefix so an empty abbreviation differs from an insufficient
+buffer. For a wall clock evaluate the possible offsets on either side
+of the local transition. Check each by converting the candidate instant
+back to the requested wall time. Use the earlier instant for a repeated
+time. For an omitted local time use the offset in force before the gap.
+Preserve the one calendar policy in common.
+
+Check CPU and task values against the selected OS, including peak RSS
+units. Exercise short native records, unrepresentable time fields,
+pre-epoch milliseconds, fixed-zone times, half-hour and full-hour
+transitions, forward gaps and backward overlaps. Check the chosen
+abbreviation as well as the numeric offset.
+
+### N1–N2. Native limits and system selection
+
+Use system/host.linux() for both layouts and system-specific calls.
+Select only the live imports for the target. For service output use 32
+bytes, the NI_MAXSERV size on Linux and Darwin. The Linux libc crate
+does not export that constant. Treat a size error as a failed lookup.
+
+Hold one lease through each option operation. Reuse always enables
+SO_REUSEADDR and additionally SO_REUSEPORT when requested. For an enabled
+keepalive delay of at least a second, use its whole seconds, one-second
+probes and ten attempts. Use TCP_KEEPIDLE on Linux and TCP_KEEPALIVE on
+Darwin. Set IPv4 multicast hops and loopback as bytes. Other integer
+options take an int. For IPv6 prefer the supplied interface index, use
+zero for an absent or unspecified selector, otherwise match the local
+address in getifaddrs and obtain the index there. Free that list on all
+exits. Distinguish missing interfaces from permission failures.
+Receive at most 65536 bytes, one beyond the largest ordinary UDP
+payload. Treat a full buffer as truncation. Check that all native record
+sizes fit the option or address length before making the call.
