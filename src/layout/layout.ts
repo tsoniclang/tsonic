@@ -72,6 +72,8 @@ export class EntryContext {
 export class Layout {
     readonly whole: PairIndex;
     application: boolean;
+    // A described type id, supplied by the shared driver cut.
+    executorType: TypeId | null;
     private readonly clones: Uint32Vector;
     bitwise(type: TypeId): boolean { return this.clones.at(type.position) === 0; }
 
@@ -153,6 +155,7 @@ export class Layout {
 
     constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
         this.application = false;
+        this.executorType = null;
         this.structs = context.names.structs;
         this.routines = context.names.routines;
         this.fields = new FieldNames(program.types.count(), move(fields));

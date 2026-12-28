@@ -1,17 +1,18 @@
 #![forbid(unsafe_code)]
 
 use crate::Text;
-use std::fmt;
+use std::{fmt, io, sync::Arc};
 
 #[derive(Debug, Clone)]
 pub struct Report {
     message: Text,
     place: &'static str,
+    cause: Option<Arc<io::Error>>,
 }
 
 impl Report {
     pub const fn new(message: Text, place: &'static str) -> Self {
-        Self { message, place }
+        Self { message, place, cause: None }
     }
 }
 
@@ -64,6 +65,15 @@ impl Failure {
         Self(Source::Owned(Box::new(Report::new(message, place)), Flags::default()))
     }
 
+    #[cold]
+    pub fn from_io(error: io::Error, place: &'static str) -> Self {
+        let mut report = Report::new(Text::from(error.to_string()), place);
+        report.cause = Some(Arc::new(error));
+        Self(Source::Owned(Box::new(report), Flags::default()))
+    }
+
+    pub fn io_cause(&self) -> Option<&io::Error> { self.report().cause.as_deref() }
+
     #[inline]
     pub fn literal(report: &'static Report) -> Self {
         Self(Source::Literal(report, Flags::default()))
@@ -107,7 +117,11 @@ impl fmt::Display for Failure {
     }
 }
 
-impl std::error::Error for Failure {}
+impl std::error::Error for Failure {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.io_cause().map(|e| e as &(dyn std::error::Error + 'static))
+    }
+}
 
 #[cold]
 #[inline(never)]

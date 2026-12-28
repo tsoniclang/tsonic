@@ -111,7 +111,7 @@ function resize(out: mut<Writer>, tree: Tree, row: Instruction, propagate: boole
     else {
         if (clone.fails) out.text("match ");
         routinePath(out, clone.routine);
-        out.text(clone.executor ? "(ts0_executor, ts0_value)" : "(ts0_value)");
+        out.text(clone.executor ? "(ts0_value, ts0_executor)" : "(ts0_value)");
         if (clone.fails) out.text(" { Ok(v) => v, Err(e) => { ts0_result = Err(e); break; } }");
     }
     out.text("; ts0_items.push(ts0_next); } } ");
@@ -186,7 +186,8 @@ export function machineExpression(out: mut<Writer>, tree: Tree, row: Instruction
     if (is<SliceAction>(op)) return slice(out, tree, row, op, propagate);
     if (is<ScalarUnit>(op)) return scalar(out, tree, row, op, propagate);
     if (is<ErrorAction>(op)) {
-        out.text(is<NativeError>(op.action) ? "crate::ts0_io" : "tsonic_runtime::Failure::new");
+        if (is<NativeError>(op.action)) out.text(out.report ? "crate::ts0_io" : "tsonic_runtime::Failure::from_io");
+        else out.text("tsonic_runtime::Failure::new");
         return argumentsTo(out, tree, row, true);
     }
     out.text("std::mem::replace");

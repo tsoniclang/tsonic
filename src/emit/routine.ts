@@ -1,3 +1,4 @@
+import { callerParameter } from "../machine/driver.js";
 import { localField } from "../layout/class.js";
 import { appendRow, createList, rowAt, type List } from "@platform/list";
 import { kindIndex, kindUnion } from "@types/domains/domains";
@@ -105,6 +106,7 @@ function words(body: Body, first: uint32, yields: boolean): RustNames {
     names.reserve("", "index");
     names.reserve("", "item");
     names.reserve("", "value");
+    names.occupy("", "ts0_executor");
     if (yields) {
         names.occupy("", "items");
         names.occupy("", "opened");
@@ -202,6 +204,9 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         if (is<CaptureSlot>(role) && receiver !== null) captureField(tree, statements, receiver, role, binding);
     }
     if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);
+    if (layout.selection.needsExecutor(bodyId) && layout.executorType !== null) {
+        if (callerParameter(tree, layout, inputs) === null) return internal("executor parameter", place);
+    }
     const refused = writeBody(tree, program, frame, instance.code, statements);
     if (refused !== null) return refused;
     const effects = routineEffects(tree, program, instance, frame, first);

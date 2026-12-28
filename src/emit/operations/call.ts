@@ -1,3 +1,4 @@
+import { callerArgument, externalExecutor } from "../../machine/driver.js";
 import { MachineTarget, SliceAction } from "@core/operations/machine";
 import { machineCall } from "../../machine/call.js";
 import { viewPath } from "../../layout/view.js";
@@ -164,6 +165,13 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
             if (value === null) return null;
             args.append(value);
         }
+    }
+    const selected = frame.layout.selection;
+    if (frame.layout.executorType !== null && is<Id<InstanceKey>>(target) &&
+        selected.needsExecutor(selected.bodies.instance(target))) callerArgument(tree, args);
+    if (is<Id<ExternalKey>>(target) && externalExecutor(selected.driver, program, target)) {
+        if (frame.layout.executorType === null) return null;
+        callerArgument(tree, args);
     }
     return move(args);
 }

@@ -245,7 +245,11 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
     const params: borrow<string[]> = forms.bounds.names;
     for (const parameter of params) { item.link.parameters.add(parameter); }
-    for (let i: uint32 = 0; i < params.count; i += 1) { item.facts.add(new Fact("type", i, "takes", "any", "")); }
+    const future = implementsTrait(doc, home.item, "core::future::future::Future");
+    for (let i: uint32 = 0; i < params.count; i += 1) {
+        item.facts.add(new Fact("type", i, "takes", "any", ""));
+        item.facts.add(new Fact("type", i, "storage", future === "no" ? "stored" : "pending", ""));
+    }
     if (!forms.bounds.error.isEmpty) { item.reason = forms.bounds.error; lib.add(move(item)); return; }
     lib.add(move(item));
     const type = name + (params.count === 0 ? "" : "<" + params.join(", ") + ">");
@@ -501,6 +505,7 @@ export function wrappers(lib: mut<Library>, homes: mut<Map<string, string>>): vo
         item.whole("category", "owner");
         item.whole("release", "platform");
         item.facts.add(new Fact("type", 0, "takes", "any", ""));
+        item.facts.add(new Fact("type", 0, "storage", "stored", ""));
         let field = new Item(lib.instance, "_holds", path + "::_holds", item.id);
         field.text = "private _holds: T[];";
         lib.add(move(item));

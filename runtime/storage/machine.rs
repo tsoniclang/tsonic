@@ -7,7 +7,11 @@ pub type Block<T> = Box<[MaybeUninit<T>]>;
 #[inline]
 pub fn allocate<T>(count: u32) -> Block<T> {
     let count = count as usize;
-    if Layout::array::<T>(count).is_err() { std::process::abort(); }
+    if Layout::array::<T>(count).is_err() {
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "Block layout exceeds the addressable allocation size");
+        std::process::abort();
+    }
     Box::<[T]>::new_uninit_slice(count)
 }
 

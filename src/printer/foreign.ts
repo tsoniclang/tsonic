@@ -51,8 +51,9 @@ export function acknowledgedCall(out: mut<Writer>, tree: Tree, row: Foreign): vo
 export function nativeError(out: mut<Writer>, row: NativeResult): void {
     if (row.error === "none") return;
     if (row.error !== "failure") {
-        const io = row.error === "io" && out.report;
-        out.text(io ? ".map_err(|error| crate::ts0_io(" : ".map_err(|error| tsonic_runtime::fault::from_native(");
+        if (row.error === "io") {
+            out.text(out.report ? ".map_err(|error| crate::ts0_io(" : ".map_err(|error| tsonic_runtime::Failure::from_io(");
+        } else out.text(".map_err(|error| tsonic_runtime::fault::from_native(");
         if (row.error === "display" || row.error === "io") out.text("error");
         else if (row.error === "debug") out.text("format_args!(\"{:?}\", error)");
         else out.text("std::any::type_name_of_val(&error)");

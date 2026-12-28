@@ -1,3 +1,4 @@
+import { callerParameter, externalExecutor } from "../../machine/driver.js";
 import { addresses, runtimeBody } from "./runtime.js";
 import { boundFresh, boundReceiver } from "@source/external";
 import { concat } from "../../platform/format.js";
@@ -220,6 +221,11 @@ function argumentsOf(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
         const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !lendsInput(program, signature, i), null));
         if (value === null) return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         argumentsList.append(value);
+    }
+    if (externalExecutor(forms.layout.selection.driver, program, id)) {
+        const executor = callerParameter(tree, forms.layout, parameters);
+        if (executor === null) return internal("missing executor type", site);
+        argumentsList.append(tree.read(executor));
     }
     const inputs = tree.parameters.run(parameters);
     const values = tree.expressions.run(argumentsList);
