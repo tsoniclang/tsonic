@@ -226,6 +226,8 @@ A handler does not help, because the operation has run. A release runs the hooks
     function send<T extends Sendable>(x: T): void {}
     send<Handle>(h);       // SEND01 at Handle, with the call of the external operation in its hook
 
+**Process storage.** The [process slot](16-our-libraries.md#process-storage) passes the shared owner across threads. Require both `Sendable` and `Shareable` for the closed payload, including the methods on which these bounds depend. The factory is consumed synchronously by the caller and never sent to another thread. Executor shutdown cannot retire the process owner.
+
 **Native bounds.** When publishing an external class or operation, record only the closed type arguments at positions with an explicit `Sendable` or `Shareable` bound. Keep the two requests independent. An implication from a numeric bound, a payload reached by the check, or an unselected operation adds no request. A forwarded parameter uses the actual in the closed application.
 
 The existing check proves the bound at the application or through the generic definition and its substitutions. Only after the final check of bodies and methods succeeds can `Program` answer yes for a recorded pair. An open type or missing proof answers no. This query starts no new checks. It gives no permission to transfer a loan and makes no claim about the platform representation.

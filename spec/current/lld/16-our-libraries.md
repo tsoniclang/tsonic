@@ -129,6 +129,7 @@ Use the target's description and link only when they express the required operat
 | `failure.detail` | Read the [optional host detail](14-descriptions.md#reading-failure-detail) of an error without consuming or altering it. |
 | `failure.host` | Construct and raise the original checked failure with optional detail under [part 14](14-descriptions.md#constructing-a-failure). |
 | `task.spawn` | Own a Sendable input and a worker function taking that owned input and returning a Sendable result. Deliver the result as a task. Apply the foreign invocation proof of part 14 and the cancellation and late outcome rules of part 9. |
+| `process.slot` | Share one owner per closed type across the process under [process storage](#process-storage). Require both transfer bounds. |
 | `loop.slot`, `loop.idle` | Get one shared owner per executor and closed nominal state type or read cumulative idle nanoseconds as int64. Slot runs the owned zero-argument factory synchronously only on first use. Reject recursive initialization, clear a failed attempt and retire the stored owner at shutdown. Require `callsThroughResult: "none"` under part 14. Keep the ordinary checks on the factory. |
 | `io.endpoint` | Opaque endpoint type. Keep one registration identity for each endpoint on its executor. A shared service uses that owner and short leases. Retire before reuse and finish only after quiescence. |
 | `io.lease`, `io.adopt`, `io.acquire`, `io.file`, `io.descriptor` | An owning lease pins a live registration. Move the owned payload checked in [part 14](14-descriptions.md#native-projections) into the endpoint. Acquire a lease and borrow the same nominal type or closed union from it. A system with poll descriptors can also expose the signed 32-bit poll number. Neither a number nor a borrow transfers ownership. |
@@ -141,6 +142,31 @@ Use the target's description and link only when they express the required operat
 | `gpu.at`, `gpu.launch` | [Part 25](25-kernels.md) owns the position value and the one launch operation. The writer derives kernel specialization, encoding, submission and first-error recording. No separate source keys for these steps. |
 | `target.linux` | A zero-input, non-failing, non-reentrant Boolean query available on any thread. [Part 13](13-modules.md#7-collecting) selects the system. A spelling without the role has no implied behavior. |
 | `simd.Packed`, `simd.pack`, `simd.lanes`, `simd.load`, `simd.store`, `simd.gather` | The packed type and its five bridges under part 29. Check the vector element type, fixed extent and mask representation. Preserve snapshot semantics, caller proofs and the prescribed test instrumentation. |
+
+#### Process storage
+
+An executor slot cannot serialize the installation of a process signal handler by two executors. A process slot holds a single strongly owned value of a checked closed state type for the entire process. The type gives the identity, regardless of source alias or supplier spelling. Use a distinct state type for independent slots. Process shutdown never releases the value while another executor or handler can still use it.
+
+```ts
+export declare function processSlot<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
+```
+
+```json
+{
+    "processSlot": {
+        "runtime": "process.slot", "callsThroughResult": "none",
+        "types": [{"takes": "any"}],
+        "fails": true, "reenters": true, "thread": "any", "requires": "nothing",
+        "inputs": [{"keeps": false, "calls": ["during"], "accepts": "passes"}]
+    }
+}
+```
+
+Require both transfer capabilities of T under part 9. The synchronous factory stays on the calling thread. Admit one initializer for the type at a time. Waiters observe only a fully initialized owner. A failed attempt resets the slot, wakes waiters and propagates the failure to its caller. Detect recursion on the initializing thread before waiting. End each passed factory once, including those never called. Preserve ordinary failure and cleanup routing. On success publish one strong owner, return a share to each caller and retain the process owner across executor shutdown. An implementation unable to guarantee one shared identity and safe publication must reject the provision. A per-thread cache cannot supply it.
+
+Check competing calls, two types, one type through two aliases, failed initialization followed by success, same-thread recursion, disposal of unused factories, repeated executor startup and shutdown, and rejection of missing transfer bounds.
+
+#### Executor operations
 
 **Executor ownership.** The contract marks a local executor operation with `owner: "executor"`. Use the ordinary runtime fact for its declaration as for [suspend](09-concurrency.md). Keep `loop.slot`, `loop.idle`, `timer.start`, `io.ready`, `io.reference` and `diagnostics.stack` on the calling executor. The contract decides ownership even for scalar inputs and results. Neither the name nor the calling thread establishes it.
 
