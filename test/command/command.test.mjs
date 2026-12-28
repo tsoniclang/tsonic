@@ -1091,3 +1091,84 @@ export function main(): void {
     const result = builtBy(at);
     assert.equal(result.code, 0, result.errors);
 });
+
+test("compiler Wide arithmetic preserves signed results across complete words", () => {
+    const at = placed("compiler-wide", "test/command/hello", []);
+    const src = join(at, "src");
+    for (const name of ["wide", "ieee"]) cpSync("platform/" + name + ".ts", join(src, name + ".ts"));
+    const bits = new URL("../src/platform/bits.ts", import.meta.resolve("@tsonic/host/build"));
+    writeFileSync(join(src, "bits.ts"), readFileSync(bits, "utf8").replace(/^import type .*;$/m, ""));
+    const cases = [];
+    const base = 1n << 32n;
+    const divisor = (1n << 95n) + 1n;
+    // At shift one the top words agree but the low word of the
+    // dividend is smaller. The estimate must be corrected by add-back.
+    for (const [a, b] of [
+        [0n, 17n], [-(base ** 2n), 3n], [base ** 2n - 1n, -base], [-17n, -13n],
+        [divisor * base - 1n, divisor], [base ** 7n - base - 1n, base ** 3n + 7n],
+        [-(base ** 5n + 73n), base ** 2n + 9n], [base ** 3n, -(base ** 2n - 1n)]
+    ]) {
+        const values = [a, b, a + b, a - b, a * b, a / b, a % b, a & b, a | b, a ^ b, ~a,
+            a >> 37n, a << 65n, a >> 300n, BigInt.asUintN(35, a), BigInt.asIntN(33, a), BigInt.asUintN(64, a)];
+        const width = a === 0n ? 0 : (a < 0n ? -a : a).toString(2).length;
+        cases.push(`sample(${JSON.stringify(values.map(String))}, ${width});`);
+    }
+    writeFileSync(join(src, "main.ts"), `
+import { type Wide, wideWord, wideInteger, wideBits, wideLength, compareWide, appendDigit, addWide, subtractWide,
+    multiplyWide, quotientWide, remainderWide, andWide, orWide, xorWide, invertWide, negateWide,
+    shiftLeftWide, shiftRightWide, signedWide, unsignedWide, lowWord, truncateWide } from "./wide";
+import { unpackFloat, createFloatCodec } from "./ieee";
+import { NumericBits } from "./bits";
+
+function num(text: string): Wide {
+    let value = wideWord(0);
+    for (const c of text) if (c !== 45) appendDigit(value, 10, c - 48);
+    if ((text.start.code ?? 0) === 45) return negateWide(value);
+    return move(value);
+}
+function check(a: Wide, b: Wide, op: string): void {
+    if (compareWide(a, b) !== 0) throw new Error(op);
+}
+function truncated(value: float64, text: string): void {
+    const result = truncateWide(value);
+    if (result === null) throw new Error("absent");
+    check(result, num(text), "truncated");
+}
+function sample(values: string[], width: uint32): void {
+    const a = num(values[0]);
+    const b = num(values[1]);
+    check(addWide(a, b), num(values[2]), "add");
+    check(subtractWide(a, b), num(values[3]), "subtract");
+    check(multiplyWide(a, b), num(values[4]), "multiply");
+    check(quotientWide(a, b), num(values[5]), "quotient");
+    check(remainderWide(a, b), num(values[6]), "remainder");
+    check(andWide(a, b), num(values[7]), "and");
+    check(orWide(a, b), num(values[8]), "or");
+    check(xorWide(a, b), num(values[9]), "xor");
+    check(invertWide(a), num(values[10]), "invert");
+    check(shiftRightWide(a, 37), num(values[11]), "right");
+    check(shiftLeftWide(a, 65), num(values[12]), "left");
+    check(shiftRightWide(a, 300), num(values[13]), "sign");
+    check(unsignedWide(a, 35), num(values[14]), "unsigned");
+    check(signedWide(a, 33), num(values[15]), "signed");
+    check(wideInteger(wideBits(a)), num(values[16]), "bits");
+    if (wideLength(a) !== width) throw new Error("width");
+}
+export function main(): void {
+    ${cases.join("\n")}
+    check(signedWide(wideWord(7), 0), wideWord(0), "zero width");
+    if (lowWord(negateWide(wideWord(1))) !== 4294967295) throw new Error("low");
+    truncated(-3.99, "-3");
+    truncated(0.00001, "0");
+    truncated(1e100, "${BigInt(1e100)}");
+    let codec = createFloatCodec();
+    if (truncateWide(unpackFloat(codec, new NumericBits(2146435072, 0), false)) !== null) throw new Error("infinite");
+    if (truncateWide(unpackFloat(codec, new NumericBits(2146959360, 0), false)) !== null) throw new Error("nan");
+    try { const value = quotientWide(wideWord(1), wideWord(0)); }
+    catch (e) { return; }
+    throw new Error("zero divisor");
+}
+`);
+    const result = builtBy(at);
+    assert.equal(result.code, 0, result.errors);
+});
