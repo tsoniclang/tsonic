@@ -633,7 +633,7 @@ Darwin execution still require integration checks.
 Keep the owned Previous in the permanent slot. Its presence means
 busy. Start empty and publish only after successful installation.
 Return the drained clone through OwnedFd as one owned File. Endpoint
-adoption, Lease.file and descriptor access use that same type. Existing
+adoption, file(lease) and descriptor access use that same type. Existing
 leases keep the File alive through logical close. No lease owns the
 disposition or performs a fallible release. Standard numbers stay borrowed.
 

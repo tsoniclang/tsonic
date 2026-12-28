@@ -127,3 +127,15 @@ the endpoint handle's identity comparison. Preserve ownership on
 acquisition and automatic release. Reuse these operations in the
 service bridge and synchronous poll. Keep release at the service
 boundary. Do not expose a second lease end to common source.
+
+### 9.2. Private Rust File operations
+
+Keep the platform's native File type outside the reachable members of
+Endpoint and Lease. In src/io.ts declare two free functions. Bind
+adopt(file: owned<File>): Endpoint to io.adopt. It consumes exactly
+one File and cannot fail. Bind file(lease: Lease): borrow<File, lease>
+to io.file. Its result borrows only that argument. It still fails on
+a standard stream. Both remain callable on any thread without reentry.
+Only Rust supplier code uses them. Common waits need neither operation.
+Check both native roles, all adoption and loan sites and a common
+executor selection without File in its exposed endpoint types.
