@@ -1,0 +1,13 @@
+{
+    "name": "@tsonic/checked-program-reader",
+    "version": "0.3.0",
+    "private": true,
+    "type": "module",
+    "license": "MIT",
+    "scripts": {
+        "build": "node scripts/build.mjs"
+    },
+    "devDependencies": {
+        "@tsonic/host": "file:../../tsonic"
+    }
+}
