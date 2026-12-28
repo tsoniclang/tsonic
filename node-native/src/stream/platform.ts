@@ -5,8 +5,8 @@ import { Transform } from "./transform/stage";
 import { ReadableSource, WritableSink } from "./contracts";
 
 import {
-    NativeStream, NativePort, hostAdopt, hostTake, hostEnded, hostWait,
-    hostDetach, hostPause, hostWrite, hostEnd, hostClose
+    NativeStream, NativePort, hostAdopt, hostTake, hostWait,
+    hostPause, hostWrite, hostEnd
 } from "./native";
 
 export { NativeStream, NativePort };
@@ -34,11 +34,10 @@ export class StreamReader implements Copyable {
             while (true) {
                 const data = hostTake(port);
                 if (data !== null) return move(data);
-                if (hostEnded(port)) return null;
+                if (port.state.ended()) return null;
                 await hostWait(port);
             }
         } finally {
-            hostDetach(port);
             busy.value.store(false);
         }
     }
@@ -56,7 +55,7 @@ export function endNative(port: NativePort): Task<void> {
 }
 
 export function closeNative(port: NativePort): void {
-    hostClose(port);
+    port.close();
 }
 
 export function readableFromNative(native: NativeStream): Readable {

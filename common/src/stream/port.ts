@@ -1,0 +1,232 @@
+import { Endpoint, read, write, ready, close, standard } from "platform:io";
+import { open } from "platform:fs";
+import { blocking } from "../tasks/blocking";
+import { Waiters } from "../streams/wait";
+import { advanceWrite } from "../stream";
+import { FileRequest, Source, Port, Range, fileRequest as fileSource, standard as standardSource, pipe } from "./native";
+
+export class NativeStream implements Copyable {
+    readonly source: Source;
+    readonly handle: Shared<Mutex<Endpoint | null>>;
+    readonly changed: Waiters;
+
+    constructor(source: owned<Source>, endpoint: Endpoint | null) {
+        this.source = move(source);
+        this.handle = new Shared<Mutex<Endpoint | null>>(new Mutex<Endpoint | null>(endpoint));
+        this.changed = new Waiters();
+    }
+
+    endpoint(): Endpoint {
+        using guard = this.handle.value.lock();
+        const handle = guard.value;
+        if (handle === null) throw new Error("ERR_STREAM_DESTROYED: stream closed");
+        return handle;
+    }
+
+    release(): void {
+        let endpoint: Endpoint | null = null;
+        {
+            using guard = this.handle.value.lock();
+            endpoint = replace(guard.value, null);
+        }
+        if (endpoint !== null) close(endpoint);
+    }
+}
+
+export function fileRequest(path: string, flags: string, mode: uint32, autoClose: boolean): NativeStream {
+    return new NativeStream(fileSource(path, flags, mode, autoClose), null);
+}
+
+export function fileRange(file: NativeStream, start: int64 | null, end: int64 | null, count: uint32): void {
+    file.source.fileRange(start, end, count);
+}
+
+export function standardStream(fd: int32): NativeStream {
+    return new NativeStream(standardSource(fd), standard(fd));
+}
+
+export function pipeStream(endpoint: Endpoint | null): NativeStream {
+    return new NativeStream(pipe(endpoint !== null), endpoint);
+}
+
+function openJob(request: owned<FileRequest>): Endpoint {
+    return open(request.path, request.flags, request.mode);
+}
+
+async function opening(stream: owned<NativeStream>, port: owned<Port>, request: owned<FileRequest>): Task<void> {
+    try {
+        const endpoint = await blocking<FileRequest, Endpoint>(move(request), openJob);
+        if (port.opened()) {
+            using guard = stream.handle.value.lock();
+            guard.value = endpoint;
+        } else close(endpoint);
+    } catch (error) {
+        if (port.failedFile(error.message)) stream.release();
+    } finally { stream.changed.wake(); }
+}
+
+class ReadJob {
+    readonly endpoint: Endpoint;
+    readonly range: Range;
+
+    constructor(endpoint: Endpoint, range: Range) {
+        this.endpoint = endpoint;
+        this.range = range;
+    }
+}
+
+function readJob(job: owned<ReadJob>): uint8[] {
+    if (job.range.count === 0) return [];
+    const result = read(job.endpoint, job.range.count, job.range.position);
+    if (result === null) throw new Error("File read returned no completion");
+    return move(result);
+}
+
+async function reading(stream: owned<NativeStream>, port: owned<Port>): Task<void> {
+    try {
+        const job = new ReadJob(stream.endpoint(), port.readRange());
+        const bytes = await blocking<ReadJob, uint8[]>(move(job), readJob);
+        if (port.deliver(move(bytes), null)) stream.release();
+    } catch (error) {
+        if (port.failedFile(error.message)) stream.release();
+    } finally { stream.changed.wake(); }
+}
+
+class Jobs {
+    pending: Task<void> | null;
+
+    constructor() { this.pending = null; }
+}
+
+export class NativePort implements Copyable {
+    readonly stream: NativeStream;
+    readonly state: Port;
+    private readonly jobs: Shared<Mutex<Jobs>>;
+
+    constructor(stream: NativeStream, owns: boolean) {
+        this.stream = copy(stream);
+        this.state = stream.source.adopt(owns);
+        this.jobs = new Shared<Mutex<Jobs>>(new Mutex<Jobs>(new Jobs()));
+        const request = this.state.startOpen();
+        if (request !== null) this.install(opening(copy(stream), copy(this.state), request));
+    }
+
+    private install(task: owned<Task<void> | null>): void {
+        let retired: Task<void> | null = null;
+        {
+            using guard = this.jobs.value.lock();
+            retired = replace(guard.value.pending, move(task));
+        }
+    }
+
+    request(ahead: boolean): void {
+        if (this.state.regular() && this.state.startRead(ahead)) {
+            this.install(reading(copy(this.stream), copy(this.state)));
+        }
+    }
+
+    close(): void {
+        const release = this.state.closePort();
+        try {
+            if (release) this.stream.release();
+        } finally {
+            this.stream.changed.wake();
+            this.install(null);
+        }
+    }
+}
+
+export function hostAdopt(stream: NativeStream, owns: boolean): NativePort {
+    return new NativePort(stream, owns);
+}
+
+export function hostTake(port: NativePort): uint8[] | null {
+    if (port.state.regular()) {
+        const bytes = port.state.takeBytes();
+        if (bytes !== null) port.request(true);
+        return move(bytes);
+    }
+    if (!port.state.readReady() || port.state.ended()) return null;
+    const bytes = read(port.stream.endpoint(), 65536, null);
+    if (bytes === null) return null;
+    if (bytes.count !== 0) return move(bytes);
+    if (port.state.startRead(false) && port.state.deliver([], null)) port.stream.release();
+    port.stream.changed.wake();
+    return null;
+}
+
+export async function hostWait(port: NativePort): Task<void> {
+    port.request(false);
+    if (!port.state.readReady()) {
+        await port.stream.changed.next();
+    } else if (!port.state.regular() && !port.state.ended()) {
+        await ready(port.stream.endpoint(), false);
+    }
+}
+
+export function hostPause(port: NativePort, paused: boolean): void {
+    if (port.state.pause(paused)) port.stream.changed.wake();
+}
+
+class WriteJob {
+    readonly endpoint: Endpoint;
+    readonly bytes: uint8[];
+    readonly position: int64 | null;
+
+    constructor(endpoint: Endpoint, bytes: owned<uint8[]>, position: int64 | null) {
+        this.endpoint = endpoint;
+        this.bytes = move(bytes);
+        this.position = position;
+    }
+}
+
+function writeJob(job: owned<WriteJob>): void {
+    let offset: uint32 = 0;
+    while (offset < job.bytes.count) {
+        const at = job.position;
+        if (at !== null && at > int64(0x7fffffffffffffff) - int64(offset)) throw new Error("File position overflow");
+        const n = write(job.endpoint, job.bytes.slice(offset), at === null ? null : at + int64(offset));
+        if (n === null) throw new Error("EPIPE: broken pipe");
+        offset = advanceWrite(job.bytes.count, offset, n, true);
+    }
+}
+
+async function waitOpen(port: NativePort): Task<void> {
+    while (port.state.opening() && !port.state.ended()) await port.stream.changed.next();
+    port.state.checkWrite();
+}
+
+export async function writePort(port: NativePort, data: owned<uint8[]>): Task<boolean> {
+    await waitOpen(port);
+    const endpoint = port.stream.endpoint();
+    if (port.state.regular()) {
+        const count = data.count;
+        const job = new WriteJob(endpoint, move(data), port.state.beginWrite());
+        try {
+            await blocking<WriteJob, void>(move(job), writeJob);
+            port.state.checkWrite();
+            port.state.wroteFile(count);
+        } catch (error) {
+            if (port.state.failedFile(error.message)) port.stream.release();
+            throw move(error);
+        } finally { port.stream.changed.wake(); }
+        return false;
+    }
+    let offset: uint32 = 0;
+    let waited = false;
+    while (offset < data.count) {
+        port.state.checkWrite();
+        const count = write(endpoint, data.slice(offset), null);
+        if (count === null) throw new Error("EPIPE: broken pipe");
+        if (count === 0) {
+            await ready(endpoint, true);
+            waited = true;
+        } else offset = advanceWrite(data.count, offset, count, false);
+    }
+    return waited;
+}
+
+export async function hostEnd(port: NativePort): Task<void> {
+    await waitOpen(port);
+    if (port.state.endWriting()) port.close();
+}

@@ -115,58 +115,7 @@ export class WriteQueue {
     }
 }
 
-export class ByteQueue {
-    private chunks: uint8[][];
-    private head: uint32;
-    private bytes: uint64;
-
-    constructor() {
-        this.chunks = [];
-        this.head = 0;
-        this.bytes = 0;
-    }
-
-    byteCount(): uint64 {
-        return this.bytes;
-    }
-
-    isEmpty(): boolean {
-        return this.head >= this.chunks.count;
-    }
-
-    push(this: mut<ByteQueue>, chunk: owned<uint8[]>): void {
-        this.bytes += uint64(chunk.count);
-        this.chunks.add(move(chunk));
-    }
-
-    take(this: mut<ByteQueue>): uint8[] {
-        let empty: uint8[] = [];
-        const chunk = replace(this.chunks[this.head], move(empty));
-        this.head += 1;
-        this.bytes -= uint64(chunk.count);
-        if (this.head === this.chunks.count) {
-            this.chunks.clear();
-            this.head = 0;
-        } else if (this.head >= this.chunks.count - this.head) {
-            let remaining: uint8[][] = [];
-            remaining.reserve(this.chunks.count - this.head);
-            for (let i: uint32 = this.head; i < this.chunks.count; i += 1) {
-                let blank: uint8[] = [];
-                const moved = replace(this.chunks[i], move(blank));
-                remaining.add(move(moved));
-            }
-            this.chunks = move(remaining);
-            this.head = 0;
-        }
-        return move(chunk);
-    }
-
-    clear(this: mut<ByteQueue>): void {
-        this.chunks.clear();
-        this.head = 0;
-        this.bytes = 0;
-    }
-}
+export { ByteQueue } from "common:streams/bytes";
 
 export function appendWakes(target: mut<Wake[]>, source: owned<Wake[]>): void {
     for (let i: uint32 = 0; i < source.count; i += 1) {

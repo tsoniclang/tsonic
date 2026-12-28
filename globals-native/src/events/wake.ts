@@ -1,3 +1,1 @@
-export { nativeSignal, nativeWait, nativeWake, NativeSignal } from "platform:events/wake";
-
-// One operation owns one wait. The loop always resumes it on this thread.
+export { NativeSignal, nativeSignal, nativeWait, nativeWake } from "common:events/wake";

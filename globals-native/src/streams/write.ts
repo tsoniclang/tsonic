@@ -1,3 +1,4 @@
+import { ByteQueue, capacityLeft } from "common:streams/bytes";
 import { AbortController, AbortSignal } from "../abort";
 import { Driver, NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";
 import { Monitor, Waiters } from "./wait";
@@ -6,7 +7,7 @@ export class WriteState {
     readonly capacity: int64;
     readonly changed: Waiters;
     readonly abort: AbortController;
-    queue: uint8[][];
+    queue: ByteQueue;
     offered: uint64;
     accepted: uint64;
     writing: boolean;
@@ -22,7 +23,7 @@ export class WriteState {
         this.capacity = capacity;
         this.changed = new Waiters();
         this.abort = new AbortController();
-        this.queue = [];
+        this.queue = new ByteQueue();
         this.offered = 0;
         this.accepted = 0;
         this.writing = false;
@@ -37,13 +38,13 @@ export class WriteState {
 
     size(): int64 {
         if (this.finished) return 0;
-        return this.capacity - int64(this.offered - this.accepted);
+        return capacityLeft(this.capacity, this.offered - this.accepted);
     }
 
     fail(this: mut<WriteState>, reason: string): void {
         if (this.finished || this.error !== null) return;
         this.error = reason;
-        this.queue = [];
+        this.queue.clear();
         this.changed.wake();
     }
 }
@@ -110,7 +111,7 @@ function requestWrite(handle: NativeWritableStreamDefaultWriter, chunk: owned<ui
     const error = guard.value.error;
     if (error !== null) throw new Error(error);
     if (guard.value.closing) throw new Error("ERR_INVALID_STATE: writer closed");
-    guard.value.queue.add(move(chunk));
+    guard.value.queue.push(move(chunk));
     guard.value.offered += 1;
     guard.value.changed.wake();
     return guard.value.offered;

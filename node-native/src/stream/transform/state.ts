@@ -118,7 +118,7 @@ export async function waitForSpace(
         {
             using guard = live.value.lock();
             if (guard.value.errorText !== null) throw new Error(copy(guard.value.errorText));
-            if (guard.value.highWaterMark > 0 && guard.value.output.byteCount() >= uint64(guard.value.highWaterMark)) {
+            if (guard.value.output.backpressured(guard.value.highWaterMark)) {
                 ticket = guard.value.spaceWaiters.add();
             }
         }

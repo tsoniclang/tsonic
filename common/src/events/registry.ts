@@ -1,3 +1,5 @@
+import { List, Entry } from "./list";
+import { Queue } from "../collections/queue";
 import type { Notice } from "./types";
 
 type NumberListener = (code: int32) => void;
@@ -25,27 +27,22 @@ export class Warning implements ImplicitlyCopyable {
 }
 
 class Handler {
-    readonly id: uint64;
     readonly channel: string;
     readonly signal: int32 | null;
-    readonly retired: Atomic<boolean>;
     readonly busy: Atomic<boolean>;
     readonly number: origins<NumberListener | null, number>;
     readonly notice: origins<Notice | null, notice>;
 
-    constructor(id: uint64, channel: string, signal: int32 | null,
+    constructor(channel: string, signal: int32 | null,
         number: owned<NumberListener | null>, notice: owned<Notice | null>) {
-        this.id = id;
         this.channel = channel;
         this.signal = signal;
-        this.retired = new Atomic<boolean>(false);
         this.busy = new Atomic<boolean>(false);
         this.number = move(number);
         this.notice = move(notice);
     }
 
     invoke(n: int32, event: Warning | null, nested: boolean): boolean {
-        if (this.retired.load()) return false;
         if (this.busy.load()) {
             if (nested) return false;
             throw new Error("Recursive listener invocation");
@@ -67,16 +64,14 @@ class Handler {
 }
 
 class Registry {
-    next: uint64;
-    entries: Shared<Handler>[];
-    queue: Warning[];
+    listeners: List<Handler>;
+    queue: Queue<Warning>;
     scheduled: boolean;
     closed: boolean;
 
     constructor() {
-        this.next = 1;
-        this.entries = [];
-        this.queue = [];
+        this.listeners = new List<Handler>();
+        this.queue = new Queue<Warning>();
         this.scheduled = false;
         this.closed = false;
     }
@@ -95,18 +90,13 @@ export class Ticket implements Copyable {
     detach(): int32 | null {
         const state = this.state.upgrade();
         if (state === null) return null;
-        let removed: Shared<Handler> | null = null;
+        let removed: Shared<Entry<Handler>> | null = null;
         {
             using guard = state.value.lock();
-            for (let i: uint32 = 0; i < guard.value.entries.count; i += 1) {
-                if (guard.value.entries[i].value.id !== this.id) continue;
-                guard.value.entries[i].value.retired.store(true);
-                removed = guard.value.entries.remove(i);
-                break;
-            }
+            removed = guard.value.listeners.remove(this.id);
         }
         if (removed === null) return null;
-        return removed.value.signal;
+        return removed.value.handler.signal;
     }
 }
 
@@ -127,10 +117,7 @@ export class Owner implements Copyable {
         {
             using guard = this.state.value.lock();
             if (guard.value.closed) throw new Error("Event owner has ended");
-            id = guard.value.next;
-            if (id === 0) throw new Error("Event registration limit");
-            guard.value.next += 1;
-            guard.value.entries.add(new Shared<Handler>(new Handler(id, channel, signal, move(number), move(notice))));
+            id = guard.value.listeners.append(new Handler(channel, signal, move(number), move(notice)));
         }
         return new Ticket(this.state.weak(), id);
     }
@@ -159,19 +146,17 @@ export class Owner implements Copyable {
         return this.add(`port/${key}`, null, move(listener), null);
     }
 
-    private snapshot(channel: string): Shared<Handler>[] {
-        let entries: Shared<Handler>[] = [];
+    private snapshot(): Shared<Shared<Entry<Handler>>[]> {
         using guard = this.state.value.lock();
-        for (const entry of guard.value.entries) {
-            if (entry.value.channel === channel) entries.add(copy(entry));
-        }
-        return move(entries);
+        return guard.value.listeners.snapshot();
     }
 
     private deliver(channel: string, code: int32, notice: Warning | null, nested: boolean): boolean {
         let called = false;
-        for (const entry of this.snapshot(channel)) {
-            if (entry.value.invoke(code, notice, nested)) called = true;
+        const entries = this.snapshot();
+        for (const entry of entries.value) {
+            if (entry.value.id.load() === 0 || entry.value.handler.channel !== channel) continue;
+            if (entry.value.handler.invoke(code, notice, nested)) called = true;
         }
         return called;
     }
@@ -203,15 +188,11 @@ export class Owner implements Copyable {
 
     endPrivate(key: int64): void {
         const channel = `port/${key}`;
-        let retired: Shared<Handler>[] = [];
-        {
-            using guard = this.state.value.lock();
-            let i = guard.value.entries.count;
-            while (i > 0) {
-                i -= 1;
-                if (guard.value.entries[i].value.channel !== channel) continue;
-                guard.value.entries[i].value.retired.store(true);
-                retired.add(guard.value.entries.remove(i));
+        const entries = this.snapshot();
+        for (const entry of entries.value) {
+            if (entry.value.handler.channel === channel) {
+                const ticket = new Ticket(this.state.weak(), entry.value.id.load());
+                ticket.detach();
             }
         }
     }
@@ -219,7 +200,7 @@ export class Owner implements Copyable {
     enqueue(warning: Warning): boolean {
         using guard = this.state.value.lock();
         if (guard.value.closed) throw new Error("Event owner has ended");
-        guard.value.queue.add(warning);
+        guard.value.queue.push(warning);
         if (guard.value.scheduled) return false;
         guard.value.scheduled = true;
         return true;
@@ -227,8 +208,8 @@ export class Owner implements Copyable {
 
     private pending(): Warning | null {
         using guard = this.state.value.lock();
-        if (guard.value.queue.count === 0) return null;
-        return guard.value.queue.remove(0);
+        if (!guard.value.queue.hasValue()) return null;
+        return guard.value.queue.take();
     }
 
     unschedule(): void {
@@ -257,17 +238,16 @@ export class Owner implements Copyable {
     }
 
     close(release: (number: int32) => void): void {
-        let entries: Shared<Handler>[] = [];
+        let entries: Shared<Entry<Handler>>[] = [];
         {
             using guard = this.state.value.lock();
             guard.value.closed = true;
-            guard.value.queue = [];
+            guard.value.queue.clear();
             guard.value.scheduled = false;
-            entries = replace(guard.value.entries, []);
+            entries = guard.value.listeners.drain();
         }
-        for (const entry of entries) entry.value.retired.store(true);
         for (const entry of entries) {
-            const number = entry.value.signal;
+            const number = entry.value.handler.signal;
             if (number !== null) release(number);
         }
     }

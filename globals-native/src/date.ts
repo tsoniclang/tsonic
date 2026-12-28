@@ -1,14 +1,15 @@
+import { utcText } from "common:date";
 import {
-    nativeLocalInstant, nativeNow, nativeLocalOffset, nativeToUTCString, nativeToString, nativeToDateString,
+    nativeLocalInstant, nativeNow, nativeLocalOffset, nativeToString, nativeToDateString,
     nativeToTimeString
-} from "platform:date";
+} from "common:date/zone";
 import { DateTimeFormatOptions, localDate } from "./intl/dates";
 import { emptyLocales, oneLocale } from "./intl/options";
 // Owns the Date API: range checks, construction, accessors, and ISO conversion.
-import { inRange } from "./date/range";
-import { daysFrom, Moment, momentOf, millisecondsOf, weekday } from "./date/calendar";
-import { localMoment, wallMilliseconds } from "./date/local";
-import { parse, write } from "./date/iso";
+import { inRange } from "common:date/range";
+import { daysFrom, Moment, momentOf, millisecondsOf, weekday } from "common:date/calendar";
+import { localMoment, wallMilliseconds } from "common:date/local";
+import { parse, write } from "common:date/iso";
 
 function localOf(milliseconds: int64): Moment {
     return localMoment(milliseconds, nativeLocalOffset(milliseconds));
@@ -168,7 +169,7 @@ export class Date {
     }
 
     toUTCString(): string {
-        return nativeToUTCString(this.milliseconds);
+        return utcText(this.milliseconds);
     }
 
     toString(): string {

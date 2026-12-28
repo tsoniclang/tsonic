@@ -43,9 +43,9 @@ async function take(handle: owned<NativeWritableStreamDefaultController>): Task<
         {
             using guard = handle.state.value.lock();
             if (guard.value.error !== null) return null;
-            if (guard.value.queue.count !== 0) {
+            if (!guard.value.queue.isEmpty()) {
                 guard.value.writing = true;
-                return guard.value.queue.remove(0);
+                return guard.value.queue.take();
             }
             if (guard.value.closing) return null;
             wait = guard.value.changed.next();

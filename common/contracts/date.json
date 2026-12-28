@@ -1,0 +1,14 @@
+{
+    "zone": {
+        "inputs": [{"name": "time", "type": "int64", "mode": "read", "escapes": false}, {"name": "wall", "type": "boolean", "mode": "read", "escapes": false}],
+        "result": "Zone",
+        "shape": "Zone = { seconds: int32, name: string }",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Only the host knows the current regional time zone, its historical transitions and the active name.",
+        "behavior": "Fail on unrepresentable input. Return seconds east of UTC and the short zone name. For wall milliseconds use the earlier offset at overlap and the pre-gap offset for skipped local times.",
+        "demand": "common/src/date/zone.ts#zone"
+    }
+}
