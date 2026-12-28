@@ -595,9 +595,10 @@ def endprogram(var loop: Loop, var previous: Optional[Failure] = None):
     try:
         loop^.end()
     except failure:
-        retirethread()
-        return report(failure)
-    retirethread()
+        previous = failure^
+    var last = retirethread()
+    if last:
+        return report(last.value())
     if previous:
         return report(previous.value())
     if status is not None and status.value() != 0:

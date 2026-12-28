@@ -7,7 +7,7 @@ from std.memory.alloc import unsafe_alloc
 from std.os import abort
 
 from .inbox import Condition, Drop, Lock, Raw
-from .fault import Failure
+from .fault import Failure, report
 from .shared import Shared
 from .task import Outcome, Sender, Transfer, Work
 
@@ -81,7 +81,9 @@ def dropjob[J: FinishedJob](at: Raw):
 
 def _entry[J: FinishedJob](at: Raw) abi(.c) -> Raw:
     runjob[J](at, True)
-    retirethread()
+    var failure = retirethread()
+    if failure:
+        report(failure.value())
     # Detached workers have no reader of their native return token.
     return at
 
@@ -136,7 +138,9 @@ struct _Dedicated[W: Transfer](FinishedJob):
         # Creation refusal drops the untouched job without entering this method.
         var outcome = self.work^.run()
         # A join observes the end of the thread-local claims as well as the job.
-        retirethread()
+        var failure = retirethread()
+        if failure:
+            outcome = Outcome[Self.W.Result](failure=failure.take())
         var block = self.state.block
         block[].value.lock.enter()
         block[].value.ready = outcome^
@@ -300,11 +304,14 @@ comptime _Key = Scalar[DType.uint32 if CompilationTarget.is_linux() else DType.u
 comptime _KeyName = "tsonic_runtime.pool.thread_storage"
 
 
+comptime _Retire = def(Raw) thin -> Optional[Failure]
+
+
 @fieldwise_init
 struct _ThreadCell(Movable):
     var number: Int
     var at: Raw
-    var end: Drop
+    var end: _Retire
 
 
 struct _Registry(Movable):
@@ -322,10 +329,14 @@ struct _Registry(Movable):
                 return
         abort("Missing thread storage reservation")
 
-    def __deinit__(deinit self):
+    def drain(deinit self) -> Optional[Failure]:
+        var pending: Optional[Failure] = None
         while len(self.cells):
             var cell = self.cells.pop()
-            cell.end(cell.at)
+            var failure = cell.end(cell.at)
+            if failure:
+                pending = failure^
+        return pending^
 
 
 struct _ThreadKey(Movable):
@@ -353,20 +364,22 @@ def _newkey() -> _ThreadKey:
 comptime _Storage = _Global[_KeyName, _newkey]
 
 
-def _close(key: Pointer[_ThreadKey, MutUntrackedOrigin], at: Raw):
+def _close(key: Pointer[_ThreadKey, MutUntrackedOrigin], at: Raw) -> Optional[Failure]:
     # Replace the live registry with an address that cannot be a registry.
     # Its identity closes admission even when release calls back into the library.
     var closed = key.unsafe_bitcast[NoneType]()
     if at == closed:
-        return
+        return None
     if not key[].install(closed):
         abort("Cannot close thread storage")
     # Only the thread owning this key can consume its registry.
     var cells = at.unsafe_bitcast[_Registry]()
-    cells.unsafe_deinit_pointee()
+    var registry = cells.unsafe_take_pointee()
     cells.unsafe_free()
+    var pending = registry^.drain()
     if not key[].install(None):
         abort("Cannot clear thread storage")
+    return pending^
 
 
 def _foreignend(at: Raw) abi(.c):
@@ -374,10 +387,12 @@ def _foreignend(at: Raw) abi(.c):
     var key = _get_global_or_null(_KeyName)
     if not key:
         abort("Missing thread storage key")
-    _close(key.value().unsafe_bitcast[_ThreadKey](), at)
+    var failure = _close(key.value().unsafe_bitcast[_ThreadKey](), at)
+    if failure:
+        report(failure.value())
 
 
-def retirethread():
+def retirethread() -> Optional[Failure]:
     """Close only a registry that this native thread actually opened."""
     var raw = _get_global_or_null(_KeyName)
     if raw:
@@ -386,7 +401,8 @@ def retirethread():
         if key[].status == 0:
             var at = key[].current()
             if at:
-                _close(key, at.value())
+                return _close(key, at.value())
+    return None
 
 
 def _registry(place: StaticString) raises Failure -> Pointer[_Registry, MutUntrackedOrigin]:
@@ -412,17 +428,18 @@ def _registry(place: StaticString) raises Failure -> Pointer[_Registry, MutUntra
     return cells
 
 
-def _dropcell[T: Deinitable](at: Raw):
+def _dropcell[T: Deinitable](at: Raw) -> Optional[Failure]:
     # Each entry stores this function with the original, fully initialized T.
     var cell = at.unsafe_bitcast[T]()
     cell.unsafe_deinit_pointee()
     cell.unsafe_free()
+    return None
 
 
 def threadstate[T: Defaultable & Deinitable & Movable](
-    number: Int, place: StaticString
+    number: Int, place: StaticString, end: _Retire = _dropcell[T]
 ) raises Failure -> Pointer[T, MutUntrackedOrigin]:
-    """No pointer into the list survives a factory call."""
+    """The matching end consumes and frees one initialized T. The list can move during a factory call."""
     var registry = _registry(place)
     for i in range(len(registry[].cells)):
         if registry[].cells[i].number == number:
@@ -430,7 +447,7 @@ def threadstate[T: Defaultable & Deinitable & Movable](
             return registry[].cells[i].at.unsafe_bitcast[T]()
     var at = unsafe_alloc[T](1)
     at.unsafe_write(T())
-    registry[].cells.append(_ThreadCell(number, at.unsafe_bitcast[NoneType](), _dropcell[T]))
+    registry[].cells.append(_ThreadCell(number, at.unsafe_bitcast[NoneType](), end))
     return at
 
 
