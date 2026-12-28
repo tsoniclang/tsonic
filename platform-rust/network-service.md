@@ -42,3 +42,14 @@ dispatch, null and present values, scope, port and count limits, packet writes
 and resolution order with a deterministic supplier. Check the installed modules
 with the generated readers. Exercise the real Rust suppliers in a separate
 build as they become available.
+
+Run `node test/contracts/platform/network.mjs prepare PROJECT` with an
+empty source tree, a staged platform package manifest, Rust target dependency,
+Cargo manifest and lockfile. Build that project with the producer command
+described in [the handbook](../host/docs/handbook/libraries/sharing-a-rust-build.md).
+With the combined reader built, run
+`node test/contracts/platform/network.mjs verify PROJECT NEW_DIRECTORY`.
+The fixture connects producer and consumer conversions directly in the checked
+`client/check` root. The test runs that root from the built companion and
+separately checks the same caller against the installed generated readers.
+It performs no network access.
