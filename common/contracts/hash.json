@@ -62,7 +62,7 @@
         "thread": "any",
         "requires": "nothing",
         "reason": "Only the host can snapshot its running state for independent updates.",
-        "demand": "common/src/hash/mac.ts#Engine.copy",
+        "demand": "common/src/hash/keyed.ts#Engine.copy",
         "via": "./engine",
         "receiver": {
             "type": "Engine",

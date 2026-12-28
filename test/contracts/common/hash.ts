@@ -10,7 +10,8 @@ function bytes(text: string): uint8[] {
     let result: uint8[] = [];
     let high: uint32 = 0;
     let first = true;
-    for (const c of text) {
+    for (const character of text) {
+        const c = character.code;
         const nibble = c <= 57 ? c - 48 : c - 87;
         if (first) high = nibble << 4;
         else result.add(uint8(high | nibble));
