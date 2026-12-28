@@ -139,6 +139,11 @@ export class Discovery {
 
     selectFile(this: mut<Discovery>, position: owned<uint32>): mut<ParsedFile, this> { return editRow(this.files, position); }
 
+    beforeSelection(this: mut<Discovery>, position: uint32): void {
+        const initial = new Outline(this.file(position));
+        exchangeRow<Outline | null>(this.outlines, position, move(initial));
+    }
+
     // Keep ordinary resolution for Tsonic modules. Only still open platform imports need an active use.
     private active(this: mut<Discovery>, position: uint32, paths: ModulePaths, needed: mut<Uint32Vector>): void {
         const file: borrow<ParsedFile> = rowAt(this.files, position);
@@ -150,7 +155,9 @@ export class Discovery {
             const list = file.rows.production(node);
             if (!is<ModuleList>(list) || list.path === null) continue;
             const address = rowAt(rowAt(this.edges, position), path);
-            if (address !== null && (!is<Id<Address>>(address) || paths.answered(address))) outline.keep(file, node, list);
+            const pending = address !== null && is<Id<Address>>(address) && !paths.answered(address);
+            const before: borrow<Outline | null> = rowAt(this.outlines, position);
+            outline.keep(file, node, list, pending ? before : null);
             path += 1;
         }
         const uses = outline.paths(file);

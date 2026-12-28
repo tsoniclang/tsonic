@@ -372,8 +372,11 @@ test("only active native file imports reach the reader on a fixed system", () =>
         api.nativeEnding(project, ".rs");
         assert.deepEqual(open(project), ["app ./dir/task.rs: run", "app ./dir/unused.rs: other"]);
         const selected = api.activeModules(project, linux);
-        assert.deepEqual(selected.rows.map(x => x.specifier), linux ? [] : ["./dir/task.rs"]);
-        if (linux) assert.ok(api.checkSource(project).program);
+        assert.deepEqual(selected.rows.map(x => x.specifier), linux ? ["./dir/unused.rs"] : ["./dir/task.rs", "./dir/unused.rs"]);
+        if (linux) {
+            api.answerUnknown(project, "app", "./dir/unused.rs", "missing file");
+            assert.deepEqual(codes(api.checkSource(project)), [["LINK07", "main.ts", "./dir/unused.rs", "missing file"]]);
+        }
     }
 });
 
@@ -401,7 +404,7 @@ export function read(thread: boolean): void {
         const project = withSystem(body);
         assert.deepEqual(open(project), ["app x:c: darwin unix unused"]);
         const active = api.activeModules(project, linux);
-        assert.deepEqual(active.rows.map(x => x.names), [linux ? ["unix"] : ["darwin"]]);
+        assert.deepEqual(active.rows.map(x => x.names), [linux ? ["unix", "unused"] : ["darwin", "unused"]]);
         assert.deepEqual(api.spelledMembers(project), linux ? ["thread"] : ["info", "task"]);
     }
 });
@@ -463,6 +466,83 @@ export function check(): void {
 }`);
         open(project);
         assert.deepEqual(api.activeModules(project, true).rows.map(row => row.names), [["dynamic"]], inner);
+    }
+});
+
+const sourceQuery = `import { attr as a, native as n } from "lang:attributes";
+a(n({ runtime: "target.linux", thread: "any", fails: false, reenters: false, requires: "nothing" }));
+export declare function onLinux(): boolean;`;
+
+test("a source directive identifies the system through re-exports and namespaces before any native answer", () => {
+    for (const [imports, query] of [
+        ['import { onLinux as os } from "./system";', "os"],
+        ['import { check as os } from "./facade";', "os"],
+        ['import * as system from "./facade";', "system.check"],
+        ['import { onLinux as os } from "./star";', "os"]
+    ]) {
+        for (const linux of [true, false]) {
+            const project = start(`${imports}
+import { darwin, unix } from "x:c";
+export function read(): void { if (${query}()) unix(); else darwin(); }`);
+            add(project, "system.ts", sourceQuery);
+            add(project, "facade.ts", 'export { onLinux as check } from "./system";');
+            add(project, "star.ts", 'export * from "./system";');
+            assert.deepEqual(open(project), ["app x:c: darwin unix"]);
+            assert.deepEqual(api.activeModules(project, linux).rows.map(x => x.names), [linux ? ["unix"] : ["darwin"]], imports);
+        }
+    }
+});
+
+test("final binding consumes the admitted source contract and ignores the missing file on the other system", () => {
+    const project = start(`import { onLinux } from "./system";
+import { absent } from "x:c";
+export function read(): void { if (!onLinux()) absent(); }`);
+    add(project, "system.ts", sourceQuery);
+    assert.deepEqual(open(project), ["app x:c: absent"]);
+    assert.equal(api.activeModules(project, true).state, "complete");
+    const result = api.checkSource(project);
+    assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));
+});
+
+test("ordinary functions, incorrect contracts and different marker bindings keep both paths", () => {
+    for (const system of [
+        "export function onLinux(): boolean { return true; }",
+        sourceQuery.replace("fails: false", "fails: true"),
+        sourceQuery.replace("boolean", "int32"),
+        sourceQuery.replace("lang:attributes", "./ordinary")
+    ]) {
+        const project = start(`import { onLinux } from "./system";
+import { darwin, unix } from "x:c";
+export function read(): void { if (onLinux()) unix(); else darwin(); }`);
+        add(project, "system.ts", system);
+        add(project, "ordinary.ts", "export function attr():void {} export function native():void {}");
+        open(project);
+        assert.deepEqual(api.activeModules(project, true).rows.map(x => x.names), [["darwin", "unix"]], system);
+    }
+});
+
+test("an explicit ordinary export hides the system declaration behind a star", () => {
+    const project = start(`import { onLinux } from "./facade";
+import { darwin, unix } from "x:c";
+export function read(): void { if (onLinux()) unix(); else darwin(); }`);
+    add(project, "system.ts", sourceQuery);
+    add(project, "facade.ts", 'export * from "./system"; export function onLinux(): boolean { return false; }');
+    open(project);
+    assert.deepEqual(api.activeModules(project, true).rows.map(x => x.names), [["darwin", "unix"]]);
+});
+
+test("a reader cannot prune a branch by supplying a conflicting system contract", () => {
+    const project = withSystem('import { call } from "x:c"; export function f(): void { if (!os()) call(); }');
+    api.stateFact(project, "os-id", "whole", 0, "fails", "yes");
+    open(project);
+    assert.deepEqual(api.activeModules(project, true).rows.map(x => x.names), [["call"]]);
+});
+
+test("a native namespace asks only for the live member", () => {
+    for (const linux of [true, false]) {
+        const project = withSystem('import * as io from "x:c"; export function f(): void { if (os()) io.unix(); else io.darwin(); }');
+        open(project);
+        assert.deepEqual(api.activeModules(project, linux).rows.map(x => x.names), [linux ? ["unix"] : ["darwin"]]);
     }
 });
 

@@ -87,7 +87,7 @@ export function languageModule(parts: LanguageParts, position: uint32): UnitSour
 
 export const defaultImports = "lang:defaults";
 
-function included(specifier: string, home: string, name: string): boolean {
+export function included(specifier: string, home: string, name: string): boolean {
     if (home === "") return false;
     if (specifier === "lang:all" || specifier === home) return true;
     if (specifier !== defaultImports || name === "bfloat16") return false;

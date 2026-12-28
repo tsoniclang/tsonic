@@ -41,6 +41,8 @@ export class ModuleValues {
         }
     }
 
+    unbound(word: uint32): boolean { return this.counts.at(word) === 0; }
+
     unique(file: ParsedFile, node: uint32): boolean {
         const data = file.rows.production(node);
         return is<Identifier>(data) && this.counts.at(data.name.position) === 1;
@@ -110,9 +112,11 @@ export class Outline {
     }
 
     // Source imports already resolved by discovery remain subject to the ordinary name checks.
-    keep(this: mut<Outline>, file: ParsedFile, node: uint32, data: ModuleList): void {
+    keep(this: mut<Outline>, file: ParsedFile, node: uint32, data: ModuleList, before: Outline | null): void {
         for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
             const child = file.rows.child(node, data.links.first + slot);
+            // Only a previously used name can have lost all uses to a discarded arm.
+            if (before !== null && before.follows(file, data, child)) continue;
             const link = file.rows.production(child);
             if (!is<Link>(link)) throw new Error("Expected a module link");
             const alias = link.alias;
