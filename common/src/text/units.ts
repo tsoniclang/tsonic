@@ -1,6 +1,8 @@
 // The portable form is used in evaluation. Its offsets are UTF-16 source units.
 import { width16 } from "./utf16";
 
+export const usesUtf16 = true;
+
 export function unitLength(text: string): uint32 {
     let size: uint32 = 0;
     for (const c of text) size += width16(c.code);

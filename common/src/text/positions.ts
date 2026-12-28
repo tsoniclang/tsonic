@@ -1,5 +1,5 @@
 import { Copy } from "lang:capabilities";
-import { scalarAt, sliceUnits, unitLength } from "./units";
+import { scalarAt, sliceUnits, unitLength, usesUtf16 } from "./units";
 import { utf8Width } from "./utf8";
 import { width16 } from "./utf16";
 
@@ -7,8 +7,7 @@ function width(code: uint32, utf16: boolean): uint32 {
     return utf16 ? width16(code) : utf8Width(code);
 }
 
-function usesUtf16(): boolean { return unitLength("é") === 1; }
-function unitWidth(code: uint32): uint32 { return width(code, usesUtf16()); }
+function unitWidth(code: uint32): uint32 { return width(code, usesUtf16); }
 
 // A native offset is private and always lies on a scalar boundary.
 export class Position implements Copy {
@@ -33,7 +32,7 @@ export class Position implements Copy {
     unit(): uint32 { return this.index; }
 
     static at(text: string, offset: uint32, utf16: boolean): Position | null {
-        if (utf16 === usesUtf16()) return Position.fromUnit(text, offset);
+        if (utf16 === usesUtf16) return Position.fromUnit(text, offset);
         let remaining = offset;
         let index: uint32 = 0;
         while (remaining !== 0) {
@@ -53,7 +52,7 @@ export class Position implements Copy {
 
     offset(text: string, utf16: boolean): uint32 {
         this.check(text);
-        if (utf16 === usesUtf16()) return this.index;
+        if (utf16 === usesUtf16) return this.index;
         let count: uint32 = 0;
         let index: uint32 = 0;
         while (index < this.index) {
@@ -106,12 +105,12 @@ export function at8(this: string, offset: uint32): Position | null { return Posi
 export function at16(this: string, offset: uint32): Position | null { return Position.at(this, offset, true); }
 
 export function slice(this: string, from: Position): string {
-    return sliceUnits(this, from.offset(this, usesUtf16()), unitLength(this));
+    return sliceUnits(this, from.offset(this, usesUtf16), unitLength(this));
 }
 
 export function slice(this: string, from: Position, to: Position): string {
-    const first = from.offset(this, usesUtf16());
-    const last = to.offset(this, usesUtf16());
+    const first = from.offset(this, usesUtf16);
+    const last = to.offset(this, usesUtf16);
     if (last < first) throw new Error("The end is before the start");
     return sliceUnits(this, first, last);
 }
