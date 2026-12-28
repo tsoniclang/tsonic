@@ -8,7 +8,7 @@ import { passage } from "./arguments.js";
 // unsupported numbers. Carry the declared count slot to the interop stub.
 export function foreignAdapter(program: Program, layout: mut<Layout>, row: External, id: uint32, images: Map<uint32, string>): Adapter | null {
     const link = row.rules.effects.foreign;
-    if (link === null || !images.has(id) || link.abi !== "system") return null;
+    if (link === null || !images.has(id)) return null;
     const signature = row.signature;
     const output = layout.select(program, signature.result);
     if (output === null || (!output.scalar && output.keyword !== "void")) return null;
@@ -20,7 +20,7 @@ export function foreignAdapter(program: Program, layout: mut<Layout>, row: Exter
         const input = program.input(program.at(signature.inputs, i));
         let slot = passage(program, layout, input.type, input.content);
         if (slot === null) return null;
-        const count = row.rules.input(i).byteCount;
+        const count = row.rules.parameter(i).byteCount;
         if (count === null) {
             if (!slot.type.scalar) return null;
         } else {

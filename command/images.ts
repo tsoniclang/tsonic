@@ -1,47 +1,30 @@
 import { isFile } from "@command/package/sources";
-import { holds } from "@command/settings/paths";
-import type { Plan } from "@command/project/plan";
 import type { Output } from "@command/output/output";
 import type { ForeignLink } from "@source/external";
-import { dirname, join } from "node:path";
 import { realpathSync } from "node:fs";
-import { platform } from "node:process";
+import { arch, platform } from "node:process";
 import { content } from "../libraries/packages/digest";
 
-function root(plan: Plan, instance: string): string {
-    if (instance === "project") return realpathSync(plan.folder);
-    let path = plan.nativeFolder(instance);
-    while (!isFile(join(path, "package.json"))) {
-        const parent = dirname(path);
-        if (parent === path) throw new Error("Cannot locate the package of " + instance);
-        path = parent;
-    }
-    return realpathSync(path);
+function targetSystem(): string {
+    if (platform() === "linux" && arch() === "x64") return "linux";
+    if (platform() === "darwin" && arch() === "arm64") return "macos";
+    throw new Error("Native images require Linux x64 or macOS arm64");
 }
 
-function confined(folder: string, relative: string): string {
-    const file = join(folder, relative);
-    if (!isFile(file)) throw new Error("Missing library " + file);
-    const path = realpathSync(file);
-    if (!holds(folder, path)) throw new Error("Library outside the declaring package " + file);
-    return path;
-}
-
-// The producer builds both artifacts. Keep the temporary naming convention here.
-export function image(plan: Plan, instance: string, link: ForeignLink, seen: mut<Set<string>>, output: mut<Output>): string {
-    const system = platform();
-    const archive = system === "linux" ? link.linux : system === "darwin" ? link.macos : null;
-    if (archive === null || !archive.endsWith(".a")) throw new Error("Missing archive for " + system);
+// The producer builds both artifacts. Keep the companion convention here.
+export function image(instance: string, link: ForeignLink, seen: mut<Map<string, string>>, output: mut<Output>): string | null {
+    const system = targetSystem();
+    const archive = output.archive(instance, link.archive, system, link.symbol);
+    if (archive === null) return null;
+    if (seen.has(archive)) return seen[archive];
     const suffix = system === "linux" ? ".so" : ".dylib";
     const end = archive.findLast(".a");
-    if (end === null) throw new Error("Missing archive extension");
+    if (end === null || !archive.endsWith(".a")) throw new Error("Expected an archive ending in .a");
     const file = archive.slice(archive.start, end) + suffix;
-    const name = "libts_" + content((instance + "\n" + archive).toBytes()) + suffix;
-    if (seen.add(name)) {
-        const folder = root(plan, instance);
-        output.uses(confined(folder, archive));
-        output.copy("native/" + name, confined(folder, file));
-    }
+    if (!isFile(file) || realpathSync(file) !== file) throw new Error("Missing regular companion image " + file);
+    const name = "libts_" + content((instance + "\n" + link.archive).toBytes()) + suffix;
+    output.copy("native/" + name, file);
+    seen.set(archive, name);
     return name;
 }
 

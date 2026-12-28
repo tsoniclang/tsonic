@@ -123,7 +123,7 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
     const selected: borrow<Selection> = files.selection.selected;
     const plan: borrow<Plan> = files.plan;
     let known = new Set<string>();
-    let images = new Set<string>();
+    let images = new Map<string, string>();
     let hasExternal = false;
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const need = rowAt(selected.demand, i);
@@ -135,7 +135,9 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
         if (foreign !== null) {
             try {
                 const instance = program.module(row.module).packageInstance;
-                names.images.set(key.position, image(plan, instance, foreign, images, output));
+                const name = image(instance, foreign, images, output);
+                if (name === null) return null;
+                names.images.set(key.position, name);
             } catch (error) {
                 const at = siteOf(program, need.origin);
                 output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
