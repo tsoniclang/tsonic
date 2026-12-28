@@ -1727,7 +1727,14 @@ spelling and a privileged version of a public operation play no role.
   timers/wait.ts and timers/wait.csharp.ts. The executor files broker.ts,
   deadlines.ts, loop.ts, posts.ts, timer.ts, turns.ts and wait.ts use local
   ownership for executor data and atomic ownership only across threads.
-  Use executor/driver.ts for the application entry. io.ts forwards leases
+  executor/driver.ts supplies synchronous and task launch overloads.
+  The project entry calls launch with the selected main. Construct one
+  platform:loop Executor. Its enter callback receives this executor as
+  the implicit receiver-bound argument. Invoke main once and drain the
+  caller's loop. Keep a pending async main live until delivery. Preserve
+  the first main error through shutdown. Close executor slots and then
+  end thread slots on both exits. A detached process root survives both.
+  Leave worker selection to the closed callback effect. io.ts forwards leases
   to the provider. pointers.ts exposes bounded ranges with explicit
   access conditions. platform:volatile owns mapped addresses, width,
   alignment and volatile access. platform:words owns only fences.
