@@ -101,14 +101,15 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const reference = references !== null && references.at(i) !== 0 && pointer(program, slot.type, mode, layout);
         const local = uses.localFrame(i);
         const type = uses.presenceOnly(i) ? new Type("bool", null, null, null) : uses.measured(i) ? new Type("u32", null, null, null) :
-            local === 0 ? contentType(tree, forms, slot.type, mode, reference) : new Type("_", null, null, null);
+            local === 0 && !layout.environments.transferred(bodyId, i) ? contentType(tree, forms, slot.type, mode, reference) : new Type("_", null, null, null);
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
         const role = slot.role;
         if (is<CaptureSlot>(role)) {
             if (receiver === null) return internal("the capture environment", place);
-            tree.bindings.add(new Binding(0, null, slot.content.owned(), new Member(receiver, role.position)));
+            const stored = slot.content.owned() && !layout.environments.reference(bodyId);
+            tree.bindings.add(new Binding(0, null, stored, new Member(receiver, role.position)));
             continue;
         }
         const building = frame.building(new Id<Slot>(i));

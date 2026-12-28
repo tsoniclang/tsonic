@@ -1,3 +1,4 @@
+import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import { CallableConstant, type Constant } from "@core/storage/constant";
@@ -48,8 +49,10 @@ function typed(program: Program, selected: Selection, type: TypeId): boolean {
 export class Environments {
     private stored: Uint32Vector;
     private shared: Uint32Vector;
+    private transfers: PairIndex;
 
     constructor(program: Program, selected: Selection) {
+        this.transfers = new PairIndex();
         this.stored = zeros(program.types.count());
         this.shared = zeros(selected.bodies.count);
         for (let i: uint32 = 0; i < program.values(); i += 1) {
@@ -81,6 +84,13 @@ export class Environments {
             if (is<CapturePart>(path)) this.shared.replace(selected.bodies.closure(path.closure), 1);
         }
     }
+
+    transfer(this: mut<Environments>, body: uint32, slot: uint32, closure: uint32): void {
+        this.transfers.insert(body, slot, 1);
+        this.shared.replace(closure, 1);
+    }
+
+    transferred(body: uint32, slot: uint32): boolean { return this.transfers.lookup(body, slot) !== null; }
 
     typed(type: TypeId): boolean { return this.stored.at(type.position) === 1; }
     reference(body: uint32): boolean { return this.shared.at(body) !== 0; }

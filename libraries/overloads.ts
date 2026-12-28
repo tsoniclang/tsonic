@@ -13,7 +13,12 @@ function effects(item: mut<Item>, input: Form, position: uint32, receiver: boole
         if (escapes) { item.facts.add(new Fact(subject, position, "escapes", "result", "")); }
     }
     if (!input.callback.isEmpty) {
-        item.facts.add(new Fact(subject, position, "accepts", "no", ""));
+        const once = input.conversion.startsWith("once(");
+        if (once && (!input.sendBound || !input.staticBound || !inputText(input).startsWith("owned<"))) {
+            item.reason = "a native single call needs an owned Send + 'static input";
+            return;
+        }
+        item.facts.add(new Fact(subject, position, "accepts", once ? "native" : "no", ""));
         for (const how of ["during", "foreign", "later", "repeated", "overlapping"]) {
             if (how === "overlapping" && input.callback !== "Fn") { continue; }
             if (how === "repeated" && input.callback === "FnOnce") { continue; }
@@ -36,6 +41,9 @@ function safety(item: mut<Item>, docs: string): void {
 
 function carries(forms: Forms, result: Form, input: Form, receiver: boolean): boolean {
     const binder = result.binder;
+    if (input.conversion.startsWith("once(") && !input.binder.isEmpty) {
+        for (const argument of result.typeArguments) if (argument === input.binder) return true;
+    }
     if (binder.isEmpty || !result.origin.isEmpty || result.waits) return false;
     if (!receiver) return input.binder === binder;
     if (input.conversion !== "&" && input.conversion !== "&mut") return false;

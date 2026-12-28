@@ -317,6 +317,13 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     out.text("})");
 }
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
+    if (row.form.once) {
+        if (capture !== null) { out.text("{ let environment = "); expression(out, tree, capture.object); out.text("; "); }
+        out.text("move || ");
+        out.text(row.path);
+        out.text(capture === null ? "()" : "(&environment) }");
+        return;
+    }
     const typed = row.form.typed;
     if (!typed) out.text("unsafe { ");
     out.text(row.alias);
