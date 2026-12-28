@@ -369,3 +369,15 @@ identity remain those of §13. Check aliases of one file, equal basenames
 in separate directories and a public declaration reached only through
 another signature. Record the explicit files excluded by the SDK and
 include them exactly once through the application build targets.
+
+Use the project's evaluated language version, defines, features,
+implicit usings, Nullable and CheckForOverflowUnderflow. A file's own
+nullable directive takes precedence. For example a public EndPoint
+factory in an annotated file keeps its non-null return type even if
+the consuming project disables annotations. Check the same contract
+in both project modes. The ordinary source check never enables unsafe.
+
+Give a file its own module even when all requested names are omitted.
+Keep the compilation digest on that module so a missing declaration
+is diagnosed against the import. A declaration in a sibling file does
+not satisfy that import or extend an installed namespace.
