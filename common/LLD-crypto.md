@@ -135,7 +135,9 @@ For complete inputs select `digest.csharp.ts`, `mac.csharp.ts` and
 `derive.csharp.ts`. Call HashData on the selected digest or HMAC.
 Re-export the reusable Mac from keyed.ts. Use HKDF.DeriveKey
 and Rfc2898DeriveBytes.Pbkdf2 for their supported algorithms and
-the common derivation for MD5 where unsupported. Apply the common
+the common derivation for MD5 where unsupported. For a zero-byte input
+key use common HKDF because .NET 11 HKDF.DeriveKey can reject a default
+empty span on Linux. Apply the common
 range checks before conversion, including for zero-length results.
 Return empty output directly for a valid length of zero. Span inputs
 live only for the call. Convert returned arrays to fresh lists.
@@ -147,6 +149,26 @@ Measure the C# one-shot digest against SHA256.HashData on one
 64,000,000-byte input in the same Release program. Prepare the bytes
 before timing and compare the digests afterwards. A measured cost
 alone cannot justify weaker transfer rules.
+
+### C# incremental state after the shared capability revision
+
+Until trusted thread claims are available keep the common engine above.
+With that revision select an Engine of the same effective public
+capabilities and signatures. Its private Mutex<State> owns the only
+reference to each mutable .NET IncrementalHash. Only the private class
+State implements Unsafe<Sendable>. A fresh instance or a clone transfers
+once into its own mutex. The reference never leaves State. Neither State
+nor the host class claims concurrent access. The ordinary checker must
+derive the Engine guarantees. See [platform §15](../platform-csharp/LLD.md#15-platform-hash).
+
+Serialize update, copy and digest under one scoped lock per operation.
+Append exactly the input window before unlocking. Clone the live prefix
+for copy and use GetCurrentHash for a non-consuming digest. Return fresh
+bytes. Keep the algorithm, length checks, errors and independent prefixes
+of §2. Release the lock on all exits. Dispose each handle once at State
+drop, including abandoned clones. Keep the common keyed wrapper and
+one-shot selection separate. Verify split writes, snapshots followed by
+more input, independent clones, failures and transfer to a worker.
 
 ## 7. Comparison boundary and demand evidence
 
