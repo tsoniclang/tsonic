@@ -46,13 +46,13 @@ export class Plan {
         this.test = layout.test;
         this.nesting = nesting(code, late);
         this.choices = choices;
-        this.placement = new Placement(code, this.nesting, routine);
+        this.outline = new Outline(code.body);
+        this.placement = new Placement(code, this.nesting, routine, this.outline);
         this.program = program;
         this.code = code;
         this.prefixes = new Prefixes(code, this.shapes, this.nesting, routine);
         this.counts = new TextCounts(program, code, this.nesting, routine);
         this.localCells = localStorage(program, code, routine);
-        this.outline = new Outline(code.body);
         this.failures = failedStarts(code);
         let kept = createList<Retained>();
         for (let i: uint32 = 0; i < code.releaseCount(); i += 1) {

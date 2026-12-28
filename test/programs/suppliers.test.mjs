@@ -44,3 +44,11 @@ export function main(): void {
 }`);
     assert.match(code, /\bD\d+\(/);
 });
+
+test("a guard reads a returned fixed array before clearing the temporary", () => {
+    run(`function numbers(): int64[3] { return [0, 8, 2]; }
+export function main(): void {
+    if (numbers()[1] !== 8) throw new Error("cleared");
+    if (numbers()[2] === 0) throw new Error("lost");
+}`);
+});

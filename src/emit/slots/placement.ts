@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
 import type { PlaceId } from "@core/storage/place";
-import { whole } from "@program/reads/slot-access";
+import type { Outline } from "@program/rows/outline";
+import { base, whole } from "@program/reads/slot-access";
 import { wholeSlot } from "@core/bodies/fillers";
 import { FirstStore, Replace } from "@core/bodies/release";
 import type { Verified } from "@core/bodies/verified";
@@ -54,7 +55,7 @@ export class Placement {
     homes: Map<uint32, uint32>;
     stores: Set<uint32>;
 
-    constructor(code: Verified, nesting: Nesting, row: mut<Routine>) {
+    constructor(code: Verified, nesting: Nesting, row: mut<Routine>, outline: Outline) {
         this.copies = new Map<uint32, PlaceId>();
         this.inside = new Set<uint32>();
         this.tests = new Map<uint32, OperationId>();
@@ -63,7 +64,7 @@ export class Placement {
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
             if (is<Compare | Not>(op)) this.inputs(code, nesting, id, row);
-            if (is<Choose>(op)) this.choose(code, nesting, id, row);
+            if (is<Choose>(op)) this.choose(code, nesting, id, row, outline);
             if (is<Write>(op) && row.outcome === null) this.store(code, nesting, id, row);
         }
     }
@@ -85,12 +86,12 @@ export class Placement {
         }
     }
 
-    private choose(this: mut<Placement>, code: Verified, nesting: Nesting, id: OperationId, row: mut<Routine>): void {
+    private choose(this: mut<Placement>, code: Verified, nesting: Nesting, id: OperationId, row: mut<Routine>, outline: Outline): void {
         const at = producer(nesting, id);
         if (at === null || code.fails(at)) return;
         const op = code.body.row(at).operation;
         if (!is<Write>(op)) {
-            this.test(code, at, id, row);
+            this.test(code, at, id, row, outline);
             return;
         }
         const slot = wholeSlot(code.body, op.place);
@@ -100,17 +101,34 @@ export class Placement {
         row.omitted.add(slot.position);
         this.tests.set(id.position, at);
         const from = producer(nesting, at);
-        if (from !== null) this.test(code, from, id, row);
+        if (from !== null) this.test(code, from, id, row, outline);
     }
 
-    private test(this: mut<Placement>, code: Verified, at: OperationId, id: OperationId, row: mut<Routine>): void {
+    private test(this: mut<Placement>, code: Verified, at: OperationId, id: OperationId, row: mut<Routine>, outline: Outline): void {
         const op = code.body.row(at).operation;
         if (!is<Compare | Test | Not | Copy>(op) || code.fails(at)) return;
         const result = op.result;
         if (!isTemporary(code.body.slot(result)) || !row.slots[result.position].type.scalar) return;
+        if (!this.available(code, at, id, outline)) return;
         this.inside.add(at.position);
         this.tests.set(id.position, at);
         row.omitted.add(result.position);
+    }
+
+    // A folded operand still reads its original storage. A plain
+    // release may clear that storage before the choice executes.
+    private available(code: Verified, at: OperationId, id: OperationId, outline: Outline): boolean {
+        if (outline.spot(at).block === outline.spot(id).block) return true;
+        const uses = code.uses(at);
+        for (let i: uint32 = 0; i < uses.count; i += 1) {
+            const use = code.use(code.at(uses, i));
+            const slot = base(code.body, use.subject);
+            if (slot === null) continue;
+            const source = this.copies.get(slot.position);
+            const root = source === null ? slot : base(code.body, source);
+            if (root !== null && !outline.within(outline.scope(code.body.slot(root).scope), id)) return false;
+        }
+        return true;
     }
 
     private store(this: mut<Placement>, code: Verified, nesting: Nesting, id: OperationId, row: mut<Routine>): void {
