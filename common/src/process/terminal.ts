@@ -39,10 +39,10 @@ class Decoder {
         this.ended = false;
     }
 
-    decode(this: mut<Decoder>, data: Slice<uint8> | null): string {
+    decode(this: mut<Decoder>, data: Slice<uint8>, final: boolean): string {
         if (this.ended) return "";
         let out: uint8[] = [];
-        if (data === null) {
+        if (final) {
             this.ended = true;
             finishUtf8(this.state, false, out);
         } else {
@@ -65,11 +65,11 @@ export class ReadStreamHandle implements Copyable {
 
     decodeWrite(data: Slice<uint8>): string {
         using guard = this.decoder.value.lock();
-        return guard.value.decode(data);
+        return guard.value.decode(data, false);
     }
 
     decodeEnd(): string {
         using guard = this.decoder.value.lock();
-        return guard.value.decode(null);
+        return guard.value.decode([], true);
     }
 }

@@ -1,4 +1,4 @@
-import { ContentDecoder } from "../streams/compression";
+import { Compression } from "common:compression";
 import { crypto } from "../crypto";
 import { encodeBytes } from "../text/base64";
 import { NativeResponse, Response } from "./response";
@@ -7,10 +7,13 @@ import { BodyHold } from "./body";
 async function* decoded(
     input: owned<AsyncSequence<uint8[]>>, format: owned<string>
 ): AsyncSequence<uint8[]> {
-    let decoder: ContentDecoder | null = null;
+    let decoder: Compression | null = null;
     for await (const data of move(input)) {
         if (data.count === 0) continue;
-        if (decoder === null) decoder = new ContentDecoder(format, data[0]);
+        if (decoder === null) {
+            const raw = format === "deflate" && (data[0] & 15) !== 8;
+            decoder = new Compression(raw ? "deflate-raw" : format, true, format === "gzip");
+        }
         decoder.put(move(data), false);
         while (true) {
             const chunk = decoder.next();

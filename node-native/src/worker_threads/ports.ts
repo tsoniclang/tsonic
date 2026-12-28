@@ -1,34 +1,23 @@
 import { privateKey, privateListener, dispatchPrivate, endPrivate, removal } from "../events/registry";
-import { dispatch, watchSource } from "../events/transport";
+import { dispatch } from "../events/transport";
 import { setImmediate } from "../timers/promises";
-import { workerIdentity, takeWorkerChannel } from "../system/context";
+import { workerIdentity } from "../system/context";
 import {
-    MessagePortHandle, BroadcastChannelHandle, PortPair, parentHandle, dataKind, dataText, dataBytes,
-    pair, partner, keyOf, portIsClosed, beginReading, finishPort, receive, readReady, nextFrame,
-    byteMessage, readText, readBytes, readPort, resumeWriting, postBytes, postText, postEmpty, writeReady, flush,
-    joinRoom, roomReader, roomCount, roomTarget, leaveRoom
+    MessagePortHandle, BroadcastChannelHandle, PortPair, parentHandle, workerData, follow,
+    pair, keyOf, portIsClosed, beginReading, finishPort, receive, readReady, nextFrame,
+    message, readPort, resumeWriting, post, writeReady, flush,
+    joinRoom, roomReader, targets, leaveRoom
 } from "./native";
 
 export function mainThread(): boolean { return workerIdentity() === 0; }
 export function currentThreadId(): int32 { return workerIdentity(); }
 
-export function parentPortHandle(): MessagePortHandle | null {
-    const descriptor = takeWorkerChannel();
-    return parentHandle(descriptor, descriptor >= 0 ? privateKey() : 0);
-}
-
-export function workerDataPayload(): string | uint8[] | null {
-    parentPortHandle();
-    const kind = dataKind();
-    if (kind === 1) return dataText();
-    if (kind === 2) return dataBytes();
-    return null;
-}
+export function parentPortHandle(): MessagePortHandle | null { return parentHandle(); }
+export function workerDataPayload(): string | uint8[] | null { return workerData(); }
 
 export function createMessageChannel(): PortPair {
     workerIdentity();
-    const port1 = pair(privateKey(), privateKey());
-    return { port1, port2: partner(port1) };
+    return pair(privateKey(), privateKey());
 }
 
 export function portClose(handle: MessagePortHandle): void {
@@ -64,7 +53,7 @@ export function endReader(handle: MessagePortHandle): void {
     finally { portClose(handle); }
 }
 
-async function readMessages(handle: MessagePortHandle): Task<void> {
+async function readMessages(handle: owned<MessagePortHandle>): Task<void> {
     await setImmediate();
     while (!portIsClosed(handle)) {
         drain(handle);
@@ -74,10 +63,12 @@ async function readMessages(handle: MessagePortHandle): Task<void> {
 
 export function portStart(handle: MessagePortHandle): void {
     if (!beginReading(handle)) return;
-    watchSource(dispatch(readMessages(handle), move((error: Error): void => { portFailure(handle, error); })));
+    const target = copy(handle);
+    const work = dispatch(readMessages(copy(handle)), move((error: Error): void => { portFailure(target, error); }));
+    follow(handle, false, move(work));
 }
 
-async function writeMessages(handle: MessagePortHandle): Task<void> {
+async function writeMessages(handle: owned<MessagePortHandle>): Task<void> {
     do {
         await writeReady(handle);
     } while (!flush(handle));
@@ -85,11 +76,13 @@ async function writeMessages(handle: MessagePortHandle): Task<void> {
 
 function sending(handle: MessagePortHandle, started: boolean): void {
     if (!started) return;
-    dispatch(writeMessages(handle), move((error: Error): void => { portFailure(handle, error); }));
+    const target = copy(handle);
+    const work = dispatch(writeMessages(copy(handle)), move((error: Error): void => { portFailure(target, error); }));
+    follow(handle, true, move(work));
 }
 
 export function sendInitial(handle: MessagePortHandle, data: string | uint8[] | null): void {
-    if (data === null) sending(handle, postEmpty(handle));
+    if (data === null) sending(handle, post(handle, 0, [], null));
     else portPostMessage(handle, data, null);
 }
 
@@ -97,15 +90,16 @@ export function portPostMessage(
     handle: MessagePortHandle, data: string | uint8[], transferPort: MessagePortHandle | null
 ): void {
     const started = is<string>(data)
-        ? postText(handle, data, transferPort)
-        : postBytes(handle, data, transferPort);
+        ? post(handle, 1, data.toBytes(), transferPort)
+        : post(handle, 2, data, transferPort);
     if (transferPort !== null) endPrivate(keyOf(transferPort));
     sending(handle, started);
 }
 
 function payload(handle: MessagePortHandle): string | uint8[] {
-    if (byteMessage(handle)) return readBytes(handle);
-    return readText(handle);
+    const value = message(handle);
+    if (value === null) throw new Error("ERR_INVALID_ARG_VALUE: Missing worker message");
+    return move(value);
 }
 
 export function onPortMessage(
@@ -113,15 +107,16 @@ export function onPortMessage(
     listener: owned<(message: owned<string | uint8[]>, ports: MessagePortHandle[]) => void>
 ): origins<() => void, listener> {
     if (portIsClosed(handle)) return (): void => {};
+    const target = copy(handle);
     const ticket = privateListener(keyOf(handle), move((kind: int32): void => {
         if (kind !== 1) return;
         let ports: MessagePortHandle[] = [];
-        const port = readPort(handle, privateKey());
+        const port = readPort(target, privateKey());
         if (port !== null) {
             sending(port, resumeWriting(port));
-            ports.add(port);
+            ports.add(move(port));
         }
-        listener(payload(handle), ports);
+        listener(payload(target), ports);
     }));
     portStart(handle);
     return removal(ticket);
@@ -152,11 +147,7 @@ export function createBroadcastChannel(name: string): BroadcastChannelHandle {
 
 export function channelPost(handle: BroadcastChannelHandle, data: string | uint8[]): void {
     if (channelIsClosed(handle)) throw new Error("ERR_CLOSED_MESSAGE_PORT: Message port is closed");
-    const count = roomCount();
-    for (let i: uint32 = 0; i < count; i += 1) {
-        const other = roomTarget(handle, i);
-        if (other !== null) portPostMessage(other, data, null);
-    }
+    for (const other of targets(handle)) portPostMessage(other, data, null);
 }
 
 export function channelClose(handle: BroadcastChannelHandle): void {
@@ -172,8 +163,9 @@ export function onChannelMessage(
 ): origins<() => void, listener> {
     if (channelIsClosed(handle)) return (): void => {};
     const port = roomReader(handle);
+    const target = copy(port);
     const ticket = privateListener(keyOf(port), move((kind: int32): void => {
-        if (kind === 1) listener(payload(port));
+        if (kind === 1) listener(payload(target));
     }));
     portStart(port);
     return removal(ticket);

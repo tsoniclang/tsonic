@@ -56,7 +56,6 @@
         "network/http",
         "performance/clock",
         "streams/branches",
-        "streams/brotli",
         "streams/compression",
         "streams/model",
         "streams/pipe",

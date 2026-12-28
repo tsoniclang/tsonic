@@ -1,36 +1,22 @@
-import { environment, onExit } from "../process";
+import { onExit } from "../process";
 import { privateKey, privateListener, dispatchPrivate, endPrivate, removal } from "../events/registry";
-import { watchSource } from "../events/transport";
 import { setImmediate } from "../timers/promises";
 import { Waiters } from "../streams/wait";
 import { workerIdentity } from "../system/context";
 import {
     NativeChild, NativePlan, prepare, configure, useEnvironment, startChild, childPipe,
-    processId, status, problem, sendSignal, childReady, waitStatus
+    processId, status, problem, sendSignal, childReady, waitStatus, referenceChild, streamFor
 } from "../child_process/system";
 import {
-    MessagePortHandle, WorkerHandle, WorkerCreateOptions, WorkerStart, WorkerLimits, inherited,
-    streamFor, endWorker
+    MessagePortHandle, WorkerHandle, WorkerCreateOptions, WorkerStart, WorkerLimits, inherited
 } from "./native";
 import { createMessageChannel, endReader, portClose, sendInitial, portPostMessage, onPortMessage, onPortMessageError } from "./ports";
 
-function workerEnvironment(plan: NativePlan, options: WorkerCreateOptions): void {
+function workerEnvironment(plan: mut<NativePlan>, options: WorkerCreateOptions): void {
+    if (options.env === null) return;
     let entries: string[] = [];
-    if (options.env !== null) {
-        for (const pair of options.env) {
-            if (pair.name !== "TSONIC_PARENT_PID" && pair.name !== "TSONIC_PARENT_FD") {
-                entries.add(pair.name + "=" + pair.value);
-            }
-        }
-    } else {
-        const variables = environment();
-        for (const name of variables.names()) {
-            if (name === "TSONIC_PARENT_PID" || name === "TSONIC_PARENT_FD") continue;
-            const value = variables.get(name);
-            if (value !== null) entries.add(name + "=" + value);
-        }
-    }
-    useEnvironment(plan, entries);
+    for (const pair of options.env) entries.add(pair.name + "=" + pair.value);
+    useEnvironment(plan, move(entries));
 }
 
 function checked(filename: string, options: WorkerCreateOptions, execArgv: string[] | null): void {
@@ -48,8 +34,9 @@ function exitCode(child: NativeChild): int32 {
     return result === null || result < 0 ? 1 : result;
 }
 
-async function monitor(child: NativeChild, port: MessagePortHandle, key: int64, done: owned<Waiters>): Task<void> {
-    const shutdown = onExit(move((code: int32): void => { endWorker(child); }));
+async function monitor(child: owned<NativeChild>, port: owned<MessagePortHandle>, key: int64, done: owned<Waiters>): Task<void> {
+    const target = copy(child);
+    const shutdown = onExit(move((code: int32): void => { sendSignal(target, 9); }));
     try {
         await setImmediate();
         if (problem(child) === null) {
@@ -72,8 +59,8 @@ async function monitor(child: NativeChild, port: MessagePortHandle, key: int64, 
 function activate(child: NativeChild, port: MessagePortHandle, options: WorkerCreateOptions): WorkerHandle {
     const done = new Waiters();
     const events = privateKey();
-    watchSource(monitor(child, port, events, copy(done)));
-    return { child, endpoint: port, events, label: options.name, done: move(done) };
+    monitor(copy(child), copy(port), events, copy(done));
+    return { child: copy(child), endpoint: copy(port), events, label: options.name, done: move(done) };
 }
 
 export function createWorker(
@@ -82,15 +69,17 @@ export function createWorker(
 ): WorkerStart {
     workerIdentity();
     checked(filename, options, execArgv);
-    const plan = argv === null ? prepare(filename, [], null) : prepare(filename, argv, null);
+    let plan = argv === null ? prepare(filename, [], null) : prepare(filename, argv, null);
     const input = options.stdin ?? false;
     configure(plan, input ? "pipe" : "ignore", (options.stdout ?? false) ? "pipe" : "inherit",
         (options.stderr ?? false) ? "pipe" : "inherit", false);
     workerEnvironment(plan, options);
     const pair = createMessageChannel();
-    inherited(plan, pair.port2);
-    const child = startChild(plan, "", 0, 9);
-    portClose(pair.port2);
+    let child: NativeChild;
+    try {
+        inherited(plan, pair.port2);
+        child = startChild(move(plan), 0, 9);
+    } finally { portClose(pair.port2); }
     const handle = activate(child, pair.port1, options);
     if (processId(child) !== null) sendInitial(pair.port1, workerData);
     return {
@@ -100,7 +89,7 @@ export function createWorker(
 }
 
 export async function terminateWorker(handle: WorkerHandle): Task<int32> {
-    const child = handle.child;
+    const child = copy(handle.child);
     const done = copy(handle.done);
     if (status(child) !== null || processId(child) === null || !sendSignal(child, 9)) {
         throw new Error("ERR_WORKER_ALREADY_TERMINATED: Worker has already been terminated");
@@ -133,7 +122,7 @@ export function onWorkerMessageError(
 export function onWorkerError(
     handle: WorkerHandle, listener: owned<(error: Error) => void>
 ): origins<() => void, listener> {
-    const child = handle.child;
+    const child = copy(handle.child);
     return removal(privateListener(handle.events, move((kind: int32): void => {
         if (kind !== 2) return;
         const code = problem(child) ?? "EIO";
@@ -145,7 +134,7 @@ export function onWorkerError(
 export function onWorkerExit(
     handle: WorkerHandle, listener: owned<(code: int32) => void>
 ): origins<() => void, listener> {
-    const child = handle.child;
+    const child = copy(handle.child);
     return removal(privateListener(handle.events, move((kind: int32): void => {
         if (kind === 3) listener(exitCode(child));
     })));
@@ -159,8 +148,8 @@ export function onWorkerOnline(
     })));
 }
 
-export function workerRef(handle: WorkerHandle): void { }
-export function workerUnref(handle: WorkerHandle): void { }
+export function workerRef(handle: WorkerHandle): void { referenceChild(handle.child, true); }
+export function workerUnref(handle: WorkerHandle): void { referenceChild(handle.child, false); }
 
 export function workerThreadId(handle: WorkerHandle): int32 {
     if (status(handle.child) !== null) return -1;

@@ -1,4 +1,4 @@
-import { MessagePortHandle } from "platform:worker_threads/native";
+import type { MessagePortHandle } from "common:process/ports";
 import type { EnvironmentEntry } from "../process/environment";
 import type { NativeStream } from "../stream/platform";
 
@@ -6,11 +6,12 @@ import type { NativeChild } from "../child_process/system";
 import type { Waiters } from "../streams/wait";
 
 export {
-    parentHandle, dataKind, dataText, dataBytes, pair, partner, inherited, streamFor, endWorker, keyOf,
-    portIsClosed, beginReading, finishPort, receive, readReady, nextFrame, byteMessage, readText, readBytes,
-    readPort, resumeWriting, postBytes, postText, postEmpty, writeReady, flush, joinRoom, channelName, roomReader,
-    roomCount, roomTarget, leaveRoom, MessagePortHandle, BroadcastChannelHandle
-} from "platform:worker_threads/native";
+    MessagePortHandle, PortPair, pair, inherited, keyOf, portIsClosed, beginReading, finishPort,
+    receive, readReady, nextFrame, message, readPort, resumeWriting, post, writeReady, flush, follow
+} from "common:process/ports";
+export {
+    BroadcastChannelHandle, joinRoom, channelName, roomReader, targets, leaveRoom, parentHandle, workerData
+} from "common:process/rooms";
 
 export type WorkerHandle = {
     child: NativeChild,
@@ -30,11 +31,6 @@ export type WorkerCreateOptions = {
     stdout: boolean | null,
     stderr: boolean | null,
     name: string | null
-};
-
-export type PortPair = {
-    port1: MessagePortHandle,
-    port2: MessagePortHandle
 };
 
 export type WorkerStart = {

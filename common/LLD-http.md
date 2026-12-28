@@ -201,3 +201,18 @@ Count padding in uint64. Use big-endian words, a circular sixteen-word
 schedule and wrapping uint32 arithmetic. The opening needs no crypto
 provider or target call. Include the RFC 6455 §1.3 example, an altered
 key, duplicate accept fields and a wrong digest in the joint run.
+
+## 8. Fetch content decoding
+
+Use the common Compression cursor for each recognized content encoding
+in reverse order. Preserve the input stream unchanged for an unknown
+coding. Skip identity. Start a cursor on the first nonempty chunk. For
+deflate select deflate-raw when the low four bits of the first byte
+differ from eight. Gzip accepts successive members. Brotli and deflate
+do not. Give each chunk to the cursor once. Drain through null before
+asking for the next chunk. At end send an empty final input and drain
+through null again. Return an empty stream for an empty source.
+Keep the cursor inside the sequence. On cancellation close its input
+and release it without further reads. Check chained encodings, raw
+deflate, adjacent gzip members, a split header, empty input, cancellation
+and a truncated final chunk in the joint run.

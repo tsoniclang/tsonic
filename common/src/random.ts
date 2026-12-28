@@ -4,7 +4,7 @@ import { slot } from "platform:loop";
 
 export function fillRandom(bytes: mut<Slice<uint8>>): void {
     if (bytes.count === 0) return;
-    const port = open("/dev/urandom", 1, 0);
+    const port = open("/dev/random", 1, 0);
     try {
         let offset: uint32 = 0;
         while (offset < bytes.count) {

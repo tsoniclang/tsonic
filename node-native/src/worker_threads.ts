@@ -245,7 +245,7 @@ function portsFromHandles(handles: MessagePortHandle[]): MessagePort[] {
     let ports: MessagePort[] = [];
     ports.reserve(handles.count);
     for (let i: uint32 = 0; i < handles.count; i += 1) {
-        ports.add(new MessagePort(handles[i]));
+        ports.add(new MessagePort(copy(handles[i])));
     }
     return move(ports);
 }

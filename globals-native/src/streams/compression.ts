@@ -1,5 +1,4 @@
-import { nativeCodec, nativePut, nativeNext, NativeCodec } from "platform:streams/compression";
-import { NativeBrotli, nativeBrotli, putBrotli, nextBrotli } from "./brotli";
+import { Compression } from "common:compression";
 import { TransformStreamTransformer } from "./model";
 import { NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";
 import { ReadableStream } from "./readable";
@@ -7,20 +6,13 @@ import { demand } from "./source";
 import { NativeTransformStream, TransformStreamDefaultController } from "./transform";
 import { WritableStream } from "./writable";
 
-function window(format: string): int32 {
-    if (format === "gzip") return 31;
-    if (format === "deflate") return 15;
-    if (format === "deflate-raw") return -15;
-    throw new Error("ERR_INVALID_ARG_VALUE: Unsupported compression format: " + format);
-}
-
 async function deliver(
-    output: owned<NativeReadableStreamDefaultController>, codec: NativeCodec, bytes: owned<uint8[]>, finish: boolean
+    output: owned<NativeReadableStreamDefaultController>, codec: owned<Compression>, bytes: owned<uint8[]>, finish: boolean
 ): Task<void> {
-    nativePut(codec, move(bytes), finish);
+    codec.put(move(bytes), finish);
     const controller = new ReadableStreamDefaultController(output);
     while (true) {
-        const chunk = nativeNext(codec);
+        const chunk = codec.next();
         if (chunk === null) return;
         if (await demand(copy(output), null, true) === null) throw new Error("The transform has ended");
         controller.enqueue(move(chunk));
@@ -29,15 +21,19 @@ async function deliver(
 
 function stream(format: string, decompress: boolean): NativeTransformStream {
     let callbacks = new TransformStreamTransformer();
-    const codec = nativeCodec(window(format), decompress, false);
+    if (format !== "gzip" && format !== "deflate" && format !== "deflate-raw") {
+        throw new Error("ERR_INVALID_ARG_VALUE: Unsupported compression format: " + format);
+    }
+    const codec = new Compression(format, decompress, false);
+    const end = copy(codec);
     const output = new NativeReadableStreamDefaultController(0);
     const write = copy(output);
     const flush = copy(output);
     callbacks.transform = move((bytes: owned<uint8[]>, controller: TransformStreamDefaultController): Task<void> => {
-        return deliver(copy(write), codec, move(bytes), false);
+        return deliver(copy(write), copy(codec), move(bytes), false);
     });
     callbacks.flush = move((controller: TransformStreamDefaultController): Task<void> => {
-        return deliver(copy(flush), codec, [], true);
+        return deliver(copy(flush), copy(end), [], true);
     });
     return new NativeTransformStream(move(callbacks), 1, output);
 }
@@ -57,23 +53,16 @@ export class DecompressionStream implements Copyable {
 }
 
 export class ContentDecoder {
-    private readonly codec: NativeCodec | NativeBrotli;
+    private readonly codec: Compression;
 
     constructor(format: string, first: uint8) {
-        if (format === "br") this.codec = nativeBrotli();
-        else {
-            const raw = format === "deflate" && (first & 15) !== 8;
-            this.codec = nativeCodec(window(raw ? "deflate-raw" : format), true, format === "gzip");
-        }
+        const raw = format === "deflate" && (first & 15) !== 8;
+        this.codec = new Compression(raw ? "deflate-raw" : format, true, format === "gzip");
     }
 
     put(bytes: owned<uint8[]>, finish: boolean): void {
-        if (is<NativeBrotli>(this.codec)) putBrotli(this.codec, move(bytes), finish);
-        else nativePut(this.codec, move(bytes), finish);
+        this.codec.put(move(bytes), finish);
     }
 
-    next(): uint8[] | null {
-        if (is<NativeBrotli>(this.codec)) return nextBrotli(this.codec);
-        return nativeNext(this.codec);
-    }
+    next(): uint8[] | null { return this.codec.next(); }
 }
