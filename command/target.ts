@@ -35,6 +35,7 @@ export class Mojo implements Target {
     constructor() { this.reader = new Reader(); }
 
     name(): string { return "mojo"; }
+    providerSuffix(): string { return "native"; }
     program(): string { return program(); }
     ending(): string { return ".mojo"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }

@@ -11,7 +11,6 @@ import { builtBy, echo, echoApplication, exporting, folder, placed, run, runBuil
 console.log("Command memory check", memoryCheck().name);
 const greeter = { name: "greeter", version: "0.3.0", tsonic: "test/command/greeter" };
 const other = { name: "other", version: "1.0.0", tsonic: "test/command/other" };
-
 test("an installed client finds Mojo and its standard library on PATH alone", () => {
     const at = join(folder, "path-only");
     const PATH = process.env.TSONIC_MOJO ? dirname(process.env.TSONIC_MOJO) : process.env.PATH;
@@ -48,9 +47,10 @@ test("new writes only Tsonic files and points to manual setup", () => {
         assert.deepEqual(readdirSync(join(at, "src")), [library ? "index.ts" : "main.ts"]);
         const settings = JSON.parse(readFileSync(join(at, "tsconfig.json"), "utf8"));
         assert.deepEqual(settings.compilerOptions.moduleSuffixes, [".mojo", ""]);
+        assert.deepEqual(settings.compilerOptions.paths["node:*"], ["./node_modules/@tsonic/node-native/types/*"]);
+        assert.deepEqual(settings.compilerOptions.paths["js:*"], ["./node_modules/@tsonic/globals-native/types/*"]);
     }
 });
-
 test("new keeps the existing platform project", () => {
     const at = join(folder, "new"), own = "[workspace]\n";
     mkdirSync(at);
