@@ -842,3 +842,34 @@ requires an explicit end.
 Check a copy, an upgrade holding the last claim, expiration after
 failure, a cleanup that uses the executor and survival of an observer
 past the cell's last payload. Use only public library operations.
+
+## 33. Loans across waits
+
+### 33.1. A projection made in this body
+
+A suspended frame may move. An address into its old fields cannot be a
+frame field. Keep the owner and the selected position. Rebuild the
+reference in the current frame where the program reads or changes the
+place, including in cleanup. This is the same place naming operation
+as for a short loan. A scalar read already represented by its value
+needs no address.
+
+Use part 24 §7 of the shared design. At a possible suspension the live
+support gives the granting operation. For a direct borrow of a whole
+owner, a field or an element, use that borrow's checked place. Follow
+the unique initialization through the temporary to the named loan.
+A copy of the right gives no permission to choose a different grant.
+Only omit a binding when its one producer supplies this exact path.
+The owner and each saved selector remain live by the frame answer
+at that suspension. Keep those variables in storage even when the
+loan itself has no storage.
+
+Keep index evaluation and the checked bound at their original points.
+Use the saved index on every path out of the wait. A mutable source
+variable is never a substitute for that saved value. Use the same
+rule for a temporary argument and a local. A call result requires the
+selection made inside that call and is outside this direct case.
+
+Check a field, an element chosen by a call with an observable effect,
+a change through a loan and a failing bound before the wait. Inspect
+the frame fields as well as the result after a pending turn.
