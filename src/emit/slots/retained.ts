@@ -131,6 +131,7 @@ class Nodes {
             } else if (is<View>(value) && !value.own && !value.type.view) this.held.replace(base + value.source, 1);
             else if (is<Invoke>(value)) this.call(base, value, target);
             else if (is<CollectionCall>(value) && value.slot !== null && target !== null && row.slots[target.slot].type.view) {
+                if (!row.slots[value.slot].type.inlineStorage.isEmpty) this.spans.replace(base + target.slot, 1);
                 this.ranges.connect(base + value.slot, base + target.slot);
             }
             else if (is<Reference>(value) && !value.constant) {
@@ -184,7 +185,16 @@ class Nodes {
         }
         for (let i: uint32 = 0; i < row.statements.count; i += 1) {
             let item: mut<Statement> = row.statements[i];
-            if (!is<Assign>(item) || !is<Invoke>(item.value) || item.value.native) continue;
+            if (!is<Assign>(item)) continue;
+            if (is<CollectionCall>(item.value)) {
+                const slot = item.value.slot;
+                const target: borrow<Reference | null> = item.target;
+                if (slot !== null && target !== null && !row.slots[slot].type.inlineStorage.isEmpty && row.slots[target.slot].type.view) {
+                    item.value.view = row.slots[target.slot].type.writableView ? "Part" : "ReadPart";
+                }
+                continue;
+            }
+            if (!is<Invoke>(item.value) || item.value.native) continue;
             let invoke: mut<Invoke> = item.value;
             const args = this.inputs.get(invoke.direct ? `F${invoke.method}` : key(invoke.method, invoke.slot));
             if (args === null) continue;

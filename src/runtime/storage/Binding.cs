@@ -44,6 +44,15 @@ internal struct Binding : PendingAction
     internal readonly ref T Data<T>() => ref ((Location<T>)payload!).Value;
     internal static Binding Borrow<T>(uint delivery, Loan<T> value) => new(delivery, value.Source);
 
+    internal static Binding Capture<T>(uint target, T value) => new(target, new Cell<T>(value));
+
+    internal static Binding Capture<T>(uint target, ref Cell<T>? slot, T value)
+    {
+        slot ??= new Cell<T>(default!);
+        slot.Value = value;
+        return new(target, slot);
+    }
+
     internal static Binding Box<T, Action>(uint delivery, T value)
         where Action : struct, PendingAction => new(delivery, new Frame<T, Action>(value), true);
 

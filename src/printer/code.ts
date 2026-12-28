@@ -73,6 +73,7 @@ export function projection(base: string, value: Reference): string {
         }
         if (index !== null) {
             if (member.name === "KeyAt" || member.name === "ValueAt") name += `.${member.name}(v${index})`;
+            else if (member.inline) name += member.name === "variable" ? `.Data[(int)v${index}]` : `.Data[${index}]`;
             else name += member.name === "variable" ? `.Element(v${index})` : `.Element(${index}U)`;
             continue;
         }
@@ -134,6 +135,8 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         let inputs: string[] = [];
         for (const input of value.arguments) inputs.add(operand(symbols, input));
         if (!site.isEmpty) inputs.add(site);
+        if (value.method === "Range") inputs[0] = "ref " + inputs[0];
+        if (!value.view.isEmpty) return `${receiver}.${value.view}().${value.method}(${inputs.join(", ")})`;
         if (value.method === "Window") return `${receiver}.Part().Window(${inputs.join(", ")})`;
         return `${receiver}.${value.method}(${inputs.join(", ")})`;
     }
@@ -287,7 +290,10 @@ function environment(symbols: Symbols, value: Environment): string {
     }
     const data = `new E${value.method} { ${fields.join(", ")} }`;
     const type = `E${value.method}`;
-    return binding(value.local, value.method, type, type, data);
+    if (value.releases) return binding(value.local, value.method, type, type, data);
+    const local = value.local;
+    const slot = local === null ? "" : `ref storage${local}, `;
+    return `Binding.Capture(${value.method}U, ${slot}${data})`;
 }
 
 function binding(local: uint32 | null, target: uint32, type: string, action: string, data: string): string {

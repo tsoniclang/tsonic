@@ -61,10 +61,11 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
             cell(lines, slot, type, "default!");
             continue;
         }
-        const index = positions.get(type);
+        const binding = variable.type.view && !row.result.view && type.startsWith("global::System.") ? "scoped " + type : type;
+        const index = positions.get(binding);
         const name: borrow<string> = symbols.defaults[slot];
         if (index === null) {
-            positions.set(type, declarations.count);
+            positions.set(binding, declarations.count);
             declarations.add([name]);
         } else declarations[index].add(name);
     }

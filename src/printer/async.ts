@@ -39,7 +39,7 @@ function block(lines: mut<string[]>, row: Routine): void {
         if (!row.nativeSlots.has(i)) continue;
         field(lines, row, i);
     }
-    for (const cell of row.cells) lines.add(`        private Frame? storage${cell.key};`);
+    for (const cell of row.cells) lines.add(`        private ${typeName(cell.value)}? storage${cell.key};`);
 }
 
 export function activation(lines: mut<string[]>, row: Routine, outcome: Type): void {

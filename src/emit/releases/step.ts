@@ -64,6 +64,8 @@ function compound(steps: Steps, type: TypeId): boolean {
 
 export function stepRelease(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>, group: uint32 | null): void {
     const releasing: borrow<Releasing> = steps.releasing;
+    const kind = steps.program.types.kind(type);
+    if ((kind.same(kindCallable) || kind.same(kindInterface)) && !nativeBlock(steps.shapes, type)) return;
     const target = releasing.group(type);
     if (target === null && !compound(steps, type)) {
         expand(steps, type, place, routine);

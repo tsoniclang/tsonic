@@ -1,3 +1,7 @@
+import { whole } from "@types/domains/integers";
+import { numeric, floating } from "@types/domains/domains";
+import type { Scalar } from "@types/domains/value";
+import { Literal } from "../tree/expression.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { Cleanup } from "@core/storage/layout";
 import { zeros } from "@base/identity/uint32-vector";
@@ -5,8 +9,7 @@ import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { className } from "./platform.js";
-import { fits, tracked } from "./stride.js";
-import { Shapes, ShapeTable, separate } from "./size.js";
+import { Shapes, ShapeTable, separate, fits } from "./size.js";
 import { identity, clrHandle, opaqueValue, fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
@@ -14,9 +17,22 @@ import { type Kind, kindUnknown, produces, steps, kindNever, kindInterface, kind
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
+export function scalarLiteral(value: Scalar): Literal | null {
+    const type = plainType(value.kind);
+    if (type === null) return null;
+    let literal = new Literal(type, value.bits.high, value.bits.low);
+    const domain = numeric(value.kind);
+    if (domain !== null && !floating(domain)) literal.digits = whole(value.bits, domain);
+    return literal;
+}
+
 export function plainType(kind: Kind): Type | null {
     if (kind.same(kindUnknown)) return managedType();
-    if (kind.same(kindInterface) || kind.same(kindCallable)) return new Type("Binding");
+    if (kind.same(kindInterface) || kind.same(kindCallable)) {
+        let binding = new Type("Binding");
+        binding.retained = true;
+        return binding;
+    }
     if (kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
     if (kind.same(kindRegExp)) return new Type("Pattern");
     if (kind.same(kindMatch)) return new Type("Hit");
@@ -53,11 +69,19 @@ export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || 
 
 export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
     const kind = shapes.program.types.kind(type);
-    if (kind.same(kindShared) || kind.same(kindMutex)) {
+    if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindInterface) || kind.same(kindCallable)) {
         return shapes.selected.hasDuty(type) || shapes.table.platformEnd.at(type.position) !== 0;
     }
-    return produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindGuard) ||
+    return produces(kind) || kind.same(kindGuard) ||
         kind.same(kindMap) || kind.same(kindSet) || blockKind(kind);
+}
+
+// Use the selected closed payloads for function and interface values.
+// An imported delegate without a closed construction can still own a target.
+export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
+    let value = plainType(shapes.program.types.kind(type));
+    if (value !== null && value.keyword === "Binding") value.retained = nativeBlock(shapes, type);
+    return value;
 }
 
 export function prepareShapes(program: Program, selected: Selection, owners: Map<uint32, string>): ShapeTable {
@@ -186,7 +210,7 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
     const program: borrow<Program> = shapes.program;
     const kind = program.types.kind(type);
     if (kind.same(kindNever)) return new Type("byte");
-    let part = plainType(kind) ?? handleValue(shapes, type) ?? taskType(shapes, type) ?? handleType(shapes, type) ?? sequenceType(shapes, type) ?? tableType(shapes, type);
+    let part = selectedPlain(shapes, type) ?? handleValue(shapes, type) ?? taskType(shapes, type) ?? handleType(shapes, type) ?? sequenceType(shapes, type) ?? tableType(shapes, type);
     if (part === null && platformOwner(program, type)) part = foreignType();
     if (part === null) {
         if (!ownStruct(program, type) && !kind.same(kindUnion)) return null;
@@ -252,9 +276,11 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
     const view = kind.same(kindSlice) && !backing;
     const text = part.keyword === "Text";
     const count = kind.same(kindArray) ? program.types.size(program.types.extent(type)) : null;
-    const storage = count !== null && fits(shapes, element, count) ? `V${count}<${part.keyword}>` : "";
+    const storage = count !== null && shapes.table.placement.at(type.position) === 0 && fits(shapes, element, count) ? `V${count}<${part.keyword}>` : "";
+    const tracked = shapes.selected.hasDuty(element) || shapes.table.platformEnd.at(element.position) !== 0 ||
+        (part.storage() && (part.inlineStorage.isEmpty || part.ownsElements()));
     const block = storage.isEmpty ? `ListBlock<${part.keyword}, ${policy(part)}>` :
-        count !== null && count !== 0 && tracked(shapes, element) ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(part)}>` : `Fixed<${part.keyword}, ${storage}>`;
+        count !== null && count !== 0 && tracked ? `OwnedFixed<${part.keyword}, ${storage}, ${policy(part)}>` : `Fixed<${part.keyword}, ${storage}>`;
     let result = new Type(view ? `Slice<${part.keyword}>` : block);
     result.inlineStorage = storage;
     result.emptyArray = count !== null && count === 0;
@@ -273,7 +299,7 @@ export function sequenceStorage(shapes: Shapes, type: TypeId, backing: boolean):
 export function armType(shapes: Shapes, arm: TypeId): Type {
     const program: borrow<Program> = shapes.program;
     if (platformOwner(program, arm)) return foreignType();
-    const plain = plainType(program.types.kind(arm)) ?? handleValue(shapes, arm);
+    const plain = selectedPlain(shapes, arm) ?? handleValue(shapes, arm);
     if (plain !== null) return plain;
     return taskType(shapes, arm) ?? handleType(shapes, arm) ?? sequenceType(shapes, arm) ?? tableType(shapes, arm) ??
         aggregateType(shapes, arm);

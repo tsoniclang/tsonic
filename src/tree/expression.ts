@@ -3,12 +3,14 @@ import type { NumericMethod } from "./operator.js";
 import type { Type } from "./type.js";
 
 export class Member implements ImplicitlyCopyable {
+    inline: boolean;
     readonly name: string;
     readonly position: uint32 | null;
     armType: Type | null;
     payload: uint32 | null;
     index: uint32 | null;
     constructor(name: string, position: uint32 | null) {
+        this.inline = false;
         this.armType = null;
         this.payload = null;
         this.index = null;
@@ -35,12 +37,14 @@ export class Reference {
 }
 
 export class Literal implements ImplicitlyCopyable {
+    digits: string;
     readonly type: Type;
     readonly high: uint32;
     readonly low: uint32;
 
     constructor(type: Type, high: uint32, low: uint32) {
         this.type = type;
+        this.digits = "";
         this.high = high;
         this.low = low;
     }
@@ -194,11 +198,13 @@ export class Widening {
 }
 
 export class CollectionCall {
+    view: string;
     readonly slot: uint32 | null;
     readonly owner: string;
     readonly method: string;
     arguments: Operand[];
     constructor(slot: uint32 | null, owner: string, method: string) {
+        this.view = "";
         this.slot = slot;
         this.owner = owner;
         this.method = method;
@@ -304,12 +310,14 @@ export class CaptureValue implements ImplicitlyCopyable {
 }
 
 export class Environment {
+    releases: boolean;
     readonly method: uint32;
     readonly local: uint32 | null;
     captures: CaptureValue[];
     constructor(method: uint32, local: uint32 | null) {
         this.method = method;
         this.local = local;
+        this.releases = false;
         this.captures = [];
     }
 }

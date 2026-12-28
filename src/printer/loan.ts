@@ -27,7 +27,8 @@ export function retainedPlace(symbols: Symbols, value: Reference): string {
         } else if (index !== null) {
             const key = name === "literal" ? `${index}U` : `v${index}`;
             const access = name === "KeyAt" || name === "ValueAt" ? name : "Element";
-            place = `Loan.Index(${place}.Value, ${key}, static (p, n) => ref p.${access}(n))`;
+            place = part.inline ? `Loan.Index(${place}.Source, ${key}, static (p, n) => ref p.Value.Data[(int)n])` :
+                `Loan.Index(${place}.Value, ${key}, static (p, n) => ref p.${access}(n))`;
         } else if (name === "Data" && i + 1 < value.fields.count && value.fields[i + 1].name === "a") {
             i += 1;
             place = `Loan.Field(${place}, static p => ref p.Value.Data.a${value.fields[i].position ?? 0})`;

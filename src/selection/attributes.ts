@@ -10,9 +10,8 @@ import { Refusal, siteOf } from "@program/targets/refusal";
 import type { InstanceKey } from "@core/storage/key";
 import type { Layout } from "../layout/layout.js";
 import { fieldAt, fieldRun } from "../layout/class.js";
-import { plainType } from "../layout/shape.js";
+import { scalarLiteral } from "../layout/shape.js";
 import { Argument, Attribute, Deprecation } from "../tree/attribute.js";
-import { Literal } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
 import type { CSharpOptions } from "./options.js";
@@ -39,9 +38,9 @@ function build(program: Program, options: CSharpOptions, row: Request, index: ui
         const value = argument.value;
         if (is<string>(value)) result.arguments.add(new Argument(argument.name, value));
         else {
-            const type = plainType(value.kind);
-            if (type === null || type.small()) return null;
-            result.arguments.add(new Argument(argument.name, new Literal(type, value.bits.high, value.bits.low)));
+            const literal = scalarLiteral(value);
+            if (literal === null || literal.type.small()) return null;
+            result.arguments.add(new Argument(argument.name, literal));
         }
     }
     return move(result);

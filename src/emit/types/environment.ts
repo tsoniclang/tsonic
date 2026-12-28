@@ -26,10 +26,11 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
         const byValue = field.content.read() && (slot.type.scalar || slot.type.keyword === "Binding");
         const loan = !byValue && !field.content.owned() && !slot.type.view && slot.type.keyword !== "UnionLoan";
         if (loan && routine.outcome !== null && !slot.captured) routine.nativeSlots.add(source);
+        if (field.content.owned() && plan.releasing.has(field.type)) closure.releases = true;
         closure.captures.add(new CaptureValue(source, loan, field.content.owned() && slot.type.storage()));
     }
-    if (local !== null) routine.cells.set(local, new Type(`E${method}`));
+    if (local !== null) routine.cells.set(local, new Type(closure.releases ? "Frame" : `Cell<E${method}>`));
     let assignment = new Assign(row.result.position, move(closure));
-    assignment.install = true;
+    assignment.install = routine.slots[row.result.position].type.storage();
     routine.statements.add(move(assignment));
 }

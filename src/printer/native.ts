@@ -16,7 +16,7 @@ export function converted(input: Transport, name: string): string {
     if (input.conversion === "Descriptor") return name;
     const keyword = input.scalar.keyword;
     if (input.conversion === "Inline") return `${name}.Data`;
-    if (!input.type.inlineStorage.isEmpty && input.conversion === "TextArrays") return `TextArrays.Export(${name}.Part())`;
+    if (!input.type.inlineStorage.isEmpty && input.conversion === "TextArrays") return `TextArrays.Export(${name}.ReadPart())`;
     if (!input.type.inlineStorage.isEmpty) return `${name}.Export()`;
     if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
     if (input.conversion === "ManagedArrays") return `ManagedArrays.Export<${input.spelling}>(${name})`;

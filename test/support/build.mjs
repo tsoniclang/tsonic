@@ -1,6 +1,6 @@
 import { inspectOutput } from "../architecture/managed.mjs";
 import { direct } from "./direct.mjs";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { application } from "./project.mjs";
@@ -75,7 +75,7 @@ function runtimeFiles(cwd,out,space) {
 }
 
 function batchSites(cwd,{space,tables}) {
-    if (!tables.length) return;
+    if (!tables.length && !existsSync(join(cwd,space,"Fault.cs"))) return;
     const lines = ["namespace "+space+";", "internal static class BatchSites {",
         "    internal static Fault.Site CheckSite(uint id) {"];
     for (const name of tables)

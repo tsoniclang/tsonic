@@ -7,7 +7,11 @@ export function numberText(value: Literal): string {
     if (name === "BFloat") return `new BFloat(${value.low})`;
     if (name === "bool") return value.low === 0 ? "false" : "true";
     if (name === "float") return `global::System.BitConverter.UInt32BitsToSingle(${value.low}U)`;
-    const bits = `((${value.high}UL << 32) | ${value.low}UL)`;
-    if (name === "double") return `global::System.BitConverter.UInt64BitsToDouble(${bits})`;
-    return `unchecked((${name})${bits})`;
+    if (name === "double") return `global::System.BitConverter.UInt64BitsToDouble(((${value.high}UL << 32) | ${value.low}UL))`;
+    const digits = value.digits.isEmpty ? `${value.low}` : value.digits;
+    if (name === "int") return digits;
+    if (name === "uint") return digits + "U";
+    if (name === "long") return digits + "L";
+    if (name === "ulong") return digits + "UL";
+    return `(${name})(${digits})`;
 }

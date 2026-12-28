@@ -122,7 +122,7 @@ function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Se
         if (row.slots[id].mode === "") cell(lines, id, type, `input${id}`);
         else lines.add(`        ref ${type} v${id} = ref loan${id}.Value;`);
     }
-    for (const local of row.cells) lines.add(`        Frame? storage${local.key} = null;`);
+    for (const local of row.cells) lines.add(`        ${typeName(local.value)}? storage${local.key} = null;`);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
         const slot = row.slots[index];
@@ -280,6 +280,11 @@ function checkSites(parts: mut<Part[]>, initial: uint32, tree: Tree, reader: boo
                 group = [];
             }
         }
+    }
+    if (id === 0) {
+        let empty: string[] = ["    internal static Fault.Site CheckSite(uint id) => " +
+            (reader ? "PatternReader.M0.CheckSite(id);" : "throw new global::System.InvalidOperationException();")];
+        return append(parts, shared, empty);
     }
     if (group.count !== 0) {
         group.add("        _ => throw new global::System.InvalidOperationException() };");

@@ -1,3 +1,5 @@
+import type { LoanNodes } from "@program/loans/nodes";
+import { CaptureSlot, isResult, type Slot } from "@core/storage/slot";
 import type { Selection } from "@program/targets/selection/selection";
 import type { ImplicitlyCopyable } from "@platform/core";
 import { Id } from "@base/identity/id";
@@ -7,7 +9,7 @@ import type { Type } from "../tree/type.js";
 import type { Field } from "@core/storage/layout";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindGuard, kindUnion } from "@types/domains/domains";
+import { kindGuard, kindUnion, kindArray, kindSlice } from "@types/domains/domains";
 import { identity, fieldAt, ownStruct, platformOwner } from "./class.js";
 
 // All product fields and union data arms coexist. A managed link cuts
@@ -17,6 +19,7 @@ const inlinePlaces: uint32 = 256;
 class Measure implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly union: boolean;
+    readonly extent: uint32 | null;
     readonly count: uint32;
     next: uint32;
     places: uint32;
@@ -24,13 +27,15 @@ class Measure implements ImplicitlyCopyable {
     constructor(program: Program, type: TypeId) {
         this.type = type;
         this.union = program.types.kind(type).same(kindUnion);
+        this.extent = program.types.kind(type).same(kindArray) ? program.types.size(program.types.extent(type)) : null;
         const fields = program.fieldsOf(type);
-        this.count = this.union ? program.types.memberCount(type) : fields === null ? 0 : fields.count;
+        this.count = this.extent !== null ? 1 : this.union ? program.types.memberCount(type) : fields === null ? 0 : fields.count;
         this.next = 0;
-        this.places = this.union ? this.count + 1 : this.count;
+        this.places = this.extent ?? (this.union ? this.count + 1 : this.count);
     }
 
     child(program: Program): TypeId | null {
+        if (this.extent !== null) return program.types.argument(this.type, 0);
         if (this.union) return program.types.member(this.type, this.next);
         const field: Field = fieldAt(program, this.type, this.next);
         return field.content.owned() ? field.type : null;
@@ -62,12 +67,46 @@ function measure(program: Program, root: TypeId, flags: mut<Uint32Vector>, sizes
                 stack.add(new Measure(program, child));
                 continue;
             }
-            if (saved === 1) throw new Error("Recursive inline C# layout");
-            const contents = saved - 2;
-            if (contents > 1) stack[top].places += contents - 1;
+            if (saved === 1) {
+                // A recursive product needs a managed edge. Prefer the row
+                // on that cycle, otherwise separate the current product.
+                let cut = index;
+                for (let i = stack.count; i > 0; i -= 1) {
+                    if (stack[i - 1].extent !== null) { cut = stack[i - 1].type.position; break; }
+                    if (stack[i - 1].type.same(child)) break;
+                }
+                flags.replace(cut, 1);
+            } else if (saved > 3) stack[top].places += (current.extent ?? 1) * (saved - 3);
         }
         stack[top].next += 1;
     }
+}
+
+// A saved slice needs a backing array from the creation of its origin.
+// The shared loan edges already connect views, fields and direct calls.
+function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vector>): void {
+    const nodes: borrow<LoanNodes> = selected.loans.nodes;
+    let origins = zeros(nodes.count());
+    let arrays = new Map<uint32, uint32>();
+    for (let b: uint32 = 0; b < selected.bodies.count; b += 1) {
+        if (!selected.index.body(b)) continue;
+        const code = selected.bodies.code(program, b);
+        const form = selected.bodies.form(program, b);
+        for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+            const slot = new Id<Slot>(i);
+            const entry = code.body.slot(slot);
+            const kind = program.types.kind(entry.type);
+            const node = nodes.slot(b, slot);
+            if (kind.same(kindArray)) arrays.set(node, entry.type.position);
+            if (!kind.same(kindSlice)) continue;
+            if (form.waits || form.yields || is<CaptureSlot>(entry.role) || isResult(entry)) origins.replace(node, 1);
+            for (let edge = selected.loans.firstFrom(node); edge !== 0; edge = selected.loans.nextFrom(edge)) {
+                if (selected.loans.edge(edge - 1).to >= nodes.outside) origins.replace(node, 1);
+            }
+        }
+    }
+    selected.loans.towardsOrigins(origins, zeros(selected.loans.edgeCount()));
+    for (const row of arrays) if (origins.at(row.key) !== 0) flags.replace(row.value, 1);
 }
 
 // A selection owns exactly one table for its checked program. The
@@ -75,6 +114,7 @@ function measure(program: Program, root: TypeId, flags: mut<Uint32Vector>, sizes
 // though an occurrence of the object is always a single pointer.
 export class ShapeTable {
     readonly placement: Uint32Vector;
+    readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;
     indices: Uint32Vector;
     aggregates: Type[];
@@ -82,6 +122,7 @@ export class ShapeTable {
     constructor(program: Program, selected: Selection) {
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
+        lastingRows(program, selected, flags);
         let pending: Measure[] = [];
         let sizes = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
@@ -90,11 +131,14 @@ export class ShapeTable {
         }
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);
-            if (ownStruct(program, type) || program.types.kind(type).same(kindUnion)) measure(program, type, flags, sizes, pending);
+            if (program.types.open(type)) continue;
+            const kind = program.types.kind(type);
+            if (ownStruct(program, type) || kind.same(kindUnion) || kind.same(kindArray)) measure(program, type, flags, sizes, pending);
         }
         selected.contents.owned().spread(platform);
         this.platformEnd = move(platform);
         this.placement = move(flags);
+        this.sizes = move(sizes);
         this.indices = zeros(0);
         this.aggregates = [];
     }
@@ -119,4 +163,10 @@ export function separate(shapes: Shapes, root: TypeId): boolean {
 
 export function largePayload(shapes: Shapes, root: TypeId): boolean {
     return shapes.table.placement.at(root.position) === 2;
+}
+
+export function fits(shapes: Shapes, element: TypeId, count: uint32): boolean {
+    const size = shapes.table.sizes.at(element.position);
+    const width: uint32 = size <= 3 || identity(shapes.program, element) ? 1 : size - 2;
+    return count <= inlinePlaces / width;
 }

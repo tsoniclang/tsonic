@@ -7,7 +7,7 @@ internal static class TextArrays
 {
     internal static string[] Export(ListBlock<Text, PlainItems<Text>> source) => Export(source.Part());
 
-    internal static string[] Export(Slice<Text> source)
+    internal static string[] Export(ReadOnlySpan<Text> source)
     {
         var result = new string[Capacity.Length(source.Count())];
         for (uint i = 0; i < result.Length; i++) result[i] = Text.Export(source.Element(i));
@@ -20,11 +20,11 @@ internal static class TextArrays
         return Fixed<Text, V0<Text>>.Create((uint)source.Length);
     }
 
-    internal static Fixed<Text, S> FixedImport<S>(string[] source) where S : struct, Extent<Text>
+    internal static Fixed<Text, S> FixedImport<S>(string[] source) where S : struct, Extent<Text,S>
     {
         ArgumentNullException.ThrowIfNull(source);
         var result = Fixed<Text, S>.Create((uint)source.Length);
-        for (uint i = 0; i < source.Length; ++i) result.Element(i) = Text.Import(source[i]);
+        for (uint i = 0; i < source.Length; ++i) S.Write(ref result.Data)[(int)i] = Text.Import(source[i]);
         return result;
     }
 

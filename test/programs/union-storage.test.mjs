@@ -344,3 +344,77 @@ export async function main(): Task<void> {
 }
 `);
 });
+
+test("closed rows are inline through a result, a field and a nested row", () => {
+    const code = run(`type Entry = { window: int32[3] };
+function sum(data: Slice<int32>): int32 { return data[0]+data[1]; }
+function build(n: int32): int32[3] { return [n,3,5]; }
+function middle(data: int32[3]): int32 { return data[1]; }
+export function main(): void {
+    let a: int32[3] = build(4);
+    let b: int32[3] = build(4);
+    a[1] = 9;
+    let record: Entry = {window:move(b)};
+    record.window[0] = 7;
+    let matrix: int32[2][2] = [[1,2],[3,4]];
+    matrix[0][1] = 11;
+    if (a[1] !== 9 || middle(record.window) !== 3 || sum(a.slice(0,2)) !== 13 ||
+        record.window[0] !== 7 || matrix[0][1] !== 11) throw new Error("inline");
+}
+`);
+    assert.match(code, /InlineArray\(3\)/);
+    assert.match(code, /\.Data\[0\]\.Data\[1\] = 11;/);
+    assert.match(code, /scoped global::System.ReadOnlySpan<int>/);
+});
+
+test("a slice across a wait keeps the same managed row", () => {
+    const code = run(`async function later(n: int32): Task<int32> { return n; }
+export async function main(): Task<void> {
+    let data: int32[3] = [7,9,11];
+    const xs = data.slice(1);
+    const n = await later(9);
+    if (xs[0] !== n || xs[1] !== 11) throw new Error("wait");
+}
+`);
+    assert.match(code, /Slice<int>/);
+    assert.doesNotMatch(code, /InlineArray\(3\)/);
+});
+
+test("replacing an inline element ends the displaced owner exactly once", () => {
+    const code = run(`class Ticket {
+    n: int32;
+    constructor(n:int32) { this.n=n; }
+    @drop end(this: mut<Ticket>): void { while (this.n === 0) {} this.n=0; }
+}
+export function main(): void {
+    let row: Ticket[2] = [new Ticket(1),new Ticket(2)];
+    row[1] = new Ticket(3);
+    if (row[0].n + row[1].n !== 4) throw new Error("bad value");
+}
+`);
+    assert.match(code, /OwnedFixed</);
+});
+
+test("R7 and R10 retain a plain constant and omit fault tables", () => {
+    const code = run(`function id(n:int32):int32 { return n; }
+export function main():void { const n = id(3); }
+`);
+    assert.match(code, /\b3\b/);
+    assert.doesNotMatch(code, /\bSiteBase\b|\bSiteCount\b|Sites0\(|<< 32/);
+});
+
+test("R11 omits an empty closure end action", () => {
+    const code = run(`type Row = { points:int32 };
+function add(n:int32): int32 {
+    let total = n;
+    let credit = (x:int32):void => { total += x; };
+    credit(3);
+    return total;
+}
+export function main():void {
+    if(add(4)!==7) throw new Error("closure");
+}
+`);
+    assert.doesNotMatch(code, /: PendingAction|Binding\.Local</);
+    assert.match(code, /Binding\.Capture\(/);
+});

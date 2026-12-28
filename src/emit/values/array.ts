@@ -39,6 +39,7 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
         let place = new Reference(row.result.position);
         let index = new Member("literal", null);
         index.index = i;
+        index.inline = !type.inlineStorage.isEmpty;
         place.fields.add(index);
         routine.statements.add(new Assign(move(place), move(value)));
     }

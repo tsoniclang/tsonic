@@ -206,7 +206,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         if (count != 0) DiscardAt(count-1,0);
     }
 
-    internal void Range(in ListBlock<T, Policy> source, uint first, uint end)
+    internal void Range(ref ListBlock<T, Policy> source, uint first, uint end)
     {
         uint limit = Math.Min(end, source.count);
         if (first >= limit) return;
@@ -215,44 +215,44 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
             for (uint i = first; i < limit; ++i) source.data![i] = default;
     }
 
-    internal void Append(uint remaining, Slice<T> source)
+    internal void Append(uint remaining, ReadOnlySpan<T> source)
     {
         Extend(remaining, source, false);
     }
 
-    private void Extend(uint remaining, Slice<T> source, bool owned)
+    private void Extend(uint remaining, ReadOnlySpan<T> source, bool owned)
     {
         ulong needed = (ulong)count + source.Count() + remaining;
         if (needed > CapacityUsed)
             Reserve(CapacityUsed == 0 ? (uint)Capacity.Length(needed) : Capacity.Grow(CapacityUsed, needed));
         if (owned || typeof(Policy) == typeof(PlainItems<T>))
         {
-            source.ReadOnlySpan().CopyTo(data.AsSpan((int)count));
+            source.CopyTo(data.AsSpan((int)count));
             count += source.Count();
             return;
         }
         for (uint i = 0; i < source.Count(); ++i) Add(Policy.Copy(source.Element(i)));
     }
 
-    internal void AppendOwned<S>(uint remaining, Fixed<T, S> source) where S : struct, Extent<T> =>
+    internal void AppendOwned<S>(uint remaining, Fixed<T, S> source) where S : struct, Extent<T,S> =>
         Extend(remaining, source.Part(), true);
 
-    internal void AppendOwned<S>(uint remaining, OwnedFixed<T, S, Policy> source) where S : struct, Extent<T> =>
+    internal void AppendOwned<S>(uint remaining, OwnedFixed<T, S, Policy> source) where S : struct, Extent<T,S> =>
         Extend(remaining, source.Part(), true);
 
-    internal void Range<S>(in Fixed<T, S> source, uint first, uint end) where S : struct, Extent<T>
+    internal void Range<S>(ref Fixed<T, S> source, uint first, uint end) where S : struct, Extent<T,S>
     {
         var limit = Math.Min(end, source.Count());
         if (first < limit) Extend(0, source.Part().Window(first, limit), true);
     }
 
-    internal void Range<S>(in OwnedFixed<T, S, Policy> source, uint first, uint end) where S : struct, Extent<T>
+    internal void Range<S>(ref OwnedFixed<T, S, Policy> source, uint first, uint end) where S : struct, Extent<T,S>
     {
         var limit = Math.Min(end, source.Count());
         if (first >= limit) return;
         var part = source.Part().Window(first, limit);
         Extend(0, part, true);
-        part.Span().Clear();
+        part.Clear();
     }
 
     internal void AppendOwned(uint remaining, ListBlock<T, Policy> source)

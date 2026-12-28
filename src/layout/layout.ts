@@ -12,7 +12,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
 import { opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
-import { wide, handleValue, blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
+import { wide, handleValue, blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType, selectedPlain } from "./shape.js";
 
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
@@ -73,7 +73,7 @@ export class Layout {
         if (this.done.has(type.position)) return aggregateType(this.shapes, type);
         if (!this.container(program, type)) return null;
         const recursive = this.releasing.group(type) !== null;
-        const scalar = plainType(program.types.kind(type));
+        const scalar = selectedPlain(this.shapes, type);
         if (scalar !== null) return scalar;
         const task = taskType(this.shapes, type);
         if (task !== null) {

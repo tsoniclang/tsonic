@@ -4,7 +4,7 @@ import { Id } from "@base/identity/id";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import { loan, carried } from "../../layout/loan.js";
-import { armType } from "../../layout/shape.js";
+import { armType, sequenceType } from "../../layout/shape.js";
 import { armTag } from "../../layout/union.js";
 import { ScalarConstant } from "@core/storage/constant";
 import { SharedStep, PayloadStep, EntryStep, ElementStep, ArmStep, FieldStep, TargetStep, type PlaceId } from "@core/storage/place";
@@ -47,8 +47,12 @@ export function placeValue(shapes: Shapes, rows: Body, id: PlaceId): Reference |
         }
         if (is<PayloadStep>(step)) { value.fields.add(new Member("Data", null)); type = step.type; continue; }
         if (is<EntryStep>(step) || is<ElementStep>(step)) {
-            const member = is<EntryStep>(step) ? entry(step) : element(program, step);
+            let member = is<EntryStep>(step) ? entry(step) : element(program, step);
             if (member === null) return null;
+            if (is<ElementStep>(step)) {
+                const sequence = sequenceType(shapes, type);
+                if (sequence !== null) member.inline = !sequence.inlineStorage.isEmpty;
+            }
             value.fields.add(member);
             type = step.type;
             continue;

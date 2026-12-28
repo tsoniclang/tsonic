@@ -15,7 +15,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { identity, ownStruct } from "../../layout/class.js";
 import { armTag, tagged } from "../../layout/union.js";
-import { plainType, sequenceType } from "../../layout/shape.js";
+import { scalarLiteral, sequenceType } from "../../layout/shape.js";
 import { PatternLiteral, TextLiteral, Aggregate, Literal, type Operand } from "../../tree/expression.js";
 import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
@@ -133,11 +133,7 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
     }
     if (is<TextConstant>(row)) return new TextLiteral(id.position, row.value);
     if (is<AbsentConstant>(row)) return new Literal(new Type("byte"), 0, 0);
-    if (is<ScalarConstant>(row)) {
-        const type = plainType(row.value.kind);
-        if (type === null) return null;
-        return new Literal(type, row.value.bits.high, row.value.bits.low);
-    }
+    if (is<ScalarConstant>(row)) return scalarLiteral(row.value);
     if (is<FilledConstant>(row)) return array(shapes, row);
     if (!is<AggregateConstant>(row) || identity(program, row.type)) return null;
     if (program.types.kind(row.type).same(kindArray) || program.types.kind(row.type).same(kindList)) return array(shapes, row);

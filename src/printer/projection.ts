@@ -40,7 +40,8 @@ function importValue(lines: mut<string[]>, shape: Projection): void {
     const init = extent === null ? "default" : `${type}.Create(${extent}U)`;
     lines.add(`        ${type} value = ${init};`);
     if (slot.type.storage()) lines.add("        try {");
-    if (extent !== null) lines.add(`        for (uint i = 0; i < ${extent}U; ++i) value.Element(i) = ${read(shape.fields[0], "source[i]")};`);
+    const at = slot.type.inlineStorage.isEmpty ? "value.Element(i)" : "value.Data[(int)i]";
+    if (extent !== null) lines.add(`        for (uint i = 0; i < ${extent}U; ++i) ${at} = ${read(shape.fields[0], "source[i]")};`);
     else if (slot.type.block) lines.add(`        foreach (var item in source) value.Add(${read(shape.fields[0], "item")});`);
     else for (let i: uint32 = 0; i < shape.fields.count; i += 1) {
         const item = read(shape.fields[i], "source.@" + shape.names[i]);
@@ -59,7 +60,7 @@ function copy(lines: mut<string[]>, shape: Projection): void {
     if (slot.type.block) {
         const child = shape.fields[0];
         lines.add(`        var value = global::System.GC.AllocateUninitializedArray<${child.native}>(Capacity.Length(source.Count()));`);
-        lines.add(`        for (uint i = 0; i < value.Length; i++) value[i] = ${converted(child, "source.Element(i)")};`);
+        lines.add(`        for (uint i = 0; i < value.Length; i++) value[i] = ${converted(child, slot.type.inlineStorage.isEmpty ? "source.Element(i)" : "source.Data[(int)i]")};`);
     } else {
         lines.add(`        var value = new ${slot.native}();`);
         for (let i: uint32 = 0; i < shape.fields.count; i += 1) {

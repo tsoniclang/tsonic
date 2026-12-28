@@ -30,7 +30,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
             place.fields.add(new Member("f", i));
             stepRelease(steps, field.type, place, end, layout.releasing.group(field.type));
         }
-        tree.environments.add(move(end));
+        if (end.statements.count !== 0) tree.environments.add(move(end));
     }
     for (const id of layout.containers) {
         const type = new Id<TypeRow>(id);
