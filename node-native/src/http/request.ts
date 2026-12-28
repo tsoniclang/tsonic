@@ -1,5 +1,5 @@
 import { EventSubscription } from "../events";
-import { Listeners, dispatch, emitError } from "../events/transport";
+import { Listeners, dispatch, emitError, uncaught } from "../events/transport";
 import { Observer, readResponse } from "common:network/client";
 import { Connection } from "common:network/connection";
 import { Head } from "common:network/headers";
@@ -49,11 +49,15 @@ export class Request {
 
     @drop
     release(this: mut<Request>): void {
-        {
-            using guard = this.result.lock();
-            if (guard.value.input !== null) return;
+        try {
+            {
+                using guard = this.result.lock();
+                if (guard.value.input !== null) return;
+            }
+            this.writer.value.exchange.value.end(false, false);
+        } catch (error) {
+            uncaught(move(error));
         }
-        this.writer.value.exchange.value.end(false, false);
     }
 
     releaseReply(): void {
