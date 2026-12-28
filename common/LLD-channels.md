@@ -112,6 +112,23 @@ jobs and releases them outside the lock. Close is idempotent. Wake
 both sides. A waiting send that loses to close fails and releases its
 unaccepted input once. A completed receive owns the removed item.
 
+**Ownership across admission.** In `threads/channel.ts`, put the job
+into one single-element list before the first lock, wait or suspension.
+That list is the pending send's owner. It has the same element eligibility
+as the FIFO. Part 5 checks the actual element at storage, so move-only
+jobs with automatic cleanup remain legal. The list follows the job
+through the FIFO and any writer notification on receive. Take its sole
+element only when returning the successful receive. On cancellation,
+rejection or a failed wake, release this owner once outside the guard.
+A delivered item containing null remains distinct from end of input.
+
+In `threads/inbox.ts`, decide admission before taking ownership, under
+the caller's guard. The channel rechecks closed and full after each
+wake. In `executor/posts.ts` ignore a retired port and reject a full
+inbox as a host error. Only then transfer to the private FIFO. Its
+insertion reports the empty transition. Numeric tickets stay unboxed.
+No rejection route may discard an unconstrained owned parameter.
+
 One mutex serializes close, enqueue, removal and waiter changes.
 Block with Condition.wait on that same guard in a predicate loop.
 Use separate reader and writer conditions. A change signals the other
