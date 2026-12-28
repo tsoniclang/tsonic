@@ -18,8 +18,9 @@ Keep the platform selection in this directory. In `selection.mjs` select
 `createDirectory`, `changeOwner`, `accessPath`, `changeTimes` and
 `fileSystemNumbers`. Add `process/native.terminal` with a fixed optional
 result. Also select file open, statFile, truncateOpen and syncFile.
-Use the two checked branches of changeMode described below. Select read,
-write and waitReady from io and standard, close and detach from bridge/io.
+Use the two checked branches of changeMode described below. Select standard,
+close, acquire, release, read, write and waitReady from bridge/io. Select
+open from bridge/transfer for the descriptor consumer.
 The source paths are relative to the Rust producer.
 Use the same roots for checking the emitted export list. The separate
 [network selection](../platform-rust/network-service.md) in `network.mjs`
@@ -89,24 +90,34 @@ and [the file transfer contract](../host/LLD.md#transfer-of-file-ownership).
 The Rust supplier opens each file once and keeps its File in Endpoint.
 Use the same service Endpoint on every module boundary. Each consumer
 sees a portable slot and turn. No native class crosses the boundary.
-Keep the supplier's file lease alive throughout each operation.
+Each service Lease also has its own slot and turn. The broker holds
+that lease throughout a wait. Release it exactly once. Never derive a
+Lease from the endpoint's slot. In `selection.mjs` declare two ordinary
+retirements, `bridge.io.close` for Endpoint and `bridge.io.release` for
+Lease. A stale token gives EBADF. Reject a token of the wrong resource
+kind. Map the checked bridge/io reader to io. Mojo uses this interface.
 
-In `selection.mjs` declare the ordinary retirement `bridge.io.close` and
-the transfer `bridge.io.detach` for this one resource. A stale token
-gives EBADF. Both retirements wait for earlier operations. Only detach
-hands the descriptor over through a fixed int32 reply. C# adopts once
-and closes on failed wrapping. Mojo keeps the service token. Never
-detach to borrow a descriptor. Keep descriptor operations independent.
+Install private readers under bridge for the selected file operations.
+Re-export their public names in `platform-rust/consumer/fs.ts`. Dispatch
+changeMode on the text or Endpoint alternative in the consumer. Use two
+private checked roots in `platform-rust/src/bridge/mode.ts` to call the
+same Rust operation. Keep the public parameter names, union and mode
+unchanged.
 
-Install private readers under bridge for the selected file and endpoint
-operations. Re-export their public names in `platform-rust/consumer/fs.ts`
-and `platform-rust/consumer/io.ts`. Dispatch changeMode on the text or
-Endpoint alternative in the consumer. Use two private checked roots in
-`platform-rust/src/bridge/mode.ts` to call the same Rust operation.
-Keep the public parameter names, union and mode unchanged.
+## Fresh descriptor transfer
+
+Map bridge/transfer to transfer. The Rust platform and this producer
+use one inner operation returning an owned File. Only the transfer
+producer consumes that File with
+[IntoRawFd](https://doc.rust-lang.org/std/os/fd/trait.IntoRawFd.html)
+before an Endpoint exists. A fixed reply delivers a fresh descriptor.
+Only C# uses it. Guard received descriptors on success before any
+further fallible work. Adopt once or close on failed adoption. A failed
+status delivers no ownership. Keep borrowed descriptors under leases
+only for the duration of the call. Do not retire an Endpoint for transfer.
 
 Exercise exclusive creation with a mode, missing paths, repeated creation,
-both mode alternatives, file status, truncation, sync and I/O. Verify
-short replies preserve ownership, successful detach yields a usable file,
-and both forms of retirement reject the previous generation. Exercise
-both forms of the library before admitting the package.
+both mode alternatives, file status, truncation, sync and I/O. Verify a
+short reply prevents opening, a successful transfer yields a usable file,
+and both resource tables reject a retired generation. Exercise both forms
+of the library before admitting the package.
