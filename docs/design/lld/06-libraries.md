@@ -161,6 +161,17 @@ Keep identity for mutation, retention and alias observations regardless of spare
 Keep the token and selected passing on the link, including in, hidden out positions and params count or list.
 Check the closed native signature in its original order. An in input matches &T and passes the exact T by in.
 Use its argument cell directly or name the converted value once. Source ownership is unchanged.
+
+For direct scalars preserve the selected CLR identity through projection. The
+same source type can describe IntPtr and Int64, UIntPtr and UInt64, or Char
+and UInt16. Validate each against its exact signedness and width. At a
+by-value or in call convert once to nint, nuint or char in checked context
+and convert direct results back to long, ulong or ushort. For instance,
+SafeFileHandle(int64(fd), true) selects the IntPtr constructor even though
+the source argument is int64. A scalar conversion supplies neither a mutable
+alias nor a right to access memory. Keep the full signature check and the
+selected operation's existing preconditions.
+
 For Sum(params int[] xs), compare Sum(), Sum(2,3) and Sum(list) against one int[] slot.
 Check each expanded element and construct one typed array, even for zero. Export a list once to a fresh array.
 Pass a ClrArray handle unchanged. Test zero, two, eight, list, collision and in alongside hidden out.
