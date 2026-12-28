@@ -1,0 +1,282 @@
+[
+  {
+    "family": "allocation",
+    "types": [
+      "Allocation"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "allocation/use.ts",
+    "refused": "allocation/refused.ts",
+    "reason": "Returning raw storage requires an acknowledgement.",
+    "independent": "allocation/independent.ts",
+    "speed": "allocation/speed.ts",
+    "operation": "Allocate one uint32 and return its value",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/allocation.mjs",
+      "rust": "speed/allocation.rs",
+      "csharp": "speed/allocation.cs",
+      "mojo": "speed/allocation.mojo"
+    }
+  },
+  {
+    "family": "rc",
+    "types": [
+      "Rc",
+      "Weak"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "rc/use.ts",
+    "refused": "rc/refused.ts",
+    "reason": "Process storage requires Send and Sync of the closed owner.",
+    "independent": "rc/independent.ts",
+    "speed": "rc/speed.ts",
+    "operation": "Clone a strong owner, downgrade, upgrade and read",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/rc.mjs",
+      "rust": "speed/rc.rs",
+      "csharp": "speed/rc.cs",
+      "mojo": "speed/rc.mojo"
+    }
+  },
+  {
+    "family": "arc",
+    "types": [
+      "Arc",
+      "Weak"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "arc/use.ts",
+    "refused": "arc/refused.ts",
+    "reason": "Process storage requires Send and Sync of the closed owner.",
+    "independent": "arc/independent.ts",
+    "speed": "arc/speed.ts",
+    "operation": "Clone a strong owner, downgrade, upgrade and read",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/arc.mjs",
+      "rust": "speed/arc.rs",
+      "csharp": "speed/arc.cs",
+      "mojo": "speed/arc.mojo"
+    }
+  },
+  {
+    "family": "cell",
+    "types": [
+      "Cell"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "cell/use.ts",
+    "refused": "cell/refused.ts",
+    "reason": "A growable list is not Copy.",
+    "independent": "cell/independent.ts",
+    "speed": "cell/speed.ts",
+    "operation": "Set and read a local integer cell",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/cell.mjs",
+      "rust": "speed/cell.rs",
+      "csharp": "speed/cell.cs",
+      "mojo": "speed/cell.mojo"
+    }
+  },
+  {
+    "family": "ownership",
+    "types": [
+      "replace"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "ownership/use.ts",
+    "refused": "ownership/refused.ts",
+    "reason": "A read grant cannot be exchanged.",
+    "independent": "ownership/independent.ts",
+    "speed": "ownership/speed.ts",
+    "operation": "Return the displaced value and include the final value",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/ownership.mjs",
+      "rust": "speed/ownership.rs",
+      "csharp": "speed/ownership.cs",
+      "mojo": "speed/ownership.mojo"
+    }
+  },
+  {
+    "family": "index",
+    "types": [
+      "Index"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "index/use.ts",
+    "refused": "index/refused.ts",
+    "reason": "The witness has a different extent.",
+    "independent": "index/independent.ts",
+    "speed": "index/speed.ts",
+    "operation": "Reuse one checked fixed-array index",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/index.mjs",
+      "rust": "speed/index.rs",
+      "csharp": "speed/index.cs",
+      "mojo": "speed/index.mojo"
+    }
+  },
+  {
+    "family": "checked",
+    "types": [
+      "checked"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "checked/use.ts",
+    "refused": "checked/refused.ts",
+    "reason": "Integer widths and signs must agree.",
+    "independent": "checked/independent.ts",
+    "speed": "checked/speed.ts",
+    "operation": "Accumulate with checked addition",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/checked.mjs",
+      "rust": "speed/checked.rs",
+      "csharp": "speed/checked.cs",
+      "mojo": "speed/checked.mojo"
+    }
+  },
+  {
+    "family": "map",
+    "types": [
+      "Map",
+      "Entries",
+      "Entry"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "map/use.ts",
+    "refused": "map/refused.ts",
+    "reason": "Optional lookup requires a NonNull value. Required indexing accepts null.",
+    "independent": "map/independent.ts",
+    "speed": "map/speed.ts",
+    "operation": "Insert a new integer key and read its value",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/map.mjs",
+      "rust": "speed/map.rs",
+      "csharp": "speed/map.cs",
+      "mojo": "speed/map.mojo"
+    }
+  },
+  {
+    "family": "set",
+    "types": [
+      "Set",
+      "Keys"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "set/use.ts",
+    "refused": "set/refused.ts",
+    "reason": "BOUND01. A floating point number is outside the scalar key domain.",
+    "independent": "set/independent.ts",
+    "speed": "set/speed.ts",
+    "operation": "Insert and test a distinct integer",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/set.mjs",
+      "rust": "speed/set.rs",
+      "csharp": "speed/set.cs",
+      "mojo": "speed/set.mojo"
+    }
+  },
+  {
+    "family": "atomic",
+    "types": [
+      "Atomic",
+      "Relaxed",
+      "Acquire",
+      "Release",
+      "AcqRel",
+      "SeqCst"
+    ],
+    "targets": [
+      "js",
+      "rust",
+      "csharp",
+      "mojo"
+    ],
+    "timeoutMs": 10000,
+    "use": "atomic/use.ts",
+    "refused": "atomic/refused.ts",
+    "reason": "Release success permits only Relaxed failure.",
+    "independent": "atomic/independent.ts",
+    "speed": "atomic/speed.ts",
+    "operation": "Sum the old values of sequentially consistent increments",
+    "iterations": 32,
+    "expected": 528,
+    "handwritten": {
+      "js": "speed/atomic.mjs",
+      "rust": "speed/atomic.rs",
+      "csharp": "speed/atomic.cs",
+      "mojo": "speed/atomic.mojo"
+    }
+  }
+]
