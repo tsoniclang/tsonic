@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emit } from "./source.mjs";
-import { runClient } from "../support/build.mjs";
+import { application, build, execute, runClient } from "../support/build.mjs";
 
 test("positions keep their sources and order checks even in a local byte count", () => {
     for (const other of ["s", "t"]) {
@@ -90,4 +90,30 @@ test("an explicit start or an observed position keeps the full search", () => {
     assert.match(body, /position::find_from/);
     assert.match(body, /position::find_last/);
     assert.doesNotMatch(body, /\.contains\(/);
+});
+
+test("UTF-8 offsets keep scalar boundaries and reject positions from unequal text", () => {
+    const { project, diagnostic } = emit(`
+function boundaries(s: string): boolean {
+    const b = s.at8(5);
+    const end = s.at8(6);
+    return b !== null && end !== null && s.offset8(b) === 5 && s.slice(b) === "b"
+        && s.at8(2) === null && s.at8(3) === null && s.at8(4) === null
+        && s.at8(7) === null && s.at8(4294967295) === null && end === s.end
+        && s.offset8(s.start) === 0 && s.offset8(end) === 6;
+}
+export function main(): void {
+    const s = "a😀b";
+    if (!boundaries(s)) throw new Error("boundary");
+    try { s.offset8("other".end); } catch (error) { return; }
+    throw new Error("foreign position");
+}`, true);
+    assert.equal(diagnostic, null);
+    const text = project.files.map(file => file.text).join("\n");
+    assert.match(text, /position::at8\(/);
+    assert.match(text, /position::offset8\(/);
+    assert.doesNotMatch(text, /position::(?:at16|offset16)\(/);
+    const folder = application(project);
+    const result = execute(folder, build(folder, true), []);
+    assert.equal(result.status, 0, result.stderr);
 });
