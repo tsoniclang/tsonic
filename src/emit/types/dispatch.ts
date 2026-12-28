@@ -458,17 +458,13 @@ function writeEdge(link: mut<Link>, type: TypeId, edge: Edge, action: StructFiel
     link.item(new StructItem(binding, form, all, functions, null));
 }
 
-// The struct of a function type or of an interface: a number that says which function or class it is, and its object.
-export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<CallbackTable>): void {
-    const seen = link.program.interfaceLayout(type);
-    const count = seen === null ? null : seen.requirements.count;
-    const binding = link.struct(type);
-    let fields = new IdList<StructField>();
-    const receivers = link.names.callables.receivers(type);
+// §35.1. A closed set of empty alternatives only needs its number.
+function dispatchFields(link: mut<Link>, type: TypeId, fields: mut<IdList<StructField>>, receivers: uint32, callable: boolean): void {
     if (receivers !== 0) receiverFields(link, type, fields, codeName);
     else {
         const code = link.plain(intrinsicUInt32);
         fields.append(link.tree.fields.add(new StructField(codeName, code)));
+        if (callable && !link.layout.functionObject(type)) return;
         link.inside = true;
         const nothing = link.plain(intrinsicNoneType);
         const pointer = pointerTo(link, nothing, false);
@@ -480,6 +476,16 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
         }
         if (link.layout.views.counts(type)) fields.append(link.tree.fields.add(new StructField(countName, code)));
     }
+}
+
+// The struct of a function type or of an interface: a number that says which function or class it is, and its object.
+export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<CallbackTable>): void {
+    const seen = link.program.interfaceLayout(type);
+    const count = seen === null ? null : seen.requirements.count;
+    const binding = link.struct(type);
+    let fields = new IdList<StructField>();
+    const receivers = link.names.callables.receivers(type);
+    dispatchFields(link, type, fields, receivers, count === null);
     let methods = new IdList<Method>();
     if (count === null) {
         const method = calling(link, type);
@@ -544,6 +550,12 @@ export function driverFunction(link: mut<Link>, type: TypeId): ExpressionId {
 
 // A function that has captured nothing.
 export function plainFunction(link: mut<Link>, type: TypeId, number: uint32): ExpressionId {
+    if (!link.layout.functionObject(type)) {
+        const form = valueType(link, type);
+        const callee = typeValue(link.tree, form);
+        const code = integer(link.tree, number);
+        return invoke1(link.tree, callee, code);
+    }
     const binding = link.runtime(runtimeNoobject);
     const callee = reference(link.tree, binding);
     const nothing = invoke0(link.tree, callee);

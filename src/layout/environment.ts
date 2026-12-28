@@ -9,6 +9,8 @@ import type { Slot } from "@core/storage/slot";
 import { type Action, RunEnd } from "@core/bodies/release";
 import type { FunctionEnd, Verified } from "@core/bodies/verified";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
+import type { Outside } from "@program/types/outside";
+import type { Selection } from "@program/targets/selection/selection";
 import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
@@ -21,19 +23,23 @@ export class Environments {
     private blocks: Uint32Vector;
     // By type: one for a function type of which some value has an environment in a block.
     private owners: Uint32Vector;
+    // §35.1. Environments that stay in the creating frame also need a field at dispatch.
+    private capturedTypes: Uint32Vector;
 
     // Where each closure gets its captures. Only a proved end can use their original suppliers.
     private creators: Uint32Vector;
     private builds: Uint32Vector;
     private direct: Uint32Vector;
 
-    constructor(program: Program, bodies: BodyList) {
+    constructor(program: Program, selection: Selection) {
+        const bodies: borrow<BodyList> = selection.bodies;
         const count = program.closures();
         this.creators = zeros(count);
         this.builds = zeros(count);
         this.direct = zeros(count);
         this.blocks = zeros(count);
         this.owners = zeros(program.types.count());
+        this.capturedTypes = zeros(program.types.count());
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             const code: borrow<Verified> = bodies.code(program, body);
             const stays = new Stays(code);
@@ -43,7 +49,9 @@ export class Environments {
                 if (!is<ClosureBuild>(operation)) continue;
                 this.creators.replace(operation.body.position, body);
                 this.builds.replace(operation.body.position, id.position);
-                if (operation.captures.count === 0 || stays.inside(program, id)) continue;
+                if (operation.captures.count === 0) continue;
+                if (selection.index.body(body)) this.capturedTypes.replace(code.body.slot(operation.result).type.position, 1);
+                if (stays.inside(program, id)) continue;
                 this.blocks.replace(operation.body.position, 1);
                 this.owners.replace(code.body.slot(operation.result).type.position, 1);
             }
@@ -99,6 +107,9 @@ export class Environments {
     }
 
     block(closure: ClosureId): boolean { return this.blocks.at(closure.position) !== 0; }
+    functionObject(type: TypeId, outside: Outside): boolean {
+        return this.capturedTypes.at(type.position) !== 0 || outside.gives(type);
+    }
     owned(type: TypeId): boolean { return this.owners.at(type.position) !== 0; }
 }
 

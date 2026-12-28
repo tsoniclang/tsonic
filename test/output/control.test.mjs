@@ -938,7 +938,7 @@ export function main(): void {
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "arc-failure"), "");
 });
 
-test("shared cells carry the origins of a stored callback into enclosing records", () => {
+for (const captures of [false, true]) test(`shared cells carry the origins of a stored callback into enclosing records (captures ${captures})`, () => {
     const source = `
 class Job {
     run: () => int32;
@@ -955,7 +955,8 @@ function take(job: owned<Queue>): void {
 }
 export function main(): void {
 
-    const job = new Shared<Job>(new Job(() => 41));
+    ${captures ? "const answer: int32 = 41;" : ""}
+    const job = new Shared<Job>(new Job(${captures ? "move((): int32 => answer)" : "() => 41"}));
     const weak = job.weak();
     take(new Queue(move(job)));
     if (weak.upgrade() !== null) throw new Error("expired");
@@ -963,8 +964,9 @@ export function main(): void {
 `;
     const { files } = projectsOf({ source }).projects[0];
     const code = files.map(f => f.text).join("\n");
-    assert.match(code, /struct SharedCell_\d+\[origin_r:/);
-    assert.match(code, /struct SharedOwner_\d+\[origin_r:/);
+    const check = captures ? assert.match : assert.doesNotMatch;
+    check(code, /struct SharedCell_\d+\[origin_r:/);
+    check(code, /struct SharedOwner_\d+\[origin_r:/);
     assert.equal(runOutput(files, "arc-callback"), "");
 });
 
@@ -1220,4 +1222,42 @@ export function main(): void { check("a😀b", "a😀" + "b", "a😀c"); }
     assert.match(entry, /\.is_codepoint_boundary\(/);
     assert.doesNotMatch(entry, /textbytes\(/);
     assert.equal(runOutput(files, "byte-positions"), "");
+});
+
+test("closed function choices keep only their number through a record", () => {
+    const source = `type Apply = (n: int32) => int32;
+class Action {
+    f: Apply;
+    constructor(f: owned<Apply>) { this.f = move(f); }
+}
+function triple(n: int32): int32 { return n * 3; }
+function choose(first: boolean): Apply {
+    if (first) return triple;
+    return (x: int32): int32 => x + 1;
+}
+export function main(): void {
+    const a = new Action(choose(true));
+    const b = new Action(choose(false));
+    if (a.f(5) !== 15 || b.f(5) !== 6) throw new Error("function number");
+}`;
+    const { files } = projectsOf({ source }).projects[0];
+    const types = files.find(file => file.path === "tsonic_types.mojo").text;
+    assert.match(types, /var code: UInt32/);
+    assert.doesNotMatch(files.map(file => file.text).join("\n"), /noobject|var object:|UnsafeAnyOrigin/);
+    assert.equal(runOutput(files, "closed-functions"), "");
+});
+
+test("a single function type can receive a capture and an empty alternative", () => {
+    const source = `type Apply = (n: int32) => int32;
+function choose(first: boolean, step: int32): origins<Apply, step> {
+    if (first) return (x: int32): int32 => x * 3;
+    return move((x: int32): int32 => x + step);
+}
+export function main(): void {
+    const a = choose(true, 4);
+    const b = choose(false, 4);
+    if (a(5) !== 15 || b(5) !== 9) throw new Error("environment");
+}`;
+    const { files } = projectsOf({ source }).projects[0];
+    assert.equal(runOutput(files, "mixed-functions"), "");
 });

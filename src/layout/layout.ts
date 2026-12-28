@@ -12,7 +12,7 @@ import type { BodyList } from "@program/rows/body-list";
 import { Callers, type Reached } from "@program/targets/callers";
 import type { Program } from "@program/rows/program";
 import { DeliveryPart, type TypeContents } from "@program/types/type-contents";
-import { kindSequence } from "@types/domains/domains";
+import { kindCallable, kindSequence } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { ownStruct } from "./class.js";
 import { Boxes, placesOf } from "./box.js";
@@ -31,14 +31,16 @@ class Parameters {
     readonly reads: Uint32Vector;
     readonly changes: Uint32Vector;
 
-    constructor(program: Program, contents: TypeContents) {
+    constructor(program: Program, selection: Selection, environments: Environments) {
+        const contents: borrow<TypeContents> = selection.contents;
         const count = program.types.count();
         let reads = zeros(count);
         let changes = zeros(count);
         let fields = new Graph(count);
         for (let position: uint32 = 0; position < count; position += 1) {
             const type = new Id<TypeRow>(position);
-            if (contents.reads(type) || contents.functions(type) || contents.interfaces(type)) reads.replace(position, 1);
+            const object = program.types.kind(type).same(kindCallable) && environments.functionObject(type, selection.outside);
+            if (contents.reads(type) || object || contents.interfaces(type)) reads.replace(position, 1);
             if (contents.changes(type)) changes.replace(position, 1);
             for (let cursor = contents.first(type); cursor !== 0; cursor = contents.next(cursor)) {
                 const edge = contents.edge(cursor);
@@ -82,12 +84,12 @@ export class Layout {
 
     constructor(program: Program, selection: Selection, externals: owned<NativeCalls>) {
         const bodies: borrow<BodyList> = selection.bodies;
-        let environments = new Environments(program, bodies);
+        let environments = new Environments(program, selection);
         const places = placesOf(program.types.count(), selection.contents);
         this.demand = selection.index;
         this.contents = selection.contents;
         this.outside = selection.outside;
-        const parameters = new Parameters(program, this.contents);
+        const parameters = new Parameters(program, selection, environments);
         this.frames = new Frames(program, bodies);
         this.parameters = move(parameters);
         const boxes = new Boxes(places);
@@ -112,6 +114,7 @@ export class Layout {
         this.bodies = selection.bodies;
     }
 
+    functionObject(type: TypeId): boolean { return this.environments.functionObject(type, this.outside); }
     reads(type: TypeId): boolean { return this.parameters.reads.at(type.position) !== 0; }
     changes(type: TypeId): boolean { return this.parameters.changes.at(type.position) !== 0; }
 

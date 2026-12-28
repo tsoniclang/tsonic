@@ -108,4 +108,5 @@ test("Lowering §4 keeps a direct call and a returned function distinct", () => 
     const types = returned.find(f => f.path === "tsonic_types.mojo");
     assert.match(types.text, /def call\(self,/);
     assert.match(types.text, /return make_closure\(/);
+    assert.doesNotMatch(returned.map(f => f.text).join("\n"), /noobject|var object:|UnsafeAnyOrigin/);
 });
