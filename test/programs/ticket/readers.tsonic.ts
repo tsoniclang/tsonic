@@ -1,6 +1,7 @@
 import type { Program } from "@program/rows/program";
 import { Id } from "@base/identity/id";
 import { OutputOrder, selectExports } from "../../../src/selection/exports.js";
+import { FunctionLinks } from "../../../src/selection/links.js";
 import { MojoOptions } from "../../../src/selection/options.js";
 import { Refusal } from "@program/targets/refusal";
 import { late, nesting, Site } from "@program/reads/nesting";
@@ -44,7 +45,7 @@ export function effects(program: Program, expected: uint32): boolean {
     const kept = createList<Retained>();
     const projection = project(program, selection.bodies, body, kept);
     if (!projection.work(new Id<Action>(0))) return false;
-    const handlers = new Handlers(code);
+    const handlers = new Handlers(code, new FunctionLinks(program, options.links).calls());
     const tick = new Id<OperationRow>(10);
     const wait = new Id<OperationRow>(11);
     const next = following(code, tick);
