@@ -382,3 +382,23 @@ units. Exercise short native records, unrepresentable time fields,
 pre-epoch milliseconds, fixed-zone times, half-hour and full-hour
 transitions, forward gaps and backward overlaps. Check the chosen
 abbreviation as well as the numeric offset.
+
+### N1–N2. Native limits and system selection
+
+Use system/host.linux() for both layouts and system-specific calls.
+Select only the live imports for the target. For service output use 32
+bytes, the NI_MAXSERV size on Linux and Darwin. The Linux libc crate
+does not export that constant. Treat a size error as a failed lookup.
+
+Hold one lease through each option operation. Reuse always enables
+SO_REUSEADDR and additionally SO_REUSEPORT when requested. For an enabled
+keepalive delay of at least a second, use its whole seconds, one-second
+probes and ten attempts. Use TCP_KEEPIDLE on Linux and TCP_KEEPALIVE on
+Darwin. Set IPv4 multicast hops and loopback as bytes. Other integer
+options take an int. For IPv6 prefer the supplied interface index, use
+zero for an absent or unspecified selector, otherwise match the local
+address in getifaddrs and obtain the index there. Free that list on all
+exits. Distinguish missing interfaces from permission failures.
+Receive at most 65536 bytes, one beyond the largest ordinary UDP
+payload. Treat a full buffer as truncation. Check that all native record
+sizes fit the option or address length before making the call.
