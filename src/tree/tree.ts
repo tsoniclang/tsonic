@@ -300,8 +300,10 @@ export class Tree {
         if (is<Store>(row)) this.remember(row);
         else if (!loop && is<Cases>(row)) this.routes(row);
         else if (!loop && is<Branch>(row)) this.parts(row);
-        else if (is<Handled>(row)) this.assigned(row.error, loop && !this.exitsLoop(row.handler));
-        else if (is<Assign>(row)) this.assigned(row.target, loop);
+        else if (is<Handled>(row)) {
+            const repeated = loop && !this.exitsLoop(row.handler);
+            this.assigned(row.error, repeated);
+        } else if (is<Assign>(row)) this.assigned(row.target, loop);
         else if (is<ReadNext>(row)) this.assigned(row.target, loop);
         else if (is<Delivery>(row)) this.assigned(row.target, loop);
         else if (is<Request>(row)) this.assigned(row.target, loop);
