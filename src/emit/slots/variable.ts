@@ -1,8 +1,9 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import type { Verified } from "@core/bodies/verified";
 import type { Body } from "@core/bodies/body";
-import { Begin, Complete } from "@core/operations/build";
+import { Begin, ClosureBuild, Complete } from "@core/operations/build";
 import { Call, ValueTarget } from "@core/operations/call";
 import { type Exit, Leave, Protect, ReturnExit } from "@core/operations/control";
 import { following, occupied, outstanding, readSlot } from "./access.js";
@@ -41,6 +42,8 @@ export class Variables {
     private caught: Uint32Vector;
     // One for a temporary that is declared outside of the block that fills it.
     private spread: Uint32Vector;
+    // Empty constructions and their initial installations without a native read.
+    private empty: Uint32Vector;
     // Where each slot is used.
     mentions: Mentions;
     // Whether the operation does its part of a use after its point.
@@ -57,9 +60,10 @@ export class Variables {
         this.direct = zeros(count);
         this.caught = zeros(count);
         this.spread = zeros(count);
+        this.empty = zeros(0);
         this.mentions = new Mentions();
         this.behind = false;
-        this.operations(source, outline, levels, literals);
+        const empty = this.operations(source, outline, levels, literals);
         for (let position: uint32 = 0; position < source.code.exitCount(); position += 1) {
             const exit = source.code.exit(new Id<ScopeExit>(position));
             const edge = source.code.start(exit.start).site;
@@ -72,13 +76,43 @@ export class Variables {
         this.outlast(source, outline, levels, left);
         for (let position: uint32 = 0; position < count; position += 1) if (this.first(source, levels, position)) this.starts.replace(position, 1);
         this.results(source, outline);
+        this.fixed(source, empty);
     }
 
-    private operations(this: mut<Variables>, source: Source, outline: Outline, levels: Levels, literals: Literals): void {
+    // A fixed call and the end of an empty environment do not read the value.
+    private fixed(this: mut<Variables>, source: Source, empty: IdList<OperationRow>): void {
+        const code: borrow<Verified> = source.code;
+        for (let i: uint32 = 0; i < empty.count(); i += 1) {
+            const id = empty.at(i);
+            const op = code.body.row(id).operation;
+            if (!is<ClosureBuild>(op) || this.returned(op.result)) continue;
+            if (this.read(op.result)) {
+                if (!isTemporary(source.slot(op.result))) continue;
+                const next = following(code, id);
+                if (next === null) continue;
+                const put = code.body.row(next).operation;
+                if (!is<Write>(put) || !is<Id<Slot>>(put.value) || !put.value.same(op.result)) continue;
+                const place = source.place(put.place);
+                const local = place.root;
+                if (place.steps.count !== 0 || !is<Id<Slot>>(local) || !isLocal(source.slot(local))) continue;
+                if (this.read(local) || occupied(code, next)) continue;
+                if (this.empty.count() === 0) this.empty = zeros(code.body.operationCount());
+                this.empty.replace(next.position, 1);
+            }
+            if (this.empty.count() === 0) this.empty = zeros(code.body.operationCount());
+            this.empty.replace(id.position, 1);
+        }
+    }
+
+    noDescriptor(id: OperationId): boolean { return this.empty.count() !== 0 && this.empty.at(id.position) !== 0; }
+
+    private operations(this: mut<Variables>, source: Source, outline: Outline, levels: Levels, literals: Literals): IdList<OperationRow> {
+        let empty = new IdList<OperationRow>();
         const rows: borrow<Body> = source.code.body;
         for (let id = source.code.nextReached(0); id !== null; id = source.code.nextReached(id.position + 1)) {
             const operation = rows.row(id).operation;
             const spot = levels.operation(id);
+            if (is<ClosureBuild>(operation) && operation.captures.count === 0) empty.append(id);
             const part = literals.has(id);
             // An object that is written as one call is there with its `Complete`.
             if (is<Complete>(operation) && part) {
@@ -112,6 +146,7 @@ export class Variables {
             const root = place.root;
             if (is<Id<Slot>>(root) && place.steps.count === 0) this.write(levels, root, id);
         }
+        return move(empty);
     }
 
     // A result that passes a finalizer is there behind it.

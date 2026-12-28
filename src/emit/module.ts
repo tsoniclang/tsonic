@@ -5,7 +5,8 @@ import type { InstanceId, ModuleConstantId } from "@core/storage/key";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
-import { kindSequence, kindUnion } from "@types/domains/domains";
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
+import { kindCallable, kindSequence, kindUnion } from "@types/domains/domains";
 import { homeKept } from "../layout/constant.js";
 import type { Layout } from "../layout/layout.js";
 import { dispatched } from "../layout/union.js";
@@ -62,6 +63,25 @@ function writeConstant(link: mut<Link>, program: Program, id: ModuleConstantId):
     link.item(new ConstantItem(binding, type, value));
 }
 
+// Share the actual descriptor references across modules, independently of the source type inventory.
+export class Descriptors {
+    readonly test: boolean;
+    private needed: Uint32Vector;
+
+    constructor(test: boolean, count: uint32) {
+        this.test = test;
+        this.needed = zeros(count);
+    }
+
+    collect(this: mut<Descriptors>, link: Link): void {
+        for (let i: uint32 = 0; i < link.descriptors.count(); i += 1) {
+            this.needed.replace(link.descriptors.at(i).position, 1);
+        }
+    }
+
+    uses(position: uint32): boolean { return this.needed.at(position) !== 0; }
+}
+
 // The structs of one module, or of the module with the records and unions.
 function writeStructs(link: mut<Link>, program: Program, layout: Layout, names: OutputNames, module: ModuleId | null): void {
     let callbacks = new CallbackTable();
@@ -71,7 +91,10 @@ function writeStructs(link: mut<Link>, program: Program, layout: Layout, names: 
         const here = own === null ? module === null : module !== null && own.same(module);
         const kind = link.program.types.kind(row.type);
         if (!here) continue;
-        if (dispatched(kind)) writeDispatch(link, row.type, callbacks);
+        if (kind.same(kindCallable)) {
+            // Public names are roots even when the body makes only direct calls.
+            if (row.origin !== null || rowCount(row.aliases) !== 0 || layout.outside.gives(row.type)) link.struct(row.type);
+        } else if (dispatched(kind)) writeDispatch(link, row.type, callbacks);
         else if (kind.same(kindSequence)) writeSequence(link, row.type);
         else if (kind.same(kindUnion)) writeUnion(link, row.type);
         else writeStruct(link, program, layout, row.type);
@@ -79,6 +102,13 @@ function writeStructs(link: mut<Link>, program: Program, layout: Layout, names: 
             const alias = link.common(rowAt(row.aliases, i));
             const target = link.struct(row.type);
             link.item(new AliasItem(alias, target));
+        }
+    }
+    if (module === null) {
+        // Registering a signature can reach another descriptor. Link.struct interns every type once.
+        for (let i: uint32 = 0; i < link.descriptors.count(); i += 1) {
+            const type = link.descriptors.at(i);
+            writeDispatch(link, type, callbacks);
         }
     }
     callbacks.write(link);
@@ -93,9 +123,9 @@ function finished(link: owned<Link>): Tree {
 }
 
 // Writes one output module.
-export function emitModule(program: Program, layout: Layout, names: OutputNames, file: uint32, test: boolean): Tree {
+export function emitModule(program: Program, layout: Layout, names: OutputNames, file: uint32, descriptors: mut<Descriptors>): Tree {
     const module: borrow<OutputModule> = names.modules.at(file);
-    let link = new Link(program, layout, names, module.module, test);
+    let link = new Link(program, layout, names, module.module, descriptors.test);
     for (let i: uint32 = 0; i < module.aliases.count(); i += 1) {
         const row = program.attributes.at(module.aliases.at(i).position);
         const location = placeText(program, row.subject);
@@ -114,20 +144,26 @@ export function emitModule(program: Program, layout: Layout, names: OutputNames,
         writeClosure(link, program, layout, module.closures.at(position));
     }
     writeSubmissions(link, program, layout);
+    descriptors.collect(link);
     return finished(move(link));
 }
 
 // Writes the module with what belongs to no module of the program: the structs of records and unions, and the releases by steps.
-export function emitTypes(program: Program, layout: Layout, names: OutputNames, test: boolean): Tree {
-    let link = new Link(program, layout, names, typesModule, test);
+export function emitTypes(program: Program, layout: Layout, names: OutputNames, descriptors: Descriptors, visible: Uint32Vector): Tree {
+    let link = new Link(program, layout, names, typesModule, descriptors.test);
+    for (let i: uint32 = 0; i < names.structs.count(); i += 1) {
+        const type = names.structs.row(i).type;
+        if (program.types.kind(type).same(kindCallable) && (descriptors.uses(type.position) || visible.at(type.position) !== 0)) link.struct(type);
+    }
+    if (layout.steps.any()) writeSteps(link);
     writeStructs(link, program, layout, names, null);
-    writeSteps(link);
     return finished(move(link));
 }
 
 // Writes the module with a branch for each frame of the program.
-export function emitFrames(program: Program, layout: Layout, names: OutputNames, test: boolean): Tree {
-    let link = new Link(program, layout, names, framesModule, test);
+export function emitFrames(program: Program, layout: Layout, names: OutputNames, descriptors: mut<Descriptors>): Tree {
+    let link = new Link(program, layout, names, framesModule, descriptors.test);
     writeFrames(link);
+    descriptors.collect(link);
     return finished(move(link));
 }

@@ -12,7 +12,8 @@ import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { ModuleId } from "@source/project";
-import type { TypeId } from "@types/rows/type-rows";
+import { kindCallable } from "@types/domains/domains";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
 import type { RuntimeName } from "../../runtime/catalog.js";
@@ -73,6 +74,8 @@ export class Link {
     private types: Uint32Vector;
     // By type of the program: one more than the binding of its struct.
     private structs: Uint32Vector;
+    // The first native reference to each function descriptor in this module.
+    descriptors: IdList<TypeRow>;
     private libraryNames: TextIndex;
     private libraryBindings: IdList<Binding>;
     private readonly nothing: Run<Type>;
@@ -103,6 +106,7 @@ export class Link {
         this.unopened = zeros(names.frames.count());
         this.types = zeros(program.types.count() * typeForms);
         this.structs = zeros(program.types.count());
+        this.descriptors = new IdList<TypeRow>();
         this.libraryNames = new TextIndex(0xffff_fff0);
         this.libraryBindings = new IdList<Binding>();
         this.nothing = this.tree.types.run(new IdList<Type>());
@@ -324,6 +328,7 @@ export class Link {
         const name: string = row.name;
         const binding = this.where(module, name);
         this.structs.replace(type.position, binding.position + 1);
+        if (this.program.types.kind(type).same(kindCallable)) this.descriptors.append(type);
         return binding;
     }
 

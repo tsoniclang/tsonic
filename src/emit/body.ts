@@ -146,6 +146,7 @@ export class Writer {
         if (is<Yield>(operation)) this.scopes.close(this.frame);
         this.scopes.before(this.frame, id);
         if (this.plan.appends.skip(id)) return;
+        if (this.plan.variables.noDescriptor(id)) return this.scopes.completed(this.frame, id);
         // A read of never ends after the checks. Keep the effects of the inputs, without reading an impossible value.
         if (is<Transfer | Compute>(operation) && !this.source.completes(id)) {
             this.frame.flush();

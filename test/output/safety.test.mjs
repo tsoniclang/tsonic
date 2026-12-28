@@ -80,3 +80,22 @@ test("read rounds keep the owner, the item and both exit paths", () => {
     assert.match(code, /for q in ys:[\s\S]*var a: Int32 = q[\s\S]*a \+= 1/);
     assert.doesNotMatch(code, /unsafe_|UnsafeAnyOrigin|lend\(|len\(|while /);
 });
+
+test("Lowering §4 keeps a direct call and a returned function distinct", () => {
+    const emit = source => projectsOf({ source, library: true }).projects[0].files;
+    const direct = emit(`export function twice(n: int32): int32 {
+        const f = (x: int32): int32 => x + x;
+        return f(n);
+    }`);
+    const code = direct.map(f => f.text).join("\n");
+    assert.match(code, /twice_closure\(n\)/);
+    assert.doesNotMatch(code, /noobject|forget\(|\.call\(|Function_|UnsafeAnyOrigin/);
+    assert.ok(!direct.some(f => f.path === "tsonic_types.mojo"));
+    const returned = emit(`export function make(): (n: int32) => int32 {
+        const f = (x: int32): int32 => x + x;
+        return move(f);
+    }`);
+    const types = returned.find(f => f.path === "tsonic_types.mojo");
+    assert.match(types.text, /def call\(self,/);
+    assert.match(types.text, /return make_closure\(/);
+});

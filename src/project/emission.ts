@@ -1,3 +1,4 @@
+import type { Uint32Vector } from "@base/identity/uint32-vector";
 import { ArgumentPart, DeliveryPart, FieldPart, type TypeContents, WeakPart } from "@program/types/type-contents";
 import { raises } from "../layout/raising.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "@platform/core";
@@ -11,7 +12,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
 import { kindCallable, kindTask, kindUnion, labelOf } from "@types/domains/domains";
 import { placeText } from "../emit/frame/link.js";
-import { emitFrames, emitModule, emitTypes } from "../emit/module.js";
+import { Descriptors, emitFrames, emitModule, emitTypes } from "../emit/module.js";
 import { Layout } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { checkAttributes } from "../selection/attributes.js";
@@ -103,10 +104,9 @@ function parts(program: Program, contents: TypeContents, type: TypeId, row: mut<
     }
 }
 
-function definitions(program: Program, contents: TypeContents, names: OutputNames, entries: List<Entry>): List<MojoType> {
+function definitions(program: Program, contents: TypeContents, names: OutputNames, visible: Uint32Vector): List<MojoType> {
     let result = createList<MojoType>();
     if (program.main !== null) return move(result);
-    const visible = publicTypes(program, contents, entries);
     for (let i: uint32 = 0; i < names.structs.count(); i += 1) {
         const source = names.structs.row(i);
         if (visible.at(source.type.position) === 0) continue;
@@ -140,20 +140,20 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     const names = new OutputNames(program, order, layout, move(functions), entries);
     const problem = checkAttributes(program, layout, names, selection.attributes);
     if (problem !== null) return refused(problem);
+    const visible = publicTypes(program, layout.contents, entries);
+    let descriptors = new Descriptors(options.test, program.types.count());
     let files = createList<MojoFile>();
     for (let file: uint32 = 0; file < names.modules.count(); file += 1) {
-        const tree = emitModule(program, layout, names, file, options.test);
+        const tree = emitModule(program, layout, names, file, descriptors);
         appendRow(files, new MojoFile(filePath(names.modules.at(file).path), printModule(tree)));
     }
-    if (names.structs.common() || layout.steps.any()) {
-        const types = emitTypes(program, layout, names, options.test);
-        appendRow(files, new MojoFile(filePath(typesModule), printModule(types)));
-    }
     const steps = names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0;
-    if (steps) {
-        const frames = emitFrames(program, layout, names, options.test);
-        appendRow(files, new MojoFile(filePath(framesModule), printModule(frames)));
+    const frames = steps ? printModule(emitFrames(program, layout, names, descriptors)) : null;
+    if (names.structs.common() || layout.steps.any()) {
+        const types = emitTypes(program, layout, names, descriptors, visible);
+        if (types.items.count() !== 0) appendRow(files, new MojoFile(filePath(typesModule), printModule(types)));
     }
+    if (frames !== null) appendRow(files, new MojoFile(filePath(framesModule), frames));
     const exports = describe(program, layout, names, entries);
     if (program.main !== null) {
         const main = rowAt(exports, 0);
@@ -164,6 +164,6 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     }
     let paths = createList<string>();
     for (let position: uint32 = 0; position < rowCount(files); position += 1) appendRow(paths, rowAt(files, position).path);
-    const manifest = new MojoManifest(program.main !== null, move(paths), move(exports), definitions(program, layout.contents, names, entries));
+    const manifest = new MojoManifest(program.main !== null, move(paths), move(exports), definitions(program, layout.contents, names, visible));
     return new MojoEmission(new MojoProject(move(files), move(manifest)), null);
 }
