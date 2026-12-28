@@ -71,7 +71,7 @@ function privateRuntime(folder) {
     };
     const executor = {
         module: "private:driver", enter: "submit", stop: "halt", port: "inbox", post: "publish", run: "drain",
-        current: "running", subscribe: "listen", cancel: "retire", microtask: "enqueue", uncaught: "report"
+        current: "running", worker: "worker", subscribe: "listen", cancel: "retire", microtask: "enqueue", uncaught: "report"
     };
     writeFileSync(join(wrapper, "package.json"), JSON.stringify({
         name: "@tsonic/mojo", dependencies: { diagnostics: "1.0.0" },

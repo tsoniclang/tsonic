@@ -30,6 +30,7 @@ type Delivered = (error: owned<Error | null>) => void;
 type Registration = (resume: owned<Delivered>) => void;
 type Live = () => boolean;
 export function running(): uint64 { return 1; }
+export function worker(): void { throw new Error("unexpected worker claim"); }
 export function listen(register: owned<Registration>, detach: owned<() => void>,
     referenced: owned<Live | null>, deliver: owned<Delivered>): uint64 {
     register(move((error: owned<Error | null>): void => { }));
