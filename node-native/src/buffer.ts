@@ -1,7 +1,6 @@
 import {
-    byteLengthText, encodeText, transcodeBytes, isAsciiBytes, isUtf8Bytes
+    byteLengthText, encodeText, transcodeBytes, isAsciiBytes, isUtf8Bytes, maximumBufferLength, maximumTextLength
 } from "common:buffer";
-import { maxLengthNative, stringMaxLengthNative } from "platform:buffer";
 import { joinBytes } from "./text/join";
 import { normalizeEncoding } from "./buffer/encoding";
 
@@ -61,13 +60,13 @@ export class Buffer {
 }
 
 function checkSize(size: uint64): void {
-    if (size > 4294967295 || size > maxLength()) throw new Error("ERR_OUT_OF_RANGE: The buffer is too large");
+    if (size > maximumBufferLength) throw new Error("ERR_OUT_OF_RANGE: The buffer is too large");
 }
 
 export function isAscii(data: Slice<uint8>): boolean { return isAsciiBytes(data); }
 export function isUtf8(data: Slice<uint8>): boolean { return isUtf8Bytes(data); }
-export function maxLength(): uint64 { return maxLengthNative(); }
-export function stringMaxLength(): uint32 { return stringMaxLengthNative(); }
+export function maxLength(): uint64 { return maximumBufferLength; }
+export function stringMaxLength(): uint32 { return maximumTextLength; }
 
 export function transcode(source: Slice<uint8>, from: string, to: string): uint8[] {
     return transcodeBytes(source, from, to);

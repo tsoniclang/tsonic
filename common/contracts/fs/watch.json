@@ -1,5 +1,51 @@
 {
-    "watchOpen": {"inputs": [{"name": "path", "type": "string", "mode": "read", "escapes": false}, {"name": "name", "type": "string", "mode": "read", "escapes": false}, {"name": "recursive", "type": "boolean", "mode": "read", "escapes": false}, {"name": "persistent", "type": "boolean", "mode": "read", "escapes": false}], "result": "NativeWatch", "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "reason": "Register the live filesystem change source and its loop reference.", "demand": "common/src/fs/watch.ts#watchOpen"},
-    "watchNext": {"inputs": [{"name": "source", "type": "NativeWatch", "mode": "read", "escapes": false}], "result": "Task<WatchRecord | null>", "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "reason": "Await one native event pair, including invalidation, overflow or closure.", "demand": "common/src/fs/watch.ts#watchNext", "shape": "WatchRecord = { kind: string, name: string }", "failslater": true, "failsclose": true},
-    "watchClose": {"inputs": [{"name": "source", "type": "NativeWatch", "mode": "read", "escapes": false}], "result": "void", "fails": true, "reenters": false, "thread": "program", "requires": "nothing", "reason": "Retire the native registration and wake the outstanding wait.", "demand": "common/src/fs/watch.ts#watchClose"}
+    "watchOpen": {
+        "inputs": [
+            {
+                "name": "path",
+                "type": "string",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "name",
+                "type": "string",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "recursive",
+                "type": "boolean",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "Endpoint",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Subscribe to the live filesystem change source as a nonblocking endpoint.",
+        "demand": "common/src/fs/watch.ts#watchOpen",
+        "behavior": "Keep the basename for events without an OS name. Readiness includes events queued by the service. Close retires the registration and wakes a pending wait."
+    },
+    "watchNext": {
+        "inputs": [
+            {
+                "name": "source",
+                "type": "Endpoint",
+                "mode": "read",
+                "escapes": false
+            }
+        ],
+        "result": "WatchRecord | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "any",
+        "requires": "nothing",
+        "reason": "Poll one complete filesystem event from the registered source without waiting.",
+        "demand": "common/src/fs/watch.ts#watchNext",
+        "shape": "WatchRecord = { kind: string, name: string }",
+        "behavior": "Return null only when the source needs read readiness. Report invalidation and overflow as failures."
+    }
 }

@@ -1,5 +1,5 @@
 import { now } from "platform:clock";
-import { idle, slot } from "platform:loop";
+import { idle as idleTime, slot } from "platform:loop";
 
 class Origin {
     readonly start: int64;
@@ -9,7 +9,7 @@ class Origin {
     constructor() {
         this.start = now(false);
         this.epoch = now(true);
-        this.waiting = idle();
+        this.waiting = idleTime();
     }
 }
 
@@ -29,7 +29,7 @@ export type Usage = { active: float64, idle: float64 };
 export function sampleUsage(): Usage {
     const origin = slot<Origin>(create);
     const elapsed = now(false) - origin.value.start;
-    const waited = idle() - origin.value.waiting;
+    const waited = idleTime() - origin.value.waiting;
     const inactive = waited > elapsed ? elapsed : waited;
     return { active: float64(elapsed - inactive) / 1000000.0, idle: float64(inactive) / 1000000.0 };
 }

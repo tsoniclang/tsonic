@@ -16,22 +16,11 @@ license. Check the README example against the archive on each target.
 | File | Responsibility |
 | --- | --- |
 | package.json | Installed package contents and test command |
-| json.csproj | C# provider project |
-| Cargo.toml | Rust crate and runtime dependency |
-| pixi.toml | Required Mojo compiler version |
 | tsonic.json | Package name, supported targets and private modules |
 | src/index.ts | The public functions below |
 | src/reader.ts | Typed places, member lookup, subtrees and conversion |
 | src/scan.ts | Complete validation, duplicate names, container index and error replay |
 | src/token.ts | Scalar boundaries, token consumption and decoded text |
-| src/units.ts | Private text access at scalar boundaries |
-| src/units.mjs | Read UTF-16 and slice the original string |
-| src/units.mojo | Read UTF-8 and slice the original string |
-| src/units.cs | C# UTF-16 cursor and text extraction |
-| src/native.rs | Rust crate root |
-| src/units.rs | Rust UTF-8 cursor and text extraction |
-| src/units.rules.json | Text access and boundary conditions |
-| src/__init__.mojo | Native package marker |
 | src/generate.ts | Typed readers, union selection and typed writers |
 | src/writer.ts | Output text, indentation and depth |
 | src/path.ts | String quoting, field names in paths and the path depth limit |
@@ -59,13 +48,12 @@ and their companions.
 
 | Module folder | Owns | May import | Public files | Part | Tests |
 | --- | --- | --- | --- | --- | --- |
-| `src` | Typed JSON input and output | — | `index.ts` | Typed functions, reading and writing, unions and failures | `test/cases`, `test/cost`, `test/native`, `test/refused` |
+| `src` | Typed JSON input and output | — | `index.ts` | Typed functions, reading and writing, unions and failures | `test/cases`, `test/cost`, `test/refused` |
 
 | Test folder | Files |
 | --- | --- |
 | `test/cases` | `test/cases/basic.ts`, `test/cases/classes.ts`, `test/cases/cursor.ts`, `test/cases/collections.ts`, `test/cases/construct.ts`, `test/cases/depth.ts`, `test/cases/errors.ts`, `test/cases/nested-unions.ts`, `test/cases/numbers.ts`, `test/cases/integers.ts`, `test/cases/objects.ts`, `test/cases/optional.ts`, `test/cases/paths.ts`, `test/cases/syntax.ts`, `test/cases/unions.ts` |
 | `test/cost` | `test/cost/json.ts`, `test/cost/json.mjs`, `test/cost/json.mojo`, `test/cost/json.cs`, `test/cost/json.rs` |
-| `test/native` | `test/native/Probe.cs`, `test/native/probe.rs` |
 | `test/refused` | `test/refused/finish.ts`, `test/refused/finish.txt`, `test/refused/hidden.ts`, `test/refused/hidden.txt`, `test/refused/incomplete.ts`, `test/refused/incomplete.txt`, `test/refused/internal.ts`, `test/refused/internal.txt`, `test/refused/private.ts`, `test/refused/private.txt`, `test/refused/set.ts`, `test/refused/set.txt` |
 
 A file has at most 600 lines, preferably 500. A folder has at most 20
@@ -124,13 +112,13 @@ a scalar is legal. A further opening delimiter fails at its own path.
 The token, the scanner holding it and the document borrow the same
 immutable input for the duration of parse. A returned value owns its
 strings. The only index retained for reading is a list in opening order. Each entry
-has two uint32 values. The first points immediately past the closing
+has one Position and one uint32 index. The position points immediately past the closing
 delimiter in the source. The second is the index after the whole subtree
 in opening order. Set both on close. Keep no rows for scalars and no
-permanent names, spellings, positions or parent links.
+permanent names, spellings, scalar positions or parent links.
 
-A typed place consists of a native offset and the index of the next
-container at or after that offset. Each typed read leaves its cursor
+A typed place consists of a Position and the index of the next
+container at or after that position. Each typed read leaves its cursor
 immediately after the value. For a scalar this is the position reached
 by the conversion. For a container use the index entry and give its
 children their own cursor. Only skipping an unread scalar needs a scan
@@ -178,35 +166,21 @@ floating conversion.
 
 ### Text access
 
-`unitCount` gives the native length. `unit` reports the
-following codes at a scalar boundary.
+Use ordinary string positions on every target. A token, a quoted name,
+a typed place and a jump refer to boundaries of one immutable source.
+The source end marks an absent member. A token cannot start there.
+Use a nullable position for a missing name in the path stack. No integer
+offset represents a boundary. Keep the end marker for code comparisons
+outside the scalar range so U+0080 remains ordinary input.
 
-| Input | JavaScript and C# (UTF-16) | Mojo and Rust (UTF-8) | UTF-16 advance |
-| --- | --- | --- | --- |
-| ASCII | 0–127 | 0–127 | 1 |
-| End of text | 128 | 128 | 0 |
-| U+0080 through U+07FF | 129 | 130 | 1 |
-| Other non-ASCII BMP scalar | 129 | 131 | 1 |
-| Supplementary scalar | 134 | 136 | 2 |
-
-Subtract 128 from a non-ASCII code for a one-unit UTF-16 advance,
-or 132 for a two-unit advance, to get the native width. Only a
-high surrogate followed by a low surrogate gets code 134. An isolated
-surrogate in a native UTF-16 input gets 129. Direct JavaScript callers
-must supply well-formed text. The truncation test checks that even a
-trailing high surrogate cannot advance past the end. The scanner still
-rejects unpaired JSON surrogate escapes.
-
-`plainEnd` skips ASCII 32 through 127 inclusive except for quotes and
-backslashes. The two positions advance equally across that run. The
-writer uses the same check. `part` copies a range of the source. `same`
-compares equal-length ranges without constructing text. `starts` compares
-a complete prefix at a scalar boundary. A short tail or a mismatch inside a
-scalar is a failed match. Only a successful match permits advancing by the
-prefix length. All operations run on any thread without callbacks or
-retention of the input. A range
-must stay within its immutable text and its endpoints must be scalar
-boundaries. C# borrows a span and Rust borrows a string slice.
+Advance with next, read code, compare ranges at their boundaries and
+take text with slice. Test an exact compact label with after. Only a
+successful match advances the place. Skip ASCII from 32 through 127
+except quotes and backslashes in plain runs. Share this scan with the
+writer. Move across other text one scalar at a time. Preserve the rule
+that an escaped surrogate pair decodes to one scalar and an unpaired
+escape fails. Keep cursor operations private to token.ts. No native
+provider, compiler binding, additional package or unsafe access.
 
 ### Failure locations
 
@@ -215,7 +189,7 @@ a location. Stop before the offending value, after a duplicate name
 or at the syntax failure. Keep the open containers during replay.
 Each array contributes the index of its unfinished child. An object
 contributes its current key only once the entire name has been read.
-Use the existing field quoting rules. Convert the native position to
+Use the existing field quoting rules. On a failure only, count the prefix up to that position as
 a UTF-16 offset, counting two units for a supplementary scalar. Format
 syntax and typed errors in their original order. Missing fields have
 their own path and no offset. Constructor failures point to the opening
@@ -384,16 +358,11 @@ kept the UTF-8 bytes of the whole input and decoded numbers and unescaped
 strings when requested by the typed reader. Both versions used the same
 writer.
 
-## Native cursor tests
+## Cursor cases
 
-`test/native/probe.rs` checks UTF-8 byte positions, UTF-16 counts,
-substring boundaries and the ASCII scan, including DEL. The C# probe
-in `test/native/Probe.cs` compares a 65,536-character run with a
-direct scan over a read-only span.
-
-Run the native probe from the package directory with
-`dotnet publish json.csproj -c Release -p:Probe=true -o .temp/probe`
-and execute `.temp/probe/json`. The normal build includes only the provider.
-The probe checks results and prints provider and direct C# ticks for
-15 alternating pairs after warmup. Divide the two minima. The limit is 1.10.
-This measures the native entry, excluding compiler adapters.
+Use test/cases/cursor.ts on every target. Check a plain ASCII run of
+65,536 characters, DEL, an escaped quote, a backslash, accented text,
+a BMP character and a supplementary scalar. Retain the existing duplicate
+key, error path and UTF-16 location checks and the JavaScript check for
+a trailing isolated host surrogate. These cover the text boundaries
+formerly observed by the target-specific cursor probes.
