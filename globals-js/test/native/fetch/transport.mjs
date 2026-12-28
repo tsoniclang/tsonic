@@ -3,12 +3,27 @@ import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { createServer as listenTcp } from "node:net";
-import { nativeFetch, nativeFetchGuardCreate, nativeResponseDetails, nativeResponseClone } from "../../../src/fetch.mjs";
+import { nativeFetch, nativeFetchGuardCreate, nativeFetchGuardCancel, nativeResponseDetails, nativeResponseClone } from "../../../src/fetch.mjs";
 import { wrapRequest } from "../../../src/fetch/platform.mjs";
 import { nativeWebSocketCreate } from "../../../src/websocket.mjs";
 
 const refused = { message: "ERR_TLS_UNAVAILABLE: TLS is not part of the library" };
 const requests = [];
+const uploads = [];
+const onRedirect = Promise.withResolvers();
+
+async function upload(request, response) {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    uploads.push({ bytes: Buffer.concat(chunks), type: request.headers["content-type"] });
+    if (request.url === "/body") response.end("done");
+    else {
+        response.writeHead(request.url === "/first" ? 307 : 308, {
+            location: request.url === "/first" ? "/again" : "/body"
+        });
+        response.end();
+    }
+}
 let connections = 0;
 
 async function listen(server) {
@@ -36,9 +51,25 @@ const other = createServer(receive);
 const secure = "https://" + await listen(trap) + "/secret";
 const external = "http://" + await listen(other) + "/check";
 const plain = createServer((request, response) => {
+    if (["/first", "/again", "/body"].includes(request.url)) return upload(request, response);
+    if (request.url === "/waiting") {
+        onRedirect.resolve();
+        return;
+    }
+    if (request.url === "/hide") {
+        response.writeHead(302, { location: "/refer", "referrer-policy": "origin, no-referrer, unknown" });
+        return response.end();
+    }
+    if (request.url === "/refer") return response.end(request.headers.referer ?? "absent");
+    if (request.url === "/chunks") {
+        response.write("before");
+        return response.end("after");
+    }
     if (request.url === "/check") return receive(request, response);
     const [status, location] = {
         "/upgrade": [302, secure],
+        "/wait": [302, "/waiting"],
+        "/digest": [302, "/chunks"],
         "/second": [301, "/upgrade"],
         "/repeat": [307, "check"],
         "/post": [302, "check"],
@@ -84,6 +115,47 @@ try {
     const checked = await run(base + "/repeat", { integrity });
     assert.equal(await checked.response.text(), "plain");
     await assert.rejects(run(base + "/repeat", { integrity: "sha256-aGVsbG8=" }), /integrity mismatch/);
+    const opaque = await run(base + "/repeat", { mode: "no-cors" });
+    assert.equal(await opaque.response.text(), "plain");
+    assert.equal(opaque.redirected, true);
+    await assert.rejects(run(base + "/second", { mode: "no-cors" }), refused);
+    await assert.rejects(run(base + "/repeat", { mode: "no-cors", redirect: "manual" }), /fetch failed/);
+    const hidden = await run(base + "/hide", { referrer: base + "/a", referrerPolicy: "unsafe-url" });
+    assert.equal(await hidden.response.text(), "absent");
+
+    const digest = (algorithm, text) => algorithm + "-" + createHash(algorithm).update(text).digest("base64");
+    const strong = digest("sha512", "beforeafter"), otherDigest = digest("sha512", "before");
+    const weak = digest("sha256", "beforeafter");
+    const full = await run(base + "/digest", { integrity: otherDigest + " " + strong });
+    assert.equal(await full.response.text(), "beforeafter");
+    await assert.rejects(run(base + "/digest", { integrity: weak + " " + otherDigest }), /integrity mismatch/);
+
+    const large = Uint8Array.from({ length: 256 * 1024 + 17 }, (_, i) => i % 251);
+    const form = new FormData();
+    form.append("text", "a😀b");
+    form.append("file", new Blob([large], { type: "application/octet-stream" }), "sample.bin");
+    for (const body of [large, form]) {
+        const result = await run(base + "/first", { method: "POST", body });
+        assert.equal(await result.response.text(), "done");
+        assert.equal(uploads.length, 3);
+        assert.deepEqual(uploads[1], uploads[0]);
+        assert.deepEqual(uploads[2], uploads[0]);
+        if (body === form) {
+            assert.match(uploads[0].type, /^multipart\/form-data; boundary=/);
+            assert.ok(uploads[0].bytes.includes(large));
+        } else assert.deepEqual(uploads[0].bytes, Buffer.from(large));
+        uploads.length = 0;
+    }
+    const stream = new ReadableStream({ start(control) { control.enqueue(large); control.close(); } });
+    await assert.rejects(run(base + "/first", { method: "PUT", body: stream, duplex: "half" }, false), /fetch failed/);
+    assert.equal(uploads.length, 1);
+
+    const guard = nativeFetchGuardCreate();
+    const pending = nativeFetch(wrapRequest(new Request(base + "/wait")), guard);
+    const canceled = assert.rejects(pending, { message: "stop redirect" });
+    await Promise.race([onRedirect.promise, pending.then(() => { throw new Error("expected a pending redirect"); })]);
+    nativeFetchGuardCancel(guard, "stop redirect");
+    await canceled;
     assert.equal(connections, 0);
 } finally {
     for (const server of [plain, other, trap]) {

@@ -278,7 +278,12 @@ export function nativeFetchGuardFinish(guard) {
 
 export async function nativeFetch(request, guard) {
     try {
-        const { response, redirected } = await fetchPlain(request, guard.controller.signal);
+        const signal = guard.controller.signal;
+        const { response, redirected } = await fetchPlain(request, signal);
+        if (signal.aborted) {
+            void response.body?.cancel(signal.reason).catch(() => {});
+            throw signal.reason;
+        }
         const wrapped = wrapResponse(response, redirected);
         guard.response = wrapped;
         guard.controller = null;
