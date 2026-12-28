@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
+import { commandSources, placed } from "../../scripts/command-package.mjs";
 import { nativeCommand } from "../../scripts/native-command.mjs";
 import { emit } from "../output/source.mjs";
 import { application, runtime } from "../support/build.mjs";
@@ -69,6 +70,20 @@ const globals = process.env.TSONIC_RUST_TEST_GLOBALS ?? resolve("../globals-rust
 test("native compiler dependencies", async context => {
     const folder = join(mkdtempSync(join(tmpdir(), "rust-dependencies-")), "command");
     await nativeCommand(folder, runtime, node);
+    const { selfBuildSources } = await import("@tsonic/host/build");
+    const shared = await selfBuildSources("utf8");
+    assert.equal(shared.size, 5);
+    for (const [path, body] of shared) {
+        const file = join(folder, "src", path);
+        assert.equal(text(file), placed(path, body));
+        assert.equal(existsSync(file.replace(/\.ts$/, ".rules.json")), false);
+        assert.equal(existsSync(file.replace(/\.ts$/, ".rs")), false);
+    }
+    const bitcast = "frontend/platform/bitcast.ts";
+    assert.equal(text(join(folder, "src", bitcast)), text("platform/bitcast.ts"));
+    const seed = await commandSources();
+    assert.equal(seed.has(bitcast), false);
+    assert.ok(seed.get("frontend/platform/ieee.ts").rules);
     const scope = join(folder, "node_modules/@tsonic");
     verify(context, folder, { "tsonic-rust": folder, "node-rust": join(scope, "node-rust"), tsonic_runtime: join(scope, "rust/runtime") });
 });

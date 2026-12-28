@@ -2,13 +2,12 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { commandSources } from "./command-package.mjs";
+import { commandSources, placed } from "./command-package.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const platform = ["choice", "core", "ieee", "input", "list", "names", "strings", "unicode", "utf8", "wide", "words"];
+const platform = ["choice", "core", "input", "list", "names", "unicode", "utf8", "words"];
 const files = new Map(platform.map(name => ["frontend/platform/" + name, "platform/" + name]));
 files.set("backend/libraries/bytes", "platform/backend/bytes");
-files.set("backend/src/platform/format", "platform/backend/format");
 
 function manifest(version) {
     return `[package]
@@ -59,6 +58,12 @@ export async function nativeCommand(destination, runtime, node) {
     await mkdir(destination);
     await install(destination, runtime, node);
     const inputs = await commandSources();
+    const { selfBuildSources } = await import("@tsonic/host/build");
+    for (const [path, text] of await selfBuildSources("utf8")) {
+        inputs.set(path, { text: placed(path, text), rules: null });
+    }
+    const bitcast = await readFile(join(root, "platform/bitcast.ts"), "utf8");
+    inputs.set("frontend/platform/bitcast.ts", { text: bitcast, rules: null });
     for (const [file, { text, rules }] of inputs) {
         const stem = file.slice(0, -3);
         const source = files.get(stem);
@@ -67,9 +72,6 @@ export async function nativeCommand(destination, runtime, node) {
         if (source !== undefined) {
             const body = await readFile(join(root, source + ".ts"), "utf8");
             await writeFile(out, body.replace('from "@platform/input"', 'from "../../frontend/platform/input"'));
-            if (["platform/ieee", "platform/wide", "platform/strings", "platform/backend/format"].includes(source)) {
-                for (const suffix of [".rules.json", ".rs"]) await cp(join(root, source + suffix), join(destination, "src", stem + suffix));
-            }
         } else {
             await writeFile(out, text);
             if (rules !== null) {
