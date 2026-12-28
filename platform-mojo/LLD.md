@@ -29,10 +29,11 @@ operation belongs to this module.
 | --- | --- | --- |
 | system/host.linux | checked runtime role `target.linux` | The selected CPU target determines the OS. |
 | os.targetArchitecture | std.sys.info.CompilationTarget.is_x86 | On the supported x86-64 and AArch64 hosts return x86_64 or aarch64. The common layer owns public spelling. |
-| process.programArguments | std.sys.arg.argv | Copy the immutable launch span in order, including argument zero. Keep no reference to the span. |
-| process.changeDirectory | std.os.chdir | Use the validated path and preserve failure. |
-| process.abortProgram | std.os.abort | Mojo ends abnormally by a target trap. It does not promise SIGABRT. |
-| process.finishProgram | std.sys.terminate.exit | Pass the selected signed status to the system after event delivery. |
+| process.programArguments | service:process.programArguments | Return the launch arguments in order including argument zero. |
+| process.changeDirectory | service:process.changeDirectory | Use the validated path once and preserve failure. |
+| process.abortProgram | service:process.abortProgram | End the process abnormally. Never return. |
+| process.finishProgram | service:process.finishProgram | Pass the signed exit status after event delivery. Never return. |
+| process.identityNumber | service:process.identityNumber | Preserve both selectors and all 32 unsigned bits. |
 | fs.createDirectory | std.os.mkdir | One component and one attempt with the supplied mode. Never precheck existence. |
 | fs.removeFile | std.os.unlink | The library calls unlink. It cannot remove a directory. |
 | fs.removeFolder | std.os.rmdir | Remove an empty directory only. |
@@ -95,10 +96,13 @@ operation. Import reader modules through `service:` with the module path
 and operation names of the input contract. A reader supplies the
 matching result shape. No handwritten payload, symbol or status mapping.
 
-- `process.identityNumber` calls `std.os.getuid` for the real user.
-  That call widens the unsigned 32-bit result to Int. Convert it back
-  without interpreting the high bit as a sign. Other credentials
-  require the generated process reader.
+All five process calls in §3 use the generated service. The public
+Mojo 1.3 argument span has no matching source result, and the abort
+and exit entry points have type parameters the reader cannot bind.
+The native descriptions of chdir and getuid lack the required safety
+facts. Keep one owner of each process operation. No standard-library
+fallback, extra unsafe acknowledgement or duplicate credential path.
+
 - `process/native.terminal` rejects negative descriptors. Use
   `std.os.isatty` to return null without a size query on a nonterminal.
   A terminal needs the service to query its size. Use the result of
