@@ -170,3 +170,29 @@ Keep polling, wakeup and task lifetime accounting out of these operations.
 Exercise acquire across close, duplicate close, two copies, last release,
 standard numbers, a renamed role and rejection of a substituted payload.
 Compile the five endpoint filesystem operations together.
+
+## 8. Executor storage and idle time
+
+Select loop.slot and loop.idle by the checked roles of shared part 16.
+In emit/adapters/runtime.ts and tree use one slot selection for the two
+scopes. Key it by closed payload type and scope. Aliases of that pair
+forward their factories to one routine. Keep §5's process storage.
+An executor slot accepts the shared representation selected for its
+payload, local or concurrent. A concurrent payload does not change the
+scope.
+
+In printer/runtime.ts use one thread-local optional owner for each
+executor slot. The runtime admits at most one active executor on a
+thread. Require that executor before lookup. On a miss, set the recursion
+guard only during the synchronous call. No borrow of the cell spans user
+code. On success install one wait::at_end action, publish the owner and
+return a clone. On failure leave the cell empty for retry. At shutdown
+take the owner out before calling its checked release. A later executor
+on this thread starts with an empty slot. Apply the same factory end
+rule as §5 on every path. Do not install an end action on a hit.
+
+Use wait::idle_time on the active executor. Return its cumulative
+nanoseconds as int64, saturating at the upper bound. No second clock.
+Check aliases, distinct closed types, simultaneous process and executor
+owners, recursion, retry, factory release, fresh executors and idle
+observation. Build the stack observation in the same consumer.

@@ -188,3 +188,23 @@ missing type. Check a public target character alias, Display with and
 without a colliding method and a conversion with both a fixed array
 and a missing wide integer overload. A numeric use still diagnoses
 the omission. Exercise the normal reader and the resulting Rust calls.
+
+## 10. By-value inputs with plain copyable storage
+
+A Rust by-value parameter needs only a source read when its exact
+representation is Plain and Rust implements Copy. Apply §7 to the
+complete closed type. Use the same proof for Self on that owner and
+recursively for a fixed array. Direct scalars still travel by value.
+Lend the source for the call and copy once into the native argument.
+No source ownership, escape, allocation or permission to copy the
+source type follows from this conversion. Keep the native empty-array
+conversion. A borrowed input remains a loan. Converted elements and
+types without both proofs keep their existing passing modes.
+
+In libraries/addresses.ts and libraries/forms.ts classify the argument
+before publishing its mode. In libraries/overloads.ts record the call
+scope. In emit/adapters/conversion.ts pass a supplied value or copy
+the reference at this call. Check a by-value byte array from a nested
+field, a public plain Copy record, an opaque Copy record and an input
+with a release. Retain both the array and the enclosing record for a
+later use and check the ordinary Rust call.
