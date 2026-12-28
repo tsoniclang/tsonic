@@ -230,7 +230,11 @@ function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, name:
     if (name === null) return null;
     const id = tree.bindings.add(new Binding(0, "environment", false, null));
     const record = tree.types.add(new Type(name, null, null, null));
-    if (reference) tree.markReference(id);
-    inputs.append(tree.parameters.add(new Parameter(id, new Type(reference ? "&" : "*mut", record, null, null))));
+    if (reference) {
+        tree.markReference(id);
+        inputs.append(tree.parameters.add(new Parameter(id, new Type("&", record, null, null))));
+    } else {
+        inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
+    }
     return id;
 }

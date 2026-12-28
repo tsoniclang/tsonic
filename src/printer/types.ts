@@ -150,6 +150,18 @@ export function adapterInputs(out: mut<Writer>, row: FunctionValue, environment:
     out.text("| ");
 }
 
+export function adapterBody(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
+    out.text(row.path);
+    out.text("(");
+    if (capture !== null) out.text(row.form.typed ? "&environment" : "_env.cast()");
+    for (let i: uint32 = 0; i < row.count; i += 1) {
+        if (i !== 0 || capture !== null) out.text(", ");
+        out.text("a");
+        out.text(decimal(i));
+    }
+    out.text(")");
+}
+
 export function adapterEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
     if (row.form.typed) return out.text(capture === null ? ")" : " })");
     out.text(", release: tsonic_runtime::function::");

@@ -189,3 +189,15 @@ export function main(): void {
     assert.doesNotMatch(body, /expect\("infallible end"\)/);
     run(project);
 });
+
+test("a replacement and an ordinary call use the stored callback convention", () => {
+    const { project, code } = checked(`
+export function main(): void {
+    const text = "aa";
+    const choose = true;
+    if (text.replaceAll(/a/, m => choose ? "b" : "c") !== "bb") throw new Error("callback");
+}`);
+    assert.match(code, /\|found\| Ok\(\{ let function = by; function\.call\(found\)/);
+    assert.doesNotMatch(code, /by\.environment\(\)/);
+    run(project);
+});

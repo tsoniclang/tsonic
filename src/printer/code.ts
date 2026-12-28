@@ -1,4 +1,4 @@
-import { adapterInputs, adapterEnd } from "./types.js";
+import { adapterInputs, adapterBody, adapterEnd } from "./types.js";
 import { addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -319,7 +319,9 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
 }
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
     const typed = row.form.typed;
-    if (!typed) out.text("unsafe { ");
+    if (!typed) {
+        out.text("unsafe { ");
+    }
     out.text(row.alias);
     if (capture === null) out.text(typed ? "::Plain(" : "::plain(");
     else {
@@ -336,15 +338,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
     }
     adapterInputs(out, row, capture !== null);
     if (!row.form.plain) openCall(out, row.effect);
-    out.text(row.path);
-    out.text("(");
-    if (capture !== null) out.text(typed ? "&environment" : "_env.cast()");
-    for (let i: uint32 = 0; i < row.count; i += 1) {
-        if (i !== 0 || capture !== null) out.text(", ");
-        out.text("a");
-        out.text(decimal(i));
-    }
-    out.text(")");
+    adapterBody(out, row, capture);
     if (!row.form.plain) closeCall(out, row.effect);
     adapterEnd(out, row, capture);
 }
@@ -353,18 +347,26 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
     if (!fails) out.text(".expect(\"verified infallible call\")");
     else if (propagate) out.text("?");
 }
-function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
-    const raw = rawPlace(tree, row.callee);
-    out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
-    plain(out, tree, row.callee, true);
-    if (raw) out.text(" }");
-    out.text(row.typed ? "; function.call(" : "; unsafe { (function.call())(function.environment()");
-    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        if (!row.typed || i !== 0) out.text(", ");
+function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propagate: boolean): void {
+    const typed = is<Rewrite>(row) ? row.form.typed : row.typed;
+    if (is<Rewrite>(row)) out.text("{ let function = by");
+    else {
+        const raw = rawPlace(tree, row.callee);
+        out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
+        plain(out, tree, row.callee, true);
+        if (raw) out.text(" }");
+    }
+    if (typed) out.text("; function.call(");
+    else {
+        out.text("; unsafe { (function.call())(function.environment()");
+    }
+    if (is<Rewrite>(row)) out.text(typed ? "found" : ", found");
+    else for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (!typed || i !== 0) out.text(", ");
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
-    out.text(row.typed ? ") }" : ") } }");
-    callResult(out, row.fails, propagate);
+    out.text(typed ? ") }" : ") } }");
+    if (is<Indirect>(row)) callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
     out.text("(");
@@ -410,7 +412,7 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
     out.text("; tsonic_runtime::pattern::rewrite(text, pattern, ");
     out.text(row.all ? "true" : "false");
     out.text(row.form.plain ? ", |found| Ok(" : ", |found| ");
-    out.text(row.form.typed ? "by.call(found)" : "unsafe { (by.call())(by.environment(), found) }");
+    indirect(out, tree, row, false);
     out.text(row.form.plain ? ")) }" : ") }");
     if (!row.fails) out.text(".expect(\"verified infallible replacement\")");
     else if (propagate) out.text("?");
