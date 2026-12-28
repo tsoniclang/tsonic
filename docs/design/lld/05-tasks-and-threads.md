@@ -510,9 +510,6 @@ on every exit including registration failure.
   aliases, two types and calls from independent executors.
 * timer.start registers one delay, including a later turn for zero.
   The reference flag controls loop lifetime. Closing revokes the alarm.
-  io.ready retains one verified endpoint for one direction until
-  delivery or close. io.reference controls current and later waits on
-  that resource. Endpoint retirement invalidates the registration.
 * diagnostics.stack reads Environment.StackTrace without interpretation.
 
 Exercise synchronous and late resume, registration and detach failure,
@@ -520,15 +517,19 @@ early close, abandoned and repeated stop, successful and failed workers,
 late answers, slot isolation and retry, timer reference and revocation,
 and endpoint retirement. Open bindings require the shared checked keys.
 
-### Readiness references
+### Suspension liveness
 
-Keep the reference flag in the endpoint identity. Set it on the
-executor. A waiting registration consults that identity at the point
-where the dispatcher decides whether pending background work keeps
-the loop alive. A timer has an immutable flag. A normal suspension
-always counts. Changing the flag alone never consumes readiness,
-unregisters an interest or changes a foreground wait. Use the same
-registration admission, retirement and late answer rules in all cases.
+Implement shared part 9 §6. Two-input suspend counts as referenced
+throughout its pending lifetime. With a third input keep the owned
+synchronous Boolean predicate in the registration. Re-evaluate on the
+owner outside the queue guard before deciding whether to wait. Recheck
+the ticket and queued work after the call. A thrown predicate offers a
+failure on that same ticket. Never call it after a signal or in detach.
+End its ownership on registration failure, completion or close exactly
+once. A false result withdraws just that contribution, with no change to
+the subscription or to an independent caller awaiting the result.
+Use the six shared liveness traces. Include both transitions during a
+wait, a query failure and an owner-thread check.
 
 ### The executor wait (shared part 9 §6)
 
@@ -541,59 +542,11 @@ milliseconds and bound each sleep by Int32.MaxValue. Recompute from
 the same deadline after each wake or interruption. This includes
 UInt32.MaxValue as a finite delay. Never allocate a Timer per task.
 
-Without descriptor interests the executor may sleep on its queue
-monitor until work or the first deadline. For descriptor waits use the
-installed wait provider selected by the shared command. Hold a single
-nonblocking close-on-exec wake pair for that executor. Register the
-reader in the provider. Publish work under the queue lock before
-signalling a sleeping executor. Coalesce pending wakes. Drop the lock
-for the wait only after marking the executor asleep. The provider
-drains the reader. Reset the mark and recheck the queue under lock. Never
-run a user callback under the lock.
-
-Keep a registration for each direction and lease. An immutable ticket
-identifies one generation even on reuse of a slot or descriptor. Capture
-the whole returned batch against the original snapshot before queuing
-reports. Ignore revoked tickets. Retire each interest on the executor
-before disposing its lease. A ready, hung up or failed descriptor
-allows a retry of the operation. Never read application data here.
-Poll may project these persistent registrations into a temporary batch.
-At shutdown close admission, detach pending tasks and finish posted
-callbacks even on failure. Close the wake pair last. No worker per
-endpoint, periodic readiness probes or discovery by package spelling.
-
-Check timer order, zero and maximum delays, early cancellation, worker
-posts racing sleep, both directions, reuse, a full wake pipe and a
-simultaneous deadline. Check files, pipes, watches, children and sockets,
-including preservation of the first byte on retry.
-
-### Realizing the wait ([ownership review](05a-executor-boundary.md))
-
-Request plan.executor for the installed compiler. Only a reachable
-io.ready requires the wait roots. Use plan.wait's set type and exact
-open, change, sleep, wake and close instance identities. Use ordinary
-selected calls with read arguments. Retain the owned set on the
-executor from first use through close and consume the returned token
-list before ending its storage. Never bind by function name. Report
-missing selection before emission. Include the descriptor part of
-Events only with io.ready.
-
-A registration owns one lease. The executor groups tickets by fd and
-direction. Give each live group a fresh nonzero UInt64 on membership
-change. Submit the two directions together. Zero removes a direction.
-The installed provider owns the OS interest table and the wake pair.
-Only wake may run on another thread. A full pair already signals.
-Failure to signal a sleeping executor is fatal. Check readiness with
-zero timeout once per ordinary ready batch. Sleep otherwise until the
-first deadline. An interrupted sleep returns to the deadline check.
-Zero in the answer denotes a drained wake. Ignore retired generations
-and duplicate tokens. Remove each reported group before queuing its
-tickets. The whole answer precedes any resumption.
-
-On exhaustion or failed change or sleep, retire the set before
-releasing any affected lease. Deliver failure to pending tickets and
-reopen lazily. Close and lease admission serialize on the endpoint.
-Transfer revocation callbacks out of the lock before calling them.
-The first of readiness, revocation and cancellation wins. The executor
-alone detaches a registration, then releases its lease. A stale report
-can neither post twice nor touch a subsequent lease.
+The common broker owns descriptor wait policy, tickets, generations,
+readiness delivery and fairness. Use the [executor boundary](05a-executor-boundary.md)
+for the exact handoff. Never run a continuation while holding the CLR
+queue monitor. After quiescence drain posted callbacks, preserving the
+first failure, then retire the broker. Check timer order, zero and maximum
+delays, early cancellation, worker posts racing sleep, both directions,
+reuse, a full wake pipe and a simultaneous deadline. Check files, pipes,
+watches, children and sockets, including the first byte on retry.
