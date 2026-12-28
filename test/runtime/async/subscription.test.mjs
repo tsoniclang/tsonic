@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { spawnSync } from "node:child_process";
 import { abandon, microtask, startBackground } from "../../../dist/runtime/library.mjs";
 import { suspend } from "../../../dist/runtime/suspension.mjs";
 
@@ -7,14 +8,12 @@ test("an early outcome cannot survive registration failure", async () => {
     const trace = [], original = new Error("entry");
     let late;
     const kept = name => Object.assign(() => trace.push(name), { release() { trace.push("end " + name); } });
-    assert.throws(() => suspend(resume => {
-        late = resume;
-        resume(null);
-        throw original;
-    }, kept("detach"), kept("question")), error => error === original);
+    const register = resume => { late = resume; resume(null); throw original; };
+    register.release = () => { trace.push("end register"); throw new Error("secondary"); };
+    assert.throws(() => suspend(register, kept("detach"), kept("question")), error => error === original);
     late(null);
     await Promise.resolve();
-    assert.deepEqual(trace, ["end detach", "end question"]);
+    assert.deepEqual(trace, ["end detach", "end question", "end register"]);
 });
 
 test("the first signal wins and detach can replace a failure", async () => {
@@ -55,4 +54,28 @@ test("a microtask releases its capture and joins the existing queue", async () =
     microtask(() => trace.push("b"));
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(trace, ["a", "end", "b", "c"]);
+});
+
+test("idle reentry preserves the other wait until a later unreferenced turn", () => {
+    const runtime = new URL("../../../dist/runtime/", import.meta.url).href;
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e", `
+        import { suspend } from "${runtime}suspension.mjs";
+        import { startBackground } from "${runtime}library.mjs";
+        let active = true, first = true;
+        const trace = [];
+        suspend(() => {}, () => trace.push("last"), () => {
+            if (first) {
+                first = false;
+                stop();
+            } else if (active) {
+                setTimeout(() => { trace.push("timer"); active = false; }, 10).unref();
+            }
+            return active;
+        });
+        const stop = startBackground(suspend(() => {}, () => trace.push("stop")));
+        process.on("exit", () => console.log(trace.join(" ")));
+    `], { encoding: "utf8", timeout: 3000 });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "stop timer last\n");
 });
