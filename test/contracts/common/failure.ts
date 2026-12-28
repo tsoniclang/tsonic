@@ -1,6 +1,6 @@
 import {
     AlreadyExists, CrossesDevices, FailureReport, HostFailure, NotDirectory, NotFound,
-    Other, PermissionDenied, failureText
+    Other, PermissionDenied, failureText, makeReport
 } from "./failure";
 
 function read(report: FailureReport): HostFailure {
@@ -14,10 +14,10 @@ function verifyCode(detail: HostFailure, expected: int32): void {
 }
 
 function sameText(): void {
-    let a = new FailureReport("same", "open", new HostFailure(new NotFound(), 0));
-    const b = new FailureReport("same", "open", new HostFailure(new NotDirectory(), "ENOTDIR"));
-    const c = new FailureReport("same", "open", new HostFailure(new PermissionDenied(), 13));
-    const d = new FailureReport("same", "open", new HostFailure(new AlreadyExists(), 17));
+    let a = makeReport("same", "open", new HostFailure(new NotFound(), 0));
+    const b = makeReport("same", "open", new HostFailure(new NotDirectory(), "ENOTDIR"));
+    const c = makeReport("same", "open", new HostFailure(new PermissionDenied(), 13));
+    const d = makeReport("same", "open", new HostFailure(new AlreadyExists(), 17));
     if (a.offered || b.offered || c.offered || d.offered) throw new Error("initial offer");
     const first = read(a);
     a.offered = true;
@@ -32,10 +32,10 @@ function sameText(): void {
 
 function checks(): boolean {
     sameText();
-    let pending = new FailureReport("same", "open", null);
+    let pending = makeReport("same", "open", null);
     if (pending.detail !== null) throw new Error("plain");
     pending.offered = true;
-    pending = new FailureReport("same", "close", new HostFailure(new Other(), null));
+    pending = makeReport("same", "close", new HostFailure(new Other(), null));
     const unknown = read(pending);
     if (pending.offered || pending.place !== "close") throw new Error("replaced report");
     if (!is<Other>(unknown.kind) || unknown.nativeCode !== null) throw new Error("other");

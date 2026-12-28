@@ -65,3 +65,7 @@ export function failureText(detail: HostFailure): string {
     if (is<string>(code)) return text + " (" + code + ")";
     return `${text} (${code})`;
 }
+
+export function makeReport(text: string, place: string, detail: HostFailure | null): FailureReport {
+    return new FailureReport(text, place, detail);
+}
