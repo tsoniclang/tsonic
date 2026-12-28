@@ -1931,3 +1931,11 @@ apply. Omit constructors from external classes that only the provider
 can create. Part 14 rejects construction with CALL05 when there is no
 constructor. A private declaration would require an actual native
 allocator and its contract.
+
+### Fresh state in timers and line readers
+
+Under the no-source rule of part 3, Alarm.plan in common/src/timers.ts
+and Reader.queue in node-js/src/readline/engine.ts use
+`origins<Mutex<Plan>, never>` and `origins<Mutex<Lines>, never>`.
+Each constructor creates fresh empty state. Neither field borrows from
+a constructor input. Every replacement must preserve that promise.
