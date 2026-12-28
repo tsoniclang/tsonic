@@ -1,6 +1,6 @@
 import { Wake } from "../events/wake";
 import { Waiters } from "../streams/wait";
-import { start } from "platform:timer";
+import { start } from "../timers/wait";
 
 class Ticket {
     readonly number: uint64;

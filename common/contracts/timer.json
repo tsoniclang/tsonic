@@ -1,6 +1,7 @@
 {
     "start": {
         "owner": "executor",
+        "targets": ["csharp"],
         "inputs": [
             {"name": "delay", "type": "uint32", "mode": "read", "escapes": false},
             {"name": "referenced", "type": "boolean", "mode": "read", "escapes": false}
@@ -12,6 +13,6 @@
         "requires": "nothing",
         "reason": "A cancellable deadline needs the executor's clock and alarm queue.",
         "behavior": "Wait delay milliseconds on the monotonic clock. Zero yields to a later turn. Keep the executor alive only when referenced. Closing the task cancels this alarm.",
-        "demand": "common/src/network/turns.ts#start"
+        "demand": "common/src/timers/wait.csharp.ts#alarm"
     }
 }
