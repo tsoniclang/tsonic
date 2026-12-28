@@ -121,7 +121,7 @@ endpoint is the one that started an outstanding operation. Never hold a
 guard across a wait, callback or close. A retired listener must not deliver
 to a later listen on the same server.
 
-Send and receive stream bytes through platform:io.write and read with no
+Send and receive stream bytes through common:io.write and read with no
 position. Interpret only a null write as a broken pipe. Retry a zero
 write or null read after platform:io.ready with the same endpoint and
 direction. No borrowed buffer crosses that wait. A short write advances the
@@ -131,14 +131,19 @@ accessor or close operation.
 
 ### 6.1. Calls reached by net, dgram and dns
 
-* Request an IP interface index only for a named scope. Pass an owned host
-  to asynchronous system resolution, with port, family, datagram selector
-  and hints. A reverse lookup returns a host and service together. Both are
-  system name-service operations, distinct from explicit DNS queries.
-* Establish a stream by one asynchronous connect. Datagram association is
-  a synchronous peer selection. Clear the peer with null. A stream cannot
-  use datagram disconnect. Borrow addresses only for synchronous calls and
-  transfer the value for pending work.
+* Request an IP interface index only for a named scope. Use
+  common:tasks/blocking for a system resolver call. One owned request
+  holds host, port, family, datagram selector and hints. A reverse query
+  takes one validated numeric Address and returns host and service. Both
+  ordinary platform calls borrow their inputs only on that worker.
+  Return the owned result to the requesting executor. Closing the wait
+  retires a late delivery, including its owned values.
+* Start a nonblocking stream connection exactly once. A true result is
+  complete. On false, await io.ready(port, true) then finishConnect(port)
+  once to check the actual connection error. Never infer success from
+  writability. A cancelled attempt closes its endpoint and registration.
+  Datagram association is synchronous. Clear the peer with null.
+  A stream cannot use datagram disconnect.
 * An IP listener opens a stream endpoint, selects address reuse, binds and
   starts listening before publication. Wait on read readiness after an
   empty accept. Compare the current handle after each suspension. Remove
@@ -230,7 +235,8 @@ cancellation group. The program default has its own slot. Parse a complete
 replacement list before changing state. Accept numeric addresses, IPv4
 with a port and bracketed IPv6 with a port. Omitted and zero ports mean 53.
 Only an unset list reads /etc/resolv.conf via the common file reader on
-Linux and macOS. Parse nameserver fields in order, stripping comments
+Linux and macOS. On macOS this file does not describe scoped resolvers.
+Use the system lookup path to follow scoped system resolution. Parse nameserver fields in order, stripping comments
 and separating fields on ASCII spaces and tabs. Preserve numeric scopes.
 Ignore malformed directives. Propagate a failed read. There is no
 implicit public fallback server. Each query takes a snapshot. Cancellation
