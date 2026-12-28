@@ -600,17 +600,7 @@ In the C# design, runtime async starts on the owning thread. A private exception
 | `s.value`, `g.value` | a place with a `PayloadStep` | |
 | `s.weak()`, `w.upgrade()` | `Call`, the receiver is read. The result of `upgrade` is `Shared<T> \| null`. | no |
 | `m.lock()` | `Call`, the receiver is read and the loan stays in the guard | yes, if this thread holds it already |
-| `a.load()`, `a.store(v)` | `Call`, the receiver is read | no |
-| `a.compareExchange(expected, desired)` | `Call`, read the receiver, take two scalars and return the scalar observed | no |
-
-For `Atomic<T>` both inputs and the result of `compareExchange` have type `T`, with the same domain and conversions as `store`. Evaluate receiver, expected and desired once in that order, even on mismatch. If preparation fails do not perform the operation. In one sequentially consistent step read the old value and store desired exactly when old equals expected. Return old on both paths. Another writer cannot intervene between the comparison and the write. There is no spurious failure. The result gives no fact about a later read.
-
-    const winner = new Atomic<int32>(0);
-    const first = winner.compareExchange(0, 7);   // 0, stores 7
-    const later = winner.compareExchange(0, 9);   // 7, leaves 7
-
-A separate load and store would let two threads claim the same value. Only the [single-thread proof](24-native-targets.md#4-structure) permits ordinary storage. Check matching and mismatching operands, equal replacements, all atomic types, wrong arity and type, failure during preparation and contention for one claim.
-
+| [Atomic operations](#ordered-atomic-access) | `Call` with checked order and operands | no |
 
 - A payload must not depend on anything: `keeps` is true for the input of all three constructors, so `verify/releases/retention` gives ORIGIN02. A store through `g.value` goes to a persistent place, by the same rule as a store into a `@reference` object.
 - A payload that has to be finished is FINISH02 at the `new` ([open ownership](05-generics.md#open-ownership)).
@@ -629,14 +619,6 @@ The source of a loop is held in the same way until the loop is left ([part 15](1
 A guard is a slot that is released at the end of its block. Its payload is storage of this slot. So a loan of `g.value` cannot leave the block: that is ORIGIN02 with the declaration, from the rules of part 3.
 
 While a guard lives, a change or a move of the mutex is LOAN02 at the change, with the declaration of the guard. It is not reported at the end of the block, because the release is certain. LOCK02 is at the declaration of the second guard, with that of the first: the loan of the new guard has one entry, and a guard that is held has the same region as its only entry. A copy of a Shared still reaches the same payload. Keep a known mutex identity through this copy and field projections, including field zero. In `function f(m: Shared<Mutex<int32>>): void { const q = copy(m); using a = m.value.lock(); using b = q.value.lock(); }` the second lock is LOCK02. Where equality is uncertain, check at run time and fail only on actual reentry.
-
-**Wide integers.** Exclude `int128` and `uint128` from the atomic
-payload domain on every target. Report RESOURCE01 at the type or
-construction and suggest `Mutex<int128>` or `Mutex<uint128>` respectively.
-A checked scalar or a 16-byte storage layout supplies no portable
-indivisible operation. Never hide a blocking lock to implement a wide
-integer cell. This exclusion does not by itself promise lock freedom for
-other widths.
 
 ### Predicate waits
 
@@ -686,6 +668,113 @@ caught while holding its original lock and one final unlock on every exit.
 Reject a live payload borrow and stale narrowing. JavaScript refuses
 a reached factory, wait or signal without a condition provider at target selection
 (`JS_PROVIDER`). Unused declarations need no provider.
+
+### Ordered atomic access
+
+`Atomic<T>` accepts booleans, integers through 64 bits and the admitted `pointer.Pointer` role with one `Plain`
+element argument. Resolve aliases first. Test the registered declaration,
+never its spelling or representation. A raw pointer as payload does not
+make raw pointers static arguments. Use the same payload predicate for
+named types and construction. Keep the scalar static-bound check separate.
+Refuse floats, records, optional addresses, references and an unproved
+open type with RESOURCE01. Reject 128-bit integers on every target at
+compile time. Recommend `Mutex<int128>` or `Mutex<uint128>` respectively.
+A 16-byte layout alone supplies no portable indivisible operation. Never
+hide a blocking lock to emulate a wide integer cell.
+Moving a cell preserves identity. A read
+loan of the cell suffices for every operation. Copying the payload
+neither copies the cell nor shares ownership of any pointee.
+
+| Member | Values before the order | Result and effect |
+| --- | --- | --- |
+| `load` | none | T observed |
+| `store` | T | void, replace |
+| `exchange` | T | previous T, replace |
+| `compareExchange` | expected T, desired T | previous T, replace on equality |
+| `fetchAdd` | T, integers only | previous T, add modulo `2^width(T)` |
+
+Read the receiver and then each value once in source order, including
+desired on a mismatch. Use the ordinary conversions to T. Complete
+preparation before the effect. Failure leaves the cell unchanged and
+uses the existing release route. A read-modify-write observes the
+immediately preceding value in that cell's modification order, even
+when the result replaces it with equal bits. Comparison is strong.
+Mismatch is a load. There is no spurious failure. The observed value
+never narrows a later read. No intermediate read or write is visible.
+
+An order is an ordinary constant expression in the `uint8` domain.
+Use [static evaluation](07-evaluation.md#values-required-by-types).
+The names in the table are examples. Equal constant values have the
+same meaning regardless of name, qualification, import or alias. Resolve
+an open static term when its instance closes. Reject a dynamic expression
+and an unknown value at the order argument. Retain only the checked order
+in the call. A library can use the same constants as ordinary arguments.
+
+Omit the trailing order for sequential consistency. For compare-exchange
+the first order governs success. Derive an omitted failure order by
+dropping the release part (Release gives Relaxed, AcqRel gives Acquire,
+SeqCst stays SeqCst). A second explicit order must be in the last column.
+
+| Example constant | Value | Load | Store | Successful update | Failure orders allowed on comparison |
+| --- | --- | --- | --- | --- | --- |
+| `Relaxed` | 0 | yes | yes | yes | Relaxed |
+| `Acquire` | 1 | yes | no | yes | Relaxed, Acquire |
+| `Release` | 2 | no | yes | yes | Relaxed |
+| `AcqRel` | 3 | no | no | yes | Relaxed, Acquire |
+| `SeqCst` | 4 | yes | yes | yes | Relaxed, Acquire, SeqCst |
+
+A cell has a single coherent modification order consistent with
+happens-before. Relaxed gives atomicity and coherence alone. Release
+publishes preceding actions. Acquire observing that release, or a member
+of its release sequence of contiguous read-modify-writes, synchronizes
+with it. AcqRel combines both halves on an update. SeqCst accesses and
+library fences with that order additionally participate in a single total order consistent with
+strong happens-before and coherence, as in the C++20 atomic and fence
+rules. A release fence before a write can supply the release side and
+an acquire fence after the observing read can supply the acquire side,
+including when both sides use library fences. Two fences alone transfer nothing.
+A target may strengthen orders. It cannot split an update, invent a
+weaker order or implement a process-wide order with independent cell
+locks alone. No operation promises lock freedom. An exclusive implementation
+must synchronize all accesses to the same cell, preserve the total order
+and run no user code inside the operation. Only the [single-thread
+proof](24-native-targets.md#4-structure) permits ordinary storage when
+no externally observable synchronization remains.
+
+`Atomic<Pointer<U>>` synchronizes address values only. Compare by address
+within the target's address space and preserve the actual pointer read,
+including provenance. A target may carry the address as one word where
+public platform conversions preserve usable pointer identity and
+provenance. Refuse the reached operation if the representation cannot
+preserve these guarantees. No pointer arithmetic, implicit pin,
+dereference or new access rights. The cell can be sent and shared.
+This grants no independent transfer capability to Pointer. Allocate,
+publish, retire and reclaim under the obligations of [part 30](target-access/30-memory.md#3-raw-addresses).
+Equality cannot prove allocation identity after reuse.
+
+```ts
+import { Pointer } from "@tsonic/pointers";
+import { Atomic } from "lang:threads";
+const AcqRel: uint8 = 3;
+
+function detach(cell: Atomic<Pointer<uint8>>, empty: Pointer<uint8>): Pointer<uint8> {
+    return cell.exchange(empty, AcqRel);
+}
+```
+
+`types/builtins/operations` owns operation identities. `typing/rows/offers`
+selects the available family and `typing/resources` checks domain,
+operands and order once. Publish [checked call facts](program/checked-program.md#atomic-call-facts).
+No member for the domain gives FIELD04, wrong arity CALL02, wrong
+operand BODY02 and an illegal order ORDER01 at the argument. For example,
+with `a: Atomic<int32>`, reject `a.load(Release)`,
+`a.store(0, Acquire)`, `a.compareExchange(0, 1, Release,
+Acquire)` and `a.load(5)`. A constant alias of `Acquire` is valid for load.
+A runtime `uint8` parameter is invalid there. Reject `fetchAdd` on a
+boolean or pointer and `new Atomic<float32>(0)`. Test every row, default
+and explicit ordering, signed boundaries, failed preparation, one winner
+under contention, publication through a release sequence and fences,
+and address exchange without dereference.
 
 ## 8. External operations
 
@@ -751,6 +840,7 @@ UNSAFE03 uses the values that typing knows. If the value is only known in an ins
 | LOCK01 | a lock is taken in a `using` | typing/branches/guards |
 | LOCK02 | no second lock of the same mutex | verify/checks/loans |
 | SEND01 | what goes to another thread can go there | signatures/types/threads, verify/obligations/threads |
+| ORDER01 | dynamic, unknown or incompatible memory order | typing/resources |
 | RESOURCE01 | the types that `Atomic`, `Shared` and `Mutex` accept | signatures/types/named-types, typing/resources/resources |
 | EXTERNAL01, EXTERNAL02 | a contract fits the declaration | signatures/inputs/external |
 | UNSAFE01 to UNSAFE03 | an acknowledgement stands at the call that needs it, and no condition is known to be false | typing/calls/externals, instances/checks |

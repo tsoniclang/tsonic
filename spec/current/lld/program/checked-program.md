@@ -515,15 +515,17 @@ The provider owns the [join and wait](../09-concurrency.md#scoped-threads).
 | --- | --- | --- | --- |
 | All calls | Take actuals once in column order. `own` transfers the value. `read` or `edit` passes the right to read or change the indicated referent. A constant or scalar passed by value supplies the same read without borrowing its storage. A question mark permits an omitted argument. | The call owns the inputs until it transfers or ends them. End temporary rights on return or failure except those carried by the result. Keep any dependent backing. End unused owned inputs on both ways. A result is put only on success. | Ordinary success goes next. `none` excludes a direct error. `failed` is the error of the call. A failed end follows its own FailedEnd. Cleanup of the result or other temporaries has its own way. |
 | `builtShared` | own value | Put value in fresh shared storage. Give its first strong owner. | none |
-| `builtAtomic` | own value | Put the initial scalar into a fresh atomic. Give the atomic. | none |
+| `builtAtomic` | own value | Put the initial scalar or address into a fresh atomic. Give the atomic. | none |
 | `builtMutex` | own value | Put value in a fresh unlocked mutex. Give the mutex. | none |
 | `builtError` | own message | Put message in a new error. Give the error. | none |
 | `builtErrorText` | read error | Read message. Give text. | none |
 | `builtWeaken` | read strong | Acquire and give one weak claim. Do not extend payload lifetime. | none |
 | `builtUpgrade` | read weak | Acquire and give a strong claim atomically if alive, otherwise give null. | none |
-| `builtLoad` | read atomic | Read the synchronized value. Give that scalar. | none |
-| `builtStore` | read atomic, own scalar | Change only its synchronized contents. Put scalar. | none |
-| `builtCompareExchange` | read atomic, own expected, own desired | Give the old scalar. Put desired exactly on equality with expected, in the same atomic step. | none |
+| `builtLoad` | read atomic | Give the observed T. | none |
+| `builtStore` | read atomic, own T | Put T. Give void. | none |
+| `builtAtomicExchange` | read atomic, own T | Put T and give the old T. | none |
+| `builtCompareExchange` | read atomic, own expected T, own desired T | Give the old T. Replace it with desired exactly on equality, in the same atomic step. | none |
+| `builtFetchAdd` | read atomic, own integer T | Give old T and add modulo `2^width(T)` in the same operation. | none |
 | `builtLock` | read mutex | Exclude a repeated lock on the same known payload. Acquire the lock. Lend its protected access through the guard. Give guard with one unlock due. | failed on acquisition error, without guard or unlock |
 | `builtCount` | read collection | Read live count. Give the number. | none |
 | `builtAdd` | edit list, own item | Change length and any relocated storage. Put item at old length. | none |
@@ -605,6 +607,51 @@ The provider owns the [join and wait](../09-concurrency.md#scoped-threads).
 | `builtIsAbsent` | read unknown | Read absence tag. Give boolean. | none |
 | `builtReplaceValue` | edit place, own value | Change whole referent. Take old value with all rights. Put new one. Give old without ending it. | none |
 
+### Atomic call facts
+
+`a.store(v, Release)` and `a.store(v)` have the same receiver
+and value inputs but different synchronization requirements. A normal
+load followed by a store cannot express `a.fetchAdd(1)`. Keep one
+`Call`. Its `BuiltInTarget.operation` selects the row above. Its closed
+receiver type supplies the payload type, width, signedness or pointer
+identity. Keep `view` absent.
+`BuiltInTarget.orders: AtomicOrders | null` is present exactly for
+loads, stores and atomic updates. It has `success: MemoryOrder`
+and `failure: MemoryOrder | null`, with failure present exactly for
+compare-exchange. The five identities and legal pairs are in
+[part 9](../09-concurrency.md#ordered-atomic-access). Store the resolved
+orders, including defaults. A comparison mismatch returns normally.
+Order constants occupy no runtime operands. Constructor initialization precedes publication
+and has no order pair. No 128-bit payload reaches a writer.
+
+Verify the row against the shared domain and order tables, input count,
+modes, exact closed types and result. Reject an order on a collection
+exchange, a missing mismatch order, a release load, an unregistered
+pointer nominal or a pointer arithmetic update. Test the default pair,
+distinct success and mismatch orders, and a throwing desired expression
+with observable cleanup before entry. Each reached access is observable,
+including an unused load or update result. No allocation, suspension,
+loan, additional release or language failure arises from the operation
+itself. Never fold an access during constant evaluation.
+
+For `fetchAdd` return the old value observed by the one update.
+Rust `fetch_add`, Mojo `fetch_add` and JavaScript `Atomics.add` do so
+directly. For C# `Interlocked.Add`, subtract the saved increment from
+the returned sum in unchecked arithmetic at the element width. Never
+reread the cell. A widened carrier must preserve the specified width
+on every operation, including comparison after wrap.
+
+Rust uses typed atomics where supported, including AtomicPtr.
+C# uses Interlocked or a synchronized cell and a full barrier where
+needed. Mojo uses width-correct ordered primitives or a synchronized
+cell. Use a common synchronization domain for wide fallback cells and
+preserve ordering with native operations. JavaScript may use ordinary
+local storage only under the single-thread proof. Refuse a reached
+operation without an implementation at target selection with its source
+site and missing guarantee. Raw pointers retain the import restriction
+of part 30. Never infer orders from source text, argument count or a
+target's available instructions.
+
 ### Results
 
 Read with [scalar operations](#scalar-operations), [text, patterns and faults](#language-faults) and the steps above. Call names omit `built` unless ambiguous.
@@ -615,7 +662,7 @@ Read with [scalar operations](#scalar-operations), [text, patterns and faults](#
 | ArrayFill | Zero extent needs no default. Otherwise initialize each element independently to numeric zero (positive for floats), false, null for nullable types or a filled array recursively. |
 | Part, PartToChange, Split, Exchange | Use source-relative half-open ranges. Split at i yields [0,i) then [i,count), including empty halves. Exchange checks i before j even when equal. |
 | Reserve | Request total capacity without changing count or order. Grow once if short and capacity is controlled. Otherwise only evaluate inputs. |
-| Shared, Atomic, Mutex, Weaken, Upgrade, Load, Store, CompareExchange, Lock | Close upgrades atomically at the last strong release before ending the payload once. Atomic loads, stores and compare-exchanges are sequentially consistent. Unlock releases to the next acquisition. Other owners wait. Same-execution reentry including callbacks fails before waiting. No poisoning or rollback. |
+| Shared, Atomic, Mutex, Weaken, Upgrade, Load, Store, AtomicExchange, CompareExchange, FetchAdd, Lock | Close upgrades atomically at the last strong release before ending the payload once. Apply the [atomic call facts](#atomic-call-facts) to each ordered operation. Unlock releases to the next acquisition. Other owners wait. Same-execution reentry including callbacks fails before waiting. No poisoning or rollback. |
 | Background, entry | End the result once. Report task or result-end failure as uncaught on that thread, subject to its listener, even after main returns. Bypass the caller’s catch. Uncaught program failure exits with status 1 and a line `Error: <text>` on standard error. Library errors may retain the platform name. Location and trace may surround the line. In `function main(): void { failLater(); }`, a later unhandled failure of `failLater()`, or of `send()` in its place, is reported and exits 1. |
 | Join, builtJoin | Concatenate in order. No parts give `""`. Only builtJoin inserts separators, exactly between neighbors. Spell `true`, `false` and unpadded decimal integers without leading plus. |
 | Join of a float | Spell `0`, `-0`, `NaN`, `Infinity` and `-Infinity` literally. Otherwise use the fewest significant decimal digits rounding back in the original format, then nearest, then last digit even. Prefix minus for negatives. Use fixed notation for chosen magnitudes in [10⁻⁶,10²¹). Else use one leading digit and `e` with signed unpadded exponent. Use a point only before fractional digits. For `x = -0.0`, interpolating `${x}` and `n=${x}` gives `-0` and `n=-0`. Interpolating `1.0e-6`, `1e-7` and `float64(0.00000015)` gives `0.000001`, `1e-7` and `1.5e-7`. |

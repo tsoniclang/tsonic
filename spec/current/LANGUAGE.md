@@ -618,6 +618,43 @@ Create `const changed = condition(state);` once for both participants.
 Neither stores a notification for a later wait. A guard from another mutex
 fails before unlock. No loan into the protected value may span a wait.
 
+### Atomic access
+
+An `Atomic<T>` holds a boolean, an integer through 64 bits or a raw `Pointer<U>`.
+Use `Mutex<int128>` or `Mutex<uint128>` for 128-bit integers. Each
+operation acts on one cell. Omitting order arguments gives sequential
+consistency. For [explicit ordering](lld/09-concurrency.md#ordered-atomic-access)
+use ordinary constants. These examples declare them locally to show
+their values. An imported constant of the same value works identically.
+
+```ts
+import { Atomic } from "lang:threads";
+
+const Relaxed: uint8 = 0;
+const Acquire: uint8 = 1;
+const Release: uint8 = 2;
+const AcqRel: uint8 = 3;
+const SeqCst: uint8 = 4;
+
+function claim(hits: Atomic<uint32>): uint32 {
+    return hits.fetchAdd(1, Relaxed);
+}
+function publish(ready: Atomic<boolean>): void {
+    ready.store(true, Release);
+}
+function observe(ready: Atomic<boolean>): boolean {
+    return ready.load(Acquire);
+}
+function change(state: Atomic<int32>): boolean {
+    return state.compareExchange(0, 1, AcqRel, Acquire) === 0;
+}
+```
+
+`exchange`, `compareExchange` and `fetchAdd` return the old
+value. A failed comparison leaves the cell alone. Integer addition wraps at
+the width of T. Publishing an address cannot keep an allocation alive.
+Access through it still requires the [raw address obligations](lld/target-access/30-memory.md#3-raw-addresses).
+
 ### Return boundaries
 
 A return value must start on the same line as `return`. A line terminator
