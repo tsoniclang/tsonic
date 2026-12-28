@@ -49,7 +49,7 @@ class Request {
     names: string[];
     queued: boolean;
     all: boolean;
-    index: uint32 | null;
+    library: Library | null;
 
     constructor(folder: string, module: string) {
         this.folder = folder;
@@ -57,7 +57,7 @@ class Request {
         this.names = [];
         this.queued = false;
         this.all = false;
-        this.index = null;
+        this.library = null;
     }
 }
 
@@ -65,14 +65,12 @@ class Sources {
     private pending: uint32[];
     private lookup: Map<string, uint32>;
     private queue: Request[];
-    private modules: Library[];
     private known: Map<string, uint32>;
 
     constructor() {
         this.pending = [];
         this.lookup = new Map<string, uint32>();
         this.queue = [];
-        this.modules = [];
         this.known = new Map<string, uint32>();
     }
 
@@ -84,6 +82,10 @@ class Sources {
             this.lookup.set(key, index);
             this.queue.add(new Request(folder, module));
         }
+        this.include(index, name);
+    }
+
+    private include(this: mut<Sources>, index: uint32, name: string): void {
         if (this.queue[index].all) return;
         if (name.isEmpty) this.queue[index].all = true;
         else {
@@ -109,37 +111,31 @@ class Sources {
             }
             const key = lib.instance + "\u0000" + lib.module;
             const known = this.known.get(key);
-            if (known !== null && this.queue[i].index === null) {
-                this.queue[i].index = known;
-                const original = this.modules[known].module;
-                if (this.queue[i].all) this.ask(folder, original, "");
-                else {
-                    let names: string[] = [];
-                    for (const name of this.queue[i].names) names.add(name);
-                    for (const name of names) this.ask(folder, original, name);
+            if (known !== null && known !== i) {
+                // Every later dependency from this spelling widens the same selection.
+                this.lookup.set(folder + "\u0000" + module, known);
+                if (this.queue[i].all) this.include(known, "");
+                else for (let j: uint32 = 0; j < this.queue[i].names.count; j += 1) {
+                    const name = this.queue[i].names[j];
+                    this.include(known, name);
                 }
                 continue;
             }
-            this.queue[i].index = known ?? this.modules.count;
-            if (known === null) this.known.set(key, this.modules.count);
+            if (known === null) this.known.set(key, i);
             for (const row of lib.references) this.ask(folder, row.module, row.name);
             for (const row of lib.forwards) this.ask(folder, row.module, row.target);
-            if (known === null) this.modules.add(move(lib));
-            else this.modules[known] = move(lib);
+            this.queue[i].library = move(lib);
         }
         return true;
     }
 
-    find(folder: string, module: string): uint32 | null {
-        const index = this.lookup.get(folder + "\u0000" + module);
-        return index === null ? null : this.queue[index].index;
-    }
-
     forwarded(folder: string, module: string, name: string): string | null {
-        let at = this.find(folder, module);
+        let at = this.lookup.get(folder + "\u0000" + module);
         let wanted = name;
-        for (let i: uint32 = 0; i < this.modules.count && at !== null; i += 1) {
-            const lib: borrow<Library> = this.modules[at];
+        for (let i: uint32 = 0; i < this.queue.count && at !== null; i += 1) {
+            const request: borrow<Request> = this.queue[at];
+            const lib: borrow<Library | null> = request.library;
+            if (lib === null) return null;
             for (const item of lib.items) {
                 if (item.owner.isEmpty && item.name === wanted) return item.id;
             }
@@ -149,7 +145,7 @@ class Sources {
             at = null;
             for (const row of lib.forwards) {
                 if (!row.exported || row.name !== wanted) continue;
-                at = this.find(folder, row.module);
+                at = this.lookup.get(request.folder + "\u0000" + row.module);
                 wanted = row.target;
                 break;
             }
@@ -163,7 +159,9 @@ class Sources {
         let unavailable = new Map<string, string>();
         let users = new Map<string, string[]>();
         let work: string[] = [];
-        for (const lib of this.modules) {
+        for (const request of this.queue) {
+            const lib: borrow<Library | null> = request.library;
+            if (lib === null) continue;
             for (const gap of lib.omissions) {
                 unavailable.set(gap.id, gap.reason);
                 work.add(gap.id);
@@ -190,11 +188,9 @@ class Sources {
 
     write(question: Question, answer: mut<Answer>): void {
         const omissions = this.omitted();
-        let sent = new Set<uint32>();
         for (const request of this.queue) {
-            const index = request.index;
-            if (index === null || !sent.add(index)) continue;
-            const lib: borrow<Library> = this.modules[index];
+            const lib: borrow<Library | null> = request.library;
+            if (lib === null) continue;
             answer.module(lib.instance, lib.module, lib.module, lib.content);
             for (const item of lib.items) {
                 if (!item.pointer || omissions.has(item.id) || omissions.has(item.owner)) continue;
@@ -217,14 +213,22 @@ class Sources {
             for (const row of lib.forwards) {
                 const id = this.forwarded(request.folder, row.module, row.target);
                 if (id === null) return answer.refuse("RUST_LINK", "Unresolved crate export " + row.module + "::" + row.target);
-                if (!omissions.has(id)) reference(answer, row.name, id, row.exported);
+                if (omissions.has(id)) continue;
+                if (row.exported) answer.pass(row.name, id);
+                if (row.local) answer.refer(row.name, id);
             }
         }
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {
             const use: borrow<Use> = question.uses[i];
-            const index = this.find(use.folder, use.specifier);
-            if (index === null) answer.missing(i, "No Rust file for module " + use.specifier);
-            else answer.found(i, this.modules[index].instance, this.modules[index].module);
+            const index = this.lookup.get(use.folder + "\u0000" + use.specifier);
+            if (index !== null) {
+                const lib: borrow<Library | null> = this.queue[index].library;
+                if (lib !== null) {
+                    answer.found(i, lib.instance, lib.module);
+                    continue;
+                }
+            }
+            answer.missing(i, "No Rust file for module " + use.specifier);
         }
     }
 }

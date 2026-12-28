@@ -207,6 +207,7 @@ export class Forward {
     readonly module: string;
     readonly target: string;
     readonly exported: boolean;
+    local: boolean;
 
     readonly exposed: string;
     constructor(name: string, path: string, exported: boolean, exposed: string) {
@@ -216,6 +217,7 @@ export class Forward {
         this.module = parts.join("::");
         this.name = name;
         this.exported = exported;
+        this.local = !exported;
     }
 }
 

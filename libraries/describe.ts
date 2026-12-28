@@ -223,7 +223,8 @@ export class Reader {
             }
             const visible = lib.forwards[i].exposed;
             if (!this.exposed.has(resolved)) this.exposed.set(resolved, visible);
-            const next = new Forward(lib.forwards[i].name, resolved, lib.forwards[i].exported, visible);
+            let next = new Forward(lib.forwards[i].name, resolved, lib.forwards[i].exported, visible);
+            next.local = lib.forwards[i].local;
             lib.forwards[i] = move(next);
         }
     }
@@ -345,7 +346,8 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
                 const marker = new Marker(lib.instance, home.path, true);
                 lib.add(marker.describe(name));
             } else if (home.item === 0 && homes.redirects.has(home.path)) {
-                lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", true, home.path));
+                const exported = requested.count === 0 || wanted.has(name);
+                lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", exported, home.path));
             } else if (repeated.has(name)) {
                 let item = new Item(lib.instance, name, home.path, "");
                 item.reason = "multiple Rust items have this spelling";
@@ -368,6 +370,9 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
 }
 
 function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, types: Set<string>, written: mut<Set<string>>): void {
+    for (let i: uint32 = 0; i < lib.forwards.count; i += 1) {
+        if (types.has(lib.forwards[i].exposed)) lib.forwards[i].local = true;
+    }
     if (types.has("alloc::ffi::c_str::CString") && written.add("CString")) {
         lib.forwards.add(new Forward("CString", "alloc::ffi::c_str::CString", false, "std::ffi::CString"));
     }
