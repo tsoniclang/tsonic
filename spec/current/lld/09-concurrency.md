@@ -101,7 +101,7 @@ For the facts of typing, an `await` is a call without arguments, and `await` and
 
 **Closed.** Start, Await, Yield and Advance with Produce and waits can close at a pause. Skip the handlers around the pause. Close the outstanding work first or test IfReady at Yield. A failure uses the action’s FailedEnd, never the failed delivery. Preserve closing until a checked arrival ends it. A new handler inside a finalizer can still handle its own error.
 
-FINISH02 needs no new code: an exit of the `closed` edge lists what is still owned. It is at the suspension, with the declaration of the owner. For `Start` it is at the `*`, with the parameter.
+FINISH02 needs no new code: an exit of the `closed` edge lists what is still owned. It is at the suspension, with the declaration of the owner. For `Start` it is at the `*`, with the parameter. When the duty depends on a type argument, apply [the closed-instance rule](03-ownership.md) with this suspension or start as the related site.
 
 **Failure of cleanup.** Check the actual occupied parts, hooks, task and producer close effects and unknown dynamic payloads. At each fallible action follow its own FailedEnd under the active waiting and closing context. This includes actions executing on an error path and before arrival at a jump. An escape replaces the error after accounting for any displaced value. A failed end can reach a handler to which no ordinary operation fails. Do not group these transfers by operation.
 
@@ -876,5 +876,5 @@ Methods and arrows with `async`, generators and `for … of` follow the same rul
 - A yielded value gets the element type as its expected type, like a returned one: `yield 1` is a `uint8` in a `Sequence<uint8>`.
 - If the result of an async function depends on a loan in one of its inputs, the finding is at the call that passes a loan of something that ends (ORIGIN02), as for any function that keeps an input.
 - A loan that a suspension has ended is SUSPEND03 at the use that needs it, with the whole place, for example `v.n`. If there is no such use, there is no finding.
-- An owner of an open type that lives across an `await` is FINISH02 at the `await`. For `p.n = await load()` with an unsupported borrowed input p, SUSPEND03 is at the assignment.
+- An owner of an open type that lives across an `await` carries its [conditional duty](05-generics.md#open-ownership) onto the cancellation edge. For a finish owner still live on that edge, require FINISH02 at the closed application with the `await` as related site. For an ordinary owner check its release on cancellation. For `p.n = await load()` with an unsupported borrowed input p, SUSPEND03 is at the assignment.
 - `await` of something that is not a task is SUSPEND02, also if the operand could not be moved. Each lock call at a wrong place has its own LOCK01.

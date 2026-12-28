@@ -241,6 +241,10 @@ A result is held for delivery until cleanup permits the caller to receive it. Ex
 
 A value that must be finished has no release. If a slot of such a type is `Full` or `Maybe` on an edge out of its scope, or before a write, this is FINISH02 at the operation of the edge, with the declaration of the slot.
 
+**An end that depends on a type argument.** Keep the owner, its state, the edge and the source site in the open body. A known duty still gives the finding above, even in an unused definition. When only the choice of a type argument can make the value require explicit completion, check that duty in [each closed instance](05-generics.md#open-ownership). Keep the possible effects of release in the open proof. Check initialization, moves, holes, loans and the order of cleanup there as usual.
+
+On each reachable edge of the closed body, apply the rule above to the actual type and the possible live arms. Include replacement, fallthrough, return, failure, cancellation and close at any suspension. A live owner that now requires explicit completion gives FINISH02 at the application requesting that instance, related to the operation or closing brace where ownership ends. Never generate an implicit release for it. Otherwise use the ordinary release plan, including its flag, order and failure destination. An owner already transferred on that path owes nothing.
+
 **Lists by scope.** At each departure account for exactly the parts still owned. Preserve the prescribed order and each failure destination, including on an empty list. For `const a=open(); const b=open();` a failure of the second call ends only a. The [checker method](details/03-checker.md#2-scope-ends-and-field-order) describes how to share work.
 
 **Before a write.** Use Replacement from part 0. An occupied place can have an empty list of language ends. A failure of the old end leaves the new value installed.
@@ -419,6 +423,7 @@ Use the public project entry and real emitted modules for construction, reads an
 - If one call has two independent access conflicts, each gets its own finding.
 - A part of a condition that never returns is a way out of its own: with `if (a || fail()) { return; }` an owner that nobody finishes is FINISH02 at `fail()` and at `return;`.
 - FINISH02 for a value in shared storage relates to the class that has to be finished.
+- An open `put<T>(value: owned<T>)` can fail before transferring `value`. A closed use with an ordinary owner releases it on failure. The same use with a finish owner gives FINISH02 at the application, related to the failing operation. Transfer before failure leaves no duty for that owner.
 - FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. If the final step names a declared field, relate the finding to that field, also after a loan or an index. Otherwise use the declaration of the root.
 - DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
 - A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
