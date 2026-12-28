@@ -1,4 +1,5 @@
 import { network } from "./network.mjs";
+import { threadRules } from "./threads.mjs";
 
 const sockets = network({ resolution: true, sockets: true });
 
@@ -9,7 +10,7 @@ export const roots = {
     "src/descriptor.ts": ["readAt", "writeAt", "readSome", "writeSome", "statFile", "waitReady"],
     "src/fs.ts": [
         "statNumbers", "readLink", "removeFile", "removeFolder",
-        "removeTree", "rename", "createLink", "createDirectory",
+        "removeTree", "rename", "createDirectory",
         "changeOwner", "accessPath", "changeTimes", "fileSystemNumbers", "directoryEntries",
         "open", "statFile", "truncateOpen", "syncFile"
     ],
@@ -18,7 +19,6 @@ export const roots = {
         "processNumber", "identityNumber", "signalProcess", "setNumber", "groupNumbers",
         "setSupplementary", "initializeGroups", "addressLimit", "resourceNumbers", "taskSnapshot", "accountNumber"
     ],
-    "src/system/accounts.ts": ["lookup", "resolve"],
     "src/date.ts": ["zone"],
     "src/process/native.ts": ["terminal"],
     "src/bridge/io.ts": ["standard", "close", "acquire", "release", "descriptor", "read", "write", "waitReady"],
@@ -29,6 +29,7 @@ export const roots = {
 };
 
 export const bindings = {
+    threads: threadRules(roots),
     dependencies: ["node_modules/@tsonic/platform-rust"],
     resources: [
         { retire: "bridge.io.close", closed: { kind: "Other", code: "EBADF", message: "Closed endpoint" } },

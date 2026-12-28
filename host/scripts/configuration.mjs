@@ -32,5 +32,5 @@ export function configuration(inputs) {
     const archive = "lib" + role("archive") + ".a";
     if (Buffer.byteLength(archive) + 4 > 255) throw Error("Archive basename exceeds host limit");
     const archives = Object.fromEntries(systems.map(name => [name, "lib/" + name + "/" + archive]));
-    return { ...inputs, symbols, archive, archives, archiveKey };
+    return { ...inputs, symbols, archive, archives, archiveKey, supportThread: "any" };
 }

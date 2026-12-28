@@ -12,12 +12,11 @@ const definitions = {
     processNumber: [flag], identityNumber: [flag, flag], signalProcess: [signed, signed],
     setNumber: [flag, flag, number], groupNumbers: [], setSupplementary: span, initializeGroups: [...span, number],
     addressLimit: [], resourceNumbers: [flag], taskSnapshot: [], accountNumber: [...span, flag],
-    lookup: [number], resolve: [...span, flag], zone: ["int64", flag]
+    zone: ["int64", flag]
 };
 
 function moduleOf(name) {
     if (name === "zone") return ["date"];
-    if (name === "lookup" || name === "resolve") return ["system", "accounts"];
     return ["process"];
 }
 
@@ -80,18 +79,7 @@ function read(data) {
 
 function account(call) {
     const user = userInfo();
-    const input = read(call("lookup", [user.uid], 1));
-    assert.equal(input.word(), BigInt(user.gid));
-    assert.equal(input.text(), user.homedir);
-    const shell = tags("system/accounts", "lookup", null, "shell");
-    assert.equal(input.tag(), user.shell ? shell.some : shell.none);
-    if (user.shell) assert.equal(input.text(), user.shell);
-    assert.equal(input.word(), BigInt(user.uid));
-    assert.equal(input.text(), user.username);
-    input.finish();
-    for (const name of ["resolve", "accountNumber"]) {
-        assert.equal(call(name, [...text(user.username), 1]).readUInt32LE(), user.uid);
-    }
+    assert.equal(call("accountNumber", [...text(user.username), 1]).readUInt32LE(), user.uid);
     const zone = call("zone", [0n, 0], 1);
     const time = read(zone.subarray(0, -4));
     assert.equal(time.text(), "UTC");

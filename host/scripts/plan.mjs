@@ -114,11 +114,24 @@ function selectedFailure(plan, options, read, operations) {
     return { plan, report: read(plan.report, "failure report"), detail: read(plan.detail, "failure detail") };
 }
 
+function checkThreads(threads, bindings) {
+    if (threads === undefined) return;
+    if (!threads || typeof threads !== "object" || Array.isArray(threads)) throw Error("Expected thread rules");
+    for (const key of Object.keys(threads)) {
+        if (!bindings.has(key)) throw Error("Unknown thread rule " + key);
+    }
+    for (const key of bindings.keys()) {
+        if (!Object.hasOwn(threads, key)) throw Error("Missing thread rule " + key);
+        if (!["program", "any"].includes(threads[key])) throw Error("Invalid thread rule " + key);
+    }
+}
+
 export function plan(source, manifest, options, lower) {
     if (manifest.start !== false && manifest.start !== "lib.rs") throw Error("Expected a Rust library");
     const entries = index(source.operations.filter(entry => entry.instance === options.instance), "program entry");
     const bindings = index(manifest.exports, "Rust export");
     if (bindings.size === 0) throw Error("No library exports selected");
+    checkThreads(options.threads, bindings);
     const opaque = new Set(options.resources?.map(item => entries.get(item.retire)?.inputs[0]?.type));
     const read = checkedGraph({ ...source, opaque }, options.instance);
     const resources = resourceTypes(options, entries, bindings, manifest, read);
@@ -126,6 +139,7 @@ export function plan(source, manifest, options, lower) {
     for (const key of [...bindings.keys()].sort(order)) {
         try {
             const item = describe(key, entries.get(key), bindings.get(key), read, options.symbols);
+            item.thread = options.threads?.[key] ?? "any";
             operations.push(lower(item, manifest.types, resources));
         } catch (error) {
             issues.push(key + " " + error.message);

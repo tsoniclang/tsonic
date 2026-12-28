@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { closeSync, fstatSync, existsSync, lstatSync, readFileSync, statfsSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, existsSync, linkSync, lstatSync, readFileSync, statfsSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const span = ["buffer", "uint64"];
@@ -10,7 +10,6 @@ export const fileEntries = [
     ["fs", "removeFolder", [...span, ...span]],
     ["fs", "removeTree", [...span, ...span]],
     ["fs", "rename", [...span, ...span, ...span]],
-    ["fs", "createLink", [...span, ...span, "uint8", ...span]],
     ["fs", "createDirectory", [...span, "uint32", ...span]],
     ["fs", "changeOwner", [...span, "int32", "int32", "uint8", ...span]],
     ["fs", "accessPath", [...span, "uint32", ...span]],
@@ -93,9 +92,9 @@ export function checkFiles(handle, names, claim, fresh, directory) {
     const link = join(fresh, "link");
     const renamed = join(fresh, "renamed");
     writeFileSync(source, "contents", { flag: "wx" });
-    assert.equal(calls.createLink(...text(source), ...text(hard), 0, reply, 24n), 0);
+    linkSync(source, hard);
     assert.equal(statSync(hard).ino, statSync(source).ino);
-    assert.equal(calls.createLink(...text("ü-猫"), ...text(link), 1, reply, 24n), 0);
+    symlinkSync("ü-猫", link);
     assert.equal(calls.readLink(...text(link), reply, 24n), 1);
     const result = claim(reply);
     assert.equal(result.readBigUInt64LE(), BigInt(result.length - 8));

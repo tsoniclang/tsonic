@@ -81,6 +81,19 @@ export const command = { ...manifest, target: "rust", start: "lib.rs", types: ma
 })) };
 const expected = generateHost(program, manifest, { ...options, failure: source });
 const actual = generateDetached(graph, command, options);
+function checkThreadCoverage() {
+    const threads = Object.fromEntries(actual.operations.map(row => [row.key, "any"]));
+    const key = actual.operations[0].key;
+    const run = rules => generateDetached(graph, command, { ...options, threads: rules });
+    assert.throws(() => run({}), /Missing thread rule/);
+    assert.throws(() => run({ ...threads, extra: "program" }), /Unknown thread rule/);
+    assert.throws(() => run({ ...threads, [key]: "unknown" }), /Invalid thread rule/);
+    const restricted = run({ ...threads, [key]: "program" });
+    const [entry] = restricted.facts.bindings.filter(row => row.symbol === actual.operations[0].symbol);
+    assert.equal(entry.thread, "program");
+    assert.equal(restricted.facts.bindings.filter(row => row.thread === "program").length, 1);
+}
+checkThreadCoverage();
 assert.equal(actual.operations.length, selection.flatMap(([, names]) => names).length);
 assert.deepEqual(actual.files, expected.files);
 assert.deepEqual(actual.facts, expected.facts);

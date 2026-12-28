@@ -12,8 +12,8 @@ function wire(arg) {
     return [{ name: arg.id, type, range: mutable ? "exclusive" : "read", count }, word(count)];
 }
 
-function projection(name, symbol, inputs, initialized) {
-    return { name, symbol, inputs, initialized, convention: "system", result: "uint32",
+function projection(name, symbol, inputs, initialized, thread) {
+    return { name, symbol, inputs, initialized, thread, convention: "system", result: "uint32",
         fails: false, reenters: false, retains: false };
 }
 
@@ -22,7 +22,7 @@ function operation(row, i) {
     const initialized = { 2: 24, 3: 0, 4: 0 };
     if (row.result.width === null) initialized[1] = 24;
     else if (row.result.kind !== "never") initialized[0] = row.capacity;
-    return projection("entry" + i, row.symbol, inputs, initialized);
+    return projection("entry" + i, row.symbol, inputs, initialized, row.thread);
 }
 
 function declaration(row) {
@@ -31,7 +31,7 @@ function declaration(row) {
 }
 
 function rules(row, archive) {
-    const facts = { fails: row.fails, reenters: row.reenters, thread: "any", requires: "nothing" };
+    const facts = { fails: row.fails, reenters: row.reenters, thread: row.thread, requires: "nothing" };
     if (row.runtime) {
         const inputs = row.inputs.map(() => ({ escapes: "no" }));
         return { ...facts, inputs, runtime: row.runtime, ends: false };
@@ -58,14 +58,14 @@ function add(files, module, rows, archive) {
 }
 
 export function project(files, rows, info, options) {
-    const { archives, symbols: { take, release } } = options;
+    const { archives, symbols: { take, release }, supportThread } = options;
     const directory = "src/" + options.support + "/";
     const calls = rows.map(operation);
     const ticket = [word("slot"), word("turn")];
-    const takeRow = projection("take", take, [...ticket, ...output()], { 0: "capacity", 3: 0, 4: 0 });
-    const releaseRow = projection("release", release, ticket, {});
+    const takeRow = projection("take", take, [...ticket, ...output()], { 0: "capacity", 3: 0, 4: 0 }, supportThread);
+    const releaseRow = projection("release", release, ticket, {}, supportThread);
     const tickets = [takeRow, releaseRow];
-    if (rows.some(row => row.result.owners)) tickets.push(projection("finish", options.symbols.finish, ticket, {}));
+    if (rows.some(row => row.result.owners)) tickets.push(projection("finish", options.symbols.finish, ticket, {}, supportThread));
     const groups = new Map([[directory + "tickets", tickets]]);
     for (let i = 0; i < calls.length; i += 12) groups.set(directory + "group" + i / 12, calls.slice(i, i + 12));
     const bindings = [];
@@ -74,11 +74,11 @@ export function project(files, rows, info, options) {
         for (const row of group) bindings.push({ module: module + ".ts", ...row });
     }
     const restore = {
-        name: "raise", runtime: "failure.host", result: "never", fails: true, reenters: false,
+        name: "raise", runtime: "failure.host", result: "never", fails: true, reenters: false, thread: supportThread,
         inputs: [word("kind", "uint32 | null"), word("code", "int32 | string | null"),
             word("message", "string"), word("place", "string")]
     };
-    const stop = { name: "stop", runtime: "failure.damaged", result: "never", fails: false, reenters: false,
+    const stop = { name: "stop", runtime: "failure.damaged", result: "never", fails: false, reenters: false, thread: supportThread,
         inputs: [word("message", "string")] };
     add(files, directory + "failure", info ? [restore, stop] : [stop]);
     const facts = { archives, bindings,

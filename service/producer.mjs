@@ -9,7 +9,6 @@ const records = {
     "worker_threads/native": ["Packet"],
     "fs": ["Entries"],
     "process": ["Resources", "TaskInfo"],
-    "system/accounts": ["Account"],
     "date": ["Zone"],
     "process/native": ["Terminal"]
 };

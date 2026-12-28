@@ -3,7 +3,7 @@ import { pathMode, endpointMode } from "./bridge/mode";
 
 export type { Entries } from "./bridge/files";
 export {
-    statNumbers, readLink, removeFile, removeFolder, removeTree, rename, createLink,
+    statNumbers, readLink, removeFile, removeFolder, removeTree, rename,
     createDirectory, changeOwner, accessPath, changeTimes, fileSystemNumbers,
     directoryEntries, open, statFile, truncateOpen, syncFile
 } from "./bridge/files";
