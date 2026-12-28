@@ -11,6 +11,7 @@ when the compiler should track the lifetime of a view. A raw pointer
 carries no loan. Every operation has a condition for you to establish.
 
 ```ts {file="main.ts" target="mojo" entry="main" result="compiles"}
+import { unsafe } from "lang:unsafe";
 import { pointer } from "@tsonic/pointers";
 
 export function main(): void {
@@ -59,6 +60,9 @@ Two lists can use the arena at the same time because the lock gives each
 request a separate piece.
 
 ```ts {file="arena.ts" target="mojo" entry="main" result="compiles"}
+import { drop } from "lang:classes";
+import { unsafe } from "lang:unsafe";
+import { Mutex } from "common:mutex";
 import {
     AllocatedList, Allocator, Heap, Pointer
 } from "@tsonic/pointers";
@@ -75,7 +79,7 @@ class Arena implements Allocator<int32> {
     }
 
     allocate(count: uint32): Pointer<int32> {
-        using cursor = this.used.lock();
+        let cursor = this.used.lock();
         if (count > 8 - cursor.value) {
             throw new Error("Arena full");
         }
@@ -98,12 +102,12 @@ export function main(): void {
     const arena = new Arena();
     let list = unsafe(() => new AllocatedList<int32, Arena>(arena));
     list.reserve(2);
-    list.add(20);
-    list.add(22);
+    list.push(20);
+    list.push(22);
     list.reserve(4);
     let other = unsafe(() => new AllocatedList<int32, Arena>(arena));
     other.reserve(2);
-    other.add(7);
+    other.push(7);
     const items = list.slice();
     if (items[0] + items[1] !== 42 || other.slice()[0] !== 7) {
         throw new Error("Lost an element");

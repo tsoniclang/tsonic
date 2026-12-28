@@ -10,7 +10,7 @@ In `"a😀b"` there are three characters. The two letters occupy one byte each i
 
 ```ts {file="size.ts" call='size("a😀b")' gives='"3 characters in 6 bytes"'}
 export function size(text: string): string {
-    return `${text.characterCount} characters in ${text.byteCount} bytes`;
+    return `${text.characterCount()} characters in ${text.byteCount()} bytes`;
 }
 ```
 
@@ -41,7 +41,7 @@ A [loop over a string](../functions/for-of.md) gives a `char` for each character
 
 ```ts {file="lines.ts" call='lines("one\ntwo\nthree")' gives="3"}
 export function lines(text: string): uint32 {
-    if (text.isEmpty) { return 0; }
+    if (text.isEmpty()) { return 0; }
     let total: uint32 = 1;
     for (const character of text) {
         if (character === char("\n")) { total += 1; }
@@ -50,11 +50,11 @@ export function lines(text: string): uint32 {
 }
 ```
 
-Use `string.fromCode` in the other direction. An invalid number, including a surrogate reserved for part of a UTF-16 pair, gives [null](absence.md).
+Use `fromCode` in the other direction. An invalid number, including a surrogate reserved for part of a UTF-16 pair, gives [null](absence.md).
 
 ```ts {file="symbol.ts" call="[symbol(128512), symbol(55296)]" gives='["😀", "unknown"]'}
 export function symbol(code: uint32): string {
-    return string.fromCode(code) ?? "unknown";
+    return fromCode(code) ?? "unknown";
 }
 ```
 
@@ -64,10 +64,10 @@ A `Position` keeps the text and a place within it. The start lies before the fir
 
 ```ts {file="first.ts" call='[first("😀!"), first("")]' gives='["😀", ""]'}
 export function first(text: string): string {
-    const start: Position = text.start;
-    const code = start.code;
+    const start: Position = text.start();
+    const code = start.code();
     if (code === null) { return ""; }
-    return string.fromCode(code) ?? "";
+    return fromCode(code) ?? "";
 }
 ```
 
@@ -75,9 +75,9 @@ Move one whole character with `next()` or `previous()`. Trying to move past eith
 
 ```ts {file="last.ts" call='[last("go😀"), last("")]' gives='["😀", ""]'}
 export function last(text: string): string {
-    const from = text.end.previous();
+    const from = text.end().previous();
     if (from === null) { return ""; }
-    return text.slice(from, text.end);
+    return text.slice(from, text.end());
 }
 ```
 
@@ -87,7 +87,7 @@ Positions can be compared for equality or order. Both must belong to equal texts
 
 ```ts {file="borrowed.ts" call='suffix("car", "bus")' throws="The position belongs to another text"}
 export function suffix(label: string, other: string): string {
-    return label.slice(other.start);
+    return label.slice(other.start());
 }
 ```
 
@@ -117,16 +117,16 @@ export function highlight(offset: uint32): uint32 | null {
 
 ## Decode a file
 
-The result of `toBytes` is a list of UTF-8 bytes. Pass a list or a [slice](../collections/slices.md) to `string.fromBytes`. An incomplete or invalid sequence gives `null`.
+The result of `toBytes` is a list of UTF-8 bytes. Pass a list or a [slice](../collections/slices.md) to `fromBytes`. An incomplete or invalid sequence gives `null`.
 
 ```ts {file="file.ts" call='[roundTrip("café"), broken()]' gives='["café", null]'}
 export function roundTrip(text: string): string | null {
     const bytes = text.toBytes();
-    return string.fromBytes(bytes);
+    return fromBytes(bytes);
 }
 
 export function broken(): string | null {
     const bytes: uint8[] = [195];
-    return string.fromBytes(bytes);
+    return fromBytes(bytes);
 }
 ```

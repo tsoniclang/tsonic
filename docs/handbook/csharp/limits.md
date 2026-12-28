@@ -103,7 +103,7 @@ value for other borrowed results, including a list for a slice.
 
 If `CSHARP_EXPORT` identifies a type inside a parameter or result,
 change that part of the public signature. Expose operations on an
-owning handle for `Shared`, `Weak`, `Atomic` and `Mutex`. For `Position`,
+owning handle for `Rc`, `Arc`, `Weak`, `Atomic` and `Mutex`. For `Position`,
 `RegExp` and `Match`, expose offsets, pattern text or matched data.
 Represent absence with a nullable value. A bare `null` has no public type.
 
@@ -141,6 +141,7 @@ Use a class when a tool needs to read the metadata. Choose an
 attribute that permits the corresponding type or field.
 
 ```ts sketch
+import { attr } from "lang:attributes";
 import { Description } from "System.ComponentModel";
 
 attr(Description("row"), { n: Description("count") });

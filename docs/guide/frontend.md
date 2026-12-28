@@ -185,8 +185,8 @@ A class of a library has a category. The two that a program can use now:
 
 | `category` | Meaning | In its head |
 | --- | --- | --- |
-| `handle` | A name for an object of the platform. A copy names the same object. It has no fields. `===` needs the statement `identity`. | `implements ImplicitlyCopyable` |
-| `value` | Plain data that is copied field by field | `implements ImplicitlyCopyable` |
+| `handle` | A name for an object of the platform. A copy names the same object. It has no fields. `===` needs the statement `identity`. | `implements Copy` |
+| `value` | Plain data that is copied field by field | `implements Copy` |
 
 ```js
 import * as api from "@tsonic/host";
@@ -200,7 +200,7 @@ api.addModule(project, "app", "a.ts", new TextEncoder().encode(text));
 api.addRoot(project, "app", "a.ts");
 api.mapModule(project, "app", "files", "files@1", "main");
 api.describeModule(project, "files@1", "main", "Files", "version 1");
-api.declareType(project, "File", "File", "File", "export declare class File implements ImplicitlyCopyable");
+api.declareType(project, "File", "File", "File", "export declare class File implements Copy");
 api.declareMember(project, "File.new", "File", "constructor(path: string);");
 api.declareMember(project, "File.size", "size", "size(): int32;");
 api.stateFact(project, "File", "whole", 0, "category", "handle");

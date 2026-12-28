@@ -9,6 +9,8 @@ spec: ["lld/09-concurrency.md", "RESOURCES.md"]
 An `Atomic<T>` holds one value. Call `store` to change the value and `load` to read it. Each operation is a single step from the point of view of other threads.
 
 ```ts {file="stop.ts" call="stopped()" gives="true"}
+import { Atomic } from "common:atomic";
+
 function stop(requested: Atomic<boolean>): void {
     requested.store(true);
 }
@@ -27,6 +29,8 @@ The `const` keeps the same cell. Its methods can still change the value inside. 
 Two threads can both read zero before either stores a value. Use `compareExchange(expected, desired)` to compare and conditionally write in one atomic step. It returns the value it found. If that value equals `expected`, the call stored `desired`. Both arguments run even when the comparison fails.
 
 ```ts {file="claim.ts" call="winner()" gives="7"}
+import { Atomic } from "common:atomic";
+
 export function winner(): int32 {
     const cell = new Atomic<int32>(0);
     const first = cell.compareExchange(0, 7);
@@ -39,22 +43,13 @@ The first call returns zero and installs seven. The second returns seven and lea
 
 ## Choose a supported type
 
-Use a boolean or integer. A floating point value in an atomic cell is refused.
-
-```ts {file="temperature.ts" refused="RESOURCE01"}
-export function sensor(): void {
-    const reading = new Atomic<float64>(18.5);
-}
-```
-
-```errors
-const reading = new Atomic<float64>(18.5);
-                           ^ RESOURCE01 Check the resource type, payload and construction arguments.
-```
+Use `boolean` or an 8-, 16-, 32- or 64-bit signed or unsigned integer. Arithmetic operations such as `fetchAdd` need an integer.
 
 For a reading rounded to tenths, store that whole number of tenths. If the application needs the floating point value itself, use a [mutex](locks.md).
 
 ```ts {file="temperature.ts" call="temperature()" gives="18.5"}
+import { Atomic } from "common:atomic";
+
 export function temperature(): float64 {
     const tenths = new Atomic<int32>(185);
     return float64(tenths.load()) / 10.0;
@@ -63,24 +58,29 @@ export function temperature(): float64 {
 
 ## Share a reading
 
-For more than one owner, put the cell in [`Shared`](shared.md). A copy of the handle refers to the same cell. This example has a writer and a reader in one function.
+For more than one owner, put the cell in [`Rc`](shared.md). A copy of the handle refers to the same cell. This example has a writer and a reader in one function.
 
 ```ts {file="progress.ts" call="latest()" gives="75"}
+import { Rc } from "common:rc";
+import { Atomic } from "common:atomic";
+
 export function latest(): int32 {
-    const writer = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const writer = new Rc<Atomic<int32>>(new Atomic<int32>(0));
     const reader = writer.clone();
     writer.value.store(75);
     return reader.value.load();
 }
 ```
 
-Threads observe atomic operations in one order consistent with each thread's own steps. This does not turn a read followed by a write into a single operation.
+With the default `SeqCst` order, threads observe those operations in one order consistent with each thread’s own steps. This does not turn a read followed by a write into a single operation.
 
 ## See how an increment gets lost
 
 Two workers that both read 7 can both decide to write 8. The second write then loses one increment. Here the program arranges that order on one thread, so the outcome is repeatable.
 
 ```ts {file="increments.ts" call="lostUpdate()" gives="8"}
+import { Atomic } from "common:atomic";
+
 export function lostUpdate(): int32 {
     const count = new Atomic<int32>(7);
     const first = count.load();
@@ -91,4 +91,22 @@ export function lostUpdate(): int32 {
 }
 ```
 
-A flag or a latest reading needs only one write. For changes that depend on a previous reading, put the whole calculation under [one lock](locks.md).
+## Count in one operation
+
+`fetchAdd` adds the amount and returns the old value. `Relaxed` is enough
+when the number alone matters. It gives no ordering for other data.
+
+```ts {file="tickets.ts" call="next()" gives="8"}
+import { Atomic, Relaxed } from "common:atomic";
+
+export function next(): int32 {
+    const count = new Atomic<int32>(7);
+    return count.fetchAdd(1, Relaxed) + 1;
+}
+```
+
+Use the default order if you have no reason to choose another. A store
+with `Release` and a load with `Acquire` that observes that store can
+publish earlier work. Import the order names from `common:atomic`.
+For changes spanning several fields, put the calculation under
+[one lock](locks.md).

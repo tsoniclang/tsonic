@@ -111,12 +111,12 @@ function send(names: owned<string[]>): void {}
 export function remaining(): uint32 {
     let names: string[] = ["Lee", "Nia"];
     send(move(names));
-    return names.count;
+    return names.len();
 }
 ```
 
 ```errors
-return names.count;
+return names.len();
        ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```
 
@@ -135,7 +135,7 @@ function send(names: owned<string[]>): void {}
 
 export function sent(): uint32 {
     let names: string[] = ["Lee", "Nia"];
-    const count = names.count;
+    const count = names.len();
     send(move(names));
     return count;
 }

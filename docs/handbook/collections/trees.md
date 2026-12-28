@@ -21,7 +21,7 @@ class Section {
 
 export function first(): string {
     let shop = new Section("Shop");
-    shop.children.add(new Section("Music"));
+    shop.children.push(new Section("Music"));
     return shop.children[0].name;
 }
 ```
@@ -41,13 +41,13 @@ class Section {
 export function size(): uint32 {
     let parent = new Section();
     let child = new Section();
-    parent.children.add(move(child));
-    return child.children.count;
+    parent.children.push(move(child));
+    return child.children.len();
 }
 ```
 
 ```errors
-return child.children.count;
+return child.children.len();
        ^ LOCAL01 This binding may be uninitialized or already consumed.
 ```
 
@@ -62,9 +62,9 @@ class Section {
 export function size(): uint32 {
     let parent = new Section();
     let child = new Section();
-    child.children.add(new Section());
-    parent.children.add(move(child));
-    return parent.children[0].children.count;
+    child.children.push(new Section());
+    parent.children.push(move(child));
+    return parent.children[0].children.len();
 }
 ```
 
@@ -96,9 +96,9 @@ function count(section: Section): int32 {
 export function totalStock(): int32 {
     let shop = new Section(2);
     let books = new Section(3);
-    books.children.add(new Section(4));
-    shop.children.add(move(books));
-    shop.children.add(new Section(6));
+    books.children.push(new Section(4));
+    shop.children.push(move(books));
+    shop.children.push(new Section(6));
     return count(shop);
 }
 ```
@@ -107,7 +107,7 @@ export function totalStock(): int32 {
 
 A visitor can carry a value from the parent down to its children. Here each call adds the current section to a path. Only leaves add a line to the shared result. The [borrow for change](../ownership/ownership.md) passes through one recursive call at a time.
 
-The depth of the tree determines how many calls can be active at once. For data with arbitrary depth, consider a [list used as a stack](editing.md#take-out-a-value). A child shared by several parents calls for a different ownership model, such as [Shared](../concurrency/shared.md).
+The depth of the tree determines how many calls can be active at once. For data with arbitrary depth, consider a [list used as a stack](editing.md#take-out-a-value). A child shared by several parents calls for a different ownership model, such as [Rc](../concurrency/shared.md).
 
 ```ts {file="paths.ts" call="catalogue()" gives='"Shop/Books/Poetry, Shop/Music"'}
 class Section {
@@ -126,8 +126,8 @@ function visit(
     result: mut<string[]>
 ): void {
     const path = prefix + node.name;
-    if (node.children.count === 0) {
-        result.add(path);
+    if (node.children.len() === 0) {
+        result.push(path);
         return;
     }
 
@@ -139,9 +139,9 @@ function visit(
 export function catalogue(): string {
     let root = new Section("Shop");
     let books = new Section("Books");
-    books.children.add(new Section("Poetry"));
-    root.children.add(move(books));
-    root.children.add(new Section("Music"));
+    books.children.push(new Section("Poetry"));
+    root.children.push(move(books));
+    root.children.push(new Section("Music"));
 
     let paths: string[] = [];
     visit(root, "", paths);

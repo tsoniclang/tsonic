@@ -14,7 +14,7 @@ export function first(input: string): int32 {
     if (digits === null) {
         throw new Error("Expected a number");
     }
-    const value = int32.parse(digits.text);
+    const value = parseInt32(digits.text);
     if (value === null) {
         throw new Error("Number too large");
     }
@@ -28,7 +28,7 @@ A [position](../basics/characters.md) remembers where to read next. `after` adva
 
 ```ts {file="plus.ts" call='afterPlus("+32")' gives='"32"'}
 export function afterPlus(input: string): string {
-    const next = input.start.after("+");
+    const next = input.start().after("+");
     if (next === null) {
         throw new Error("Expected +");
     }
@@ -55,7 +55,7 @@ export function amount(): int32 {
 Save the following files under `src` of a [program](../modules/programs.md) with the [globals library](../libraries/globals.md). The parser holds the input and its current position. Each method that consumes text takes [write access](../types/methods.md) to the parser.
 
 ```ts {file="calculator.ts" project="calculate"}
-import { add, divide, multiply, subtract } from "common:checked";
+import { add, subtract, multiply, divide } from "common:checked";
 
 class Parser {
     private readonly text: string;
@@ -63,12 +63,12 @@ class Parser {
 
     constructor(input: string) {
         this.text = input;
-        this.at = input.start;
+        this.at = input.start();
     }
 
     private message(place: Position, problem: string): string {
         const number =
-            this.text.slice(this.text.start, place).characterCount + 1;
+            this.text.slice(this.text.start(), place).characterCount() + 1;
         return `Character ${number}: ${problem}`;
     }
 
@@ -98,7 +98,7 @@ class Parser {
         }
         const start = this.at;
         while (true) {
-            const digit = this.at.code;
+            const digit = this.at.code();
             if (digit === null) { break; }
             if (digit < char("0").code || digit > char("9").code) {
                 break;
@@ -110,7 +110,7 @@ class Parser {
         if (this.at === start) {
             throw new Error(this.message(start, "Expected a number"));
         }
-        const value = int32.parse(this.text.slice(start, this.at));
+        const value = parseInt32(this.text.slice(start, this.at));
         if (value === null) {
             throw new Error(this.message(start, "Number too large"));
         }
@@ -165,7 +165,7 @@ class Parser {
     read(this: mut<Parser>): int32 {
         const value = this.expression();
         this.spaces();
-        if (this.at !== this.text.end) {
+        if (this.at !== this.text.end()) {
             throw new Error(this.message(this.at, "Extra input"));
         }
         return value;

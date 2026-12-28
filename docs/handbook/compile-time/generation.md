@@ -9,11 +9,15 @@ spec: ["lld/23-code.md", "lld/22-ast.md", "lld/07-evaluation.md"]
 The helper below produces a function for a list or a fixed array. A list needs a read of its current count. A fixed array already has a length in its type.
 
 ```ts {file="length.ts" call='sizes()' gives='"2 and 3"'}
+import { code } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeReference, TypeAst, ListType, ArrayType } from "common:ast";
+
 type Source = { text: string, types: TypeReference[] };
 
 function lengthBody(type: TypeAst): Source {
     if (is<ListType>(type)) {
-        return { text: "items => items.count", types: [] };
+        return { text: "items => items.len()", types: [] };
     }
     if (is<ArrayType>(type)) {
         return { text: `items => ${type.length}`, types: [] };
@@ -40,11 +44,15 @@ The compiler checks `length` with the declared function type. Once `T` is known,
 Throw a clear error in the helper when its input has the wrong form. The compiler reports it at the request. This prevents a missing case from silently producing a wrong answer.
 
 ```ts {file="unsupported.ts" refused="CONST04"}
+import { code } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeReference, TypeAst, ListType } from "common:ast";
+
 function size(type: TypeAst): { text: string, types: TypeReference[] } {
     if (!is<ListType>(type)) {
         throw new Error("Expected a list");
     }
-    return { text: "items => items.count", types: [] };
+    return { text: "items => items.len()", types: [] };
 }
 
 export function length(): uint32 {
@@ -63,6 +71,10 @@ const read = code<(n: int32) => uint32>(size(ast<int32>()));
 Put references from the description into `types`. The names before the arrow correspond to those references in order. Here `Column` stands for the exact type of the first field, even though the field type has no alias.
 
 ```ts {file="column.ts" call='count()' gives='2'}
+import { code } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeReference, TypeAst, RecordType, FieldAst } from "common:ast";
+
 type Row = { items: { price: int32 }[] };
 type Source = { text: string, types: TypeReference[] };
 
@@ -73,7 +85,7 @@ function readItems(type: TypeAst): Source {
     const field: borrow<FieldAst> = type.fields[0];
     return {
         text: "<Column>(row) => { const c: borrow<Column> = row.items; " +
-            "return c.count; }",
+            "return c.len(); }",
         types: [field.type]
     };
 }
@@ -91,6 +103,8 @@ The generated function has fixed types. Its leading names do not introduce gener
 This text introduces `Column` without supplying a reference. Supply the reference as above or leave out the name when the text never uses it.
 
 ```ts {file="names.ts" refused="CODE05"}
+import { code } from "lang:comptime";
+
 export function number(): int32 {
     const read = code<(n: int32) => int32>({
         text: "<Column>(n) => n",
@@ -110,6 +124,10 @@ const read = code<(n: int32) => int32>({
 A spreadsheet needs one heading for each field and one cell for each value in the same order. The [record description](fields.md) supplies both. The compiler builds the header and chooses how to write each field. The program supplies the actual data.
 
 ```ts {file="csv.ts" call='stock()' gives='"count,name,open\r\n12,\\"Tea, black\\",true"'}
+import { comptime, code } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeReference, TypeAst, BasicType, RecordType } from "common:ast";
+
 type Source = { text: string, types: TypeReference[] };
 
 function cell(text: string): string {
@@ -126,7 +144,7 @@ function header(type: TypeAst): string {
     }
     let names: string[] = [];
     for (const field of type.fields) {
-        names.add(field.name);
+        names.push(field.name);
     }
     return names.join(",");
 }
@@ -143,10 +161,10 @@ function writer(type: TypeAst): Source {
         }
         const read = "row." + field.name;
         if (kind.name === "string") {
-            parts.add("cell(" + read + ")");
+            parts.push("cell(" + read + ")");
         }
         else {
-            parts.add('`${' + read + '}`');
+            parts.push('`${' + read + '}`');
         }
     }
     return { text: "row => " + parts.join(' + "," + '), types: [] };
@@ -177,6 +195,10 @@ A generated body can call a generic helper that itself needs a generated functio
 A shop groups daily receipts by till. A till contains a list of amounts in cents. Generate a loop for each layer of lists. One amount needs no loop.
 
 ```ts {file="tills.ts" call='day()' gives='480'}
+import { code } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeReference, TypeAst, BasicType, ListType } from "common:ast";
+
 type Source = { text: string, types: TypeReference[] };
 
 function addition(type: TypeAst): Source {

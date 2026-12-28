@@ -68,6 +68,7 @@ export type { Batch } from "./batch.ts";
 ```
 
 ```ts {file="tea.ts" project="wrapped" call="size()" gives="4"}
+import { typefn } from "lang:comptime";
 import type { Batch } from "./warehouse.ts";
 
 type Product<F extends typefn<1>> = F<string>;

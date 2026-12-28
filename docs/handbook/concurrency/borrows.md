@@ -104,19 +104,19 @@ export async function cartons(): Task<int32> {
 }
 ```
 
-A call selects its receiver before its arguments. The task owns `fees` and `fee` cannot reach it. The list stays available for `add` while the task waits.
+A call selects its receiver before its arguments. The task owns `fees` and `fee` cannot reach it. The list stays available for `push` while the task waits.
 
 ```ts {file="fees.ts" call="await collect()" gives="6"}
 async function fee(): Task<int32> { return 6; }
 
 export async function collect(): Task<int32> {
     let fees: int32[] = [];
-    fees.add(await fee());
+    fees.push(await fee());
     return fees[0];
 }
 ```
 
-To keep the borrow shorter, finish the wait before calling `add`.
+To keep the borrow shorter, finish the wait before calling `push`.
 
 ```ts {file="fees.ts" call="await collect()" gives="6"}
 async function fee(): Task<int32> { return 6; }
@@ -124,7 +124,7 @@ async function fee(): Task<int32> { return 6; }
 export async function collect(): Task<int32> {
     let fees: int32[] = [];
     const next = await fee();
-    fees.add(next);
+    fees.push(next);
     return fees[0];
 }
 ```

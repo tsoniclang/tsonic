@@ -29,6 +29,8 @@ The two lockers have different types. A constructor takes the class arguments al
 Use a class constant when a field and a method need the same calculation. Here each sample occupies two entries.
 
 ```ts {file="ring.ts" call='read()' gives='8'}
+import { comptime } from "lang:comptime";
+
 class Ring<N extends comptime<uint32>> {
     static readonly size: uint32 = N * 2;
     private readonly items: int32[Ring.size];
@@ -124,6 +126,8 @@ export function price(): int32 {
 A generic result can carry a borrow. Even if the argument can be copied, the compiler needs to know whether the result depends on the receiver or on the argument. The receiver is the object before the dot.
 
 ```ts {file="origin.ts" refused="ORIGIN01"}
+import { Clone } from "lang:capabilities";
+
 interface Backup {
     take<T extends Clone>(item: T): T;
 }
@@ -137,6 +141,8 @@ take<T extends Clone>(item: T): T;
 Name the input as the [origin](../ownership/origins.md) in both signatures. The result can then depend on `item` alone.
 
 ```ts {file="backup.ts" call="saved()" gives="8"}
+import { Clone } from "lang:capabilities";
+
 interface Backup {
     take<T extends Clone>(item: T): origins<T, item>;
 }
@@ -170,7 +176,7 @@ class Parcel<T> {
 export function size(): uint32 {
     const names: string[] = ["Al", "Mo"];
     const parcel = Parcel.pack(move(names));
-    return parcel.item.count;
+    return parcel.item.len();
 }
 ```
 
@@ -191,7 +197,7 @@ class History<T> {
     }
 
     add(this: mut<this>, value: owned<T>): void {
-        this.readings.add(move(value));
+        this.readings.push(move(value));
     }
 
     at(index: uint32): borrow<T, this> {

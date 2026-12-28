@@ -63,6 +63,7 @@ Ship the files at those paths relative to the package root. Each package owns it
 A caller with a two-byte buffer can write the following.
 
 ```ts sketch
+import { unsafe } from "lang:unsafe";
 import { fill } from "device/buffer";
 
 export function main(): void {
@@ -107,6 +108,8 @@ For a call that only needs an initialized record or slice until it returns, use 
 When the reader also offers a raw pointer input, pass a `Pointer<T>` with the exact element type. For example, a socket address may occupy a larger record than the common header expected by the function. Given the live address of that storage, the native header type `sockaddr` and the actual length, the call can use this form.
 
 ```ts sketch
+import { unsafe } from "lang:unsafe";
+
 unsafe(() => bind(socket, address.cast<sockaddr>(), length));
 ```
 

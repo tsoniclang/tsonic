@@ -9,6 +9,8 @@ spec: ["GENERICS.md", "VALUES.md", "lld/05-generics.md"]
 Write `static [operators.add]` inside the class. Both operands are read in source order. Return a fresh value to leave the operands unchanged.
 
 ```ts {file="bill.ts" call='total()' gives='375'}
+import { operators } from "lang:arithmetic";
+
 class Price {
     cents: int32;
     constructor(cents: int32) { this.cents = cents; }
@@ -32,6 +34,8 @@ The five names are `operators.add` for `+`, `operators.subtract` for `-`, `opera
 At least one operand must be an instance of the enclosing class. A price times an integer can mean the cost of that many items.
 
 ```ts {file="quantity.ts" call='cost()' gives='450'}
+import { operators } from "lang:arithmetic";
+
 class Price {
     cents: int32;
     constructor(cents: int32) { this.cents = cents; }
@@ -54,6 +58,8 @@ A compound assignment stores the result back in the original place. If the opera
 A voucher covers a whole number of cents. Subtract a purchase first. The remainder after using as many vouchers as possible is the cash left over.
 
 ```ts {file="vouchers.ts" call='change()' gives='25'}
+import { operators } from "lang:arithmetic";
+
 class Amount {
     private readonly cents: int32;
     constructor(cents: int32) { this.cents = cents; }
@@ -78,6 +84,8 @@ Each operator takes two ordinary read inputs. Subtraction here produces another 
 The compiler looks on both classes for matching declarations and considers each declaration once. It never exchanges the arguments to make a call fit.
 
 ```ts {file="reversed.ts" refused="CALL03"}
+import { operators } from "lang:arithmetic";
+
 class Price {
     cents: int32;
     constructor(cents: int32) { this.cents = cents; }
@@ -99,6 +107,8 @@ return (3 * new Price(150)).cents;
 Write `new Price(150) * 3` or provide the second order explicitly.
 
 ```ts {file="both.ts" call='cost()' gives='450'}
+import { operators } from "lang:arithmetic";
+
 class Price {
     cents: int32;
     constructor(cents: int32) { this.cents = cents; }
@@ -122,6 +132,8 @@ Two equally good declarations give an [ambiguous call](../functions/selection.md
 An operator can declare its own type parameters. This one divides two lengths in the same unit to give a count. The class parameter `Unit` belongs to an instance. The static operator introduces `U` for itself.
 
 ```ts {file="ratio.ts" call='pieces()' gives='4'}
+import { operators } from "lang:arithmetic";
+
 class Metres {}
 class Length<Unit> {
     value: int32;

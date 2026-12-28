@@ -41,12 +41,8 @@ export function fits(columns: int32): boolean { return columns <= width; }
 A handle lets the program call methods on an object the library owns. Here a label printer keeps its last ticket number in a JavaScript object or in a counter shared by the Mojo handles. The Tsonic declaration gives callers the constructor and two methods. It exposes no field.
 
 ```ts {file="printer.ts" project="tickets"}
-import { attr, native } from "lang:attributes";
-attr(native({ category: "handle", identity: true }), {
-    constructor: native({ thread: "program", requires: "nothing" }),
-    issue: native({ thread: "program", requires: "nothing" }),
-    count: native({ thread: "program", requires: "nothing" })
-});
+import { Copy } from "lang:capabilities";
+
 export declare class Printer implements Copy {
     constructor(prefix: string);
     issue(): string;
@@ -54,7 +50,7 @@ export declare class Printer implements Copy {
 }
 ```
 
-`Copy` lets a caller bind a second name without writing `clone()`. The class attribute gives both names the same identity. That means issuing a ticket through either handle advances the same counter.
+`Copy` lets a caller bind a second name without writing `clone`. The class rule below gives both names the same identity. That means issuing a ticket through either handle advances the same counter.
 
 ## Describe the class and its members
 
@@ -256,11 +252,8 @@ An external owner describes anything it keeps from the program with private fiel
 A value with public fields must remain usable when a copy holds only the fields. See [native values in JavaScript](../javascript/libraries.md#native-values-and-owners). Mojo calls an instance method on a struct containing the two fields.
 
 ```ts {file="point.ts" project="point" call="sample()" gives="9"}
-import { attr, native } from "lang:attributes";
-attr(native({ category: "value" }), {
-    constructor: native({ thread: "any", requires: "nothing" }),
-    sum: native({ thread: "any", requires: "nothing" })
-});
+import { Copy } from "lang:capabilities";
+
 export declare class Point implements Copy {
     x: int32;
     y: int32;

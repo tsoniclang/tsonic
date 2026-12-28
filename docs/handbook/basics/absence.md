@@ -118,7 +118,7 @@ function cleaned(address: string | null): string | null {
     }
 
     const line = address.trim();
-    if (line.isEmpty) {
+    if (line.isEmpty()) {
         return null;
     }
     return line;

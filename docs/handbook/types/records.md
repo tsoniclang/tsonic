@@ -185,8 +185,8 @@ class Category {
 
 export function sections(): uint32 {
     let shop = new Category("Food");
-    shop.section.children.add(new Category("Fruit"));
-    return shop.section.children.count;
+    shop.section.children.push(new Category("Fruit"));
+    return shop.section.children.len();
 }
 ```
 
@@ -218,7 +218,7 @@ export function confirmation(): string {
         ]
     };
     const cents = amount(order);
-    const count = order.lines.count;
+    const count = order.lines.len();
     return `${order.customer}, ${count} lines, ${cents} cents`;
 }
 ```

@@ -126,4 +126,4 @@ static count: int32 = 0;
             ^ SYN03 expected LParen found : The next token does not match the required syntax. A static method needs a parameter list. For a class constant, write static readonly limit: uint32 = 16;
 ```
 
-The compiler expects the opening parenthesis of a static function because the declaration lacks `readonly`. Give the queue a `count` field and initialize it in its constructor. A class constant shares its name space with static functions. An interface or `declare class` has no such constants.
+The compiler expects the opening parenthesis of a static function because the declaration lacks `readonly`. Give the queue a `len()` field and initialize it in its constructor. A class constant shares its name space with static functions. An interface or `declare class` has no such constants.

@@ -128,7 +128,7 @@ A class can [define](../types/operators.md) binary `+`, `-`, `*`, `/` and `%`. A
 
 ## Check integer overflow
 
-Integer arithmetic wraps at the width of the result. The functions of `common:checked` report overflow for arithmetic and [integer conversions](../basics/conversions.md). Each function checks its own operation. Use nested calls to check both a product and a sum, as in `add(total, multiply(price, count))`.
+Integer arithmetic normally wraps at the chosen width. Import operations from `common:checked` to report overflow. Use them inside a function or callback where the calculation takes place.
 
 ```ts {file="inside.ts" call='ticket(255)' throws="The result does not fit the type"}
 import { add } from "common:checked";
@@ -138,4 +138,4 @@ function next(n: uint8): uint8 { return add(n, 1); }
 export function ticket(n: uint8): uint8 { return next(n); }
 ```
 
-`shiftLeft` also tests whether the shifted value fits. Bounds, shift counts and division by zero have their [own checks](../errors/fallible.md).
+A checked left shift also tests whether the shifted value fits. Bounds, shift counts and division by zero have their [own checks](../errors/fallible.md) on ordinary operations too.

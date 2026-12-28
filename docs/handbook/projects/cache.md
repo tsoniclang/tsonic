@@ -50,7 +50,7 @@ export function order(): string {
     let next: uint32 = 0;
     let positions: string[] = [];
     for (let i = 0; i < 4; i++) {
-        positions.add(`${next}`);
+        positions.push(`${next}`);
         next = (next + 1) % 2;
     }
     return positions.join(" ");
@@ -61,13 +61,16 @@ export function order(): string {
 
 Keep the same replacement policy. Give the [class](../generics/classes.md) a type parameter for the value and a [size parameter](../generics/values.md) for the number of slots. One array remembers the item names and another their values. The two entries at the same index belong together. Only `put` changes them.
 
-`ImplicitlyCopyable` lets `get` return a copy. Choose a value type such as `string` or `int32` where `null` can mean a miss. A cache needs at least one slot. Keep the check in its constructor so a call of `put` always has a destination.
+`Copy` lets `get` return a copy. Choose a value type such as `string` or `int32` where `null` can mean a miss. A cache needs at least one slot. Keep the check in its constructor so a call of `put` always has a destination.
 
 Save the two files below in `src` of a [program](../modules/programs.md) with the [globals library](../libraries/globals.md).
 
 ```ts {file="cache.ts" project="prices"}
+import { Copy } from "lang:capabilities";
+import { comptime } from "lang:comptime";
+
 export class Cache<
-    T extends ImplicitlyCopyable,
+    T extends Copy,
     Size extends comptime<uint32>
 > {
     private keys: (string | null)[Size];

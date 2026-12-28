@@ -23,13 +23,13 @@ Even when the item is unused, changing the source would invalidate that borrow.
 export function extend(): void {
     let prices: int32[] = [100, 200];
     for (const price of prices) {
-        prices.add(price);
+        prices.push(price);
     }
 }
 ```
 
 ```errors
-prices.add(price);
+prices.push(price);
 ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
@@ -40,10 +40,10 @@ export function length(): uint32 {
     const prices: int32[] = [100, 200];
     let result: int32[] = [];
     for (const price of prices) {
-        result.add(price);
-        result.add(price);
+        result.push(price);
+        result.push(price);
     }
-    return result.count;
+    return result.len();
 }
 ```
 
@@ -112,9 +112,9 @@ A set supplies each key once, also in insertion order.
 ```ts {file="set.ts" call='letters()' gives='"ba"'}
 export function letters(): string {
     let seen = new Set<string>();
-    seen.add("b");
-    seen.add("a");
-    seen.add("b");
+    seen.insert("b");
+    seen.insert("a");
+    seen.insert("b");
     let order = "";
     for (const letter of seen) { order += letter; }
     return order;
@@ -126,6 +126,8 @@ export function letters(): string {
 A sequence gives ownership of each item to the loop. A call can supply a new sequence directly. Use `move` for one you have named.
 
 ```ts {file="jobs.ts" call='first()' gives='7'}
+import { Sequence } from "lang:sequences";
+
 function* jobs(): Sequence<int32> {
     yield 7;
     yield 9;
@@ -142,21 +144,29 @@ A `return`, `break` or error ends the current item and closes the sequence once.
 
 ## Supply your own collection
 
-A [cursor](../collections/cursors.md) borrows the numbers in the row.
-The loop calls `[operators.iterate]` once and `[operators.next]` each
-round, including the final call that returns `null`.
+A [collection of your own](../collections/indexed.md) returns a cursor
+from `[operators.iterate]`. The loop calls `[operators.next]` until the
+cursor returns `null`. Here the cursor produces the numbers 3 and 4.
 
-```ts {file="custom.ts" call='last()' gives='4'}
+```ts {file="custom.ts" call="last()" gives="4"}
 import { operators } from "lang:arithmetic";
-class Walk {
-    values: borrow<int32[], values>;
-    i: uint32;
-    constructor(values: int32[]) { this.values = values; this.i = 0; }
-    [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
-        if (this.i === this.values.count) return null;
-        const position = this.i;
-        this.i += 1;
-        return this.values[position];
+
+class Steps {
+    n: int32;
+    constructor(start: int32) { this.n = start; }
+    [operators.next](this: mut<Steps>): int32 | null {
+        if (this.n >= 5) { return null; }
+        const value = this.n;
+        this.n += 1;
+        return value;
+    }
+}
+
+class Row {
+    start: int32;
+    constructor() { this.start = 3; }
+    [operators.iterate](this: Row): origins<Steps, this> {
+        return new Steps(this.start);
     }
 }
 class Row {
@@ -172,8 +182,7 @@ export function last(): int32 {
 }
 ```
 
-The exclusive call ends before the body runs. Keeping a loan across
-`await` or `yield` still requires the suspension proof for its backing.
+The loop evaluates the source once. A borrowed collection cannot cross `await` or `yield` inside the loop unless this function owns the source.
 
 ## Count orders by product
 

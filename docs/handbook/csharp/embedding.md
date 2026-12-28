@@ -25,9 +25,9 @@ node -e '
 const m = require("../postage/out/csharp/manifest.json");
 const owner = m.exports.find(e => e.name === "weigh").type;
 const space = owner.slice(0, owner.lastIndexOf("."));
-console.log("global using Fees = global::" + owner + ";");
-console.log("global using Row = global::" + space + ".Row;");
-console.log("global using Driver = global::" + m.host + ";");
+console.log("global let Fees = global::" + owner + ";");
+console.log("global let Row = global::" + space + ".Row;");
+console.log("global let Driver = global::" + m.host + ";");
 ' > Fees.cs
 ```
 

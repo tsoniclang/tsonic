@@ -11,13 +11,13 @@ Write `string[]` to ask for a list of strings. The variable needs `let` because 
 ```ts {file="line.ts" call="first()" gives='"Tea"'}
 export function first(): string {
     let orders: string[] = [];
-    orders.add("Tea");
-    orders.add("Coffee");
+    orders.push("Tea");
+    orders.push("Coffee");
     return orders[0];
 }
 ```
 
-Unlike a TypeScript array, a list has `add` and `count`. A literal without a type normally makes a [fixed array](arrays.md). An empty literal needs the type because there is no first value to tell the compiler what its elements should be.
+Use `push` to append an item and `len()` to read the list size. A literal without a type normally makes a [fixed array](arrays.md). An empty literal needs the type because there is no first value to tell the compiler what its elements should be.
 
 ```ts {file="line.ts" refused="CALL06"}
 export function orders(): void {
@@ -35,8 +35,8 @@ Give the element type even if the first item arrives later. A list initialized w
 ```ts {file="line.ts" call="orders()" gives="3"}
 export function orders(): uint32 {
     let drinks: string[] = ["Tea", "Coffee"];
-    drinks.add("Water");
-    return drinks.count;
+    drinks.push("Water");
+    return drinks.len();
 }
 ```
 
@@ -44,8 +44,8 @@ export function orders(): uint32 {
 
 | In TypeScript | In Tsonic |
 | --- | --- |
-| `push` | `add` appends one item. |
-| `length` | `count` gives the current size. |
+| `push` | `push` appends one item. |
+| `length` | `len()` gives the current size. |
 | `splice` | [Insert and remove](editing.md) individual elements. |
 | `slice` copies a range. | [A slice](slices.md) lends the range. Spread it to copy the elements. |
 | `concat` | [Spread](spread.md) the elements into a new list. |
@@ -53,7 +53,7 @@ export function orders(): uint32 {
 
 ## Read and change elements
 
-Each read or update checks the index against the current count. A list has no empty spaces between elements. To extend it, use `add` or [insert](editing.md). Assigning at the count is already out of range.
+Each read or update checks the index against the current count. A list has no empty spaces between elements. To extend it, use `push` or [insert](editing.md). Assigning at the count is already out of range.
 
 ```ts {file="marks.ts" call="corrected()" gives="12"}
 export function corrected(): int32 {
@@ -70,15 +70,15 @@ export function selected(): uint32 {
     const sizes = [3, 10, 7, 20];
     let large: int32[] = [];
     for (const size of sizes) {
-        if (size >= 10) { large.add(size); }
+        if (size >= 10) { large.push(size); }
     }
-    return large.count;
+    return large.len();
 }
 ```
 
 ## Reserve space and change the count
 
-Use `reserve` to ask for space for a total number of elements. It leaves the count unchanged. How the request affects storage [depends on the target](../javascript/limits.md#reserve-storage).
+Use `reserve` to ask for space for additional elements. It leaves the count unchanged. How the request affects storage [depends on the target](../javascript/limits.md#reserve-storage).
 
 Use `resize` to change the count. It copies the supplied value into each new position or [releases](../errors/release-order.md) the excess elements. The type has to allow [copying](../ownership/copying.md).
 
@@ -86,9 +86,9 @@ Use `resize` to change the count. It copies the supplied value into each new pos
 export function readings(): string {
     let values: int32[] = [8];
     values.reserve(7);
-    const before = values.count;
+    const before = values.len();
     values.resize(3, 0);
-    return `${before} before, ${values.count} after, last ${values[2]}`;
+    return `${before} before, ${values.len()} after, last ${values[2]}`;
 }
 ```
 
@@ -99,7 +99,7 @@ export function reset(): uint32 {
     let readings: int32[] = [9, 7, 8];
     readings.resize(2, 0);
     readings.clear();
-    return readings.count;
+    return readings.len();
 }
 ```
 
@@ -109,7 +109,7 @@ The list owns its elements. An item that [must be finished](../errors/finish.md)
 
 ```ts {file="batch.ts" call="take()" gives="3"}
 function submit(values: owned<int32[]>): uint32 {
-    return values.count;
+    return values.len();
 }
 
 export function take(): uint32 {
@@ -124,13 +124,13 @@ Use a [spread](spread.md) to build a separate list of elements that can be copie
 export function duplicate(): uint32 {
     const readings: int32[] = [2, 4, 8];
     const second = readings.clone();
-    return second.count;
+    return second.len();
 }
 ```
 
 ```errors
 const second = readings.clone();
-               ^ CAP04 The value does not support the requested copy.
+                    ^ CAP04 The value does not support the requested copy.
 ```
 
 ## Record a week of deliveries
@@ -150,16 +150,16 @@ function total(days: uint32[]): uint32 {
 
 function describe(days: uint32[]): string {
     const parcels = total(days);
-    return `${days.count} days, ${parcels} parcels`;
+    return `${days.len()} days, ${parcels} parcels`;
 }
 
 export function report(): string {
     let days: uint32[] = [];
     days.reserve(7);
 
-    days.add(7);
-    days.add(11);
-    days.add(8);
+    days.push(7);
+    days.push(11);
+    days.push(8);
 
     const summary = describe(days);
     days.clear();

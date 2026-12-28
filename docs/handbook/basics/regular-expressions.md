@@ -25,7 +25,7 @@ A plus means one or more. Use `find` for the first occurrence of a pattern. It g
 export function weight(label: string): string {
     const match = /\d+/.find(label);
     if (match === null) { return "unknown"; }
-    return match.text;
+    return match.text();
 }
 ```
 
@@ -78,7 +78,7 @@ export function amount(line: string): string {
     if (start === null || end === null) {
         return "";
     }
-    return found.text + " " + line.slice(start, end);
+    return found.text() + " " + line.slice(start, end);
 }
 ```
 

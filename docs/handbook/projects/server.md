@@ -23,7 +23,7 @@ export function lines(text: string): uint32 {
             count = add(count, 1);
         }
     }
-    if (!text.isEmpty && !text.endsWith("\n")) {
+    if (!text.isEmpty() && !text.endsWith("\n")) {
         count = add(count, 1);
     }
     return count;
@@ -71,7 +71,6 @@ Create a [program](../modules/programs.md) with the [Node library](../modules/pa
 
 ```ts {file="serve.ts" project="lines"}
 import { add } from "common:checked";
-
 import { IncomingMessage, ServerResponse } from "node:http";
 
 export async function serve(input: owned<IncomingMessage>,

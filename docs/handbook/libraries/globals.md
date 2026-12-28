@@ -85,11 +85,13 @@ For the same behaviour on all four targets, wait for the work you need.
 Here `main` waits until the callback signals that it finished.
 
 ```ts {file="wait.ts" prints="Started\nDone\n"}
+import { Rc } from "common:rc";
+import { Atomic } from "common:atomic";
 import { setTimeout, console } from "js:globals";
 import { schedulerWait } from "node:timers/promises";
 
 export async function main(): Task<void> {
-    const done = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    const done = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
     const signal = done.clone();
     setTimeout(move((): void => {
         console.log("Done");

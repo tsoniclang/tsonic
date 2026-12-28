@@ -6,9 +6,11 @@ spec: ["OWNERSHIP.md", "GENERICS.md", "lld/05-generics.md", "lld/09-concurrency.
 
 ## Ask to copy a value
 
-`Clone` allows an explicit copy. The class opts in and the compiler checks that its contents support copying too.
+`Clone` allows `value.clone()`. By default the compiler checks that the fields can be cloned. A class can also [define how it makes a clone](../ownership/copying.md#define-how-to-clone-a-value).
 
 ```ts {file="backup.ts" call='saved()' gives='6'}
+import { Clone } from "lang:capabilities";
+
 class Rate implements Clone {
     cents: int32;
     constructor(cents: int32) { this.cents = cents; }
@@ -29,6 +31,8 @@ export function saved(): int32 {
 An unrestricted type parameter might be a list. A list cannot supply this capability.
 
 ```ts {file="list.ts" refused="BOUND01"}
+import { Clone } from "lang:capabilities";
+
 function backup<T extends Clone>(value: T): T {
     return value.clone();
 }
@@ -36,7 +40,7 @@ function backup<T extends Clone>(value: T): T {
 export function count(): uint32 {
     const names: string[] = ["A"];
     const saved = backup(names);
-    return saved.count;
+    return saved.len();
 }
 ```
 
@@ -49,9 +53,11 @@ To keep both lists, [build a new list](../ownership/copying.md#build-a-fresh-lis
 
 ## Allow an implicit copy
 
-`Copy` also permits a copy in a value position without writing `clone()`. This includes returning a field as an owned result.
+`Copy` also permits a copy in a value position without writing `clone`. This includes returning a field as an owned result.
 
 ```ts {file="pick.ts" call='price()' gives='80'}
+import { Copy } from "lang:capabilities";
+
 function first<T extends Copy>(items: T[]): T {
     return items[0];
 }
@@ -84,6 +90,8 @@ function discard<T>(item: owned<T>): void {}
 Hand the value back, store it for the caller or give it to another owner. For a slot that must discard old contents a copy bound rules out types with a finish obligation.
 
 ```ts {file="slot.ts" call='last()' gives='12'}
+import { Clone } from "lang:capabilities";
+
 class Slot<T extends Clone> {
     value: T;
     constructor(value: owned<T>) { this.value = move(value); }
@@ -101,17 +109,17 @@ export function last(): int32 {
 
 ## Transfer without copying
 
-`Movable` permits the transfer of an owner. It cannot grant ownership of borrowed data. An implicit copy also permits an explicit copy, and every copyable type is movable. A list here needs only the last permission.
+Use `owned<T>` to receive an owner and `move` to hand it on. No copy bound is needed. A read borrow gives no permission to take the original.
 
 ```ts {file="relay.ts" call='seats()' gives='3'}
-function relay<T extends Movable>(item: owned<T>): origins<T, item> {
+function relay<T>(item: owned<T>): origins<T, item> {
     return move(item);
 }
 
 export function seats(): uint32 {
     const row: string[] = ["Ana", "Bo", "Kai"];
     const next = relay(move(row));
-    return next.count;
+    return next.len();
 }
 ```
 
@@ -121,10 +129,12 @@ Use `T extends Plain` when the implementation stores values in a [device buffer]
 
 ## Pass a value to another thread
 
-`Sendable` concerns moving to another thread. `Shareable` concerns access from more than one thread.
+`Send` concerns moving to another thread. `Sync` concerns access from more than one thread.
 
 ```ts {file="send.ts" call='size()' gives='3'}
-function pass<T extends Sendable>(value: owned<T>): T {
+import { Send } from "lang:capabilities";
+
+function pass<T extends Send>(value: owned<T>): T {
     return move(value);
 }
 

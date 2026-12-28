@@ -10,13 +10,13 @@ A [string](../basics/strings.md) never changes. Operations that produce text giv
 
 | Write | Result |
 | --- | --- |
-| `s.isEmpty` | Whether the string has no characters |
-| `s.byteCount`, `s.characterCount` | Number of UTF-8 bytes or Unicode characters, each a `uint32` |
+| `s.isEmpty()` | Whether the string has no characters |
+| `s.byteCount()`, `s.characterCount()` | Number of UTF-8 bytes or Unicode characters, each a `uint32` |
 | `s.compare(t)` | An `int32` below, equal to or above zero in character order |
 | `s.contains(t)` | Whether `t` occurs anywhere |
 | `s.startsWith(t)`, `s.endsWith(t)` | Whether `t` occurs at the start or end |
 | `s.trim()` | String without surrounding Unicode white space |
-| `s.lower()`, `s.upper()` | String in lower or upper case, independent of locale |
+| `s.toLowercase()`, `s.toUppercase()` | String in lower or upper case, independent of locale |
 | `s.split(t)` | A list of strings separated by `t` |
 | `s.replaceAll(t, by)` | String with each occurrence of `t` replaced by `by` |
 | `parts.join(t)` | One string with `t` between the elements of a string list or slice |
@@ -36,14 +36,14 @@ A character number is a `uint32`. [Character positions](../basics/characters.md)
 | Write | Result |
 | --- | --- |
 | `char("A").code` | Scalar number of a character |
-| `string.fromCode(n)` | String with that character, or `null` for an invalid number |
+| `fromCode(n)` | String with that character, or `null` for an invalid number |
 | `s.toBytes()` | UTF-8 bytes as `uint8[]` |
-| `string.fromBytes(bytes)` | String decoded from a slice of UTF-8 bytes, or `null` |
-| `int32.parse(s)` | Number or `null`. Each [number type](../basics/numbers.md) has `parse` |
+| `fromBytes(bytes)` | String decoded from a slice of UTF-8 bytes, or `null` |
+| `parseInt32(s)` | Number or `null`. Use the function for the [number type](../basics/numbers.md), such as `parseUint32` |
 
 ```ts {file="seats.ts" call='[seats("12"), seats("two")]' gives="[12, 0]"}
 export function seats(label: string): uint32 {
-    return uint32.parse(label) ?? 0;
+    return parseUint32(label) ?? 0;
 }
 ```
 
@@ -53,12 +53,12 @@ A `Position` belongs to a text. Use it only with equal text. In the table `p` an
 
 | Write | Result |
 | --- | --- |
-| `s.start`, `s.end` | Before the first or after the last character |
+| `s.start()`, `s.end()` | Before the first or after the last character |
 | `s.find(t)`, `s.find(t, p)` | First position of `t` from the start or from `p`, or `null` |
 | `s.findLast(t)` | Last position of `t` or `null` |
 | `p.after(t)` | Position after `t` if it begins at `p`, otherwise `null` |
 | `p.next()`, `p.previous()` | One character forwards or back, or `null` at the boundary |
-| `p.code` | Number of the character following `p`, or `null` at the end |
+| `p.code()` | Number of the character following `p`, or `null` at the end |
 | `s.slice(p)`, `s.slice(p, q)` | Text from `p` to the end or up to `q`, excluding `q` |
 | `s.offset8(p)` | Number of UTF-8 bytes before `p` |
 | `s.at8(n)` | Position at that UTF-8 byte boundary, including the end, or `null` |
@@ -69,7 +69,7 @@ A `Position` belongs to a text. Use it only with equal text. In the table `p` an
 export function name(path: string): string {
     const slash = path.findLast("/");
     if (slash === null) { return path; }
-    return path.slice(slash.after("/") ?? path.end);
+    return path.slice(slash.after("/") ?? path.end());
 }
 ```
 
@@ -84,7 +84,7 @@ Write a [regular expression](../basics/regular-expressions.md) as a literal or c
 | `r.findAll(s)` | Matches in order for a loop |
 | `s.replace(r, by)`, `s.replaceAll(r, by)` | Text with the first or all matches replaced by a string or by the result of a function on each match |
 | `s.split(r)` | List of strings between matches, excluding captured groups |
-| `m.text`, `m.start`, `m.end` | Matched text and its two positions in `s` |
+| `m.text()`, `m.start()`, `m.end()` | Matched text and its two positions in `s` |
 | `m.group(k)` | Text of a numbered or named group, or `null` if it took no part |
 | `m.groupStart(k)`, `m.groupEnd(k)` | Corresponding positions or `null` |
 
@@ -100,7 +100,7 @@ export function ticket(label: string): string {
 
 ## Access arrays, lists and slices
 
-For a [fixed array](../collections/arrays.md) the type gives the size. A [list](../collections/lists.md) and a [slice](../collections/slices.md) have a `count` member. Each index and count is a `uint32` unless an array uses a checked `Index`.
+For a [fixed array](../collections/arrays.md) the type gives the size. A [list](../collections/lists.md) and a [slice](../collections/slices.md) have a `len()` member. Each index and count is a `uint32` unless an array uses a checked `Index`.
 
 | Write | Result |
 | --- | --- |
@@ -108,15 +108,15 @@ For a [fixed array](../collections/arrays.md) the type gives the size. A [list](
 | `a[i]` | Element that can be read or borrowed, and changed when the source permits |
 | `a.slice(i)`, `a.slice(i, j)` | Borrowed slice starting at `i`, ending just before `j` or at the end |
 | `const [left, right] = a.split(i)` | Two separate slices, the first with `i` elements |
-| `a.exchange(i, j)` | Swaps two elements in a writable source |
+| `a.swap(i, j)` | Swaps two elements in a writable source |
 | `replace(a[i], value)` | Stores the replacement and returns the previous element |
 
-A [collection of your own](../collections/cursors.md) supplies `[operators.iterate]`. Its cursor supplies `[operators.next]`. The first null result ends the loop.
+A [collection of your own](../collections/indexed.md) can offer bracket access through `[operators.index]` and a loop through `[operators.iterate]`.
 
 ```ts {file="routes.ts" call="route()" gives='"North → West → East"'}
 export function route(): string {
     let stops = ["North", "East", "West"];
-    stops.exchange(1, 2);
+    stops.swap(1, 2);
     return stops.slice(0).join(" → ");
 }
 ```
@@ -127,13 +127,13 @@ These operations need a writable list `a`. Adding and inserting take ownership o
 
 | Write | Result |
 | --- | --- |
-| `a.count` | Current number of elements |
-| `a.add(value)` | Puts the value at the end |
+| `a.len()` | Current number of elements |
+| `a.push(value)` | Puts the value at the end |
 | `a.insert(i, value)` | Puts the value at `i`. The count itself selects the end |
 | `a.pop()` | Removes and gives back the last element, or `null` for an empty list |
 | `a.remove(i)` | Removes and returns the element at `i` |
 | `a.clear()` | Releases all elements |
-| `a.reserve(n)` | Requests space for `n` elements in total, keeping the count |
+| `a.reserve(n)` | Requests space for `n` additional elements, keeping the count |
 | `a.resize(n, value)` | Releases excess elements or adds copies of the given value to reach `n` |
 
 When the element type includes `null`, use `remove` after checking the count. There is no `pop` because `null` could mean an element or an empty list.
@@ -152,18 +152,18 @@ A [map](../collections/maps.md) stores a value for each key. A [set](../collecti
 
 | Write | Result |
 | --- | --- |
-| `m.count`, `s.count` | Number of entries |
-| `m.has(k)`, `s.has(k)` | Whether the key is present |
+| `m.len()`, `s.len()` | Number of entries |
+| `m.containsKey(k)`, `s.contains(k)` | Whether the key is present |
 | `m.set(k, v)` | Adds or replaces the value, releasing any previous value |
 | `m.replace(k, v)` | Stores the new value and returns the old one or `null` |
 | `m.get(k)` | A copy for an implicitly copied type, a read borrow otherwise, or `null` for an absent key |
 | `m[k]` | The stored value as a place. A missing key throws |
 | `m.remove(k)` | Removed value or `null` |
-| `s.add(k)`, `s.remove(k)` | Whether this operation added or removed the key |
+| `s.insert(k)`, `s.remove(k)` | Whether this operation added or removed the key |
 | `m.clear()`, `s.clear()` | Releases the entries |
-| `m.reserve(n)`, `s.reserve(n)` | Requests room for `n` entries in total |
+| `m.reserve(n)`, `s.reserve(n)` | Requests room for `n` additional entries |
 
-With a value type that includes `null`, a map has no `get`, `replace` or `remove`. Use `has` before indexing. In a map loop read `entry.key` and `entry.value`. A set loop gives each key directly.
+With a value type that includes `null`, a map has no `get`, `replace` or `remove`. Use `containsKey` before indexing. In a map loop read `entry.key` and `entry.value`. A set loop gives each key directly.
 
 ```ts {file="letters.ts" call="groups()" gives='"A 2, B 1"'}
 export function groups(): string {
@@ -173,7 +173,7 @@ export function groups(): string {
     }
     let result: string[] = [];
     for (const entry of counts) {
-        result.add(`${entry.key} ${entry.value}`);
+        result.push(`${entry.key} ${entry.value}`);
     }
     return result.join(", ");
 }

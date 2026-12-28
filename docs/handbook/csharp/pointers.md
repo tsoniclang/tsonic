@@ -20,6 +20,7 @@ a view’s lifetime. A raw pointer carries no loan. In `src/main.ts`,
 the last read of `values` keeps the list alive while the pointer is in use.
 
 ```ts {file="main.ts" target="csharp" entry="main" result="compiles"}
+import { unsafe } from "lang:unsafe";
 import { pointer } from "@tsonic/pointers";
 
 export function main(): void {

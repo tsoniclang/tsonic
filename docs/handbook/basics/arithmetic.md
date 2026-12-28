@@ -112,7 +112,7 @@ export function opposite(n: int8): int8 { return n / -1; }
 
 ## Stop on overflow
 
-Integer operators wrap. Use the functions in `common:checked` when overflow must raise an error. Each function checks one operation.
+Import `add` from `common:checked` to report overflow. Use the function at each operation whose result must fit.
 
 ```ts {file="limit.ts" call="tick(255)" throws="The result does not fit the type"}
 import { add } from "common:checked";
@@ -122,7 +122,7 @@ export function tick(counter: uint8): uint8 {
 }
 ```
 
-Call `add` where the addition occurs. A caller receives the result after the callee has performed its arithmetic.
+An ordinary `count + 1` inside a function still wraps. Use `add` inside the function to report overflow to its caller.
 
 ```ts {file="counter.ts" call="next(255)" throws="The result does not fit the type"}
 import { add } from "common:checked";

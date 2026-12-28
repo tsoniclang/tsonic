@@ -9,6 +9,8 @@ spec: ["RESOURCES.md", "lld/03-ownership.md", "lld/08-failure.md", "lld/09-concu
 A permit reduces the number of available places by one. When its owner leaves the block, return that place. Write the action as a method with `@drop` above it.
 
 ```ts {file="permit.ts" call="available()" gives="4"}
+import { drop } from "lang:classes";
+
 class Permit {
     free: mut<int32>;
     constructor(free: mut<int32>) {
@@ -40,6 +42,8 @@ The lifetime of `pass` has a known end. The same action runs if a `return`, a ju
 An [arrow that owns a capture](../ownership/move-closures.md) can hold a view. Here the arrow owns the permit. Releasing the arrow releases the permit, which still needs write access to `places`. A read before that release would compete with the permit.
 
 ```ts {file="still-held.ts" refused="LOAN02"}
+import { drop } from "lang:classes";
+
 class Permit {
     free: mut<int32>;
     constructor(free: mut<int32>) {
@@ -65,6 +69,8 @@ return places;
 Put the arrow in a smaller block. The compiler releases it on leaving that block, even if nobody calls it.
 
 ```ts {file="released.ts" call="free()" gives="4"}
+import { drop } from "lang:classes";
+
 class Permit {
     free: mut<int32>;
     constructor(free: mut<int32>) {
@@ -89,6 +95,8 @@ export function free(): int32 {
 The method can have any name. A class has at most one. Its only input is the object itself, with permission to change it. It returns `void`, has no type parameters and cannot wait for a task. Trying to call it yourself could release the same permit twice.
 
 ```ts {file="permit.ts" refused="DROP02"}
+import { drop } from "lang:classes";
+
 class Permit {
     @drop release(this: mut<Permit>): void {}
 }
@@ -111,6 +119,8 @@ Use an inner block as in `available` to release a permit early. [Moving](../owne
 Here `total / count` could divide by zero. An error from an operation in the method or a function it calls must be handled inside the method.
 
 ```ts {file="average.ts" refused="DROP03"}
+import { drop } from "lang:classes";
+
 export class Sample {
     count: int32;
     constructor(count: int32) { this.count = count; }
@@ -131,6 +141,8 @@ report(this: mut<Sample>): void {
 Choose a valid fallback. In this example an empty sample counts as zero. For a result the caller must decide, use [`@finish`](finish.md).
 
 ```ts {file="average.ts" call="[average(0), average(3)]" gives="[0, 40]"}
+import { drop } from "lang:classes";
+
 class Sample {
     count: int32;
     result: mut<int32>;
@@ -163,6 +175,8 @@ The compiler checks the method even if nobody constructs the class. On targets w
 A call through an arrow cannot replace the object whose cleanup is already running. Replacing it would ask for cleanup of that same object again.
 
 ```ts {file="receiver.ts" refused="DROP03 DROP03"}
+import { drop } from "lang:classes";
+
 class Meter {
     used: int32;
     constructor() { this.used = 0; }
@@ -194,6 +208,8 @@ An object that owns another object already releases that field. Add a method onl
 In this example a print job holds a printer while it runs. Its `Printer` field borrows the flag and clears it when the job ends. `PrintJob` needs no method to do that.
 
 ```ts {file="print.ts" call="[readyAfter(3), readyAfter(0)]" gives="[true, true]"}
+import { drop } from "lang:classes";
+
 class Printer {
     busy: mut<boolean>;
 

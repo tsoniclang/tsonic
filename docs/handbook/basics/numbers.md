@@ -125,6 +125,8 @@ A literal takes these types only when requested. Converting an existing number r
 Both formats represent one half exactly.
 
 ```ts {file="halves.ts" call="sum()" gives="1"}
+import { bfloat16 } from "lang:numbers";
+
 export function sum(): float32 {
     const left: float16 = 0.5;
     const right: bfloat16 = 0.5;

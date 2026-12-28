@@ -9,6 +9,10 @@ spec: ["lld/22-ast.md", "lld/23-code.md"]
 Write `ast<F>` where an input type goes. The function type `F` tells the compiler which inputs and result to expect. Inside the function, `column` has a `FunctionAst` with input types and a result expression.
 
 ```ts {file="column.ts" call='heading()' gives='"price"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { ExpressionAst, FieldRead } from "common:ast";
+
 type Product = { price: int32, stock: int32 };
 
 function name(expression: ExpressionAst): string {
@@ -34,6 +38,8 @@ Only the resulting text is needed at run time. The expression argument has no ru
 A name supplies a function value instead of an expression the compiler can inspect. An arrow with a block also has the wrong form.
 
 ```ts {file="variable.ts" refused="AST03"}
+import { ast } from "lang:ast";
+
 function field(column: ast<(row: int32) => int32>): string {
     return "field";
 }
@@ -56,6 +62,8 @@ Supply one expression directly, as in the first call. A parameter of this kind b
 No name from outside the arrow can supply a value. Even a constant declared at the top of the file would be an outside name.
 
 ```ts {file="capture.ts" refused="AST04"}
+import { ast } from "lang:ast";
+
 const minimum = 5;
 
 function filter(test: ast<(n: int32) => boolean>): string {
@@ -75,6 +83,10 @@ return filter(n => n >= minimum);
 Put the threshold among the arrow inputs. An `InputRead` tells you which input by position, starting at zero. A `FieldRead` describes a field with `object` and `name`.
 
 ```ts {file="input.ts" call='threshold()' gives='1'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { ExpressionAst, InputRead, OperationAst } from "common:ast";
+
 function position(expression: ExpressionAst): uint32 {
     if (is<OperationAst>(expression)) {
         const right: borrow<ExpressionAst> = expression.inputs[1];
@@ -101,6 +113,10 @@ Each node belongs to the tree. Use `borrow<ExpressionAst>` when giving one of th
 A `WrittenValue` carries the text of a literal and the type it received at that position. Strings have no surrounding quotes. A minus on a numeric literal belongs to the value.
 
 ```ts {file="limit.ts" call='limit()' gives='"-5"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { ExpressionAst, WrittenValue } from "common:ast";
+
 function literal(expression: ExpressionAst): string {
     if (is<WrittenValue>(expression)) {
         return expression.text;
@@ -120,6 +136,10 @@ export function limit(): string { return read(() => -5); }
 An `OperationAst` gives the operation name, its inputs and its type. The input order follows the source expression. Each node carries the type after any narrowing at that point.
 
 ```ts {file="rule.ts" call='rule()' gives='"stock greaterOrEqual 5"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { ExpressionAst, FieldRead, WrittenValue, OperationAst } from "common:ast";
+
 type Product = { stock: int32 };
 
 function describe(term: ExpressionAst): string {
@@ -127,7 +147,7 @@ function describe(term: ExpressionAst): string {
     if (is<WrittenValue>(term)) {
         return term.text;
     }
-    if (is<OperationAst>(term) && term.inputs.count === 2) {
+    if (is<OperationAst>(term) && term.inputs.len() === 2) {
         const left = describe(term.inputs[0]);
         const right = describe(term.inputs[1]);
         return `${left} ${term.name} ${right}`;
@@ -153,6 +173,10 @@ An expression can read a public field only when its object is known to be one cl
 Two [overloads](../functions/overloads.md) let callers choose. An arrow written at the call selects the `ast` parameter. A string selects the ordinary parameter. Other arguments keep their order when the program runs.
 
 ```ts {file="columns.ts" call='labels()' gives='"Code, stock"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { FunctionAst, ExpressionAst, InputRead, FieldRead } from "common:ast";
+
 type Product = { stock: int32 };
 
 function label(text: string): string { return text; }

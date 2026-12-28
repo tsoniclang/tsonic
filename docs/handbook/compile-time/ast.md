@@ -9,6 +9,10 @@ spec: ["lld/22-ast.md", "lld/07-evaluation.md", "GENERICS.md"]
 An abstract syntax tree, or AST, describes the structure of a type or an expression. Use `ast<T>()` to inspect a type without constructing a value of it. The result has type `TypeAst`. This is a union of descriptions. Check which description you have before reading its fields. Throw an error for a kind your code cannot handle.
 
 ```ts {file="name.ts" call='unit()' gives='"uint16"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, BasicType } from "common:ast";
+
 function basic(type: TypeAst): string {
     if (is<BasicType>(type)) { return type.name; }
     throw new Error("Expected a basic measurement type");
@@ -26,6 +30,10 @@ A `BasicType` names a number type, `boolean`, `string` or `null`. The `comptime`
 An `ArrayType` describes a fixed array by its length and element type. The element is a `TypeReference`, a reference to another type description. Call `ast` with the reference to inspect the next level.
 
 ```ts {file="array.ts" call='row()' gives='"4 uint8"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, BasicType, ArrayType } from "common:ast";
+
 function describe(type: TypeAst): string {
     if (!is<ArrayType>(type)) {
         throw new Error("Expected a fixed array");
@@ -42,23 +50,23 @@ export function row(): string {
 }
 ```
 
-A `ListType` also has an `element` but no fixed length. A `MapType` has references to both its `key` and its `value`.
+A `ListType` also has an `element` but no fixed length. Follow the
+element reference in the same way.
 
-```ts {file="map.ts" call='indexKind()' gives='"string to a list"'}
+```ts {file="list.ts" call='itemKind()' gives='"string"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, BasicType, ListType } from "common:ast";
+
 function describe(type: TypeAst): string {
-    if (!is<MapType>(type)) {
-        throw new Error("Expected a map");
-    }
-    const key = ast(type.key);
-    const value = ast(type.value);
-    if (is<BasicType>(key) && is<ListType>(value)) {
-        return key.name + " to a list";
-    }
-    throw new Error("Expected basic keys and lists");
+    if (!is<ListType>(type)) { throw new Error("Expected a list"); }
+    const item = ast(type.element);
+    if (!is<BasicType>(item)) { throw new Error("Expected a basic type"); }
+    return item.name;
 }
 
-export function indexKind(): string {
-    return comptime(describe(ast<Map<string, int32[]>>()));
+export function itemKind(): string {
+    return comptime(describe(ast<string[]>()));
 }
 ```
 
@@ -67,6 +75,10 @@ export function indexKind(): string {
 A `UnionType` keeps `null` in the flag `absent`. Its list `members` contains the other types, each once. Their order is independent of how the union was written.
 
 ```ts {file="union.ts" call='choices()' gives='"int32, string, absent"'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, BasicType, UnionType } from "common:ast";
+
 function describe(type: TypeAst): string {
     if (!is<UnionType>(type)) {
         throw new Error("Expected a union");
@@ -77,9 +89,9 @@ function describe(type: TypeAst): string {
         if (!is<BasicType>(part)) {
             throw new Error("Expected a basic type");
         }
-        names.add(part.name);
+        names.push(part.name);
     }
-    if (type.absent) { names.add("absent"); }
+    if (type.absent) { names.push("absent"); }
     return names.join(", ");
 }
 
@@ -95,6 +107,9 @@ The order goes from basic types to arrays, lists, maps, records, classes and uni
 A helper with `TypeAst` in its signature runs in the compiler. A function that returns ordinary text still needs a compile-time context for a call to that helper.
 
 ```ts {file="runtime.ts" refused="AST01 AST01"}
+import { ast } from "lang:ast";
+import { TypeAst, BasicType } from "common:ast";
+
 function basic(type: TypeAst): string {
     if (is<BasicType>(type)) { return type.name; }
     throw new Error("Expected a basic type");
@@ -119,11 +134,15 @@ The first message marks the call to the helper and the second marks the request 
 The compiler follows public fields, elements, keys, values and union members. An unsupported type on that path is an error even when the helper inspects only the outer kind.
 
 ```ts {file="unsupported.ts" refused="AST02"}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, RecordType } from "common:ast";
+
 function fields(type: TypeAst): uint32 {
     if (!is<RecordType>(type)) {
         throw new Error("Expected a record");
     }
-    return type.fields.count;
+    return type.fields.len();
 }
 
 export function count(): uint32 {
@@ -139,11 +158,15 @@ return comptime(fields(ast<{ tags: Set<string> }>()));
 Use a description of the data you want to examine. A list of strings is supported here.
 
 ```ts {file="supported.ts" call='count()' gives='1'}
+import { comptime } from "lang:comptime";
+import { ast } from "lang:ast";
+import { TypeAst, RecordType } from "common:ast";
+
 function fields(type: TypeAst): uint32 {
     if (!is<RecordType>(type)) {
         throw new Error("Expected a record");
     }
-    return type.fields.count;
+    return type.fields.len();
 }
 
 export function count(): uint32 {

@@ -198,11 +198,11 @@ export function receipt(): string {
 
     for (const item of items) {
         const subtotal = cost(item);
-        lines.add(line(item, subtotal));
+        lines.push(line(item, subtotal));
         total = add(total, subtotal);
     }
 
-    lines.add(`Total ${total} cents`);
+    lines.push(`Total ${total} cents`);
     return lines.join("\n");
 }
 ```

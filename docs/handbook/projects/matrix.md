@@ -41,6 +41,7 @@ export function lastProduct(): int32 {
 A quantity without a recipe would give a wrong total. Use one [size parameter](../generics/values.md) for the number of quantities and the number of recipes. Here the compiler finds two different values for `Products`.
 
 ```ts {file="mismatch.ts" refused="CALL06"}
+import { comptime } from "lang:comptime";
 import { add, multiply } from "common:checked";
 
 function grams<Products extends comptime<uint32>>(
@@ -72,7 +73,8 @@ The complete calculation includes the third recipe. It has two columns, one for 
 Put the two files below in `src` of a [program](../modules/programs.md). The three size parameters stand for counts known at compile time. The inputs can contain quantities received later. The innermost loop calculates one cell of the result. The [checked expression](../basics/arithmetic.md) covers the multiplication and addition.
 
 ```ts {file="matrix.ts" project="bakery"}
-import { add, multiply as checkedMultiply } from "common:checked";
+import { comptime } from "lang:comptime";
+import { add } from "common:checked";
 
 export function multiply<
     Rows extends comptime<uint32>,
@@ -87,8 +89,7 @@ export function multiply<
         for (let col: uint32 = 0; col < Columns; col++) {
             let total = 0;
             for (let k: uint32 = 0; k < SharedSize; k++) {
-                const term = checkedMultiply(left[row][k], right[k][col]);
-                total = add(total, term);
+                total = add(total, multiply(left[row][k], right[k][col]));
             }
             result[row][col] = total;
         }

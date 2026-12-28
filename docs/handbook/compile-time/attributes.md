@@ -10,6 +10,8 @@ Write `attr` at module level immediately before its subject. The compiler reads 
 request. No call runs when the module is loaded or the function is called.
 
 ```ts {file="price.ts" call="twice(21)" gives="42"}
+import { attr, inline } from "lang:attributes";
+
 attr(inline);
 export function twice(price: int32): int32 {
     return price + price;
@@ -29,7 +31,7 @@ subject or an attribute in the wrong place gives an error.
 | `cname("sum")` | Request an external symbol for an eligible function. |
 | `deprecated("Use total")` | Give callers a message about an old declaration. |
 
-These names need no import. A native target must be able to guarantee
+Import these names from `lang:attributes`. A native target must be able to guarantee
 the requested alignment. JavaScript accepts `inline` and `align` without
 emitting instructions, writes the deprecation message in JSDoc and
 refuses `cname`.
@@ -40,6 +42,8 @@ Here each reading needs 64-byte alignment on a native target. The
 deprecation message tells callers which function to use instead.
 
 ```ts {file="reading.ts" call="read(42)" gives="42"}
+import { attr, align, deprecated } from "lang:attributes";
+
 attr(align(64));
 class Reading {
     value: int32;
@@ -63,6 +67,8 @@ Use a unique C identifier. The function must have a single signature
 and no type parameters.
 
 ```ts {file="echo.ts" target="mojo" result="compiles"}
+import { attr, cname } from "lang:attributes";
+
 attr(cname("tsonic_echo"));
 export function echo(value: int32): int32 {
     return value;
@@ -90,6 +96,8 @@ discard symbols that no linked code references.
 A request after the last function has no subject.
 
 ```ts {file="last.ts" refused="ATTR01"}
+import { attr, inline } from "lang:attributes";
+
 export function run(): int32 { return 6; }
 attr(inline);
 ```
@@ -103,6 +111,8 @@ An empty request supplies no marker. Write `attr(inline);` to request
 inlining, or omit the request.
 
 ```ts {file="empty.ts" refused="ATTR02"}
+import { attr } from "lang:attributes";
+
 attr();
 export function run(): int32 { return 6; }
 ```
@@ -116,6 +126,8 @@ An alignment in bytes must be a positive power of two. Use 32 for
 the smallest such alignment of at least 24 bytes.
 
 ```ts {file="point.ts" refused="ATTR03"}
+import { attr, align } from "lang:attributes";
+
 attr(align(24));
 class Point {
     x: int32;
@@ -138,6 +150,7 @@ select one marker or a nonempty array of markers.
 Here the table and column names are independent of the source names.
 
 ```ts sketch
+import { attr } from "lang:attributes";
 import {
     Table, Column
 } from "System.ComponentModel.DataAnnotations.Schema";

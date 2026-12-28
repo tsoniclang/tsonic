@@ -69,15 +69,17 @@ export function ready(): boolean {
 A method can let the caller choose a type afresh at each call. That makes the interface suitable as a bound. It cannot be stored as an interface value because a single fixed signature would lose those choices.
 
 ```ts {file="method.ts" call='priority()' gives='4'}
+import { Copy } from "lang:capabilities";
+
 interface Pick {
-    first<T extends ImplicitlyCopyable>(
+    first<T extends Copy>(
         left: T,
         right: T
     ): origins<T, left>;
 }
 
 class Earlier implements Pick {
-    first<T extends ImplicitlyCopyable>(a: T, b: T): origins<T, a> {
+    first<T extends Copy>(a: T, b: T): origins<T, a> {
         return a;
     }
 }

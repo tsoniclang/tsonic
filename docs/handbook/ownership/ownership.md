@@ -64,7 +64,7 @@ Write `owned<T>` when the function needs an owner. It can modify, store, return 
 
 ```ts {file="named.ts" refused="BODY04"}
 function close(queue: owned<string[]>): uint32 {
-    return queue.count;
+    return queue.len();
 }
 
 export function count(): uint32 {
@@ -75,14 +75,14 @@ export function count(): uint32 {
 
 ```errors
 return close(queue);
-             ^ BODY04 expected ImplicitlyCopyable found string[] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+             ^ BODY04 expected Copy found string[] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 The list cannot be copied. Write `move` to give it to `close`. A mutable name left empty after a move can receive another list.
 
 ```ts {file="take.ts" call='count()' gives='3'}
 function close(queue: owned<string[]>): uint32 {
-    return queue.count;
+    return queue.len();
 }
 
 export function count(): uint32 {
@@ -102,14 +102,14 @@ Write the result type alone. `owned<T>` is for a parameter or receiver. Nesting 
 ```ts {file="collect.ts" call='count()' gives='2'}
 function pending(): string[] {
     let names: string[] = [];
-    names.add("Kai");
-    names.add("Jo");
+    names.push("Kai");
+    names.push("Jo");
     return move(names);
 }
 
 export function count(): uint32 {
     const batch = pending();
-    return batch.count;
+    return batch.len();
 }
 ```
 
@@ -123,11 +123,11 @@ The desk checks how many parcels are waiting, adds an order to the existing queu
 type Parcel = { code: string, kg: int32 };
 
 function waiting(queue: Parcel[]): uint32 {
-    return queue.count;
+    return queue.len();
 }
 
 function accept(queue: mut<Parcel[]>, parcel: Parcel): void {
-    queue.add(parcel);
+    queue.push(parcel);
 }
 
 function dispatch(queue: owned<Parcel[]>): uint32 {

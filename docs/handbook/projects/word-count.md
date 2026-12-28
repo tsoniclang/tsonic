@@ -27,14 +27,14 @@ export function count(line: string): uint32 {
 Make each word lowercase before looking it up in a [map](../collections/maps.md). Start at zero when the word has no entry. The [checked addition](../basics/arithmetic.md) reports a count too large for `uint32`.
 
 ```ts {file="tea.ts" call='tea("Tea, RICE, tea")' gives="2"}
-import { add } from "common:checked";
+import { add as checkedAdd } from "common:checked";
 
 export function tea(line: string): uint32 {
     let counts = new Map<string, uint32>();
     for (const word of /[A-Za-z]+/.findAll(line)) {
-        const name = word.text.lower();
+        const name = word.text.toLowercase();
         const previous = counts.get(name) ?? 0;
-        counts.set(name, add(previous, 1));
+        counts.set(name, checkedAdd(previous, 1));
     }
     return counts.get("tea") ?? 0;
 }
@@ -68,6 +68,8 @@ Create a [program](../modules/programs.md) with `src/main.ts` as its entry. Inst
 First sort a list by a comparison supplied by the caller. The [merge sort](../collections/algorithms.md) joins neighbouring runs. It keeps equal counts in their original order, so the first word seen wins a tie.
 
 ```ts {file="sort.ts" project="words"}
+import { Copy } from "lang:capabilities";
+
 function boundary(from: uint32, width: uint32, count: uint32): uint32 {
     return width >= count - from ? count : from + width;
 }
@@ -76,29 +78,29 @@ export function sort<T extends Copy>(
     items: mut<T[]>, before: (a: T, b: T) => boolean
 ): void {
     let width: uint32 = 1;
-    while (width < items.count) {
+    while (width < items.len()) {
         let next: T[] = [];
-        next.reserve(items.count);
+        next.reserve(items.len());
         let start: uint32 = 0;
-        while (start < items.count) {
-            const middle = boundary(start, width, items.count);
-            const end = boundary(middle, width, items.count);
+        while (start < items.len()) {
+            const middle = boundary(start, width, items.len());
+            const end = boundary(middle, width, items.len());
             let a = start;
             let b = middle;
             while (a < middle || b < end) {
                 if (a === middle ||
                     (b < end && before(items[b], items[a]))) {
-                    next.add(items[b]);
+                    next.push(items[b]);
                     b++;
                 } else {
-                    next.add(items[a]);
+                    next.push(items[a]);
                     a++;
                 }
             }
             start = end;
         }
         items = move(next);
-        width = boundary(width, width, items.count);
+        width = boundary(width, width, items.len());
     }
 }
 ```
@@ -108,8 +110,7 @@ export function sort<T extends Copy>(
 The report reads one file at a time, then transfers each word and count to a list. The comparison puts larger counts first. The loop stops at the requested number or the end of the list, whichever comes first.
 
 ```ts {file="report.ts" project="words"}
-import { add } from "common:checked";
-
+import { add as checkedAdd } from "common:checked";
 import { readFileSync } from "node:fs";
 import { sort } from "./sort.ts";
 
@@ -117,9 +118,9 @@ type Word = { name: string, count: uint32 };
 
 function addText(counts: mut<Map<string, uint32>>, text: string): void {
     for (const word of /[A-Za-z]+/.findAll(text)) {
-        const name = word.text.lower();
+        const name = word.text.toLowercase();
         const previous = counts.get(name) ?? 0;
-        counts.set(name, add(previous, 1));
+        counts.set(name, checkedAdd(previous, 1));
     }
 }
 
@@ -131,13 +132,13 @@ export function report(files: Slice<string>, limit: uint32): string {
     }
     let words: Word[] = [];
     for (const entry of counts) {
-        words.add({ name: entry.key, count: entry.value });
+        words.push({ name: entry.key, count: entry.value });
     }
     sort<Word>(words, (a, b) => a.count > b.count);
     let lines: string[] = [];
-    for (let i: uint32 = 0; i < limit && i < words.count; i++) {
+    for (let i: uint32 = 0; i < limit && i < words.len(); i++) {
         const word = words[i];
-        lines.add(`${word.name} ${word.count}`);
+        lines.push(`${word.name} ${word.count}`);
     }
     return lines.join("\n");
 }
@@ -170,18 +171,18 @@ function example(limit: uint32): string {
 
 export function main(): void {
     const args = argv();
-    const limit = uint32.parse(args.count > 2 ? args[2] : "2");
+    const limit = parseUint32(args.len() > 2 ? args[2] : "2");
     if (limit === null) {
         throw new Error("Expected a row count");
     }
     let files: string[] = [];
-    for (let i: uint32 = 3; i < args.count; i++) {
-        files.add(args[i]);
+    for (let i: uint32 = 3; i < args.len(); i++) {
+        files.push(args[i]);
     }
-    const result = files.count === 0
+    const result = files.len() === 0
         ? example(limit)
         : report(files, limit);
-    if (!result.isEmpty) {
+    if (!result.isEmpty()) {
         stdout().write(result + "\n");
     }
 }

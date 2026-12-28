@@ -33,10 +33,8 @@ return magnitude(-4);
 Return `null` for the one number the implementation cannot handle. After the check, write `unsafe` around a short [arrow](../functions/arrows.md) that calls the external operation. The caller of `length` now needs no special knowledge about `magnitude`.
 
 ```ts {file="length.ts" project="checked" call="[length(-4), length(-2147483648)]" gives="[4, null]"}
-import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing" }), {
-    n: native({ requires: "minimum" })
-});
+import { unsafe } from "lang:unsafe";
+
 declare function magnitude(n: int32): int32;
 
 export function length(n: int32): int32 | null {
@@ -85,10 +83,8 @@ The `if` statement performs the check. `unsafe` acknowledges the condition and g
 The compiler rejects a call when it can see the forbidden value even inside `unsafe`.
 
 ```ts {file="length.ts" project="bad" refused="UNSAFE03"}
-import { attr, native } from "lang:attributes";
-attr(native({ thread: "any", requires: "nothing" }), {
-    n: native({ requires: "minimum" })
-});
+import { unsafe } from "lang:unsafe";
+
 declare function magnitude(n: int32): int32;
 
 export function length(): int32 {
@@ -148,11 +144,8 @@ pub fn clip(value: i32, low: i32, high: i32) -> i32 {
 ```
 
 ```ts {file="clip.ts" project="range" call="[bounded(18, 0, 10), bounded(8, 9, 1)]" gives='["10", "Reversed limits"]'}
-import { attr, native } from "lang:attributes";
-attr(native({
-    thread: "any",
-    requires: { text: "The lower bound must not exceed the upper bound." }
-}));
+import { unsafe } from "lang:unsafe";
+
 declare function clip(value: int32, low: int32, high: int32): int32;
 
 function checkedClip(value: int32, low: int32, high: int32): int32 {

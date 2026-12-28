@@ -92,6 +92,8 @@ The order of travel comes from the links. No object has to contain its successor
 For a class instance, TypeScript's `const copy = original` gives another name for the same object. To get an independent value, allow copying and request it.
 
 ```ts {file="style.ts" call='widths()' gives='"80 120"'}
+import { Clone } from "lang:capabilities";
+
 class Style implements Clone {
     width: int32;
     constructor(width: int32) { this.width = width; }
@@ -117,8 +119,8 @@ type Cart = { items: string[], paid: boolean };
 export function count(): string {
     const cart: Cart = { items: ["tea"], paid: false };
     let larger = { ...cart, items: [...cart.items] };
-    larger.items.add("milk");
-    return `${cart.items.count} ${larger.items.count}`;
+    larger.items.push("milk");
+    return `${cart.items.len()} ${larger.items.len()}`;
 }
 ```
 
@@ -138,7 +140,7 @@ class Cache {
 export function lines(): uint32 {
     const cache = new Cache();
     const result = cache.read();
-    return result.count;
+    return result.len();
 }
 ```
 
@@ -175,7 +177,7 @@ A loop over the elements borrows the list. To remove entries, walk the positions
 ```ts {file="filter.ts" call='left()' gives='"3 8"'}
 export function left(): string {
     let scores: int32[] = [-1, 3, -2, 8];
-    let i = scores.count;
+    let i = scores.len();
     while (i > 0) {
         i--;
         if (scores[i] < 0) { scores.remove(i); }
@@ -188,16 +190,18 @@ Removing an item leaves the earlier positions unchanged. For a complete sort usi
 
 ## Share one object between owners
 
-If both owners need the same value after their calls end, give each a handle to a [Shared](../concurrency/shared.md) value.
+If both owners need the same value after their calls end, give each a handle to a [Rc](../concurrency/shared.md) value.
 
 ```ts {file="shared.ts" call='heading()' gives='"Sale Sale"'}
+import { Rc } from "common:rc";
+
 class Title {
     text: string;
     constructor(text: string) { this.text = text; }
 }
 
 export function heading(): string {
-    const first = new Shared<Title>(new Title("Sale"));
+    const first = new Rc<Title>(new Title("Sale"));
     const second = first.clone();
     return first.value.text + " " + second.value.text;
 }

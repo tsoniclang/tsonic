@@ -41,11 +41,11 @@ export function label(number: uint32): string {
 
 ## Check a character or a pattern
 
-A character number runs from zero through `0x10FFFF`, excluding the range `0xD800` through `0xDFFF` reserved for surrogate halves. Use [string.fromCode](members.md#convert-characters-and-numbers) for a number supplied by the user.
+A character number runs from zero through `0x10FFFF`, excluding the range `0xD800` through `0xDFFF` reserved for surrogate halves. Use [fromCode](members.md#convert-characters-and-numbers) for a number supplied by the user.
 
 ```ts {file="character.ts" call="[valid(0x10FFFF), valid(0x110000), valid(0xD800)]" gives="[true, false, false]"}
 export function valid(number: uint32): boolean {
-    return string.fromCode(number) !== null;
+    return fromCode(number) !== null;
 }
 ```
 
@@ -77,6 +77,8 @@ A required calculation in [comptime](../compile-time/comptime.md) shares its all
 Returning from a call frees a frame. Steps and bytes already charged stay on the account. Even a loop with an empty body uses steps. A limit report gives the amount already used and the next request. See [an example with nested calls](../command-line/limits.md#read-a-limit-on-a-calculation).
 
 ```ts {file="labels.ts" call="cards()" gives="120"}
+import { comptime } from "lang:comptime";
+
 function foldedCards(packs: int32): int32 {
     let cards = 0;
     for (let pack = 0; pack < packs; pack++) {
@@ -93,6 +95,8 @@ export function cards(): int32 {
 A limit report has no compiler error code. A failed calculation within the allowance can instead give `CONST04`. For example, a required division by zero fails during compilation.
 
 ```ts {file="cost.ts" refused="CONST04"}
+import { comptime } from "lang:comptime";
+
 export function cost(): int32 {
     return comptime(120 / 0);
 }
@@ -106,6 +110,8 @@ return comptime(120 / 0);
 Check the divisor first if no units is a valid input.
 
 ```ts {file="cost.ts" call="cost()" gives="0"}
+import { comptime } from "lang:comptime";
+
 function each(cents: int32, units: int32): int32 {
     if (units === 0) { return 0; }
     return cents / units;

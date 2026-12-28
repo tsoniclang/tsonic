@@ -62,7 +62,7 @@ export function summary(): string {
     const { id, ...product } = move(row);
     const stock = [5, 7, 8];
     const [first, ...tail] = move(stock);
-    return `${id} ${product.name} ${tail.count}`;
+    return `${id} ${product.name} ${tail.len()}`;
 }
 ```
 
@@ -76,13 +76,13 @@ type Batch = { names: string[], number: int32 };
 export function size(): uint32 {
     const batch: Batch = { names: ["Lee"], number: 1 };
     let { names } = batch;
-    return names.count;
+    return names.len();
 }
 ```
 
 ```errors
 let { names } = batch;
-      ^ BODY04 expected ImplicitlyCopyable found string[] This place needs a value of its own, and a value of this type is not copied by itself. It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.
+      ^ BODY04 expected Copy found string[] This place needs a value of its own, and a value of this type is not copied by itself. It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.
 ```
 
 Here the first pattern reads the original. The second takes the batch apart. Now the name `names` owns the list, and the old name `batch` is empty.
@@ -93,10 +93,10 @@ type Batch = { names: string[], number: int32 };
 export function size(): string {
     const batch: Batch = { names: ["Lee"], number: 1 };
     const { names: original } = batch;
-    const before = original.count;
+    const before = original.len();
     let { names } = move(batch);
-    names.add("Sam");
-    return `${before} then ${names.count}`;
+    names.push("Sam");
+    return `${before} then ${names.len()}`;
 }
 ```
 
@@ -107,6 +107,8 @@ Taking apart a new value gives ownership of the named parts and releases the unu
 A class that owns cleanup or has identity cannot be dismantled. Borrow its public fields instead. The same applies to classes with borrowed fields, even private ones.
 
 ```ts {file="borrow.ts" refused="PATTERN03"}
+import { reference } from "lang:classes";
+
 @reference
 class Entry {
     id: int32;
@@ -125,6 +127,8 @@ const { id } = new Entry(9);
 ```
 
 ```ts {file="place.ts" call='entry()' gives='9'}
+import { reference } from "lang:classes";
+
 @reference
 class Entry {
     id: int32;

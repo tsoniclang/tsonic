@@ -12,7 +12,7 @@ Use `insert` to put a value at a specific [list](lists.md) index. An item alread
 export function trip(): string {
     let stops: string[] = ["Port", "Park"];
     stops.insert(1, "Market");
-    stops.insert(stops.count, "Museum");
+    stops.insert(stops.len(), "Museum");
     return stops.join(", ");
 }
 ```
@@ -55,10 +55,10 @@ A list whose elements can be `null` has no `pop`. An empty list would give the s
 ```ts {file="readings.ts" call="last()" gives='"No reading"'}
 export function last(): string {
     let readings: (int32 | null)[] = [7, null];
-    if (readings.count === 0) {
+    if (readings.len() === 0) {
         return "No entries";
     }
-    const value = readings.remove(readings.count - 1);
+    const value = readings.remove(readings.len() - 1);
     if (value === null) { return "No reading"; }
     return `${value}`;
 }
@@ -69,6 +69,8 @@ export function last(): string {
 Moving an item directly out of its place would leave a hole. Use [replace](../ownership/replace.md) to give the list a new item as you take the old one.
 
 ```ts {file="stop.ts" call="rename()" gives='"Park became Garden"'}
+import { replace } from "common:ownership";
+
 export function rename(): string {
     let stops: string[] = ["Market", "Park"];
     const old = replace(stops[1], "Garden");
@@ -76,30 +78,30 @@ export function rename(): string {
 }
 ```
 
-To switch the positions of two items, use `exchange`. The operation checks both indexes before either item moves. Equal valid indexes leave the list unchanged.
+To switch the positions of two items, use `swap`. The operation checks both indexes before either item moves. Equal valid indexes leave the list unchanged.
 
 ```ts {file="route.ts" call="reverse()" gives='"Pier, Bridge, Port"'}
 export function reverse(): string {
     let stops: string[] = ["Port", "Bridge", "Pier"];
-    stops.exchange(0, 2);
+    stops.swap(0, 2);
     return stops.join(", ");
 }
 ```
 
 ## Finish one change before starting another
 
-The arguments of a call can read the list that the call will change, as in `stops.insert(stops.count, "Museum")`. An argument cannot itself change that same list.
+The arguments of a call can read the list that the call will change, as in `stops.insert(stops.len(), "Museum")`. An argument cannot itself change that same list.
 
 ```ts {file="stack.ts" refused="ACCESS03"}
 export function restore(): uint32 {
     let pages: uint32[] = [1, 2];
-    pages.add(pages.pop() ?? 0);
-    return pages.count;
+    pages.push(pages.pop() ?? 0);
+    return pages.len();
 }
 ```
 
 ```errors
-pages.add(pages.pop() ?? 0);
+pages.push(pages.pop() ?? 0);
           ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
 ```
 
@@ -109,8 +111,8 @@ Put the first operation in a separate statement so that the change is complete b
 export function restore(): uint32 {
     let pages: uint32[] = [1, 2];
     const restored = pages.pop() ?? 0;
-    pages.add(restored);
-    return pages.count;
+    pages.push(restored);
+    return pages.len();
 }
 ```
 
@@ -121,7 +123,7 @@ Removing an item in the middle shifts all later items. Repeating that step can m
 ```ts {file="temperatures.ts" call="readings()" gives='"8, 3, 7"'}
 function keepPositive(items: mut<int32[]>): void {
     let write: uint32 = 0;
-    for (let read: uint32 = 0; read < items.count; read += 1) {
+    for (let read: uint32 = 0; read < items.len(); read += 1) {
         const value = items[read];
         if (value > 0) {
             items[write] = value;

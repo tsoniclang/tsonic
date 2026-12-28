@@ -67,13 +67,13 @@ export function metres(rolls: int32): float64 {
 }
 ```
 
-[Integer arithmetic](../basics/arithmetic.md) wraps when a result passes the end of its range. Use `add` from `common:checked` to report overflow. An eight-bit unsigned number holds values from 0 through 255.
+[Integer arithmetic](../basics/arithmetic.md) wraps when a result passes the end of its range. Use `add` or `multiply` from `common:checked` to report overflow. An eight-bit unsigned number holds values from 0 through 255.
 
 ```ts {file="stock.ts" call="restock(250, 10)" throws="The result does not fit the type"}
-import { add } from "common:checked";
+import { add as checkedAdd } from "common:checked";
 
 export function restock(left: uint8, delivery: uint8): uint8 {
-    return add(left, delivery);
+    return checkedAdd(left, delivery);
 }
 ```
 
@@ -132,12 +132,13 @@ export function afterSale(): int32 {
 In a fixed array the size is part of the type. A function can use that size as an input known at compile time. The compiler finds the size from the argument at each call.
 
 ```ts {file="sales.ts" call="sales()" gives="12"}
-import { add } from "common:checked";
+import { comptime } from "lang:comptime";
+import { add as checkedAdd } from "common:checked";
 
 function sum<N extends comptime<uint32>>(days: int32[N]): int32 {
     let result = 0;
     for (const count of days) {
-        result = add(result, count);
+        result = checkedAdd(result, count);
     }
     return result;
 }
@@ -154,7 +155,7 @@ A [generic function](../generics/functions.md) can also work with several types 
 This program receives one count per line. A blank line adds nothing. A bad number gives a message with its line number. The constant price is in cents, so the total stays an integer.
 
 ```ts {file="order.ts" call='[order("4\n\n2"), order("4\nmissing")]' gives='["6 books, 1500 cents", "Check line 2"]'}
-import { add as checkedAdd, multiply } from "common:checked";
+import { multiply, add as checkedAdd } from "common:checked";
 
 type Order = { count: uint32, cents: uint32 };
 
@@ -172,9 +173,9 @@ export function order(text: string): string {
     for (const line of lines) {
         number += 1;
         const entry = line.trim();
-        if (entry.isEmpty) { continue; }
+        if (entry.isEmpty()) { continue; }
 
-        const count = uint32.parse(entry);
+        const count = parseUint32(entry);
         if (count === null) {
             return `Check line ${number}`;
         }

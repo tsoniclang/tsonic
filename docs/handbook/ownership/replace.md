@@ -9,6 +9,8 @@ spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/02-functions.md"]
 An ordinary assignment gives no result. The result of `replace` is the old value. The first argument needs writable access.
 
 ```ts {file="price.ts" call='prices()' gives='"80 to 95"'}
+import { replace } from "common:ownership";
+
 export function prices(): string {
     let price = 80;
     const old = replace(price, 95);
@@ -34,6 +36,8 @@ return move(lines);
 Put an empty list in its place as part of the transfer. The result owns the old contents.
 
 ```ts {file="drain.ts" call='counts()' gives='"2 then 0"'}
+import { replace } from "common:ownership";
+
 function drain(lines: mut<string[]>): string[] {
     return replace(lines, []);
 }
@@ -41,7 +45,7 @@ function drain(lines: mut<string[]>): string[] {
 export function counts(): string {
     let lines: string[] = ["tea", "milk"];
     const sent = drain(lines);
-    return `${sent.count} then ${lines.count}`;
+    return `${sent.len()} then ${lines.len()}`;
 }
 ```
 
@@ -50,6 +54,8 @@ export function counts(): string {
 First the compiler resolves the place, including index checks. Then the replacement runs. It may read the destination while preparing the new value.
 
 ```ts {file="next.ts" call='daily()' gives='15'}
+import { replace } from "common:ownership";
+
 export function daily(): int32 {
     let stock = [4, 5];
     const old = replace(stock[1], stock[1] * 2);
@@ -64,6 +70,8 @@ A second change to the same destination conflicts. If computing the new value fa
 Even after a test, the result type of `replace` is the type the place was declared to hold. Use the ordinary rules for missing values on that result.
 
 ```ts {file="nullable.ts" call='take()' gives='8'}
+import { replace } from "common:ownership";
+
 function remove(slot: mut<int32 | null>): int32 {
     if (slot === null) { return 0; }
     const old = replace(slot, null);

@@ -66,13 +66,13 @@ Spreading an existing variable copies each element. This needs an element type t
 export function boxes(): uint32 {
     const first: int32[][] = [[4, 8]];
     const second = [...first];
-    return second.count;
+    return second.len();
 }
 ```
 
 ```errors
 const second = [...first];
-                   ^ BODY04 expected Copy found int32[] This place needs a value of its own, and a value of this type is not copied by itself. Write ...move(…) to give the elements away, or add a value.clone() of each one in a loop.
+                   ^ BODY04 expected Copy found int32[] This place needs a value of its own, and a value of this type is not copied by itself. Write ...move(…) to give the elements away, or add a copy(…) of each one in a loop.
 ```
 
 Use `move` on the source to transfer its elements. This hands over the source as well, so it cannot be used afterwards. A fresh result from a call can transfer its elements directly.
@@ -85,7 +85,7 @@ function late(): int32[][] {
 export function boxes(): uint32 {
     let first: int32[][] = [[4, 8]];
     const second = [...move(first), ...late()];
-    return second.count;
+    return second.len();
 }
 ```
 
@@ -115,7 +115,7 @@ export function first(): int32 {
     const bytes: uint8[] = [240, 12];
     let readings: int32[] = [];
     for (const byte of bytes) {
-        readings.add(int32(byte));
+        readings.push(int32(byte));
     }
     return readings[0];
 }

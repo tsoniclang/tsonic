@@ -49,10 +49,11 @@ At submission the kernel takes a copy of `area` and the handle `out`. Later chan
 The compiler must be able to select the function before device execution. Give it a named function or an arrow. A helper can forward it through several calls. The captured data travels to the device with the kernel. Choosing a function from runtime data gives `KERNEL03`.
 
 ```ts {file="map.ts" result="compiles"}
+import { Copy, Plain } from "lang:capabilities";
 import { type Buffer, type Gpu } from "gpu:core";
 
 export function map<
-    T extends Plain & ImplicitlyCopyable,
+    T extends Plain & Copy,
     R extends Plain
 >(
     gpu: Gpu,
@@ -73,7 +74,7 @@ export function squares(
 }
 ```
 
-`Plain` permits an element in device storage. Here `map` also reads an element for use by value. A silent copy needs `T extends Plain & ImplicitlyCopyable`. The two bounds answer separate questions. See [device values](values.md).
+`Plain` permits an element in device storage. Here `map` also reads an element for use by value. A silent copy needs `T extends Plain & Copy`. The two bounds answer separate questions. See [device values](values.md).
 
 When the compiler can prove a tile index is in range, for example from `at.thread.x % 8` for an eight-element row, it can omit the bounds check.
 
@@ -82,6 +83,8 @@ When the compiler can prove a tile index is in range, for example from `at.threa
 The same type can describe one body with three scalar fields or three buffers containing the fields of many bodies. Here `Value` leaves its argument unchanged. `Buffer` puts the argument in device memory. The [type constructor](../generics/type-constructors.md) is fixed before the run.
 
 ```ts {file="bodies.ts" result="compiles"}
+import { Plain } from "lang:capabilities";
+import { typefn } from "lang:comptime";
 import { type At, type Buffer, type Gpu } from "gpu:core";
 
 type Value<T> = T;

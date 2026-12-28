@@ -128,12 +128,12 @@ export function shift(position: uint32): string {
 
 ## Exchange two elements
 
-`exchange` checks both positions before it moves either value. Two equal positions leave the array unchanged.
+`swap` checks both positions before it moves either value. Two equal positions leave the array unchanged.
 
 ```ts {file="rota.ts" call="firstDriver(2)" gives='"Mei"'}
 export function firstDriver(replacement: uint32): string {
     let drivers = ["Sam", "Jo", "Mei"];
-    drivers.exchange(0, replacement);
+    drivers.swap(0, replacement);
     return drivers[0];
 }
 ```
@@ -141,6 +141,8 @@ export function firstDriver(replacement: uint32): string {
 The array owns its elements. Moving one out would leave a hole. Use `replace` to take an element and put a new one in its place in the same operation.
 
 ```ts {file="cover.ts" call="coverShift()" gives='"Jo"'}
+import { replace } from "common:ownership";
+
 export function coverShift(): string {
     let drivers = ["Sam", "Jo", "Mei"];
     return replace(drivers[1], "Kim");
@@ -188,8 +190,8 @@ When you need a list, `[...sides]` copies the numbers into one. It always gives 
 export function quote(): uint32 {
     const sides = [30, 20, 10];
     let measurements = [...sides];
-    measurements.add(2);
-    return measurements.count;
+    measurements.push(2);
+    return measurements.len();
 }
 ```
 
@@ -198,6 +200,8 @@ export function quote(): uint32 {
 A fixed array has no `length` property. Use `for…of` to visit every value in order. Give the size a name with `N extends comptime<uint32>` when a function accepts more than one size. The compiler takes `N` from each argument.
 
 ```ts {file="weekly.ts" call="totalParcels()" gives="35"}
+import { comptime } from "lang:comptime";
+
 function sum<N extends comptime<uint32>>(counts: int32[N]): int32 {
     let total = 0;
     for (const count of counts) { total += count; }
@@ -218,13 +222,13 @@ A customer can turn the parcel. Order the three dimensions of each box before co
 ```ts {file="locker.ts" call="fits()" gives="true"}
 function order(sides: mut<int32[3]>): void {
     if (sides[0] > sides[1]) {
-        sides.exchange(0, 1);
+        sides.swap(0, 1);
     }
     if (sides[1] > sides[2]) {
-        sides.exchange(1, 2);
+        sides.swap(1, 2);
     }
     if (sides[0] > sides[1]) {
-        sides.exchange(0, 1);
+        sides.swap(0, 1);
     }
 }
 

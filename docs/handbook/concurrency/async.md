@@ -59,7 +59,7 @@ export async function remaining(): Task<int32> {
 
 ```errors
 return await pending;
-             ^ BODY04 expected ImplicitlyCopyable found Task<int32> This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+             ^ BODY04 expected Copy found Task<int32> This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 ```ts {file="stock.ts" call="await remaining()" gives="17"}
@@ -116,6 +116,8 @@ export async function parcel(): Task<string> {
 A wait in the right half of an expression can keep the left half alive. An integer read before the wait is independent. Comparing [identities](../ownership/reference.md) needs the original object, so keeping a borrowed object for the comparison fails.
 
 ```ts {file="identity.ts" refused="SUSPEND03"}
+import { reference } from "lang:classes";
+
 @reference
 class Package {
     id: int32;
@@ -137,6 +139,8 @@ return item === await next();
 If the question is whether the label matches, read its number first. Two different objects can have the same label. For object identity, [give ownership](../ownership/ownership.md) of the input to the task instead.
 
 ```ts {file="label.ts" call="await agrees()" gives="true"}
+import { reference } from "lang:classes";
+
 @reference
 class Package {
     id: int32;

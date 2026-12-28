@@ -61,7 +61,7 @@ depend on the operation. JavaScript uses the host limits for both modules.
 
 With `node:readline`, call `pause()` to stop reading on JavaScript. On Mojo, dropping the iterator also pauses the reader.
 
-For `node:util` on Mojo, `%d`, `%i` and `%f` parse trimmed text with `float64.parse`, give NaN on failure and discard the fraction for `%i`.
+For `node:util` on Mojo, `%d`, `%i` and `%f` parse trimmed text with `parseFloat64`, give NaN on failure and discard the fraction for `%i`.
 
 On Mojo, use either `js:performance` or `node:perf_hooks` throughout the program. Both clocks start at program startup, but marks from one library are invisible to the other.
 

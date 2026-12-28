@@ -9,7 +9,11 @@ spec: ["RESOURCES.md", "lld/program/checked-program.md", "lld/08-failure.md", "l
 When leaving a block, the program releases the values it still owns in reverse order of declaration. This example records the room numbers in the order their passes expire. A [shared counter](../concurrency/shared.md) lets both passes write into one log. All the work here takes place on one thread. Room 2 closes first, then room 1, so appending the two digits gives 21.
 
 ```ts {file="passes.ts" call="closeRooms()" gives="21"}
-type Log = Shared<Atomic<int32>>;
+import { drop } from "lang:classes";
+import { Rc } from "common:rc";
+import { Atomic } from "common:atomic";
+
+type Log = Rc<Atomic<int32>>;
 
 class Pass {
     room: int32;
@@ -27,7 +31,7 @@ class Pass {
 }
 
 export function closeRooms(): int32 {
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Rc<Atomic<int32>>(new Atomic<int32>(0));
     {
         const first = new Pass(1, log);
         const second = new Pass(2, log);
@@ -135,6 +139,7 @@ export function cancel(): boolean {
 The same rule applies to a shorter list after `resize`. Here the last [shared owner](../concurrency/shared.md) of a pending task goes away. Even when that task throws during close, the handler sees the requested length. The extra argument gives `resize` a value to copy if it needs to grow the list.
 
 ```ts {file="shrink.ts" target="mojo" call="left()" gives="1"}
+import { Rc } from "common:rc";
 import { schedulerWait } from "node:timers/promises";
 
 async function send(): Task<void> {
@@ -146,14 +151,14 @@ async function send(): Task<void> {
 }
 
 export function left(): uint32 {
-    const first = new Shared<Task<void>>(schedulerWait(1));
-    let work: Shared<Task<void>>[] = [
-        first.clone(), new Shared<Task<void>>(send())
+    const first = new Rc<Task<void>>(schedulerWait(1));
+    let work: Rc<Task<void>>[] = [
+        first.clone(), new Rc<Task<void>>(send())
     ];
     try {
         work.resize(1, first);
     } catch {
-        return work.count;
+        return work.len();
     }
     return 0;
 }
@@ -205,7 +210,11 @@ export function post(): int32 {
 In this example, building the scanner takes one power supply. The supply records 1 on release. A complete scanner records 2 before the supply goes. A failed test before the serial number is installed leaves only the power supply to release.
 
 ```ts {file="scanner.ts" call="[inspect(false), inspect(true)]" gives="[1, 21]"}
-type Log = Shared<Atomic<int32>>;
+import { drop } from "lang:classes";
+import { Rc } from "common:rc";
+import { Atomic } from "common:atomic";
+
+type Log = Rc<Atomic<int32>>;
 
 class Power {
     log: Log;
@@ -238,7 +247,7 @@ class Scanner {
 }
 
 export function inspect(numbered: boolean): int32 {
-    const log = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const log = new Rc<Atomic<int32>>(new Atomic<int32>(0));
     try {
         const scanner = new Scanner(log, numbered);
     } catch {

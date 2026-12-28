@@ -60,7 +60,6 @@ export function total(): Cents {
 | `T[]` | `string[]` | [List](../collections/lists.md) with a changing count |
 | `Slice<T>` | `Slice<int32>` | [Borrowed range](../collections/slices.md) within existing storage |
 | `Index<N>` | `Index<4>` | [Position known to fit](../collections/indexes.md) a length of four |
-| `origins<I, this>` | `origins<Walk, this>` | [Cursor](../collections/cursors.md) holding loans from its source |
 | `Map<K, V>` | `Map<string, int32>` | [Values by key](../collections/maps.md) |
 | `Set<K>` | `Set<string>` | [Distinct keys](../collections/sets.md) |
 
@@ -70,7 +69,7 @@ An array or list owns its elements. A slice borrows them. The brackets in `int32
 export function size(): uint32 {
     const pairs: int32[][2] = [[10, 20], [30, 40]];
     const stops: int32[2][] = [[5], [15, 25]];
-    return pairs.count + stops[0].count;
+    return pairs.len() + stops[0].len();
 }
 ```
 
@@ -105,7 +104,7 @@ export function price(item: string): int32 | null {
 | --- | --- |
 | `T extends Priced` | A type that satisfies the [interface](../generics/bounds.md) |
 | `T extends { price: int32 }` | A type with at least that [public field](../generics/fields.md) |
-| `T extends Priced & Copyable` | A type that satisfies both [requirements](../generics/capabilities.md) |
+| `T extends Priced & Clone` | A type that satisfies both [requirements](../generics/capabilities.md) |
 | `T extends int32 \| float64` | One of these [number types](../generics/numbers.md) |
 | `N extends comptime<uint32>` | An integer in range, [evaluated at compile time](../generics/values.md) |
 | `F extends typefn<2>` | A [type constructor](../generics/type-constructors.md) with two arguments |

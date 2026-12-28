@@ -9,6 +9,8 @@ spec: ["OWNERSHIP.md", "lld/03-ownership.md", "lld/09-concurrency.md"]
 The operator `===` checks whether two inputs refer to the same instance. Here the same gate is seen twice through read access.
 
 ```ts {file="same.ts" call='sameGate()' gives='true'}
+import { reference } from "lang:classes";
+
 @reference
 class Gate {
     number: int32;
@@ -28,6 +30,8 @@ export function sameGate(): boolean {
 A second construction makes a separate gate, even with the same number.
 
 ```ts {file="different.ts" call='different()' gives='true'}
+import { reference } from "lang:classes";
+
 @reference
 class Gate {
     number: int32;
@@ -48,6 +52,8 @@ For an ordinary value class, compare the fields that matter to the application.
 A transfer keeps the identity. Like any other move it leaves the old name without a value.
 
 ```ts {file="hand.ts" call='status()' gives='true'}
+import { reference } from "lang:classes";
+
 @reference
 class Door {
     open: boolean;
@@ -71,6 +77,8 @@ The ability to change a door comes from `mut`, even with `@reference`. An input 
 In TypeScript two variables often hold the same object after assignment. A reference class here permits neither implicit nor explicit copying.
 
 ```ts {file="copy.ts" refused="CAP04"}
+import { reference } from "lang:classes";
+
 @reference
 class Gate {}
 
@@ -82,16 +90,18 @@ export function pair(): void {
 
 ```errors
 const second = first.clone();
-               ^ CAP04 The value does not support the requested copy.
+                    ^ CAP04 The value does not support the requested copy.
 ```
 
-If two parts of a calculation need the same gate, lend it to both. To keep several owners of a shared value see [Shared](../concurrency/shared.md).
+If two parts of a calculation need the same gate, lend it to both. To keep several owners of a shared value see [Rc](../concurrency/shared.md).
 
 ## Keep identity separate from a label
 
 Use a field comparison when the question is whether two objects have the same label. Here a replacement device has the old serial number but gets its own identity.
 
 ```ts {file="replacement.ts" call='compare()' gives='"true false"'}
+import { reference } from "lang:classes";
+
 @reference
 class Scanner {
     readonly serial: string;
@@ -112,6 +122,8 @@ Identity gives no guarantee of a fixed memory address. An object cannot keep a b
 Two scanners have the same model. A repair desk has to recognize the particular scanner it borrowed from the customer. The check compares identities after the scanner changes owners.
 
 ```ts {file="repair.ts" call="repair()" gives='"same unit, different unit"'}
+import { reference } from "lang:classes";
+
 @reference
 class Scanner {
     model: string;

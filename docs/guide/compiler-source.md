@@ -25,7 +25,9 @@ A file imports only from its own folder and from the folders before it in the li
 All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. This is [`Id`](../../src/base/identity/id.ts):
 
 ```ts
-export class Id<Row> implements ImplicitlyCopyable {
+import { Copy } from "lang:capabilities";
+
+export class Id<Row> implements Copy {
     readonly position: uint32;
     constructor(position: uint32) { this.position = position; }
     same(other: Id<Row>): boolean { return this.position === other.position; }
@@ -34,7 +36,7 @@ export class Id<Row> implements ImplicitlyCopyable {
 
 `Id<Slot>` and `Id<Place>` hold the same number and are different types, so the position of a slot cannot be used in the table of places. The type argument has no field and costs nothing in the output.
 
-[`Arena`](../../src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the value. Its `exchange` installs a new value and returns the old one.
+[`Arena`](../../src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the value. Its `swap` installs a new value and returns the old one.
 
 ```ts
 at(key: Id<Key>): borrow<Value, this> { return rowAt(this.facts, key.position); }

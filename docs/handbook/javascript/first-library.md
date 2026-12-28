@@ -102,7 +102,7 @@ The caller is responsible for giving the function values of the declared types. 
 
 ## Check what happens on overflow
 
-A large order can exceed the range of a `uint32`. The functions of `common:checked` make that a [failure](../errors/throwing.md) that a JavaScript caller can catch.
+A large order can exceed the range of a `uint32`. Using `multiply` and `add` from `common:checked` makes that a [failure](../errors/throwing.md) that a JavaScript caller can catch.
 
 ```ts {file="postage.ts" call="charge(100000000)" throws="The result does not fit the type"}
 import { add, multiply } from "common:checked";

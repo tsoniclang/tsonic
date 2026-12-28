@@ -16,8 +16,10 @@ in the table are all below three. The test on the slice length makes
 each of them valid even when the caller supplies more than three samples.
 
 ```ts {file="samples.ts" call="example()" gives="645"}
+import { unsafe } from "lang:unsafe";
+
 function sample(values: Slice<int32>): int32 {
-    if (values.count < 3) {
+    if (values.len() < 3) {
         throw new Error("Expected three samples");
     }
     const order: uint32[] = [2, 0, 1];
@@ -44,8 +46,10 @@ the check on these accesses.
 A write needs exclusive access. Here the test also handles an empty slice.
 
 ```ts {file="set.ts" call="example()" gives="42"}
+import { unsafe } from "lang:unsafe";
+
 function update(values: mut<Slice<int32>>): void {
-    if (values.count > 0) {
+    if (values.len() > 0) {
         unsafe(() => values[0] = 42);
     }
 }

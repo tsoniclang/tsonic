@@ -45,7 +45,7 @@ Pass just the two fields, as in `transfer`.
 
 ## Separate array positions
 
-Two different known positions of one fixed array also qualify. For positions supplied at run time, use the collection's `exchange` operation.
+Two different known positions of one fixed array also qualify. For positions supplied at run time, use the collection's `swap` operation.
 
 ```ts {file="indices.ts" call='seats()' gives='"9 2"'}
 function exchange(a: mut<int32>, b: mut<int32>): void {
@@ -64,7 +64,7 @@ export function seats(): string {
 ```ts {file="dynamic.ts" call='seats(0,1)' gives='9'}
 export function seats(a: uint32, b: uint32): int32 {
     let row = [2, 9];
-    row.exchange(a, b);
+    row.swap(a, b);
     return row[0];
 }
 ```
@@ -115,12 +115,12 @@ This also permits a call to use its receiver's current size. A change during arg
 ```ts {file="twice.ts" refused="ACCESS03"}
 export function repeat(): void {
     let values: int32[] = [5];
-    values.add(values.pop() ?? 0);
+    values.push(values.pop() ?? 0);
 }
 ```
 
 ```errors
-values.add(values.pop() ?? 0);
+values.push(values.pop() ?? 0);
            ^ ACCESS03 Two parts of this statement use the same value, and one of them changes it or takes it away. Get this value in a statement before, and put it into a const.
 ```
 
@@ -130,7 +130,7 @@ Complete the first change before the second one begins.
 export function repeat(): int32 {
     let values: int32[] = [5];
     const last = values.pop() ?? 0;
-    values.add(last);
+    values.push(last);
     return values[0];
 }
 ```

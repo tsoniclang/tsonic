@@ -73,7 +73,7 @@ return uint8(260);
              ^ NUM01 expected uint8 found Integer The numeric literal does not fit the required type.
 ```
 
-To refuse a measurement that would wrap, call `toUint8` from `common:checked`. This reports an error when the conversion runs.
+To refuse a measurement that would wrap, use `toUint8` from `common:checked`. This reports an error when the conversion runs.
 
 ```ts {file="sample.ts" call="checkedByte(260)" throws="The result does not fit the type"}
 import { toUint8 } from "common:checked";
@@ -93,7 +93,7 @@ export function whole(distance: float64): int32 {
 }
 ```
 
-The whole part must fit. Infinity and NaN cannot become integers. The ordinary conversion already reports these errors.
+The whole part must fit. Infinity and NaN cannot become integers. The conversion always reports these errors.
 
 ```ts {file="trips.ts" call="distance(256.1)" throws="The value does not fit the type"}
 export function distance(metres: float64): uint8 {

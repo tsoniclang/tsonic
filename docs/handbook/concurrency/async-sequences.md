@@ -9,6 +9,7 @@ spec: ["lld/15-iteration-and-async.md", "lld/09-concurrency.md", "RESOURCES.md"]
 An `async function*` can both wait for work with `await` and deliver an item with `yield`. The call gives an `AsyncSequence<T>`. Its reader asks for an item and waits for it on each pass through `for await`.
 
 ```ts {file="readings.ts" call="await peak()" gives="21"}
+import { AsyncSequence } from "lang:sequences";
 import { schedulerWait } from "node:timers/promises";
 
 async function* readings(): AsyncSequence<int32> {
@@ -33,6 +34,8 @@ The generator prepares no items in advance. Its body starts on the first request
 Only an async function can use `for await`. The loop needs an async sequence. Use `for` without `await` for ordinary [sequences](sequences.md) and lists.
 
 ```ts {file="parts.ts" refused="LOOP03"}
+import { Sequence } from "lang:sequences";
+
 function* parts(): Sequence<int32> { yield 3; }
 
 export async function total(): Task<int32> {
@@ -44,14 +47,13 @@ export async function total(): Task<int32> {
 }
 ```
 
-```errors
-for await (const part of parts()) {
-                         ^ LOOP03 expected AsyncSequence found Sequence<int32> A loop needs an array, list, slice, map, set, text, sequence or one applicable pair of operators.iterate and operators.next. A for await loop needs an AsyncSequence. Use a plain for loop with a synchronous sequence.
-```
+Use a plain `for` loop with a synchronous sequence.
 
 Use a plain loop if the items arrive immediately. Its body can still wait for work on each item.
 
 ```ts {file="parts.ts" call="await total()" gives="8"}
+import { Sequence } from "lang:sequences";
+
 function* parts(): Sequence<int32> { yield 3; yield 5; }
 async function weigh(part: int32): Task<int32> { return part; }
 
@@ -70,6 +72,8 @@ export async function total(): Task<int32> {
 Inside an async generator, `yield*` can relay an ordinary sequence or an async sequence. Both must give the same item type.
 
 ```ts {file="history.ts" call="await history()" gives='"saved new"'}
+import { Sequence, AsyncSequence } from "lang:sequences";
+
 function* saved(): Sequence<string> { yield "saved"; }
 async function* recent(): AsyncSequence<string> { yield "new"; }
 
@@ -114,6 +118,7 @@ A waiting item has to survive until it is taken or released. It must own its con
 Here the caller needs three names. The source has four, then an error. Filling the page closes the sequence before that error. Asking for a larger page reaches it. The reader handles that failure around the whole loop.
 
 ```ts {file="page.ts" call='[await page(3), await page(5)]' gives='["Ana, Raj, Li", "Ana, Raj, Li, Dan (Lost connection)"]'}
+import { AsyncSequence } from "lang:sequences";
 import { schedulerWait } from "node:timers/promises";
 
 async function* names(): AsyncSequence<string> {

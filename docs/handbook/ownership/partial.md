@@ -16,7 +16,7 @@ export function dispatch(): string {
     const batch = move(desk.orders);
     const number = desk.number;
     desk.orders = [];
-    return `desk ${number} sent ${batch.count}`;
+    return `desk ${number} sent ${batch.len()}`;
 }
 ```
 
@@ -32,12 +32,12 @@ type Desk = { orders: string[] };
 export function dispatch(): uint32 {
     let desk: Desk = { orders: ["tea"] };
     const batch = move(desk.orders);
-    return batch.count;
+    return batch.len();
 }
 ```
 
 ```errors
-return batch.count;
+return batch.len();
 ^ MOVE02 Restore the moved part before using the containing value or leaving it for cleanup.
 ```
 
@@ -59,7 +59,7 @@ export function refresh(open: boolean): uint32 {
     let desk: Desk = { orders: ["tea"] };
     const batch = move(desk.orders);
     desk.orders = load(open);
-    return batch.count;
+    return batch.len();
 }
 ```
 
@@ -71,6 +71,8 @@ desk.orders = load(open);
 Use [replace](replace.md) to keep the old value in place until the new one is ready.
 
 ```ts {file="refresh.ts" call='refresh(true)' gives='1'}
+import { replace } from "common:ownership";
+
 type Desk = { orders: string[] };
 
 function load(open: boolean): string[] {
@@ -81,7 +83,7 @@ function load(open: boolean): string[] {
 export function refresh(open: boolean): uint32 {
     let desk: Desk = { orders: ["tea"] };
     const batch = replace(desk.orders, load(open));
-    return batch.count;
+    return batch.len();
 }
 ```
 
@@ -107,6 +109,8 @@ return move(desk.orders);
 A missing value represented by `null` is different from a field left empty by a move. It is a complete value the owner can read and release.
 
 ```ts {file="empty.ts" call='pages()' gives='2'}
+import { replace } from "common:ownership";
+
 type Tray = { pages: string[] | null };
 
 function collect(tray: mut<Tray>): string[] | null {
@@ -117,7 +121,7 @@ export function pages(): uint32 {
     let tray: Tray = { pages: ["one", "two"] };
     const old = collect(tray);
     if (old === null) { return 0; }
-    return old.count;
+    return old.len();
 }
 ```
 

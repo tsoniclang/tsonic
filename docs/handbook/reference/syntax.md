@@ -61,7 +61,7 @@ export function total(): int32 {
 | Type arguments | `Map<string, int32[]>` | [Types](types.md) can contain other types |
 | Type default | `type Pair<A, B = A> = { left: A, right: B }` | [Defaults](../generics/inference.md) fill trailing arguments |
 | Static input | `N extends comptime<uint32>` | [Values as arguments](../generics/values.md) such as `Row<4>` |
-| Type constructor | `F extends typefn<[Priced & Copyable, _]>` | [Bounds by argument](../generics/constructor-bounds.md) |
+| Type constructor | `F extends typefn<[Priced & Clone, _]>` | [Bounds by argument](../generics/constructor-bounds.md) |
 | Union | `type Id = \| int32 \| string` | [Alternatives](../types/unions.md), with an optional first bar |
 | Array or list | `int32[3]`, `string[]` | [Fixed arrays](../collections/arrays.md) and [lists](../collections/lists.md) |
 | Record | `{ size: int32, name: string }` | [Fields](../types/records.md) separated by commas or semicolons |
@@ -112,7 +112,7 @@ For [overloads](../functions/overloads.md), write one body per declaration. A ge
 | Signal failure | `throw new Error("Empty")`, `throw move(error)` | [Throw and catch](../errors/throwing.md) |
 | Handle failure | `try { run() } catch (error) { log(error.message) }` | Omit the binding with `catch { }` |
 | Act on exit | `try { run() } finally { close() }` | [Exit order](../errors/finally.md) |
-| Hold a lock | `using guard = counter.lock()` | [Scoped permission](../concurrency/locks.md) |
+| Hold a lock | `let guard = counter.lock()` | [Scoped permission](../concurrency/locks.md) |
 
 Braces form a block with its own scope. A loop label goes on the loop. The label after a jump stays on the same line as `break` or `continue`.
 
@@ -150,6 +150,8 @@ A generator starts work when a reader asks for an item. A task starts at the cal
 The generator below keeps the ticket numbers until the loop asks for them. The caller gives it the whole book with `move(book)`.
 
 ```ts {file="tickets.ts" call='total()' gives='33'}
+import { Sequence } from "lang:sequences";
+
 class Book {
     first: int32;
     constructor(first: int32) { this.first = first; }
@@ -210,14 +212,6 @@ After a line break, a name, literal or template can start a new expression. So c
 
 ## Recognize a word by its position
 
-The word `using` followed by a name on the same line begins a guard declaration. A parenthesis after `using` can instead begin a call. Likewise, `async` must stay on the same line as the arrow's parameters to introduce an async arrow.
-
-```ts {file="context.ts" call='price()' gives='50'}
-function using(coupons: int32): int32 { return coupons * 25; }
-
-export function price(): int32 {
-    return using(2);
-}
-```
+A guard uses an ordinary `let` binding. The guard releases its lock when the block ends. See [Locks](../concurrency/locks.md).
 
 The underscore is an ordinary name except in a type pattern or an unrestricted slot of a [type constructor bound](../generics/constructor-bounds.md). For syntax outside the language, see [forms left out and what to write instead](../start/restrictions.md).

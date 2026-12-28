@@ -9,6 +9,8 @@ spec: ["RESOURCES.md", "lld/03-ownership.md", "lld/08-failure.md", "lld/17-array
 A [finish method](finish.md) takes the whole object. It also takes responsibility for each field inside. This order passes the decision to its ticket. After `move(this.ticket)`, the method has no ticket left to use.
 
 ```ts {file="order.ts" call="send()" gives='"sent"'}
+import { finish } from "lang:classes";
+
 class Ticket {
     @finish issue(this: owned<Ticket>): void {}
 }
@@ -37,6 +39,8 @@ The method has already consumed its receiver on entry, so trying to finish the s
 An empty fixed array has no tickets to issue. An array with one ticket has one duty. Following the array to the end of the block without issuing that ticket loses it.
 
 ```ts {file="bundle.ts" refused="FINISH02"}
+import { finish } from "lang:classes";
+
 class Ticket {
     @finish issue(this: owned<Ticket>): void {}
 }
@@ -54,6 +58,8 @@ export function bundle(): void {
 A loop over an array lends each ticket. To give each one an owner, [take the whole array apart](../functions/destructuring.md) with a pattern and `move`. Each ticket records its issue by changing the number that belongs to it.
 
 ```ts {file="issue.ts" call="issued()" gives="2"}
+import { finish } from "lang:classes";
+
 class Ticket {
     count: mut<int32>;
     constructor(count: mut<int32>) { this.count = count; }
@@ -82,6 +88,8 @@ A [list](../collections/lists.md) cannot hold such tickets. Even an empty `Ticke
 A field that might hold a ticket cannot be overwritten. The new ticket would take the old one's place before anybody had issued it.
 
 ```ts {file="overwrite.ts" refused="FINISH02"}
+import { finish } from "lang:classes";
+
 class Ticket {
     @finish issue(this: owned<Ticket>): void {}
 }
@@ -110,6 +118,8 @@ this.next = new Ticket();
 A call with [write access](../ownership/ownership.md) can change the answer to an earlier test. A ticket might already be waiting when the next line tries to install one.
 
 ```ts {file="offer.ts" refused="FINISH02"}
+import { finish } from "lang:classes";
+
 class Ticket {
     @finish issue(this: owned<Ticket>): void {}
 }
@@ -136,6 +146,8 @@ place = new Ticket();
 ```
 
 ```ts {file="check.ts" call="[book(true), book(false)]" gives="[false, true]"}
+import { finish } from "lang:classes";
+
 class Ticket {
     @finish issue(this: owned<Ticket>): void {}
 }
@@ -159,6 +171,9 @@ export function book(ready: boolean): boolean {
 Test the field immediately before filling it. Another call with write access might have installed a ticket since a previous test. To empty a field, [replace](../ownership/replace.md) it with `null` and take responsibility for the old value.
 
 ```ts {file="desk.ts" call="orders()" gives="2"}
+import { finish } from "lang:classes";
+import { replace } from "common:ownership";
+
 class Ticket {
     @finish issue(this: owned<Ticket>): void {}
 }
@@ -204,6 +219,8 @@ export function orders(): int32 {
 The last assignment to a required field can create a complete owner. If the next line throws, the caller never receives that owner and cannot finish it.
 
 ```ts {file="late.ts" refused="FINISH02"}
+import { finish } from "lang:classes";
+
 class Booking {
     seats: int32;
     constructor(seats: int32) {
@@ -229,6 +246,8 @@ throw new Error("Choose a seat");
 Check the input first. A rejected count now leaves no booking. A successful constructor hands a complete booking to the caller.
 
 ```ts {file="booking.ts" call="[book(0), book(2)]" gives="[false, true]"}
+import { finish } from "lang:classes";
+
 class Booking {
     seats: int32;
     constructor(seats: int32) {

@@ -23,7 +23,7 @@ Use `trim` to remove Unicode whitespace at both ends. It includes the next-line 
 ```ts {file="label.ts" call='[label("  Tea\u0085"), label(" \t "), label("\uFEFFTea")]' gives='["Tea", "unknown", "\uFEFFTea"]'}
 export function label(text: string): string {
     const clean = text.trim();
-    if (clean.isEmpty) { return "unknown"; }
+    if (clean.isEmpty()) { return "unknown"; }
     return clean;
 }
 ```
@@ -32,7 +32,7 @@ The case conversions use Unicode 17.0, independently of the computer's language.
 
 ```ts {file="names.ts" call="title()" gives='"STRASSE / ος"'}
 export function title(): string {
-    return "Straße".upper() + " / " + "ΟΣ".lower();
+    return "Straße".toUppercase() + " / " + "ΟΣ".toLowercase();
 }
 ```
 
@@ -80,7 +80,7 @@ A slice cannot end before it starts.
 
 ```ts {file="slice.ts" call='middle("tea")' throws="The end is before the start"}
 export function middle(text: string): string {
-    return text.slice(text.end, text.start);
+    return text.slice(text.end(), text.start());
 }
 ```
 
@@ -105,7 +105,7 @@ export function offer(line: string): string {
 
 ## Read a quantity on each line
 
-Each number type has a `parse` function. It reads the whole string in decimal. A sign is allowed. Floating-point types also accept a fraction and an exponent. Extra spaces, a base prefix, the word `NaN` or a number outside the range give `null`.
+Choose the function for the result type, such as `parseInt32` or `parseFloat64`. It reads the whole string in decimal. A sign is allowed. Floating-point types also accept a fraction and an exponent. Extra spaces, a base prefix, the word `NaN` or a number outside the range give `null`.
 
 This program trims each line before reading it. A blank line is harmless. A bad quantity stops the report with the number of its line.
 
@@ -113,7 +113,7 @@ This program trims each line before reading it. A blank line is harmless. A bad 
 import { add } from "common:checked";
 
 function quantity(line: string): uint32 | null {
-    return uint32.parse(line);
+    return parseUint32(line);
 }
 
 function problem(line: uint32): string {
@@ -128,7 +128,7 @@ export function total(input: string): string {
     for (const line of lines) {
         number += 1;
         const entry = line.trim();
-        if (entry.isEmpty) { continue; }
+        if (entry.isEmpty()) { continue; }
 
         const count = quantity(entry);
         if (count === null) {

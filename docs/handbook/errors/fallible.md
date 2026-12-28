@@ -38,7 +38,7 @@ export function share(boxes: int32, vans: int32): int32 {
 }
 ```
 
-Integer addition normally wraps when the result is too large. Call `add` from `common:checked` to report overflow. On a signed 8-bit integer the largest result is 127.
+Integer addition normally wraps when the result is too large. Use `add` from `common:checked` to report overflow. On a signed 8-bit integer the largest result is 127.
 
 ```ts {file="counter.ts" call="advance(127)" throws="The result does not fit the type"}
 import { add } from "common:checked";
@@ -89,6 +89,8 @@ The operations of the language throw errors with a fixed text. A [handler](throw
 A calculation in the compiler can create an error and read its message. The error object itself cannot leave the calculation as a [constant](../compile-time/constants.md).
 
 ```ts {file="failure.ts" refused="CONST03"}
+import { comptime } from "lang:comptime";
+
 export function problem(): Error {
     return comptime(new Error("Missing name"));
 }
@@ -102,6 +104,8 @@ return comptime(new Error("Missing name"));
 Return the text instead when that is all the program needs at run time.
 
 ```ts {file="message.ts" call="problem()" gives='"Missing name"'}
+import { comptime } from "lang:comptime";
+
 export function problem(): string {
     return comptime(new Error("Missing name").message);
 }

@@ -39,8 +39,8 @@ const fees: uint16[] = [50, 75, 100];
 
 export function plans(): string {
     let local = [...fees];
-    local.add(150);
-    return `${fees.count} and ${local.count}`;
+    local.push(150);
+    return `${fees.len()} and ${local.len()}`;
 }
 ```
 

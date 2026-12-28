@@ -62,7 +62,7 @@ import { console } from "js:globals";
 
 export function main(): void {
     const args = argv();
-    const name = args.count > 2 ? args[2] : "guest";
+    const name = args.len() > 2 ? args[2] : "guest";
     console.log("Hello, " + name);
 }
 ```
@@ -109,7 +109,7 @@ import { console } from "js:globals";
 
 function format(): string {
     const args = argv();
-    if (args.count > 2) { return args[2]; }
+    if (args.len() > 2) { return args[2]; }
     return env("ORDER_REPORT_FORMAT") ?? "csv";
 }
 

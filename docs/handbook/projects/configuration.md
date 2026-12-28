@@ -58,7 +58,7 @@ export class Report {
 
     constructor(settings: Settings) {
         const folder = settings.folder.trim();
-        if (folder.isEmpty) {
+        if (folder.isEmpty()) {
             throw new Error("Choose an output folder");
         }
         if (settings.rows === 0 || settings.rows > 1000) {

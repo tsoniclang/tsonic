@@ -9,6 +9,8 @@ spec: ["GENERICS.md", "lld/05-generics.md", "lld/17-arrays.md", "lld/07-evaluati
 Write `N extends comptime<uint32>` to give a name to a size. The argument `3` fixes the length before the function runs. The loop still executes every time the function is called.
 
 ```ts {file="row.ts" call='third()' gives='9'}
+import { comptime } from "lang:comptime";
+
 function filled<N extends comptime<uint32>>(value: int32): int32[N] {
     let result = new int32[N]();
     for (let i: uint32 = 0; i < N; i++) {
@@ -28,6 +30,8 @@ export function third(): int32 {
 An existing fixed array has a size in its type. That supplies `N` here. A list has no such size even when the caller just wrote its elements.
 
 ```ts {file="count.ts" call='count()' gives='4'}
+import { comptime } from "lang:comptime";
+
 function width<N extends comptime<uint32>>(row: int32[N]): uint32 {
     return N;
 }
@@ -43,6 +47,8 @@ export function count(): uint32 {
 Use the same parameter on both inputs. A mismatch prevents the call before an index can go out of range.
 
 ```ts {file="pair.ts" refused="CALL06"}
+import { comptime } from "lang:comptime";
+
 function length<N extends comptime<uint32>>(
     a: int32[N],
     b: int32[N]
@@ -65,6 +71,8 @@ return length(left, right);
 With matching lengths, one bound covers both rows throughout the calculation.
 
 ```ts {file="sum.ts" call='cost()' gives='550'}
+import { comptime } from "lang:comptime";
+
 function total<N extends comptime<uint32>>(
     units: int32[N],
     prices: int32[N]
@@ -86,6 +94,8 @@ export function cost(): int32 {
 Give the calculation a name to use it in a type or between angle brackets. A [constant](../compile-time/constants.md) can use a function call. A known integer fits whenever its value is in range, even if the constant has a different integer type.
 
 ```ts {file="packet.ts" call='capacity()' gives='12'}
+import { comptime } from "lang:comptime";
+
 const header: uint32 = 4;
 const capacityInBytes: uint32 = header + 8;
 
@@ -105,6 +115,8 @@ Inside a generic body, `const size = N * 2;` can supply both `int32[size]` and `
 An integer argument can have a minus sign if the declared type admits the value. The hour here stays within the same day.
 
 ```ts {file="offset.ts" call='local()' gives='7'}
+import { comptime } from "lang:comptime";
+
 function adjust<Offset extends comptime<int32>>(hour: int32): int32 {
     return hour + Offset;
 }
@@ -119,6 +131,8 @@ export function local(): int32 {
 A body may use a constant position before the compiler knows the length. Each call must supply a size that admits the position.
 
 ```ts {file="short.ts" refused="INDEX01"}
+import { comptime } from "lang:comptime";
+
 function second<N extends comptime<uint32>>(row: int32[N]): int32 {
     return row[1];
 }
@@ -134,6 +148,8 @@ return row[1];
 Supply at least two elements when the calculation needs the second one.
 
 ```ts {file="two-seats.ts" call='ticket()' gives='8'}
+import { comptime } from "lang:comptime";
+
 function second<N extends comptime<uint32>>(row: int32[N]): int32 {
     return row[1];
 }
@@ -146,6 +162,8 @@ export function ticket(): int32 { return second([4, 8]); }
 Fixed-width integers and booleans can supply static values. A flag can choose a calculation without becoming a regular input.
 
 ```ts {file="flag.ts" call='label()' gives='"kg"'}
+import { comptime } from "lang:comptime";
+
 function unit<Metric extends comptime<boolean>>(): string {
     return Metric ? "kg" : "lb";
 }
@@ -162,6 +180,8 @@ An ordinary parameter keeps its run-time meaning even when the argument was a li
 An image has a row count and a column count. Keeping them separate in the type lets the loop use each for the right index. This calculation counts the bright pixels in a small image.
 
 ```ts {file="image.ts" call="count()" gives="3"}
+import { comptime } from "lang:comptime";
+
 function bright<
     Rows extends comptime<uint32>,
     Columns extends comptime<uint32>

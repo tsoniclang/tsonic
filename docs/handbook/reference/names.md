@@ -1,12 +1,29 @@
 ---
-title: "Names of the language"
-description: "These names are available without an import. Look up a name here, then follow its link to the rules and examples."
+title: "Language and library names"
+description: "Find the module that supplies a name and see how to use it."
 spec: ["LANGUAGE.md", "OWNERSHIP.md", "GENERICS.md", "RESOURCES.md", "lld/22-ast.md", "lld/23-code.md"]
 ---
 
 ## Find the declaration a name selects
 
-Local declarations come first, then declarations and imports of the file, then the names of the language. A function that you call `move` behaves like the function you wrote.
+Local declarations come first, then declarations and imports of the file, then the [automatic imports](../modules/package-settings.md) of the package.
+The following tables assume the settings written by `init`. A name outside
+those settings needs an import.
+
+| Module | Names |
+| --- | --- |
+| `lang:defaults` | Numbers except `bfloat16`, ownership operations and types, `char`, `is`, `Task`, `Error` and `Slice` |
+| `common:prelude` | Text, patterns, maps, sets, hashing and `Index` |
+| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `Plain`, `ThreadBound`, `MustNotSuspend` and `NonNull` |
+| `lang:classes` | `reference`, `drop` and `finish` |
+| `lang:sequences` | `Sequence` and `AsyncSequence` |
+| `lang:arithmetic` | `operators` |
+| `lang:comptime` | `typefn`, `comptime`, `code` and `has` |
+| `lang:ast` and `common:ast` | Import `ast` and `typeid` from the former and the description types from the latter |
+| `lang:unsafe` | `unsafe` and `Unsafe` |
+
+Use `import { bfloat16 } from "lang:numbers"` for that number type.
+A function that you call `checked` behaves like the function you wrote.
 
 ```ts {file="stamp.ts" call='receipt()' gives='"Checked order 21"'}
 function move(order: int32): string { return `Checked order ${order}`; }
@@ -38,16 +55,17 @@ The words `boolean`, `string`, `null`, `void` and `never` are part of the [type 
 | `int8`, `int16`, `int32`, `int64` | `int64(count)` | [Signed number types](../basics/numbers.md) and their conversions |
 | `uint8`, `uint16`, `uint32`, `uint64` | `uint32(code)` | [Unsigned number types](../basics/numbers.md) and their conversions |
 | `float16`, `bfloat16`, `float32`, `float64` | `float64(total)` | [Floating types and conversions](../basics/conversions.md) |
+| `add` from `common:checked` | `add(count, 1)` | [Report overflow](operators.md#check-integer-overflow) |
 | `operators` | `static [operators.add]` | [Define a binary operation](../types/operators.md) on a class |
 | `add`, `subtract`, `multiply`, `divide`, `remainder` | `operators.remainder` | Members of `operators` for `+`, `-`, `*`, `/` and `%` respectively |
 
-A numeric name in a type position selects the type. In a call it converts one number. In `int32.parse(text)` it selects a parser that can also report absence.
+A numeric name in a type position selects the type. In a call it converts one number. In `parseInt32(text)` it selects a parser that can also report absence.
 
 ```ts {file="packs.ts" call='[packs("23"),packs("none")]' gives='[46,null]'}
 import { multiply } from "common:checked";
 
 export function packs(text: string): int32 | null {
-    const pairs = int32.parse(text);
+    const pairs = parseInt32(text);
     if (pairs === null) { return null; }
     return multiply(pairs, 2);
 }
@@ -63,7 +81,7 @@ export function packs(text: string): int32 | null {
 | `origins` | `origins<View, jobs>` | [Name a source](../ownership/origins.md) of stored borrows |
 | `move` | `move(jobs)` | [Transfer an owner](../ownership/values.md) |
 | `clone` | `point.clone()` | Request a [copy](../ownership/copying.md) |
-| `replace` | `replace(jobs, [])` | [Exchange a value](../ownership/replace.md) and receive the old one |
+| `replace` from `common:ownership` | `replace(jobs, [])` | [Exchange a value](../ownership/replace.md) and receive the old one |
 | `is` | `is<int32>(id)` | [Test a type](../types/patterns.md) |
 | `has` | `has<{ id: int32 }>(row)` | [Test for public fields](../types/patterns.md) |
 
@@ -72,13 +90,12 @@ export function packs(text: string): int32 | null {
 | Name | Where it goes | Meaning |
 | --- | --- | --- |
 | `Plain` | `T extends Plain` | Store elements of this type in [device memory](../gpu/values.md) |
-| `Movable` | `T extends Movable` | [Transfer](../generics/capabilities.md) the owner |
-| `Clone` | `class Point implements Clone` | Allow `clone()` when the [fields permit it](../ownership/copying.md) |
+| `Clone` | `class Point implements Clone` | Allow `clone` when the [fields permit it](../ownership/copying.md) |
 | `Copy` | `T extends Copy` | Allow a copy [without an explicit request](../generics/capabilities.md) |
 | `once` | `once<() => int32>` | [Consuming a function](../ownership/move-closures.md) |
 | `ThreadBound` | `class Window implements ThreadBound {}` | [Thread affinity](../concurrency/threads.md) |
-| `Sendable` | `T extends Sendable` | [Transfer to another thread](../concurrency/threads.md) |
-| `Shareable` | `T extends Shareable` | Allow [concurrent read access](../concurrency/threads.md) |
+| `Send` | `T extends Send` | [Transfer to another thread](../concurrency/threads.md) |
+| `Sync` | `T extends Sync` | Allow [concurrent read access](../concurrency/threads.md) |
 | `@reference` | Before a class | Give each instance [identity](../ownership/reference.md) |
 | `@drop` | Before one method | Run [automatic cleanup](../errors/cleanup.md) |
 | `@finish` | Before each permitted endpoint | Require [explicit completion](../errors/finish.md) |
@@ -86,6 +103,8 @@ export function packs(text: string): int32 | null {
 Write a decorator as a bare name after `@`. An alias of the same declaration still counts as the same decorator. Writing it twice on one declaration is an error.
 
 ```ts {file="duplicate.ts" refused="BIND01"}
+import { reference } from "lang:classes";
+
 @reference
 @reference
 class Door {}
@@ -99,6 +118,8 @@ class Door {}
 One annotation gives the class identity. Two constructions produce different objects.
 
 ```ts {file="doors.ts" call='same()' gives='false'}
+import { reference } from "lang:classes";
+
 @reference
 class Door {}
 
@@ -113,7 +134,7 @@ export function same(): boolean {
 
 | Name | Example | Meaning |
 | --- | --- | --- |
-| `Position` | `text.start` | A [place in one text](../basics/characters.md) |
+| `Position` | `text.start()` | A [place in one text](../basics/characters.md) |
 | `RegExp` | `/AB[0-9]+/` | A [pattern](../basics/regular-expressions.md) |
 | `Match` | `pattern.find(text)` | A [match](../basics/regular-expressions.md#take-the-first-match) when the search succeeds |
 
@@ -122,8 +143,8 @@ export function ticket(line: string): string {
     const ticket: RegExp = /AB[0-9]+/;
     const found: Match | null = ticket.find(line);
     if (found === null) { return ""; }
-    const start: Position = found.start;
-    return line.slice(start, found.end);
+    const start: Position = found.start();
+    return line.slice(start, found.end());
 }
 ```
 
@@ -133,7 +154,7 @@ export function ticket(line: string): string {
 | --- | --- | --- |
 | `Index` | `Index.from<4>(position)` | [Check a position](../collections/indexes.md) against a fixed size |
 | `Slice` | `Slice<uint8>` | [Read part](../collections/slices.md) of an array or list |
-| `operators.iterate` | `[operators.iterate]` | [Make a cursor](../collections/cursors.md) |
+| `operators.iterate` | `[operators.iterate](this: Palette)` | [Return a cursor](../collections/indexed.md) |
 | `Map` | `new Map<string, int32>()` | [Find a value by key](../collections/maps.md) |
 | `Set` | `new Set<string>()` | [Keep distinct keys](../collections/sets.md) |
 
@@ -144,12 +165,14 @@ export function ticket(line: string): string {
 | `Task` | Write `Task<T>` for a task producing T. | [Work with one result](../concurrency/async.md) |
 | `Sequence` | `Sequence<string>` | [Items produced on request](../concurrency/sequences.md) |
 | `AsyncSequence` | `AsyncSequence<string>` | [Items that can take time](../concurrency/async-sequences.md) |
-| `Shared` | `new Shared<string>("open")` | [Another owner](../concurrency/shared.md) can keep the same value alive |
-| `Weak` | `owner.weak()` | [Look up a value](../concurrency/weak.md) without keeping it alive |
-| `Atomic` | `new Atomic<boolean>(false)` | [Read or write one cell](../concurrency/atomic.md) in a single step |
-| `Mutex` | `new Mutex<int32>(0)` | [Hold a lock](../concurrency/locks.md) during a sequence of operations |
+| `Rc` from `common:rc` | `new Rc<string>("open")` | [Share ownership](../concurrency/shared.md) on one thread |
+| `Arc` from `common:arc` | `new Arc<string>("open")` | Share a value across threads when its type supports `Send` and `Sync` |
+| `Weak` from the owner’s module | `owner.downgrade()` | [Look up a value](../concurrency/weak.md) without keeping it alive |
+| `Atomic` from `common:atomic` | `new Atomic<boolean>(false)` | [Read or write one cell](../concurrency/atomic.md) in a single step |
+| `Mutex` from `common:mutex` | `new Mutex<int32>(0)` | [Hold a lock](../concurrency/locks.md) during a sequence of operations |
+| `Condvar` from `common:mutex` | `changed.wait(guard)` | [Wait for a change](../concurrency/locks.md#wait-for-a-change) under a mutex |
 | `Error` | `new Error("No stock")` | [Report a failure](../errors/throwing.md) |
-| `Unknown` | `Unknown.from("tea")` | A [library value](../modules/unknown.md) of unspecified type |
+| `Unknown` from `common:interop` | `Unknown.from("tea")` | A [library value](../modules/unknown.md) of unspecified type |
 | `unsafe` | `unsafe(() => read(n))` | Accept responsibility for a [condition on an external call](../modules/unsafe.md) |
 
 ## Read types and expressions during compilation
@@ -162,7 +185,7 @@ export function ticket(line: string): string {
 | `code` | [Generate a function](../compile-time/code.md) from one arrow in text |
 | `TypeAst`, `TypeReference` | A [description](../compile-time/ast.md) and a reference for requesting another one |
 | `BasicType` | The name of a basic type such as `uint8` |
-| `ArrayType`, `ListType`, `MapType` | [Element or key and value types](../compile-time/ast.md#read-one-level-at-a-time) |
+| `ArrayType`, `ListType` | [Element types](../compile-time/ast.md#read-one-level-at-a-time) |
 | `UnionType` | [Members and absence](../compile-time/ast.md#separate-absence-from-other-alternatives) |
 | `ClassType`, `RecordType`, `FieldAst` | A [class or record and its public fields](../compile-time/fields.md) |
 | `ConstructorAst`, `InputAst` | A [constructor](../compile-time/fields.md#check-how-to-construct-a-class) and its inputs |
