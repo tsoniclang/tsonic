@@ -1,3 +1,4 @@
+import type { Selection } from "@program/targets/selection/selection";
 import { neverFails } from "@core/bodies/verified";
 import type { borrow } from "@platform/core";
 import type { Instance } from "@core/bodies/function";
@@ -8,7 +9,7 @@ import type { Layout } from "../layout/layout.js";
 import { Start } from "../tree/item.js";
 
 export function startModule(program: Program, main: InstanceId, layout: Layout): Start {
-    const selected = layout.selection;
+    const selected: borrow<Selection> = layout.selection;
     const wrapper = selected.driver.start;
     if (wrapper !== null) {
         const item = layout.routines.at(wrapper);

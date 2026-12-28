@@ -1,6 +1,7 @@
-import { callerArgument, externalExecutor } from "../../machine/driver.js";
+import type { Selection } from "@program/targets/selection/selection";
+import { bodyExecutor, callerArgument, externalExecutor, valueExecutor } from "../../machine/driver.js";
 import { MachineTarget, SliceAction } from "@core/operations/machine";
-import { machineCall } from "../../machine/call.js";
+import { machineCall, machineValue } from "../../machine/call.js";
 import { viewPath } from "../../layout/view.js";
 import { roleAcknowledged } from "@core/storage/origin";
 import { releasedElement } from "@program/types/type-contents";
@@ -159,19 +160,20 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
                 const address = tree.expressions.add(new Address(place, slot.content.mutable(), !returnsInput(program, code, row, i)));
                 if (frame.uses.joint.lookup(input.position, 0) !== null) tree.joint.insert(address.position, 0, 1);
                 args.append(address);
-            } else args.append(value);
+            } else if (is<MachineTarget>(target)) args.append(machineValue(tree, target, i, value));
+            else args.append(value);
         } else {
             const value = jobAt(tree, frame, program, id, i) ?? argument(tree, frame, program, code, new Position(row, i, input, waits || returnsInput(program, code, row, i)));
             if (value === null) return null;
             args.append(value);
         }
     }
-    const selected = frame.layout.selection;
+    const selected: borrow<Selection> = frame.layout.selection;
     if (is<Id<InstanceKey>>(target) &&
-        selected.needsExecutor(selected.bodies.instance(target))) callerArgument(tree, args);
+        bodyExecutor(selected, selected.bodies.instance(target))) callerArgument(tree, args);
     if (is<ValueTarget>(target)) {
         const value = callableType(program, code, target.callee);
-        if (value !== null && selected.needsExecutorValue(value)) callerArgument(tree, args);
+        if (value !== null && valueExecutor(selected, value)) callerArgument(tree, args);
     }
     if (is<Id<ExternalKey>>(target) && externalExecutor(selected.driver, program, target)) {
         if (selected.driver.executor === null) return null;

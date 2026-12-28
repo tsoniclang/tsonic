@@ -1,7 +1,9 @@
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { type mut } from "@platform/core";
+import type { Selection } from "@program/targets/selection/selection";
+import type { TypeId } from "@types/rows/type-rows";
+import { type mut, type uint32 } from "@platform/core";
 import type { Driver } from "@program/rows/driver";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../layout/layout.js";
@@ -9,6 +11,15 @@ import { Binding, LocalName } from "../tree/binding.js";
 import type { Expression } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import { Parameter, Type } from "../tree/type.js";
+
+// An SA program has no described executor. Its existing signatures stay intact.
+export function bodyExecutor(selection: Selection, body: uint32): boolean {
+    return selection.driver.executor !== null && selection.needsExecutor(body);
+}
+
+export function valueExecutor(selection: Selection, type: TypeId): boolean {
+    return selection.driver.executor !== null && selection.needsExecutorValue(type);
+}
 
 export function externalExecutor(driver: Driver, program: Program, id: ExternalId): boolean {
     const suspend = driver.suspend;

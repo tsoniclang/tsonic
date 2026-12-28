@@ -153,7 +153,7 @@ function suppliedCall(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text("(function) = self { return ");
         if (!row.form.plain && source.form.plain) out.text("Ok(");
         beginInvocation(out, source.form);
-        invoke(out, row.inputs.count, "", !source.form.typed);
+        invoke(out, source.count, "", !source.form.typed);
         if (!source.form.typed) out.text(" }");
         if (!row.form.plain && source.form.plain) out.text(")");
         if (row.form.plain && !source.form.plain) out.text(".expect(\"verified infallible call\")");
@@ -271,13 +271,14 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
 
 export function functionItem(out: mut<Writer>, row: FunctionValue): void {
     const effect = row.effect;
-    if (row.form.plain || (is<boolean>(effect) && effect)) return out.text(row.path);
+    const direct = row.form.plain || (is<boolean>(effect) && effect);
+    if (direct && row.arity.accepted === row.arity.forwarded) return out.text(row.path);
     adapterInputs(out, row, false);
-    out.text("Ok(");
+    if (!direct) out.text("Ok(");
     out.text(row.path);
     out.text("(");
     adapterArguments(out, row, false);
-    out.text(")");
+    if (!direct) out.text(")");
 }
 
 export function adapterStart(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
@@ -314,15 +315,15 @@ export function adapterInputs(out: mut<Writer>, row: FunctionValue, environment:
     const typed = row.form.typed;
     if (typed) out.text(!environment ? "|" : row.form.bound ? ", |environment" : "; move |");
     else out.text("&tsonic_runtime::function::Code { call: |_env");
-    for (let i: uint32 = 0; i < row.count; i += 1) {
+    for (let i: uint32 = 0; i < row.arity.accepted; i += 1) {
         if (i !== 0 || !typed || (environment && row.form.bound)) out.text(", ");
-        out.text(concat("a", decimal(i)));
+        out.text(i < row.arity.forwarded ? concat("a", decimal(i)) : "_");
     }
     out.text("| ");
 }
 
 export function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: boolean): void {
-    for (let i: uint32 = 0; i < row.count; i += 1) {
+    for (let i: uint32 = 0; i < row.arity.forwarded; i += 1) {
         if (i !== 0 || capture) out.text(", ");
         out.text("a");
         out.text(decimal(i));

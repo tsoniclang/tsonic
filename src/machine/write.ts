@@ -8,6 +8,7 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import { order } from "../emit/values/shared.js";
 import { atomicName } from "../layout/shape.js";
 import { atomic, expression } from "../printer/code.js";
+import { ioConstructor } from "../printer/foreign.js";
 import { narrow, quote } from "../printer/words.js";
 import { routinePath } from "../printer/names.js";
 import type { Writer } from "../printer/writer.js";
@@ -108,7 +109,7 @@ function resize(out: mut<Writer>, tree: Tree, row: Instruction, propagate: boole
     shrink(out, row);
     out.text(" } } else { tsonic_runtime::list::reserve(ts0_items, ts0_n); while ts0_items.len() < ts0_n as usize { ");
     out.text("let ts0_next = ");
-    if (clone === null) out.text("(*ts0_value).clone()");
+    if (clone === null) out.text("*ts0_value");
     else {
         if (clone.fails) out.text("match ");
         routinePath(out, clone.routine);
@@ -148,9 +149,9 @@ function list(out: mut<Writer>, tree: Tree, row: Instruction, op: ListAction, pr
     else if (is<Swap>(a)) out.text("tsonic_runtime::list::exchange");
     else if (is<Clear>(a)) {
         if (policy === 0) {
-            out.text("{ for _ts0_item in (");
+            out.text("for _ts0_item in (");
             input(out, tree, row, 0);
-            return out.text(").drain(..).rev() {} }");
+            return out.text(").drain(..).rev() {}");
         }
         out.text(policy === 2 ? "tsonic_runtime::list::clear_try" : "tsonic_runtime::list::clear_releasing");
     } else return resize(out, tree, row, propagate);
@@ -192,7 +193,7 @@ export function machineExpression(out: mut<Writer>, tree: Tree, row: Instruction
     if (is<SliceAction>(op)) return slice(out, tree, row, op, propagate);
     if (is<ScalarUnit>(op)) return scalar(out, tree, row, op, propagate);
     if (is<ErrorAction>(op)) {
-        if (is<NativeError>(op.action)) out.text(out.report ? "crate::ts0_io" : "tsonic_runtime::Failure::from_io");
+        if (is<NativeError>(op.action)) ioConstructor(out);
         else out.text("tsonic_runtime::Failure::new");
         return argumentsTo(out, tree, row, true);
     }

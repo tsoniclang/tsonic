@@ -1,4 +1,4 @@
-import { executorReference } from "../../machine/driver.js";
+import { executorReference, valueExecutor } from "../../machine/driver.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
@@ -20,7 +20,7 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
         if (type === null) return false;
         inputs.append(tree.types.add(type));
     }
-    if (forms.layout.selection.needsExecutorValue(id)) {
+    if (valueExecutor(forms.layout.selection, id)) {
         const executor = executorReference(tree, forms.layout);
         if (executor === null) return false;
         inputs.append(tree.types.add(executor));
@@ -39,7 +39,10 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
         const source = forms.layout.arrow(forms.program, from);
         tree.usage.name(arrowPath(from));
         tree.usage.invoke(arrowPath(from));
-        suppliers.append(tree.suppliers.add(new Supplier(arrowName(from), supplierTag(from), source)));
+        const base = forms.program.types.parameterCount(from);
+        const count: uint32 = valueExecutor(forms.layout.selection, from) ? base + 1 : base;
+        if (count > run.count) return false;
+        suppliers.append(tree.suppliers.add(new Supplier(arrowName(from), supplierTag(from), source, count)));
     }
     const cases = tree.suppliers.run(suppliers);
     tree.items.add(new Arrow(arrowName(id), run, result, form, cases));

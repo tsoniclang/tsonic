@@ -48,11 +48,18 @@ export function acknowledgedCall(out: mut<Writer>, tree: Tree, row: Foreign): vo
     out.text(count === 0 ? " }" : " } }");
 }
 
+export function ioConstructor(out: mut<Writer>): void {
+    const path = out.report ? "crate::ts0_io" : "tsonic_runtime::Failure::from_io";
+    out.text(path);
+}
+
 export function nativeError(out: mut<Writer>, row: NativeResult): void {
     if (row.error === "none") return;
     if (row.error !== "failure") {
         if (row.error === "io") {
-            out.text(out.report ? ".map_err(|error| crate::ts0_io(" : ".map_err(|error| tsonic_runtime::Failure::from_io(");
+            out.text(".map_err(|error| ");
+            ioConstructor(out);
+            out.text("(");
         } else out.text(".map_err(|error| tsonic_runtime::fault::from_native(");
         if (row.error === "display" || row.error === "io") out.text("error");
         else if (row.error === "debug") out.text("format_args!(\"{:?}\", error)");

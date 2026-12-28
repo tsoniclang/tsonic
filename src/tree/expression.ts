@@ -1,5 +1,5 @@
 import type { Instruction } from "../machine/instruction.js";
-import type { ArrowForm, Parameter, Type, WorkerCall } from "./type.js";
+import type { Arity, ArrowForm, Parameter, Type, WorkerCall } from "./type.js";
 import type { RoutineName } from "./routine.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
@@ -458,14 +458,14 @@ export class TaskStart implements ImplicitlyCopyable {
 export class FunctionValue implements ImplicitlyCopyable {
     readonly alias: string;
     readonly path: string;
-    readonly count: uint32;
+    readonly arity: Arity;
     readonly effect: boolean | TaskStart;
     readonly form: ArrowForm;
-    constructor(alias: string, path: string, count: uint32, effect: boolean | TaskStart, form: ArrowForm) {
+    constructor(alias: string, path: string, arity: Arity, effect: boolean | TaskStart, form: ArrowForm) {
         this.form = form;
         this.alias = alias;
         this.path = path;
-        this.count = count;
+        this.arity = arity;
         this.effect = effect;
     }
 }

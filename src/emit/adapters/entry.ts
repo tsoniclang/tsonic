@@ -1,3 +1,5 @@
+import type { Selection } from "@program/targets/selection/selection";
+import { bodyExecutor, executorReference } from "../../machine/driver.js";
 import { internal } from "../../selection/diagnostic.js";
 import { optionalLoan } from "./conversion.js";
 import { kindInterface, kindSlice, kindUnion } from "@types/domains/domains";
@@ -8,7 +10,7 @@ import { IdList } from "@base/identity/list";
 import { zeros } from "@base/identity/uint32-vector";
 import type { Entry } from "@program/rows/boundary";
 import { siteOf, type Refusal } from "@program/targets/refusal";
-import { type mut, type uint32 } from "@platform/core";
+import { type borrow, type mut, type uint32 } from "@platform/core";
 import { scalarType } from "../../layout/shape.js";
 import { callerLoan, pointer, originIndex } from "../../layout/loan.js";
 import { placeText } from "../frame/link.js";
@@ -67,12 +69,12 @@ function carriesAddress(forms: Forms, id: TypeId): boolean {
 export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: string): Export | Refusal {
     const instance = forms.program.instance(entry.instance);
     const item = forms.layout.routines.at(entry.instance);
-    const module = item.scope();
-    const name = item.name;
     const signature = instance.signature;
     const loan = !signature.content.owned() && pointer(forms.program, signature.result, signature.content, forms.layout);
     const waits = instance.form.waits && !instance.form.yields;
-    const starts = waits || forms.layout.needsLoop(entry.instance.position);
+    const selection: borrow<Selection> = forms.layout.selection;
+    const body = selection.bodies.instance(entry.instance);
+    const starts = selection.driver.executor === null && (waits || forms.layout.needsLoop(entry.instance.position));
     const site = siteOf(forms.program, entry.origin);
     if (loan && (instance.form.waits || instance.form.yields)) return internal("the owned suspension result", site);
     const id = waits ? forms.program.types.argument(signature.result, 0) : signature.result;
@@ -113,9 +115,14 @@ export function entryPoint(tree: mut<Tree>, forms: Forms, entry: Entry, alias: s
         if (stored || erased || planned || optionalLoan(tree, type)) wrap = true;
         inputs.append(tree.types.add(exposed));
     }
+    if (bodyExecutor(selection, body)) {
+        const executor = executorReference(tree, forms.layout);
+        if (executor === null) return internal("public executor type", site);
+        inputs.append(tree.types.add(executor));
+    }
     const run = tree.types.run(inputs);
-    if (!wrap) return new Export(module, name, alias, run, null);
+    if (!wrap) return new Export(item.scope(), item.name, alias, run, null);
     const gate = new Gate(starts ? placeText(forms.program, instance.origin) : null, waits, mode, release, contract);
-    const boundary = new Boundary(output, signature.content.mutable(), !instance.form.yields && !waits && forms.layout.selection.failures.body(entry.instance.position), gate);
-    return new Export(module, name, alias, run, boundary);
+    const boundary = new Boundary(output, signature.content.mutable(), !instance.form.yields && !waits && selection.failures.body(body), gate);
+    return new Export(item.scope(), item.name, alias, run, boundary);
 }

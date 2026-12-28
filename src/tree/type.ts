@@ -2,6 +2,16 @@ import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Id } from "@base/identity/id";
 
+export class Arity implements ImplicitlyCopyable {
+    readonly accepted: uint32;
+    readonly forwarded: uint32;
+
+    constructor(count: uint32, receives: boolean, forwards: boolean) {
+        this.accepted = receives ? count + 1 : count;
+        this.forwarded = forwards ? count + 1 : count;
+    }
+}
+
 export class ArrowForm implements ImplicitlyCopyable {
     readonly plain: boolean;
     readonly typed: boolean;

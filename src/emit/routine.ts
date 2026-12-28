@@ -1,4 +1,4 @@
-import { callerParameter } from "../machine/driver.js";
+import { bodyExecutor, callerParameter } from "../machine/driver.js";
 import { localField } from "../layout/class.js";
 import { appendRow, createList, rowAt, type List } from "@platform/list";
 import { kindIndex, kindUnion } from "@types/domains/domains";
@@ -313,7 +313,7 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
         }
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
-    if (!frame.layout.selection.needsExecutor(frame.uses.body)) return true;
+    if (!bodyExecutor(frame.layout.selection, frame.uses.body)) return true;
     return callerParameter(tree, frame.layout, inputs) !== null;
 }
 

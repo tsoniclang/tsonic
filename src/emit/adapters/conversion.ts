@@ -1,4 +1,4 @@
-import { caller, callerArgument } from "../../machine/driver.js";
+import { caller, callerArgument, valueExecutor } from "../../machine/driver.js";
 import type { CallbackExecutor } from "@source/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { CallbackInput, invokeCallback } from "./callback.js";
@@ -346,7 +346,7 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         args.append(part);
     }
     const source = input.executor;
-    const needs = forms.layout.selection.needsExecutorValue(type);
+    const needs = valueExecutor(forms.layout.selection, type);
     if (source !== null && !source.fresh) {
         const receiver = caller(tree);
         names.append(receiver);

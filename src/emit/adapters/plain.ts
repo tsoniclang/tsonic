@@ -1,3 +1,6 @@
+import type { Selection } from "@program/targets/selection/selection";
+import { bodyExecutor, externalExecutor, valueExecutor } from "../../machine/driver.js";
+import { Arity } from "../../tree/type.js";
 import type { Origin } from "@core/storage/origin";
 import type { BodyForm } from "@core/bodies/function";
 import type { TypeId } from "@types/rows/type-rows";
@@ -26,13 +29,18 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     const target = row.target;
     const count = program.types.parameterCount(row.type);
     const direct = forms.layout.arrow(program, row.type);
+    const selection: borrow<Selection> = forms.layout.selection;
+    const receives = valueExecutor(selection, row.type);
     if (is<Id<InstanceKey>>(target)) {
         const instance: borrow<Instance> = program.instance(target);
         const path = routinePath(forms.layout.routines.at(target));
-        return new FunctionValue(arrowPath(row.type), path, count, invocationEffect(forms, instance, forms.layout.selection.bodies.instance(target)), direct);
+        const body = selection.bodies.instance(target);
+        const arity = new Arity(count, receives, bodyExecutor(selection, body));
+        return new FunctionValue(arrowPath(row.type), path, arity, invocationEffect(forms, instance, body), direct);
     }
     const external = program.external(target);
-    return new FunctionValue(arrowPath(row.type), concat("crate::", externalName(target)), count, external.rules.effects.mayFail, direct);
+    const inputs = new Arity(count, receives, externalExecutor(selection.driver, program, target));
+    return new FunctionValue(arrowPath(row.type), concat("crate::", externalName(target)), inputs, external.rules.effects.mayFail, direct);
 }
 
 function effect(forms: Forms, form: BodyForm, fails: boolean, result: TypeId, origin: Origin): TaskStart | boolean {

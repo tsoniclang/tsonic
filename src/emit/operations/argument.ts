@@ -1,3 +1,4 @@
+import { machineValue } from "../../machine/call.js";
 import { MachineTarget } from "@core/operations/machine";
 import type { OperationId } from "@core/operations/operation";
 import { callableType } from "../../layout/deliveries.js";
@@ -59,14 +60,17 @@ export function jobAt(tree: mut<Tree>, frame: Frame, program: Program, operation
     if (!is<CallableConstant>(row)) return null;
     const item = plain(new Forms(program, frame.layout), row);
     const form = new ArrowForm(false, "job", false, false, false);
-    return tree.expressions.add(new FunctionValue(item.alias, item.path, 0, item.effect, form));
+    return tree.expressions.add(new FunctionValue(item.alias, item.path, item.arity, item.effect, form));
 }
 
 export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, at: Position): Id<Expression> | null {
     const target = at.call.target;
+    if (is<MachineTarget>(target)) {
+        const value = constant(tree, new Forms(program, frame.layout), at.id);
+        return value === null ? null : machineValue(tree, target, at.index, value);
+    }
     const row = program.value(at.id);
     if (is<ScalarConstant | AbsentConstant>(row)) return constant(tree, new Forms(program, frame.layout), at.id);
-    if (is<MachineTarget>(target)) return constant(tree, new Forms(program, frame.layout), at.id);
     if (is<BuiltInTarget>(target)) {
         if (at.index === 1 && is<TextConstant>(row)) {
             const scalar = scalarNeedle(target.operation, row.value);

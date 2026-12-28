@@ -176,6 +176,7 @@ function detailIssue(program: Program, providers: Providers, report: Report | nu
 }
 
 function selectedExecutor(program: Program, layout: mut<Layout>, plan: ExecutorPlan | null): ExecutorPlan | null {
+    if (layout.selection.driver.start !== null || layout.selection.driver.executor !== null) return null;
     if (plan === null || !layout.selection.index.body(layout.selection.bodies.instance(plan.run))) return null;
     layout.application = program.main !== null;
     layout.environments.driver(program, layout.selection, plan, layout.releasing);
@@ -266,7 +267,7 @@ function plan(program: Program, selection: Selection, options: RustOptions): Lis
 function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, item: Export): RustExport {
     const instance: borrow<Instance> = program.instance(entry.instance);
     const boundary = item.boundary;
-    const fails = boundary === null ? layout.selection.failures.body(entry.instance.position) : boundary.fails || boundary.gate.site !== null;
+    const fails = boundary === null ? layout.selection.failures.body(layout.selection.bodies.instance(entry.instance)) : boundary.fails || boundary.gate.site !== null;
     const waits = boundary !== null && boundary.gate.waits;
     let row = new RustExport(entry.name, program.module(entry.root).name, item.alias, fails, waits);
     row.task = !waits && program.types.kind(instance.signature.result).same(kindTask);

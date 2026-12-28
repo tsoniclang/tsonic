@@ -1,9 +1,11 @@
+import type { Selection } from "@program/targets/selection/selection";
+import { bodyExecutor, valueExecutor } from "../../machine/driver.js";
 import { localField } from "../../layout/class.js";
 import { Id } from "@base/identity/id";
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { Binding } from "../../tree/binding.js";
-import { ArrowForm, Type, Parameter } from "../../tree/type.js";
+import { Arity, ArrowForm, Type, Parameter } from "../../tree/type.js";
 import { Storage, type Statement } from "../../tree/statement.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
@@ -50,13 +52,16 @@ export class Closures {
         const body = program.closure(row.body);
         if (row.captures.count !== body.code.body.captures.count) return null;
         const id = body.type;
-        const effect = invocationEffect(new Forms(program, frame.layout), body, frame.layout.selection.bodies.closure(row.body));
+        const selection: borrow<Selection> = frame.layout.selection;
+        const selected = selection.bodies.closure(row.body);
+        const effect = invocationEffect(new Forms(program, frame.layout), body, selected);
         const native = frame.layout.environments.transferred(frame.uses.body, row.result.position);
         const job = frame.layout.environments.job(frame.uses.body, row.result.position);
-        const exclusive = frame.layout.environments.exclusive(frame.layout.selection.bodies.closure(row.body));
+        const exclusive = frame.layout.environments.exclusive(selected);
         const carrier = exclusive ? "exclusive-job" : job ? "job" : "once";
         const form = native ? new ArrowForm(!job, carrier, false, false, false) : frame.layout.arrow(program, id);
-        const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect, form);
+        const arity = new Arity(body.signature.inputs.count, valueExecutor(selection, id), bodyExecutor(selection, selected));
+        const value = new FunctionValue(arrowPath(id), closureName(row.body), arity, effect, form);
         if (row.captures.count === 0) return new Assign(frame.name(row.result), tree.expressions.add(value));
         if (!job && form.typed && !form.bound && !form.once) tree.usage.store(value.alias);
         let fields = new IdList<Initializer>();
@@ -65,8 +70,7 @@ export class Closures {
             const input = taken(tree, frame, program, field.value);
             if (input === null) return null;
             const slot = body.code.body.slot(body.code.body.at(body.code.body.captures, i));
-            const target = frame.layout.selection.bodies.closure(row.body);
-            const capturedJob = frame.layout.environments.job(target, body.code.body.at(body.code.body.captures, i).position);
+            const capturedJob = frame.layout.environments.job(selected, body.code.body.at(body.code.body.captures, i).position);
             const loan = (job || capturedJob) && pointer(program, slot.type, slot.content, frame.layout);
             let stored = input;
             if (loan) {
