@@ -298,7 +298,7 @@ function checkSites(parts: mut<Part[]>, initial: uint32, tree: Tree, reader: boo
 }
 
 export function printModule(tree: Tree, faults: boolean, reader: boolean): Part[] {
-    const symbols = new Symbols(tree);
+    let symbols = new Symbols(tree);
     let parts: Part[] = [];
     let positions = new Map<uint32, uint32>();
     for (const row of tree.methods) {
@@ -316,6 +316,7 @@ export function printModule(tree: Tree, faults: boolean, reader: boolean): Part[
     helpers(symbols, parts, shared, tree);
     for (const row of tree.methods) {
         let lines: string[] = [];
+        symbols.enter(row);
         method(symbols, lines, row);
         const position = positions.get(row.sourceModule) ?? 0;
         positions.set(row.sourceModule, append(parts, position, lines));

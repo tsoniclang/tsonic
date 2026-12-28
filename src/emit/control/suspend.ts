@@ -37,7 +37,7 @@ export function suspend(frame: Frame, id: OperationId, operation: Await | Backgr
     const input = operation.task;
     if (!is<Id<Slot>>(input) || routine.outcome === null) return false;
     const target = operation.result;
-    routine.statements.add(new Wait(input.position, target === null ? null : target.position,
+    routine.statements.add(new Wait(id.position, input.position, target === null ? null : target.position,
         target !== null && routine.slots[target.position].type.storage()));
     routine.statements.add(new OnClose());
     edge(frame, id, wayClosed, routine);

@@ -58,9 +58,11 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
         edge(frame, id, wayYes, routine);
         const yes = writeStatements(frame, operation.yes, frame.plan.outline.inside(id), routine);
         if (yes !== null) return yes;
+        const alternative = routine.statements.count;
         routine.statements.add(new Else());
         edge(frame, id, wayNo, routine);
         const no = writeStatements(frame, other, frame.plan.outline.inside(id) + (1), routine);
+        if (routine.statements.count === alternative + 1) routine.statements.pop();
         routine.statements.add(new End());
         return no;
     }

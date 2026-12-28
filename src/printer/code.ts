@@ -31,10 +31,11 @@ export function operand(symbols: Symbols, value: Operand): string {
     if (value.lend) return `UnionLoan.From(${retainedPlace(symbols, value)})`;
     if (value.arm !== null && !value.scalarArm) return `UnionLoan.Of(${value.arm}U, ${retainedPlace(symbols, value)})`;
     const base = value.constant ? symbols.constants.get(value.slot) ?? `C${value.slot}.Storage` : symbols.slots[value.slot];
-    return projection(base, value);
+    return projection(symbols, base, value);
 }
 
-export function projection(base: string, value: Reference): string {
+export function projection(symbols: Symbols, base: string, value: Reference): string {
+    const native = !value.constant && symbols.lists.has(value.slot);
     let name = base;
     let selection = "";
     for (const member of value.fields) {
@@ -73,6 +74,7 @@ export function projection(base: string, value: Reference): string {
         }
         if (index !== null) {
             if (member.name === "KeyAt" || member.name === "ValueAt") name += `.${member.name}(v${index})`;
+            else if (native && name === base) name += member.name === "variable" ? `[(int)v${index}]` : `[${index}]`;
             else if (member.inline) name += member.name === "variable" ? `.Data[(int)v${index}]` : `.Data[${index}]`;
             else name += member.name === "variable" ? `.Element(v${index})` : `.Element(${index}U)`;
             continue;
@@ -85,6 +87,7 @@ export function projection(base: string, value: Reference): string {
     if (arm !== null && value.scalarArm) return `UnionLoan.Scalar(${arm}U, ${name})`;
     const materialize = value.materialize;
     if (materialize !== null) return `T${materialize}.Read(${name})`;
+    if (native && value.fields.count === 0) return name;
     if (value.retain) return name + ".Copy()";
     return value.take ? name + ".Take()" : name;
 }
@@ -95,13 +98,23 @@ export function invocation(symbols: Symbols, value: Invoke, entry: string): stri
     if (callee !== null) args.add(operand(symbols, callee));
     for (let i: uint32 = 0; i < value.arguments.count; i += 1) {
         const arg: borrow<Operand> = value.arguments[i];
-        if (value.modes[i] !== "loan") args.add(value.modes[i] + operand(symbols, arg));
+        if (value.modes[i] === "readList") args.add(operand(symbols, arg) + ".Part()");
+        else if (value.modes[i] !== "loan") args.add(value.modes[i] + operand(symbols, arg));
         else args.add(is<Reference>(arg) ? retainedPlace(symbols, arg) : `Loan.Snapshot(${operand(symbols, arg)})`);
     }
     const slot = value.slot;
     const name = slot === null ? `${value.native ? "N" : value.direct ? (entry === "loan" ? "F" : entry) : "D"}${value.method}` : `I${value.method}_${slot}`;
     const call = `${name}(${args.join(", ")})`;
     return value.address && entry !== "loan" ? call + ".Value" : call;
+}
+
+function listCall(source: string, method: string, args: string[]): string {
+    if (method === "Add" || method === "Clear") return `${source}.${method}(${args.join(", ")})`;
+    if (method === "Insert") return `${source}.Insert((int)${args[0]}, ${args[1]})`;
+    if (method === "Reserve") return `${source}.EnsureCapacity(Capacity.Length(${args[0]}))`;
+    if (method === "DiscardLast") return `ListOps.DiscardLast(${source})`;
+    const name = method === "DiscardAt" ? "Remove" : method;
+    return `ListOps.${name}(${source}, ${args.join(", ")})`;
 }
 
 export function expression(symbols: Symbols, value: Expression, site: string): string {
@@ -123,6 +136,11 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
     if (is<OptionalElement>(value)) {
         const source = symbols.slots[value.source];
         const index = value.index;
+        if ((symbols.lists.get(value.source) ?? "") === "list" && index === null) {
+            const item = `ListOps.Pop(${source})`;
+            const arm = value.tags.count === 0 ? tagged(value.type, value.armIndex, item) : convert(item, value.type, value.tags, false);
+            return `(${source}.Count > 0 ? ${arm} : default(${value.type.keyword}))`;
+        }
         const at = index === null ? `${source}.Count() - 1U` : `${index}U`;
         const name = index === null ? "RemoveKnown" : "TakeAt";
         const item = `${source}.${name}(${at})`;
@@ -135,6 +153,14 @@ export function expression(symbols: Symbols, value: Expression, site: string): s
         let inputs: string[] = [];
         for (const input of value.arguments) inputs.add(operand(symbols, input));
         if (!site.isEmpty) inputs.add(site);
+        if (value.method === "Items") return `[${inputs.join(", ")}]`;
+        const form = slot === null ? "" : symbols.lists.get(slot) ?? "";
+        if (!form.isEmpty && value.method === "Count") return `(uint)${receiver}.${form === "list" ? "Count" : "Length"}`;
+        if (form === "list") return listCall(receiver, value.method, inputs);
+        if (form === "array" && (value.method === "Part" || value.method === "Window" || value.method === "Exchange")) {
+            const part = `new Slice<${value.view}>(${receiver}, (uint)${receiver}.Length)`;
+            return inputs.count === 0 ? part : `${part}.${value.method}(${inputs.join(", ")})`;
+        }
         if (value.method === "Range") inputs[0] = "ref " + inputs[0];
         if (!value.view.isEmpty) return `${receiver}.${value.view}().${value.method}(${inputs.join(", ")})`;
         if (value.method === "Window") return `${receiver}.Part().Window(${inputs.join(", ")})`;

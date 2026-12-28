@@ -1,13 +1,23 @@
-import { Invoke, type Reference } from "../../tree/expression.js";
+import { Id } from "@base/identity/id";
+import { zeros } from "@base/identity/uint32-vector";
+import { Graph } from "@base/order/graph";
+import type { OperationRow } from "@core/operations/operation";
+import type { Program } from "@program/rows/program";
+import type { BodyList } from "@program/rows/body-list";
+import { ready, type ReadyTasks } from "@program/targets/control/ready";
+import { Invoke } from "../../tree/expression.js";
 import { Assign, End, EndCondition, Line, OnClose, Park, RequestItem, Wait, type Statement } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
 
-// A direct call followed immediately by its sole wait has no intervening
-// transfer or exceptional edge. Only remove an empty interruption path.
-function paired(row: Routine, index: uint32, ready: Set<uint32>): uint32 | null {
+// The runner consumes a completed Job inline, also through nested waits.
+// The shared proof identifies both operations. Only combine them when
+// the CLR code can use a direct entry with no separate close or install.
+function paired(tasks: ReadyTasks, row: Routine, index: uint32, callers: mut<Graph>): uint32 | null {
     const wait: borrow<Statement> = row.statements[index];
     if (!is<Wait>(wait) || wait.install || row.statements.count - index < 4) return null;
+    const proof = tasks.at(row.method, new Id<OperationRow>(wait.operation));
+    if (proof === null) return null;
     if (!is<OnClose>(row.statements[index + 1]) || !is<EndCondition>(row.statements[index + 2]) ||
         !is<End>(row.statements[index + 3])) return null;
     let previous = index;
@@ -15,14 +25,14 @@ function paired(row: Routine, index: uint32, ready: Set<uint32>): uint32 | null 
     if (previous === 0) return null;
     const assign: borrow<Statement> = row.statements[previous - 1];
     if (!is<Assign>(assign) || !is<Invoke>(assign.value) || !assign.install || assign.bind) return null;
-    const target: borrow<Reference | null> = assign.target;
-    if (target === null || target.constant || target.fields.count !== 0 || target.slot !== wait.task) return null;
-    if (!assign.value.direct || assign.value.native || assign.value.slot !== null ||
-        assign.value.callee !== null || !ready.has(assign.value.method)) return null;
+    const call: borrow<Invoke> = assign.value;
+    if (!call.direct || call.native || call.slot !== null || call.callee !== null || call.method !== proof.callee ||
+        call.operation === null || call.operation !== proof.call.position) return null;
+    callers.connect(proof.callee, row.method);
     return previous - 1;
 }
 
-function immediate(row: Routine, ready: Set<uint32>): Map<uint32, uint32> | null {
+function directEntry(tasks: ReadyTasks, row: Routine, callers: mut<Graph>): Map<uint32, uint32> | null {
     const outcome = row.outcome;
     if (outcome === null || row.result.item !== "" || row.iterator || row.captures.count !== 0 ||
         outcome.storage() || outcome.address || row.cells.count !== 0) return null;
@@ -31,30 +41,26 @@ function immediate(row: Routine, ready: Set<uint32>): Map<uint32, uint32> | null
         const item: borrow<Statement> = row.statements[i];
         if (is<Park>(item) || (is<RequestItem>(item) && item.waits)) return null;
         if (!is<Wait>(item)) continue;
-        const start = paired(row, i, ready);
+        const start = paired(tasks, row, i, callers);
         if (start === null) return null;
         pairs.set(start, i);
     }
     return move(pairs);
 }
 
-// Seed only bodies that cannot suspend. Cycles without a proven leaf
-// stay on the dispatcher. A task used as a value retains the Job ABI.
-export function selectReady(tree: mut<Tree>): void {
-    let ready = new Set<uint32>();
-    let changed = true;
-    while (changed) {
-        changed = false;
-        let index = tree.methods.count;
-        while (index !== 0) {
-            index -= 1;
-            const key = tree.methods[index].method;
-            if (ready.has(key)) continue;
-            const pairs = immediate(tree.methods[index], ready);
-            if (pairs === null) continue;
-            tree.methods[index].immediate = move(pairs);
-            ready.add(key);
-            changed = true;
-        }
+// A CLR-only restriction of one direct entry also prevents its callers
+// from targeting that entry. No second proof of completion is required.
+export function selectReady(program: Program, bodies: BodyList, tree: mut<Tree>): void {
+    const tasks = ready(program, bodies);
+    let callers = new Graph(bodies.count);
+    let ordinary = zeros(bodies.count);
+    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+        const pairs = directEntry(tasks, tree.methods[i], callers);
+        if (pairs === null) ordinary.replace(tree.methods[i].method, 1);
+        else tree.methods[i].immediate = move(pairs);
+    }
+    callers.spread(ordinary);
+    for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
+        if (ordinary.at(tree.methods[i].method) !== 0) tree.methods[i].immediate = null;
     }
 }

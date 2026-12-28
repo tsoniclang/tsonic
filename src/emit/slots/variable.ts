@@ -1,3 +1,8 @@
+import type { StorageUses } from "@program/targets/selection/storage";
+import type { Body } from "@core/bodies/body";
+import type { Id } from "@base/identity/id";
+import type { Shapes } from "../../layout/size.js";
+import { kindList } from "@types/domains/domains";
 import { scalarInput } from "../../layout/loan.js";
 import type { ResultBinding } from "@types/rows/origins";
 import { InputSlot, isResult, type Slot } from "@core/storage/slot";
@@ -25,4 +30,41 @@ export function parameter(type: Type, access: PassingMode, scope: uint32, bits: 
     slot.borrowed = access.read() && type.keyword === "Binding";
     const value = type.view || slot.borrowed || (access.read() && bits);
     return new Variable(slot, value ? "" : mode(access), scope);
+}
+
+// The shared storage group has already joined the list owners and
+// propagated all needs of their views. CLR List cannot lend its buffer.
+export function readLists(shapes: Shapes, method: uint32, body: Body): Set<uint32> {
+    let reads = new Set<uint32>();
+    for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
+        const id = body.at<Slot>(body.inputs, i);
+        const slot = body.slot(id);
+        if (slot.content.read() && shapes.program.types.kind(slot.type).same(kindList)) {
+            reads.add(shapes.table.uses.group(shapes.selected.loans.nodes.slot(method, id)));
+        }
+    }
+    return move(reads);
+}
+
+export function listSlot(shapes: Shapes, reads: Set<uint32>, method: uint32, id: Id<Slot>, slot: Slot, type: Type): Type {
+    if (!type.block || !shapes.program.types.kind(slot.type).same(kindList)) return type;
+    const uses: borrow<StorageUses> = shapes.table.uses;
+    const group = uses.group(shapes.selected.loans.nodes.slot(method, id));
+    const needs = uses.needs(group);
+    if (needs === null) return type;
+    const part = shapes.program.types.argument(slot.type, 0);
+    if (type.ownsElements() || shapes.selected.hasDuty(part) || shapes.table.platformEnd.at(part.position) !== 0) return type;
+    const grows = needs.lengthChange || needs.capacity;
+    if (grows && (needs.readProjection || needs.changeProjection)) return type;
+    const item = type.viewItem;
+    const read = reads.has(group);
+    const name = grows ? `global::System.Collections.Generic.List<${item}>` : `${item}[]`;
+    let result = new Type(read ? `global::System.ReadOnlySpan<${item}>` : name);
+    result.listForm = read ? "read" : grows ? "list" : "array";
+    result.viewItem = item;
+    result.view = read && is<InputSlot>(slot.role);
+    result.block = !read;
+    result.smallElement = type.smallElement;
+    result.textElement = type.textElement;
+    return result;
 }

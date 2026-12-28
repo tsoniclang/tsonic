@@ -418,3 +418,63 @@ export function main():void {
     assert.doesNotMatch(code, /: PendingAction|Binding\.Local</);
     assert.match(code, /Binding\.Capture\(/);
 });
+
+test("fixed list groups lend the same values to a read span", () => {
+    const code = run(`type Row = { count:int32 };
+function sum(rows: Row[]): int32 {
+    return rows[0].count + rows[1].count;
+}
+export function main():void {
+    let rows:Row[] = [{count:2},{count:5}];
+    rows[1].count = 9;
+    let values:int32[] = [2,7,5];
+    values[0] = 4;
+    const part = values.slice(1,3);
+    if (sum(rows)!==11 || part[1]!==5 || values[0]!==4) throw new Error("array");
+}
+`);
+    assert.match(code, /ReadOnlySpan</);
+    assert.match(code, /\[\] \w+ = default!/);
+});
+
+test("value-only growth and removal preserve order and the displaced values", () => {
+    const code = run(`export function main():void {
+    let values:int32[] = [7,2];
+    values.reserve(20);
+    values.insert(1,3);
+    values.exchange(0,2);
+    const removed = values.remove(1);
+    values.add(8);
+    const final = values.pop();
+    if (removed !== 3 || values.count !== 2 || values[0] !== 2 || final === null || final !== 8) throw new Error("list");
+}
+`);
+    assert.match(code, /System.Collections.Generic.List<int>/);
+    assert.match(code, /ListOps.Pop/);
+});
+
+test("one read input accepts both a counted buffer and a fixed array", () => {
+    const code = run(`function head(x: int32[]): int32 { return x[0]; }
+function add(x: mut<int32[]>): void { x.add(9); }
+export function main():void {
+    let data:int32[] = [];
+    add(data);
+    let y:int32[] = [4,5];
+    let k:int32 = 0;
+    for (const i of y) k += i;
+    if(head(data)!==k || head(y)!==4) throw new Error("calls");
+}
+`);
+    assert.match(code, /ReadOnlySpan<int>/);
+    assert.match(code, /ListBlock<int,/);
+    assert.match(code, /int\[\]/);
+});
+
+test("nested ready calls use direct entries and return the computed result", () => {
+    const code = run(`async function seed():Task<int32> { return 5; }
+async function nested():Task<int32> { const n = await seed(); return n+1; }
+export async function main():Task<void> { const a = await nested(); if (a!==6) throw new Error("await"); }
+`);
+    assert.match(code, / = Ready\d+\(\);/);
+    assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
+});

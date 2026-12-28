@@ -1,5 +1,6 @@
 import { retainedPlace } from "./loan.js";
 import type { Routine } from "../tree/routine.js";
+import { DefaultValue } from "../tree/expression.js";
 import { type Symbols, typeName } from "./types.js";
 import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
 import { Extend, BeginScan, Scan, Round, RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, RememberFailure, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
@@ -64,10 +65,12 @@ function producer(symbols: Symbols, value: Park | EndPark, row: Routine): string
     return enterWait + `await Offer(${operand(symbols, item)}); ` + leaveWait;
 }
 
-function scan(value: BeginScan | Scan): string {
+function scan(symbols: Symbols, value: BeginScan | Scan): string {
     const slot = value.source;
     if (is<BeginScan>(value)) {
-        const extent = value.bounded ? ` uint extent${slot} = v${slot}.Count();` : "";
+        const form = symbols.lists.get(slot);
+        const count = form === null ? `v${slot}.Count()` : `(uint)v${slot}.${form === "list" ? "Count" : "Length"}`;
+        const extent = value.bounded ? ` uint extent${slot} = ${count};` : "";
         return `uint scan${slot} = 0;` + extent;
     }
     const target = value.result;
@@ -166,7 +169,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
     const waits = row.outcome !== null && row.immediate === null && !row.directIterator;
     const iterator = row.iterator;
     if (is<Park | EndPark>(value)) return producer(symbols, value, row);
-    if (is<BeginScan | Scan>(value)) return scan(value);
+    if (is<BeginScan | Scan>(value)) return scan(symbols, value);
     if (is<RequestItem | ReceiveItem | IfEnded | Round>(value)) return advance(row, value);
     if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(value);
     if (is<BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
@@ -239,7 +242,7 @@ function place(symbols: Symbols, row: Routine, slot: uint32): string {
         if (!is<Assign>(item)) throw new Error("Missing place definition");
         const source: borrow<Expression> = item.value;
         if (!is<Reference>(source) || source.constant || !row.directPlaces.has(source.slot)) return expression(symbols, source, symbols.site(row.method, item.site));
-        if (source.fields.count !== 0) return projection(place(symbols, row, source.slot), source);
+        if (source.fields.count !== 0) return projection(symbols, place(symbols, row, source.slot), source);
         current = source.slot;
     }
 }
@@ -258,12 +261,14 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
         const mode = row.slots[id].mode === "in " ? "ref readonly" : "ref";
         return `var loan${id} = ${next}; ${mode} var v${id} = ref loan${id}.Value;`;
     }
-    if (value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
-    if (value.install) return expression(symbols, value.value, site) + ".End();";
+    const native = target !== null && !target.constant && target.fields.count === 0 && symbols.lists.has(target.slot);
+    if (target !== null && native && value.install && is<DefaultValue>(value.value)) return `${operand(symbols, target)} = [];`;
+    if (!native && value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
+    if (!native && value.install) return expression(symbols, value.value, site) + ".End();";
     const left = target === null ? "" : !target.constant && row.directPlaces.has(target.slot)
         ? place(symbols, row, target.slot) : operand(symbols, target);
     const right = value.bind && is<Reference>(value.value) && !value.value.constant && row.directPlaces.has(value.value.slot)
-        ? projection(place(symbols, row, value.value.slot), value.value) : expression(symbols, value.value, site);
+        ? projection(symbols, place(symbols, row, value.value.slot), value.value) : expression(symbols, value.value, site);
     const assign = (target === null ? "" : left + (value.bind ? " = ref " : " = ")) + right + ";";
     if (value.bind && target !== null && row.atBinding.has(target.slot)) {
         const local = row.slots[target.slot];

@@ -5,12 +5,14 @@ import type { Routine, Variable } from "../tree/routine.js";
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
 export class Symbols {
+    lists: Map<uint32, string>;
     slots: string[];
     defaults: string[];
     constants: Map<uint32, string>;
     private offsets: Map<uint32, uint32>;
 
     constructor(tree: Tree) {
+        this.lists = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
         let next: uint32 = 0;
         this.slots = ["v0"];
@@ -25,6 +27,14 @@ export class Symbols {
                 this.slots.add(name);
                 this.defaults.add(name + " = default!");
             }
+        }
+    }
+
+    enter(this: mut<Symbols>, row: Routine): void {
+        this.lists = new Map<uint32, string>();
+        for (let i: uint32 = 0; i < row.slots.count; i += 1) {
+            const form = row.slots[i].type.listForm;
+            if (!form.isEmpty) this.lists.set(i, form);
         }
     }
 

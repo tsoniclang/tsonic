@@ -292,3 +292,55 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal void Clear() => Trim(0);
 }
+
+// CLR List has value access only. Its storage group excludes loans,
+// observable element ends and value copies requiring an item policy.
+internal static class ListOps
+{
+    internal static T Pop<T>(System.Collections.Generic.List<T> list)
+    {
+        T last = list[^1];
+        list.RemoveAt(list.Count - 1);
+        return last;
+    }
+
+    internal static void DiscardLast<T>(System.Collections.Generic.List<T> list)
+    {
+        if (list.Count > 0) list.RemoveAt(list.Count - 1);
+    }
+
+    internal static T Remove<T>(System.Collections.Generic.List<T> list, uint at, uint site)
+    {
+        Bounds.Below(at, (uint)list.Count, site);
+        T value = list[(int)at];
+        list.RemoveAt((int)at);
+        return value;
+    }
+
+    internal static void Exchange<T>(System.Collections.Generic.List<T> list, uint a, uint b, uint site)
+    {
+        Bounds.Below(a, (uint)list.Count, site);
+        Bounds.Below(b, (uint)list.Count, site);
+        (list[(int)a], list[(int)b]) = (list[(int)b], list[(int)a]);
+    }
+
+    internal static void Resize<T>(System.Collections.Generic.List<T> list, uint size, T value)
+    {
+        int n = Capacity.Length(size);
+        if (n < list.Count) list.RemoveRange(n, list.Count - n);
+        list.EnsureCapacity(n);
+        while (list.Count < n) list.Add(value);
+    }
+
+    internal static void Append<T>(System.Collections.Generic.List<T> list, uint remaining, ReadOnlySpan<T> source)
+    {
+        list.EnsureCapacity(Capacity.Length((ulong)list.Count + (uint)source.Length + remaining));
+        System.Collections.Generic.CollectionExtensions.AddRange(list, source);
+    }
+
+    internal static void AppendOwned<T, P>(System.Collections.Generic.List<T> list, uint remaining, ListBlock<T, P> source)
+        where T : struct where P : struct, Items<T> => Append(list, remaining, source.Part());
+
+    internal static void AppendOwned<T, S>(System.Collections.Generic.List<T> list, uint remaining, Fixed<T, S> source)
+        where T : struct where S : struct, Extent<T,S> => Append(list, remaining, source.Part());
+}

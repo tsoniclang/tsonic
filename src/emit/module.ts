@@ -30,7 +30,8 @@ import type { Selection } from "@program/targets/selection/selection";
 import type { Layout } from "../layout/layout.js";
 import { Routine } from "../tree/routine.js";
 import { Tree } from "../tree/tree.js";
-import { variable } from "./slots/variable.js";
+
+import { listSlot, readLists, variable } from "./slots/variable.js";
 import { scope } from "./body.js";
 
 function reserve(program: Program, method: uint32, layout: mut<Layout>, instance: Instance | Closure): Routine | Refusal {
@@ -55,6 +56,7 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
     }
     const body: borrow<Body> = instance.code.body;
     const origins = program.types.binding(instance.signature.origins);
+    const reads = readLists(layout.shapes, method, body);
     const receiver = instance.form.receiver;
     if (receiver !== null && !isResult(body.slot(receiver))) return internal("constructor receiver storage", at);
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
@@ -64,7 +66,8 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
             const name = slot.name;
             return internal("slot requiring a different representation", name === null ? at : siteOf(program, name.origin));
         }
-        routine.slots.add(variable(slot, type, origins, instance.signature.receiver));
+        const actual = listSlot(layout.shapes, reads, method, new Id<Slot>(i), slot, type);
+        routine.slots.add(variable(slot, actual, origins, instance.signature.receiver));
     }
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         routine.inputs.add(body.at<Slot>(body.inputs, i).position);
@@ -146,6 +149,6 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
     stepped(program, layout, tree);
     foldAccessors(tree);
     consumers(tree);
-    selectReady(tree);
+    selectReady(program, bodies, tree);
     return null;
 }

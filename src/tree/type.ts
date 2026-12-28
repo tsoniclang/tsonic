@@ -7,6 +7,7 @@ export class Type implements ImplicitlyCopyable {
     itemPolicy: string;
     scalar: boolean;
     union: boolean;
+    listForm: string;
     block: boolean;
     inlineStorage: string;
     emptyArray: boolean;
@@ -27,7 +28,7 @@ export class Type implements ImplicitlyCopyable {
     retained: boolean;
     moveOnly: boolean;
     copyMethod(): boolean { return this.borrowed || this.address || (!this.moveOnly && !this.indirect && !this.block && !this.table && this.keyword !== "Binding" && this.handle !== "Guard"); }
-    storage(): boolean { if (this.address || this.borrowed) return false; return this.table || this.retained || this.indirect || this.block; }
+    storage(): boolean { if (this.address || this.borrowed || !this.listForm.isEmpty) return false; return this.table || this.retained || this.indirect || this.block; }
     indirect: boolean;
     separate: boolean;
     address: boolean;
@@ -46,6 +47,7 @@ export class Type implements ImplicitlyCopyable {
         this.moveOnly = false;
         this.scalar = false;
         this.union = false;
+        this.listForm = "";
         this.block = false;
         this.inlineStorage = "";
         this.emptyArray = false;

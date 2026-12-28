@@ -1,3 +1,4 @@
+import { storage, type StorageUses } from "@program/targets/selection/storage";
 import type { LoanNodes } from "@program/loans/nodes";
 import { CaptureSlot, isResult, type Slot } from "@core/storage/slot";
 import type { Selection } from "@program/targets/selection/selection";
@@ -113,6 +114,7 @@ function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vec
 // physical payload of an identity object can itself need backing even
 // though an occurrence of the object is always a single pointer.
 export class ShapeTable {
+    readonly uses: StorageUses;
     readonly placement: Uint32Vector;
     readonly sizes: Uint32Vector;
     readonly platformEnd: Uint32Vector;
@@ -120,6 +122,7 @@ export class ShapeTable {
     aggregates: Type[];
 
     constructor(program: Program, selected: Selection) {
+        this.uses = storage(program, selected);
         let platform = zeros(program.types.count());
         let flags = zeros(program.types.count());
         lastingRows(program, selected, flags);

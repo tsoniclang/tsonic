@@ -17,6 +17,7 @@ function key(id: uint32, slot: uint32 | null): string {
 class Nodes {
     readonly starts: uint32[];
     readonly inputs: Map<string, uint32[]>;
+    readonly readLists: Set<uint32>;
     readonly aliases: Set<uint32>;
     readonly results: Map<string, uint32>;
     ranges: Graph;
@@ -28,12 +29,14 @@ class Nodes {
         let starts: uint32[] = [];
         let inputs = new Map<string, uint32[]>();
         let results = new Map<string, uint32>();
+        let reads = new Set<uint32>();
         let aliases = new Set<uint32>();
         let next: uint32 = 0;
         for (const row of tree.methods) {
             starts.add(next);
             let args: uint32[] = [];
             for (const slot of row.inputs) {
+                if (row.slots[slot].type.listForm === "read") reads.add(next + slot);
                 if (row.slots[slot].mode !== "") aliases.add(next + slot);
                 args.add(next + slot);
             }
@@ -58,6 +61,7 @@ class Nodes {
                 next += 1;
             }
         }
+        this.readLists = move(reads);
         this.aliases = move(aliases);
         this.starts = move(starts);
         this.inputs = move(inputs);
@@ -189,7 +193,9 @@ class Nodes {
             if (is<CollectionCall>(item.value)) {
                 const slot = item.value.slot;
                 const target: borrow<Reference | null> = item.target;
-                if (slot !== null && target !== null && !row.slots[slot].type.inlineStorage.isEmpty && row.slots[target.slot].type.view) {
+                if (slot !== null && row.slots[slot].type.listForm === "array") {
+                    item.value.view = row.slots[slot].type.viewItem;
+                } else if (slot !== null && target !== null && !row.slots[slot].type.inlineStorage.isEmpty && row.slots[target.slot].type.view) {
                     item.value.view = row.slots[target.slot].type.writableView ? "Part" : "ReadPart";
                 }
                 continue;
@@ -199,7 +205,11 @@ class Nodes {
             const args = this.inputs.get(invoke.direct ? `F${invoke.method}` : key(invoke.method, invoke.slot));
             if (args === null) continue;
             for (let n: uint32 = 0; n < args.count; n += 1) {
-                if (this.held.at(args[n]) !== 0 && this.aliases.has(args[n])) invoke.modes[n] = "loan";
+                if (this.readLists.has(args[n])) {
+                    const arg: borrow<Operand> = invoke.arguments[n];
+                    invoke.modes[n] = is<Reference>(arg) && !arg.constant && arg.fields.count === 0 &&
+                        !row.slots[arg.slot].type.listForm.isEmpty ? "" : "readList";
+                } else if (this.held.at(args[n]) !== 0 && this.aliases.has(args[n])) invoke.modes[n] = "loan";
             }
         }
         return null;

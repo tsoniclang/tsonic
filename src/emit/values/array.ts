@@ -12,6 +12,17 @@ import { whole } from "../slots/operand.js";
 export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, routine: mut<Routine>): boolean {
     const type = sequenceType(shapes, row.type);
     if (type === null || !type.block) return false;
+    const target = routine.slots[row.result.position].type;
+    if (!target.listForm.isEmpty && !is<ArrayFill>(row)) {
+        let build = new CollectionCall(null, target.keyword, "Items");
+        for (let i: uint32 = 0; i < row.elements.count; i += 1) {
+            const item = whole(shapes, rows.taken(rows.at(row.elements, i)));
+            if (item === null) return false;
+            build.arguments.add(move(item));
+        }
+        routine.statements.add(new Assign(row.result.position, move(build)));
+        return true;
+    }
     if (is<ArrayFill>(row)) {
         const zero = zeroArray(shapes, row.type);
         if (zero === null) return false;

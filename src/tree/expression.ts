@@ -95,6 +95,7 @@ export class View implements ImplicitlyCopyable {
 }
 
 export class Invoke {
+    operation: uint32 | null;
     slot: uint32 | null;
     native: boolean;
     direct: boolean;
@@ -104,6 +105,7 @@ export class Invoke {
     modes: string[];
     address: boolean;
     constructor(method: uint32) {
+        this.operation = null;
         this.slot = null;
         this.native = false;
         this.direct = true;

@@ -66,6 +66,8 @@ export function stepRelease(steps: Steps, type: TypeId, place: Reference, routin
     const releasing: borrow<Releasing> = steps.releasing;
     const kind = steps.program.types.kind(type);
     if ((kind.same(kindCallable) || kind.same(kindInterface)) && !nativeBlock(steps.shapes, type)) return;
+    if (!place.constant && place.fields.count === 0 && place.slot < routine.slots.count &&
+        !routine.slots[place.slot].type.listForm.isEmpty) return;
     const target = releasing.group(type);
     if (target === null && !compound(steps, type)) {
         expand(steps, type, place, routine);

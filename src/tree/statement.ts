@@ -94,10 +94,12 @@ export class Goto implements ImplicitlyCopyable {
 }
 
 export class Wait implements ImplicitlyCopyable {
+    readonly operation: uint32;
     readonly task: uint32;
     readonly result: uint32 | null;
     readonly install: boolean;
-    constructor(task: uint32, result: uint32 | null, install: boolean) {
+    constructor(operation: uint32, task: uint32, result: uint32 | null, install: boolean) {
+        this.operation = operation;
         this.task = task;
         this.result = result;
         this.install = install;
