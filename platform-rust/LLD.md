@@ -1132,8 +1132,8 @@ other form receives it and keep the existing unsafe checks.
 Keep clockid_t and nfds_t from libc in the shared declarations. Their
 selected widths govern the clock query and poll count. Select the
 getrlimit input explicitly under linux() with the unsigned Linux or
-signed Darwin form. Use one system/linux.ts and one system/darwin.ts
-for the forms actually called on each system. Keep the existing
+signed Darwin form. Group each system declaration with the module
+that supplies its caller evidence as specified in S2.11.6. Keep the existing
 fixed-system choices at the calls. Do not omit a native lookup for
 a missing use, export or unresolved alias.
 
@@ -1192,3 +1192,25 @@ Builder.spawn then produces a JoinHandle<int32>. End the handle
 immediately to detach the thread. A failed spawn still runs collection
 on the current thread. Preserve the interrupted wait retry and the
 damaged path for any unexpected collection failure.
+
+#### S2.11.6. System declarations by caller
+
+A platform declaration with no caller in an admitted module still
+needs a native lookup. Only a proven inactive use can remove it.
+Keep each system declaration and its rules in one module reached
+through its caller. Never require an application to import a second
+library for an unrelated inactive use.
+
+* process/linux and process/darwin supply the two resource limit
+  signatures to process. The latter also owns the four Darwin thread
+  and task operations.
+* fs/linux supplies the three inotify calls to fs/events. fs/darwin
+  supplies kqueue, fcntl and kevent_ there. Only the event reader
+  needs the event record in this set of declarations.
+* os/darwin supplies the six Darwin load, host and processor operations
+  to os. Keep the shared declarations with equal projections in
+  system/worker.
+
+Do not change signatures, promises, order, error handling or ownership.
+Compare every row before and after moving it. Check a program with
+no imports, the event type alone and the combined system selection.
