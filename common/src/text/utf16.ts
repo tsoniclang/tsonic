@@ -61,3 +61,5 @@ export function finishUtf16(state: mut<Utf16State>, fatal: boolean, out: mut<uin
     state.reset();
     if (unfinished) invalid(fatal, out);
 }
+
+export function width16(code: uint32): uint32 { return code < 0x10000 ? 1 : 2; }

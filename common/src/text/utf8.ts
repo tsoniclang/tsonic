@@ -1,3 +1,5 @@
+import { scalarText } from "./units";
+
 // Owns UTF-8: the bytes of a character, and reading bytes that may not be valid.
 
 export function utf8Width(code: uint32): uint32 {
@@ -11,16 +13,16 @@ export const replacement: uint32 = 0xFFFD;
 
 export function addUtf8(out: mut<uint8[]>, c: uint32): void {
     if (c < 0x80) {
-        out.add(uint8(c));
+        out.push(uint8(c));
         return;
     }
     const width = utf8Width(c);
     const lead: uint32 = width === 2 ? 0xC0 : width === 3 ? 0xE0 : 0xF0;
     let shift: uint32 = (width - 1) * 6;
-    out.add(uint8(lead | (c >> shift)));
+    out.push(uint8(lead | (c >> shift)));
     while (shift > 0) {
         shift -= 6;
-        out.add(uint8(0x80 | ((c >> shift) & 0x3F)));
+        out.push(uint8(0x80 | ((c >> shift) & 0x3F)));
     }
 }
 
@@ -67,26 +69,54 @@ function start(state: mut<Utf8State>, first: uint8): boolean {
     return true;
 }
 
+// An invalid continuation leaves the offending byte for the next sequence.
+function continuation(state: mut<Utf8State>, b: uint8): boolean {
+    if (b < state.low || b > state.high) return false;
+    state.low = 0x80;
+    state.high = 0xBF;
+    state.code = (state.code << 6) | uint32(b & 0x3F);
+    state.needed -= 1;
+    return true;
+}
+
+export function toBytes(this: string): uint8[] {
+    let bytes: uint8[] = [];
+    for (const c of this) addUtf8(bytes, c.code);
+    return move(bytes);
+}
+
+// Strict UTF-8 accepts a leading BOM as an ordinary scalar.
+export function fromBytes(data: Slice<uint8>): string | null {
+    let state = new Utf8State();
+    let result = "";
+    for (const b of data) {
+        if (state.needed === 0) {
+            if (b < 0x80) result += scalarText(uint32(b));
+            else if (!start(state, b)) return null;
+        } else {
+            if (!continuation(state, b)) return null;
+            if (state.needed === 0) result += scalarText(state.code);
+        }
+    }
+    return state.needed === 0 ? result : null;
+}
+
 // Reads the bytes into `out`, which gets UTF-8. A byte that fits nowhere gives U+FFFD, or an error with `fatal`.
 export function decodeUtf8(state: mut<Utf8State>, input: Slice<uint8>, fatal: boolean, out: mut<uint8[]>): void {
     let i: uint32 = 0;
-    while (i < input.count) {
+    while (i < input.len()) {
         const b = input[i];
         if (state.needed === 0) {
-            if (b < 0x80) out.add(b);
+            if (b < 0x80) out.push(b);
             else if (!start(state, b)) invalid(fatal, out);
             i += 1;
             continue;
         }
-        if (b < state.low || b > state.high) {
+        if (!continuation(state, b)) {
             state.reset();
             invalid(fatal, out);
             continue;
         }
-        state.low = 0x80;
-        state.high = 0xBF;
-        state.code = (state.code << 6) | uint32(b & 0x3F);
-        state.needed -= 1;
         if (state.needed === 0) addUtf8(out, state.code);
         i += 1;
     }

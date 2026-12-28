@@ -1,4 +1,5 @@
-import { Position } from "lang:text";
+import type { bfloat16 } from "lang:numbers";
+import { Position, start } from "../text/positions";
 import { Natural } from "./natural";
 import { Ratio } from "./ratio";
 
@@ -10,7 +11,7 @@ class Decimal {
     sticky: boolean;
 
     constructor(text: string) {
-        this.at = text.start;
+        this.at = text.start();
         this.ratio = new Ratio(new Natural(0));
         this.scale = 0;
         this.kept = 0;
@@ -18,7 +19,7 @@ class Decimal {
     }
 
     take(this: mut<Decimal>, code: uint32): boolean {
-        if ((this.at.code ?? 0) !== code) return false;
+        if ((this.at.code() ?? 0) !== code) return false;
         this.at = this.at.next() ?? this.at;
         return true;
     }
@@ -32,8 +33,8 @@ class Decimal {
     digits(this: mut<Decimal>, fraction: boolean): boolean {
         const first = this.at;
         while (true) {
-            const code = this.at.code ?? 0;
-            if (code < char("0").code || code > char("9").code) return first !== this.at;
+            const code = this.at.code() ?? 0;
+            if (code < char("0").code || code > char("9").code) return first.compare(this.at) !== 0;
             this.at = this.at.next() ?? this.at;
             if (fraction) this.scale -= 1;
             const digit = code - char("0").code;
@@ -56,16 +57,16 @@ class Decimal {
             const first = this.at;
             let power: int64 = 0;
             while (true) {
-                const code = this.at.code ?? 0;
+                const code = this.at.code() ?? 0;
                 if (code < char("0").code || code > char("9").code) break;
                 this.at = this.at.next() ?? this.at;
                 // Beyond the largest possible cancellation by a uint32 text length.
                 if (power < 10000000000) power = power * 10 + int64(code - char("0").code);
             }
-            if (first === this.at) return false;
+            if (first.compare(this.at) === 0) return false;
             this.scale += minus ? -power : power;
         }
-        return this.at.code === null;
+        return this.at.code() === null;
     }
 }
 
@@ -125,4 +126,45 @@ export function readSingle(text: string): uint32 | null {
 
 export function readDouble(text: string): uint64 | null {
     return parse(text, 52, 1023);
+}
+
+// The significand already has its final rounding. Scale by exact powers of
+// two, including the final step into the binary64 subnormal range.
+function floating(bits: uint64, width: uint32, bias: int32): float64 {
+    const lead = uint64(1) << width;
+    const sign = uint64(2 * bias + 2) << width;
+    const field = int32((bits & (sign - 1)) >> width);
+    let value = float64((bits & (lead - 1)) + (field === 0 ? uint64(0) : lead));
+    let power = (field === 0 ? 1 : field) - bias - int32(width);
+    while (power > 0) {
+        const step: uint32 = power > 63 ? 63 : uint32(power);
+        value *= float64(uint64(1) << step);
+        power -= int32(step);
+    }
+    while (power < 0) {
+        const step: uint32 = power < -63 ? 63 : uint32(-power);
+        value /= float64(uint64(1) << step);
+        power += int32(step);
+    }
+    return (bits & sign) !== 0 ? -value : value;
+}
+
+export function parseFloat16(text: string): float16 | null {
+    const bits = readHalf(text);
+    return bits === null ? null : float16(floating(uint64(bits), 10, 15));
+}
+
+export function parseBfloat16(text: string): bfloat16 | null {
+    const bits = readBFloat(text);
+    return bits === null ? null : bfloat16(floating(uint64(bits), 7, 127));
+}
+
+export function parseFloat32(text: string): float32 | null {
+    const bits = readSingle(text);
+    return bits === null ? null : float32(floating(uint64(bits), 23, 127));
+}
+
+export function parseFloat64(text: string): float64 | null {
+    const bits = readDouble(text);
+    return bits === null ? null : float64(floating(uint64(bits), 52, 1023));
 }

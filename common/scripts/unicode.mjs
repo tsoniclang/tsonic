@@ -43,7 +43,7 @@ function write(name, fields) {
     for (const [key, data] of Object.entries(fields)) text += "export const " + key + ": string = " + JSON.stringify(data) + ";\n";
     writeFileSync(new URL("../src/" + name + "/data.ts", import.meta.url), text);
 }
-const changes = map => words(map.flatMap(([c, result]) => [c, result.length, ...result]));
+const changes = map => words([...map].sort(([a], [b]) => a - b).flatMap(([c, result]) => [c, result.length, ...result]));
 const spans = list => words([list.length, ...list.flat()]);
 write("patterns", rows);
 write("text", { upperData: changes(upper), lowerData: changes(lower), casedData: spans(cased), ignoredData: spans(ignorable) });
