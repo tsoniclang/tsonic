@@ -131,11 +131,13 @@ For selection, `Callers` and the checked control view, `releasedElement` in `pro
 
 - a call and the release of a value of a function type or of an interface, if a library or an outside caller can give one to the program (below),
 - the release of a `Task`, a `Sequence`, an `AsyncSequence` or an opaque library value without a checked native identity, and `await`, `for…of` and `for await` of one, because they run a body, except for the proven native traversal below,
-- a call of an external function with an input that contains a function or an interface value. The library can call it, now or later, with what it got from this call.
+- a call of an external function with an input that contains a function or an interface value, except for the two checked deliveries below. The library can call it, now or later, with what it got from this call.
 
 **Native release.** A native destructor cannot name a program body directly. It can call or release program code handed to the platform. For `startsTask`, connect the release of every checked native class to one common set of possible callbacks and retained releases. Keep its ordinary hook and field dependencies. For `uses` a native destructor can itself depend on native objects. Keep that dependency conservative. Do not infer a thread capability from either answer. See [thread checks](09-concurrency.md#6-threads).
 
 **Synchronous process factory.** The checked [process slot](16-our-libraries.md#process-storage) calls its factory synchronously or discards it. Connect the external to both the ordinary function-value call and the release of that owned input. Follow the selected suppliers and the cleanup of their captures. No independent unknown call follows from the presence of that input. An incoming factory of unknown origin still has unknown call and release. An actual task start in either path still counts.
+
+**Single foreign transfer.** For an owned input whose type is itself callable and whose [foreign call](14-descriptions.md#foreign-calls) was admitted for a single transfer, connect the external to the function-value call and release of that input. Follow the selected suppliers, including captured values on release. An unknown supplier or an actual start on either path still counts for `startsTask`. Keep the conservative rule for any other callable or interface input. A task in the result counts independently.
 
 **Synchronous native traversal.** Apply the native release rule to both the step and the end of a directly produced native sequence with the single [traversal grant](#6-tasks-and-sequences). Use the ordinary round, independent of a running consumer. For example, reading a directory through a synchronous native iterator needs no task loop by itself. A retained program callback may still require one.
 
