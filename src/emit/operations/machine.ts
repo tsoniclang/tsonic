@@ -1,12 +1,11 @@
-// LLD 10. SA supplies target and carrier independently until the producer
-// connects Call.target and the closed type table. No lookup by source spelling.
+// LLD 10. The closed target selects the action and the type of its storage.
 import type { Call } from "@core/operations/call";
 import { Allocate, Atomic, Capacity, CharCode, Code8, Code16, Edit, Enclose, End, ErrorAction, Exclusive,
     Free, Inspect, Interior, ListAction, type MachineTarget, NativeError, Open, Put, Read, ScalarUnit,
     SliceAction, Slide, Storage, Transfer, validMachineShape } from "@core/operations/machine";
 import type { OperationId } from "@core/operations/operation";
 import { Error, is, type mut } from "@platform/core";
-import { type Carrier, UnsafeCell } from "@types/rows/carrier";
+import type { Carrier } from "@types/rows/carrier";
 import { type RuntimeName, runtimeAccesscell, runtimeCheckedscalar, runtimeEditslot, runtimeEndvalue,
     runtimeExclusivecell, runtimeExchangeplace, runtimeFromnative, runtimeInspectcell, runtimeMakefailure, runtimeOpencell,
     runtimePutslot, runtimeReadslot, runtimeSlideslots, runtimeSlotcount, runtimeTakeslot, runtimeTransferslots } from "../../runtime/catalog.js";
@@ -16,7 +15,7 @@ import type { Frame } from "../frame/frame.js";
 import type { Source } from "../frame/source.js";
 import { released } from "../releases/ending.js";
 import { input, plainCall } from "../slots/operand.js";
-import { carrierType } from "../types/carrier.js";
+import { valueType } from "../types/typing.js";
 import { armOut } from "../values/arm.js";
 import { codeUnit } from "../values/text.js";
 import { machineList, part } from "./list.js";
@@ -50,28 +49,18 @@ export function interiorName(row: Interior): RuntimeName {
     return runtimeAccesscell;
 }
 
-function construct(frame: mut<Frame>, source: Source, call: Call, carrier: Carrier): ExpressionId {
-    const type = carrierType(frame.link, carrier);
+function construct(frame: mut<Frame>, source: Source, call: Call, target: MachineTarget): ExpressionId {
+    const type = valueType(frame.link, target.type);
     const make = typeValue(frame.link.tree, type);
     const item = input(frame, source, call, 0);
     return invoke1(frame.link.tree, make, item);
 }
 
 function storage(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: Storage, carrier: Carrier): ExpressionId {
-    if (is<Allocate>(row.action)) return construct(frame, source, call, carrier);
     const result = plainCall(frame, source, id, call, storageName(row));
     if (!is<End>(row.action)) return result;
     if (!frame.link.layout.releasing.has(carrier.element)) return runtimeCall(frame.link, runtimeEndvalue, result);
     return released(frame.link, carrier.element, result, frame.loop);
-}
-
-// Called from ordinary carrier cleanup only. Taking the field consumes the
-// entire cell before a potentially failing element end.
-export function endCarrier(frame: mut<Frame>, carrier: Carrier, owner: ExpressionId): ExpressionId {
-    if (!is<UnsafeCell>(carrier.kind)) return runtimeCall(frame.link, runtimeEndvalue, owner);
-    const value = runtimeCall(frame.link, runtimeOpencell, owner);
-    if (!frame.link.layout.releasing.has(carrier.element)) return runtimeCall(frame.link, runtimeEndvalue, value);
-    return released(frame.link, carrier.element, value, frame.loop);
 }
 
 function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: ScalarUnit): ExpressionId {
@@ -87,17 +76,19 @@ function scalar(frame: mut<Frame>, source: Source, id: OperationId, call: Call, 
 // Finish the expression through the same result slot and failure route used
 // by the enclosing Call. The hidden executor fact belongs to the clone edge.
 export function machineCall(frame: mut<Frame>, source: Source, id: OperationId, call: Call,
-    target: MachineTarget, carrier: Carrier | null, cloneNeedsExecutor: boolean): ExpressionId {
+    target: MachineTarget): ExpressionId {
+    const carrier = source.program.types.carrier(target.type);
     if (!validMachineShape(target, carrier, call.inputs.count)) throw new Error("Malformed machine instruction");
     const row = target.operation;
     if (is<Storage>(row) || is<Interior>(row) || is<Atomic>(row)) {
         if (carrier === null) throw new Error("Missing closed carrier");
+        if (is<Storage>(row) && is<Allocate>(row.action)) return construct(frame, source, call, target);
         if (is<Storage>(row)) return storage(frame, source, id, call, row, carrier);
-        if (is<Atomic>(row)) return wordCall(frame, source, call, row, carrier);
-        if (is<Enclose>(row.action)) return construct(frame, source, call, carrier);
+        if (is<Atomic>(row)) return wordCall(frame, source, call, row, carrier, target.type);
+        if (is<Enclose>(row.action)) return construct(frame, source, call, target);
         return plainCall(frame, source, id, call, interiorName(row));
     }
-    if (is<ListAction>(row)) return machineList(frame, source, id, call, row, cloneNeedsExecutor);
+    if (is<ListAction>(row)) return machineList(frame, source, id, call, row);
     if (is<SliceAction>(row)) return part(frame, source, id, call);
     if (is<ScalarUnit>(row)) return scalar(frame, source, id, call, row);
     if (is<ErrorAction>(row)) {

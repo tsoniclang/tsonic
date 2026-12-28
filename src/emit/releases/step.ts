@@ -3,6 +3,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
+import { UnsafeCell } from "@types/rows/carrier";
 import { kindArray, kindList, kindMutex, kindShared, produces } from "@types/domains/domains";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { fieldAt, fieldRun, fieldName } from "../../layout/class.js";
@@ -166,8 +167,8 @@ function arms(step: mut<Step>): IdList<Statement> {
     return move(result);
 }
 
-// What a lock protects.
-function locked(step: mut<Step>): IdList<Statement> {
+// Take the single inline payload for a mutex or interior cell.
+function inlinePayload(step: mut<Step>): IdList<Statement> {
     let result = new IdList<Statement>();
     const place = step.place();
     const inside = member(step.link.tree, place, "value");
@@ -207,7 +208,9 @@ function content(step: mut<Step>): IdList<Statement> {
         return move(result);
     }
     if (step.link.layout.releasing.whole(step.type)) return whole(step);
-    if (step.link.program.types.kind(step.type).same(kindMutex)) return locked(step);
+    const carrier = step.link.program.types.carrier(step.type);
+    if (carrier !== null) return is<UnsafeCell>(carrier.kind) ? inlinePayload(step) : whole(step);
+    if (step.link.program.types.kind(step.type).same(kindMutex)) return inlinePayload(step);
     if (dispatched(step.link.program.types.kind(step.type))) return hidden(step);
     if (produces(step.link.program.types.kind(step.type))) return produced(step);
     if (tagged(step.link.program, step.type)) return arms(step);

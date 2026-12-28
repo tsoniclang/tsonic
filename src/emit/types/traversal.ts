@@ -6,14 +6,14 @@ import { type borrow, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { Layout } from "../../layout/layout.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeForget, runtimeTakefrom, runtimeFailure, runtimeLoop, runtimeFrameRef, runtimeTakeinputs } from "../../runtime/catalog.js";
+import { runtimeForget, runtimeTakefrom, runtimeFailure, runtimeFrameRef, runtimeTakeinputs } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { intrinsicBool } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import type { Block } from "../../tree/block.js";
 import { Evaluate, Variable } from "../../tree/statement.js";
 import { Routine } from "../../tree/routine.js";
-import { conventionChange, conventionOwn, conventionRead, MethodType, Outcome, Parameter, SignatureInput, type Type } from "../../tree/type.js";
+import { conventionChange, conventionOwn, conventionRead, MethodType, Outcome, Parameter, type Type } from "../../tree/type.js";
 import { innerType } from "../control/suspend.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
 import type { Expression } from "../../tree/expression.js";
@@ -25,7 +25,7 @@ import { writeStatements } from "../routine.js";
 import { inputName, inputSlot } from "../slots/incoming.js";
 import { planBody } from "../slots/plan.js";
 import { captureCount, environmentPointer, settleCaptures } from "./environment.js";
-import { contentType, inputsType, loopParameter, valueType } from "./typing.js";
+import { contentType, inputsType, loopInput, loopParameter, valueType } from "./typing.js";
 
 export function inputField(position: uint32): string { return concat("input_", decimal(position)); }
 
@@ -57,7 +57,7 @@ function open(frame: mut<Frame>, source: Source, parameters: mut<IdList<Paramete
 // A relay passes through the same typed callback and loop, even if this
 // particular producer would not otherwise need the loop.
 function visitor(link: mut<Link>, item: Id<Type>, result: Id<Type>): Id<Type> {
-    const first = new SignatureInput(conventionChange, link.runtimeType(runtimeLoop));
+    const first = loopInput(link);
     let tail = new IdList<Parameter>();
     const name = link.tree.bindings.add(new Binding("item"));
     tail.append(link.tree.parameters.add(new Parameter(conventionOwn, name, item)));

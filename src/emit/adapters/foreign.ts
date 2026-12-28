@@ -19,6 +19,8 @@ import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
+import { callerExecutor, externalExecutor } from "./driver.js";
+import { receiverEntry } from "./entry.js";
 import { boundedWorker } from "./worker.js";
 import { executorState } from "./executor.js";
 import { archiveCall } from "./archive.js";
@@ -87,7 +89,7 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
     let inputs = new IdList<Expression>();
     if ((selected ?? row.needs.looped) && loop !== null) inputs.append(loop);
     const state = row.needs.state;
-    if (state !== null && loop !== null) inputs.append(stateOf(link, loop, row, state));
+    if (selected === null && state !== null && loop !== null) inputs.append(stateOf(link, loop, row, state));
     let object: ExpressionId | null = null;
     for (let position: uint32 = 0; position < given.count(); position += 1) {
         const value = given.at(position);
@@ -97,9 +99,18 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
             continue;
         }
         const type = link.program.input(link.program.at(signature.inputs, position)).type;
-        const grant = link.program.external(id).rules.input(position).bound;
+        const rule = link.program.external(id).rules.input(position);
+        const executor = rule.executor;
+        if (executor !== null) {
+            // Fresh jobs already include launch. An entry receives the executor
+            // from its native receiver at invocation, never from this call.
+            if (executor.fresh) inputs.append(boundedWorker(link, id, type, value, position));
+            else inputs.append(receiverEntry(link, id, type, value, position));
+            continue;
+        }
+        const grant = rule.bound;
         if (grant !== null && grant.same(boundReceiver)) {
-            inputs.append(boundedWorker(link, id, type, value));
+            inputs.append(boundedWorker(link, id, type, value, position));
             continue;
         }
         const conversion = link.names.functions.conversion(row, position);
@@ -120,15 +131,11 @@ function calling(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, giv
 
 // The call, with its result as the program has it: a task for a result that comes later, `Int64(…)` for an `Int`. `place` is where
 // it stands in the source.
-export function foreignCall(link: mut<Link>, loop: ExpressionId | null, id: ExternalId, given: IdList<Expression>, place: ExpressionId): ExpressionId {
-    return selectedExternal(link, loop, id, given, place, null);
-}
-
-// SA callers pass the checked external effect. Only the previous producer
-// needs the local loop calculation while its old call rows are still live.
-export function selectedExternal(link: mut<Link>, loop: ExpressionId | null, id: ExternalId,
-    given: IdList<Expression>, place: ExpressionId, selected: boolean | null): ExpressionId {
-    if (selected === true && loop === null) throw new Error("Missing selected external executor");
+// Null selects the legacy provider state. A selected false never adds a loop.
+export function foreignCall(link: mut<Link>, caller: ExpressionId | null, id: ExternalId,
+    given: IdList<Expression>, place: ExpressionId): ExpressionId {
+    const selected = externalExecutor(link, id);
+    const loop = selected === null ? caller : callerExecutor(selected, caller);
     const binding = link.names.functions.binding(id);
     if (is<ArchiveLink>(binding)) return archiveCall(link, id, binding.symbol, given);
     if (is<RuntimeLink>(binding)) return runtimeExpression(link, loop, id, binding.role, given, place);

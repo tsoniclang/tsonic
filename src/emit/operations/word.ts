@@ -18,8 +18,8 @@ import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
 import { input } from "../slots/operand.js";
-import { carrierType } from "../types/carrier.js";
-import { atomicAddress } from "../types/typing.js";
+import type { TypeId } from "@types/rows/type-rows";
+import { atomicAddress, valueType } from "../types/typing.js";
 
 export function wordName(op: Atomic, pointer: boolean): RuntimeName {
     if (is<Load>(op.action)) return pointer ? runtimeAddressload : runtimeAtomicLoad;
@@ -43,7 +43,7 @@ function ordered(link: mut<Link>, op: Atomic, address: boolean): ExpressionId {
     return link.tree.expressions.add(new Specialize(binding, types));
 }
 
-export function wordCall(frame: mut<Frame>, source: Source, call: Call, op: Atomic, carrier: Carrier): ExpressionId {
+export function wordCall(frame: mut<Frame>, source: Source, call: Call, op: Atomic, carrier: Carrier, owner: TypeId): ExpressionId {
     const kind = source.program.types.kind(carrier.element);
     const address = atomicAddress(frame.link, carrier.element);
     if (!validWord(op, kind, address)) throw new Error("Invalid element for the selected atomic operation");
@@ -58,7 +58,7 @@ export function wordCall(frame: mut<Frame>, source: Source, call: Call, op: Atom
         } else values.append(byte ? plainInvoke(frame.link, intrinsicUInt8, value) : value);
     }
     if (init) {
-        const type = carrierType(frame.link, carrier);
+        const type = valueType(frame.link, owner);
         const make = typeValue(frame.link.tree, type);
         return invoke(frame.link.tree, make, values);
     }

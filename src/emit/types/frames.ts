@@ -83,6 +83,7 @@ function makeLoop(link: mut<Link>, callee: ExpressionId): ExpressionId {
 }
 
 export function writeFrames(link: mut<Link>): void {
+    if (!link.layout.executor.previous()) return;
     if (link.names.retiring.count() !== 0) writeExecutorEnd(link);
     const loop = link.runtime(runtimeLoop);
     const callee = reference(link.tree, loop);

@@ -2,7 +2,7 @@
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
-import { Error, is, type mut } from "@platform/core";
+import { Error, is, type mut, type uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../../platform/format.js";
@@ -117,6 +117,7 @@ function runMethod(link: mut<Link>, operation: TypeId, result: Id<Type>, id: Ext
     let body = new IdList<Statement>();
     let loop: ExpressionId | null = null;
     if (link.layout.valueLooped(operation)) {
+        if (!link.layout.executor.previous()) throw new Error("A fresh worker is missing its checked launch");
         const name = link.tree.bindings.add(new Binding("worker_loop"));
         const type = link.runtimeType(runtimeLoop);
         const maker = typeValue(link.tree, type);
@@ -169,11 +170,11 @@ export function worker(link: mut<Link>, id: ExternalId, inputs: IdList<Expressio
 }
 
 // The caller has already taken this argument. Do not move its captures again.
-export function boundedWorker(link: mut<Link>, id: ExternalId, operation: TypeId, value: ExpressionId): ExpressionId {
-    let position = link.localAdapters.lookup(id.position, 1);
+export function boundedWorker(link: mut<Link>, id: ExternalId, operation: TypeId, value: ExpressionId, input: uint32): ExpressionId {
+    let position = link.localAdapters.lookup(id.position, input + 1);
     if (position === null) {
         position = transfer(link, id, operation).position;
-        link.localAdapters.insert(id.position, 1, position);
+        link.localAdapters.insert(id.position, input + 1, position);
     }
     const constructor = reference(link.tree, new Id<Binding>(position));
     return invoke1(link.tree, constructor, value);

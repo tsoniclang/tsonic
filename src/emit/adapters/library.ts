@@ -14,8 +14,7 @@ import { applied } from "./apply.js";
 import { type ExpressionId, invoke1, member, reference, truth } from "../frame/expression.js";
 import { environmentType, objectName } from "../types/environment.js";
 import { environment } from "../types/fixed.js";
-import { driverCall } from "./driver.js";
-import { caught } from "./foreign.js";
+import { caught, foreignCall } from "./foreign.js";
 import { type Frame, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { give, input } from "../slots/operand.js";
@@ -60,7 +59,7 @@ export function libraryCall(frame: mut<Frame>, source: Source, variables: Variab
         given.append(launch === null ? value : kernelValue(frame.link, source.program, launch, value));
     }
     const at = frame.link.place(source.code.body.row(id).origin);
-    const value = driverCall(frame.link, frame.loop, target, given, at);
+    const value = foreignCall(frame.link, frame.loop, target, given, at);
     // A loan returned by a library is the place itself.
     const result = operation.result;
     if (result === null || !source.completes(id)) frame.statement(new Evaluate(value, true));

@@ -1,3 +1,4 @@
+import { carrierType } from "./carrier.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { ClassLayout } from "@core/storage/layout";
@@ -133,6 +134,8 @@ export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
 }
 
 function made(link: mut<Link>, type: TypeId): Id<Type> {
+    const carrier = link.program.types.carrier(type);
+    if (carrier !== null) return carrierType(link, carrier);
     const name = typeName(link.program, type);
     if (name !== null) return is<RuntimeName>(name) ? link.runtimeType(name) : link.plain(name);
     const arm = onlyArm(link.program, type);
@@ -348,7 +351,11 @@ export function inputForm(link: mut<Link>, type: TypeId, content: PassingMode): 
     return new SignatureInput(convention, valueType(link, type));
 }
 
-export function loopInput(link: mut<Link>): SignatureInput { return new SignatureInput(conventionChange, link.runtimeType(runtimeLoop)); }
+export function loopInput(link: mut<Link>): SignatureInput {
+    const executor = link.layout.selected.driver.executor;
+    if (executor !== null) return new SignatureInput(conventionRead, valueType(link, executor));
+    return new SignatureInput(conventionChange, link.runtimeType(runtimeLoop));
+}
 
 // Null for a function that gives nothing.
 export function resultType(link: mut<Link>, type: TypeId, owned: boolean, change: boolean): Id<Type> | null {

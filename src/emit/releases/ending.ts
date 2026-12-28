@@ -2,14 +2,15 @@ import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import type { InstanceId } from "@core/storage/key";
-import { Error, move, type mut, type uint32 } from "@platform/core";
+import { UnsafeCell } from "@types/rows/carrier";
+import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindGuard, kindList, kindMap, kindMutex, kindSequence, kindShared, produces } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
 import { insideOf } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeEndvalue, runtimeFailure, type RuntimeName, runtimePlanned, runtimeReleasearray, runtimeReleaselist, runtimeReleasemap, runtimeReleasemaybe,
+import { runtimeOpencell, runtimeEndvalue, runtimeFailure, type RuntimeName, runtimePlanned, runtimeReleasearray, runtimeReleaselist, runtimeReleasemap, runtimeReleasemaybe,
     runtimeReleaseshared, runtimeValueas } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
@@ -79,6 +80,13 @@ function releaseCall(link: mut<Link>, type: TypeId, value: ExpressionId, loop: E
             input = applied(link, runtimeValueas, form, value);
         }
         return loop !== null && looped ? invoke2(link.tree, callee, input, loop) : invoke1(link.tree, callee, input);
+    }
+    const carrier = link.program.types.carrier(type);
+    if (carrier !== null) {
+        if (!is<UnsafeCell>(carrier.kind)) return runtimeCall(link, runtimeEndvalue, value);
+        const item = runtimeCall(link, runtimeOpencell, value);
+        if (!link.layout.releasing.has(carrier.element)) return runtimeCall(link, runtimeEndvalue, item);
+        return releaseCall(link, carrier.element, item, loop, field);
     }
     const kind = link.program.types.kind(type);
     if (ownStruct(link.program, type) || dispatched(kind) || kind.same(kindGuard)) {

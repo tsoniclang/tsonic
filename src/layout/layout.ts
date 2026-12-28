@@ -9,7 +9,7 @@ import type { Outside } from "@program/types/outside";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DemandIndex } from "@program/rows/demand";
 import type { BodyList } from "@program/rows/body-list";
-import { Callers, type Reached } from "@program/targets/callers";
+import { ExecutorDemand } from "./executor.js";
 import type { Program } from "@program/rows/program";
 import { DeliveryPart, type TypeContents } from "@program/types/type-contents";
 import { kindCallable, kindSequence } from "@types/domains/domains";
@@ -79,8 +79,7 @@ export class Layout {
     readonly bits: Bits;
     readonly views: Views;
     readonly threads: Threads;
-    private readonly tasks: Reached;
-    private readonly kept: Reached;
+    readonly executor: origins<ExecutorDemand, selection>;
 
     readonly native: NativeCalls;
 
@@ -104,15 +103,12 @@ export class Layout {
         this.places = move(places);
         this.views = new Views(program, selection);
         this.threads = new Threads(program, selection);
-        const callers = new Callers(program, selection);
-        const tasks = callers.startsTask();
-        const kept = callers.uses(bits.kept(), externals.looped);
+        const executor = new ExecutorDemand(program, selection, bits.kept(), externals.looped);
         this.native = move(externals);
         this.bits = move(bits);
-        this.steps = new Steps(program, releasing, selection.index, tasks, kept);
+        this.steps = new Steps(program, releasing, selection.index, executor);
         this.releasing = move(releasing);
-        this.tasks = move(tasks);
-        this.kept = move(kept);
+        this.executor = move(executor);
         this.environments = move(environments);
         this.bodies = selection.bodies;
     }
@@ -129,18 +125,12 @@ export class Layout {
         return returned(program, this.bodies, body);
     }
 
-    // Whether a body has the loop of its thread as an input: it can start a task, calls code that it does not know, or reads a
-    // constant that the loop keeps.
-    looped(body: uint32): boolean {
-        // Older providers still carry frame constants and task state on the loop.
-        return this.selected.needsExecutor(body) || this.tasks.body(body) || this.kept.body(body);
-    }
-    // The same for a call of a value of this function type, and of a function that an interface asks for.
-    valueLooped(type: TypeId): boolean { return this.tasks.value(type) || this.kept.value(type); }
+    looped(body: uint32): boolean { return this.executor.body(body); }
+    valueLooped(type: TypeId): boolean { return this.executor.value(type); }
     requirementLooped(program: Program, type: TypeId, position: uint32): boolean {
-        const id = program.requirementAt(type, position);
-        return this.tasks.requirement(id) || this.kept.requirement(id);
+        return this.executor.requirement(program, type, position);
     }
+
     standaloneEnd(program: Program, type: TypeId): boolean {
         return !this.releaseLooped(type) && this.steps.at(type) === null
             && releaseMethod(program, this.releasing, this.demand, type);
@@ -158,5 +148,5 @@ export class Layout {
         return ownStruct(program, payload) || dispatched(program.types.kind(payload)) || insideOf(program, payload) !== null;
     }
 
-    releaseLooped(type: TypeId): boolean { return this.tasks.release(type) || this.kept.release(type); }
+    releaseLooped(type: TypeId): boolean { return this.executor.release(type); }
 }

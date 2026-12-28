@@ -100,7 +100,7 @@ export class OutputNames {
             }
         }
         const driving = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.run));
-        const driver = driving && order.selection.driver.start === null ? entryDriver(program, names, functions.mixed) : null;
+        const driver = driving && layout.executor.previous() ? entryDriver(program, names, functions.mixed) : null;
         if (driver !== null && driver.waiting) functions.reserveEntry();
         this.driver = driver;
         this.functions = move(functions);

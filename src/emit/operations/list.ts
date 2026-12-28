@@ -159,13 +159,14 @@ function addItem(frame: mut<Frame>, source: Source, operation: Call, list: Expre
 
 // The shared row already selected the closed clone and its executor effect.
 // A throwing call has not produced an argument for appendone yet.
-function nextElement(frame: mut<Frame>, action: ListAction, fill: ExpressionId, needsExecutor: boolean): ExpressionId {
+function nextElement(frame: mut<Frame>, action: ListAction, fill: ExpressionId): ExpressionId {
     const clone = action.clone;
     if (clone === null) return runtimeCall(frame.link, runtimeDuplicate, fill);
     const binding = frame.link.instance(clone);
     const callee = reference(frame.link.tree, binding);
     let inputs = new IdList<Expression>();
-    const loop = callerExecutor(needsExecutor, frame.loop);
+    const layout = frame.link.layout;
+    const loop = callerExecutor(layout.selected.needsExecutor(layout.bodies.instance(clone)), frame.loop);
     if (loop !== null) inputs.append(loop);
     inputs.append(fill);
     return invoke(frame.link.tree, callee, inputs);
@@ -178,7 +179,7 @@ function endDetached(frame: mut<Frame>, type: TypeId, rest: ExpressionId): Expre
 
 // All inputs have been evaluated. Reads of the fill borrow the same stable
 // place in every iteration. The length changes only after a successful call.
-function changeLength(frame: mut<Frame>, source: Source, call: Call, action: ListAction, needsExecutor: boolean): ExpressionId {
+function changeLength(frame: mut<Frame>, source: Source, call: Call, action: ListAction): ExpressionId {
     const type = inputType(source, call, 0);
     const list = input(frame, source, call, 0);
     if (is<Clear>(action.action)) {
@@ -191,7 +192,7 @@ function changeLength(frame: mut<Frame>, source: Source, call: Call, action: Lis
     const fill = input(frame, source, call, 2);
     const current = counted(frame.link, list);
     const grow = binary(frame.link.tree, operatorLess, current, desired);
-    const item = nextElement(frame, action, fill, needsExecutor);
+    const item = nextElement(frame, action, fill);
     const push = runtimeCall2(frame.link, runtimeAppendone, list, item);
     let body = new IdList<Statement>();
     body.append(frame.link.tree.addStatement(new Evaluate(push, true)));
@@ -201,13 +202,13 @@ function changeLength(frame: mut<Frame>, source: Source, call: Call, action: Lis
     return endDetached(frame, type, rest);
 }
 
-export function machineList(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: ListAction, needsExecutor: boolean): ExpressionId {
+export function machineList(frame: mut<Frame>, source: Source, id: OperationId, call: Call, row: ListAction): ExpressionId {
     const action = row.action;
     if (is<Len>(action)) return count(frame, source, call);
     if (is<Pop>(action)) return pop(frame, source, call);
     if (is<Remove>(action)) return plainCall(frame, source, id, call, runtimeRemoveat);
     if (is<Append>(action) || is<AppendOwned>(action)) return append(frame, source, call, is<AppendOwned>(action));
-    if (is<Clear>(action) || is<Resize>(action)) return changeLength(frame, source, call, row, needsExecutor);
+    if (is<Clear>(action) || is<Resize>(action)) return changeLength(frame, source, call, row);
     if (is<Reserve>(action)) return plainCall(frame, source, id, call, runtimeReserveadditional);
     if (is<Push>(action)) return plainCall(frame, source, id, call, runtimeAppendone);
     if (is<Insert>(action)) {

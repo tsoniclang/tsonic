@@ -1,3 +1,4 @@
+import { kindVoid } from "@types/domains/domains";
 import { validDriverIds } from "@program/rows/driver";
 import { applicationEntry } from "../emit/adapters/driver.js";
 import type { InstanceId } from "@core/storage/key";
@@ -26,7 +27,7 @@ import { checkAttributes } from "../selection/attributes.js";
 import { checkArguments } from "../selection/arguments.js";
 import { OutputOrder, selectForOutput } from "../selection/exports.js";
 import { framesModule } from "../selection/frames.js";
-import { selectLinks } from "../selection/links.js";
+import { selectLinks } from "../selection/select.js";
 import { filePath } from "../selection/qualification.js";
 import { OutputNames } from "../selection/names.js";
 import type { MojoOptions } from "../selection/options.js";
@@ -154,11 +155,31 @@ function checkSubscriptions(order: OutputOrder, names: OutputNames): Refusal | n
     return null;
 }
 
+function driverProblem(program: Program, selection: Selection): Refusal | null {
+    if (!validDriverIds(selection.driver, program.instances(), program.externals())) {
+        return new Refusal("MOJO_LINK", "Driver id outside the selected program", null);
+    }
+    const driver = selection.driver;
+    const owner = driver.executor;
+    if (owner !== null && owner.position >= program.types.count()) {
+        return new Refusal("MOJO_LINK", "Driver executor outside the selected program", null);
+    }
+    const start = driver.start;
+    if (start !== null) {
+        const wrapper = program.instance(start);
+        if (wrapper.form.waits || wrapper.form.yields || wrapper.signature.inputs.count !== 0
+            || !program.types.kind(wrapper.signature.result).same(kindVoid)
+            || selection.needsExecutor(selection.bodies.instance(start))) {
+            return new Refusal("MOJO_LINK", "An application driver must start synchronously without inputs", null);
+        }
+    }
+    return null;
+}
+
 export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions, report: FailurePlan | null, executor: ExecutorPlan | null, idle: InstanceId | null): MojoEmission {
     const selection: borrow<Selection> = order.selection;
-    if (!validDriverIds(selection.driver, program.instances(), program.externals())) {
-        return refused(new Refusal("MOJO_LINK", "Driver id outside the selected program", null));
-    }
+    const badDriver = driverProblem(program, selection);
+    if (badDriver !== null) return refused(badDriver);
     const entries: borrow<List<Entry>> = selection.entries;
     const functions = selectLinks(program, order, options.links);
     if (is<Refusal>(functions)) return refused(functions);
@@ -186,7 +207,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         appendRow(files, new MojoFile(filePath(faultFile), printModule(tree)));
     }
     const retires = names.retiring.count() !== 0;
-    const steps = names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0 || retires;
+    const steps = layout.executor.previous() && (names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0 || retires);
     const frames = steps ? printModule(emitFrames(program, layout, names, descriptors)) : null;
     if (names.structs.common() || layout.steps.any() || names.functions.slots.count() !== 0 || names.functions.threadSlots.count() !== 0) {
         const types = emitTypes(program, layout, names, descriptors, visible);
@@ -208,7 +229,7 @@ function application(program: Program, layout: Layout, names: OutputNames, main:
     const entry = applicationEntry(selection.driver, rowAt(selection.entries, 0).instance);
     const instance = program.instance(entry);
     const index = layout.bodies.instance(entry);
-    const looped = selection.driver.start !== null ? selection.needsExecutor(index) : layout.looped(index);
+    const looped = layout.executor.previous() && layout.looped(index);
     const place = placeText(program, instance.origin);
     const driver = names.driver;
     const name = new ExportName(main.root, main.name);
