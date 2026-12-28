@@ -1,44 +1,10 @@
-import { seed } from "./seed";
+import { seed, keyed } from "./seed";
+
+export { keyed } from "./seed";
 
 export type Integers = int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | int128 | uint128;
 // Extract a string or an integer key from a record before using it as a key.
 export type Key = string | boolean | Integers;
-
-// Two words of state. Mix one scalar at a time without an encoding buffer.
-function rotate(v: uint32, count: uint32): uint32 {
-    return (v << count) | (v >> (32 - count));
-}
-
-class Mixer {
-    private a: uint32;
-    private b: uint32;
-
-    constructor(key: uint64) {
-        this.a = uint32(key);
-        this.b = uint32(key >> 32);
-    }
-
-    mix(this: mut<Mixer>, n: uint32): void {
-        this.a += n;
-        this.b ^= this.a;
-        this.a = rotate(this.a, 20) + this.b;
-        this.b = rotate(this.b, 9) ^ this.a;
-        this.a = rotate(this.a, 27) + this.b;
-        this.b = rotate(this.b, 19);
-    }
-
-    finish(this: mut<Mixer>): uint32 {
-        this.mix(128);
-        this.mix(0);
-        return this.a ^ this.b;
-    }
-}
-
-export function keyed(text: string, key: uint64): uint32 {
-    let state = new Mixer(key);
-    for (const scalar of text) state.mix(scalar.code);
-    return state.finish();
-}
 
 export function hash(text: string): uint32 { return keyed(text, seed()); }
 

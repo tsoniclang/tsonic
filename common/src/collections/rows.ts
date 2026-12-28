@@ -55,7 +55,7 @@ export class Rows<K extends Key, V> {
     reserve(this: mut<Rows<K, V>>, needed: uint32): void {
         const old = capacity(this.data);
         if (needed <= old) return;
-        const twice: uint32 = old > 2147483647 ? 4294967295 : old * 2;
+        const twice: uint32 = old === 0 ? 8 : old > 2147483647 ? 4294967295 : old * 2;
         const n = twice > needed ? twice : needed;
         this.links.reserve(n - this.links.len());
         let target = allocate<Row<K, V>>(n);

@@ -22,9 +22,10 @@ export class KeyIndex<K extends Key> {
 
     len(): uint32 { return this.size; }
 
-    find<V>(key: K, rows: Rows<K, V>): uint32 | null {
+    hashOf(key: K): uint32 { return mixed(key, this.salt); }
+
+    find<V>(key: K, h: uint32, rows: Rows<K, V>): uint32 | null {
         if (this.size === 0) return null;
-        const h = mixed(key, this.salt);
         let link = this.heads[h & (this.heads.len() - 1)];
         while (link !== 0) {
             if (rows.hash(link) === h && rows.row(link).key === key) return link;
@@ -52,8 +53,7 @@ export class KeyIndex<K extends Key> {
     }
 
     // The owner has checked absence and reserved both tables.
-    set(this: mut<KeyIndex<K>>, key: K, slot: uint32): Placement {
-        const h = mixed(key, this.salt);
+    set(this: mut<KeyIndex<K>>, key: K, h: uint32, slot: uint32): Placement {
         const at = h & (this.heads.len() - 1);
         const chain = this.heads[at];
         this.heads[at] = slot;
@@ -61,9 +61,8 @@ export class KeyIndex<K extends Key> {
         return { hash: h, chain };
     }
 
-    remove<V>(this: mut<KeyIndex<K>>, key: K, rows: mut<Rows<K, V>>): uint32 | null {
+    remove<V>(this: mut<KeyIndex<K>>, key: K, h: uint32, rows: mut<Rows<K, V>>): uint32 | null {
         if (this.size === 0) return null;
-        const h = mixed(key, this.salt);
         const at = h & (this.heads.len() - 1);
         let previous: uint32 = 0;
         let link = this.heads[at];
