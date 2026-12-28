@@ -1,6 +1,6 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 
-export class ReadCapacity implements ImplicitlyCopyable {}
-export class ReadBootTime implements ImplicitlyCopyable {}
-export class ReadLoad implements ImplicitlyCopyable {}
+export class ReadCapacity implements Copy {}
+export class ReadBootTime implements Copy {}
+export class ReadLoad implements Copy {}
 export type MachineQuery = ReadCapacity | ReadBootTime | ReadLoad;
