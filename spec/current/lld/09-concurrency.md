@@ -277,13 +277,11 @@ A missing edge, an unresolved outside caller or an untracked projection
 cannot prove a supplier. Do not treat the root of a field as the field.
 Preserve the restrictions on lifetime, worker effects and one handoff.
 
-**Exposure.** A job can reach an owner solely by a captured loan. Seed
-the selected program’s [exposure graph](program/checked-program.md#bounded-inputs)
-from all worker grants before the choice of storage. A read of a borrowed
-`Arc<Mutex<T>>` requires synchronized counts and locking even if no
-owned argument crosses a thread. Apply the same rule to weak counts,
-atomics and the native storage of wait sets. A local choice requires a
-proof over all selected paths.
+**Exposure.** A job can reach an owner solely by a captured loan, so a
+loan that crosses needs `Sync`. The [bounded inputs](program/checked-program.md#bounded-inputs)
+of the job give the closed types that cross. No owner is strengthened by
+this: a program writes `Arc` where a count has to be synchronized and
+`Rc` where it stays on a thread, and `Rc` is refused at the crossing.
 
 **Execution and failure.** Evaluate the scope argument once. Create the
 group before invoking the body. For each launch evaluate the receiver,

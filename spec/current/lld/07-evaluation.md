@@ -21,7 +21,7 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/state/machine | `Machine`: what an evaluation keeps while it waits | running it |
 | evaluate/state/location | the step from a place to its location, and reading and writing there; the inputs and the result of a call | |
 | evaluate/operations/transfer | `Move`, `Copy`, `Borrow`, `Write`, `replace value` | releases |
-| evaluate/operations/compute | `Arithmetic` to `Test`, and `Find` | arithmetic itself, which is in `types` |
+| evaluate/operations/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
 | evaluate/operations/storage | Block identity, slot transitions, overlapping moves and the handoff to element release | defining release order |
 | evaluate/operations/interior | Access to the element of an UnsafeCell, including transfer on opening | proving exclusion |
 | evaluate/operations/atomics | Execute an admitted Word action and preserve the previous value | choosing the order or width |
@@ -172,7 +172,7 @@ The only empty work is a Possible route with no first action or an empty interva
 
 **Operations of the language.** The loop selects the family of the built-in target once and passes the target to the operation. Only the list family needs the collection type to select the implementation. On a map or set its `count`, `clear` and `reserve` belong to the map operations. A `replace` of a place belongs to transfer for every type, including a whole map or set. A list or map operation that starts releases takes the number of the operation from the loop.
 
-A map removes only a live entry found by its key or selected during a clear. A filled array lists each changed position once. Sorting these positions compares distinct indices, since the two runs of a merge do not overlap.
+A filled array lists each changed position once. Sorting these positions compares distinct indices, since the two runs of a merge do not overlap.
 
 **Inputs.** Taking a slot empties it once. A loan of a constant points into the constant rows. Taking an error for `throw`, a number, text, position, entry or key reads the value directly or through its loan. An error can need an allowance for the trail at its first throw. A split takes a loan of its source, including a constant, so only its position and bounds need checking. None of these inputs creates an object or needs an allocation allowance. Taking an owning input of a type with parts can require new objects for a constant. A copy from a place, including a copied element of a collection, reads the cell or makes the value of a constant and keeps the selected union member. A shortage while doing either stops the evaluation.
 
@@ -250,7 +250,7 @@ If a single byte charge would exceed the largest `uint32`, report that maximum a
 | --- | --- |
 | CONST02 | driver, on re-entry into an unfinished value or a prerequisite cycle that needs a value |
 | CONST03 | `Prohibited` |
-| CONST04 | `Escaped`, with every fault of `types/domains/operators` except `LockReentry` and `Group`: no evaluation takes a lock or asks a match |
+| CONST04 | `Escaped`, with every fault of `types/domains/operators` |
 | evaluationSteps, evaluationFrames, evaluationBytes | `Refused` |
 
 ## 11. Tests

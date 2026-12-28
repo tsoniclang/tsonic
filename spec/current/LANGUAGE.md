@@ -600,11 +600,11 @@ import { Mutex } from "common:mutex";
 import { Condvar, condition } from "common:mutex";
 
 type State = { ready: boolean };
-function receive(state: Mutex<State>, changed: Condvar<State>): void {
+function receive(state: Mutex<State>, changed: Condvar): void {
     let g = state.lock();
     while (!g.value.ready) { changed.wait(g); }
 }
-function publish(state: Mutex<State>, changed: Condvar<State>): void {
+function publish(state: Mutex<State>, changed: Condvar): void {
     let g = state.lock();
     g.value.ready = true;
     changed.notifyAll();

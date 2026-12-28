@@ -203,7 +203,7 @@ A local loan of device storage may be used within its verified lifetime.
 | BuiltInTarget | Allow scalar and fixed storage operations. Allocation, host state and synchronization of host threads give KERNEL02. |
 | Scope, Choose, Loop, Leave with return, break or continue | Preserve order, branches and the verified destination. |
 | Advance with Element | Use the index and extent fixed at entry for an admitted array or slice. On exhaustion take the `end` block before addressing an element. Preserve the current position through the round. |
-| InterfaceBuild, SlotTarget, Find, Join, Protect, throw, Start, Background, Await, Yield, Advance with Entry, Scalar or Produce | KERNEL02 at the first forbidden operation, related to the call that reaches it. |
+| InterfaceBuild, SlotTarget, Join, Protect, throw, Start, Background, Await, Yield, Advance with Scalar or Produce | KERNEL02 at the first forbidden operation, related to the call that reaches it. |
 | An unresolved template form | Publication error. The device walk takes only a closed body. |
 
 A feature test takes a constant name. Treat its result as a static choice
