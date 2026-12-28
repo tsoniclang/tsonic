@@ -1,3 +1,4 @@
+import { SocketCalls } from "./SocketCalls.cs";
 import { BitConverter, OperatingSystem } from "System";
 import { IPAddress } from "System.Net";
 import { NetworkInterface } from "System.Net.NetworkInformation";
@@ -67,11 +68,11 @@ function membership(socket: Socket, request: Membership): void {
     if (request.group.family === 4) {
         const address = local === null ? IPAddress.Any() : ip(local);
         const setting = new MulticastOption(group, address);
-        socket.SetSocketOption(SocketOptionLevel.IP(), option, setting.asBase());
+        SocketCalls.SetIPv4Membership(socket, option, setting);
     } else {
         const index = local === null ? group.ScopeId() : ipv6Index(local);
         const setting = new IPv6MulticastOption(group, index);
-        socket.SetSocketOption(SocketOptionLevel.IPv6(), option, setting.asBase());
+        SocketCalls.SetIPv6Membership(socket, option, setting);
     }
 }
 

@@ -1,8 +1,8 @@
+import { SocketCalls } from "./SocketCalls.cs";
 import { SocketAddress } from "System.Net";
-import { SocketFlags, SocketException, SocketOptionLevel, SocketOptionName } from "System.Net.Sockets";
+import { SocketFlags, SocketOptionLevel, SocketOptionName } from "System.Net.Sockets";
 import { AddressFamily, ProtocolType, Socket, SocketShutdown, SocketType } from "System.Net.Sockets";
 import { Convert } from "System";
-import { ExceptionDispatchInfo } from "System.Runtime.ExceptionServices";
 import { Address, Option, Packet } from "./types";
 import { addressOf, endpoint, unpack } from "./address";
 import { applyOption } from "./options";
@@ -52,10 +52,7 @@ export function finishConnect(port: Endpoint): void {
     const lease = port.acquire();
     const value = socket(lease).GetSocketOption(SocketOptionLevel.Socket(), SocketOptionName.Error());
     const code = Convert.ToInt32(value);
-    if (code !== 0) {
-        const error = new SocketException(code);
-        ExceptionDispatchInfo.Throw(error.asBase().asBase().asBase().asBase());
-    }
+    if (code !== 0) SocketCalls.ThrowSocketError(code);
 }
 
 export function datagramPeer(port: Endpoint, address: Address | null): void {
