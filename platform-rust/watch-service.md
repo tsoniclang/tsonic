@@ -24,3 +24,12 @@ close-on-exec. Until then a mismatch leaves the descriptor alone.
 The ordinary provider builds the Endpoint with the existing File
 adoption. The descriptor bridge returns the accepted number directly.
 Neither path duplicates it or changes ownership on a mismatch.
+
+## Machine requests
+
+Share the three empty request classes and MachineQuery from a single
+source in system/queries. Keep the system calls and result alternatives
+in os. In bridge/queries provide one function for each request, returning
+the same named MachineReply union. The installed os module dispatches
+by the public request class and re-exports the other eight operations.
+There is no integer request code or second copy of the result shapes.
