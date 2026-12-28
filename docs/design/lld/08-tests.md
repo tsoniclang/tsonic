@@ -36,7 +36,7 @@ for each mode. A passing default run alone cannot establish full coverage.
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
 | `support/join.mjs` | many cases as one crate | |
 | `support/miri.mjs` | runs a program in Miri with one of its models | |
-| `runtime/runtime.test.mjs` | patterns, texts and what Node finds, for `runtime/text/pattern.rs` | |
+| `runtime/runtime.test.mjs` | native and interpreted runtime unit tests, coverage by name, binary64 text comparison with Node | |
 | `support/program.mjs` | compiles the sources of a folder and writes the output | `cargo build` |
 
 ## 2. Groups
@@ -126,10 +126,27 @@ starts another. Call a Rust export without an installed loop.
 - Run `wait::signal_tests::idle_time_belongs_to_the_installed_loop`
   natively. Miri can advance its virtual clock to the deadline before an
   actual blocking wait. The timer and idle counter both use `Instant`.
-- Run all four native-only tests in the native group. Tests starting pool workers join them on exit. Keep Miri leak checks on except for the separate invocation of `start::tests::forgotten_future_cannot_resume_a_read_or_its_child`. This one deliberately forgets a future and proves only that neither it nor its child resumes a read.
+- Tests starting pool workers join them on exit. Keep Miri leak checks on except for the separate invocation of `start::tests::forgotten_future_cannot_resume_a_read_or_its_child`. This one deliberately forgets a future and proves only that neither it nor its child resumes a read.
 - **What Miri proves**: each run has no undefined behaviour under the model, reads nothing without a value, and gives back all blocks. It says nothing about ways that no test takes.
 - **A forgotten release** is no error for Rust. It is found by the trace of releases that a program prints, by the count of blocks, and by Miri.
 - **Warnings.** The output is built with the `allow` lines of [part 1](01-output.md#9-files-of-a-build), and any other warning fails.
+
+**Runtime tests under Miri**
+
+For each runtime model, build the unit tests once with `--no-run` and list them
+once with `--list`. Run the four native-only tests above by exact name on the
+same sources. Run the deliberate leak alone. Group the remaining names by
+module and distribute whole modules over independent interpreters. Each uses
+one test thread, the same build directory and exact names.
+
+Use at most four concurrent interpreters, one per available CPU and at most
+one per 512 MiB of available memory within the job limit. The largest measured
+group used 322 MiB. Keep each process group's output separate. Give it 1,800 s
+and kill the entire group on timeout, including descendants of Cargo.
+Report the names run natively separately from those checked by the model.
+Require the successful names of each part to match its assignment and the
+combined results to match the complete list exactly once. Missing, duplicate,
+ignored or failed results and any timeout fail the run.
 
 **`programs`**
 
