@@ -35,25 +35,5 @@
         "inputs": [
             {"keeps": true}
         ]
-    },
-    "uncaught": {
-        "runtime": "task.uncaught",
-        "thread": "program",
-        "requires": "nothing",
-        "reenters": true,
-        "fails": false,
-        "inputs": [
-            {"keeps": true}
-        ]
-    },
-    "microtask": {
-        "runtime": "task.microtask",
-        "thread": "program",
-        "requires": "nothing",
-        "reenters": false,
-        "fails": true,
-        "inputs": [
-            {"keeps": true, "calls": ["later"], "accepts": "native"}
-        ]
     }
 }
