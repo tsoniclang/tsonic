@@ -53,6 +53,7 @@ function check(call, expected) {
         if (!module.endsWith(".ts")) continue;
         const text = readFileSync(join(root, module), "utf8");
         api.addModule(project, "service", module, Buffer.from(text));
+        if (module === "fs/watch.ts") api.addRoot(project, "service", module);
         const path = join(root, module.slice(0, -3) + ".rules.json");
         if (!existsSync(path)) continue;
         const rows = Object.entries(json(path)).map(([name, facts]) => ({ name, facts, id: module + "#" + name }));

@@ -12,6 +12,8 @@ import { endpointEntries, checkEndpoints } from "./endpoints.mjs";
 import { checkProcess } from "./process.mjs";
 import { checkReaders } from "./readers.mjs";
 import { checkChannels, channelEntries } from "./channels.mjs";
+import { checkWatch, watchEntries } from "./watch.mjs";
+import { checkOS, osEntries } from "./os.mjs";
 import { checkNetwork, networkEntries } from "./loopback.mjs";
 import { settings } from "../../../host/examples/outside/build.mjs";
 
@@ -63,7 +65,7 @@ function open(file, names, entries, guarded = false) {
 
 function claim(handle, names, ticket) {
     const slot = ticket.readBigUInt64LE(), turn = ticket.readBigUInt64LE(8), size = ticket.readBigUInt64LE(16);
-    assert(size > 0n && size < 4096n);
+    assert(size > 0n && size <= 1024n * 1024n);
     const output = Buffer.alloc(Number(size));
     const take = handle.functions[names.take];
     assert.equal(take(slot, turn, output, size), 0);
@@ -141,6 +143,8 @@ function together(platform, outside, linked, path) {
         ...(withFiles ? fileEntries : []),
         ...(withEndpoints ? endpointEntries : []),
         ...(withNetwork ? [...networkEntries, ...channelEntries] : []),
+        ...(withWatch ? watchEntries : []),
+        ...(withOS ? osEntries : []),
         ...(withProcess ? [transferEntry] : []),
         ...(withDirectory ? [directoryEntry] : []),
         ...(withTerminal ? [["process/native", "terminal", ["int32", ...span]]] : [])
@@ -169,6 +173,10 @@ function together(platform, outside, linked, path) {
         checkProcess(linked ?? platform.shared, first);
     }
     if (withEndpoints) checkEndpoints(host, first, ticket => claim(host, first, ticket), path + "-endpoint");
+    if (withOS) checkOS(host, first, ticket => claim(host, first, ticket));
+    if (withWatch) {
+        checkWatch(host, first, ticket => claim(host, first, ticket), path);
+    }
     if (withNetwork) {
         checkNetwork(host, first, ticket => claim(host, first, ticket));
         checkChannels(host, first);
@@ -183,8 +191,11 @@ const withFiles = flags.includes("--with-files") || withDirectory;
 const withTerminal = flags.includes("--with-terminal");
 const withProcess = flags.includes("--with-process");
 const withNetwork = flags.includes("--with-network");
-const withEndpoints = flags.includes("--with-endpoints") || withNetwork;
+const withWatch = flags.includes("--with-watch");
+const withOS = flags.includes("--with-os");
+const withEndpoints = flags.includes("--with-endpoints") || withNetwork || withWatch;
 const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints", "--with-network"];
+options.push("--with-watch", "--with-os");
 if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {
     throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
 }

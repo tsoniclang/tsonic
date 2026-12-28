@@ -61,11 +61,13 @@ function text(value) {
     return [data, BigInt(data.length)];
 }
 
-function read(data) {
+export function read(data) {
     let offset = 0;
     return {
         word() { const n = data.readBigInt64LE(offset); offset += 8; return n; },
         tag() { const n = data.readUInt32LE(offset); offset += 4; return n; },
+        byte() { return data.readUInt8(offset++); },
+        real() { const n = data.readDoubleLE(offset); offset += 8; return n; },
         text() {
             const n = Number(this.word());
             assert(n >= 0 && offset + n <= data.length);

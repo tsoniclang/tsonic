@@ -16,10 +16,9 @@ import { ARCH } from "std::env::consts";
 import { available_parallelism } from "std::thread";
 import { Account, lookup } from "./system/accounts";
 
-export class ReadCapacity implements ImplicitlyCopyable {}
-export class ReadBootTime implements ImplicitlyCopyable {}
-export class ReadLoad implements ImplicitlyCopyable {}
-export type MachineQuery = ReadCapacity | ReadBootTime | ReadLoad;
+import { MachineQuery, ReadCapacity, ReadBootTime } from "./system/queries";
+export { ReadCapacity, ReadBootTime, ReadLoad } from "./system/queries";
+export type { MachineQuery } from "./system/queries";
 
 export type Capacity = { bytes: int64 };
 export type BootTime = { epochMicros: int64 };

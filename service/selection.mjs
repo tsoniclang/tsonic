@@ -25,6 +25,12 @@ export const roots = {
     "src/bridge/mode.ts": ["pathMode", "endpointMode"],
     "src/worker_threads/native.ts": ["channelPair", "receiveHandles"],
     "src/bridge/rights.ts": ["channelPair", "receiveHandles"],
+    "src/os.ts": [
+        "targetArchitecture", "processors", "accountDetails", "networkSnapshot", "kernelSnapshot",
+        "priority", "vmPages", "nativeCpus"
+    ],
+    "src/bridge/queries.ts": ["capacity", "bootTime", "load"],
+    "src/bridge/watch.ts": ["watchOpen", "watchPort", "watchNext", "retireWatch"],
     "src/bridge/transfer.ts": ["open"]
 };
 
@@ -33,14 +39,21 @@ export const bindings = {
     dependencies: ["node_modules/@tsonic/platform-rust"],
     resources: [
         { retire: "bridge.io.close", closed: { kind: "Other", code: "EBADF", message: "Closed endpoint" } },
-        { retire: "bridge.io.release", closed: { kind: "Other", code: "EBADF", message: "Closed lease" } }
+        { retire: "bridge.io.release", closed: { kind: "Other", code: "EBADF", message: "Closed lease" } },
+        { retire: "bridge.watch.retireWatch", closed: { kind: "Other", code: "EBADF", message: "Closed watch" } }
     ],
     sources: {
         fs: "consumer/fs.ts",
+        "fs/watch": "consumer/fs/watch.ts",
+        os: "consumer/os.ts",
+        "system/queries": "node_modules/@tsonic/platform-rust/src/system/queries.ts",
         transfer: "consumer/transfer.ts",
         ...Object.fromEntries(Object.entries(sockets.sources).map(([key, path]) =>
             [key, path.startsWith("src/") ? "node_modules/@tsonic/platform-rust/" + path : path]))
     },
-    readers: { ...sockets.readers, fs: "bridge/files", "bridge/io": "io" },
-    internal: [...sockets.internal, "bridge/files", "bridge/mode", "bridge/transfer", "bridge/rights"]
+    readers: { ...sockets.readers, fs: "bridge/files", "bridge/io": "io", os: "bridge/os" },
+    internal: [
+        ...sockets.internal, "bridge/files", "bridge/mode", "bridge/transfer", "bridge/rights", "bridge/watch",
+        "system/queries", "bridge/queries", "bridge/os"
+    ]
 };
