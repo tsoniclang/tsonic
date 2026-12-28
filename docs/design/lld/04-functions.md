@@ -313,14 +313,16 @@ a nested loop to the outer step runs each intervening release once.
 
 ### Final scalar choice
 
-Before constructing a final Choose in a synchronous scalar method,
-inspect its checked successor. A return of the prepared scalar,
-possibly through one plain local copy, can be the continuation of
-both arms. Require an exclusive join, no other work on either route,
-and no binding, capture, installation, cleanup, wait or address result.
-Build that continuation at each arm end, keeping source positions
-and evaluation order. For `return p ? f() : g()` only the selected
-call executes. Other continuations stay at their shared destination.
+Before building a synchronous scalar Choose check both arm ends
+for Completed of that choice and its exclusive Next chain to Leave
+and Caller. Allow a single intervening first Write of the whole
+prepared temporary to a plain result. Require the same owned scalar
+on both routes, no other use, binding, capture, cleanup, suspension,
+installation or address result. Keep protected returns at the join.
+Emit the arm's prepared value and the return there, preserving both
+source positions and order. Omit the bypassed result copy and slot.
+For `return p ? f() : g()` only the selected call executes. Leave all
+other continuations shared. Decide from the checked body, before printing.
 
 Automatic inline hints belong to printer/attribute. Leave annotated
 methods alone. Keep a one-choice plain union constructor visible to
