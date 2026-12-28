@@ -1823,6 +1823,15 @@ the plan, including any stronger outer alignment. Check that Mojo
 can represent every offset, extent and stride at the selected native
 or device boundary. Refuse incompatible storage at the requesting use.
 
+For scalar values bitcast between register values of the same width.
+For a whole nested value, walk only numeric leaves using the native
+field offsets and array strides. Start the destination bytes at zero.
+Recover the value in naturally aligned local `MaybeUninit[T]` storage
+only after initializing each leaf. Keep an offset into the original
+units for field and element projections. Apply `placeas` at byte
+alignment for a byte view and at the checked leaf alignment for
+a loan. Never reinterpret an intermediate unaligned aggregate.
+
 For a value read or assignment use the complete projection to the
 leaf. A loan or pointer must use the original storage and the shared
 alignment proof through the full field and index path. A temporary
