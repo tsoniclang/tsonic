@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, lstatSync, readFileSync, statfsSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, existsSync, lstatSync, readFileSync, statfsSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const span = ["buffer", "uint64"];
@@ -111,4 +111,29 @@ export function checkFiles(handle, names, claim, fresh, directory) {
     }
     properties(calls, source);
     if (directory) entries(handle.functions[names.entry(["fs", "directoryEntries"])], fresh, claim);
+}
+
+export const transferEntry = ["bridge/transfer", "open", [...span, "uint32", "uint32", ...span]];
+
+export function checkOpen(open, claim, path) {
+    const result = Buffer.alloc(24, 99);
+    const create = 2 | 4 | 32;
+    assert.equal(open(...text(path), create, 0o640, result, 23n), 3);
+    assert.equal(existsSync(path), false);
+    assert.equal(open(...text(path), 1, 0, result, 24n), 2);
+    assert.equal(claim(result).readInt32LE(8), 2);
+    assert.equal(open(...text(path), create, 0o640, result, 24n), 0);
+    const fd = result.readInt32LE();
+    assert(fd >= 0);
+    try {
+        assert.deepEqual(result.subarray(4), Buffer.alloc(20));
+        assert.equal(fstatSync(fd).mode & 0o777, 0o640 & ~process.umask());
+        writeFileSync(fd, "consumer");
+    } finally {
+        closeSync(fd);
+    }
+    assert.throws(() => fstatSync(fd), { code: "EBADF" });
+    assert.equal(open(...text(path), create, 0o640, result, 24n), 2);
+    assert.equal(claim(result).readInt32LE(8), 17);
+    assert.equal(readFileSync(path, "utf8"), "consumer");
 }

@@ -8,6 +8,7 @@ import {
     F_SETFD, FD_CLOEXEC, F_GETFL, F_SETFL, O_NONBLOCK, SO_NOSIGPIPE, SHUT_WR,
     EAGAIN, EWOULDBLOCK, EINPROGRESS, EALREADY, SOL_SOCKET, SO_SNDBUF, SO_RCVBUF, SO_ERROR, MSG_NOSIGNAL
 } from "libc";
+import { address } from "../pointers";
 import { Endpoint, Lease } from "../io";
 import { linux } from "../system/host";
 import { Address, Packet, Option } from "./types";
@@ -70,9 +71,12 @@ function blocked(error: IoError): boolean {
 
 function take(lease: Lease): Endpoint | null {
     const fd = lease.descriptor();
+    let storage = emptyStorage(storageSize());
+    const output = socketAddress(storage);
+    let length: uint32[1] = [storageSize()];
     const accepted = linux()
-        ? unsafe(() => accept4(fd, null, null, SOCK_NONBLOCK | SOCK_CLOEXEC))
-        : unsafe(() => takeSocket(fd, null, null));
+        ? unsafe(() => accept4(fd, output, length.slice(0), SOCK_NONBLOCK | SOCK_CLOEXEC))
+        : unsafe(() => takeSocket(fd, output, length.slice(0)));
     if (accepted >= 0) return publish(accepted);
     const error = IoError.last_os_error();
     if (blocked(error)) return null;
@@ -125,12 +129,12 @@ export function name(port: Endpoint, peer: boolean): Address {
     const fd = lease.descriptor();
     let storage = emptyStorage(storageSize());
     const output = socketAddress(storage);
-    let length = storageSize();
+    let length: uint32[1] = [storageSize()];
     const status = peer
-        ? unsafe(() => getpeername(fd, output, length))
-        : unsafe(() => getsockname(fd, output, length));
+        ? unsafe(() => getpeername(fd, output, length.slice(0)))
+        : unsafe(() => getsockname(fd, output, length.slice(0)));
     if (status < 0) throw IoError.last_os_error();
-    return addressFrom(storage, length);
+    return addressFrom(storage, length[0]);
 }
 
 export function halfClose(port: Endpoint): void {
@@ -147,12 +151,13 @@ export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null 
     let storage = emptyStorage(storageSize());
     const output = socketAddress(storage);
     let payload = unsafe(() => zeroed<iovec>());
-    payload.iov_base = data;
+    payload.iov_base = unsafe(() => address<uint8>(data.slice(0)));
     payload.iov_len = uint64(capacity);
+    let vector: iovec[1] = [move(payload)];
     let message = unsafe(() => zeroed<msghdr>());
     message.msg_name = output.cast<uint8>();
     message.msg_namelen = storageSize();
-    message.msg_iov = payload;
+    message.msg_iov = unsafe(() => address<iovec>(vector.slice(0)));
     message.msg_iovlen = 1;
     const count = unsafe(() => recvmsg(fd, message, 0));
     if (count < 0) {

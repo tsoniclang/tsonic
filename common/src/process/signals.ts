@@ -1,5 +1,6 @@
 import { slot } from "platform:loop";
-import { Endpoint, close, ready } from "platform:io";
+import { Endpoint, close } from "platform:io";
+import { ready } from "../executor/broker";
 import { read } from "../io";
 import { signalSource, releaseSignal as restore } from "platform:process";
 import { nativeCode } from "./native-code";

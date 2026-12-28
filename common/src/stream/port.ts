@@ -1,4 +1,5 @@
-import { Endpoint, ready, close, standard } from "platform:io";
+import { Endpoint, close, standard } from "platform:io";
+import { ready } from "../executor/broker";
 import { read, write } from "../io";
 import { open } from "platform:fs";
 import { blocking } from "../tasks/blocking";

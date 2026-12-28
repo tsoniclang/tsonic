@@ -2,12 +2,12 @@ import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import {
-    if_nametoindex, addrinfo, getaddrinfo, freeaddrinfo, getnameinfo, memcpy,
+    if_nametoindex, addrinfo, getaddrinfo, freeaddrinfo, getnameinfo,
     SOCK_DGRAM, SOCK_STREAM, AI_NUMERICSERV, AI_V4MAPPED, AI_ALL, AI_ADDRCONFIG,
     EAI_SYSTEM, EAI_NONAME, EAI_AGAIN, NI_NAMEREQD, NI_MAXHOST
 } from "libc";
 import { Address } from "./types";
-import { Pointer } from "../pointers";
+import { Pointer, copyPrefix } from "../pointers";
 import { addressFrom, domain, nativeAddress, storageSize, socketAddress, emptyStorage } from "./layout";
 
 export function scopeIndex(zone: string): uint32 {
@@ -60,7 +60,7 @@ export function resolveHost(
             let storage = emptyStorage(count);
             const output = socketAddress(storage).cast<uint8>();
             const input = source.cast<uint8>();
-            unsafe(() => memcpy(output, input, uint64(count)));
+            unsafe(() => copyPrefix<uint8>(output, input, count));
             results.add(addressFrom(storage, count));
             current = row.ai_next;
         }

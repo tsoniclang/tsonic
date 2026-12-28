@@ -21,7 +21,7 @@ function operation(row, i) {
     const inputs = [...row.inputs.flatMap(wire), ...output()];
     const initialized = { 2: 24, 3: 0, 4: 0 };
     if (row.result.width === null) initialized[1] = 24;
-    else initialized[0] = row.capacity;
+    else if (row.result.kind !== "never") initialized[0] = row.capacity;
     return projection("entry" + i, row.symbol, inputs, initialized);
 }
 

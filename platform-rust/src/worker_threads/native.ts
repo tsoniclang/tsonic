@@ -4,12 +4,13 @@ import { UnixStream } from "std::os::unix::net";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import {
-    msghdr, iovec, sendmsg, recvmsg, memcpy, fcntl, F_SETFD, FD_CLOEXEC,
+    msghdr, cmsghdr, iovec, send, sendmsg, recvmsg, fcntl, F_SETFD, FD_CLOEXEC,
     CMSG_FIRSTHDR, CMSG_NXTHDR, CMSG_SPACE, CMSG_LEN, CMSG_DATA,
     SOL_SOCKET, SCM_RIGHTS, MSG_CMSG_CLOEXEC, MSG_CTRUNC, MSG_TRUNC, MSG_NOSIGNAL,
     EINTR, EPIPE, EAGAIN, EWOULDBLOCK
 } from "libc";
 import { linux } from "../system/host";
+import { address } from "../pointers";
 import { Endpoint, Lease } from "../io";
 
 export type Packet = { count: uint32, handles: Endpoint[] };
@@ -41,34 +42,50 @@ export function sendRights(fd: int32, data: Slice<uint8>, descriptors: Slice<int
         if (descriptors.count !== 0) throw new Error("EINVAL: Rights require a data byte");
         return 0;
     }
+    if (descriptors.count === 0) return transmit(fd, data, null);
     if (descriptors.count > 253) throw new Error("EMSGSIZE: Too many worker handles");
     for (const descriptor of descriptors) {
         if (descriptor < 0) throw new Error("EBADF: Invalid worker handle");
     }
     const bytes = descriptors.count * uint32(size_of<int32>());
-    const space: uint32 = bytes === 0 ? 0 : unsafe(() => CMSG_SPACE(bytes));
+    const space = unsafe(() => CMSG_SPACE(bytes));
     let control = controlArea(space);
     let payload = unsafe(() => zeroed<iovec>());
-    payload.iov_base = data;
+    payload.iov_base = unsafe(() => address<uint8>(data.slice(0)));
     payload.iov_len = uint64(data.count);
+    let vector: iovec[1] = [move(payload)];
     let message = unsafe(() => zeroed<msghdr>());
-    message.msg_iov = payload;
+    message.msg_iov = unsafe(() => address<iovec>(vector.slice(0)));
     message.msg_iovlen = 1;
-    if (bytes !== 0) {
-        message.msg_control = control.slice(0);
-        if (linux()) message.msg_controllen = uint64(space);
-        else message.msg_controllen = space;
-        let header = unsafe(() => CMSG_FIRSTHDR(message));
-        if (header === null) throw new Error("EINVAL: Missing control header");
-        header.cmsg_level = SOL_SOCKET;
-        header.cmsg_type = SCM_RIGHTS;
-        if (linux()) header.cmsg_len = uint64(unsafe(() => CMSG_LEN(bytes)));
-        else header.cmsg_len = unsafe(() => CMSG_LEN(bytes));
-        const destination = unsafe(() => CMSG_DATA(header));
-        unsafe(() => memcpy(destination, descriptors, uint64(bytes)));
+    const words = unsafe(() => address<uint64>(control.slice(0)));
+    message.msg_control = words.cast<uint8>();
+    if (linux()) message.msg_controllen = uint64(space);
+    else message.msg_controllen = space;
+    const first = unsafe(() => CMSG_FIRSTHDR(message));
+    if (first === null) throw new Error("EINVAL: Missing control header");
+    let header = unsafe(() => zeroed<cmsghdr>());
+    header.cmsg_level = SOL_SOCKET;
+    header.cmsg_type = SCM_RIGHTS;
+    if (linux()) header.cmsg_len = uint64(unsafe(() => CMSG_LEN(bytes)));
+    else header.cmsg_len = unsafe(() => CMSG_LEN(bytes));
+    unsafe(() => first.write(move(header)));
+    const destination = unsafe(() => CMSG_DATA(first));
+    if (destination === null) throw new Error("EINVAL: Missing control data");
+    const target = destination.cast<int32>();
+    for (let i: uint32 = 0; i < descriptors.count; i += 1) {
+        const cell = unsafe(() => target.offset(int64(i)));
+        const descriptor = descriptors[i];
+        unsafe(() => cell.write(descriptor));
     }
+    return transmit(fd, data, message);
+}
+
+function transmit(fd: int32, data: Slice<uint8>, message: msghdr | null): uint32 | null {
+    const length = uint64(data.count);
     while (true) {
-        const result = unsafe(() => sendmsg(fd, message, MSG_NOSIGNAL));
+        const result = message === null
+            ? unsafe(() => send(fd, data, length, MSG_NOSIGNAL))
+            : unsafe(() => sendmsg(fd, message, MSG_NOSIGNAL));
         if (result >= 0) return uint32(result);
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
@@ -101,21 +118,20 @@ export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | nul
     const count = data.count;
     if (count === 0) throw new Error("EINVAL: Empty worker receive request");
     const width = uint32(size_of<int32>());
-    let space: uint32 = 65536;
-    if (linux()) space = unsafe(() => CMSG_SPACE(253 * width));
+    const space = unsafe(() => CMSG_SPACE(253 * width));
     let control = controlArea(space);
-    let descriptors: int32[] = [];
-    descriptors.resize(space / width, 0);
     let files: File[] = [];
-    files.reserve(descriptors.count);
+    files.reserve(space / width);
     let used: uint32 = 0;
     let payload = unsafe(() => zeroed<iovec>());
-    payload.iov_base = data;
+    payload.iov_base = unsafe(() => address<uint8>(data.slice(0)));
     payload.iov_len = uint64(count);
+    let vector: iovec[1] = [move(payload)];
     let message = unsafe(() => zeroed<msghdr>());
-    message.msg_iov = payload;
+    message.msg_iov = unsafe(() => address<iovec>(vector.slice(0)));
     message.msg_iovlen = 1;
-    message.msg_control = control.slice(0);
+    const words = unsafe(() => address<uint64>(control.slice(0)));
+    message.msg_control = words.cast<uint8>();
     let flags: int32 = 0;
     if (linux()) flags = MSG_CMSG_CLOEXEC;
     while (true) {
@@ -136,20 +152,24 @@ export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | nul
         const prefix = unsafe(() => CMSG_LEN(0));
         let header = unsafe(() => CMSG_FIRSTHDR(message));
         while (header !== null) {
-            const length = uint64(header.cmsg_len);
+            const current = header;
+            const record = unsafe(() => current.read());
+            const length = uint64(record.cmsg_len);
             if (length < uint64(prefix) || length > uint64(remaining)) {
                 invalid = true;
                 break;
             }
             const bytes = uint32(length) - prefix;
-            if (header.cmsg_level === SOL_SOCKET && header.cmsg_type === SCM_RIGHTS) {
+            if (record.cmsg_level === SOL_SOCKET && record.cmsg_type === SCM_RIGHTS) {
                 const amount = bytes / width;
                 if (bytes % width !== 0) invalid = true;
                 if (amount > 0) {
-                    const source = unsafe(() => CMSG_DATA(header));
-                    unsafe(() => memcpy(descriptors.slice(0, amount), source, uint64(amount * width)));
+                    const source = unsafe(() => CMSG_DATA(current));
+                    if (source === null) throw new Error("EIO: Missing received control data");
+                    const rights = source.cast<int32>();
                     for (let i: uint32 = 0; i < amount; i += 1) {
-                        const descriptor = descriptors[i];
+                        const cell = unsafe(() => rights.offset(int64(i)));
+                        const descriptor = unsafe(() => cell.read());
                         if (descriptor < 0) invalid = true;
                         else files.add(unsafe(() => File.from_raw_fd(descriptor)));
                     }
@@ -158,7 +178,7 @@ export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | nul
             const step = unsafe(() => CMSG_SPACE(bytes));
             if (step >= remaining) break;
             remaining -= step;
-            header = unsafe(() => CMSG_NXTHDR(message, header));
+            header = unsafe(() => CMSG_NXTHDR(message, current));
         }
         if (invalid || files.count > 253 || uint64(result) > uint64(count) || (result === 0 && files.count !== 0)) {
             throw new Error("EMSGSIZE: Incomplete worker control message");
@@ -181,10 +201,9 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
     let handles: Endpoint[] = [];
     handles.reserve(packet.files.count);
     while (packet.files.count !== 0) {
-        const file = packet.files.remove(packet.files.count - 1);
+        const file = packet.files.remove(0);
         handles.add(new Endpoint(move(file)));
     }
-    handles.reverse();
     return { count: packet.count, handles: move(handles) };
 }
 

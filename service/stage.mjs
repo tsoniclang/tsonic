@@ -2,7 +2,7 @@ import { constants, copyFileSync, lstatSync, mkdirSync, readdirSync, readFileSyn
 import { dirname, join, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { packLibrary, prepareLibrary, stageSystem } from "../host/index.mjs";
-import { roots } from "./selection.mjs";
+import { bindings, roots } from "./selection.mjs";
 
 const json = path => JSON.parse(readFileSync(path, "utf8"));
 const settings = json(join(import.meta.dirname, "package.json"));
@@ -11,7 +11,8 @@ const consumers = ["csharp", "mojo"];
 
 function checkProducer(source) {
     const pkg = json(join(source, "package.json"));
-    if (pkg.name !== "@tsonic/platform-rust" || pkg.version !== settings.version) {
+    const producer = json(join(import.meta.dirname, "producer/package.json"));
+    if (pkg.name !== producer.name || pkg.version !== settings.version || pkg.version !== producer.version) {
         throw Error("Wrong Rust supplier or version");
     }
     const manifest = json(join(source, "out/rust/manifest.json"));
@@ -73,7 +74,7 @@ function place(source) {
 export function prepareService(source, destination) {
     checkProducer(source);
     const build = prepareLibrary(source, destination, {
-        systems, consumers, prefix: "service", consumerPackage: settings.name, provider: "service:"
+        ...bindings, systems, consumers, prefix: "service", consumerPackage: settings.name, provider: "service:"
     });
     return {
         project: build.project,

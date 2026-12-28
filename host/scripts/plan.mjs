@@ -102,13 +102,13 @@ function describe(key, entry, binding, read, symbols) {
     });
     const result = read(entry.result.type, "result");
     const symbol = symbols.entry([...parts, name]);
-    return { key, parts, name, symbol, inputs, result, fallible: entry.fails,
+    return { key, parts, name, symbol, inputs, result,
         fails: binding.fails, call: "crate::" + binding.symbol };
 }
 
 function selectedFailure(plan, options, read, operations) {
     if (plan == null) {
-        if (options.failure || operations.some(row => row.fails)) throw Error("Missing checked failure plan");
+        if (options.failure || operations.some(row => row.fallible)) throw Error("Missing checked failure plan");
         return null;
     }
     return { plan, report: read(plan.report, "failure report"), detail: read(plan.detail, "failure detail") };

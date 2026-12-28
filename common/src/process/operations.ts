@@ -1,14 +1,17 @@
 import { now } from "platform:clock";
-import { Endpoint, close, ready, waitReady, reference } from "platform:io";
+import { Endpoint, close, waitReady } from "platform:io";
+import { ready, readyWhile } from "../executor/broker";
 import { read, write } from "../io";
 import { Launch, Handle, signalChild, reapChild } from "platform:child_process/system";
 
 // The first three bits and indices are stdin, stdout, stderr. The fourth is exit.
 export class ChildIO {
     private readonly launch: Launch | null;
+    private readonly exitReference: Shared<Mutex<boolean>>;
 
     constructor(launch: owned<Launch | null>) {
         this.launch = move(launch);
+        this.exitReference = new Shared<Mutex<boolean>>(new Mutex<boolean>(true));
     }
 
     pid(): int32 | null {
@@ -69,8 +72,20 @@ export class ChildIO {
 
     write(bytes: Slice<uint8>): uint32 | null { return write(this.endpoint(0), bytes, null); }
     close(index: int32): void { close(this.endpoint(index)); }
-    ready(index: int32): Task<void> { return ready(this.endpoint(index), index === 0); }
-    reference(enabled: boolean): void { reference(this.endpoint(3), enabled); }
+    ready(index: int32): Task<void> {
+        const port = this.endpoint(index);
+        if (index !== 3) return ready(port, index === 0);
+        const cell = copy(this.exitReference);
+        return readyWhile(port, false, move((): boolean => {
+            using guard = cell.value.lock();
+            return guard.value;
+        }));
+    }
+
+    reference(enabled: boolean): void {
+        using guard = this.exitReference.value.lock();
+        guard.value = enabled;
+    }
     signal(number: int32): boolean { return signalChild(this.handle(), number); }
     reap(): int32 { return reapChild(this.handle()); }
 }

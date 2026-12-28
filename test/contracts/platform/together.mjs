@@ -6,7 +6,10 @@ import { join, resolve } from "node:path";
 import { symbols, verify } from "../../../host/scripts/archive.mjs";
 import { configuration } from "../../../host/scripts/configuration.mjs";
 import { descriptorEntries, checkDescriptors } from "./descriptors.mjs";
-import { fileEntries, directoryEntry, checkFiles } from "./files.mjs";
+import { fileEntries, directoryEntry, checkFiles, transferEntry, checkOpen } from "./files.mjs";
+import { endpointEntries, checkEndpoints } from "./endpoints.mjs";
+import { checkProcess } from "./process.mjs";
+import { checkReaders } from "./readers.mjs";
 import { settings } from "../../../host/examples/outside/build.mjs";
 
 const mac = process.platform === "darwin";
@@ -127,6 +130,8 @@ function together(platform, outside, linked, path) {
     using host = open(linked ?? platform.shared, first, [
         ["clock", "now", ["uint8", ...span]], ["descriptor", "statFile", ["int32", ...span]], ...descriptorEntries,
         ...(withFiles ? fileEntries : []),
+        ...(withEndpoints ? endpointEntries : []),
+        ...(withProcess ? [transferEntry] : []),
         ...(withDirectory ? [directoryEntry] : []),
         ...(withTerminal ? [["process/native", "terminal", ["int32", ...span]]] : [])
     ]);
@@ -149,6 +154,11 @@ function together(platform, outside, linked, path) {
         };
         for (const read of order ? [readError, readText] : [readText, readError]) read();
     }
+    if (withProcess) {
+        checkOpen(host.functions[first.entry(["bridge", "transfer", "open"])], ticket => claim(host, first, ticket), path + "-transfer");
+        checkProcess(linked ?? platform.shared, first);
+    }
+    if (withEndpoints) checkEndpoints(host, first, ticket => claim(host, first, ticket), path + "-endpoint");
     if (withTerminal) terminal(host.functions[first.entry(["process", "native", "terminal"])]);
     if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);
 }
@@ -157,10 +167,14 @@ const flags = process.argv.slice(5);
 const withDirectory = flags.includes("--with-directory");
 const withFiles = flags.includes("--with-files") || withDirectory;
 const withTerminal = flags.includes("--with-terminal");
-if (process.argv.length < 5 || flags.some(name => !["--with-files", "--with-directory", "--with-terminal"].includes(name))) {
-    throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY [--with-files] [--with-directory] [--with-terminal]");
+const withProcess = flags.includes("--with-process");
+const withEndpoints = flags.includes("--with-endpoints");
+const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints"];
+if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {
+    throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
 }
-const platform = library(process.argv[2], "../../../platform-rust/package.json");
+const platform = library(process.argv[2], "../../../service/producer/package.json");
+if (withEndpoints) checkReaders(process.argv[2]);
 const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
 const linked = link(platform, outside, process.argv[4]);
 const problems = [];

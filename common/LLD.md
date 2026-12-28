@@ -369,7 +369,7 @@ Use statNumbers for path metadata and directoryEntries for names and kinds. Buil
 
 #### Filesystem watch ownership
 
-Open a platform Watch with watchOpen(path, name, recursive). Its public port is the sole Endpoint for io.reference, io.ready and io.close. The private registration state lives beside it in the supplier. A service retains that state with its resource. Only the port identity crosses for executor use. Poll watchNext with the Watch and return one kind and name or null. Only on null wait for read readiness. The kernel holds pending events. Invalidation and overflow are explicit failures.
+Open a platform Watch with watchOpen(path, name, recursive). Its public port is the sole Endpoint for broker readiness and io.close. The private registration state lives beside it in the supplier. A service retains that state with its resource. Only the port identity crosses for executor use. Poll watchNext with the Watch and return one kind and name or null. Only on null wait for read readiness. The kernel holds pending events. Invalidation and overflow are explicit failures.
 
 Share one live watch in the common registration. Under a short lock copy a live claim for polling or take the last published owner on retirement. Release the lock before platform work. Drop the poll claim before awaiting the port. Close the port once outside the lock. A failing reference operation also closes it. Suppress late events and wake failures after retirement. Drop releases all private state once the last in-flight poll finishes. Check repeated close, close during polling or wait, two queued changes, recursive changes and invalidation. No separate platform watch task, closer or readiness queue.
 
@@ -391,7 +391,7 @@ A signal keeps its first reason and the ordered handler list from Public events.
 
 Write the consumer as `demand: "common/src/fs/operations.ts#rename"` using the actual local binding after any alias. For node: and js: only actual calls in common supply this evidence. Refuse any direct platform import or re-export in node-native and globals-native. A package edge must follow the same direction. Record remaining direct legacy imports as failures until migration is complete. A provision instead names its compiler, source under src, and the binding used at the provision site. Verify the selected compiler source through its checkout, never a supplied code fragment. Keep a module-relative key per contract operation. Treat a symbol in a comment, string, bare forwarding export, type-only import or unrelated property as no value call. Reject ambiguous evidence instead of guessing. Check all target files that exist even when no contract exists. The transition check may report outstanding target work. Missing suppliers fail the release check.
 
-Use `platform:io` for Endpoint and read(port, data, position), write(port, data, position), ready(port, writing), close(port) and standard(fd) only when reached. A nonempty read returns null on retry and zero at EOF. A nonempty write returns zero on retry and null on a broken pipe. Byte position is int64 or null. A non-null position requires a file. Cancel an individual wait by closing that task. Closing a standard adoption never closes the underlying descriptor. A file request owns its data and endpoint until the worker retires, including after cancellation. Use a single exclusive directory creation with path and uint32 mode. The caller chooses the ordinary or private directory mode before creation.
+Use `platform:io` for Endpoint and read(port, data, position), write(port, data, position), close(port) and standard(fd) only when reached. A nonempty read returns null on retry and zero at EOF. A nonempty write returns zero on retry and null on a broken pipe. Byte position is int64 or null. A non-null position requires a file. Cancel an individual wait by closing that task. Closing a standard adoption never closes the underlying descriptor. A file request owns its data and endpoint until the worker retires, including after cancellation. Use a single exclusive directory creation with path and uint32 mode. The caller chooses the ordinary or private directory mode before creation.
 
 Use `platform:loop.slot<T>(create: owned<() => T>): Shared<T>` for one nominal state per executor and closed type. Reject reentrant construction. Publish only a fully initialized owner. Release the slot on the executor after retiring waits. Use `platform:clock.now(real: boolean): int64` for nanoseconds on the selected clock. A one-shot `platform:timer.start(delay: uint32, referenced: boolean): Task<void>` measures milliseconds and is cancellable by closing its task. Use the executor wake only for crossing into a waiting executor. The shared queue determines delivery order. These names describe the intended common interface. They create no row before a direct request.
 
@@ -537,7 +537,7 @@ A contract method uses Type.method and a receiver with its actual platform type,
 
 ### Executor and service contracts
 
-Mark loop.slot, loop.idle, timer.start, io.ready and io.reference with owner executor in the contract. These are runtime provisions of each target. Only timer.start and io.ready wait asynchronously at the boundary. The service keeps open resources behind a number and generation. In libs/host one generator reads checked signatures and emits both sides of each eligible Rust crossing, including status and result handling. It never exposes an executor slot or callback. Source demand is required for executor rows too.
+Mark loop.slot, loop.idle and timer.start with owner executor in the contract. These are runtime provisions of each target. Only timer.start waits asynchronously at the boundary. The service keeps open resources behind a number and generation. In libs/host one generator reads checked signatures and emits both sides of each eligible Rust crossing, including status and result handling. It never exposes an executor slot or callback. Source demand is required for executor rows too.
 
 ### Caller-owned input buffers
 
@@ -706,8 +706,7 @@ executor entry points are as follows.
   the lease on entry. Reserve a unique ticket before tasks.suspend.
   Register during entry. Detach owns the lease and a weak link to the
   owner. Remove just this ticket before ending the lease. On failed
-  entry unwind without leaving an interest. Keep the live reference
-  question at suspend open. Never snapshot the reference flag.
+  entry unwind without leaving an interest. Use the live reference input below.
 * handle() returns a copyable Wake for the executor to publish under
   its queue lock. Only wake(handle: Wake) may run off owner. Publish
   work before signalling. No wake can see a ticket or take the lock
@@ -744,7 +743,7 @@ own original error. Close the pair once even through failure. Check
 two readers plus a writer, cancellation before and after poll, a
 released number reused with a stale token, timeout and budget, wake
 during sleep, close, registration failure and wait failure. Native
-queue publication, logical close notification, live references and
+queue publication, logical close notification and
 checked target binding still require executor integration.
 
 #### Broker batch ownership
@@ -777,3 +776,22 @@ and in the application producing both service roots. Return null for
 absent details, absent codes or string codes. Keep the classifier
 independent of signals, the executor and platform imports. Check its
 source closure and the two producer calls. Do not change the wire.
+
+
+### Live references in the readiness broker
+
+Keep ready(port, writing) as the two-argument executor entry. Use
+the same registration and detach path for every interest. Pass a
+constant true function for ordinary waits. The private common function
+readyWhile(port, writing, referenced) hands the owned question to
+tasks.suspend as its third input. Query only on the owner outside
+registration and wait set locks. An answer never cancels a wait.
+No readiness or reference role or contract row belongs to platform:io.
+
+Store the decision with its source. A watch supplies its immutable
+persistent option. For child exit only, share one initially true
+boolean per child. Both changes of reference and the pending query
+use that same cell. The question never retains the child, the watch,
+a lease or an executor. No second list of endpoints. Verify both
+changes during a wait, two endpoints for one number, cancellation,
+and a nonpersistent wait kept alive by other work.

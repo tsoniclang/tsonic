@@ -1,3 +1,5 @@
+import { retirementArgument } from "./resources.mjs";
+
 // An unpublished batch owns its members. Releasing a batch never calls a supplier under a table lock.
 export const pending = `struct Pending {
     token: Token,
@@ -59,8 +61,7 @@ impl<const N: usize> Drop for Batch<N> {
 
 export function cancel(owner, operations) {
     const row = operations.find(item => item.key === owner.retire);
-    const access = row.inputs[0].rust.startsWith("&") ? "&" : "";
-    const call = row.call + "(" + access + "value)";
+    const call = row.call + "(" + retirementArgument(owner, row.inputs[0].rust, "value") + ")";
     return [
         "fn cancel_" + owner.index + "(token: Token) -> Checked<()> {",
         "    let value = " + owner.table + ".remove(token, false)?;",
