@@ -2,9 +2,8 @@ import { drop } from "lang:classes";
 import { Mutex } from "lang:threads";
 import { Queue } from "../collections/queue";
 import { damaged } from "../host-failure";
-import { Condition, condition } from "platform:threads";
 import { Inbox } from "./inbox";
-import { Notice } from "./notice";
+import { Notice, Gate } from "./notice";
 
 export type Channel<T> = { sender: Sender<T>, receiver: Receiver<T> };
 export type Received<T> = { value: T };
@@ -63,23 +62,23 @@ class State<T> {
 
 class Link<T> {
     readonly state: Mutex<State<T>>;
-    readonly readable: Condition<State<T>>;
-    readonly writable: Condition<State<T>>;
+    readonly readable: Gate<State<T>>;
+    readonly writable: Gate<State<T>>;
 
     constructor(capacity: uint32) {
         const state = new Mutex<State<T>>(new State<T>(capacity));
-        this.readable = condition<State<T>>(state);
-        this.writable = condition<State<T>>(state);
+        this.readable = new Gate<State<T>>(state);
+        this.writable = new Gate<State<T>>(state);
         this.state = move(state);
     }
 
     sent(readers: owned<Notices | null>): void {
-        this.readable.signal();
+        this.readable.notify(false);
         notify(move(readers));
     }
 
     received(writers: owned<Notices | null>): void {
-        this.writable.signal();
+        this.writable.notify(false);
         notify(move(writers));
     }
 
@@ -95,8 +94,8 @@ class Link<T> {
             readers = g.value.readers.drain();
             writers = g.value.writers.drain();
         }
-        this.readable.signalAll();
-        this.writable.signalAll();
+        this.readable.notify(true);
+        this.writable.notify(true);
         notify(move(readers));
         notify(move(writers));
         // Retired jobs can release resources or reenter a channel here.
@@ -115,10 +114,11 @@ export class Sender<T> {
     constructor(link: owned<Shared<Link<T>>>) { this.link = move(link); }
 
     send(value: owned<T>): void {
+        const space = this.link.value.writable.waitSet(this.link.value.state);
         let readers: Notices | null = null;
         {
             using g = this.link.value.state.lock();
-            while (g.value.blocked(true)) this.link.value.writable.wait(g);
+            while (g.value.blocked(true)) space.value.wait(g);
             if (g.value.inbox.closed()) throw new Error("Channel closed");
             g.value.inbox.put(move(value));
             readers = g.value.readers.drain();
@@ -145,11 +145,12 @@ export class Receiver<T> {
     constructor(link: owned<Shared<Link<T>>>) { this.link = move(link); }
 
     receive(): Received<T> | null {
+        const item = this.link.value.readable.waitSet(this.link.value.state);
         let writers: Notices | null = null;
         let result: Received<T>;
         {
             using g = this.link.value.state.lock();
-            while (g.value.blocked(false)) this.link.value.readable.wait(g);
+            while (g.value.blocked(false)) item.value.wait(g);
             if (!g.value.inbox.pending()) return null;
             result = { value: g.value.inbox.take() };
             writers = g.value.writers.drain();

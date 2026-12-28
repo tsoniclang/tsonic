@@ -1,4 +1,6 @@
 import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
+import { Condition, condition } from "platform:threads";
 import type { Port } from "../executor/posts";
 import { posted } from "../executor/broker";
 
@@ -20,4 +22,17 @@ export class Notice implements Copyable {
     }
 
     wake(): void { this.port.post(this.ticket); }
+}
+
+export class Gate<T> {
+    private readonly set: Shared<Condition<T>>;
+
+    constructor(mutex: Mutex<T>) { this.set = new Shared<Condition<T>>(condition<T>(mutex)); }
+
+    waitSet(mutex: Mutex<T>): Shared<Condition<T>> { return copy(this.set); }
+
+    notify(all: boolean): void {
+        if (all) this.set.value.signalAll();
+        else this.set.value.signal();
+    }
 }
