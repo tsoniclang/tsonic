@@ -274,6 +274,11 @@ The unit of a decision is a class declaration and one of `Sendable` and
 | `implements C` | Require the existing proof at the declaration using the class's own arguments. A missing field, native or parameter guarantee gives CAP03 at C. Require the corresponding methods at C through the ordinary demand list, even on an unused class. A tied method gives SEND01 there with its reason. |
 | `implements Unsafe<C, ...conditions>` | When all conditions hold, accept C for the entire class under the responsibility of its author. Stop that proof here, including its field, method and release dependencies, even for known negative facts. |
 
+For a `declare class`, the author must state each positive guarantee
+as `Unsafe<C>` with any conditions. Reject a checked thread claim on
+a declaration without a body with CAP03 and point to this form.
+The native reader supplies the facts for declarations it translates.
+
 A checked claim must hold for every legal application. `T extends Sendable`
 can discharge a demand on T. Without the bound, storing T alone does not
 justify a checked `Sendable` claim. An unconditional promise also applies

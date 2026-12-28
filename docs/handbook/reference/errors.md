@@ -143,7 +143,6 @@ See [reading compiler errors](../start/diagnostics.md) for a report with several
 | `INDEX01` | Use a position below the number of elements. |
 | `INDEX02` | Use `uint32` or an [Index](../collections/indexes.md) matching this exact array size. |
 | `TEXT01` | Use one Unicode scalar and make sure it fits in the requested unit. |
-| `TEXT02` | Write `char("A").code` for a literal or read the character at a position. |
 | `MAP01` | Choose keys of integer, boolean or string type. |
 | `MAP02` | Read `.key` or `.value` on the map entry. |
 | `RECORD01` | Add the missing field or remove the unexpected one. |

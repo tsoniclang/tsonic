@@ -156,11 +156,6 @@ first unit. The rules for `uint16(char("😀").code)` and `Position.code` stay i
 
 **Comparing positions** is a `Compare` with the subject `position`. It can fail, because the texts have to be equal.
 
-**Text and character access.** At a `string` receiver refuse `code`, `code8`
-and `code16` with TEXT02 even on literals and local constants. Suggest a
-`char` literal or a position. Keep TEXT01 for an invalid scalar literal
-or a character that does not fit in the requested unit.
-
 **Evaluation.** The compiler does all operations of this part. `evaluate/operations/letters` changes the letters. It has the mapping of Unicode 17.0 itself, in `evaluate/operations/letter-rows`: 383 rows for the letters that become one other letter, 103 for those that become several, and 622 for the two properties that decide which `Σ` is at the end of a word. So the result does not depend on the platform that runs the compiler. `scripts/letters.mjs` writes the rows. It takes them from the platform that runs it and refuses to if that one has another version of Unicode. `evaluate/operations/digits` writes numbers. It finds the shortest digits with whole numbers of any size, so the result does not depend on the host. A position is a text and an offset in units of the platform that runs the compiler. `offset8`, `at8`, `offset16` and `at16` convert it. It cannot be a constant of a module, because its number would differ between platforms.
 
 **A map** is the kind `Map` with two type arguments, a set the kind `Set` with one. `types/domains/domains` says which argument is the type of what a container has inside, so layouts, releases, loans and threads treat a map as a list of its values. A key never has a release, a loan or a duty. `types/relations/keys` says which types are keys and how a key is passed: a text is lent for reading, a number and a truth value are given.
@@ -189,7 +184,6 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 | --- | --- |
 | `+` with a text and another type | BODY03 at the other operand, with `String` |
 | a value in a template that is no text, number or truth value | BODY03 at the value, with `Scalar` |
-| `"a".code`, `name.code8`, `"ab".code16` on text | TEXT02 at the member |
 | `text.length`, `text[0]` | FIELD04, INDEX02 |
 | `Map<float64, V>`, `Set<Point>`, `Map<K, V>` with an open `K` | MAP01 at the key |
 | `entry` without `.key` or `.value` | MAP02 at the name |

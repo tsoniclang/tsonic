@@ -57,6 +57,8 @@ Import the two capabilities from `lang:capabilities` if your project does not al
 
 An author who can guarantee the safety of a whole class can import `Unsafe` from `lang:unsafe` and write `implements Unsafe<Sendable>`, `implements Unsafe<Shareable>` or both. The compiler trusts the author, including for fields, methods and cleanup. An incorrect promise can make the program unsafe. It does not supply a transport for a native object or extend any loan.
 
+For a `declare class`, use the trusted form for each guarantee the platform supplies. A checked class claim needs a body. For example, an external owner that can move to another thread can declare `implements Unsafe<Sendable>`.
+
 For a generic class, `Unsafe<Sendable, Sendable<K>, Shareable<V>>` promises transfer only when K can be sent and V can be shared. You can still use the class locally with other arguments. A bound on the class itself would apply even to those local uses.
 
 Qualify an interface or function when its concrete implementation will be hidden.

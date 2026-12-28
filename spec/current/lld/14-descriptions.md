@@ -577,7 +577,7 @@ The parameter itself must be an owned synchronous function. Its inputs cross by 
 | `map(list, move((x) => \`${x}${end}\`))` with a local `end` | accepted, the function owns `end` |
 | `map(list, (x) => \`${x}${end}\`)` | ORIGIN02 because the package may keep the function, and nothing in its types says that it does not |
 | `map(list, (x) => { count += 1; return x; })`, with and without `move` | ARROW02 |
-| `each(call: () => Promise<void>)` with an async arrow that copies a capture before its first `await` | accepted |
+| `each(call: () => Task<void>)` with an async arrow that copies a capture before its first `await` | accepted |
 | the same with a caller loan of the capture needed after the `await` | SUSPEND03 without the proof of part 9 |
 | `run(call: mut<() => void>)` with `"during"` and `"repeated"` | accepted, also for a function that changes a capture |
 | the same with `"overlapping"` | EXTERNAL02 at `call`, IN10 in a described library |

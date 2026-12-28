@@ -117,7 +117,7 @@ return shifts[3];
               ^ INDEX01 expected 3 found 3 The index is outside the collection bounds.
 ```
 
-In `expected 3 found 3`, the first number is the size of the array and the second is the index you supplied. The valid positions are 0, 1 and 2. Use `shifts[2]` for the night shift. If a caller supplies the index, the program checks it when it reads the element. An invalid position throws an error. There is no `undefined` result.
+In `expected 3 found 3`, the first number is the size of the array and the second is the index you supplied. The valid positions are 0, 1 and 2. Use `shifts[2]` for the night shift. If a caller supplies the index, the program checks it when it reads the element. An invalid position throws an error.
 
 ```ts {file="shift.ts" call="shift(3)" throws="The index is out of range"}
 export function shift(position: uint32): string {

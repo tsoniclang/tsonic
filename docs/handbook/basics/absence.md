@@ -30,8 +30,7 @@ return null;
        ^ BODY02 expected int32 found null The value does not have the type that this place asks for.
 ```
 
-Use `null` for a missing value and include `null` in its type. TypeScript's
-`undefined` is rejected here. Reading an uninitialised [variable](scope.md)
+Use `null` for a missing value and include `null` in its type. Reading an uninitialised [variable](scope.md)
 is also an error.
 
 ```ts {file="missing.ts" call="missing()" gives="true"}

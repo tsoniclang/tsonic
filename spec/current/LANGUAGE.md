@@ -163,15 +163,13 @@ import { checked } from "lang:arithmetic";
 export function next(n: Word): Word { return checked(n + 1); }
 ```
 
-`Task` is the name used in the language, diagnostics and generated text.
-`Task<T>` is the only language name for a task. A declaration or import can define its own `Promise` like any other name. An unresolved `Promise` gets the ordinary unknown-name diagnostic with help to write `Task<T>`. JavaScript declaration readers translate the platform's `Promise<T>` to `Task<T>`.
-Both follow the same lookup and argument rules. Neither supplies a constructor
-or static methods. Write an `async` function and use `await` to read the result.
+`Task<T>` represents an asynchronous result. Write an `async` function
+and use `await` to read the result. A task has no public constructor or
+static methods.
 
 `boolean`, `string`, `void`, `never` and `null` are syntax.
-Use `null` for absence, both as a type and as a value. The word `undefined`
-cannot name a binding, type or value in ets. A JavaScript declaration reader
-maps a foreign `undefined` to `null` before checking ets. As a value, `string` has only members, such as
+Use `null` for absence, both as a type and as a value. As a value,
+`string` has only members, such as
 `string.fromCode`.
 
 `_` is syntax **only** in a type pattern at the selected intrinsic; it is
@@ -520,6 +518,10 @@ its methods, even when nobody uses it. Every legal application must qualify.
 An omitted claim leaves the usual inference in place. For example, without
 the bound and claim a packet can hold a local value and qualifies for transfer
 only when its contents and operations allow it.
+
+A `declare class` has no body the compiler can check. Its author must
+use `Unsafe<Sendable>` or `Unsafe<Shareable>` for each guarantee the
+platform supplies. Without a guarantee, keep the object on its own thread.
 
 `class State implements Unsafe<Sendable> { /* ... */ }` makes the author
 responsible for the entire class, including aliases, hidden state and cleanup.
