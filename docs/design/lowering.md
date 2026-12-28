@@ -243,3 +243,23 @@ Use the shared failure report of part 16 §5 throughout a program. Request its f
 Use that record as the type of an error. Every generated routine, handler, pending transfer, cancellation, listener and task answer must agree on the type. The generated fault module names the selected type and calls the checked factory. Do not copy a competing definition from the runtime or rewrite native source. A plain error has null detail. A host failure with no code still owns a detail. Reading that detail copies the immutable value and leaves the error unchanged. Transfer the complete report through handling and replacement. Text and place alone cannot reconstruct it.
 
 Only a reached and checked host operation can require its Rust archive. For the individually approved `host:fs.rename`, the call borrows two text values and returns an unsigned status. Supply the source place of the original call to the selected decoder only on failure. Follow [part 6 §13](lld/06-libraries.md#13-private-rust-services) for the facts, lifetime and link. Supply no other system call through this approval.
+
+## 21. Text path arguments and owned native handles (21)
+
+Ask the package reader for the actual trait, argument and result identities.
+A text path is a Mojo String satisfying the documented PathLike bound.
+Two path inputs can use different parameters. Each must be inferable
+from an argument that remains present. Leave every other bound to its
+own rule. A type called PathLike in a different package proves nothing.
+
+A factory can return an opaque movable value owned by the caller. Describe
+the type once where it is defined. Read its methods from the same document
+and distinguish a read, a change and a consuming call. The latter transfers
+the receiver even on failure. Do not supply an implicit constructor, copy,
+field accessor, second close or separate handle table. Use the ordinary
+native call and the original source place. See [part 6 §14](lld/06-libraries.md#14-path-arguments-and-owned-handles).
+
+A new form in the reader is independent of proof that a call needs no
+acknowledgement. Preserve the existing condition and thread defaults
+until §6 establishes the relevant facts. A type, name or successful
+compilation cannot establish them.

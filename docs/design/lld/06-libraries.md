@@ -89,7 +89,7 @@ Read the defining package directly. Section 7 describes how the reader resolves 
 
 ## 5. Forms
 
-**Functions of modules are described.** A struct of a library, and everything that needs one, is left out: its release would be code of the library that has no place in the source and for which nobody states anything. A program that needs such a type declares a class and implements it in a native file ([section 8](#8-native-files)).
+Describe module functions and the owned handles of [§14](#14-path-arguments-and-owned-handles). Leave out other library structs and calls requiring them. A native class with its own rules uses [§8](#8-native-files).
 
 | Mojo | Tsonic |
 | --- | --- |
@@ -361,3 +361,44 @@ Check successful replacement, identical names, embedded zero, a missing
 entry, unequal filesystems, existing directories, links and Unicode in
 the common cases. Inspect builds without a service for absent imports
 and link inputs. Exercise unknown status kinds and both signed limits.
+
+## 14. Path arguments and owned handles
+
+For the forms of [§5](#5-forms) use these additional rules.
+
+* Read the canonical trait path `/std/os/pathlike/PathLike`. In the
+  pinned standard library a combined `PathLike & Deinitable` bound has
+  no path in the document. Admit that exact combination only within the
+  standard library. Do not infer traits from argument names. Require a
+  direct immutable argument for every such parameter and no extra
+  predicate. For this specialization use String at every matching input
+  and result. Never treat an unrelated type parameter as text. Keep
+  the original native function and its usual inference. Defaulted trailing
+  arguments remain optional only while all bounds can be inferred.
+* Identify an opaque result in the defining module by a single concrete,
+  public, fieldless struct with the standard Movable and Deinitable
+  conformances. The caller receives an owner. Give it a class identity
+  in that module and link to the same native type. Report no copy or
+  send capability. Only expose the type directly or through a returned
+  owner. A function in a forwarding module keeps the original identity.
+* Read public instance methods with an explicit Self receiver. Describe
+  `imm` as a read receiver, `mut` as a change receiver and `deinit` as
+  an owned receiver. The receiver occupies conversion position zero but
+  has its own receiver facts. The first ordinary parameter has fact
+  position zero. Carry writes through a failing mutable call. For an
+  unsupported overload retain the omission for that member. Keep
+  unsupported factory results, static operations, generic structs and
+  returned loans outside this rule.
+* For example, open lends two inputs and returns a FileHandle. Reading
+  lends the handle and returns owned bytes. Writing changes the handle
+  while lending the byte span. Close consumes it. A failure of open
+  creates no handle. On either exit of close there is no second owner.
+  The implicit native end is the type's own destructor. An unchecked
+  constructor, destructor or operation is never made safe by its shape.
+  Apply §6 separately at each native call. Never claim thread freedom
+  based on a movable receiver alone.
+
+Check one and two independent paths, a shadow trait, an extra bound, a
+missing required argument, both import orders, a method with an omitted
+size, failure after a write, and use after a consuming close. Keep the
+separate limit checks of §6.
