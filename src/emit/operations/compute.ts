@@ -9,6 +9,7 @@ import { Find, Arithmetic, Compare, Not, Unary, Convert } from "@core/operations
 import type { Operation } from "@core/operations/operation";
 import { comparePosition, compareText, compareIdentity, PlainSubject, relationEqual, relationNotEqual, relationLess, relationLessEqual, relationGreater, relationGreaterEqual } from "@types/domains/operators";
 import { binaryNumber, unaryNumber, conversion } from "../values/number.js";
+import { floating } from "@types/domains/domains";
 import { Binary, Negated } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { operand } from "../slots/operand.js";
@@ -50,6 +51,7 @@ export function compute(shapes: Shapes, rows: Body, row: Operation, copies: Map<
             const type: borrow<ClassLayout | null> = shapes.program.classLayout(rows.place(row.left).type);
             comparisonValue.pointerIdentity = type !== null && (type.form.runtime ?? "") === "pointer.Pointer";
         }
+        comparisonValue.floating = !is<PlainSubject>(subject) && floating(subject);
         comparisonValue.position = is<PlainSubject>(subject) && subject.same(comparePosition);
         comparisonValue.text = is<PlainSubject>(subject) && subject.same(compareText);
         return new Assign(row.result.position, move(comparisonValue));

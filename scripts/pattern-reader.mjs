@@ -38,6 +38,7 @@ export async function sourceProject(folder, provider) {
     const dependencies = await installWrapper(folder, provider);
     await writeFile(join(folder,"package.json"), JSON.stringify({name:"@tsonic/csharp-reader",private:true,dependencies}));
     await writeFile(join(folder,"tsonic.json"), JSON.stringify({
+        autoImport:["lang:defaults","lang:classes","lang:capabilities","lang:text"],
         targets:{csharp:{exports:{"src/check.ts":["validate"]}}}
     }));
     await writeFile(join(folder,"Reader.csproj"), `<Project Sdk="Microsoft.NET.Sdk">

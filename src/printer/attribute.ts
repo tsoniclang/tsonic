@@ -53,13 +53,21 @@ function notation(row: Attribute): string {
 // Use the closed type or method identity, never a potentially shared source name.
 export class Notices {
     readonly methods: Map<uint32, string>;
+    readonly parameters: Map<string, string>;
     readonly types: Map<string, string>;
 
     constructor(tree: Tree, types: Struct[]) {
         let methods = new Map<uint32, string>();
+        let parameters = new Map<string, string>();
         let subjects = new Map<string, string>();
         for (const method of tree.methods) for (const row of method.attributes) {
-            if (row.name === "deprecated" && row.index === null) methods.set(method.method, notation(row) + " ");
+            if (row.name === "inline") continue;
+            const index = row.index;
+            if (index === null) methods.set(method.method, (methods.get(method.method) ?? "") + notation(row) + " ");
+            else {
+                const key = `${method.method}/${index}`;
+                parameters.set(key, (parameters.get(key) ?? "") + notation(row) + " ");
+            }
         }
         for (const type of types) for (const row of type.attributes) {
             if (row.name !== "deprecated") continue;
@@ -68,6 +76,7 @@ export class Notices {
             subjects.set(key, notation(row) + " ");
         }
         this.methods = move(methods);
+        this.parameters = move(parameters);
         this.types = move(subjects);
     }
 }

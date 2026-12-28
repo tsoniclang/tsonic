@@ -15,7 +15,7 @@ import { Shapes, ShapeTable, separate, fits } from "./size.js";
 import { identity, clrHandle, opaqueValue, fieldAt, fieldRun, ownStruct, inlineCount, nativeHandle, platformOwner } from "./class.js";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
-import { type Kind, kindUnknown, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32,
+import { type Kind, kindUnknown, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindChar,
     kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
@@ -24,7 +24,8 @@ export function scalarLiteral(value: Scalar): Literal | null {
     if (type === null) return null;
     let literal = new Literal(type, value.bits.high, value.bits.low);
     const domain = numeric(value.kind);
-    if (domain !== null && !floating(domain)) literal.digits = whole(value.bits, domain);
+    if (value.kind.same(kindChar)) literal.digits = `${value.bits.low}`;
+    else if (domain !== null && !floating(domain)) literal.digits = whole(value.bits, domain);
     return literal;
 }
 
@@ -57,7 +58,7 @@ export function scalarName(kind: Kind): string | null {
     if (kind.same(kindInt16)) return "short";
     if (kind.same(kindUInt16)) return "ushort";
     if (kind.same(kindInt32)) return "int";
-    if (kind.same(kindUInt32)) return "uint";
+    if (kind.same(kindUInt32) || kind.same(kindChar)) return "uint";
     if (kind.same(kindInt64)) return "long";
     if (kind.same(kindUInt64)) return "ulong";
     if (kind.same(kindFloat16)) return "global::System.Half";

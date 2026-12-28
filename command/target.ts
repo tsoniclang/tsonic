@@ -20,7 +20,7 @@ import { Plan } from "@command/project/plan";
 import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { Installed, Target } from "@command/target";
-import { local, metadata, NativeFiles } from "./native";
+import { local, metadata } from "./native";
 import { Refusal } from "@program/targets/refusal";
 import { selectProgram } from "../src/selection/modules";
 import { createOptions } from "../src/index";
@@ -41,7 +41,6 @@ export class CSharp implements Target {
 
     name(): string { return "csharp"; }
     program(): string { return identity(); }
-    ending(): string { return ".cs"; }
     sourceEnding(): string { return ".cs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<CSharp>, own: mut<Fields>, plan: mut<Plan>): void {
@@ -93,17 +92,13 @@ export class CSharp implements Target {
             return;
         }
         metadata(this.references.modules, options.names);
-        const files = new NativeFiles(plan, selection, options.identity);
-        let checks = local(program, files, this.references.providers, options.names, output);
-        if (checks === null) return;
+        if (!local(program, selection, this.references.providers, options.names, output)) return;
         for (const path of this.references.providers.inputs) output.uses(path);
         const emission = emitProject(program, options, selection);
         const refused = emission.diagnostic;
         if (refused !== null) report(refused, output);
         const project: borrow<CSharpProject | null> = emission.project;
         if (project === null) return;
-        checks.operations(program, project);
-        if (!checks.check(program, options.names, this.references.providers, output)) return;
         const digest = rawDigest(project);
         const extra: borrow<string[]> = this.references.sources.extra;
         const targets = extra.count !== 0 || options.names.images.count !== 0 || digest !== null;

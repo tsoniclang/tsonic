@@ -89,6 +89,7 @@ export class Sources {
             if (path === null || files.has(path)) continue;
             files.set(path, paths.count);
             paths.add(path);
+            providers.source(path);
             this.extra.add(path);
         }
         const lines = inspect(inputs, providers, paths);

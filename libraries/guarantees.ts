@@ -1,6 +1,7 @@
+import { base } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Type } from "./packages/signatures";
-import { Fact, Item } from "./links";
+import { Fact, Item, type Link } from "./links";
 
 function ordinary(type: Type): boolean {
     const name = type.name;
@@ -33,6 +34,16 @@ export function noCondition(source: Assembly, owner: string, parent: uint32, res
 
 export function operation(item: mut<Item>, source: Assembly, result: Type, inputs: Type[]): void {
     item.whole("thread", "any");
+    const link: borrow<Link> = item.link;
+    if (link.access === "field" && !link.instance && link.field !== 0 && inputs.count === 0 &&
+        (source.doc.get(4, link.field, 0) & 80) === 80 && result.name === link.owner &&
+        base(source.doc, source.members.names.get(link.owner) ?? 0) === "System.Enum") {
+        item.whole("fixed", "yes");
+        item.whole("fails", "no");
+        item.whole("reenters", "no");
+        item.whole("requires", "nothing");
+        return;
+    }
     item.whole("fails", "yes");
     item.whole("reenters", "yes");
     const parent = item.link.field === 0 ? item.link.method * 32 : item.link.field * 32 + 1;

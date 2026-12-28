@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { Document } from "./document";
 import { Members } from "./members";
 import { Attributes } from "./attributes";

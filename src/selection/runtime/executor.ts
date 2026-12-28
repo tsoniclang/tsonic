@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Reports } from "./reports.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey, InstanceId } from "@core/storage/key";

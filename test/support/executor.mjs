@@ -66,7 +66,7 @@ export function installExecutor(folder) {
         tsonic: { target: "csharp", runtime }
     }));
     writeFileSync(join(lib, "package.json"), JSON.stringify({ name: "runtime-support", version: "1.0.0" }));
-    writeFileSync(join(lib, "tsonic.json"), JSON.stringify({ name: "support:", targets: ["csharp"] }));
+    writeFileSync(join(lib, "tsonic.json"), JSON.stringify({ name: "support:", autoImport: ["lang:all"], targets: ["csharp"] }));
     writeFileSync(join(lib, "src/events.ts"), events);
     writeFileSync(join(lib, "src/problem.ts"), failure);
     writeFileSync(join(lib, "src/table.ts"), broker);

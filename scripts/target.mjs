@@ -52,7 +52,8 @@ export async function assemble(folder, provider) {
     await writeFile(join(folder,"package.json"),JSON.stringify({
         private:true, name:"@tsonic/csharp-command", dependencies:{[info.name]:info.version,...wrapper}
     }));
-    await writeFile(join(folder,"tsonic.json"),JSON.stringify({
+    await writeFile(join(folder,"tsonic.json"), JSON.stringify({
+        autoImport:["lang:defaults","lang:classes","lang:capabilities","lang:text"],
         main:"src/backend/command/main.ts", targets:["csharp"]
     }));
     await writeFile(join(folder,"Command.csproj"),project);

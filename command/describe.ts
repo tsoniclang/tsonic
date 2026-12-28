@@ -31,7 +31,6 @@ export class References {
             let inputs = new Inputs(sdk, path);
             this.providers.imports(inputs);
             this.read(inputs, question, answer);
-            this.providers.record(move(inputs));
         } catch (error) {
             answer.refuse(projectCode(error.message), (path.isEmpty ? "" : path + " ") + projectIssue(error.message));
         }

@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { assets } from "./assets";
 import { framework, referenceVersion, targetFramework, type Project } from "./sdk";
 

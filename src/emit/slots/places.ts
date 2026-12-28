@@ -2,7 +2,7 @@ import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import type { SlotAccess } from "@program/reads/slot-access";
 import { Aggregate, ArmTest, Binary, Cast, CollectionCall, AtomicAccess, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
-import { Extend, BeginScan, Scan, RequestItem, Loop, Switch, type Condition, Assign, If, Park, Raise, ReleaseValue, Return, type Statement } from "../../tree/statement.js";
+import { Extend, BeginScan, Scan, RequestItem, ReceiveItem, Wait, Round, Loop, Switch, type Condition, Assign, If, Park, Raise, ReleaseValue, Return, type Statement } from "../../tree/statement.js";
 import type { Routine, Variable } from "../../tree/routine.js";
 
 // A verified single definition dominates its reads. The C# block containing
@@ -72,10 +72,13 @@ function encloses(row: Routine, block: uint32, at: uint32): boolean {
 
 export function places(access: SlotAccess, row: mut<Routine>): void {
     let homes = new Map<uint32, uint32>();
+    let produced = new Set<uint32>();
     let split = new Set<uint32>();
     for (let block: uint32 = 0; block < row.blocks.count; block += 1) {
         for (const i of row.blocks[block].nodes) {
             const item: borrow<Statement> = row.nodes[i];
+            if (is<Scan | RequestItem | ReceiveItem | Round>(item)) produced.add(item.result);
+            if (is<Wait>(item) && item.result !== null) produced.add(item.result);
             if (!is<Assign>(item) || !item.bind || item.target === null || item.target.constant) continue;
             const slot = item.target.slot;
             if (!local(row, slot) || row.omitted.has(slot)) continue;
@@ -96,7 +99,9 @@ export function places(access: SlotAccess, row: mut<Routine>): void {
     for (let slot: uint32 = 0; slot < row.slots.count; slot += 1) {
         if (!local(row, slot)) continue;
         const id = new Id<Slot>(slot);
-        if (!seen.has(slot) && access.kept.at(id) === 0 && access.reads.at(id) === 0) row.omitted.add(slot);
+        // A consumed projection can leave reads in the verified input even
+        // though neither its binding nor its uses survive in the emitted body.
+        if (!seen.has(slot) && !produced.has(slot) && !row.nativeSlots.has(slot)) row.omitted.add(slot);
         if (homes.has(slot) && !split.has(slot) && access.writes.at(id) === 1) row.atBinding.add(slot);
     }
 }

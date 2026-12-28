@@ -40,10 +40,10 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         environment(lines, row);
         args.add(row.stackEnvironment ? `E${row.method} context` : symbols.support("Binding") + " context");
     }
-    for (const id of row.inputs) {
+    for (let position: uint32 = 0; position < row.inputs.count; position += 1) {
+        const id = row.inputs[position];
         inputs.add(id);
         if (row.receiver !== null && row.receiver === id) continue;
-        const position: uint32 = row.captures.count === 0 ? args.count : args.count - 1;
         const mode = row.slots[id].mode;
         const name = symbols.spelling(typeName(row.slots[id].type));
         const retained = row.kept.has(id) && mode !== "";

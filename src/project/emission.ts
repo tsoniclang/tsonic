@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Reports } from "../selection/runtime/reports.js";
 import { plainRows } from "../layout/plain.js";
 import { rawSource } from "../printer/pointer.js";

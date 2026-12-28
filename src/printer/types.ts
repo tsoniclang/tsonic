@@ -106,7 +106,8 @@ export class Symbols {
         for (let i: uint32 = 1; i < parts.count; i += 1) {
             const part = parts[i];
             let id = "";
-            for (const code of part) {
+            for (const character of part) {
+                const code = character.code;
                 if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) break;
                 id += string.fromCode(code) ?? "";
             }

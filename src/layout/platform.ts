@@ -9,7 +9,8 @@ const continuationOnly: uint32 = 2;
 
 export function className(module: string): string {
     let name = "";
-    for (const code of module) {
+    for (const character of module) {
+        const code = character.code;
         const kind = identifierKind(code);
         if (name.isEmpty && kind === continuationOnly) name = "_";
         name += kind === invalidIdentifierUnit ? "_" : string.fromCode(code) ?? "_";
@@ -33,7 +34,8 @@ export function identifierKind(code: uint32): uint32 {
 // Never print an unvalidated metadata spelling as C# syntax.
 export function identifier(name: string): boolean {
     let first = true;
-    for (const code of name) {
+    for (const character of name) {
+        const code = character.code;
         const kind = identifierKind(code);
         if (kind === invalidIdentifierUnit || (first && kind !== identifierStart)) return false;
         first = false;

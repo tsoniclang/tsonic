@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { evaluated, pack } from "./assets";
 
 export const targetFramework = "net11.0";

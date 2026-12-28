@@ -314,6 +314,14 @@ function castExpression(symbols: Symbols, value: Cast): string {
 
 function binaryExpression(symbols: Symbols, value: Binary, site: string): string {
     const first = operand(symbols, value.left);
+    const a = value.left;
+    const b = value.right;
+    if (value.floating && (value.operator === "==" || value.operator === "!=") &&
+        is<Reference>(a) && is<Reference>(b) && a.slot === b.slot && a.constant === b.constant &&
+        a.fields.count === 0 && b.fields.count === 0 && !a.take && !b.take && a.arm === null && b.arm === null) {
+        const negate = value.operator === "==" ? "!" : "";
+        return `${negate}double.IsNaN((double)(${first}))`;
+    }
     if (value.text || value.position) {
         let other = operand(symbols, value.right);
         if (value.position) other += ", " + site;

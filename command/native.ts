@@ -1,24 +1,18 @@
 import { image } from "./images";
 import type { Selection } from "@program/targets/selection/selection";
 import { projectCode, projectIssue } from "./setup";
-import { FieldChecks } from "./fields";
 import { Id } from "@base/identity/id";
-import type { ClassLayout } from "@core/storage/layout";
-import type { TypeRow } from "@types/rows/type-rows";
 import type { ExternalKey } from "@core/storage/key";
-import type { Module } from "@program/rows/boundary";
 import type { Providers } from "./providers";
-import { isFile } from "@command/package/sources";
 import type { Output } from "@command/output/output";
-import type { Plan } from "@command/project/plan";
 import type { Program } from "@program/rows/program";
 import { siteOf } from "@program/targets/refusal";
 import { rowAt, rowCount } from "@platform/list";
 import type { Library } from "../libraries/describe";
 import { tupleFields } from "../libraries/forms";
 import type { Item, Link } from "../libraries/links";
-import { className, qualified } from "../src/layout/platform";
-import { sourceMember, supply, Supplier, type OutputNames } from "../src/selection/names";
+import { qualified } from "../src/layout/platform";
+import { Supplier, type OutputNames } from "../src/selection/names";
 import type { CSharpSelection } from "../src/selection/modules";
 
 function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): void {
@@ -65,70 +59,8 @@ export function metadata(modules: Library[], names: mut<OutputNames>): void {
     }
 }
 
-export class NativeFiles {
-    readonly plan: borrow<Plan, plan>;
-    readonly selection: borrow<CSharpSelection, selection>;
-    readonly identity: string;
-    constructor(plan: Plan, selection: CSharpSelection, identity: string) {
-        this.plan = plan;
-        this.selection = selection;
-        this.identity = identity;
-    }
-
-    collectTypes(program: Program, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>, checks: mut<FieldChecks>): boolean {
-        const selected: borrow<Selection> = this.selection.selected;
-        // Selection includes signature types, their contents, and types used only by a body.
-        for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
-            const need = rowAt(selected.demand, i);
-            const type = need.subject;
-            if (need.reason !== "Type" || !is<Id<TypeRow>>(type)) continue;
-            const row: borrow<ClassLayout | null> = program.classLayout(type);
-            if (row === null) continue;
-            const external = row.form.external;
-            if (row.form.runtime !== null || external === null || names.declarations.has(external)) continue;
-            checks.types.add(type);
-            const id = program.site(row.origin).module;
-            if (names.owners.has(id.position)) continue;
-            try {
-                const bound = bindFile(this, providers, program.module(id), row.name, output);
-                if (bound === null) return false;
-                checks.file(bound.path, bound.space, siteOf(program, row.origin));
-                names.owners.set(id.position, bound.owner);
-            } catch (error) {
-                const at = siteOf(program, row.origin);
-                output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
-                return false;
-            }
-        }
-        return true;
-    }
-}
-
-class SourceFile implements ImplicitlyCopyable {
-    readonly owner: string;
-    readonly path: string;
-    readonly space: string;
-    constructor(owner: string, path: string, space: string) { this.owner = owner; this.path = path; this.space = space; }
-}
-
-function bindFile(files: NativeFiles, providers: mut<Providers>, module: Module, member: string, output: mut<Output>): SourceFile | null {
-    const plan: borrow<Plan> = files.plan;
-    const path = plan.native(module.packageInstance, module.name);
-    if (path === null || !isFile(path)) throw new Error(`Missing native source ${path ?? module.name} for ${member}. Add the matching native source beside its declaration.`);
-    const space = module.packageInstance !== "project" ? providers.use(plan.folder, path, output) :
-        plan.entries.count === 0 ? "" : providers.checkNamespace(path, files.identity);
-    if (space === null) return null;
-    const stem = module.name.slice(module.name.start, module.name.findLast(".ts") ?? module.name.end);
-    const bound = providers.sources.bind(space, className(stem), path, member);
-    output.uses(path);
-    return new SourceFile("global::" + (space.isEmpty ? "" : space + ".") + bound.owner, path, space);
-}
-
-export function local(program: Program, files: NativeFiles, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): FieldChecks | null {
-    let checks = new FieldChecks();
-    const selected: borrow<Selection> = files.selection.selected;
-    const plan: borrow<Plan> = files.plan;
-    let known = new Set<string>();
+export function local(program: Program, selection: CSharpSelection, providers: mut<Providers>, names: mut<OutputNames>, output: mut<Output>): boolean {
+    const selected: borrow<Selection> = selection.selected;
     let images = new Map<string, string>();
     let hasExternal = false;
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
@@ -142,37 +74,25 @@ export function local(program: Program, files: NativeFiles, providers: mut<Provi
             try {
                 const instance = program.module(row.module).packageInstance;
                 const name = image(instance, foreign, images, output);
-                if (name === null) return null;
+                if (name === null) return false;
                 names.images.set(key.position, name);
             } catch (error) {
                 const at = siteOf(program, need.origin);
                 output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
-                return null;
+                return false;
             }
             continue;
         }
         hasExternal = true;
-        const owner = row.application.owner;
-        if (!row.rules.described && owner !== null) checks.named.add(owner.position);
-        if (row.rules.described || !known.add(row.rules.id)) continue;
+        if (row.rules.described) continue;
         const at = siteOf(program, need.origin);
-        try {
-            const module = program.module(row.module);
-            const member = sourceMember(program, row, row.name);
-            const bound = bindFile(files, providers, module, member, output);
-            if (bound === null) return null;
-            supply(names, row, bound.owner, bound.path, member);
-            checks.file(bound.path, bound.space, siteOf(program, row.origin));
-        } catch (error) {
-            output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK", error.message);
-            return null;
-        }
+        output.refuseAt(at.instance, at.source, at.start, "CSHARP_LINK",
+            `No native binding for ${row.name}. Import the declaring .cs file explicitly.`);
+        return false;
     }
-    if (!files.collectTypes(program, providers, names, output, checks)) return null;
     if (providers.parts.count > 1 || hasExternal) {
         try { providers.dependencies(); }
-        catch (error) { output.refuse(projectCode(error.message), projectIssue(error.message)); return null; }
+        catch (error) { output.refuse(projectCode(error.message), projectIssue(error.message)); return false; }
     }
-    checks.include(providers, plan.output, output);
-    return move(checks);
+    return true;
 }

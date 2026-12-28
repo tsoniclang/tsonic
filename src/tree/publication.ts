@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Transport } from "./binding.js";
 
 export class PublicRoot implements ImplicitlyCopyable {

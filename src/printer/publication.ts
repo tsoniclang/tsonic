@@ -100,7 +100,9 @@ class Arguments {
 class Output {
     api: string[];
     calls: string[];
-    constructor(space: string, runtime: boolean) {
+    readonly notices: borrow<Notices, notices>;
+    constructor(space: string, runtime: boolean, notices: Notices) {
+        this.notices = notices;
         this.api = ["using Encoded_Program = global::Tsonic.Generated;", `namespace ${space} {`];
         this.calls = ["namespace Tsonic.Generated {"];
         if (runtime) this.calls.add("using global::Tsonic.Runtime;");
@@ -112,6 +114,8 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted:
     let plan = new Arguments();
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         plan.add(row.inputs[i], row.waits && !row.inlineTask, row.parameters[i]);
+        const marker = output.notices.parameters.get(`${row.id}/${i}`);
+        if (marker !== null) plan.publicInputs[i] = marker + plan.publicInputs[i];
     }
     const prefix = plan.waits ? "async " : "";
     const target = `Encoded_Call${index}`;
@@ -154,7 +158,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted:
 }
 
 export function library(symbols: Symbols, namespaceName: string, rows: Publication[], hosted: Set<uint32>, notices: Notices): string {
-    let output = new Output(namespaceName, symbols.runtime);
+    let output = new Output(namespaceName, symbols.runtime, notices);
     if (hosted.count !== 0) {
         output.api.add("public static class Host {");
         output.api.add(`    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Runtime.Host.Run(entry);`);

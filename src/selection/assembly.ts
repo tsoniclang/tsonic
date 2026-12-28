@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Field, ClassLayout } from "@core/storage/layout";
 import { clrHandle, fieldAt, fieldRun, opaqueValue } from "../layout/class.js";
@@ -95,7 +96,8 @@ function field(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
 function close(signature: string, args: Name[], owners: Name[]): string {
     let token = "";
     let result = "";
-    for (const code of signature) {
+    for (const character of signature) {
+        const code = character.code;
         const letter = string.fromCode(code) ?? "";
         if ("(<,>&):".contains(letter)) {
             result += substitute(token, args, owners) + letter;
@@ -128,7 +130,8 @@ function splitTypes(text: string): string[] {
     let inputs: string[] = [];
     let depth: uint32 = 0;
     let item = "";
-    for (const code of text) {
+    for (const character of text) {
+        const code = character.code;
         if (code === 60) depth += 1;
         if (code === 62) depth -= 1;
         if (code === 44 && depth === 0) { inputs.add(item); item = ""; }

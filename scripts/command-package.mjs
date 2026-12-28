@@ -22,7 +22,7 @@ function placed(path, bytes) {
 }
 
 export async function commandPackage(native) {
-    const sources = new Map(), links = new Map();
+    const sources = new Map(), links = new Set();
     function add(path, data) {
         if (sources.has(path)) throw new Error("Duplicate command source " + path);
         sources.set(path, path.endsWith(".ts") ? placed(path, data) : data);
@@ -32,7 +32,7 @@ export async function commandPackage(native) {
         if (!rules) return;
         const stem = path.slice(0,-3);
         add(stem + ".rules.json", JSON.stringify(rules));
-        links.set(stem, [...new Set(Object.keys(rules).map(key => key.split(".")[0]))]);
+        links.add(stem);
     }
     async function platform(path, file) {
         add(path, await readFile(join(root, "platform", file)));

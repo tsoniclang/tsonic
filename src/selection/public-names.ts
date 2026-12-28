@@ -9,7 +9,7 @@ import { PublicAlias, PublicRoot, PublicType, type Publication } from "../tree/p
 
 export function encoded(name: string): string {
     let parts: string[] = [];
-    for (const code of name) parts.add(`_${code}`);
+    for (const character of name) parts.add(`_${character.code}`);
     return parts.join("");
 }
 
@@ -23,7 +23,8 @@ function spelling(name: string): string {
 }
 
 function moduleName(stem: string): string {
-    for (const first of stem) {
+    for (const character of stem) {
+        const first = character.code;
         if (first >= 97 && first <= 122) {
             const tail = stem.slice(stem.start.next() ?? stem.end, stem.end);
             return spelling((string.fromCode(first - 32) ?? "") + tail);

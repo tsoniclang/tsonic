@@ -51,7 +51,6 @@ test("input byte budget applies before reading the image", () => {
 
 const client = `
 import { Reader } from "./describe";
-import { Native } from "./native";
 import { files } from "./paths";
 
 function refused(reader: mut<Reader>, path: string): boolean {
@@ -118,9 +117,7 @@ export function main(): void {
         }
     }
     if (!overlap || !retained) { throw new Error("missing callback evidence"); }
-    let native = new Native();
-    const link = native.bind("app", "text/render", "src/text/render.cs", "width");
-    if (link.owner !== "text_render") { throw new Error("supplier"); }
+
 }
 `;
 

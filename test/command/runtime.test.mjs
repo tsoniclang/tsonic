@@ -109,7 +109,7 @@ export function main(): void {
     const socket = new Socket(AddressFamily.InterNetwork(), SocketType.Dgram(), ProtocolType.Udp());
     const ownedSocket = adopt(socket);
     hold(ownedSocket);
-    const h = File.OpenHandle("src/main.ts", FileMode.Open(), FileAccess.Read(), FileShare.Read(), FileOptions.None());
+    const h = File.OpenHandle("src/main.ts", FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.None);
     const file = adopt(h);
     hold(file);
     close(file);

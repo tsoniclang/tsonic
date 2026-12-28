@@ -1,3 +1,4 @@
+import type { ImplicitlyCopyable } from "@platform/core";
 import type { Type } from "./type.js";
 
 // An optional argument has the ABI of a union or a loan and one

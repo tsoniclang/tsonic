@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import type { TypeRow } from "@types/rows/type-rows";
-import { kindArray, kindFloat64, kindInt64, kindUInt64, kindFloat32, kindInt32, kindUInt32,
+import { kindArray, kindFloat64, kindInt64, kindUInt64, kindFloat32, kindInt32, kindUInt32, kindChar,
     kindInt8, kindUInt8, type Kind } from "@types/domains/domains";
 import { fieldAt, fieldRun, ownStruct, identity } from "./class.js";
 import { armType } from "./shape.js";
@@ -10,7 +10,7 @@ import type { Struct } from "../tree/item.js";
 
 function width(kind: Kind): uint32 {
     if (kind.same(kindInt8) || kind.same(kindUInt8)) return 1;
-    if (kind.same(kindInt32) || kind.same(kindUInt32) || kind.same(kindFloat32)) return 4;
+    if (kind.same(kindInt32) || kind.same(kindUInt32) || kind.same(kindChar) || kind.same(kindFloat32)) return 4;
     if (kind.same(kindInt64) || kind.same(kindUInt64) || kind.same(kindFloat64)) return 8;
     return 2;
 }
