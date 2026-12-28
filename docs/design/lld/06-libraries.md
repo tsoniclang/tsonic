@@ -261,6 +261,11 @@ Use shared part 24, Supply over selected closed applications in first provider-u
 
 ## 8. Native files
 
+For the JavaScript build of the Mojo command, pass each authored
+module as source bytes with its auto imports and `named: null`.
+Native contracts live in the source. Only the programmatic reader
+supplies named rows. The host table supplies implementations.
+
 `render.mojo` beside `render.ts` implements its external declarations.
 
 - **The native files of a package are a package of Mojo**, as Mojo itself wants it: the folder has an `__init__.mojo`, and so has each folder in it with native files. Read module paths relative to the documented package root. Omit that whole root when descending into it, even for a folder named `sample.a`. The output has a link to the folder in the project or in `node_modules`, `tsonic_native/<package>`, and imports `tsonic_native.app.views.render`. So the files are compiled in place, they import each other as in every package, `from .syserror import fail`, and the editor and `mojo doc` understand them without the output.
