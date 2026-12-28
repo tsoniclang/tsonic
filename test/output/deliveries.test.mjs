@@ -170,6 +170,8 @@ export function main(): void {
     if (next() !== 1 || next() !== 2) throw new Error("counter");
 }`);
     assert.match(code, /let next: /);
+    assert.match(code, /Space::<Captures_/);
+    assert.match(code, /function::end::<Captures_/);
     assert.doesNotMatch(code, /environment\d+: & Captures_/);
     run(project);
 });

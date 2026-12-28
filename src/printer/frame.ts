@@ -114,12 +114,10 @@ function wakeRight(out: mut<Writer>, row: Driver): void {
 // Both callbacks share one owner-local cell. The wake right does not.
 function enter(out: mut<Writer>, row: Driver): void {
     out.text("    pub(super) fn enter<T: 'static, F: Future<Output = Delivery<T>> + 'static>(\n");
-    out.text("        future: F, release: fn(T) -> Result<(), Failure>,\n");
+    out.text("        future: Pin<Box<F>>, release: fn(T) -> Result<(), Failure>,\n");
     out.text("        consume: impl FnOnce(Delivery<T>) -> Result<(), Failure> + 'static, main: bool, independent: bool,\n");
-    out.text("    ) -> Result<u64, Failure> {\n        let port = ");
-    out.text(row.entries.port.path);
-    out.text(row.entries.port.fails ? "()?;\n" : "();\n");
-    out.text("        let frame = Rc::new(Cell::new(Some((Box::pin(future), consume))));\n");
+    out.text("    ) -> Result<u64, Failure> {\n");
+    out.text("        let frame = Rc::new(Cell::new(Some((future, consume))));\n");
     out.text("        let active = frame.clone();\n");
     out.text("        let right = Rc::new(OnceCell::<Waker>::new());\n");
     out.text("        let poll = right.clone();\n        let resume = ");
@@ -130,14 +128,23 @@ function enter(out: mut<Writer>, row: Driver): void {
     out.text("            match Pin::as_mut(&mut future).poll(&mut cx) {\n");
     out.text("                Poll::Pending => { active.set(Some((future, consume))); Ok(false) }\n");
     out.text("                Poll::Ready(result) => consume(result).map(|()| true),\n");
-    out.text("            }\n        });\n        let end = ");
+    out.text("            }\n        });\n        let pending = frame.clone();\n        let end = ");
     out.text(row.end);
-    out.text("::new(move || match frame.take() {\n");
+    out.text("::new(move || match pending.take() {\n");
     out.text("            Some((mut future, _)) => close_frame(Pin::as_mut(&mut future), release),\n");
-    out.text("            None => Ok(()),\n        });\n        let ticket = ");
+    out.text("            None => Ok(()),\n        });\n");
+    out.text("        let registration: Result<_, Failure> = (|| {\n            let port = ");
+    out.text(row.entries.port.path);
+    out.text(row.entries.port.fails ? "()?;\n" : "();\n");
+    out.text("            let ticket = ");
     out.text(row.entries.enter.path);
     out.text("(resume, end, main, independent)");
     out.text(row.entries.enter.fails ? "?;\n" : ";\n");
+    out.text("            Ok((port, ticket))\n        })();\n");
+    out.text("        let (port, ticket) = match registration {\n");
+    out.text("            Ok(pair) => pair,\n            Err(error) => {\n");
+    out.text("                if let Some((mut future, _)) = frame.take() { close_frame(Pin::as_mut(&mut future), release)?; }\n");
+    out.text("                return Err(error);\n            }\n        };\n");
     out.text("        right.set(Waker::from(Arc::new(Right { port, ticket }))).expect(\"duplicate ticket\");\n");
     out.text("        Ok(ticket)\n    }\n");
 }
@@ -181,7 +188,7 @@ function application(out: mut<Writer>): void {
     out.text("    fn report(error: &Failure) { let _ = writeln!(std::io::stderr(), \"{}\", error); }\n");
     out.text("    pub(super) fn application(entry: impl Future<Output = Delivery<()>> + 'static) -> ExitCode {\n");
     out.text("        ENDS.set(Some(Vec::new()));\n");
-    out.text("        let result = enter(entry, Ok, |result| finish(result, Ok), true, false).and_then(|_| run());\n");
+    out.text("        let result = enter(Box::pin(entry), Ok, |result| finish(result, Ok), true, false).and_then(|_| run());\n");
     out.text("        let mut status = match result { Ok(code) => ExitCode::from(code as u8),\n");
     out.text("            Err(error) => { report(&error); ExitCode::FAILURE }\n        };\n");
     out.text("        while let Some(end) = ENDS.with_borrow_mut(|ends| match ends { Some(stack) => stack.pop(), None => None }) {\n");
@@ -235,12 +242,12 @@ function waitForTask(out: mut<Writer>): void {
     out.text("            }).await\n");
     out.text("        }\n");
     out.text("        fn finish(&mut self) -> Result<(), Failure> {\n");
-    out.text("            let Some((id, close)) = self.ticket.take() else { return Ok(()) };\n");
+    out.text("            let ticket = self.ticket.take();\n");
     out.text("            self.reply.wake.set(None);\n");
     out.text("            match self.reply.answer.take() {\n");
     out.text("                Some(Delivery::Failed(_)) => Ok(()),\n");
     out.text("                Some(answer) => finish(answer, self.reply.release),\n");
-    out.text("                None => close(id),\n");
+    out.text("                None => ticket.map_or(Ok(()), |(id, close)| close(id)),\n");
     out.text("            }\n");
     out.text("        }\n");
     out.text("        pub fn close(mut self) -> Result<(), Failure> { self.finish() }\n");
@@ -251,7 +258,7 @@ function waitForTask(out: mut<Writer>): void {
     out.text("            if let Some(answer) = self.reply.answer.take() {\n");
     out.text("                ticket.set(None);\n");
     out.text("                let release = self.reply.release;\n");
-    out.text("                enter(async move { answer }, release, move |value| finish(value, release), false, false)?;\n");
+    out.text("                enter(Box::pin(async move { answer }), release, move |value| finish(value, release), false, false)?;\n");
     out.text("            } else {\n");
     out.text("                self.reply.detached.set(true);\n");
     out.text("            }\n");
@@ -284,6 +291,10 @@ function beginTask(out: mut<Writer>): void {
     out.text("    ) -> Result<Task<T>, Failure> {\n");
     out.text("        require(site)?;\n");
     out.text("        let reply = Rc::new(Reply::new(release));\n");
+    out.text("        let mut future = Box::pin(future);\n");
+    out.text("        if let Poll::Ready(answer) = future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {\n");
+    out.text("            reply.publish(answer)?;\n");
+    out.text("            return Ok(Task { reply, ticket: None });\n        }\n");
     out.text("        let target = reply.clone();\n");
     out.text("        let ticket = enter(future, release, move |answer| target.publish(answer), false, false)?;\n");
     out.text("        Ok(Task { reply, ticket: Some((ticket, stop)) })\n");

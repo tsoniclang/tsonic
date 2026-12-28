@@ -581,15 +581,18 @@ Compile the shared reader into the runtime. Follow part 0, Language faults and R
 ### Callback records supplied to the executor of part 5 §15
 
 In layout/environment.ts include the incoming register and deliver types with the two existing driver arrows when the
-application selects subscribe. These stored functions and the stop action share the ordinary typed form of §6. A
-synchronous body can read an owned shared or weak handle, including one whose last owner can fail to end. The borrow at
-invocation is of the capture record. Mutation of a payload through a lock or atomic operation never mutates the handle.
-Keep retained loans, writable captures and recursive ends on their checked representation.
+application selects subscribe. These stored functions and the stop action share the ordinary typed form of §6. Select by
+access and lifetime, independently of the names of captured types. A synchronous body can read any owned field without a
+carried loan or recursive end. This includes an I/O lease beside a weak handle. Its release remains the record's duty. Use the
+selected ClosureBuild.exclusive bit to exclude an arrow that can change a capture. Keep retained loans and recursive ends on
+their checked representation. The borrow at invocation is of the record. Changing a payload through a lock or atomic operation
+does not change the captured handle.
 
-When any selected producer of that arrow needs a language end, store the record and its call adapter together in one
-box. Its typed trait borrows the record on call and consumes the box on end. Use the ordinary reverse capture actions in
-emit/types/environment.ts. TryRelease returns their combined result even if never called. Release uses the same end only
-under the infallible contract. No separate copy of a handle survives the end. Keep plain items and supplied Rust
-closures on their existing constructors. Carry the choice through layout/layout.ts and tree/type.ts to printer/types.ts
-and printer/code.ts. Check both immediate delivery and detach over the shared and weak halves of a common Wake in
-test/command/host-graph.test.mjs.
+When any selected producer of that arrow needs a language end, store the record and its call adapter together in one box. Its
+typed trait borrows the record on call and consumes the box on end. Use the ordinary reverse capture actions in
+emit/types/environment.ts. TryRelease returns their combined result even if never called. Release uses the same end only under
+the infallible contract. No separate copy of a handle survives the end. Keep plain items and supplied Rust closures on their
+existing constructors. Carry the choice through layout/layout.ts and tree/type.ts to printer/types.ts and printer/code.ts.
+Check both immediate delivery and detach over the shared and weak halves of a common Wake in test/command/host-graph.test.mjs.
+Check broker registration and detach with the installed node:console program, including all four stream writes in order within
+each stream.

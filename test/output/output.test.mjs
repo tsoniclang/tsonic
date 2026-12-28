@@ -312,7 +312,7 @@ export function next(n: int32): int32 { return use(new Value(n)); }`);
     assert.doesNotMatch(code, /Box::new\(/);
 });
 
-test("a nonescaping arrow passes its captured value through frame storage", () => {
+test("a nonescaping scalar read uses the same typed capture as a stored arrow", () => {
     const { project, diagnostic } = emit(`
 function apply(f: (x: int32) => int32, x: int32): int32 { return f(x); }
 export function add(n: int32, x: int32): int32 {
@@ -321,8 +321,9 @@ export function add(n: int32, x: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    assert.match(code, /Space::<Captures_/);
-    assert.match(code, /function::end::<Captures_/);
+    assert.match(code, /Function_\d+::new\(\{ let environment = Captures_\d+ .*move \|a0\| closure_\d+\(&environment, a0\)/);
+    assert.match(code, /TryRelease::try_release\(f\)/);
+    assert.doesNotMatch(code, /Space::<Captures_|function::end::<Captures_/);
 });
 
 test("a list rest takes the old buffer after a bounded drain", () => {

@@ -519,3 +519,64 @@ Exercise a stored task that registers a waiter before its caller
 signals it, and a completed task closed without waiting, in
 test/command/host-graph.test.mjs. Run the network turns contract and
 the stream pipeline whose prefix copies a borrowed handle.
+
+In that installed command test, return a pending task from a helper
+whose local shared handle is borrowed by the task's prefix. The
+prefix copies it before waiting on a Wake. End the helper's handle
+before the caller resumes the task. Check the value through the copy
+and close another such task before waiting. Run both debug and
+release binaries to exercise both first resume and first close.
+
+## 16. Blocking work on the common loop
+
+For an application with a reached task.spawn, shared part 9 selects
+both current and worker. In project/emission.ts keep the private paths
+and their failure bits with the other driver entries in tree/item.ts.
+Use the checked second input type of each reached provision in
+layout/environment.ts and layout/layout.ts. Its stored arrow of part 4
+must also be Send. Carry that bound through tree/type.ts to both
+stored constructors and their boxed trait objects in printer/types.ts.
+Apply the same layout at every producer and consumer of the type.
+Rust checks the actual input, captured fields, result and failure for
+transfer. There is no assertion about an erased address.
+
+Use the pool of §9 through submit, without installing a private loop.
+In emit/adapters/runtime.ts and tree/expression.ts preserve the input
+and result release policies and the operation's selected failure bit.
+In printer/runtime.ts pass the invocation and the two end operations
+as plain functions. In printer/frame.ts generate the following join
+only for the selected worker entry.
+
+1. Transfer the owned input and operation into one shared, locked
+   cell. Submit a job holding that cell. On failure take and end both
+   owners in reverse order. Return the start error subject to those
+   ends. Never expose a task on rejected submission.
+2. The worker takes the pair once. If closing has already taken it,
+   return. Run the operation on the owned input. End the operation
+   even on failure. If this end fails after success, end the displaced
+   result. Preserve the complete failure or value. Publish it before
+   taking the wake right. Wake only after unlocking.
+3. The owner registers the join with §13. This queued frame owns
+   only the cell and end operations. Submission has already occurred.
+   Take a completed answer immediately. For a pending poll obtain the
+   running ticket through current and install its wake right. Mark the
+   running frame through worker before yielding pending. The queued
+   turn and any later post both use the ordinary common loop. Never
+   block the owner waiting for a thread.
+4. On closing, withdraw the right and retire the cell in one critical
+   section. End any unstarted pair or completed value on the owner.
+   Discard an unobserved execution failure. A running worker that
+   loses the race ends its late transferable value once. A stale post
+   cannot reenter the retired frame. Keep calls, ends and posts outside
+   the lock. An adapter failure retires the same cell.
+
+In test/command/host-graph.test.mjs check success, worker failure,
+a pending close and the private entries. Run installed console, DNS
+and filesystem promise calls against the same driver.
+
+Keep the closed worker call policies together in tree/type.ts. Use
+the same end function argument in printer/runtime.ts for ordinary
+task construction in printer/code.ts, a rejected input and a late
+result. The two native visibility changes are public submit in
+runtime/async/pool.rs and its re-export in runtime/async/wait.rs.
+Keep the exact native inventory in test/architecture/native.test.mjs.
