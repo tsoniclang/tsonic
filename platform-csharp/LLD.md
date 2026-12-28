@@ -300,3 +300,23 @@ and [Common_Poll](https://github.com/dotnet/runtime/blob/v11.0.0/src/native/libs
 retries EINTR. The threshold counts entries in all three interest lists.
 macOS uses [a single select](https://github.com/dotnet/runtime/blob/v11.0.0/src/native/libs/System.Native/pal_networking.c#L3095-L3105).
 There the interrupted operation still needs a typed retry before delivery.
+
+## 10. Checked endpoint lifetime
+
+The representation of §3 lives inside the runtime. Declare io.endpoint
+as an opaque identity handle. Its checked io.adopt constructor consumes
+one Socket, SafeFileHandle or generated service token. Check the exact
+closed resource union in both adoption and io.file. No Stream, numeric
+descriptor or arbitrary disposable value qualifies. io.acquire claims a
+live lease before observation. io.file lends the closed resource through
+that lease. Retain a lease for the entire native call, including every
+socket in a readiness set. Return neither the loan nor a copied resource
+to user code. Use the service token only under the matching owner.
+
+The io.close operation seals admission and invalidates registrations.
+An outstanding lease postpones disposal until the last user leaves.
+A repeated close cannot release another identity. The lease is an opaque
+platform owner. It is released on ordinary, failed and cancelled exits.
+Its one backing resource is closed exactly once by the runtime. Ready
+and reference use the same identity. Inactive handles reject new leases.
+C# needs no integer descriptor projection for a managed socket.
