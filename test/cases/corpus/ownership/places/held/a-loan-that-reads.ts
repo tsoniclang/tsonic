@@ -1,1 +1,1 @@
-export function run(): int32 { let xs: int32[] = [1, 2]; const last = (): uint32 => xs.count - 1; return xs[last()]; }
+export function run(): int32 { let xs: int32[] = [1, 2]; const last = (): uint32 => xs.len() - 1; return xs[last()]; }

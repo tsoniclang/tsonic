@@ -7,7 +7,7 @@ function make(count: Shared<Atomic<int32>>, present: boolean): Token[] | null {
     if (!present) return null;
     return [new Token(copy(count)), new Token(copy(count))];
 }
-function use(value: owned<Token[]>): int32 { return value.count === 2 ? 7 : 2; }
+function use(value: owned<Token[]>): int32 { return value.len() === 2 ? 7 : 2; }
 function* read(count: owned<Shared<Atomic<int32>>>, present: owned<boolean>, text: owned<string>): Sequence<int32> {
     const marker = new Token(copy(count));
     const next = make(count, present);

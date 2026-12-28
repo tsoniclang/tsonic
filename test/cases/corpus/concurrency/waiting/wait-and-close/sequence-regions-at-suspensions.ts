@@ -29,8 +29,8 @@ export function takeLeaves(count: uint32): int32[] {
     if (count === 0) return [];
     let seen: int32[] = [];
     for (const n of move(seq)) {
-        seen.add(n);
-        if (seen.count === count) break;
+        seen.push(n);
+        if (seen.len() === count) break;
     }
     return move(seen);
 }
@@ -39,8 +39,8 @@ export function takeNested(count: uint32): int32[] {
     if (count === 0) return [];
     let seen: int32[] = [];
     for (const n of move(seq)) {
-        seen.add(n);
-        if (seen.count === count) break;
+        seen.push(n);
+        if (seen.len() === count) break;
     }
     return move(seen);
 }

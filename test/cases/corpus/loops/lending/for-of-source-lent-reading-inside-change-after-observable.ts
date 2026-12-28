@@ -1,5 +1,5 @@
 function append(items: mut<int32[]>, value: int32): void {
-    items.add(value);
+    items.push(value);
 }
 export function run(n: int32): int32 {
     let items: int32[] = [n, n + 1];

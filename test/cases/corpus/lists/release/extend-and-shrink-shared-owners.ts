@@ -6,7 +6,7 @@ export function run(): int32 {
         let items: Shared<Item>[] = [];
         items.resize(3, seed);
         items.resize(0, seed);
-        if (log.value.load() !== 0 || items.count !== 0) return -1;
+        if (log.value.load() !== 0 || items.len() !== 0) return -1;
     }
     return log.value.load();
 }

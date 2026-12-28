@@ -1,1 +1,1 @@
-export function run(i: uint32): uint32 { let list: string[] = ["a", "b"]; switch (list[i]) { case "a": list.add("c"); default: ; } return list.count; }
+export function run(i: uint32): uint32 { let list: string[] = ["a", "b"]; switch (list[i]) { case "a": list.push("c"); default: ; } return list.len(); }

@@ -32,17 +32,17 @@
         },
         {
           "name": "in-an-added-value", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "all.add(new File())", "start": 120, "end": 139, "related": [{ "at": "File", "start": 6, "end": 10 }] }]
+          "refused": [{ "code": "FINISH02", "at": "all.push(new File())", "start": 120, "end": 140, "related": [{ "at": "File", "start": 6, "end": 10 }] }]
         },
         {
           "name": "inside-of-another-value", "library": true,
-          "refused": [{ "code": "FINISH02", "at": "all.add(new Holder())", "start": 308, "end": 329, "related": [{ "at": "Holder", "start": 80, "end": 86 }] }]
+          "refused": [{ "code": "FINISH02", "at": "all.push(new Holder())", "start": 308, "end": 330, "related": [{ "at": "Holder", "start": 80, "end": 86 }] }]
         },
         {
           "name": "in-generic-code", "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "[]", "start": 132, "end": 134, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "new Stack<File>()", "start": 262, "end": 279 }] },
-            { "code": "FINISH02", "at": "this.items.add(move(value))", "start": 189, "end": 216, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "all.push(new File())", "start": 281, "end": 301 }] }
+            { "code": "FINISH02", "at": "[]", "start": 132, "end": 134, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "new Stack<File>()", "start": 263, "end": 280 }] },
+            { "code": "FINISH02", "at": "this.items.push(move(value))", "start": 189, "end": 217, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "all.push(new File())", "start": 282, "end": 302 }] }
           ]
         }
       ]

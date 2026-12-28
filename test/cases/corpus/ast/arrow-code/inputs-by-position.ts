@@ -10,7 +10,7 @@ function term(e: ExpressionAst): string {
     if (is<WrittenValue>(e)) return e.text + ":" + kind(e.type);
     if (!is<OperationAst>(e)) throw new Error("no form");
     let inputs: string[] = [];
-    for (const input of e.inputs) inputs.add(term(input));
+    for (const input of e.inputs) inputs.push(term(input));
     return e.name + "(" + inputs.join(",") + "):" + kind(e.type);
 }
 function shown(test: FunctionAst): string { return term(test.result); }

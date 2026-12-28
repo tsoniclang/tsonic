@@ -39,7 +39,7 @@
         { "name": "an-element-for-a-list-of-the-caller", "library": true, "accepted": [] },
         {
           "name": "a-loan-for-a-list-of-the-caller", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "new View(n)", "start": 268, "end": 279, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 222, "end": 253 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new View(n)", "start": 269, "end": 280, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 223, "end": 254 }] }]
         },
         { "name": "an-input-that-a-task-keeps", "library": true, "accepted": [] },
         {

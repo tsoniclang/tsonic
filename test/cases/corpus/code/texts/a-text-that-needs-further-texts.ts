@@ -5,7 +5,7 @@ function printer(type: TypeAst): { text: string, types: TypeReference[] } {
     }
     if (is<RecordType>(type)) {
         let parts: string[] = [];
-        for (const field of type.fields) parts.add(`"${field.name}=" + print(x.${field.name}) + ";"`);
+        for (const field of type.fields) parts.push(`"${field.name}=" + print(x.${field.name}) + ";"`);
         return { text: `x => "{" + ${parts.join(" + ")} + "}"`, types: [] };
     }
     throw new Error("this type cannot be printed");

@@ -16,7 +16,7 @@ test("a call is read from the declaration, and an error without a text is still 
 });
 
 test("the interpreter checks the public alias even through another file", () => {
-    const body = "function add(ns: mut<int32[]>): uint32 { ns.add(7); return ns.count; }";
+    const body = "function add(ns: mut<int32[]>): uint32 { ns.push(7); return ns.len(); }";
     const direct = { source: body + " export { add as run };" };
     const forwarded = { modules: [
         { instance: "app", module: "entry", logical: "entry.ts", text: 'export { bump as run } from "./lib";' },
@@ -35,7 +35,7 @@ test("the interpreter checks the public alias even through another file", () => 
 });
 
 test("a mutable input gets a new place for each call", () => {
-    const source = "export function add(ns: mut<int32[]>): uint32 { ns.add(7); return ns.count; }";
+    const source = "export function add(ns: mut<int32[]>): uint32 { ns.push(7); return ns.len(); }";
     const compare = gives => evaluated({ library: true, source, calls: [{ call: "add", with: [[]], gives }] });
     assert.deepEqual(compare(1), []);
     assert.deepEqual(compare(2), [{ code: "CONST04", at: "checked0" }]);

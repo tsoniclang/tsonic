@@ -4,6 +4,6 @@ function checkedSize(x: uint32): uint32 {
 }
 function width<N extends comptime<uint32>>(): uint32 {
     const row = new int32[N === 0 ? 4 : checkedSize(N)]();
-    return row.slice(0).count;
+    return row.slice(0).len();
 }
 export function run(): uint32 { return width<0>() * 10 + width<3>(); }

@@ -246,8 +246,8 @@ export function run(): boolean { const x = new Node(); return same(x, x) && othe
 
 test("operations of a list change it", () => {
     const flow = flowOf(`
-function grow(list: mut<int32[]>): void { list.add(1); }
-function count(list: int32[]): uint32 { return list.count; }
+function grow(list: mut<int32[]>): void { list.push(1); }
+function count(list: int32[]): uint32 { return list.len(); }
 export function run(): uint32 { let list: int32[] = []; grow(list); return count(list); }
 `);
     assert.deepEqual([flow.changed("grow.list"), flow.changed("count.list")], [true, false]);
@@ -456,10 +456,10 @@ export function run(): uint32 {
     const two = "b";
     const other = "c";
     let list: View[] = [new View(one)];
-    list.add(new View(two));
+    list.push(new View(two));
     let plain: string[] = [];
-    plain.add(copy(other));
-    return list.count + plain.count;
+    plain.push(copy(other));
+    return list.len() + plain.len();
 }
 `);
     // A list that is lent for change also names itself.
@@ -481,13 +481,13 @@ export function run(): void {
 }
 `;
 const aliases = {
-    "a named loan of a list": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = kept; loan.add(new View(two)); } look(kept[1].text);",
-    "a loan of a loan": "let kept: View[] = [new View(one)]; { let first: mut<View[]> = kept; let loan: mut<View[]> = first; loan.add(new View(two)); } look(kept[1].text);",
+    "a named loan of a list": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = kept; loan.push(new View(two)); } look(kept[1].text);",
+    "a loan of a loan": "let kept: View[] = [new View(one)]; { let first: mut<View[]> = kept; let loan: mut<View[]> = first; loan.push(new View(two)); } look(kept[1].text);",
     "a named loan of a variable": "let kept = new View(one); { let loan: mut<View> = kept; loan = new View(two); } look(kept.text);",
     "a named loan of an arm": "let kept: View | null = new View(one); if (kept !== null) { let loan: mut<View> = kept; loan = new View(two); } look(kept === null ? \"\" : kept.text);",
-    "the result of a call": "let kept: View[] = [new View(one)]; same(kept).add(new View(two)); look(kept[1].text);",
-    "a named result of a call": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = same(kept); loan.add(new View(two)); } look(kept[1].text);",
-    "a field of an object": "let kept: View[] = [new View(one)]; { let loan = new Adder(kept); loan.list.add(new View(two)); } look(kept[1].text);",
+    "the result of a call": "let kept: View[] = [new View(one)]; same(kept).push(new View(two)); look(kept[1].text);",
+    "a named result of a call": "let kept: View[] = [new View(one)]; { let loan: mut<View[]> = same(kept); loan.push(new View(two)); } look(kept[1].text);",
+    "a field of an object": "let kept: View[] = [new View(one)]; { let loan = new Adder(kept); loan.list.push(new View(two)); } look(kept[1].text);",
 };
 for (const [name, body] of Object.entries(aliases)) test("what is put in through a loan for change: " + name, () => {
     const run = sourcesOf(alias(body));

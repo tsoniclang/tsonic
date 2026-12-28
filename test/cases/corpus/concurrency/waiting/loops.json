@@ -95,7 +95,7 @@
         },
         {
           "name": "it-is-moved-into-an-arrow", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "(): uint32 => l.count", "start": 143, "end": 164, "related": [{ "at": "l", "start": 123, "end": 124 }] }]
+          "refused": [{ "code": "LOAN02", "at": "(): uint32 => l.len()", "start": 143, "end": 164, "related": [{ "at": "l", "start": 123, "end": 124 }] }]
         },
         {
           "name": "another-loan-of-it-is-used-after", "library": true, "accepted": ["run"], "turn": true,

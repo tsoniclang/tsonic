@@ -112,13 +112,13 @@ export class Body {
 
     write(block) { block.add(`${this.random.of(block.writes)} = make();`); }
 
-    append(block) { block.add("x.add(make());"); }
+    append(block) { block.add("x.push(make());"); }
 
     clear(block) { block.add("x.clear();"); }
 
     remove(block) { block.add(this.random.below(2) ? "x.remove(0);" : "x.pop();"); }
 
-    replace(block) { block.add(this.random.below(2) ? "x[0] = make();" : "if (x.count > 0) x[0] = make();"); }
+    replace(block) { block.add(this.random.below(2) ? "x[0] = make();" : "if (x.len() > 0) x[0] = make();"); }
 
     give(block) {
         const name = this.random.of(block.here);
@@ -171,7 +171,7 @@ export class Body {
 
     ask(block, number) {
         const on = this.random.of(block.reads);
-        if (!this.copyable) return block.add(`if (${on}.count > 0) probe<⟨T⟩>(log, ${on}[0]);`);
+        if (!this.copyable) return block.add(`if (${on}.len() > 0) probe<⟨T⟩>(log, ${on}[0]);`);
         const id = this.random.below(2) === 1, without = { without: on };
         const yes = [id ? `note(log, ${on}.id);` : "note(log, 44);", ...this.perhaps(block, without)];
         const no = this.random.below(2) ? this.inner(block, without) : id ? [`note(log, ${number});`] : [];

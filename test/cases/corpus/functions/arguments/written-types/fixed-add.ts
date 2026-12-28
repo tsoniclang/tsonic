@@ -1,1 +1,1 @@
-export function f(): void { let a = [1]; a.add(2); }
+export function f(): void { let a = [1]; a.push(2); }

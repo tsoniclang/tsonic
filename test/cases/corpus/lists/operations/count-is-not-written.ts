@@ -1,1 +1,1 @@
-export function run(a: mut<int32[]>): void { a.count = 0; }
+export function run(a: mut<int32[]>): void { a.len() = 0; }

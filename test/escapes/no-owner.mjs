@@ -44,7 +44,7 @@ const ways = [
     ["local", p => `const b = move(${p});`],
     ["input", p => `take(move(${p}));`],
     ["receiver", p => `move(${p}).eat();`],
-    ["element", p => `let all: K[] = []; all.add(move(${p}));`],
+    ["element", p => `let all: K[] = []; all.push(move(${p}));`],
     ["constructor", p => `const h1 = new Has(move(${p}));`],
     ["one path", p => `if (c) take(move(${p}));`],
     ["one of two values", p => `const b = c ? move(${p}) : make(log);`],

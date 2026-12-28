@@ -8,8 +8,8 @@ export function run(first: boolean): uint32 {
     let part: Shared<Node<int32>>[] = [new Shared<Node<int32>>(new Node<int32>(2))];
     let count: uint32 = 0;
     try {
-        if (first) { whole.clear(); count = part.count; part.clear(); }
-        else { part.clear(); count = whole.count; whole.clear(); }
-        return 100 * count + 10 * whole.count + part.count;
+        if (first) { whole.clear(); count = part.len(); part.clear(); }
+        else { part.clear(); count = whole.len(); whole.clear(); }
+        return 100 * count + 10 * whole.len() + part.len();
     } catch (e) { return 999; }
 }

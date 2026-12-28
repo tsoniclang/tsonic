@@ -10,7 +10,7 @@ function at<T>(union: TypeAst, position: uint32): void {
     if (!union.members[position].same(list.element)) throw new Error("another order");
 }
 function whole(union: TypeAst, members: uint32, absent: boolean): void {
-    if (!is<UnionType>(union) || union.members.count !== members || union.absent !== absent) throw new Error("other members");
+    if (!is<UnionType>(union) || union.members.len() !== members || union.absent !== absent) throw new Error("other members");
 }
 `;
 const basics = ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "float16", "bfloat16", "float32", "float64", "string", "null"];

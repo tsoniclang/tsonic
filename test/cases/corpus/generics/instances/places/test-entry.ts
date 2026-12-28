@@ -1,5 +1,5 @@
 function tag<T>(items: Map<string, T>): int32 {
-    if (!items.has("n")) return 0;
+    if (!items.containsKey("n")) return 0;
     return is<int32>(items["n"]) ? 1 : 2;
 }
 export function run(): int32 {

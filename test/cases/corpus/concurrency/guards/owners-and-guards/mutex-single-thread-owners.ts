@@ -6,7 +6,7 @@ class State {
 }
 function put(state: Shared<Mutex<State>>, name: string, age: int32): void {
     using guard = state.value.lock();
-    guard.value.names.add(name);
+    guard.value.names.push(name);
     guard.value.ages.set(name, age);
 }
 export function owners(): string {
@@ -16,13 +16,13 @@ export function owners(): string {
     put(second, "b", 2);
     put(first, "a", 3);
     using guard = second.value.lock();
-    return `${guard.value.names.join("+")} ${guard.value.ages.count} ${guard.value.ages.get("a") ?? 0}`;
+    return `${guard.value.names.join("+")} ${guard.value.ages.len()} ${guard.value.ages.get("a") ?? 0}`;
 }
 export function called(): int32 {
     const state = new Shared<Mutex<State>>(new Mutex<State>(new State()));
     for (const by of [1, 2, 3]) {
         using guard = state.value.lock();
-        guard.value.calls.add(new Shared<(value: int32) => int32>(move(value => value * by)));
+        guard.value.calls.push(new Shared<(value: int32) => int32>(move(value => value * by)));
     }
     using guard = state.value.lock();
     let sum: int32 = 0;
@@ -46,11 +46,11 @@ export function thrown(): uint32 {
     const list = new Mutex<string[]>([]);
     try {
         using guard = list.lock();
-        guard.value.add("kept");
+        guard.value.push("kept");
         throw new Error("stop");
     } catch (error) {}
     using guard = list.lock();
-    return guard.value.count;
+    return guard.value.len();
 }
 class Listeners {
     rows: Map<int32, Shared<() => void>>;
@@ -61,7 +61,7 @@ function emit(all: Shared<Mutex<Listeners>>): void {
     let now: Shared<() => void>[] = [];
     {
         using guard = all.value.lock();
-        for (const row of guard.value.rows) now.add(copy(row.value));
+        for (const row of guard.value.rows) now.push(copy(row.value));
     }
     for (const listener of now) listener.value();
 }
@@ -70,7 +70,7 @@ function listen(all: Shared<Mutex<Listeners>>, seen: Shared<Mutex<string[]>>, na
     const own = all.weak();
     const log = copy(seen);
     const run = move(() => {
-        { using guard = log.value.lock(); guard.value.add(name); }
+        { using guard = log.value.lock(); guard.value.push(name); }
         const live = own.upgrade();
         if (live !== null && once) { using guard = live.value.lock(); guard.value.rows.remove(id); }
     });

@@ -77,11 +77,11 @@
         },
         {
           "name": "in-a-class-without-parameters-with-a-loan", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(w)", "start": 342, "end": 349, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 260, "end": 291 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "move(w)", "start": 343, "end": 350, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 260, "end": 291 }] }]
         },
         {
           "name": "in-a-list-with-a-loan", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(w)", "start": 333, "end": 340, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 228, "end": 259 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "move(w)", "start": 334, "end": 341, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 228, "end": 259 }] }]
         },
         { "name": "in-a-list", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [3], "gives": 3 }] }
       ]

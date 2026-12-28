@@ -49,7 +49,7 @@ const lenders = [
 
 const stores = [
     { id: "field", write: (p, x) => `${p}.f = ${x};`, read: (p, read) => read(`${p}.f`) },
-    { id: "list", copied: false, write: (p, x) => `${p}.l.add(${x});`, read: (p, read) => read(`${p}.l[0]`) },
+    { id: "list", copied: false, write: (p, x) => `${p}.l.push(${x});`, read: (p, read) => read(`${p}.l[0]`) },
     { id: "whole", copied: true, write: (p, x) => `{ let v: mut<V> = ${p}; v = new V(${x}); }`, read: (p, read) => read(`${p}.f`) },
     { id: "loan", write: (p, x) => `{ let v: mut<V> = ${p}; v.f = ${x}; }`, read: (p, read) => read(`${p}.f`) },
 ];

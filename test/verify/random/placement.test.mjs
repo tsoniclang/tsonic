@@ -284,7 +284,7 @@ test("an incoming element uses the saved index and requires a stable list throug
     assert.equal(trace(source, observe), true);
     assert.equal(trace(source.replace("xs[index(j)]", "copy(xs[index(j)])"), observe), false);
     const changed = source.replace("xs: string[]", "xs: mut<string[]>").replace("shift(j)", "grow(xs)");
-    assert.equal(trace("function grow(xs: mut<string[]>): uint32 { xs.add(\"next\"); return xs.count; } " + changed, observe), false);
+    assert.equal(trace("function grow(xs: mut<string[]>): uint32 { xs.push(\"next\"); return xs.len(); } " + changed, observe), false);
 });
 
 test("a checked payload supplies a read until the union can change", async () => {

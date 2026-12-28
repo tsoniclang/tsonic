@@ -13,7 +13,7 @@ export function go(kind: int32): string {
     map.set("a", kind === 0 ? "x" : copy(table));
     let many = new Many();
     // A list that changes has no copy.
-    many.ids.add(4);
+    many.ids.push(4);
     map.set("b", move(many));
     map.set("c", new Item(1));
     let all = "";

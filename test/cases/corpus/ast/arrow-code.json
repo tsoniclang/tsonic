@@ -17,7 +17,7 @@
           "name": "a-type-parameter-and-an-ast-parameter-from-outside", "library": true,
           "refused": [
             { "code": "AST04", "at": "N", "start": 129, "end": 130, "related": [], "reason": "The code of an arrow for an ast parameter knows only the parameters of the arrow. Pass the value as an input of the function." },
-            { "code": "AST04", "at": "test.inputs.count", "start": 211, "end": 228, "related": [], "reason": "An AST does not have this form. The handbook lists the operations that it has." }
+            { "code": "AST04", "at": "test.inputs.len()", "start": 211, "end": 228, "related": [], "reason": "An AST does not have this form. The handbook lists the operations that it has." }
           ]
         },
         {
@@ -30,7 +30,7 @@
             { "code": "AST04", "at": "u.age > 1 ? true : false", "start": 533, "end": 557, "related": [], "reason": "An AST does not have this form. The handbook lists the operations that it has." },
             { "code": "AST04", "at": "`${u.age}`", "start": 581, "end": 591, "related": [], "reason": "An AST does not have this form. The handbook lists the operations that it has." },
             { "code": "AST04", "at": "u.tags[0]", "start": 623, "end": 632, "related": [], "reason": "An AST does not have this form. The handbook lists the operations that it has." },
-            { "code": "AST04", "at": "u.tags.count", "start": 664, "end": 676, "related": [], "reason": "An AST does not have this form. The handbook lists the operations that it has." },
+            { "code": "AST04", "at": "u.tags.len()", "start": 664, "end": 676, "related": [], "reason": "An AST does not have this form. The handbook lists the operations that it has." },
             { "code": "AST04", "at": "u.name.isEmpty", "start": 704, "end": 718, "related": [], "reason": "An AST does not have this form. The handbook lists the operations that it has." },
             { "code": "AST04", "at": "{ age }", "start": 738, "end": 745, "related": [], "reason": "An AST has inputs and no patterns. Give the input one name." },
             { "code": "AST04", "at": "is<User>(u)", "start": 781, "end": 792, "related": [], "reason": "An AST does not have this form. The handbook lists the operations that it has." },

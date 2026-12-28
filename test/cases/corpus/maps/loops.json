@@ -84,7 +84,7 @@
         { "name": "a-key-that-is-kept", "library": true, "accepted": ["run"] },
         {
           "name": "a-value-that-cannot-be-copied-stays", "library": true,
-          "refused": [{ "code": "BODY04", "at": "entry.value", "start": 168, "end": 179, "related": [{ "at": "entry", "start": 144, "end": 149 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }]
+          "refused": [{ "code": "BODY04", "at": "entry.value", "start": 169, "end": 180, "related": [{ "at": "entry", "start": 144, "end": 149 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }]
         },
         {
           "name": "map-values-lent-read-map-unchanged", "library": true, "accepted": ["run"],

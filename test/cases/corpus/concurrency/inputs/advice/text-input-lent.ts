@@ -1,1 +1,1 @@
-async function wait(): Task<void> {} export async function f(name: string[]): Task<int32> { await wait(); return name.count === 1 ? 1 : 0; }
+async function wait(): Task<void> {} export async function f(name: string[]): Task<int32> { await wait(); return name.len() === 1 ? 1 : 0; }

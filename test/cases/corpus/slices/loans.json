@@ -5,7 +5,7 @@
       "cases": [
         {
           "name": "it-is-not-changed-while-a-part-reads", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "part[0]", "start": 110, "end": 117, "related": [{ "at": "const part = items.slice(1);", "start": 60, "end": 88 }] }]
+          "refused": [{ "code": "LOAN02", "at": "part[0]", "start": 111, "end": 118, "related": [{ "at": "const part = items.slice(1);", "start": 60, "end": 88 }] }]
         },
         {
           "name": "its-elements-are-not-changed-either", "library": true,

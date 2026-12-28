@@ -1,7 +1,7 @@
 class Ring<N extends comptime<uint32>> {
     static readonly width = N * 2;
     buffer(): int32[Ring.width] { return new int32[Ring.width](); }
-    read(a: int32[Ring.width]): uint32 { return a.slice(0).count; }
+    read(a: int32[Ring.width]): uint32 { return a.slice(0).len(); }
 }
 function read<N extends comptime<uint32>>(): uint32 {
     const item = new Ring<N>();

@@ -263,7 +263,7 @@ class Walk {
     i: uint32;
     constructor(values: int32[]) { this.values = values; this.i = 0; }
     [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
-        if (this.i === this.values.count) return null;
+        if (this.i === this.values.len()) return null;
         const position = this.i;
         this.i += 1;
         return this.values[position];
@@ -590,6 +590,6 @@ test("a device body needs a matching definition even on an unused method", () =>
 test("a method body preserves the barrier at the caller and checks the implementation", () => {
     const divergent = implementedDevice({ role: "barrier", call: "if (x.index !== 0) { const n = x.pick<uint32>(1); }" });
     assert.ok(divergent.diagnostics.some(d => d.code === "KERNEL04" && d.site.path === "entry.ts"), JSON.stringify(divergent.diagnostics));
-    const bad = implementedDevice({ body: "let data: uint32[] = []; data.add(1); return value;" });
+    const bad = implementedDevice({ body: "let data: uint32[] = []; data.push(1); return value;" });
     assert.ok(bad.diagnostics.some(d => d.code === "KERNEL02" && d.site.path === "helper.ts"), JSON.stringify(bad.diagnostics));
 });

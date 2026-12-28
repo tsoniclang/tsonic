@@ -12,7 +12,7 @@ function text(type: TypeAst): string {
 }
 function next(reference: TypeReference): string {
     const type = ast(reference);
-    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);
+    return is<ClassType>(type) ? `class with ${type.fields.len()}` : text(type);
 }
 const shown: string = comptime(text(ast<{ a: int32[], b: int32[0], c: int32[3], d: string[2][][1] }>()));
 export function run(): string { return shown; }

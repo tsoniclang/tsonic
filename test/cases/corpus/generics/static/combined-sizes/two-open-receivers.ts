@@ -5,6 +5,6 @@ class Ring<N extends comptime<uint32>> {
 function both<X extends comptime<uint32>, Y extends comptime<uint32>>(): uint32 {
     const one = new Ring<X>().make();
     const two = new Ring<Y>().make();
-    return one.slice(0).count * 10 + two.slice(0).count;
+    return one.slice(0).len() * 10 + two.slice(0).len();
 }
 export function run(): uint32 { return both<3,4>(); }

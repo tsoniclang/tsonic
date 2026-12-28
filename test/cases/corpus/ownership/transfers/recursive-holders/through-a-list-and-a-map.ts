@@ -10,5 +10,5 @@
 }
 export function run(): int32 {
     const node = new Node();
-    return int32(node.children.value.count) + int32(node.byKey.value.count);
+    return int32(node.children.value.len()) + int32(node.byKey.value.len());
 }

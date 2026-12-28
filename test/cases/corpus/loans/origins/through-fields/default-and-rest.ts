@@ -5,7 +5,7 @@ class Stereo implements ImplicitlyCopyable {
 }
 function take<T extends ImplicitlyCopyable>(items: owned<T[]>, fallback: T): origins<T, items | fallback> {
     const [first = fallback, ...rest] = move(items);
-    if (rest.count === 0) return first;
+    if (rest.len() === 0) return first;
     return rest[0];
 }
 export function run(a: int32, b: int32): int32 {

@@ -105,19 +105,19 @@ function condition(e: ExpressionAst, args: mut<string[]>): string {
     const value = argument(right);
     if (op === "LIKE") {
         if (k !== "string") throw new Error("expected text");
-        args.add("prefix(" + value + ")");
+        args.push("prefix(" + value + ")");
         return field + " LIKE ? ESCAPE '!'";
     }
-    args.add(value);
+    args.push(value);
     return field + " " + op + " ?";
 }
 
 function query(test: FunctionAst): SqlCode {
     let args: string[] = [];
     const sql = condition(test.result, args);
-    let text = test.inputs.count === 1 ? "() => {" : "(p) => {";
+    let text = test.inputs.len() === 1 ? "() => {" : "(p) => {";
     text += "let a:SqlValue[]=[];";
-    for (const arg of args) text += "a.add(" + arg + ");";
+    for (const arg of args) text += "a.push(" + arg + ");";
     text += "return { text:" + sourceString(sql) + ", values:move(a) };}";
     return { text: text, types: [] };
 }

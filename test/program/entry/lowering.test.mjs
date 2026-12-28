@@ -53,7 +53,7 @@ function needs(program, name, local) {
 test("read views share a parameter without joining independent lists", () => {
     const program = compile(`
         function sum(xs: int32[]): int32 { let n: int32 = 0; for (const x of xs) n += x; return n; }
-        function grow(xs: mut<int32[]>): void { xs.add(4); }
+        function grow(xs: mut<int32[]>): void { xs.insert(4); }
         export function run(): int32 {
             const xs: int32[] = [1, 2, 3];
             let ys: int32[] = [1, 2];
@@ -101,12 +101,12 @@ test("an immediate change through an element requires a projection but no growth
 
 test("a whole range passed as a slice needs a view and a saved loan stays unknown", () => {
     const program = compile(`
-        function size(xs: Slice<int32>): uint32 { return xs.count; }
+        function size(xs: Slice<int32>): uint32 { return xs.len(); }
         export function run(): uint32 {
             const xs: int32[] = [1, 2];
             const ys: int32[] = [3, 4];
             const saved: borrow<int32[]> = ys;
-            return size(xs) + saved.count;
+            return size(xs) + saved.len();
         }`);
     assert.deepEqual(needs(program, "run", "xs"), ["readProjection"]);
     assert.equal(needs(program, "run", "ys"), null);
@@ -357,7 +357,7 @@ test("a waiting producer prevents proof and a background call supplies no await"
 
 test("walk each holder independently to compare groups and directed read demands", () => {
     const program = compile(`
-        function size(xs: int32[]): uint32 { return xs.count; }
+        function size(xs: int32[]): uint32 { return xs.len(); }
         function grow(values: mut<int32[]>): void { values.resize(5, 0); }
         function relay(arg: mut<int32[]>): void { grow(arg); }
         export function run(p: boolean): uint32 {
@@ -369,7 +369,7 @@ test("walk each holder independently to compare groups and directed read demands
             if (p) dest = move(b);
             relay(dest);
             c.reserve(8);
-            return size(c) + size(dest) + d.count;
+            return size(c) + size(dest) + d.len();
         }`);
     const at = storageOf(program);
     const holders = ["run.a", "run.b", "run.dest", "run.c", "run.d", "relay.arg", "grow.values", "size.xs"];
@@ -408,12 +408,12 @@ test("field, capture, indirect call and external change all require general list
             let field: int32[] = [1];
             const bag = new Bag(move(field));
             const captured: int32[] = [2];
-            const read = (): uint32 => captured.count;
+            const read = (): uint32 => captured.len();
             let indirect: int32[] = [3];
             callback(indirect);
             let outside: int32[] = [4];
             update(outside);
-            return read() + bag.items.count;
+            return read() + bag.items.len();
         }`, {
         text: "export declare function update(xs: mut<int32[]>): void;",
         named: [{ id: "native#update", name: "update", facts: {

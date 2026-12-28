@@ -16,11 +16,11 @@
         },
         {
           "name": "list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(h)", "start": 255, "end": 262, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 188, "end": 219 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "move(h)", "start": 256, "end": 263, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 188, "end": 219 }] }]
         },
         {
           "name": "used-after-the-local", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "h.f[0]", "start": 263, "end": 269, "related": [{ "at": "let h = new L();", "start": 175, "end": 191 }] }]
+          "refused": [{ "code": "LOAN02", "at": "h.f[0]", "start": 264, "end": 270, "related": [{ "at": "let h = new L();", "start": 175, "end": 191 }] }]
         },
         {
           "name": "behind-two-loans", "library": true,
@@ -32,7 +32,7 @@
         },
         {
           "name": "a-slice-of-a-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "move(h)", "start": 339, "end": 346, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 254, "end": 285 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "move(h)", "start": 340, "end": 347, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 254, "end": 285 }] }]
         },
         {
           "name": "one-of-two-inputs", "library": true,
@@ -60,7 +60,7 @@
         },
         {
           "name": "a-list-in-a-member", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 197, "end": 210, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 139, "end": 170 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "() => n.value", "start": 198, "end": 211, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 139, "end": 170 }] }]
         },
         {
           "name": "a-loan-of-a-field", "library": true,
@@ -114,7 +114,7 @@
         },
         {
           "name": "add-loan-can-reach-either-matching-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "replace(h.b, [])", "start": 280, "end": 296, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 213, "end": 244 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "replace(h.b, [])", "start": 281, "end": 297, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 213, "end": 244 }] }]
         },
         { "name": "update-loan-excludes-map-of-same-values", "library": true, "accepted": ["run"] },
         {
@@ -123,7 +123,7 @@
         },
         {
           "name": "update-loan-can-reach-either-matching-list", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "replace(h.b, [])", "start": 298, "end": 314, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 213, "end": 244 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "replace(h.b, [])", "start": 299, "end": 315, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 213, "end": 244 }] }]
         },
         { "name": "field-after-index-keeps-map-independent", "library": true, "accepted": ["run"] },
         {

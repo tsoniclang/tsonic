@@ -142,7 +142,7 @@ class Reader {
         let parts: string[] = [];
         if (this.peek() !== 93) {
             while (true) {
-                parts.add(this.value());
+                parts.push(this.value());
                 this.space();
                 if (this.peek() !== 44) break;
                 this.take();
@@ -160,7 +160,7 @@ class Reader {
             while (true) {
                 this.space();
                 const name = this.text();
-                if (parts.has(name)) throw new Error("duplicate field");
+                if (parts.containsKey(name)) throw new Error("duplicate field");
                 this.space();
                 this.expect(58);
                 const raw = this.value();
@@ -224,26 +224,26 @@ function scalarBody(n: string, reading: boolean): string {
 }
 
 function sequenceBody(t: ListType | ArrayType, reading: boolean): string {
-    if (!reading) return 'let a:string[]=[]; for(const v of x) a.add(stringify<J0>(v)); return "["+a.join(",")+"]";';
+    if (!reading) return 'let a:string[]=[]; for(const v of x) a.push(stringify<J0>(v)); return "["+a.join(",")+"]";';
     if (is<ListType>(t)) {
-        return "let a:J0[]=[]; for(const v of elements(s)) a.add(parse<J0>(v)); return move(a);";
+        return "let a:J0[]=[]; for(const v of elements(s)) a.push(parse<J0>(v)); return move(a);";
     }
     let parts: string[] = [];
-    for (let i: uint32 = 0; i < t.length; i += 1) parts.add(`parse<J0>(a[${i}])`);
-    return `const a=elements(s); if(a.count!==${t.length}) throw new Error("array length"); return [${parts.join(",")}];`;
+    for (let i: uint32 = 0; i < t.length; i += 1) parts.push(`parse<J0>(a[${i}])`);
+    return `const a=elements(s); if(a.len()!==${t.length}) throw new Error("array length"); return [${parts.join(",")}];`;
 }
 
 function mapBody(reading: boolean): string {
     // An array of pairs keeps integer and boolean keys distinct from strings.
-    if (!reading) return 'let a:string[]=[]; for(const e of x) a.add("["+stringify<J0>(e.key)+","+stringify<J1>(e.value)+"]"); return "["+a.join(",")+"]";';
-    return 'let m=new Map<J0,J1>(); for(const raw of elements(s)){ const p=elements(raw); if(p.count!==2) throw new Error("expected pair"); '
-        + 'const k=parse<J0>(p[0]); if(m.has(k)) throw new Error("duplicate key"); m.set(k,parse<J1>(p[1])); } return move(m);';
+    if (!reading) return 'let a:string[]=[]; for(const e of x) a.push("["+stringify<J0>(e.key)+","+stringify<J1>(e.value)+"]"); return "["+a.join(",")+"]";';
+    return 'let m=new Map<J0,J1>(); for(const raw of elements(s)){ const p=elements(raw); if(p.len()!==2) throw new Error("expected pair"); '
+        + 'const k=parse<J0>(p[0]); if(m.containsKey(k)) throw new Error("duplicate key"); m.set(k,parse<J1>(p[1])); } return move(m);';
 }
 
 function unionBody(t: UnionType, reading: boolean): string {
     let body = "";
     if (t.absent) body = reading ? 'if(s==="null") return null;' : 'if(x===null) return "null";';
-    for (let i: uint32 = 0; i < t.members.count; i += 1) {
+    for (let i: uint32 = 0; i < t.members.len(); i += 1) {
         if (reading) body += `try { return parse<J${i}>(s); } catch(e) {} `;
         else body += `if(is<J${i}>(x)) return stringify<J${i}>(x); `;
     }
@@ -257,40 +257,40 @@ function objectBody(t: RecordType | ClassType, refs: mut<TypeReference[]>, readi
         if (t.hidden) throw new Error("hidden fields");
         const ctor: borrow<ConstructorAst | null> = t.construction;
         if (ctor === null) throw new Error("no public construction");
-        if (ctor.missing.count !== 0) throw new Error("missing constructor input");
+        if (ctor.missing.len() !== 0) throw new Error("missing constructor input");
         if (reading && t.finish) throw new Error("finish obligation");
         if (reading) {
             for (const input of ctor.inputs) {
                 const key = quote(input.name);
-                body += `if(!m.has(${key})) throw new Error("missing field");`;
-                parts.add(`parse<J${refs.count}>(m[${key}])`);
-                refs.add(input.type);
+                body += `if(!m.containsKey(${key})) throw new Error("missing field");`;
+                parts.push(`parse<J${refs.len()}>(m[${key}])`);
+                refs.push(input.type);
             }
-            body += `if(m.count!==${parts.count}) throw new Error("unknown field");`;
+            body += `if(m.len()!==${parts.len()}) throw new Error("unknown field");`;
             return body + `return new T(${parts.join(",")});`;
         }
     }
     // Read record fields in layout order. Class output uses declaration order.
     if (is<ClassType>(t)) {
         for (const f of t.fields) {
-            parts.add(`${quote(quote(f.name) + ":")}+stringify<J${refs.count}>(x.${f.name})`);
-            refs.add(f.type);
+            parts.push(`${quote(quote(f.name) + ":")}+stringify<J${refs.len()}>(x.${f.name})`);
+            refs.push(f.type);
         }
     } else {
         for (const f of t.fields) {
             const key = quote(f.name);
             if (reading) {
-                body += `if(!m.has(${key})) throw new Error("missing field");`;
-                parts.add(`${f.name}:parse<J${refs.count}>(m[${key}])`);
-            } else parts.add(`${quote(quote(f.name) + ":")}+stringify<J${refs.count}>(x.${f.name})`);
-            refs.add(f.type);
+                body += `if(!m.containsKey(${key})) throw new Error("missing field");`;
+                parts.push(`${f.name}:parse<J${refs.len()}>(m[${key}])`);
+            } else parts.push(`${quote(quote(f.name) + ":")}+stringify<J${refs.len()}>(x.${f.name})`);
+            refs.push(f.type);
         }
     }
     if (reading) {
-        body += `if(m.count!==${parts.count}) throw new Error("unknown field");`;
+        body += `if(m.len()!==${parts.len()}) throw new Error("unknown field");`;
         return body + `return {${parts.join(",")}};`;
     }
-    if (parts.count === 0) return 'return "{}";';
+    if (parts.len() === 0) return 'return "{}";';
     return 'return "{"+' + parts.join(' + "," + ') + '+"}";';
 }
 
@@ -299,24 +299,24 @@ function jsonCode(t: TypeAst, reading: boolean): JsonCode {
     let body = "";
     if (is<BasicType>(t)) body = scalarBody(t.name, reading);
     else if (is<ListType>(t)) {
-        refs.add(t.element);
+        refs.push(t.element);
         body = sequenceBody(t, reading);
     } else if (is<ArrayType>(t)) {
-        refs.add(t.element);
+        refs.push(t.element);
         body = sequenceBody(t, reading);
     } else if (is<MapType>(t)) {
-        refs.add(t.key);
-        refs.add(t.value);
+        refs.push(t.key);
+        refs.push(t.value);
         body = mapBody(reading);
     } else if (is<UnionType>(t)) {
-        for (const member of t.members) refs.add(member);
+        for (const member of t.members) refs.push(member);
         body = unionBody(t, reading);
     } else if (is<ClassType>(t)) body = objectBody(t, refs, reading);
     else if (is<RecordType>(t)) body = objectBody(t, refs, reading);
     else throw new Error("unknown JSON node");
     let names: string[] = [];
-    for (let i: uint32 = 0; i < refs.count; i += 1) names.add(`J${i}`);
-    const head = names.count === 0 ? "" : "<" + names.join(",") + ">";
+    for (let i: uint32 = 0; i < refs.len(); i += 1) names.push(`J${i}`);
+    const head = names.len() === 0 ? "" : "<" + names.join(",") + ">";
     const text = head + (reading ? "(s)" : "(x)") + " => {" + body + "}";
     return { text: text, types: move(refs) };
 }

@@ -369,7 +369,7 @@ class Walk {
     i: uint32;
     constructor(values: int32[]) { this.values = values; this.i = 0; }
     [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
-        if (this.i === this.values.count) return null;
+        if (this.i === this.values.len()) return null;
         const position = this.i;
         this.i += 1;
         return this.values[position];

@@ -44,13 +44,13 @@ function collections(): void {
     let named = new Named();
     for (let i: int32 = 0; i < depth; i += 1) {
         let outer = new Many();
-        outer.rows.add(move(many));
+        outer.rows.push(move(many));
         many = move(outer);
         let other = new Named();
         other.rows.set(i, move(named));
         named = move(other);
     }
-    print(`${many.rows.count} ${named.rows.count}`);
+    print(`${many.rows.len()} ${named.rows.len()}`);
 }
 
 function unions(): void {

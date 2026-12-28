@@ -5,7 +5,7 @@ function work(): int32 {
     v = null;
     const a = items[0];
     const b = items[1];
-    return int32(items.count) * 100 + (a ?? 0) * 10 + (b ?? 0);
+    return int32(items.len()) * 100 + (a ?? 0) * 10 + (b ?? 0);
 }
 const answer: int32 = work();
 export function run(): int32 { return answer; }

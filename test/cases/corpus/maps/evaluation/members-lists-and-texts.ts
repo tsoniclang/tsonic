@@ -23,12 +23,12 @@ export function run(): string {
     add(inner, "y", true);
     let all = new JsonObject();
     let items: JsonValue[] = [];
-    items.add("one");
-    items.add(move(inner));
+    items.push("one");
+    items.push(move(inner));
     add(all, "list", new JsonList(move(items)));
     add(all, "name", "old");
     add(all, "last", 1.5);
     add(all, "name", "new");
-    if (all.members.has("name")) { const member: borrow<JsonMember> = all.members["name"]; if (member.value !== null && is<string>(member.value)) return write(all) + member.value; }
+    if (all.members.containsKey("name")) { const member: borrow<JsonMember> = all.members["name"]; if (member.value !== null && is<string>(member.value)) return write(all) + member.value; }
     return "";
 }

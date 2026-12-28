@@ -43,11 +43,11 @@
       "cases": [
         {
           "name": "fixed-size", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "count", "start": 57, "end": 62, "actual": "Array", "actualSource": "string[1]", "spelling": "count", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
+          "refused": [{ "code": "FIELD04", "at": "len", "start": 57, "end": 60, "actual": "Array", "actualSource": "string[1]", "spelling": "len", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
         },
         {
           "name": "fixed-add", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "add", "start": 43, "end": 46, "actual": "Array", "actualSource": "int32[1]", "spelling": "add", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
+          "refused": [{ "code": "FIELD04", "at": "push", "start": 43, "end": 47, "actual": "Array", "actualSource": "int32[1]", "spelling": "push", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
         },
         {
           "name": "other-name", "library": true,
@@ -59,7 +59,7 @@
         },
         {
           "name": "may-be-null", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "count", "start": 58, "end": 63, "actual": "Union", "actualSource": "string[] | null", "spelling": "count", "reason": "The value can be null. Test it with === null first, or say with ?? what counts instead." }]
+          "refused": [{ "code": "FIELD04", "at": "len", "start": 58, "end": 61, "actual": "Union", "actualSource": "string[] | null", "spelling": "len", "reason": "The value can be null. Test it with === null first, or say with ?? what counts instead." }]
         },
         {
           "name": "union", "library": true,

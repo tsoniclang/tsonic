@@ -39,7 +39,7 @@
       },
       {
         "name": "a-set-has-items", "library": true,
-        "refused": [{ "code": "PATTERN01", "at": "{ key }", "start": 130, "end": 137, "related": [{ "at": "set", "start": 141, "end": 144 }] }]
+        "refused": [{ "code": "PATTERN01", "at": "{ key }", "start": 133, "end": 140, "related": [{ "at": "set", "start": 144, "end": 147 }] }]
       },
       {
         "name": "a-rest-of-a-lent-item", "library": true,

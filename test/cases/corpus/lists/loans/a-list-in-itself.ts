@@ -1,1 +1,1 @@
-export function run(all: owned<int32[][]>): void { let a = move(all); a.add(move(a[0])); }
+export function run(all: owned<int32[][]>): void { let a = move(all); a.push(move(a[0])); }

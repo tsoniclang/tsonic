@@ -81,7 +81,7 @@ test("P1 scalar and module constants agree with their declared types", () => {
 test("P1 list components use the element type, even when no body reads the element", () => {
     const program = candidate(`
         const a: int32[] = [2];
-        export function size(): uint32 { return a.count; }
+        export function size(): uint32 { return a.len(); }
         export function flag(): boolean { return true; }
     `);
     corrupt(program, (rows, named) => {

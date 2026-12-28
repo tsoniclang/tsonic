@@ -47,22 +47,22 @@ function xmlCode(t: TypeAst, root: boolean): XmlCode {
         let parts: string[] = [];
         for (const f of t.fields) {
             xmlName(f.name);
-            const key = `XmlField${refs.count}`;
-            names.add(key);
-            refs.add(f.type);
-            parts.add(`element<${key}>("${f.name}",x.${f.name})`);
+            const key = `XmlField${refs.len()}`;
+            names.push(key);
+            refs.push(f.type);
+            parts.push(`element<${key}>("${f.name}",x.${f.name})`);
         }
-        const inside = parts.count === 0 ? '""' : parts.join(" + ");
+        const inside = parts.len() === 0 ? '""' : parts.join(" + ");
         body = "return wrapped(tag," + inside + ");";
     } else if (root) throw new Error("expected XML record");
     else if (is<ListType>(t)) {
-        refs.add(t.element);
-        names.add("XmlItem");
+        refs.push(t.element);
+        names.push("XmlItem");
         body = 'let out=""; for(const v of x) out+=element<XmlItem>(tag,v); return out;';
     } else if (is<BasicType>(t)) {
         body = "return wrapped(tag," + xmlScalar(t.name) + ");";
     } else throw new Error("unsupported XML node");
-    const head = names.count === 0 ? "" : "<" + names.join(",") + ">";
+    const head = names.len() === 0 ? "" : "<" + names.join(",") + ">";
     return { text: head + "(tag,x) => {" + body + "}", types: move(refs) };
 }
 

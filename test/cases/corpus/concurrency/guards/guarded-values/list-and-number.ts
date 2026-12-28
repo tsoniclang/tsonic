@@ -19,6 +19,6 @@ export function pair(a: Mutex<int32>, b: Mutex<int32>): int32 {
     return first.value + second.value;
 }
 export function names(): Mutex<string[]> { return new Mutex<string[]>(["a"]); }
-export function name(m: Mutex<string[]>, text: string): uint32 { using guard = m.lock(); guard.value.add(text); return guard.value.count; }
+export function name(m: Mutex<string[]>, text: string): uint32 { using guard = m.lock(); guard.value.push(text); return guard.value.len(); }
 export function append(): uint32 { return name(names(), "b"); }
 export function change(): int32[] { const m = create(1); return [update(m, 1), update(m, 1)]; }

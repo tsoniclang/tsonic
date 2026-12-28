@@ -114,7 +114,7 @@ class Bodies {
         const arms = env.get(x);
         if ((arms & gone) !== 0 || (arms & tx) === 0 || this.how.lent || this.how.fresh && x.startsWith("this.")) return;
         env.set(x, arms & ~tx | gone);
-        if (this.how.generic) out.push(node("statement", `if (!is<K | P>(${x})) { if (${x} !== null) taken.add(move(${x})); }`));
+        if (this.how.generic) out.push(node("statement", `if (!is<K | P>(${x})) { if (${x} !== null) taken.push(move(${x})); }`));
         else out.push(node("statement", this.pick(4) === 0 ? `put(move(${x}));` : `if (is<Tx>(${x})) move(${x}).end();`));
     }
 

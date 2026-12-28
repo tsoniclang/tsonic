@@ -38,7 +38,7 @@ interface Thing { size(): int32; }
 class Item implements Thing { b: Bad; constructor(log: Shared<Log>) { this.b = new Bad(log); } size(): int32 { return 1; } }
 class Circle {
     b: Bad; next: Circle[];
-    constructor(log: Shared<Log>, deep: int32) { this.b = new Bad(log); this.next = []; if (deep > 0) this.next.add(new Circle(log, deep - 1)); }
+    constructor(log: Shared<Log>, deep: int32) { this.b = new Bad(log); this.next = []; if (deep > 0) this.next.push(new Circle(log, deep - 1)); }
 }
 class Box<T extends Copyable> implements Copyable { v: T; constructor(v: owned<T>) { this.v = move(v); } }
 class Maker<T> { f: () => T; constructor(f: owned<() => T>) { this.f = move(f); } }

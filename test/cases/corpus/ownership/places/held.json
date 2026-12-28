@@ -9,7 +9,7 @@
         },
         {
           "name": "a-list-that-grows", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 118, "end": 122, "related": [{ "at": "let more = (): uint32 => { xs.add(3); re…", "start": 57, "end": 107 }] }]
+          "refused": [{ "code": "LOAN02", "at": "more", "start": 119, "end": 123, "related": [{ "at": "let more = (): uint32 => { xs.push(3); r…", "start": 57, "end": 108 }] }]
         },
         {
           "name": "only-an-element-changes", "library": true,
@@ -17,7 +17,7 @@
         },
         {
           "name": "in-a-destination", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 111, "end": 115, "related": [{ "at": "let more = (): uint32 => { xs.add(3); re…", "start": 57, "end": 107 }] }]
+          "refused": [{ "code": "LOAN02", "at": "more", "start": 112, "end": 116, "related": [{ "at": "let more = (): uint32 => { xs.push(3); r…", "start": 57, "end": 108 }] }]
         },
         {
           "name": "the-value-for-an-element", "library": true,
@@ -33,11 +33,11 @@
         },
         {
           "name": "a-compound-assignment", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 116, "end": 120, "related": [{ "at": "let more = (): int32 => { xs.add(3); ret…", "start": 57, "end": 106 }] }]
+          "refused": [{ "code": "LOAN02", "at": "more", "start": 117, "end": 121, "related": [{ "at": "let more = (): int32 => { xs.push(3); re…", "start": 57, "end": 107 }] }]
         },
         {
           "name": "the-index-of-a-compound-assignment", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 111, "end": 115, "related": [{ "at": "let more = (): uint32 => { xs.add(3); re…", "start": 57, "end": 107 }] }]
+          "refused": [{ "code": "LOAN02", "at": "more", "start": 112, "end": 116, "related": [{ "at": "let more = (): uint32 => { xs.push(3); r…", "start": 57, "end": 108 }] }]
         },
         {
           "name": "a-split", "library": true,
@@ -45,11 +45,11 @@
         },
         {
           "name": "a-list-in-a-map", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 155, "end": 159, "related": [{ "at": "let more = (): uint32 => { m.clear(); re…", "start": 81, "end": 131 }] }]
+          "refused": [{ "code": "LOAN02", "at": "more", "start": 163, "end": 167, "related": [{ "at": "let more = (): uint32 => { m.clear(); re…", "start": 81, "end": 131 }] }]
         },
         {
           "name": "through-this", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 160, "end": 164, "related": [{ "at": "let more = (): uint32 => { this.xs.add(3…", "start": 89, "end": 144 }] }]
+          "refused": [{ "code": "LOAN02", "at": "more", "start": 161, "end": 165, "related": [{ "at": "let more = (): uint32 => { this.xs.push(…", "start": 89, "end": 145 }] }]
         },
         {
           "name": "the-whole-of-this", "library": true,
@@ -57,23 +57,23 @@
         },
         {
           "name": "an-object-has-the-loan", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "holder", "start": 310, "end": 316, "related": [{ "at": "let holder = new Holder(xs);", "start": 271, "end": 299 }] }]
+          "refused": [{ "code": "LOAN02", "at": "holder", "start": 311, "end": 317, "related": [{ "at": "let holder = new Holder(xs);", "start": 272, "end": 300 }] }]
         },
         {
           "name": "an-object-has-the-loan-and-only-reads", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "holder", "start": 310, "end": 316, "related": [{ "at": "let holder = new Holder(xs);", "start": 271, "end": 299 }] }]
+          "refused": [{ "code": "LOAN02", "at": "holder", "start": 311, "end": 317, "related": [{ "at": "let holder = new Holder(xs);", "start": 272, "end": 300 }] }]
         },
         {
           "name": "an-object-that-is-given-away", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "holder", "start": 398, "end": 404, "related": [{ "at": "let holder = new Holder(xs);", "start": 350, "end": 378 }] }]
+          "refused": [{ "code": "LOAN02", "at": "holder", "start": 399, "end": 405, "related": [{ "at": "let holder = new Holder(xs);", "start": 351, "end": 379 }] }]
         },
         {
           "name": "an-interface-value-has-the-loan", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "source", "start": 329, "end": 335, "related": [{ "at": "let source: Source = new Grower(xs);", "start": 282, "end": 318 }] }]
+          "refused": [{ "code": "LOAN02", "at": "source", "start": 330, "end": 336, "related": [{ "at": "let source: Source = new Grower(xs);", "start": 283, "end": 319 }] }]
         },
         {
           "name": "a-loan-with-a-name", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "list", "start": 170, "end": 174, "related": [{ "at": "let list: mut<int32[]> = xs;", "start": 126, "end": 154 }] }]
+          "refused": [{ "code": "LOAN02", "at": "list", "start": 171, "end": 175, "related": [{ "at": "let list: mut<int32[]> = xs;", "start": 127, "end": 155 }] }]
         },
         {
           "name": "a-half-and-the-whole", "library": true,
@@ -81,7 +81,7 @@
         },
         {
           "name": "a-holder-on-the-way-is-changed", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 374, "end": 378, "related": [{ "at": "let more = (): uint32 => { holder.grow()…", "start": 300, "end": 354 }] }]
+          "refused": [{ "code": "LOAN02", "at": "more", "start": 375, "end": 379, "related": [{ "at": "let more = (): uint32 => { holder.grow()…", "start": 301, "end": 355 }] }]
         },
         {
           "name": "the-inner-list-of-a-list", "library": true,
@@ -89,11 +89,11 @@
         },
         {
           "name": "a-row-of-calls", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 118, "end": 122, "related": [{ "at": "let more = (): uint32 => { xs.add(3); re…", "start": 57, "end": 107 }] }, { "code": "LOAN02", "at": "more", "start": 127, "end": 131, "related": [{ "at": "let more = (): uint32 => { xs.add(3); re…", "start": 57, "end": 107 }] }]
+          "refused": [{ "code": "LOAN02", "at": "more", "start": 119, "end": 123, "related": [{ "at": "let more = (): uint32 => { xs.push(3); r…", "start": 57, "end": 108 }] }, { "code": "LOAN02", "at": "more", "start": 128, "end": 132, "related": [{ "at": "let more = (): uint32 => { xs.push(3); r…", "start": 57, "end": 108 }] }]
         },
         {
           "name": "in-a-handler", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "more", "start": 178, "end": 182, "related": [{ "at": "let more = (): void => { xs.add(3); };", "start": 106, "end": 144 }] }]
+          "refused": [{ "code": "LOAN02", "at": "more", "start": 179, "end": 183, "related": [{ "at": "let more = (): void => { xs.push(3); };", "start": 106, "end": 145 }] }]
         },
         {
           "name": "a-way-that-has-ended", "library": true,

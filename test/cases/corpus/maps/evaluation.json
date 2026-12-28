@@ -25,7 +25,7 @@
         },
         {
           "name": "keys-with-the-same-bits", "library": true,
-          "refused": [{ "code": "CALL02", "at": "[]", "start": 276, "end": 278, "expected": 22, "actual": 0 }]
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 291, "end": 293, "expected": 22, "actual": 0 }]
         }
       ]
     },

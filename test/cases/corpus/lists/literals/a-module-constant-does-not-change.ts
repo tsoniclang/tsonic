@@ -1,2 +1,2 @@
 const names: string[] = ["a", "b"];
-export function run(): void { names.add("c"); }
+export function run(): void { names.push("c"); }

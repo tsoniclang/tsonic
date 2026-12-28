@@ -127,7 +127,7 @@
           "name": "the-count-stays-a-property",
           "library": true,
           "refused": [
-            {"code": "CALL01", "at": "items.count", "start": 123, "end": 134, "expected": "Callable", "actual": "UInt32"},
+            {"code": "CALL01", "at": "items.len()", "start": 123, "end": 134, "expected": "Callable", "actual": "UInt32"},
             {"code": "FIELD04", "at": "at", "start": 197, "end": 199},
             {"code": "BODY05", "at": "count", "start": 273, "end": 278, "expected": "Callable", "related": [{"at": "count", "start": 305, "end": 310}]}
           ]

@@ -3,7 +3,7 @@ function inspect(t: TypeAst): string {
     if (!is<ClassType>(t)) return "other";
     const c: borrow<ConstructorAst | null> = t.construction;
     if (c === null) return "none";
-    return `${t.fields.count}:${c.inputs[0].name}:${c.missing[0].name}`;
+    return `${t.fields.len()}:${c.inputs[0].name}:${c.missing[0].name}`;
 }
 const answer = comptime(inspect(ast<Pair>()));
 export function run(): string { return answer; }

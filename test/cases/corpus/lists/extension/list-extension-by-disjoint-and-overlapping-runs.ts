@@ -12,5 +12,5 @@ export function run(): uint32 {
     extend(xs, ys); self(xs); sub(xs); alias(xs);
     let w = new Writer();
     w.receive(ys, 1, 3);
-    return xs.count + w.data.count;
+    return xs.len() + w.data.len();
 }

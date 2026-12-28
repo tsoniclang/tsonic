@@ -1,7 +1,7 @@
 class Column { readonly name: string; readonly type: TypeReference; constructor(name: string, type: TypeReference) { this.name = name; this.type = type; } }
 function columns(type: TypeAst): Column[] {
     let all: Column[] = [];
-    if (is<RecordType>(type)) for (const field of type.fields) all.add(new Column(field.name, field.type));
+    if (is<RecordType>(type)) for (const field of type.fields) all.push(new Column(field.name, field.type));
     return move(all);
 }
 function names(list: Column[]): string {

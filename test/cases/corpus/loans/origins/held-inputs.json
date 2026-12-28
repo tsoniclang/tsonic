@@ -160,7 +160,7 @@
         { "name": "list-insert-count", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 2 }] },
         {
           "name": "list-pop-in-add", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "a", "start": 52, "end": 53, "related": [{ "at": "a", "start": 46, "end": 47 }] }]
+          "refused": [{ "code": "ACCESS03", "at": "a", "start": 53, "end": 54, "related": [{ "at": "a", "start": 46, "end": 47 }] }]
         },
         { "name": "slice-end-reads-list", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         {

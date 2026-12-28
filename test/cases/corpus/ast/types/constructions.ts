@@ -4,7 +4,7 @@ class Closed { a: int32; private constructor(a: int32) { this.a = a; } }
 class OtherName { a: int32; constructor(b: int32) { this.a = b; } }
 class OtherType { a: int32; constructor(a: int64) { this.a = int32(a); } }
 class Taken { a: int32[]; constructor(a: owned<int32[]>) { this.a = move(a); } }
-class Changed { a: int32[]; constructor(a: mut<int32[]>) { a.add(1); this.a = [1]; } }
+class Changed { a: int32[]; constructor(a: mut<int32[]>) { a.push(1); this.a = [1]; } }
 class Turned { a: int32; b: string; constructor(b: string, a: int32) { this.a = a; this.b = b; } }
 class Nothing { constructor() {} }
 class Bare { }

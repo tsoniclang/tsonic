@@ -1,1 +1,1 @@
-export function run(): void { const l: string[] = ["a"]; l.add(...l); }
+export function run(): void { const l: string[] = ["a"]; l.push(...l); }

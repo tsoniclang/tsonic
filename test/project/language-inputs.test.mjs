@@ -179,7 +179,7 @@ characters(true, {
   evalOverload:'function show(c:char):int32{return 1;} function show(s:string):int32{return 2;} function check():boolean {if(show(",")!==2 || show(char(","))!==1)throw new Error("choice"); return true;}const ok=check();export function a():boolean{return ok;}',
   array:'export function a():char {const x:char[]=[char("😀")];return x[0];}',
   zero:'export function a():char {const x=new char[2]();return x[0];}',
-  map:'export function a(c:char):boolean {let m=new Set<char>();m.add(c); return m.has(c);}',
+  map:'export function a(c:char):boolean {let m=new Set<char>();m.insert(c); return m.contains(c);}',
   evalFixed:'const x=char("😀"); export function a():char{return x;}',
   evalRange:'function check():boolean {for(const c of "😀"){try {const n=c.code16;} catch(e){return true;}}throw new Error("range");} const ok=check(); export function a():boolean{return ok;}',
   evalShort:'function u(c:char):uint16{return c.code16;} function check():boolean {if(u(char("é"))!==233)throw new Error("range");try {const n=u(char("😀"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',

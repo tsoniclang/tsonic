@@ -4,7 +4,7 @@ class Ring<N extends comptime<uint32>> {
         const total = K + N;
         const tmp: int32[total] = new int32[total]();
         const row = new int32[Ring.size]();
-        return tmp.slice(0).count * 10 + row.slice(0).count;
+        return tmp.slice(0).len() * 10 + row.slice(0).len();
     }
 }
 export function run(): uint32 { return new Ring<3>().width<0>(); }

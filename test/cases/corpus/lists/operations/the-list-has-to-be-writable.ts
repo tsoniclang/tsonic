@@ -1,1 +1,1 @@
-export function run(a: int32[]): void { a.add(1); a.clear(); }
+export function run(a: int32[]): void { a.push(1); a.clear(); }

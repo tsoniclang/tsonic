@@ -60,7 +60,7 @@
       },
       {
         "name": "read-halves-and-grow", "library": true,
-        "refused": [{ "code": "LOAN02", "at": "low", "start": 342, "end": 345, "related": [{ "at": "low", "start": 292, "end": 295 }] }]
+        "refused": [{ "code": "LOAN02", "at": "low", "start": 343, "end": 346, "related": [{ "at": "low", "start": 292, "end": 295 }] }]
       },
       { "name": "two-splits-that-read", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 39 }] },
       {
@@ -89,7 +89,7 @@
       },
       {
         "name": "position-adds-an-element", "library": true,
-        "refused": [{ "code": "ACCESS03", "at": "xs", "start": 384, "end": 386, "related": [{ "at": "xs", "start": 370, "end": 372 }] }]
+        "refused": [{ "code": "ACCESS03", "at": "xs", "start": 385, "end": 387, "related": [{ "at": "xs", "start": 371, "end": 373 }] }]
       },
       {
         "name": "position-replaces-the-source", "library": true,

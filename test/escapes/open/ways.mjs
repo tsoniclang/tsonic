@@ -17,14 +17,14 @@ class Work<X extends Copyable> { x: X; constructor(x: owned<X>) { this.x = move(
 
 // How the value is held, and what takes a part out, puts one back, hands all of it on and replaces it.
 const holders = [
-    { name: "local", made: "let p = move(a);", out: "kept.add(move(p));", back: x => `p = move(${x});`, all: "kept.add(move(p));", again: "p = move(e);" },
-    { name: "input", fixed: true, made: "", out: "kept.add(move(a));", back: x => `a = move(${x});`, all: "kept.add(move(a));", again: "a = move(e);" },
-    { name: "record", made: "let p: { a: X, b: X } = { a: move(a), b: move(b) };", out: "kept.add(move(p.a));", back: x => `p.a = move(${x});`, all: "pairs.add(move(p));", again: "p = { a: move(e), b: move(f) };" },
-    { name: "both parts", made: "let p: { a: X, b: X } = { a: move(a), b: move(b) };", out: "kept.add(move(p.a)); kept.add(move(p.b));", back: x => `p.b = move(${x}); p.a = move(g);`, all: "pairs.add(move(p));", again: "p = { a: move(e), b: move(f) };" },
-    { name: "object", made: "let p = new Side<X>(move(a), new Shared<Loud>(new Loud(log, 8)));", out: "kept.add(move(p.a));", back: x => `p.a = move(${x});`, all: "sides.add(move(p));", again: "p = new Side<X>(move(e), new Shared<Loud>(new Loud(log, 7)));" },
-    { name: "nested", made: "let p = new Box<X>({ a: move(a), b: move(b) });", out: "kept.add(move(p.two.a));", back: x => `p.two.a = move(${x});`, all: "boxes.add(move(p));", again: "p.two = { a: move(e), b: move(f) };" },
-    { name: "inner", made: "let p = new Box<X>({ a: move(a), b: move(b) });", out: "pairs.add(move(p.two));", back: x => `p.two = { a: move(${x}), b: move(g) };`, all: "boxes.add(move(p));", again: "p = new Box<X>({ a: move(e), b: move(f) });" },
-    { name: "perhaps", made: "let p: X | null = move(a);", out: "maybes.add(move(p));", back: x => `p = move(${x});`, all: "maybes.add(move(p));", again: "p = move(e);" },
+    { name: "local", made: "let p = move(a);", out: "kept.push(move(p));", back: x => `p = move(${x});`, all: "kept.push(move(p));", again: "p = move(e);" },
+    { name: "input", fixed: true, made: "", out: "kept.push(move(a));", back: x => `a = move(${x});`, all: "kept.push(move(a));", again: "a = move(e);" },
+    { name: "record", made: "let p: { a: X, b: X } = { a: move(a), b: move(b) };", out: "kept.push(move(p.a));", back: x => `p.a = move(${x});`, all: "pairs.push(move(p));", again: "p = { a: move(e), b: move(f) };" },
+    { name: "both parts", made: "let p: { a: X, b: X } = { a: move(a), b: move(b) };", out: "kept.push(move(p.a)); kept.push(move(p.b));", back: x => `p.b = move(${x}); p.a = move(g);`, all: "pairs.push(move(p));", again: "p = { a: move(e), b: move(f) };" },
+    { name: "object", made: "let p = new Side<X>(move(a), new Shared<Loud>(new Loud(log, 8)));", out: "kept.push(move(p.a));", back: x => `p.a = move(${x});`, all: "sides.push(move(p));", again: "p = new Side<X>(move(e), new Shared<Loud>(new Loud(log, 7)));" },
+    { name: "nested", made: "let p = new Box<X>({ a: move(a), b: move(b) });", out: "kept.push(move(p.two.a));", back: x => `p.two.a = move(${x});`, all: "boxes.push(move(p));", again: "p.two = { a: move(e), b: move(f) };" },
+    { name: "inner", made: "let p = new Box<X>({ a: move(a), b: move(b) });", out: "pairs.push(move(p.two));", back: x => `p.two = { a: move(${x}), b: move(g) };`, all: "boxes.push(move(p));", again: "p = new Box<X>({ a: move(e), b: move(f) });" },
+    { name: "perhaps", made: "let p: X | null = move(a);", out: "maybes.push(move(p));", back: x => `p = move(${x});`, all: "maybes.push(move(p));", again: "p = move(e);" },
     { name: "work", bound: true, made: "let p = new Work<X>(move(a));", out: "move(p).done();", back: x => `p = new Work<X>(move(${x}));`, all: "move(p).done();", again: "p = new Work<X>(move(e));" },
 ];
 

@@ -13,7 +13,7 @@ function text(type: TypeAst): string {
 }
 function next(reference: TypeReference): string {
     const type = ast(reference);
-    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);
+    return is<ClassType>(type) ? `class with ${type.fields.len()}` : text(type);
 }
 const shown: string = comptime(text(ast<string | (int32 | string)[] | Key<int32> | { b: int32 } | boolean | null | uint8[2] | uint8[] | float64 | { a: string } | { a: int32, b: string } | Map<string, int32> | uint8[1] | (int32 | null)[] | { a: int32 } | uint64 | float32 | int8 | uint8 | int16 | uint16 | int32 | uint32 | int64>()));
 export function run(): string { return shown; }

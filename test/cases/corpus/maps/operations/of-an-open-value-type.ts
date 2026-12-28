@@ -1,1 +1,1 @@
-export function run<T extends ImplicitlyCopyable>(items: Map<string, T>, name: string): boolean { if (!items.has(name)) return false; const one: T = items[name]; const two = items.get(name); return true; }
+export function run<T extends ImplicitlyCopyable>(items: Map<string, T>, name: string): boolean { if (!items.containsKey(name)) return false; const one: T = items[name]; const two = items.get(name); return true; }

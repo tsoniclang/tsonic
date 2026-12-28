@@ -1,2 +1,2 @@
 class T { a: (() => int32)[]; b: (() => int32)[]; constructor() { this.a = []; this.b = []; } all(this: mut<T>): mut<(() => int32)[]> { return this.a; } }
-export function run(t: mut<T>): void { const f = t.all().pop(); if (f !== null) t.all().add(move(f)); }
+export function run(t: mut<T>): void { const f = t.all().pop(); if (f !== null) t.all().push(move(f)); }

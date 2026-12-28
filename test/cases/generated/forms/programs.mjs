@@ -73,7 +73,7 @@ return \`\${out}\${log.value.n.load()} live \${log.value.live.load()}\`; }`;
     }
 
     use(type, callee) {
-        return `let x: ${this.shape(type)}[] = []; x.add(${this.value(type)}); const r = ${callee}(log, x, (): ${this.shape(type)} => ${this.value(type)}); out += \`r\${r} \`;`;
+        return `let x: ${this.shape(type)}[] = []; x.push(${this.value(type)}); const r = ${callee}(log, x, (): ${this.shape(type)} => ${this.value(type)}); out += \`r\${r} \`;`;
     }
 
     start(type, callee) {

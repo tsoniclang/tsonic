@@ -1,1 +1,1 @@
-export function run(ages: Map<string, int32>, name: owned<string>): string { const n = ages[name]; if (ages.has(name)) return name; return move(name); }
+export function run(ages: Map<string, int32>, name: owned<string>): string { const n = ages[name]; if (ages.containsKey(name)) return name; return move(name); }

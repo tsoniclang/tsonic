@@ -7,10 +7,10 @@ function work(): string {
     let prior = "";
     for (const item of m) prior += item.key;
     m.clear();
-    if (m.count !== 0 || m.has("a") || m.has("c")) return "old entry";
+    if (m.len() !== 0 || m.containsKey("a") || m.containsKey("c")) return "old entry";
     m.set("c", 4);
     m.set("a", 5);
-    let text = `${prior}:${gone ?? 0}:${m.count}`;
+    let text = `${prior}:${gone ?? 0}:${m.len()}`;
     for (const item of m) text += ` ${item.key}${item.value}`;
     return text;
 }

@@ -103,7 +103,7 @@ catch { ${two} } finally { ${stage(holder, "3")} }`);
             return `function* stream(): Sequence<int32> { ${setup} ${body} yield total; }
 export function run(choice: int32): int32[] {
     let values: int32[] = [];
-    for (const n of stream()) { values.add(n); if (choice === 1) break; }
+    for (const n of stream()) { values.push(n); if (choice === 1) break; }
     return move(values);
 }`;
         }
@@ -173,7 +173,7 @@ async function pending(n: owned<int32>): Task<void> {
 export function run(): int32[] {
     let xs: Task<void>[] = [pending(1), pending(2), pending(3)];
     try { xs.clear(); }
-    catch (e) { if (xs.count === 0 && e.message === "last") note(9); }
+    catch (e) { if (xs.len() === 0 && e.message === "last") note(9); }
     xs.clear();
     return notes();
 }`;

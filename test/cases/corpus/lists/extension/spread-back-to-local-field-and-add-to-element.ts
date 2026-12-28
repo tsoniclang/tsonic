@@ -1,10 +1,10 @@
 class Row {
     values: int32[];
     constructor() { this.values = []; }
-    push(this: mut<Row>, n: int32): void { this.values.add(n); }
+    push(this: mut<Row>, n: int32): void { this.values.push(n); }
     parts(this: mut<Row>, n: int32): void { this.values = [...this.values, n]; }
 }
-function add(rows: mut<int32[][]>, i: uint32, n: int32): void { rows[i].add(n); }
+function add(rows: mut<int32[][]>, i: uint32, n: int32): void { rows[i].push(n); }
 export function run(n: int32): int32 {
     let a: int32[] = [1, 2];
     a = [...a, n];

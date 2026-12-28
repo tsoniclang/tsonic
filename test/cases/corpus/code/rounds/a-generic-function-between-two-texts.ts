@@ -3,9 +3,9 @@ function printer(type: TypeAst): Text {
     if (is<BasicType>(type)) return { text: "x => `${x}`", types: [] };
     if (is<ListType>(type)) return { text: `<E>(x) => { let all = "["; all += each<E>(x); return all + "]"; }`, types: [type.element] };
     let parts: string[] = [];
-    if (is<RecordType>(type)) for (const field of type.fields) parts.add(`"${field.name}=" + print(x.${field.name}) + ";"`);
-    if (is<ClassType>(type)) for (const field of type.fields) parts.add(`"${field.name}=" + print(x.${field.name}) + ";"`);
-    if (parts.count === 0) throw new Error("this type cannot be printed");
+    if (is<RecordType>(type)) for (const field of type.fields) parts.push(`"${field.name}=" + print(x.${field.name}) + ";"`);
+    if (is<ClassType>(type)) for (const field of type.fields) parts.push(`"${field.name}=" + print(x.${field.name}) + ";"`);
+    if (parts.len() === 0) throw new Error("this type cannot be printed");
     return { text: `x => "{" + ${parts.join(" + ")} + "}"`, types: [] };
 }
 function print<T>(value: T): string { return code<(x: T) => string>(printer(ast<T>()))(value); }

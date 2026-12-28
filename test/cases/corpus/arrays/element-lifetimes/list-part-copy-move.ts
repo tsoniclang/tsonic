@@ -5,7 +5,7 @@ export function moved(): uint32 {
     const fixed: Token[2] = [new Token(3), new Token(4)];
     const all: Token[] = [...move(first), new Token(5), ...move(fixed)];
     note(9);
-    return all.count;
+    return all.len();
 }
 export function copied(): int32 {
     const rows = [{ n: 1 }, { n: 2 }];
@@ -21,6 +21,6 @@ export function bytes(): string {
     for (const value of all) text += `${value}`;
     return text;
 }
-export function inserted(at: uint32): uint32 { let list: Token[] = [new Token(1), new Token(2)]; list.insert(at, new Token(3)); note(9); return list.count; }
+export function inserted(at: uint32): uint32 { let list: Token[] = [new Token(1), new Token(2)]; list.insert(at, new Token(3)); note(9); return list.len(); }
 export function replaced(text: string, other: string): string { return text.replaceAll("a", other) + text.replaceAll("a", "$&") + text.replaceAll("a", "-"); }
 export function events(): int32[] { return notes(); }

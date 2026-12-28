@@ -5,6 +5,6 @@ export function run(): int32 {
     items.set("b", new Item(2));
     const old = items.replace("a", new Item(3));
     const taken = items.remove("b");
-    if (old === null || taken === null || !items.has("a")) return 0;
+    if (old === null || taken === null || !items.containsKey("a")) return 0;
     return old.n * 100 + taken.n * 10 + items["a"].n;
 }

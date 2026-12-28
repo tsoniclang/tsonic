@@ -10,7 +10,7 @@ function term(e: ExpressionAst): string {
     if (is<WrittenValue>(e)) return e.text + ":" + kind(e.type);
     if (!is<OperationAst>(e)) throw new Error("no form");
     let inputs: string[] = [];
-    for (const input of e.inputs) inputs.add(term(input));
+    for (const input of e.inputs) inputs.push(term(input));
     return e.name + "(" + inputs.join(",") + "):" + kind(e.type);
 }
 function shown(test: FunctionAst): string { return term(test.result); }
@@ -18,9 +18,9 @@ type Row = { n: int32, m: int32, f: float64, t: string, score: float64 | null, n
 function w<R>(test: ast<(row: Row) => R>): string { return comptime(shown(test)); }
 export function run(): string {
     let all: string[] = [];
-    all.add(w<boolean>(u => u.score !== null && u.score > 0));
-    all.add(w<float64>(u => u.score ?? 0.5));
-    all.add(w<boolean>(u => u.name !== null && u.name === 'null'));
-    all.add(w<boolean>(u => u.name === null));
+    all.push(w<boolean>(u => u.score !== null && u.score > 0));
+    all.push(w<float64>(u => u.score ?? 0.5));
+    all.push(w<boolean>(u => u.name !== null && u.name === 'null'));
+    all.push(w<boolean>(u => u.name === null));
     return all.join(" ");
 }

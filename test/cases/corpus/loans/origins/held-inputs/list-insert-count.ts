@@ -1,1 +1,1 @@
-export function run():uint32{let a:uint32[]=[1,5];a.add(a.count);return a[2];}
+export function run():uint32{let a:uint32[]=[1,5];a.push(a.len());return a[2];}

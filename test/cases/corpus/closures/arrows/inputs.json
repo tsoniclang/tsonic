@@ -64,7 +64,7 @@
       { "name": "async", "library": true, "accepted": ["run"] },
       {
         "name": "same-loan-twice", "library": true,
-        "refused": [{ "code": "ACCESS03", "at": "n => { xs.add(n); }", "start": 169, "end": 188, "related": [{ "at": "xs", "start": 165, "end": 167 }] }]
+        "refused": [{ "code": "ACCESS03", "at": "n => { xs.push(n); }", "start": 169, "end": 189, "related": [{ "at": "xs", "start": 165, "end": 167 }] }]
       },
       {
         "name": "released-in-order", "library": true, "accepted": ["run"],

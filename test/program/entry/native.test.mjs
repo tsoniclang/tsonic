@@ -109,7 +109,7 @@ function busy(f: (n: int32) => int32): int32 { return f(1); }
 function area(shape: Shape): int32 { return shape.area(); }
 function draw(shape: Shape): void { shape.draw(); }
 function rewrites(text: string): string { return text.replaceAll(/a/, m => "b"); }
-function keeps(rows: mut<((n: int32) => int32)[]>): void { rows.add(twice); }
+function keeps(rows: mut<((n: int32) => int32)[]>): void { rows.push(twice); }
 function ends(f: owned<() => boolean>): void { }
 function drops(f: owned<(b: boolean) => boolean>): void { }
 export function main(): void {
@@ -157,7 +157,7 @@ test("the release inside a call reaches the constants used by its hook", () => {
 class Item { @drop end(this: mut<Item>): void { const name = "marked"; } }
 export function clear(items: mut<Item[]>): void { items.clear(); }
 export function empty(items: mut<Map<string, Item>>): void { items.clear(); }
-export function count(items: Item[]): uint32 { return items.count; }
+export function count(items: Item[]): uint32 { return items.len(); }
 `, { library: true });
     const found = reaching(program, api.usesText(program, api.callers(program), "marked"));
     assert.ok(found.bodies.includes("clear"));

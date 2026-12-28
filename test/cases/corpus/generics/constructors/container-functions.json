@@ -4,15 +4,15 @@
     "cases": [
       {
         "name": "list-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 205, "end": 212, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 106, "end": 137 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 206, "end": 213, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 106, "end": 137 }] }]
       },
       {
         "name": "list-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 271, "end": 300, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 172, "end": 203 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 272, "end": 301, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 172, "end": 203 }] }]
       },
       {
         "name": "list-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 326, "end": 333, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 223, "end": 254 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 328, "end": 335, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 224, "end": 255 }] }]
       },
       {
         "name": "list-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<() => int32>", "start": 157, "end": 173 }]
@@ -27,7 +27,7 @@
       },
       {
         "name": "array-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 335, "end": 342, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 233, "end": 264 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 336, "end": 343, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 234, "end": 265 }] }]
       },
       {
         "name": "array-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<() => int32>", "start": 167, "end": 183 }]
@@ -42,7 +42,7 @@
       },
       {
         "name": "optional-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 330, "end": 337, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 230, "end": 261 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 331, "end": 338, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 231, "end": 262 }] }]
       },
       {
         "name": "optional-two-inputs", "library": true,
@@ -58,22 +58,22 @@
       },
       {
         "name": "union-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 330, "end": 337, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 230, "end": 261 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 331, "end": 338, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 231, "end": 262 }] }]
       },
       {
         "name": "union-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<() => int32>", "start": 164, "end": 180 }]
       },
       {
         "name": "record-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 227, "end": 234, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 124, "end": 155 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 228, "end": 235, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 124, "end": 155 }] }]
       },
       {
         "name": "record-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 293, "end": 322, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 190, "end": 221 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 294, "end": 323, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 190, "end": 221 }] }]
       },
       {
         "name": "record-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 348, "end": 355, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 241, "end": 272 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 350, "end": 357, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 242, "end": 273 }] }]
       },
       {
         "name": "record-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<() => int32>", "start": 175, "end": 191 }]
@@ -88,7 +88,7 @@
       },
       {
         "name": "map-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 356, "end": 363, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 250, "end": 281 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 357, "end": 364, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 251, "end": 282 }] }]
       },
       { "name": "map-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<() => int32>", "start": 184, "end": 200 }] },
       {
@@ -101,7 +101,7 @@
       },
       {
         "name": "list-of-maps-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 363, "end": 370, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 254, "end": 285 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 364, "end": 371, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 255, "end": 286 }] }]
       },
       {
         "name": "list-of-maps-two-inputs", "library": true,
@@ -109,15 +109,15 @@
       },
       {
         "name": "class-in-a-list-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 310, "end": 317, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 189, "end": 220 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 311, "end": 318, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 189, "end": 220 }] }]
       },
       {
         "name": "class-in-a-list-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 376, "end": 405, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 255, "end": 286 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 377, "end": 406, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 255, "end": 286 }] }]
       },
       {
         "name": "class-in-a-list-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 431, "end": 438, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 306, "end": 337 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 433, "end": 440, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 307, "end": 338 }] }]
       },
       {
         "name": "class-in-a-list-two-inputs", "library": true,
@@ -125,30 +125,30 @@
       },
       {
         "name": "alias-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 229, "end": 236, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 130, "end": 161 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 230, "end": 237, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 130, "end": 161 }] }]
       },
       {
         "name": "alias-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 295, "end": 324, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 196, "end": 227 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 296, "end": 325, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 196, "end": 227 }] }]
       },
       {
         "name": "alias-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 350, "end": 357, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 247, "end": 278 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 352, "end": 359, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 248, "end": 279 }] }]
       },
       {
         "name": "alias-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<() => int32>", "start": 181, "end": 197 }]
       },
       {
         "name": "tree-result", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 290, "end": 297, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 136, "end": 167 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 292, "end": 299, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 136, "end": 167 }] }]
       },
       {
         "name": "tree-through", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 356, "end": 385, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 202, "end": 233 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "through<() => int32>(move(a))", "start": 358, "end": 387, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 202, "end": 233 }] }]
       },
       {
         "name": "tree-stored", "library": true,
-        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 411, "end": 418, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 253, "end": 284 }] }]
+        "refused": [{ "code": "ORIGIN02", "at": "move(a)", "start": 414, "end": 421, "related": [{ "at": "const n = new Shared<int32>(1);", "start": 254, "end": 285 }] }]
       },
       {
         "name": "tree-two-inputs", "library": true, "refused": [{ "code": "ORIGIN01", "at": "Box<() => int32>", "start": 187, "end": 203 }]

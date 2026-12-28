@@ -12,7 +12,7 @@ export function run(): void {
     where<User>(u => u.age > 1 ? true : false);
     where<User>(u => `${u.age}` === "1");
     where<User>(u => u.tags[0] === "a");
-    where<User>(u => u.tags.count > 1);
+    where<User>(u => u.tags.len() > 1);
     where<User>(u => u.name.isEmpty);
     where<User>(({ age }) => age > 1);
     where<User>(u => is<User>(u));

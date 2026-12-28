@@ -10,8 +10,8 @@ export function run(): int32 {
     const missing = ages.remove("eve") ?? 2;
     const got = ages.get("ann") ?? 0;
     const nobody = ages.get("dan") ?? 3;
-    const both = ages.has("ann") && !ages.has("eve") ? 1000 : 0;
-    const all = int32(ages.count);
+    const both = ages.containsKey("ann") && !ages.containsKey("eve") ? 1000 : 0;
+    const all = int32(ages.len());
     ages.clear();
-    return old + none + gone + missing + got + nobody + both + all * 10000 + int32(ages.count);
+    return old + none + gone + missing + got + nobody + both + all * 10000 + int32(ages.len());
 }

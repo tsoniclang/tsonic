@@ -36,7 +36,7 @@ export function captures(count: int32, seed: int32): int32 {
 
 export function joined(count: int32, name: string): uint32 {
     let parts: string[] = [];
-    for (let i: int32 = 0; i < count; i += 1) parts.add(name);
+    for (let i: int32 = 0; i < count; i += 1) parts.push(name);
     return parts.join(", ").byteCount;
 }
 
@@ -79,7 +79,7 @@ type Row = { key: int32, amount: int32 };
 
 export function records(count: int32): int32 {
     let rows: Row[] = [];
-    for (let i: int32 = 0; i < count; i += 1) rows.add({ key: i & 31, amount: i & 127 });
+    for (let i: int32 = 0; i < count; i += 1) rows.push({ key: i & 31, amount: i & 127 });
     let total: int32 = 0;
     for (const row of rows) if (row.key < 10) total += row.amount;
     return total;
@@ -87,7 +87,7 @@ export function records(count: int32): int32 {
 
 export function countedWords(count: uint32, name: string): int32 {
     let keys: string[] = [];
-    for (let i: uint32 = 0; i < 1009; i += 1) keys.add(`${name} ${i}`);
+    for (let i: uint32 = 0; i < 1009; i += 1) keys.push(`${name} ${i}`);
     let seen = new Map<string, int32>();
     for (let i: uint32 = 0; i < count; i += 1) {
         const key: borrow<string> = keys[i % 1009];
@@ -101,7 +101,7 @@ export function removals(count: int32): int32 {
     for (let i: int32 = 0; i < count; i += 1) rows.set(i, i & 127);
     let sum: int32 = 0;
     for (let i: int32 = 0; i < count; i += 2) sum += rows.remove(i) ?? 0;
-    return sum + int32(rows.count);
+    return sum + int32(rows.len());
 }
 
 function arm(i: int32): int32 | boolean {

@@ -8,6 +8,6 @@ export function* sequence():Sequence<int32> {
 }
 export function sequenceCollect(): int32[] {
     let values: int32[] = [];
-    for (const value of sequence()) values.add(value);
+    for (const value of sequence()) values.push(value);
     return move(values);
 }

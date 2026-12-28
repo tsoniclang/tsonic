@@ -1,6 +1,6 @@
 class Marks { list: string; constructor() { this.list = ""; } }
 function mark(all: mut<Marks>, n: int32): int32 { all.list += `${n}`; return n; }
-function count(test: FunctionAst): uint32 { return test.inputs.count; }
+function count(test: FunctionAst): uint32 { return test.inputs.len(); }
 function w(before: int32, test: ast<(x: int32) => boolean>, after: int32): uint32 { return comptime(count(test)) + uint32(before + after); }
 export function run(): string {
     let all = new Marks();

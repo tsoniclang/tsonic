@@ -31,7 +31,7 @@
         },
         {
           "name": "dots-for-a-member", "library": true,
-          "refused": [{ "code": "CALL03", "at": "...l", "start": 63, "end": 67, "related": [{ "at": "l.add", "start": 57, "end": 62 }] }]
+          "refused": [{ "code": "CALL03", "at": "...l", "start": 64, "end": 68, "related": [{ "at": "l.push", "start": 57, "end": 63 }] }]
         },
         {
           "name": "dots-for-a-name-of-the-language", "library": true,

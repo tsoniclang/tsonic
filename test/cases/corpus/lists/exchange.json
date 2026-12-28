@@ -29,14 +29,14 @@
         },
         {
           "name": "index-may-not-mutate-the-receiver", "library": true,
-          "refused": [{ "code": "ACCESS03", "at": "a", "start": 123, "end": 124, "reason": "Get this value in a statement before, and put it into a const.", "related": [{ "at": "a", "start": 105, "end": 106 }] }]
+          "refused": [{ "code": "ACCESS03", "at": "a", "start": 120, "end": 121, "reason": "Get this value in a statement before, and put it into a const.", "related": [{ "at": "a", "start": 106, "end": 107 }] }]
         },
         { "name": "constant-exchange", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 7 }] },
         { "name": "empty-list-at-zero", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 1 }] }
       ]
     },
     {
-      "rule": "The positions of `exchange` are independent of what the elements are, and every element keeps its owner.",
+      "rule": "The positions of `swap` are independent of what the elements are, and every element keeps its owner.",
       "cases": [
         { "name": "elements-with-an-owner", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 321 }] },
         { "name": "elements-of-an-open-type", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 321 }] },
@@ -50,16 +50,16 @@
         { "name": "when-the-program-is-built", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": 12 }] },
         {
           "name": "a-position-is-no-signed-number", "library": true,
-          "refused": [{ "code": "CALL03", "at": "i", "start": 84, "end": 85, "related": [] }]
+          "refused": [{ "code": "CALL03", "at": "i", "start": 80, "end": 81, "related": [] }]
         },
         {
           "name": "one-position-is-not-enough", "library": true,
-          "refused": [{ "code": "CALL02", "at": "a.exchange(0)", "start": 53, "end": 66, "related": [{ "at": "a.exchange", "start": 53, "end": 63 }] }]
+          "refused": [{ "code": "CALL02", "at": "a.swap(0)", "start": 53, "end": 62, "related": [{ "at": "a.swap", "start": 53, "end": 59 }] }]
         }
       ]
     },
     {
-      "rule": "After `exchange` each element can hold what the other one held.",
+      "rule": "After `swap` each element can hold what the other one held.",
       "cases": [
         {
           "name": "the-loans-of-elements-stay-inside-of-the-list", "library": true, "accepted": ["run"],
@@ -67,7 +67,7 @@
         },
         {
           "name": "what-an-element-holds-is-in-use", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "a[0].box.n", "start": 288, "end": 298, "related": [{ "at": "let a = [new View(one), new View(two)];", "start": 212, "end": 251 }] }]
+          "refused": [{ "code": "LOAN02", "at": "a[0].box.n", "start": 284, "end": 294, "related": [{ "at": "let a = [new View(one), new View(two)];", "start": 212, "end": 251 }] }]
         }
       ]
     }

@@ -8,7 +8,7 @@ function made(): uint32 {
     a["k4"] += 1;
     let sum: uint32 = 0;
     for (const entry of a) sum = sum * 10 + entry.value % 10;
-    return x + y + z + sum + a.count;
+    return x + y + z + sum + a.len();
 }
 const n: uint32 = comptime(made());
 export function run(): void { const a: int32[n] = []; }

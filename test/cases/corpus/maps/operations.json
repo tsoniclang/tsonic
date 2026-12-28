@@ -22,7 +22,7 @@
         { "name": "but-it-is-set-and-found", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "with": [], "gives": 4 }] },
         {
           "name": "a-key-of-another-type", "library": true,
-          "refused": [{ "code": "CALL03", "at": "1", "start": 75, "end": 76, "expected": "String", "actual": "Integer" }]
+          "refused": [{ "code": "CALL03", "at": "1", "start": 83, "end": 84, "expected": "String", "actual": "Integer" }]
         },
         {
           "name": "a-value-of-another-type", "library": true,

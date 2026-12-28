@@ -4,9 +4,9 @@ function columns(type: TypeAst, before: string): string[] {
     for (const field of type.fields) {
         const inner = ast(field.type);
         if (is<RecordType>(inner)) {
-            for (const name of columns(inner, before + field.name + "_")) all.add(name);
+            for (const name of columns(inner, before + field.name + "_")) all.push(name);
         } else {
-            all.add(before + field.name);
+            all.push(before + field.name);
         }
     }
     return move(all);

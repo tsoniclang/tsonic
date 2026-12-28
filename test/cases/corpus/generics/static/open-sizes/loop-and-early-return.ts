@@ -6,7 +6,7 @@ function loop<N extends comptime<uint32>>(n: uint32): uint32 {
     let sum: uint32 = 0;
     for (let i: uint32 = 0; i < n; i++) {
         const list = new int32[size]();
-        sum += list.slice(0).count;
+        sum += list.slice(0).len();
     }
     return sum;
 }

@@ -14,9 +14,9 @@ function text(type: TypeAst): string {
 }
 function next(reference: TypeReference): string {
     const type = ast(reference);
-    return is<ClassType>(type) ? `class with ${type.fields.count}` : text(type);
+    return is<ClassType>(type) ? `class with ${type.fields.len()}` : text(type);
 }
 const shown: string = comptime(text(ast<Key<string> | Key<int32> | Key<boolean>>()));
 const count: uint32 = comptime(members(ast<Hidden<string> | Hidden<int32>>()));
-function members(type: TypeAst): uint32 { return is<UnionType>(type) ? type.members.count : 0; }
+function members(type: TypeAst): uint32 { return is<UnionType>(type) ? type.members.len() : 0; }
 export function run(): string { return shown + `${count}`; }

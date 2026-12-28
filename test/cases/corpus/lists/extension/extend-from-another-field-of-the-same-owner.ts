@@ -7,5 +7,5 @@ class Writer {
 }
 export function run(unit: string): string {
     let w = new Writer(unit); w.put(); w.put(); w.ys[0] = 7;
-    return `${w.output}/${w.xs.count}/${w.xs[0]}/${w.xs[3]}`;
+    return `${w.output}/${w.xs.len()}/${w.xs[0]}/${w.xs[3]}`;
 }

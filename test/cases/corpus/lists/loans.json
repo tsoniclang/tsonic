@@ -6,11 +6,11 @@
         { "name": "the-list-is-used-while-they-hold", "library": true, "accepted": ["run"] },
         {
           "name": "what-was-added-ends-before", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "all", "start": 193, "end": 196, "related": [{ "at": "let all: View[] = [];", "start": 123, "end": 144 }] }]
+          "refused": [{ "code": "LOAN02", "at": "all", "start": 194, "end": 197, "related": [{ "at": "let all: View[] = [];", "start": 123, "end": 144 }] }]
         },
         {
           "name": "what-was-added-changes", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "all", "start": 196, "end": 199, "related": [{ "at": "let all: View[] = [];", "start": 136, "end": 157 }] }]
+          "refused": [{ "code": "LOAN02", "at": "all", "start": 197, "end": 200, "related": [{ "at": "let all: View[] = [];", "start": 136, "end": 157 }] }]
         },
         { "name": "pop-and-remove-give-them", "library": true, "accepted": ["run"] },
         {
@@ -19,11 +19,11 @@
         },
         {
           "name": "into-a-list-of-the-caller", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "new View(s)", "start": 160, "end": 171, "related": [{ "at": "const s = \"x\";", "start": 137, "end": 151 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new View(s)", "start": 161, "end": 172, "related": [{ "at": "const s = \"x\";", "start": 137, "end": 151 }] }]
         },
         {
           "name": "into-a-shared-object", "library": true,
-          "refused": [{ "code": "ORIGIN02", "at": "new View(s)", "start": 254, "end": 265, "related": [{ "at": "const s = \"x\";", "start": 223, "end": 237 }] }]
+          "refused": [{ "code": "ORIGIN02", "at": "new View(s)", "start": 255, "end": 266, "related": [{ "at": "const s = \"x\";", "start": 223, "end": 237 }] }]
         },
         { "name": "out-of-the-function", "library": true, "accepted": ["run", "other"] },
         {
@@ -32,7 +32,7 @@
         },
         {
           "name": "a-list-in-itself", "library": true,
-          "refused": [{ "code": "MOVE01", "at": "a[0]", "start": 81, "end": 85, "related": [{ "at": "move", "start": 76, "end": 80 }] }]
+          "refused": [{ "code": "MOVE01", "at": "a[0]", "start": 82, "end": 86, "related": [{ "at": "move", "start": 77, "end": 81 }] }]
         },
         {
           "name": "loans-in-elements-remove-pop-run", "library": true, "accepted": ["run"],
@@ -46,7 +46,7 @@
         { "name": "a-closure-reads-a-local", "library": true, "accepted": ["run"] },
         {
           "name": "a-closure-after-its-local", "library": true,
-          "refused": [{ "code": "LOAN02", "at": "all[0]", "start": 111, "end": 117, "related": [{ "at": "let all: (() => int32)[] = [];", "start": 31, "end": 61 }] }]
+          "refused": [{ "code": "LOAN02", "at": "all[0]", "start": 112, "end": 118, "related": [{ "at": "let all: (() => int32)[] = [];", "start": 31, "end": 61 }] }]
         },
         {
           "name": "functions-in-list-closures-run", "library": true, "accepted": ["run"],
