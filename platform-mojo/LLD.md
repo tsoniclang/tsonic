@@ -121,7 +121,7 @@ boundary, including a failing host observation.
 
 Use the single opaque `Pointer<T extends Plain>` of
 [the pointer package](../pointers/docs/design.md#3-machine-operations)
-for the three range bindings and all seven machine operations. Identify
+for the range bindings and machine operations. Identify
 the type by the checked `pointer.Pointer` runtime role. Keep the
 receiver a read input. Copy the address with identity, without a loan,
 owner, integer constructor or cross-thread capability. Use the exact
@@ -131,6 +131,7 @@ allocation can fail.
 
 | Operation | Required Mojo behavior |
 | --- | --- |
+| readAddress, address | Take the first address of the supplied read or mutable slice. Keep the offset and access rights. |
 | heapAllocate | Check multiplication before forming the layout. Return aligned storage or its empty sentinel, without reading it. |
 | freeBlock | Recover exactly the original live block and layout once. Skip the empty sentinel. |
 | copyPrefix | Transfer only initialized, disjoint elements. A zero count forms no address. |
@@ -145,10 +146,17 @@ Mojo 1.3.0 `std/memory/alloc.mojo` lines 325–344 and 928–955 separate
 a movable allocation from the untracked pointer. A retained span would
 impose an extra loan. A movable allocation cannot be an implicitly
 copied raw address. Neither a foreign integer nor a copied buffer
-preserves the contract. Use `pointer.heapAllocate`, `pointer.freeBlock`, `pointer.copyPrefix`,
+preserves the contract. Use `pointer.address`, `pointer.heapAllocate`, `pointer.freeBlock`, `pointer.copyPrefix`,
 `pointer.offset`, `pointer.cast`, `pointer.read` and `pointer.write`. The checked role
 selects each operation. Keep each link unavailable until the writer
 supplies that checked operation. No raw address crosses the host service.
+
+Use the same `pointer.address` role for `readAddress` on `Slice<T>`
+and `address` on `mut<Slice<T>>`. Both require `unsafe`. The caller
+keeps the source live and stationary through the last access. A read
+address and every derived pointer or descriptor are read only. Neither
+operation retains the view. Test the address at a nonzero offset
+without copying the elements. See shared parts 16 and 30.
 
 `Pointer<T>.cast<U extends Plain>()` has one type argument and a read
 receiver. It takes no value arguments and returns `Pointer<U>` by
