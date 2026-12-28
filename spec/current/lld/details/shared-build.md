@@ -290,6 +290,35 @@ the call. All other inputs use the ordinary inference rules.
   primitive text and Join. Move behavior cases to their owning package
   with assertions for the same order, failure and release semantics.
 
+#### S6. Ownership of the former library handlers
+
+Resolve every package name through the importing module, including an
+alias or re-export. Construct, infer, specialize, check, evaluate and
+emit the resulting class, field, receiver or function by its declaration
+identity. A missing package binding gets the ordinary name diagnostic.
+No compiler table recognizes a library by its spelling.
+
+| Former kinds and operations | Owner and surviving language work |
+| --- | --- |
+| Index and the privileged bounded subscript | common:index checks the extent, then projects with of or ofMut. Keep uint32 indexing and shared bounds proofs. |
+| Map, Set, Entry, count, has, get, look, put, replace, take, include, exclude, found, reserve, clear and entry iteration | common:collections owns keys, hashing, order, cursors and displaced values. Keep list actions, Split, projected places, the ordinary cursor protocol and whole-place replace. |
+| Shared, Weak, weaken, upgrade, Mutex, guard, lock, Atomic, load, store, exchange, compareExchange and fetchAdd | Package constructors, methods and cleanup bodies own state. Keep the closed Word operations and their order checks, Block, UnsafeCell, ordinary requirements, thread capabilities and suspension obligations. |
+| Unknown, scalar construction, asText, asTruth, asNumber and isAbsent | The library owns the variants and tests. Keep opaque external handles. |
+| Position, start, end, find, findLast, slice, offset8, offset16, at8, at16, after, next, previous and code | common:text owns the position, its storage and traversal. |
+| contains, startsWith, endsWith, split, replaceAll, trim, upper, lower, join, parse, toBytes, fromBytes and fromCode | common:text owns the methods and conversion bodies. Keep string values, scalar comparison, primitive isEmpty, byteCount and characterCount observations, char construction and char codes. Join is the interpolation instruction, distinct from a collection receiver named join. |
+| RegExp, Match, test, match, matches, swap, swapAll, rewrite, rewriteAll, divide, group and named access with their start, end and text projections | common:pattern owns grammar and matching. Keep delimiter recognition and the configured pure slash factory. |
+
+Remove the corresponding entries from the core catalog, type domains,
+offers, constructors, call inference, signatures, diagnostics and instance
+substitution. Remove entry paths, special bounds, loan and release rules,
+flow facts, constant rows, maps, text algorithms and letter tables from
+lowering, verification, evaluation and program publication. Keep language
+values and the facts of their ordinary bodies. Rust and C# use their
+existing nominal layout, calls and ends. Remove the private representations,
+adapter cases, printers and runtime selections for the retired operations.
+Package tests own algorithm results, failure and release order. Language
+tests use local declarations or arrays when only a carrier is needed.
+
 ### S7. Program, selection and handoff
 
 Resolve [driver inputs](../11-interface.md) as ordinary exports once.
