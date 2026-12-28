@@ -902,3 +902,30 @@ Check all six service-independent platform modules in one Release
 application. Use two distinct allocations with finally cleanup,
 a displacement, an element type round trip and a one-element copy.
 Check the target flag, all numeric results and the local operations.
+
+### 22.3. The executor's shared slot
+
+Use the executor state store already used by native libraries. Allocate
+a distinct state index for each reached `loop.slot` payload type under
+part 16. Intern it with the other state requests in a namespace that
+cannot be a module name. Constants precede these slots and the callback
+table follows them. One program can have many executors. No executor's
+state is reachable through another executor's slot.
+
+Store a typed optional of an optional shared owner. An empty outer
+value has never succeeded. A present outer value with an empty inner
+value means initialization is running. A present owner is the published
+value. Test in this order. On a first call mark initialization, invoke
+the ordinary owned factory synchronously and store one shared owner.
+Release the factory on every route including a hit and a recursive
+call. A recursive call fails without clearing the original attempt.
+A failed attempt clears its own mark. Never keep a borrow of the
+executor over user code. Look up the typed cell again afterwards.
+Return a fresh strong claim each time.
+
+Use the ordinary automatic last-owner end for state held in a native
+executor block. A state needing an explicit or failing end needs
+the corresponding executor shutdown action before its block goes
+away. Never silently discard that end. Check a hit with a different
+factory, independent nominal types, recursive initialization, retry
+after a failure and an owner still present after a wait.
