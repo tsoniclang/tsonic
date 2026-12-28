@@ -55,3 +55,22 @@ of enumeration order. Exercise both the archive and its
 companion. Check the tracked selection, rejection of missing or extra
 exports, wrong package, incomplete systems and pre-existing outputs before
 accepting a release.
+
+## Build procedure
+
+Set the Rust project exports to `roots` imported from `selection.mjs`.
+Use the [author command](../host/README.md) to emit the writer manifest,
+project graph and Rust sources together. In a clean checkout on each
+system import `prepareService` from `stage.mjs` and call it with the
+producer directory and a fresh staging path. In the returned `project`
+build the archive and companion together with Cargo using the locked
+release profile and JSON messages. On the first system pass those
+messages to the returned `stageSystem` method. Transfer its `directory`
+intact to the second system. Pass the second build's messages and the
+first directory keyed by `linux` or `macos` to the second build's
+`stageService` method. This places the generated files beside this
+design. Keep both directories separate from the producer.
+
+On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-files`
+from the repository root with the service and independently built
+outside library. A failure in either form blocks release.
