@@ -192,3 +192,21 @@ the storage conversion at the native field boundary in emit/values and
 emit/operations and at a call boundary in emit/adapters. A raw field
 remains a place up to a write. Its value, including absence, is converted
 once at the read or write. Keep these conversions in printer/runtime.ts.
+
+### Pointer-sized record fields
+
+On both admitted targets usize and isize have 64 bits. They count as
+Plain integer storage inside a record, including through a target type
+alias. This is a property of the element layout. It does not turn a
+pointer to that record into a pointer to its first field.
+
+Keep the width conversion of a native scalar on its field mapping.
+In libraries/addresses.ts check record storage with the same primitive
+and alias resolution as in libraries/forms.ts. In libraries/shapes.ts
+retain the conversion of the field. In selection/structs.ts require the
+matching uint64 or int64. Convert the read to that width and the write
+back to the native width at the field, preserving the selected place and
+the evaluation order. Use the ordinary Rust casts in emit/values and
+emit/operations. No conversion for a direct field. Never lend a temporary
+as the mutable place. Check both signs, an opposite-sign mapping and a
+record of a raw pointer and a length reached through another record.
