@@ -174,7 +174,11 @@ function propertyName(item: mut<Item>, source: Assembly, method: uint32, name: s
     }
 }
 
-function requireStaticUse(source: Assembly, method: uint32): void {
+function requireStaticUse(source: Assembly, method: uint32, name: string): void {
+    if ((source.doc.get(6, method, 2) & 2048) !== 0 && name.startsWith("op_")) {
+        throw new Error("CLR operator " + name + " cannot be called as a C# method");
+    }
+
     for (const attr of ["RequiresDynamicCodeAttribute", "RequiresUnreferencedCodeAttribute"]) {
         if (source.attrs.has(method * 32, "System.Diagnostics.CodeAnalysis." + attr)) { throw new Error(attr); }
     }
@@ -183,7 +187,7 @@ function requireStaticUse(source: Assembly, method: uint32): void {
 export function methodItem(scope: Scope, owner: string, method: uint32, sig: Signature, params: owned<Parameters>): Item {
     const source: borrow<Assembly> = scope.source;
     const name = source.doc.text(6, method, 3);
-    requireStaticUse(source, method);
+    requireStaticUse(source, method, name);
     let item = new Item(new Link(source.id, owner, name, method));
     item.owner = source.id + "::" + owner;
     item.link.instance = (sig.convention & 32) !== 0 && name !== ".ctor";

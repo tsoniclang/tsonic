@@ -63,3 +63,14 @@ export function main(): void { Bits.doubleBits(4.5); }`, "platform/ieee.ts");
     assert.notEqual(result.status, 0);
     assert.match(result.output, /tools\.cs.*error CS\d+/);
 });
+
+test("metadata operator names produce a diagnostic at the call", () => {
+    const cwd = project(`import { BigInteger } from "System.Numerics";
+export function main(): void {
+    const x = new BigInteger(int32(3));
+    const y = BigInteger.op_LeftShift(x, int32(2));
+}`);
+    const result = build(cwd);
+    assert.notEqual(result.status, 0);
+    assert.match(result.output, /main\.ts.*CLR operator op_LeftShift cannot be called as a C# method/);
+});
