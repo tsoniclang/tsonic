@@ -497,6 +497,11 @@ of libs, globals-csharp and node-csharp. Resolve the same provider roots
 as the project checks. Record each pending line with its relative file,
 full trimmed source and multiplicity in test/architecture/pending.json.
 A line cannot move between files. Reject a new, changed or stale site.
+Keep the separate initial inventory of the three SafeHandle operations
+DangerousAddRef, DangerousGetHandle and DangerousRelease in
+test/architecture/pending-handles.json. Count them independently of
+the older checks, even on a line containing another forbidden use.
+Apply the same path, text and multiplicity checks to each inventory.
 Refresh by subtraction only. These outstanding sites confer no permission.
 The final inventory must be empty. Test inputs deliberately exercising
 the rejection of a forbidden declaration are data, never a provider.
