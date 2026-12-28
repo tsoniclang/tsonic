@@ -58,7 +58,7 @@ Use common:stream/port.standardStream for standard input and output, and pipeStr
 
 Use one platform:io.waitReady for synchronous waits. Supply parallel slices of live endpoints and write directions, and a signed millisecond timeout. Reject inconsistent lengths. Return the ready indices including hangup and errors. A negative duration means indefinite, zero means poll. Retry an interrupted wait under the original deadline, including a zero-duration poll. Return an empty result only after a completed observation of the set. For a child include its exit notification endpoint alongside the still-owned pipes. The notification remains ready until reap. Read status separately through the live process handle. Never infer exit from a pipe closing. Async subscriptions use the same endpoints with ready. Cancelling a subscription must release its wait.
 
-In common:process/signals hold one native subscription per signal with a count of live tickets in the executor. Register before publishing the listener. Release on failed installation, ticket removal and executor termination. Last release wakes an outstanding wait and prevents stale delivery to a new subscription. Deliver through the event owner outside the lock. In status keep explicit termination separate from ordinary before-exit. Guard recursive exit, publish the code, drain the exit listeners once and read back the final code before native termination. Leave listener and warning policy in the shared event owner.
+In common:process/signals hold one native subscription per signal with a count of live tickets in the executor. Register before publishing the listener. Release on failed installation, ticket removal and executor termination. Last release wakes an outstanding wait and retires the old reader before reuse. Deliver through the event owner outside the lock. In status keep explicit termination separate from ordinary before-exit. Guard recursive exit, publish the code, drain the exit listeners once and read back the final code before native termination. Leave listener and warning policy in the shared event owner.
 
 ## 11. Worker greeting
 
@@ -130,3 +130,14 @@ class. Each result has its own nonempty field set, Capacity, BootTime
 or Load. Check the matching arm before reading it. Use the same
 alternatives at the Rust service boundary. Check all three requests and
 the refusal of a mismatched result.
+
+### Signal delivery on Rust
+
+A listener can receive one wake for several signals. Each signal number
+uses its own pipe. The next subscription drains old bytes first. A
+handler already running when the last listener leaves can still write
+after that drain. For example, a new SIGINT listener can wake once for
+a SIGINT that arrived before it subscribed. That write cannot wake a
+SIGTERM listener. Closing a subscription restores the former disposition
+after the last read claim retires. Until then a second registration can
+fail with EBUSY. If restoration fails the slot stays reserved.

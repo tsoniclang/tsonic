@@ -1,3 +1,6 @@
+import { Endpoint } from "./io";
+import { SignalSource } from "./process/signals";
+import { EINVAL } from "libc";
 import { resolve } from "./system/accounts";
 import { read_to_string } from "std::fs";
 import { umask } from "libc";
@@ -189,4 +192,9 @@ export function fileMask(mask: uint32 | null): uint32 {
     const old = unsafe(() => umask(0o077));
     unsafe(() => umask(old));
     return uint32(old);
+}
+
+export function signalSource(number: int32): Endpoint {
+    if (number <= 0 || number >= 128) throw IoError.from_raw_os_error(EINVAL);
+    return new Endpoint(new SignalSource(number));
 }
