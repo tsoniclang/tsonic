@@ -2,7 +2,7 @@ import { linux } from "./system/host";
 import { size_of, zeroed } from "std::mem";
 import {
     getuid, geteuid, getgid, getegid, setuid, seteuid, setgid, setegid,
-    gettid, pthread_main_np, getrusage, rusage, RUSAGE_SELF, RUSAGE_THREAD,
+    getrusage, rusage, RUSAGE_SELF, RUSAGE_THREAD,
     pthread_self, pthread_mach_thread_np, thread_basic_info, thread_info,
     THREAD_BASIC_INFO, THREAD_BASIC_INFO_COUNT, KERN_SUCCESS,
     proc_pidinfo, proc_taskallinfo, PROC_PIDTASKALLINFO,
@@ -96,11 +96,6 @@ export function addressLimit(): int64 | null {
     if (value === RLIM_INFINITY) return null;
     if (value > 9223372036854775807) throw new Error("EOVERFLOW: Address limit exceeds int64");
     return int64(value);
-}
-
-export function initialThread(): boolean {
-    if (linux()) return unsafe(() => gettid()) === int32(id());
-    return unsafe(() => pthread_main_np()) !== 0;
 }
 
 function micros(seconds: int64, part: int64): int64 {

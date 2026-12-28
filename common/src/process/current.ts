@@ -1,5 +1,5 @@
 import {
-    programArguments, processNumber, identityNumber, groupNumbers, initialThread,
+    programArguments, processNumber, identityNumber, groupNumbers,
     executablePath, changeDirectory,
     abortProgram, signalProcess, fileMask, accountNumber,
     setNumber, setSupplementary, initializeGroups
@@ -11,7 +11,7 @@ import { account } from "./snapshots";
 import { systemSignals } from "./tables";
 
 export function mainProgramThread(): boolean {
-    return initialThread() && workerIdentity() === 0;
+    return workerIdentity() === 0;
 }
 
 export function argv(): string[] { return programArguments(); }
