@@ -22,7 +22,8 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | verify/effects/crossings | The loans inside of owned inputs that each slot holds at a suspension | Whether the slot is needed later |
 | program/rows/externals | The external operations that bodies use, each with its type arguments, in the order of first use, and their rows in the program | The provider |
 | program/types/contents | Everything that a value of a type owns, each type once | What the answer is for |
-| program/templates/bonds | The nodes of the thread graph that no closed body has: definitions of generic functions, the demands of templates and those of type arguments | What a body does |
+| program/search/workers | Every supply of a foreign function input, including incoming calls, owned captures and the closed types crossing with it | Solving the thread graph |
+| program/templates/bonds | Demands from definitions, templates, type arguments and transferred functions. Supply the solver with the exact arrow and capture position proved by search | What a body does |
 | program/targets/reliances | The methods that a type with a capability relies on, for the type arguments that need one | What a method does |
 
 `signatures/types/threads` derives `Sendable` and `Shareable` of a type and `signatures/inputs/external` checks a contract against its declaration. Both exist and stay.

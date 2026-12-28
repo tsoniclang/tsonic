@@ -23,7 +23,7 @@
 | core/storage/block | `Block`: operations in order | |
 | core/bodies/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/bodies/builder | helpers of lowering that write common rows | |
-| core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](../details/03-loans.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
+| core/bodies/fillers | which slot the operation in hand fills, the one operation that fills a slot, the origin of a whole function value, the place that a temporary has lent, the implicit copy lent to a call, which loans [wait](../details/03-loans.md#a-loan-that-waits), and the places whose loans begin at an operation | what follows from it |
 | core/bodies/inputs | Single visit of the operands of an operation, including address inputs | access rights |
 | core/bodies/uses | Ordered uses of operations and cleanup actions from their operands and destinations | support and duration |
 | core/bodies/element-uses | the one access that directly follows its bound, for a target that joins both | how a target writes it |
@@ -44,6 +44,7 @@
 | program/rows/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
 | program/rows/order | all operations of a body in the order of the source | execution order and the blocks of an operation, which are in `core/bodies/walk` |
 | program/rows/outline | `Outline`: the blocks of a body as a tree. Index starts with flag changes for the control queries of part 24 | |
+| program/rows/function-source | Resolve a whole function origin against program constants for both [thread transfers](../09-concurrency.md#6-threads) and [kernel inputs](../25-kernels.md) | Permission to run the function |
 | program/rows/operands | the constants that one operation reads | the slots, which are in `core/bodies/inputs` |
 | program/loans/nodes | `LoanNodes`: one number for everything in a program that is lent or holds a loan | |
 | program/loans/place | the loan at which a place begins, and the loan that a place holds | |
