@@ -66,9 +66,10 @@ an empty match at the piece start and never seeks a start at the end.
 
 ## Failure and graph boundaries
 
-The platform diagnostics declaration owns HostFailure, its immutable
-typed kind and its optional native code. No target must construct a class
-from common. Both common failure modules pass through the same type.
+The platform returns a nullable owned Fault over the original host
+exception, including a retained cause. Read it on any thread without
+claiming the payload. Only common:host-failure constructs the nominal
+kind and immutable detail. Common:failure re-exports them.
 Error delivery owns the report. A read of the message or host detail
 preserves that report and its delivery state. Stack and terminal failure
 belong to the platform. Unknown owns the selected scalar or a retained
@@ -80,6 +81,47 @@ supplies a graph. Private constructors take ownership of child nodes
 and arrays. Type references copy and compare by closed type identity.
 Public lists remain read-only through their node. No graph path calls
 a writer or native supplier.
+
+## Native fault numbers
+
+`platform:diagnostics.fault(error)` returns null for a local error.
+For a host error, map the native error number or symbolic code
+directly to a kind below. Preserve an unclassified error as Other.
+These are explicit interface values shared by all four targets.
+Never parse a message, depend on enum layout or register tag classes.
+
+`Fault.kind()` returns the uint32 below. `code()` returns the original
+int32 if numeric. `name()` returns the original string if symbolic.
+An unavailable field is null. A numeric zero is present. If an origin
+supplies both facts, the public nativeCode retains the numeric code.
+The host detail can outlive the raw snapshot. Reading it never
+changes the single delivery flag.
+
+| Number | HostKind |
+| ---: | --- |
+| 0 | `Other` |
+| 1 | `NotFound` |
+| 2 | `NotDirectory` |
+| 3 | `PermissionDenied` |
+| 4 | `AlreadyExists` |
+| 5 | `IsDirectory` |
+| 6 | `DirectoryNotEmpty` |
+| 7 | `InvalidInput` |
+| 8 | `ReadOnlyFilesystem` |
+| 9 | `CrossesDevices` |
+| 10 | `TooManyLinks` |
+| 11 | `Busy` |
+| 12 | `NameTooLong` |
+| 13 | `NoSpace` |
+| 14 | `TooManyOpenFiles` |
+| 15 | `SystemFileLimit` |
+| 16 | `NoBuffers` |
+| 17 | `OutOfMemory` |
+| 18 | `FamilyUnsupported` |
+| 19 | `AddressUnavailable` |
+| 20 | `ConnectionRefused` |
+| 21 | `WouldBlock` |
+| 22 | `BrokenPipe` |
 
 ## Contract programs
 
