@@ -37,7 +37,7 @@ function repeating(done: ReadableStreamDefaultController): void {
         finish.close();
     }), 1);
     using lock = current.value.lock();
-    lock.value.timer = timer;
+    lock.value.timer = move(timer);
 }
 
 export async function main(): Task<void> {

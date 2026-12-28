@@ -1,15 +1,11 @@
-import { uint32From } from "common:numbers/exact";
 import {
-    closeServer, connectNode as jsConnectNode, connectPathNode, connectSocketNode as
-    jsConnectSocketNode, connectSocketPathNode, createServerNode as jsCreateServerNode, destroySocket,
-    emitServerError, emitSocketError, endSocket, finishedSocket, getConnectionsNative as
-    jsGetConnectionsNative, guardConnections, guardServer, observeServer, observeSocket, onConnection,
-    onServerClose, onServerError, onServerListening, onSocketClose, onSocketConnect, onSocketDrain,
-    onSocketError, onSocketTimeout, resetSocket, serverAddressFields as jsServerAddressFields,
-    serverMaxConnections, setServerMaxConnections as jsSetServerMaxConnections, socketBytesRead,
-    socketBytesWritten, socketIsConnected, socketIsDestroyed, socketLocalFields as
-    jsSocketLocalFields, socketRemoteFields as jsSocketRemoteFields, socketStream, waitConnect,
-    waitListening, writeSocketBytes, writeSocketString
+    closeServer, connectPathNode, connectSocketPathNode, destroySocket, emitServerError,
+    emitSocketError, endSocket, finishedSocket, guardConnections, guardServer, observeServer,
+    observeSocket, onConnection, onServerClose, onServerError, onServerListening, onSocketClose,
+    onSocketConnect, onSocketDrain, onSocketError, onSocketTimeout, resetSocket,
+    serverMaxConnections, socketBytesRead, socketBytesWritten, socketIsConnected,
+    socketIsDestroyed, socketStream, waitConnect, waitListening, writeSocketBytes,
+    writeSocketString
 } from "./net/host.js";
 import { CloseWait } from "./net/closed";
 import { ListenerHold } from "./events/transport";
@@ -28,44 +24,16 @@ import type {
     StreamStage,
     StreamCompletion
 } from "./stream/contracts";
-import { ServerHandle, SocketHandle } from "./net/handles";
 import {
-    AddressInfo, ConnectOptions, ServerOptions, checkPort, AddressFields, addressInfo,
-    ConnectFields, sendConnectFields, readAddressFieldsOrNull, sendUint32OrNull
-} from "./net/addresses";
+    ServerHandle, SocketHandle, createServerNode, connectNode, connectSocketNode,
+    getConnectionsNative, setServerMaxConnections, serverAddressFields, socketRemoteFields,
+    socketLocalFields
+} from "./net/handles";
+import { AddressInfo, ConnectOptions, ServerOptions, checkPort, addressInfo } from "./net/addresses";
 
 export { AddressInfo, SocketAddress, ConnectOptions, ServerOptions } from "./net/addresses";
 export { BlockList } from "./net/blocklist";
 export { isIP, isIPv4, isIPv6 } from "./net/ip";
-
-function createServerNode(allowHalfOpen: boolean | null, pauseOnConnect: boolean | null, keepAlive: boolean | null, keepAliveInitialDelay: uint32 | null): NodeServer {
-    return jsCreateServerNode(allowHalfOpen, pauseOnConnect, keepAlive, sendUint32OrNull(keepAliveInitialDelay));
-}
-function connectNode(fields: ConnectFields): NodeSocket {
-    return jsConnectNode(sendConnectFields(fields));
-}
-
-function connectSocketNode(socket: NodeSocket, fields: ConnectFields): void {
-    jsConnectSocketNode(socket, sendConnectFields(fields));
-}
-
-async function getConnectionsNative(server: NodeServer): Task<uint32> {
-    const result = await jsGetConnectionsNative(server);
-    return uint32From(result);
-}
-
-function setServerMaxConnections(server: NodeServer, value: int32): void {
-    jsSetServerMaxConnections(server, float64(value));
-}
-function serverAddressFields(server: NodeServer): AddressFields | null {
-    return readAddressFieldsOrNull(jsServerAddressFields(server));
-}
-function socketRemoteFields(socket: NodeSocket): AddressFields | null {
-    return readAddressFieldsOrNull(jsSocketRemoteFields(socket));
-}
-function socketLocalFields(socket: NodeSocket): AddressFields | null {
-    return readAddressFieldsOrNull(jsSocketLocalFields(socket));
-}
 
 export class Server {
     private readonly handle: ServerHandle;
