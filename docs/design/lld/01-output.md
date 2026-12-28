@@ -287,6 +287,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         managed.mjs
         managed.test.mjs
         dependencies.test.mjs
+        native.json
         pending.json
       cases/
         cases.test.mjs
@@ -387,8 +388,7 @@ edge cannot expose an incomplete layout. Borrow field rows from the program
 during selection. The printer shares local spellings, default declarations
 and module constant references within one output, indexed by slot or
 constant id. No name table survives into the next project.
-Shapes borrows the selected module owners directly from OutputNames.
-Resolve native types, including nested arguments, when constructing
+Shapes borrows the selected module owners directly from OutputNames. Resolve native types, including nested arguments, when constructing
 the closed type. Print and check the same spelling. Never link names by
 substitution in C# or a serialized signature. Refuse a missing owner.
 

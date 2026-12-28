@@ -531,3 +531,25 @@ the complete inventory before failing on every unknown dependency.
 Test indirect violations and misleading prefixes with synthetic data.
 Use a clean project owned by the test. Never apply this inventory as a
 restriction to a user's own project or their packages.
+
+## Hand-written native files
+
+The architecture check enumerates tracked and new sources in this checkout,
+including tests. C is forbidden. Every hand-written C#, Rust or Mojo file
+requires approval from Jeswin, Claude and Ada before adding the file or
+a function. Record the path, purpose, why ets and the target library cannot
+provide it and the three decisions under `approved` in `native.json`.
+That set starts empty. The separate `replace` list contains only files
+present at the 28 December inventory and their line counts. Require an
+exact match to the checkout. Removing a file removes its row. Reducing a
+file lowers its count. Reject new or increased rows against the original
+inventory. Generated output outside the repository is excluded.
+
+| Test group | Need and possible replacement |
+| --- | --- |
+| cost baselines in basics, growth, lists, operations and waits | Independent hand-written C# comparison. Compiling ets for both sides loses that comparison. |
+| cost Measure and waits clock | Observe CLR allocations, elapsed time and completed scheduler turns. ets can arrange the samples over approved clock, counter and yield bindings. |
+| support Caller | Exercise the actual exported CLR surface from a foreign caller. An ets caller alone cannot check the C# calling convention. |
+| support CaseProvider | Supply observable external operations and failures. Most logic can move to ets. A CLR delegate or awaitable boundary still needs a foreign caller or platform binding. |
+| Inline project fixtures and runtime probes | Inspect direct CLR calls, generated declarations, aliasing and lifetime. Use ets for language outcomes. Keep only approved foreign boundary observations. |
+| Expected source and diagnostic fragments | Compare output as data. They are never compiled as a second runtime. |
