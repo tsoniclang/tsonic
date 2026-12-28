@@ -309,6 +309,27 @@ export function use(): void { const owner = keep<Timeline>(create); }`;
     compile(entry, { native, named: named({ ...quiet, callsThroughResult: "later" }), refused: ["IN10"] });
 });
 
+test("a process slot shares one type across threads and consumes the factory on this caller", () => {
+    const native = "export declare function keep<T extends Sendable & Shareable>(make: owned<() => T>): Shared<T>;";
+    const entry = `import { keep } from "./native.ts";
+class State { readonly index: int32; constructor() { this.index = 1; } }
+function make(): State { return new State(); }
+export function run(): int32 { const owner = keep<State>(make); return owner.value.index; }`;
+    const facts = { ...whole, fails: true, reenters: true, types: [{ takes: "any" }], runtime: "process.slot",
+        callsThroughResult: "none", inputs: [{ calls: ["during"], accepts: "passes", keeps: false }] };
+    const named = changes => [{ name: "keep", id: "process", facts: { ...facts, ...changes } }];
+    const program = compile(entry, { native, named: named({}) });
+    assert.equal(api.runtimeRole(program, 0), "process.slot");
+    for (const invalid of [native.replace("Sendable & ", ""), native.replace(" & Shareable", ""),
+        native.replace(" extends Sendable & Shareable", ""), native.replace("Shared<T>", "T")]) {
+        compile(entry, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
+    }
+    for (const changes of [{ thread: "program" }, { fails: false }, { reenters: false },
+        { inputs: [{ calls: ["during"], accepts: "passes", keeps: true }] }]) {
+        compile(entry, { native, named: named(changes), refused: ["EXTERNAL02"] });
+    }
+});
+
 test("a no-call promise conflicts with positive result calls", () => {
     const native = "export declare function subscribe(): (listener: owned<() => void>) => void;";
     const entry = 'import { subscribe } from "./native.ts"; export function use(): void { subscribe(); }';

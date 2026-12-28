@@ -16,7 +16,7 @@ import type { Item } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
-import { runtimeSignature } from "./runtime.js";
+import { runtimeSignature, slotOperation } from "./runtime.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindSlice, kindString,
     kindCallable, kindUInt32, kindUInt64, kindUInt8, kindFloat16, kindBFloat16, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
@@ -495,7 +495,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         const accepted = rule(types, input, move(stated));
         if (!fits || accepted === null || (whole.device && calls !== null && calls.later)
             || (whole.runtime !== null && (accepted.condition !== null || accepted.limited()
-                || (input.access.owned() && accepted.retained !== (runtime !== "loop.slot" && (runtime !== "task.suspend" || slot !== 0)))
+                || (input.access.owned() && accepted.retained !== (!slotOperation(runtime) && (runtime !== "task.suspend" || slot !== 0)))
                 || (input.access.mutable() && (accepted.normal.changes() !== (runtime === "simd.store") || accepted.failure.changes()))))) {
             const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
