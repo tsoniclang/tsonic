@@ -515,3 +515,10 @@ Exercise a stored task that registers a waiter before its caller
 signals it, and a completed task closed without waiting, in
 test/command/host-graph.test.mjs. Run the network turns contract and
 the stream pipeline whose prefix copies a borrowed handle.
+
+In that installed command test, return a pending task from a helper
+whose local shared handle is borrowed by the task's prefix. The
+prefix copies it before waiting on a Wake. End the helper's handle
+before the caller resumes the task. Check the value through the copy
+and close another such task before waiting. Run both debug and
+release binaries to exercise both first resume and first close.
