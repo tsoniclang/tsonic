@@ -459,6 +459,10 @@ Include part 5’s Host in this namespace only where required.
 
 ## 7. Runtime
 
+The runtime owns Tsonic.Runtime. Keep generated parts of runtime types there too, including Fault,
+Loop, Events, UnionLoan and the check site entry. Use the same scope for Messages.
+Keep user products in Tsonic.Generated. Use a qualified reference for each type hidden by an authored name.
+Preserve Socket, Registration, Mutex, Text, List, Task and String in one program using their runtime counterparts.
 The project requests the runtime files for its selected forms. The [build output](#9-files-of-a-build) records those files.
 Combine runtime requirements through each closed type argument, including fields never read by the selected methods.
 For `Shared<Mutex<State>>` select both sharing and mutex support, even if no constructor or lock call occurs.
