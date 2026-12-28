@@ -206,3 +206,61 @@ Exercise both check and build with a read path leading into an earlier output. R
 | one version query with and without imports, refusal for missing or wrong Mojo, none for `--version` | command |
 | Check and build with `node` and `npm` replaced by failing commands at the front of `PATH`. | self |
 | the compiler that Mojo built gives the same output as the one on Node, and the compiler built from that result gives the same output again | self |
+
+## 8. Language inputs and selected device methods
+
+This section replaces the filename-based provider search in §4 and
+part 6. It applies to the language and kernel tables of shared
+`afe5518ab`. The other provider checks and host calling rules remain
+in force.
+
+**Sources and providers.** Resolve language names in shared. Omission
+of `autoImport` selects `lang:defaults`. An explicit list replaces
+those defaults, including the empty list. A package supplies its own
+list. Set the compiler's list on its assembly alone. A parameter
+marker retains the shared parameter subject without the receiver.
+Apply the existing target decision to that subject. No target module
+implements `lang:` and no target getter implements a fixed member.
+
+Use the source path on the resolved import to ask the reader for a
+Mojo declaration. Only the reader's selected roots enter the output.
+Keep the checked runtime roles and the archive requests on their own
+existing paths. Selection refuses a missing or repeated binding.
+A declaration beside a similarly named native file cannot grant a
+link. The compiler bootstrap supplies an explicit mapping from the
+compiler platform and tool modules to their host implementations.
+It must not restore sibling discovery for applications.
+
+**Character representation.** A `char` is one Unicode scalar. Use
+`UInt32` for its low word, zero initialization, value passing, equality,
+order and cases. It remains a separate source type. A native variant
+containing another arm with the same representation needs distinct
+wrappers as in lowering §19. Text iteration consumes one complete
+scalar and commits the next byte position before the body. `code`
+reads the scalar. For `code8` and `code16` evaluate the receiver once,
+check against 127 or 65535, then narrow. An excess follows the ordinary
+conversion-range failure and cleanup route at the source operation.
+A text position still returns an optional code. A character adds no
+general arithmetic, foreign layout permission or implicit conversion.
+
+**Device method calls.** Use the closed method body only on the
+device. Look up the child at `(operation, 0)` in the current kernel
+instance. Pass the device context, receiver and each written argument
+once in order. Append the diagnostic site of the original method
+call exactly when `devicePlace` requires it. No executable native
+binding is needed for this wrapper. The helper's selected callbacks,
+primitive leaves, features and barrier checks are those of shared
+part 25. Host calls retain their original route.
+
+Assign a scratch identifier to each pair of original method site
+and inner allocation site. An ordinary allocation has a distinct
+absent method site. Repeated visits to a pair must reuse its number.
+Keep the element and extent in the native specialization. A diagnostic
+location is independent of scratch identity.
+
+Compile the command with the matching JavaScript seed. Cover the
+character boundaries, control flow, explicit input selection and
+marker refusal. Compile device helpers and inspect their binding,
+site arguments and distinct scratch specializations without running
+on a graphics card. Exercise the installed modules available on the
+matching library branch.
