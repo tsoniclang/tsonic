@@ -668,3 +668,13 @@ the same calls on all targets. Shared immutable bytes and a second
 timer handle can each retain an owner. Keep this cost visible. Passing
 a read input alone still needs no copy. Use move for a last transfer
 and copy only for another owner. Verify the signatures and clients.
+
+### Signal source error code
+
+Pass a synchronous read function (error: Error) => int32 | null to
+signalSource after the number. Read the optional detail with hostFailure.
+Return the numeric native code or null. Keep the function call-only and
+local. No error text parsing, errno read after formatting or dependency
+from platform back to common. A supplier which delegates subscription
+to a service does not transport the function. The service uses the same
+common extraction at the implementation site.

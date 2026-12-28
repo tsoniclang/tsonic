@@ -755,3 +755,12 @@ the standard pipe has no equivalent. Use the same checked owner
 conversion on the readable child exit marker. Release all temporary
 owners on any failure. Check duplicate ownership, WouldBlock, reuse
 and child descriptor 3 with the real standard library.
+
+### S4.5. Safe signal drain
+
+Read a mutable clone of the UnixStream through std::io::Read. Use
+the call-only code function from common for a caught Error. Retry
+EINTR, return on EAGAIN or EWOULDBLOCK and rethrow the original error
+on any other result, including null. Fail on EOF before installation.
+Move the drained owner through OwnedFd into File. Keep this entire
+path free of raw descriptor calls. The approved handler is unchanged.
