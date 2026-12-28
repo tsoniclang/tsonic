@@ -110,14 +110,29 @@
         "demand": "common/src/network/socket.ts#bufferSize"
     },
     "receive": {
-        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}],
+        "inputs": [
+            {
+                "name": "port",
+                "type": "Endpoint",
+                "mode": "read",
+                "escapes": false
+            },
+            {
+                "name": "data",
+                "type": "Slice<uint8>",
+                "mode": "mut",
+                "escapes": false
+            }
+        ],
         "result": "Packet | null",
         "fails": true,
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "reason": "Consume one datagram together with its sender, retaining an empty payload and distinguishing would-block.",
-        "demand": "common/src/network/socket.ts#receive"
+        "reason": "Consume one datagram into nonempty data and report sender and count. An empty datagram is a packet. Null means retry.",
+        "demand": "common/src/network/socket.ts#receive",
+        "shape": "Packet = { source: Address, count: uint32 }",
+        "behavior": "Write only the reported prefix, at most data.count bytes. Do not retain data or return its bytes."
     },
     "send": {
         "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "data", "type": "Slice<uint8>", "mode": "read", "escapes": false}, {"name": "destination", "type": "Address | null", "mode": "read", "escapes": false}],

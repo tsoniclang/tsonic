@@ -391,7 +391,7 @@ A signal keeps its first reason and the ordered handler list from Public events.
 
 Write the consumer as `demand: "common/src/fs/operations.ts#rename"` using the actual local binding after any alias. For node: and js: only actual calls in common supply this evidence. Refuse any direct platform import or re-export in node-native and globals-native. A package edge must follow the same direction. Record remaining direct legacy imports as failures until migration is complete. A provision instead names its compiler, source under src, and the binding used at the provision site. Verify the selected compiler source through its checkout, never a supplied code fragment. Keep a module-relative key per contract operation. Treat a symbol in a comment, string, bare forwarding export, type-only import or unrelated property as no value call. Reject ambiguous evidence instead of guessing. Check all target files that exist even when no contract exists. The transition check may report outstanding target work. Missing suppliers fail the release check.
 
-Use `platform:io` for Endpoint and read(port, count, position), write(port, data, position), ready(port, writing), close(port) and standard(fd) only when reached. A nonempty read returns null on retry, empty bytes at EOF. A nonempty write returns zero on retry and null on a broken pipe. Byte position is int64 or null. A non-null position requires a file. Cancel an individual wait by closing that task. Closing a standard adoption never closes the underlying descriptor. A file request owns its data and endpoint until the worker retires, including after cancellation. Use a single exclusive directory creation with path and uint32 mode. The caller chooses the ordinary or private directory mode before creation.
+Use `platform:io` for Endpoint and read(port, data, position), write(port, data, position), ready(port, writing), close(port) and standard(fd) only when reached. A nonempty read returns null on retry and zero at EOF. A nonempty write returns zero on retry and null on a broken pipe. Byte position is int64 or null. A non-null position requires a file. Cancel an individual wait by closing that task. Closing a standard adoption never closes the underlying descriptor. A file request owns its data and endpoint until the worker retires, including after cancellation. Use a single exclusive directory creation with path and uint32 mode. The caller chooses the ordinary or private directory mode before creation.
 
 Use `platform:loop.slot<T>(create: owned<() => T>): Shared<T>` for one nominal state per executor and closed type. Reject reentrant construction. Publish only a fully initialized owner. Release the slot on the executor after retiring waits. Use `platform:clock.now(real: boolean): int64` for nanoseconds on the selected clock. A one-shot `platform:timer.start(delay: uint32, referenced: boolean): Task<void>` measures milliseconds and is cancellable by closing its task. Use the executor wake only for crossing into a waiting executor. The shared queue determines delivery order. These names describe the intended common interface. They create no row before a direct request.
 
@@ -538,3 +538,32 @@ A contract method uses Type.method and a receiver with its actual platform type,
 ### Executor and service contracts
 
 Mark loop.slot, loop.idle, timer.start, io.ready and io.reference with owner executor in the contract. These are runtime provisions of each target. Only timer.start and io.ready wait asynchronously at the boundary. The service keeps open resources behind a number and generation. In libs/host one generator reads checked signatures and emits both sides of each eligible Rust crossing, including status and result handling. It never exposes an executor slot or callback. Source demand is required for executor rows too.
+
+### Caller-owned input buffers
+
+Use read(port, data: mut<Slice<uint8>>, position): uint32 | null.
+An empty destination returns zero without a system call. That zero conveys
+no end-of-input observation. For a nonempty request return null on retry,
+zero on stream end and otherwise the exact count written. Preserve the
+offset for positioned operations. Write only the returned prefix. Validate
+the count against the supplied capacity before observation. Never retain a
+slice, resize its owner or overwrite its suffix. Failure cannot expose
+uninitialized bytes. Shared code maps a typed WouldBlock to retry.
+
+For receive(port, data) and receiveHandles(port, data) use the same
+exclusive call-only buffer. The first returns Packet(source, count)
+or null. A zero-length datagram has a sender and is a real packet.
+The second returns Packet with count and handles or null. Reject
+truncated control data and release unclaimed rights on every failure.
+Both packet callers supply nonempty space. No byte vector crosses in
+the result. A service writes directly into the caller's data, separately
+from the status or metadata result. Only variable metadata needs a ticket.
+
+Retain scratch space across retries and loop iterations. Where the public
+result transfers bytes, allocate the destination once and publish just the
+initialized prefix. A blocking worker receives its own storage by move,
+never a caller's loan across a wait. Closing the wait leaves that storage
+with its worker until completion. Reuse the signal, discard, random and
+child buffers. Keep a worker frame's partial bytes and handles together.
+Test short input with an untouched suffix, zero capacity, EOF, retry,
+empty datagrams, ancillary rights, truncated control and cancellation.
