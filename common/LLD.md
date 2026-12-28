@@ -106,6 +106,14 @@ A repetition attempts its body before stopping for greedy and afterwards for laz
 
 In patterns/search.ts search from a checked position without slicing away prior context. A hit retains the original input and half-open intervals including group zero. Preserve unmatched versus empty, and the language error for unknown groups. A scan asks for one hit at a time. After an empty hit advance one scalar or finish at end. Replacement copies untouched text, inserts the literal or callback answer once per match and appends the tail. The split operation omits captures and obeys the separate empty input and boundary rules of checked-program. Compare the existing pattern cases against a direct ets call and keep the original matcher selected pending paired target trials.
 
+### Letter case and text search
+
+In text/letters.ts apply Unicode 17 full default casing to the original scalar stream. Generate the changed characters, Cased and Case_Ignorable ranges from the compiler's scripts/unicode.mjs using common/scripts/unicode.mjs. Keep letter data separate from pattern data. Text/tables.ts reads the shared four-digit base-36 format and tests inclusive range rows for both. Do not use locale or normalization. For capital sigma on lowercasing, skip case-ignorable characters on both sides. Write final sigma only after a cased character with no following cased character. One input scalar may yield several output scalars. Select a complete native operation where available.
+
+In text/search.ts keep source boundaries as Position. Check a supplied starting position even for an empty needle. After matches the prefix at a position. StartsWith and endsWith compare a prefix and suffix by scalar. For substring search prepare only the needle as scalars and lengths of proper prefix suffixes. Follow those lengths on mismatch. A hit records both native boundaries. The next overlapping candidate is needed for findLast. Empty text matches immediately and last at end. Split and replaceAll consume a nonempty separator from left to right without overlap. Keep empty pieces at both ends and between neighbors. Insert the replacement literally. An empty separator raises the language error. No search here calls a built-in substring search.
+
+Check scalar expansion, supplementary case, final sigma across ignorable marks, canonical differences, overlapping hits, an empty needle, a foreign position, empty ends, repeated separators and a literal dollar in a replacement.
+
 ### Proof
 
 Test independent expected answers at the boundaries and their immediate neighbors, exact signs, significant leading zeroes, supplementary characters, whitespace exceptions, empty strings and foreign positions. Run the same ets inputs through the source checker and selected target. The source checker executes the compile-time assertions. A failed target case or missing paired measurement keeps the previous implementation in place. No new handwritten native test code.
