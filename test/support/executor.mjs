@@ -42,6 +42,7 @@ export function create(): Handle { return new Handle(); }
 export function park(ms: int32, ready: uint32): boolean { return false; }
 export function notify(set: Handle): void {}
 export function cancel(port: Port): void {}
+export function idle(): int64 { return 0; }
 export function retire(): void {}`;
 
 export function installExecutor(folder) {
@@ -52,7 +53,7 @@ export function installExecutor(folder) {
     const runtime = {
         package: "runtime-support",
         failure: { module: "support:problem", factory: "make" },
-        broker: { module: "support:table", readyWhile: "next", handle: "create", wake: "notify", wait: "park", cancel: "cancel", shutdown: "retire" }
+        broker: { module: "support:table", readyWhile: "next", handle: "create", wake: "notify", wait: "park", cancel: "cancel", shutdown: "retire", idle: "idle" }
     };
     writeFileSync(join(compiler, "package.json"), JSON.stringify({
         name: "@tsonic/csharp", version: "0.3.0", dependencies: { "runtime-support": "1.0.0" },
