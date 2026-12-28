@@ -16,10 +16,10 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | layout/counts | local and shared-memory representations | thread rights |
 | emit/frame/closed | the program, and the answers about its closed types | |
 | emit/operations/build | objects, arrays, and which file builds the other values | |
-| emit/operations/growth | index P0 prefix links per body and consume the prepared suffix at Replace | permission to reuse |
+| emit/operations/growth | index P0 prefix links per body, consume the prepared suffix at Replace and place [single ordinary spreads](../lowering.md#32-plain-spread) | permission to reuse |
 | emit/slots/literal | initial fields of an incomplete object | order of first stores |
 | emit/values/array | an array or a list from its elements, an array with the zero value of its type | |
-| emit/slots/arrays | exact private construction and single ordinary spreads by [§§13–15 and 32](../lowering.md#1315-exact-construction) | storage groups and shared placement |
+| emit/slots/arrays | exact private construction by [§§13–15](../lowering.md#1315-exact-construction) | storage groups and shared placement |
 | emit/operations/list | the operations of a list ([section 6](#6-lists-and-slices)) | how a list is released |
 | emit/values/slice | a slice of the whole and of a part ([section 6](#6-lists-and-slices)) | the place of an element: `emit/values/place` |
 | emit/values/text | the operations of a text and of a position, and `Join` ([section 7](#7-text-and-positions)) | |
