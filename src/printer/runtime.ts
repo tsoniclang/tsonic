@@ -20,8 +20,19 @@ export function processCells(rows: Adapter[]): string {
         if (row.access !== "runtime" || row.name !== "process.slot") continue;
         const id = row.values[0];
         if (!seen.add(id)) continue;
-        const cell = `ProcessSlot<${row.result.type.keyword}, ${sharePolicy(row)}>`;
-        lines.add(`    internal static readonly ${cell} S${id} = new();`);
+        const type = row.result.type.keyword;
+        lines.add(`    internal static class S${id}`);
+        lines.add("    {");
+        lines.add("        private static object gate = new();");
+        lines.add("        private static bool published;");
+        lines.add(`        private static ${type} owner;`);
+        lines.add(`        internal static ${type} Get(global::System.Func<${type}> create)`);
+        lines.add("        {");
+        lines.add('            if (global::System.Threading.Monitor.IsEntered(gate)) throw new Fault("Recursive process slot creation");');
+        lines.add("            var value = global::System.Threading.LazyInitializer.EnsureInitialized(ref owner, ref published, ref gate, create);");
+        lines.add(`            return ${sharePolicy(row)}.Copy(value);`);
+        lines.add("        }");
+        lines.add("    }");
     }
     lines.add("}");
     return lines.join("\n") + "\n";

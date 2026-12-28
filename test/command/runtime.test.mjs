@@ -1,3 +1,4 @@
+import { processApplication } from "../support/process-slot.mjs";
 import { application, moduleSource } from "../support/project.mjs";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -203,21 +204,7 @@ export async function main(): Task<void> {
 });
 
 test("process slots share by closed type across aliases and workers and retry failed factories", () => {
-    const cwd = mkdtempSync(join(tmpdir(), "process slot "));
-    mkdirSync(join(cwd, "src"));
-    application(cwd);
-    writeFileSync(join(cwd, "package.json"), '{"private":true}');
-    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
-    const slot = {...rules.current, thread: "any", runtime: "process.slot"};
-    const spawn = {...wait, thread: "any", runtime: "task.spawn", types: [{takes: "any"}, {takes: "any"}],
-        inputs: [{keeps: true}, {keeps: true, calls: ["during", "later", "foreign"], accepts: "native"}]};
-    writeFileSync(join(cwd, "src/lib.rules.json"), JSON.stringify({keep: slot, other: slot, spawn}));
-    writeFileSync(join(cwd, "src/lib.ts"), `
-export declare function keep<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
-export declare function other<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
-export declare function spawn<I extends Sendable, T extends Sendable>(
-    input: owned<I>, action: owned<(input: owned<I>) => T>
-): Task<T>;`);
+    const cwd = processApplication();
     writeFileSync(join(cwd, "src/main.ts"), `
 import { keep, other, spawn } from "./lib";
 class State { readonly n: int32; constructor(n: int32) { this.n = n; } }

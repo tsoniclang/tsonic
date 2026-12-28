@@ -9,7 +9,6 @@ export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     if (used.place) files.add("storage/Place.cs");
     if (used.managed) files.add("storage/Managed.cs");
-    if (used.processSlots) files.add("sharing/ProcessSlot.cs");
     if (used.readiness) files.add("async/Readiness.cs");
     if (used.endpoints) files.add("storage/Endpoint.cs");
     if (used.foreign) files.add("storage/Foreign.cs");
