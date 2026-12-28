@@ -53,7 +53,7 @@ Use the [pair test](../test/contracts/platform/together.mjs) with a platform ser
 `clock.now` and all six `descriptor` operations and the outside package produced above. From this directory run
 
 ```sh
-node ../test/contracts/platform/together.mjs "$service" "$fresh/package" "$pair"
+TSONIC_TEST_GRAPH="$producer/out/rust/host-graph.json" node ../test/contracts/platform/together.mjs "$service" "$fresh/package" "$pair"
 ```
 
 Set `pair` to a fresh directory for the link. The test links both static archives, checks

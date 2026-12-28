@@ -205,3 +205,12 @@ bytes by ordinary file or endpoint writes without invoking an unverified
 rights sender. A result carrying an unpublished set requires both take
 and finish. Close both endpoints even on failure. Do not transfer native
 File owners or treat a failed status as a descriptor.
+
+## Checked alternative tags in the pair test
+
+Set `TSONIC_TEST_GRAPH` to the absolute path of the producing
+`out/rust/host-graph.json` for the tested package. Read each optional
+tag from the ordered alternatives of that operation's checked parameter,
+result or field. The same source type can have a different tag in a
+different checked project. Never infer the expected tag from the result
+under test. Keep this test input outside the installed consumer package.
