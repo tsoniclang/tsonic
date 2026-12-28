@@ -124,7 +124,10 @@ this form. Append a digit into the existing array. Use `uint64` for
 each product with its incoming word and carry. Reserve each known
 result length before filling it.
 
-Read a finite binary64 by the equal-width cast of part 6 §19.
+Keep the arithmetic portable across targets. Read the binary64
+through `packFloat` of the target's `FloatCodec`. Combine the high
+and low words by unsigned arithmetic. Only the Mojo codec depends
+on the equal-width cast of part 6 §19.
 Use the exponent to shift the integer significand. Drop fractional
 bits toward zero, including subnormal values. Return absence for
 a nonfinite number. Combine two unsigned input words as a positive
