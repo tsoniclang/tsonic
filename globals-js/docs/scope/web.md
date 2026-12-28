@@ -182,7 +182,6 @@
     }
 
     export class File implements ImplicitlyCopyable {
-        prepare(target: mut<FetchInput<NativeBlob>>): void;
         constructor(data: Slice<uint8>, name: string, mediaType: string, lastModified: int64);
         readonly name: string;
         readonly lastModified: int64;

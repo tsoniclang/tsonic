@@ -335,3 +335,9 @@ Reading the current mask uses the no-argument form, also in a worker.
 - `src/process/native.mjs`, `src/process/native.rules.json`, `src/process/native.ts`
 - `src/process/streams.ts`
 - `src/process/values.ts`
+
+### Process memory by provider
+
+JavaScript exposes Node's memoryUsage() snapshot as MemoryUsage.
+Native providers expose memoryUsage.rss() only. They do not report
+the JavaScript heap, external allocations or array buffer totals.

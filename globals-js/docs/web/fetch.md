@@ -56,7 +56,6 @@ export class Blob implements ImplicitlyCopyable {
 }
 
 export class File implements ImplicitlyCopyable {
-    prepare(target: mut<FetchInput<NativeBlob>>): void;
     constructor(data: Slice<uint8>, name: string, mediaType: string, lastModified: int64);
     readonly name: string;
     readonly lastModified: int64;
@@ -477,3 +476,10 @@ message observed by a later read. It also checks queued next and return
 operations, early return before the first read, repeated EOF, failure before
 headers and locked host readers. The installed client checks invalid
 option fields, clamped slices, status, reused bodies and signal choice.
+
+### File values in form data
+
+File.blob returns a view of the same immutable bytes. Use that view
+for the single Blob.prepare call when FormData receives a File. Keep
+the file name separately. A File needs no second prepare operation.
+Do not read the body or copy its bytes to pass the native Blob.
