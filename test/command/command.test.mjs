@@ -927,8 +927,8 @@ export function main(): void {
     }
 });
 
-test("an executor slot retries its factory and ends its one stored claim after the caller", () => {
-    const at = placed("slot-owner", "test/command/callbacks", []);
+function slotClient(name) {
+    const at = placed(name, "test/command/callbacks", []);
     writeFileSync(join(at, "src/store.ts"), "export declare function slot<T>(make: owned<() => T>): Shared<T>;\n");
     writeFileSync(join(at, "src/store.rules.json"), JSON.stringify({
         slot: {
@@ -937,6 +937,11 @@ test("an executor slot retries its factory and ends its one stored claim after t
             inputs: [{ keeps: false, calls: ["during"], accepts: "passes" }]
         }
     }));
+    return at;
+}
+
+test("an executor slot retries its factory and ends its one stored claim after the caller", () => {
+    const at = slotClient("slot-owner");
     writeFileSync(join(at, "src/main.ts"), `import { slot } from "./store";
 import { log } from "./edge";
 class State {
@@ -960,4 +965,48 @@ export function main(): void {
     const app = builtBy(at, memoryCheck());
     assert.equal(app.code, 0, app.errors);
     assert.equal(app.out, "1\n2\n81\n");
+});
+
+test("an executor retires every live slot once and reports the last failure", () => {
+    const at = slotClient("slot-ends");
+    for (const file of ["clock.ts", "clock.rules.json", "clock.mojo", "marks.mojo"]) {
+        cpSync(join("test/command/natives/src", file), join(at, "src", file));
+    }
+    writeFileSync(join(at, "src/main.ts"), `import { slot } from "./store";
+import { log } from "./edge";
+import { sleep } from "./clock";
+async function pending(text: string): Task<void> {
+    try { await sleep(100); } finally { throw new Error(text); }
+}
+class First {
+    @drop end(this: mut<First>): void {
+        log(11);
+        try { slot<First>(first); } catch (error) { log(12); }
+        const t = pending("first end");
+    }
+}
+class Second {
+    @drop end(this: mut<Second>): void { log(21); const t = pending("second end"); }
+}
+class Unused {
+    @drop end(this: mut<Unused>): void { log(31); const t = pending("unexpected end"); }
+}
+function first(): First { return new First(); }
+function second(): Second { return new Second(); }
+function unused(): Unused { log(32); return new Unused(); }
+function prepare(other: boolean): void {
+    slot<First>(first);
+    slot<Second>(second);
+    if (other) slot<Unused>(unused);
+}
+export function main(): void {
+    prepare(false);
+    throw new Error("incoming");
+}
+`);
+    const app = builtBy(at);
+    assert.equal(app.code, 1, app.errors);
+    assert.match(app.out, /^(?:11\n12\n21|21\n11\n12)\n$/);
+    assert.match(app.errors, app.out.endsWith("21\n") ? /second end/ : /first end/);
+    assert.doesNotMatch(app.errors, /incoming|unexpected end/);
 });

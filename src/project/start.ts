@@ -1,6 +1,7 @@
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { endLoopName } from "../emit/adapters/executor.js";
 import { newLoopName } from "../emit/types/frames.js";
 import { printModule } from "../printer/module.js";
 import { runtimeEndprogram, runtimeFinish, runtimeLoop, type RuntimeName, runtimeReport } from "../runtime/catalog.js";
@@ -67,13 +68,15 @@ export class Entrance implements ImplicitlyCopyable {
     readonly looped: boolean;
     // Whether the program has the module with its frames.
     readonly frames: boolean;
+    readonly retires: boolean;
     // Where it is in the source.
     readonly place: string;
 
-    constructor(main: MojoExport, looped: boolean, frames: boolean, place: string) {
+    constructor(main: MojoExport, looped: boolean, frames: boolean, retires: boolean, place: string) {
         this.main = main;
         this.looped = looped;
         this.frames = frames;
+        this.retires = retires;
         this.place = place;
     }
 }
@@ -121,7 +124,8 @@ export function startModule(entrance: Entrance): MojoFile {
     const first = tree.addStatement(row);
     let body = new IdList<Statement>();
     body.append(first);
-    const end = loop === null ? null : runtime(tree, runtimeEndprogram);
+    const end = loop === null ? null : entrance.retires
+        ? link(tree, framesModule, endLoopName, endLoopName) : runtime(tree, runtimeEndprogram);
     if (end !== null) {
         const statement = call(tree, end, loop, true);
         body.append(tree.addStatement(statement));

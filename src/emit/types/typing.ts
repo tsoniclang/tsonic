@@ -194,7 +194,8 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
 
 // §22.4. Keep the type of the field independent of the caller's factory.
 export function storedClaim(link: Link, payload: TypeId): boolean {
-    return link.layout.releasing.requiresPlan(payload) && link.layout.nativeShared(link.program, payload);
+    return link.layout.releasing.requiresPlan(payload)
+        && (link.layout.nativeShared(link.program, payload) || link.layout.sharedCell(link.program, payload));
 }
 
 export function slotBinding(link: mut<Link>, payload: TypeId): Id<Binding> {

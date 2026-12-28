@@ -231,11 +231,13 @@ function slotOwner(link: mut<Link>, shared: TypeId, payload: TypeId): void {
     const self = link.tree.expressions.add(receiver);
     const field = member(link.tree, self, "item");
     let body = new IdList<Statement>();
-    let live = new IdList<Statement>();
-    const claimed = method0(link.tree, field, "take");
-    const end = released(link, shared, claimed, null);
-    call(link, live, end);
-    when(link, body, field, live);
+    if (link.layout.nativeShared(link.program, payload)) {
+        let live = new IdList<Statement>();
+        const claimed = method0(link.tree, field, "take");
+        const end = released(link, shared, claimed, null);
+        call(link, live, end);
+        when(link, body, field, live);
+    }
     const moved = take(link.tree, field);
     const empty = method0(link.tree, moved, "deinit_assert_empty");
     call(link, body, empty);

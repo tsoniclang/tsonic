@@ -160,7 +160,8 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         const tree = emitFault(program, layout, names, report);
         appendRow(files, new MojoFile(filePath(faultFile), printModule(tree)));
     }
-    const steps = names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0;
+    const retires = names.retiring.count() !== 0;
+    const steps = names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0 || retires;
     const frames = steps ? printModule(emitFrames(program, layout, names, descriptors)) : null;
     if (names.structs.common() || layout.steps.any() || names.functions.slots.count() !== 0) {
         const types = emitTypes(program, layout, names, descriptors, visible);
@@ -175,7 +176,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
         const place = placeText(program, instance.origin);
         const driver = names.driver;
         const start = driver === null ? main : new MojoExport(new ExportName(main.root, main.name), main.module, driver.start, true, false);
-        appendRow(files, startModule(new Entrance(start, looped, steps, place)));
+        appendRow(files, startModule(new Entrance(start, looped, steps, retires, place)));
     }
     let paths = createList<string>();
     for (let position: uint32 = 0; position < rowCount(files); position += 1) appendRow(paths, rowAt(files, position).path);
