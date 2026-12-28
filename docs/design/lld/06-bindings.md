@@ -467,3 +467,11 @@ unmanaged marker and the count of constraints together. Expect one
 constraint for the unmanaged parameter and zero for an unconstrained
 one. Compare counts in the unsigned metadata row domain. Refuse other
 constraints before exposing a parameter as `Plain`.
+
+The wrapper requests `common:address`, which provides the platform
+pointer role independently of volatile operations. Resolve the role
+in a native signature even if an application never spells the pointer
+type. Collect no raw file merely for that registration. The installed
+test wrapper supplies the same private module. An interface marked
+Sendable alone can be moved into a worker. A test of this transfer
+consumes the interface in the job, leaving no borrowed receiver.
