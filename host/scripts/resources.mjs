@@ -20,13 +20,15 @@ export function resourceTypes(options, entries, exports, manifest, read) {
             throw Error(request.retire + " needs the public class binding for " + type.label);
         }
         if (typeof entry.nativeOwner !== "boolean") throw Error(request.retire + " missing nativeOwner fact");
+        if (typeof type.implicit !== "boolean") throw Error(request.retire + " missing implicit copy permission");
+        if (!type.implicit && call.fails) throw Error(request.retire + " automatic retirement must not fail");
         const { kind, code, message } = request.closed ?? {};
         if (typeof kind !== "string" || typeof message !== "string" || typeof code !== "string") {
             throw Error(request.retire + " missing closed-resource failure");
         }
         map.set(type.id, { kind: "resource", width: 16, span: true, label: type.label, index,
             module: request.retire.slice(0, request.retire.lastIndexOf(".")), binding: "crate::types::" + entry.name,
-            nativeOwner: entry.nativeOwner,
+            nativeOwner: entry.nativeOwner, implicit: type.implicit,
             table: "OWNERS_" + index, retire: request.retire, closed: { kind, code, message } });
     }
     return map;
@@ -96,15 +98,21 @@ export function resourceDefinitions(resources, info) {
     return lines.join("\n");
 }
 
-export function tokenClass(type) {
+export function tokenClass(type, retire) {
+    const release = type.implicit ? [] : [
+        "    @drop",
+        "    release(this: mut<" + type.label + ">): void {",
+        "        " + retire + "(this);",
+        "    }"
+    ];
     return [
-        "export class " + type.label + " implements ImplicitlyCopyable {",
+        "export class " + type.label + (type.implicit ? " implements ImplicitlyCopyable" : "") + " {",
         "    readonly slot: uint64;",
         "    readonly turn: uint64;",
         "    constructor(slot: uint64, turn: uint64) {",
         "        this.slot = slot;",
         "        this.turn = turn;",
         "    }",
-        "}", ""
+        ...release, "}", ""
     ].join("\n");
 }

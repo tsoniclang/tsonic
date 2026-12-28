@@ -102,6 +102,11 @@ const owner = missingOwner.types.find(item => item.kind === "class" && item.name
 assert.equal(owner.nativeOwner, false);
 delete owner.nativeOwner;
 assert.throws(() => generateDetached(graph, missingOwner, options), /missing nativeOwner fact/);
+const missingCopy = structuredClone(graph);
+const credit = missingCopy.shapes.find(item => item.family === "nominal" && item.label === "Credit");
+assert.equal(credit.implicit, true);
+delete credit.implicit;
+assert.throws(() => generateDetached(missingCopy, command, options), /missing implicit copy permission/);
 assert.throws(() => generateDetached({ ...graph, failurePlan: null }, command, options), /failure plan/);
 const wrong = structuredClone(graph);
 wrong.failurePlan.kinds.reverse();
@@ -161,7 +166,6 @@ function checkPlacement() {
 checkPlacement();
 
 async function checkNames() {
-    const { nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
     const names = "reply: string, reader: string, status: boolean, flag: boolean, error: string";
     const body = "export function stop(" + names + "): string { return status ? reply : reader; }";
     const p = example({ "local.ts": body });
@@ -176,6 +180,12 @@ async function checkNames() {
     assert.match(locals, /const status_1 = unsafe/);
     assert.match(locals, /let reader_1 = response/);
     assert.match(output.shared.get("src/credits.ts"), /function issuePair\(first: int64, second: int64\)/);
+    const main = readFileSync(new URL("../examples/consumer/src/main.ts", import.meta.url));
+    await checkClient(output, main, ["credits", "items", "intervals"]);
+}
+
+async function checkClient(output, main, modules, denied = false) {
+    const { nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
     const project = api.createProject(false);
     api.limitSource(project, 50, 1000000, 200000, 100);
     api.limitAnalysis(project, 1000, 3000000, 1000);
@@ -191,13 +201,63 @@ async function checkNames() {
         }
         api.addRoot(project, "sample", module);
     }
-    const main = readFileSync(new URL("../examples/consumer/src/main.ts", import.meta.url));
-    api.addModule(project, "app", "main.ts", main);
-    for (const file of ["credits", "items", "intervals"]) {
+    api.addModule(project, "app", "main.ts", Buffer.from(main));
+    for (const file of modules) {
         api.mapModule(project, "app", "sample:" + file, "sample", file + ".ts");
     }
     api.addRoot(project, "app", "main.ts");
     const result = api.checkSource(project);
+    if (denied) {
+        assert.equal(result.program, null);
+        assert.equal(result.diagnostics[0]?.site.module, "main.ts", JSON.stringify(result.diagnostics[0]));
+        return;
+    }
     assert(result.program, JSON.stringify(result.diagnostics[0] ?? result.issue ?? result.limit));
 }
 await checkNames();
+
+async function checkTokens(implicit) {
+    const marker = implicit ? " implements ImplicitlyCopyable" : "";
+    const input = `export class Permit${marker} {
+    readonly value: int32;
+    constructor(value: int32) { this.value = value; }
+}
+export function open(value: int32): Permit { return new Permit(value); }
+export function inspect(port: Permit): int32 { return port.value; }
+export function close(port: Permit): void {}`;
+    const program = example({ "lease.ts": input });
+    const rows = api.checkedOperations(program);
+    const { manifest } = emit(program, rows, { "lease.ts": ["open", "inspect", "close"] });
+    const resources = [...options.resources, { ...options.resources[0], retire: "lease.close" }];
+    const output = generateHost(program, manifest, { ...options, resources, failure: source });
+    const token = output.shared.get("src/wire/handles.ts");
+    const declarations = output.shared.get("src/lease.ts");
+    assert.equal(token.includes("class Permit implements ImplicitlyCopyable"), implicit);
+    assert.equal(token.includes("@drop"), !implicit);
+    assert.equal(declarations.includes("export function close("), implicit);
+    const head = 'import { open, inspect } from "sample:lease";\n';
+    const run = head + `export function run(limit: int32): int32 {
+        const port = open(limit);
+        if (limit < 0) throw new Error("Negative value");
+        return inspect(port);
+    }`;
+    await checkClient(output, run, ["lease"]);
+    const copied = head + "export function duplicate(): int32 { const x = open(1); return inspect(copy(x)); }";
+    await checkClient(output, copied, ["lease"], !implicit);
+    if (implicit) return;
+    const manual = 'import { close, open } from "sample:lease"; export function end(): void { close(open(1)); }';
+    await checkClient(output, manual, ["lease"], true);
+}
+await checkTokens(false);
+await checkTokens(true);
+
+function rejectFailingDrop() {
+    const program = example({ "permit.ts": `export class Permit { constructor() {} }
+export function close(token: Permit): void { throw new Error("Cannot retire"); }` });
+    const rows = api.checkedOperations(program);
+    const { manifest } = emit(program, rows, { "permit.ts": ["close"] });
+    const resources = [...options.resources, { ...options.resources[0], retire: "permit.close" }];
+    assert.throws(() => generateHost(program, manifest, { ...options, resources, failure: source }),
+        /automatic retirement must not fail/);
+}
+rejectFailingDrop();

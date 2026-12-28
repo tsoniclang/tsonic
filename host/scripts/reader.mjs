@@ -198,7 +198,7 @@ function report(info) {
     ].join("\n");
 }
 
-function reader(row, index, context) {
+function reader(row, index, context, retirement) {
     const params = row.inputs.map(input => input.name + ": " +
         (input.mode === "read" ? input.label : input.mode + "<" + input.label + ">"));
     const { local } = context;
@@ -210,14 +210,46 @@ function reader(row, index, context) {
     lines.push("const " + local("status") + " = unsafe(() => " + local("entry" + index) + "(" + args.join(", ") + "));");
     const { result } = row;
     lines.push(...(decodeResult(result, context)));
-    const body = row.fallible ? lines : [
+    const body = row.fallible && !retirement ? lines : [
         "try {", ...lines.map(line => "    " + line),
         "} catch (" + local("error") + ") {", "    " + local("stop") + '("Damaged shared service at ' + row.key + '");', "}"
     ];
+    const declaration = retirement ? "function " + retirement : "export function " + row.name;
     return [
-        "export function " + row.name + "(" + params.join(", ") + "): " + result.label + " {",
+        declaration + "(" + params.join(", ") + "): " + result.label + " {",
         ...body.map(line => "    " + line), "}", ""
     ].join("\n");
+}
+
+function automatic(row) {
+    const owner = row.inputs[0];
+    return owner?.kind === "resource" && owner.retire === row.key && !owner.implicit;
+}
+
+function tokenModule(resources, operations) {
+    const local = privateNames([...resources.map(r => r.label),
+        ...operations.filter(automatic).map(row => row.inputs[0].name)]);
+    const classes = [];
+    const methods = [];
+    const imports = [];
+    const imported = name => name === local(name) ? name : name + " as " + local(name);
+    for (const type of resources) {
+        if (type.implicit) {
+            classes.push(tokenClass(type));
+            continue;
+        }
+        const index = operations.findIndex(row => row.key === type.retire);
+        const name = local("retire" + type.label);
+        const group = "./group" + Math.floor(index / 12);
+        imports.push('import { ' + imported("entry" + index) + ' } from "' + group + '";');
+        methods.push(reader(operations[index], index, { local }, name));
+        classes.push(tokenClass(type, name));
+    }
+    if (methods.length) imports.push(
+        'import { ' + imported("padding") + ' } from "./fixed";',
+        'import { ' + imported("stop") + ' } from "./failure";',
+        'import { ' + imported("unexpected") + ' } from "./response";', "");
+    return [...imports, ...classes, ...methods].join("\n");
 }
 
 function moduleText(rows, wire, resources, support) {
@@ -258,6 +290,7 @@ function moduleText(rows, wire, resources, support) {
     imports.set("reader", ["Reader"]);
     if (bits.size) imports.set("bits", [...bits].flatMap(n => ["floatOf" + n, "bitsOf" + n]));
     for (const [index, row] of rows) {
+        if (automatic(row)) continue;
         const group = "group" + Math.floor(index / 12);
         if (!imports.has(group)) imports.set(group, []);
         imports.get(group).push("entry" + index);
@@ -279,7 +312,7 @@ function moduleText(rows, wire, resources, support) {
 export function readers(files, operations, info, resources, { support: folder, groups }) {
     const support = { bits: new Set(), writer: false };
     const directory = "src/" + folder + "/";
-    if (resources.length) files.set(directory + "handles.ts", resources.map(tokenClass).join("\n"));
+    if (resources.length) files.set(directory + "handles.ts", tokenModule(resources, operations));
     files.set(directory + "fixed.ts", fixed);
 
     files.set(directory + "reader.ts", cursor);

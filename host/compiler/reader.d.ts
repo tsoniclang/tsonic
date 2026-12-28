@@ -9,6 +9,7 @@ export interface Shape {
     readonly family: string;
     readonly label: string;
     readonly open: boolean;
+    readonly implicit: boolean;
     readonly parts: readonly Part[];
     readonly extent: number | null;
 }

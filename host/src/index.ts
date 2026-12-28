@@ -63,6 +63,7 @@ export class Shape {
     readonly family: string;
     readonly label: string;
     readonly open: boolean;
+    readonly implicit: boolean;
     readonly parts: List<Part>;
     readonly extent: uint32 | null;
 
@@ -71,6 +72,7 @@ export class Shape {
         this.family = family(program.types.kind(type));
         this.label = textOfType(program, type);
         this.open = program.types.open(type);
+        this.implicit = !this.open && program.types.kind(type).same(kindNominal) && program.rows.implicit(type);
         this.parts = move(parts);
         this.extent = extent;
     }
