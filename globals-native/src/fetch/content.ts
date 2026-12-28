@@ -1,6 +1,6 @@
 import { Compression } from "common:compression";
-import { crypto } from "../crypto";
-import { encodeBytes } from "../text/base64";
+import { integrityDigest } from "common:network/integrity";
+import { encodeBytes } from "common:text/base64";
 import { NativeResponse, Response } from "./response";
 import { BodyHold } from "./body";
 
@@ -81,7 +81,7 @@ export async function verified(input: owned<Response>, integrity: owned<string>)
     if (size === 0) return move(input);
     let response = move(input);
     const bytes = await response.bytes();
-    const digest = await crypto.subtle().digest("SHA-" + `${size}`, [...bytes]);
+    const digest = integrityDigest(bytes, size);
     const actual = unpad(encodeBytes(digest, false));
     for (const expected of allowed) {
         if (actual === expected) return new Response(new NativeResponse(response), new BodyHold(bytes));

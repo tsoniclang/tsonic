@@ -1,23 +1,8 @@
+import { paddedWord, append } from "./words";
 import { encodeBytes } from "../text/base64";
 
 function rotate(word: uint32, bits: uint32): uint32 {
     return (word << bits) | (word >> (32 - bits));
-}
-
-function padded(data: Slice<uint8>, at: uint64, end: uint64): uint32 {
-    const length = uint64(data.count);
-    if (at < length) return uint32(data[uint32(at)]);
-    if (at === length) return 128;
-    if (at < end - 8) return 0;
-    const shift = uint32(end - 1 - at) * 8;
-    return uint32(((length * 8) >> shift) & 255);
-}
-
-function append(bytes: mut<uint8[]>, word: uint32): void {
-    bytes.add(uint8(word >> 24));
-    bytes.add(uint8((word >> 16) & 255));
-    bytes.add(uint8((word >> 8) & 255));
-    bytes.add(uint8(word & 255));
 }
 
 // RFC 3174 section 6.2. Used only for the RFC 6455 opening response.
@@ -39,8 +24,7 @@ function digest(data: Slice<uint8>): uint8[] {
             const index = i & 15;
             if (i < 16) {
                 const pos = at + uint64(i * 4);
-                words[index] = (padded(data, pos, end) << 24) | (padded(data, pos + 1, end) << 16)
-                    | (padded(data, pos + 2, end) << 8) | padded(data, pos + 3, end);
+                words[index] = paddedWord(data, pos, end);
             } else {
                 const word = words[(i - 3) & 15] ^ words[(i - 8) & 15] ^ words[(i - 14) & 15] ^ words[index];
                 words[index] = rotate(word, 1);
