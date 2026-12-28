@@ -1,0 +1,218 @@
+import { Id } from "../../../base/identity/id.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import { Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
+import { Graph } from "../../../base/order/graph.js";
+import { Edge, wayCompleted, wayFailed } from "../../../core/bodies/edge.js";
+import { filled, Fillers } from "../../../core/bodies/fillers.js";
+import { Completed, FirstStore, Install, Next, Possible, Replace, type RouteId, type StartId } from "../../../core/bodies/release.js";
+import { type Use, usePut, useTake, type Verified } from "../../../core/bodies/verified.js";
+import { suspends } from "../../../core/bodies/walk.js";
+import { Widen } from "../../../core/operations/build.js";
+import { Call } from "../../../core/operations/call.js";
+import { Await } from "../../../core/operations/control.js";
+import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
+import { Move, Write } from "../../../core/operations/transfer.js";
+import type { Place, PlaceRoot } from "../../../core/storage/place.js";
+import { isTemporary, type Slot } from "../../../core/storage/slot.js";
+import { type borrow, type ImplicitlyCopyable, invalidRange, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import type { BodyList } from "../../rows/body-list.js";
+import { Outline, Spot, StartChanges } from "../../rows/outline.js";
+import type { Program } from "../../rows/program.js";
+import { frameBody, makerOf } from "./frames.js";
+
+// Part 24 §6. The outer await still follows the scheduling rules of the platform.
+export class Immediate implements ImplicitlyCopyable {
+    readonly call: OperationId;
+    readonly callee: uint32;
+    readonly requiresInlineResume: boolean;
+
+    constructor(call: OperationId, callee: uint32, requiresInlineResume: boolean) {
+        this.call = call;
+        this.callee = callee;
+        this.requiresInlineResume = requiresInlineResume;
+    }
+}
+
+// One more than the sole taking operation. Check actions on the routes to
+// the await separately. The closed edge of the await itself can end the task.
+function takers(code: Verified): Uint32Vector {
+    let takes = zeros(code.body.slotCount());
+    for (let i: uint32 = 0; i < code.useCount(); i += 1) {
+        const use = code.use(new Id<Use>(i));
+        const site = use.site;
+        if (!is<Id<OperationRow>>(site) || use.action.same(usePut)) continue;
+        const subject = use.subject;
+        if (!is<Id<Place> | Id<Slot>>(subject)) continue;
+        const root: PlaceRoot = is<Id<Place>>(subject) ? code.body.place(subject).root : subject;
+        if (!is<Id<Slot>>(root)) continue;
+        if (use.action.same(useTake) && takes.at(root.position) === 0) {
+            takes.replace(root.position, site.position + 1);
+        } else takes.replace(root.position, 0xffff_ffff);
+    }
+    return move(takes);
+}
+
+class Consumption {
+    private readonly code: borrow<Verified, code>;
+    private readonly fillers: Fillers;
+    private readonly outline: Outline;
+    private readonly changes: StartChanges;
+    private readonly takes: Uint32Vector;
+
+    constructor(code: Verified) {
+        this.code = code;
+        this.fillers = new Fillers(code.body);
+        this.outline = new Outline(code.body);
+        this.changes = new StartChanges(code);
+        this.takes = takers(code);
+    }
+
+    // A first write installs the temporary and continues at that same write.
+    private installs(start: StartId, route: RouteId, write: OperationId): boolean {
+        if (!is<FirstStore>(this.code.replaced(start)) || this.changes.at(start)) return false;
+        const row = this.code.route(route);
+        const to = row.to;
+        const first = row.first;
+        if (!is<Completed>(to) || !to.operation.same(write) || first === null) return false;
+        const action = this.code.action(first);
+        const work = action.work;
+        return is<Install>(work) && work.write.same(write) && action.then === null
+            && action.changes.count === 0 && !is<Possible>(action.failure);
+    }
+
+    private follows(id: OperationId, next: OperationId, call: boolean): boolean {
+        const starts = this.code.starts(id);
+        let completed = false;
+        for (let i: uint32 = 0; i < starts.count; i += 1) {
+            const start = this.code.at(starts, i);
+            const answer = this.code.answer(start);
+            if (!is<Possible>(answer)) continue;
+            const site = this.code.start(start).site;
+            if (is<Replace>(site)) {
+                if (!this.installs(start, answer.route, id)) return false;
+                continue;
+            }
+            if (!is<Edge>(site)) return false;
+            // Failure to invoke the call creates no task.
+            if (call && site.way.same(wayFailed)) continue;
+            if (!site.way.same(wayCompleted) || !this.changes.quiet(this.code, start, answer.route)) return false;
+            const to = this.code.route(answer.route).to;
+            if (!is<Next>(to) || !to.operation.same(next)) return false;
+            completed = true;
+        }
+        return completed;
+    }
+
+    call(wait: OperationId, operation: Await): OperationId | null {
+        const task = operation.task;
+        if (!is<Id<Slot>>(task)) return null;
+        const made = makerOf(this.code.body, this.fillers, task);
+        if (made === null) return null;
+        const first = this.outline.spot(made);
+        const last = this.outline.spot(wait);
+        if (first.block !== last.block || first.position >= last.position) return null;
+        let id = made;
+        for (let i = first.position; i < last.position; i += 1) {
+            const op = this.code.body.row(id).operation;
+            if (!id.same(made) && !is<Move | Write | Widen>(op)) return null;
+            const slot = filled(this.code.body, op);
+            if (slot === null || !isTemporary(this.code.body.slot(slot))) return null;
+            const next = this.outline.operation(this.code.body, new Spot(first.block, i + 1));
+            if (this.takes.at(slot.position) !== next.position + 1 || !this.follows(id, next, id.same(made))) return null;
+            id = next;
+        }
+        return made;
+    }
+}
+
+class Maker implements ImplicitlyCopyable {
+    readonly call: OperationId;
+    readonly callee: uint32;
+
+    constructor(call: OperationId, callee: uint32) {
+        this.call = call;
+        this.callee = callee;
+    }
+}
+
+const leaf: uint32 = 1;
+const nested: uint32 = 2;
+
+// Each proved callee discharges one obligation per immediate await of it.
+// Other pauses have no edge to discharge them. A cycle cannot seed itself.
+function completion(callers: Graph, pending: mut<Uint32Vector>): Uint32Vector {
+    let proved = zeros(callers.count());
+    let queue = new Uint32Vector(callers.count());
+    for (let body: uint32 = 0; body < callers.count(); body += 1) {
+        if (pending.at(body) !== 0) continue;
+        proved.replace(body, leaf);
+        queue.append(body);
+    }
+    while (queue.count() !== 0) {
+        const callee = queue.pop();
+        for (let edge = callers.first(callee); edge !== 0; edge = callers.next(edge)) {
+            const body = callers.target(edge);
+            const left = pending.at(body) - 1;
+            pending.replace(body, left);
+            if (left !== 0) continue;
+            proved.replace(body, nested);
+            queue.append(body);
+        }
+    }
+    return move(proved);
+}
+
+export class ReadyTasks {
+    private readonly counts: Uint32Vector;
+    private readonly waits: PairIndex;
+    private readonly makers: List<Maker>;
+    private readonly proved: Uint32Vector;
+
+    constructor(program: Program, bodies: BodyList) {
+        let counts = new Uint32Vector(bodies.count);
+        let waits = new PairIndex();
+        let makers = createList<Maker>();
+        let callers = new Graph(bodies.count);
+        let pending = zeros(bodies.count);
+        for (let body: uint32 = 0; body < bodies.count; body += 1) {
+            const code = bodies.code(program, body);
+            counts.append(code.body.operationCount());
+            if (!bodies.form(program, body).waits) continue;
+            const uses = new Consumption(code);
+            for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+                const op = code.body.row(id).operation;
+                if (!suspends(op)) continue;
+                const count = pending.at(body);
+                pending.replace(body, count + 1);
+                if (!is<Await>(op)) continue;
+                const made = uses.call(id, op);
+                if (made === null) continue;
+                const call = code.body.row(made).operation;
+                if (!is<Call>(call)) continue;
+                const callee = frameBody(program, bodies, call);
+                if (callee === null || bodies.form(program, callee).yields) continue;
+                callers.connect(callee, body);
+                waits.insert(body, id.position, rowCount(makers));
+                appendRow(makers, new Maker(made, callee));
+            }
+        }
+        this.counts = move(counts);
+        this.waits = move(waits);
+        this.makers = move(makers);
+        this.proved = completion(callers, pending);
+    }
+
+    at(body: uint32, wait: OperationId): Immediate | null {
+        if (wait.position >= this.counts.at(body)) invalidRange("Operation outside its task body");
+        const found = this.waits.lookup(body, wait.position);
+        if (found === null) return null;
+        const maker = rowAt(this.makers, found);
+        const proof = this.proved.at(maker.callee);
+        return proof === 0 ? null : new Immediate(maker.call, maker.callee, proof === nested);
+    }
+}
+
+export function ready(program: Program, bodies: BodyList): ReadyTasks {
+    return new ReadyTasks(program, bodies);
+}

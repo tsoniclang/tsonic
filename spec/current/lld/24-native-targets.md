@@ -29,6 +29,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/targets/control/cases | Classify retained answers for a region | Changing the selected answer |
 | program/targets/control/stays | Prove when a value stays within an activation | Selecting a native allocation |
 | program/targets/control/frames | Prove when a producer frame can use local storage | Determining producer progress |
+| program/targets/control/ready | Prove immediate consumption and completion of a task | Choosing the platform resumption order |
 
 These are internal interfaces between shared and the writers. They are not a public package API. A writer receives an immutable Program and requests a selection for its chosen entries. Builders and checker state stay private. The following list is closed for reading program meaning. Private helper and platform code in a target still belongs to that target.
 

@@ -2,7 +2,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
-import { Loop, Protect } from "../../../src/core/operations/control.js";
+import { Await, Loop, Protect } from "../../../src/core/operations/control.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { type Constant, TextConstant } from "../../../src/core/storage/constant.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
@@ -26,6 +26,7 @@ import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
 import { Callers, Nodes, type Reached } from "../../../src/program/targets/callers.js";
 import { Frames, makerOf } from "../../../src/program/targets/control/frames.js";
+import { type Immediate, ready, type ReadyTasks } from "../../../src/program/targets/control/ready.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { type Refusal, siteOf, unsupported } from "../../../src/program/targets/refusal.js";
 import { Outside } from "../../../src/program/types/outside.js";
@@ -305,4 +306,26 @@ export function loopPhase(program: Program, body: uint32, delayed: boolean): str
         return is<LoopBody>(found.phase) ? "body" : "step";
     }
     throw new Error("Expected a reached loop");
+}
+
+export function readyTasks(program: Program): ReadyTasks {
+    return ready(program, new BodyList(program));
+}
+
+export function immediateTask(program: Program, tasks: ReadyTasks, body: uint32, index: uint32): Immediate | null {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    let seen: uint32 = 0;
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        if (!is<Await>(code.body.row(id).operation)) {
+            if (tasks.at(body, id) !== null) throw new Error("Proof for a non-await");
+            continue;
+        }
+        if (seen === index) {
+            const answer = tasks.at(body, id);
+            if (answer !== null && !is<Call>(code.body.row(answer.call).operation)) throw new Error("Expected a task call");
+            return answer;
+        }
+        seen += 1;
+    }
+    throw new Error("Expected a reached await");
 }

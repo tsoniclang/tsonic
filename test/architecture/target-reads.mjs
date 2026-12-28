@@ -189,6 +189,7 @@ allow("program/rows/demand", "DemandIndex");
 allow("program/targets/callers", "startsTask uses Reached Callers");
 allow("program/types/outside", "Outside");
 allow("program/targets/control/frames", "Frames makerOf frameBody");
+allow("program/targets/control/ready", "ready ReadyTasks Immediate");
 allow("program/targets/control/stays", "Stays");
 allow("program/targets/control/regions", "Region");
 allow("program/targets/control/cases", "Case");

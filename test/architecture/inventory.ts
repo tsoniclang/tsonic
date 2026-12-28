@@ -53,6 +53,7 @@ export const portable = [
     "program/targets/control/releases.ts",
     "program/targets/control/regions.ts",
     "program/targets/control/frames.ts",
+    "program/targets/control/ready.ts",
     "program/targets/control/flags.ts",
     "program/targets/control/exits.ts",
     "program/targets/control/cases.ts",

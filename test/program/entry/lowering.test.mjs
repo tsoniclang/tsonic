@@ -159,3 +159,103 @@ test("a failing test keeps its own failure edge inside the handler", () => {
         }`);
     assert.equal(api.loopPhase(program, body(program, "run"), false), "body");
 });
+
+function immediate(program) {
+    const tasks = api.readyTasks(program);
+    return (name, index = 0) => {
+        const answer = api.immediateTask(program, tasks, body(program, name), index);
+        return answer === null ? null : [api.bodyText(program, answer.callee), answer.requiresInlineResume];
+    };
+}
+
+test("expand each chain of immediate awaits independently, including repeated and recursive dependencies", () => {
+    const calls = {
+        leaf: [], twice: ["leaf", "leaf"], middle: ["twice"], outer: ["twice", "middle"],
+        left: ["right"], right: ["left"], mixed: ["leaf", "right"], root: ["outer", "mixed"],
+    };
+    const program = compile(Object.entries(calls).map(([name, children]) =>
+        `export async function ${name}(): Task<int32> {
+            ${children.map(child => `await ${child}();`).join("\n")}
+            return 1;
+        }`).join("\n"));
+    const at = immediate(program);
+    function finishes(name, chain) {
+        return !chain.includes(name) && calls[name].every(child => finishes(child, [...chain, name]));
+    }
+    for (const [name, children] of Object.entries(calls)) {
+        children.forEach((child, index) => {
+            const expected = finishes(child, []) ? [child, calls[child].length !== 0] : null;
+            assert.deepEqual(at(name, index), expected, name + " awaiting " + child);
+        });
+    }
+});
+
+test("a task can finish with an execution error and be consumed under a handler", () => {
+    const program = compile(`
+        async function fail(): Task<int32> { throw new Error("early"); }
+        async function caught(): Task<int32> {
+            try { return await fail(); } catch (e) { return 7; }
+        }
+        export async function run(): Task<int32> { return await caught(); }`);
+    const at = immediate(program);
+    assert.deepEqual(at("caught"), ["fail", false]);
+    assert.deepEqual(at("run"), ["caught", true]);
+});
+
+test("a saved task, a synchronous factory and an unknown task cannot prove completion", () => {
+    const program = compile(`
+        async function seed(): Task<int32> { return 1; }
+        function effect(): int32 { return 2; }
+        function factory(): Task<int32> { return seed(); }
+        async function saved(): Task<int32> { const t = seed(); const n = effect(); return n + await move(t); }
+        async function hold(t: owned<Task<int32>>): Task<int32> { return await move(t); }
+        export async function app(): Task<int32> {
+            const a = await saved();
+            const b = await factory();
+            return a + b + await hold(seed());
+        }`);
+    const at = immediate(program);
+    assert.equal(at("saved"), null);
+    assert.equal(at("hold"), null);
+    for (let i = 0; i < 3; i += 1) assert.equal(at("app", i), null);
+});
+
+test("finalizers and handlers participate even when the main path has no wait", () => {
+    const program = compile(`
+        async function seed(): Task<int32> { return 1; }
+        function unknown(): Task<int32> { return seed(); }
+        async function done(): Task<int32> { try { return 3; } finally { await seed(); } }
+        async function close(): Task<int32> { try { return 3; } finally { await unknown(); } }
+        async function recover(n: owned<int32>): Task<int32> {
+            try { return 4 / n; } catch (e) { return await unknown(); }
+        }
+        export async function app(): Task<int32> {
+            const a = await done();
+            const b = await close();
+            return a + b + await recover(1);
+        }`);
+    const at = immediate(program);
+    assert.deepEqual(at("done"), ["seed", false]);
+    assert.deepEqual(at("app"), ["done", true]);
+    assert.equal(at("app", 1), null);
+    assert.equal(at("app", 2), null);
+});
+
+test("a waiting producer prevents proof and a background call supplies no await", () => {
+    const program = compile(`
+        async function* items(): AsyncSequence<int32> { yield 1; }
+        async function sum(): Task<int32> {
+            let n: int32 = 0;
+            for await (const item of items()) n += item;
+            return n;
+        }
+        async function leaf(): Task<int32> { return 1; }
+        export async function app(): Task<int32> {
+            leaf();
+            const n = await sum();
+            return n + await leaf();
+        }`);
+    const at = immediate(program);
+    assert.equal(at("app"), null);
+    assert.deepEqual(at("app", 1), ["leaf", false]);
+});
