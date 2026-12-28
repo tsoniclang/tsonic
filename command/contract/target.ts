@@ -102,7 +102,7 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
-        if (plan.wait !== null) output.text("wait.txt", "selected");
+        if (plan.broker !== null) output.text("broker.txt", "selected");
         const failure: borrow<FailurePlan | null> = plan.failure;
         if (failure !== null) {
             let kinds: string[] = [];

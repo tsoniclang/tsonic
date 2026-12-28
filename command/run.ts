@@ -3,7 +3,7 @@ import { checkSource, programModules } from "@index";
 import { rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Check } from "@public/check";
-import { failurePlan, ModuleRow, waitPlan } from "@public/program";
+import { type BrokerNames, failurePlan, ModuleRow, brokerPlan } from "@public/program";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cwd, stderr, stdout } from "node:process";
@@ -186,14 +186,14 @@ function selectProviders(program: Program, plan: mut<Plan>, findings: mut<Findin
             return;
         }
         plan.failure = move(chosen);
-        const names = provider.wait;
+        const names: borrow<BrokerNames | null> = provider.broker;
         if (names === null) continue;
-        const wait = waitPlan(program, provider.instance, provider.waitModule, names);
-        if (wait === null) {
-            findings.add(settingsName, "FILE05", `Expected one compatible wait set at ${provider.waitSpecifier}.`);
+        const broker = brokerPlan(program, provider.instance, provider.brokerModule, names);
+        if (broker === null) {
+            findings.add(settingsName, "FILE05", `Expected one compatible readiness broker at ${provider.brokerSpecifier}.`);
             return;
         }
-        plan.wait = move(wait);
+        plan.broker = move(broker);
     }
 }
 

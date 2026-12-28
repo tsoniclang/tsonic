@@ -1,96 +1,113 @@
-// Part 24 §2. The executor asks for all five checked operations on one set.
+// Part 24 §2. Only the broker imports the low-level wait operations.
+import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { ordinaryForm } from "../../../core/bodies/function.js";
-import type { InstanceId, InstanceKey } from "../../../core/storage/key.js";
+import type { ExternalKey, InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import type { ClassLayout } from "../../../core/storage/layout.js";
-import { type borrow, type ImplicitlyCopyable, type uint32 } from "../../../platform/core.js";
-import { categoryHandle } from "../../../source/facts.js";
-import { kindInt32, kindList, kindNominal, kindShared, kindUInt64, kindVoid } from "../../../types/domains/domains.js";
+import { type borrow, move, type uint32 } from "../../../platform/core.js";
+import { kindBoolean, kindInt32, kindNominal, kindTask, kindUInt32, kindVoid } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import { runtimeFunction } from "./providers.js";
 
-export class WaitNames implements ImplicitlyCopyable {
-    readonly open: string;
-    readonly change: string;
-    readonly sleep: string;
-    readonly wake: string;
-    readonly close: string;
+export class BrokerNames {
+    ready: string;
+    handle: string;
+    wake: string;
+    wait: string;
+    cancel: string;
+    shutdown: string;
 
-    constructor(open: string, change: string, sleep: string, wake: string, close: string) {
-        this.open = open;
-        this.change = change;
-        this.sleep = sleep;
-        this.wake = wake;
-        this.close = close;
+    constructor() {
+        this.ready = "";
+        this.handle = "";
+        this.wake = "";
+        this.wait = "";
+        this.cancel = "";
+        this.shutdown = "";
     }
 
     at(index: uint32): string {
-        if (index === 0) return this.open;
-        if (index === 1) return this.change;
-        if (index === 2) return this.sleep;
-        return index === 3 ? this.wake : this.close;
+        if (index === 0) return this.ready;
+        if (index === 1) return this.handle;
+        if (index === 2) return this.wake;
+        if (index === 3) return this.wait;
+        return index === 4 ? this.cancel : this.shutdown;
     }
 }
 
-export class WaitPlan {
-    readonly set: TypeId;
-    readonly open: InstanceId;
-    readonly change: InstanceId;
-    readonly sleep: InstanceId;
+export class BrokerPlan {
+    readonly endpoint: TypeId;
+    readonly handleType: TypeId;
+    readonly ready: InstanceId;
+    readonly handle: InstanceId;
     readonly wake: InstanceId;
-    readonly close: InstanceId;
+    readonly wait: InstanceId;
+    readonly cancel: InstanceId;
+    readonly shutdown: InstanceId;
 
     constructor(program: Program, ids: IdList<InstanceKey>) {
-        this.open = ids.at(0);
-        this.set = program.instance(this.open).signature.result;
-        this.change = ids.at(1);
-        this.sleep = ids.at(2);
-        this.wake = ids.at(3);
-        this.close = ids.at(4);
+        this.ready = ids.at(0);
+        this.handle = ids.at(1);
+        this.wake = ids.at(2);
+        this.wait = ids.at(3);
+        this.cancel = ids.at(4);
+        this.shutdown = ids.at(5);
+        this.endpoint = program.input(program.at(program.instance(this.ready).signature.inputs, 0)).type;
+        this.handleType = program.instance(this.handle).signature.result;
     }
 }
 
 function handle(program: Program, type: TypeId): boolean {
     if (program.types.open(type) || !program.types.kind(type).same(kindNominal)) return false;
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout === null || layout.requiresFinish) return false;
-    if (layout.form.reference) return true;
-    const category = layout.form.category;
-    if (category !== null) return category.same(categoryHandle);
-    if (layout.fields.count !== 1) return false;
-    const field = program.field(program.at(layout.fields, 0));
-    return field.content.owned() && field.frozen && program.types.kind(field.type).same(kindShared);
+    return layout !== null && !layout.requiresFinish && program.copies(type);
 }
 
-function accepts(program: Program, id: InstanceId, position: uint32, set: TypeId): boolean {
+function endpointOf(program: Program, endpoint: TypeId): boolean {
+    if (!handle(program, endpoint) || !program.rows.implicit(endpoint)) return false;
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const external = program.external(new Id<ExternalKey>(i));
+        const role = external.rules.effects.runtime ?? "";
+        if (role === "io.standard" && !external.signature.result.same(endpoint)) return false;
+        if (role === "io.close" && !program.input(program.at(external.signature.inputs, 0)).type.same(endpoint)) return false;
+    }
+    return true;
+}
+
+function accepts(program: Program, id: InstanceId, position: uint32): boolean {
     const source = program.instance(id);
     if (program.kernels.deviceOnly(id.position) || !source.form.same(ordinaryForm)) return false;
     const signature = source.signature;
     if (signature.receiver || !signature.content.owned()) return false;
-    const count: uint32 = position === 0 ? 0 : position === 1 ? 4 : position === 2 ? 2 : 1;
+    const count: uint32 = position === 0 || position === 3 ? 2 : position === 2 || position === 4 ? 1 : 0;
     if (signature.inputs.count !== count) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const input = program.input(program.at(signature.inputs, slot));
-        if (!input.content.read()) return false;
-        if (slot === 0) {
-            if (!input.type.same(set)) return false;
-        } else if (!program.types.kind(input.type).same(slot === 1 ? kindInt32 : kindUInt64)) return false;
+        if (!input.content.read() || program.types.open(input.type)) return false;
+        const kind = program.types.kind(input.type);
+        if (position === 0 && slot === 1 && !kind.same(kindBoolean)) return false;
+        if (position === 3 && !kind.same(slot === 0 ? kindInt32 : kindUInt32)) return false;
     }
-    if (position === 0) return handle(program, set);
     const result = signature.result;
-    if (position !== 2) return program.types.kind(result).same(kindVoid);
-    return program.types.kind(result).same(kindList) && program.types.kind(program.types.argument(result, 0)).same(kindUInt64);
+    if (position === 0) return program.types.kind(result).same(kindTask) && program.types.kind(program.types.argument(result, 0)).same(kindVoid);
+    if (position === 1) return handle(program, result);
+    return program.types.kind(result).same(position === 3 ? kindBoolean : kindVoid);
 }
 
-export function waitPlan(program: Program, instance: string, module: string, names: WaitNames): WaitPlan | null {
+export function brokerPlan(program: Program, instance: string, module: string, names: BrokerNames): BrokerPlan | null {
     let ids = new IdList<InstanceKey>();
-    for (let i: uint32 = 0; i < 5; i += 1) {
-        const id = runtimeFunction(program, instance, module, names.at(i));
-        if (id === null) return null;
+    for (let i: uint32 = 0; i < 6; i += 1) {
+        const name = names.at(i);
+        if (name === "") return null;
+        const id = runtimeFunction(program, instance, module, name);
+        if (id === null || !accepts(program, id, i)) return null;
         for (let j: uint32 = 0; j < i; j += 1) if (id.same(ids.at(j))) return null;
         ids.append(id);
-        if (!accepts(program, id, i, program.instance(ids.at(0)).signature.result)) return null;
     }
-    return new WaitPlan(program, ids);
+    const plan = new BrokerPlan(program, ids);
+    if (!endpointOf(program, plan.endpoint) || plan.endpoint.same(plan.handleType)) return null;
+    if (!program.input(program.at(program.instance(plan.wake).signature.inputs, 0)).type.same(plan.handleType)) return null;
+    if (!program.input(program.at(program.instance(plan.cancel).signature.inputs, 0)).type.same(plan.endpoint)) return null;
+    return move(plan);
 }

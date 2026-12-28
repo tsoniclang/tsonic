@@ -30,7 +30,10 @@ export function stageBackend(folder, target, version) {
         failure: { module: "common:failure", factory: "makeReport" },
     };
     if (target !== "js") {
-        runtime.wait = { module: "common:executor/wait", open: "open", change: "change", sleep: "sleep", wake: "wake", close: "close" };
+        runtime.broker = {
+            module: "common:executor/broker", ready: "ready", handle: "handle", wake: "wake",
+            wait: "wait", cancel: "cancel", shutdown: "shutdown",
+        };
     }
     write(folder, { ...data, tsonic: { target, runtime }, type: "module", exports: "./program.mjs", files: ["program.mjs"], dependencies, optionalDependencies });
 }

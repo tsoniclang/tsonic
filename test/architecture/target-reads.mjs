@@ -186,7 +186,7 @@ allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
 allow("program/targets/selection/providers", "Providers ProviderPlan ProviderUse");
 allow("program/targets/selection/failure", "FailurePlan failurePlan");
-allow("program/targets/selection/wait", "WaitNames WaitPlan waitPlan");
+allow("program/targets/selection/wait", "BrokerNames BrokerPlan brokerPlan");
 allow("program/targets/selection/cycles", "ProviderIssue");
 allow("program/targets/selection/selection", "select selectWithProviders Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
 allow("program/targets/selection/storage", "storage StorageUses StorageNeeds");

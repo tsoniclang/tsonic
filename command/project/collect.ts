@@ -3,7 +3,7 @@ import { activeModules, addForm, addModule, addProvider, addRoot, answerMissing,
     mapModule, nameModule, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
-import { WaitNames } from "@public/program";
+import { BrokerNames } from "@public/program";
 import type { WantedRow } from "@public/wanted";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -79,8 +79,8 @@ export class Collecting {
         request.instance = this.libraries.packages[main.owner].instance;
         request.module = main.module;
         if (!request.executor) return;
-        const wait = this.resolve(wrapper, folder, request.waitSpecifier, runtime, target);
-        if (wait !== null) request.waitModule = wait.module;
+        const broker = this.resolve(wrapper, folder, request.brokerSpecifier, runtime, target);
+        if (broker !== null) request.brokerModule = broker.module;
     }
 
     private resolve<T extends Target>(this: mut<Collecting>, wrapper: string, folder: string, specifier: string,
@@ -124,13 +124,18 @@ export class Collecting {
         const factory = failure.text("factory");
         if (module.isEmpty || factory.isEmpty) throw new Error("Missing failure module or factory.");
         if (request.executor) {
-            const wait: borrow<ObjectValue | null> = runtime.object("wait");
-            if (wait === null) throw new Error("Missing executor wait provider.");
-            request.waitSpecifier = wait.text("module");
-            const names = new WaitNames(wait.text("open"), wait.text("change"), wait.text("sleep"), wait.text("wake"), wait.text("close"));
-            if (request.waitSpecifier.isEmpty || names.open.isEmpty || names.change.isEmpty || names.sleep.isEmpty
-                || names.wake.isEmpty || names.close.isEmpty) throw new Error("Missing wait module or export.");
-            request.wait = move(names);
+            const broker: borrow<ObjectValue | null> = runtime.object("broker");
+            if (broker === null) throw new Error("Missing executor broker.");
+            request.brokerSpecifier = broker.text("module");
+            if (request.brokerSpecifier.isEmpty) throw new Error("Missing broker module.");
+            let names = new BrokerNames();
+            names.ready = broker.text("ready");
+            names.handle = broker.text("handle");
+            names.wake = broker.text("wake");
+            names.wait = broker.text("wait");
+            names.cancel = broker.text("cancel");
+            names.shutdown = broker.text("shutdown");
+            request.broker = move(names);
         }
         const installed = installedAt(name, folder);
         if (installed === null) throw new Error(`Cannot find the installed runtime ${name}.`);

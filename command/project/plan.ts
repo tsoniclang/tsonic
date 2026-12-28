@@ -1,5 +1,5 @@
 // What is built, and where its parts are.
-import type { FailurePlan, WaitNames, WaitPlan } from "@public/program";
+import type { FailurePlan, BrokerNames, BrokerPlan } from "@public/program";
 import { dirname } from "node:path";
 import { cleaned, holds, replaced, staysInside, within } from "../settings/paths";
 import { Entries } from "../settings/exports";
@@ -26,9 +26,9 @@ export class Provider {
     specifier: string;
     factory: string | null;
     executor: boolean;
-    wait: WaitNames | null;
-    waitSpecifier: string;
-    waitModule: string;
+    broker: BrokerNames | null;
+    brokerSpecifier: string;
+    brokerModule: string;
     instance: string;
     module: string;
 
@@ -38,9 +38,9 @@ export class Provider {
         this.specifier = specifier ?? "";
         this.factory = null;
         this.executor = false;
-        this.wait = null;
-        this.waitSpecifier = "";
-        this.waitModule = "";
+        this.broker = null;
+        this.brokerSpecifier = "";
+        this.brokerModule = "";
         this.instance = "";
         this.module = "";
     }
@@ -56,7 +56,7 @@ export class Plan implements Entries {
     entries: Entry[];
     providers: Provider[];
     failure: FailurePlan | null;
-    wait: WaitPlan | null;
+    broker: BrokerPlan | null;
     linux: boolean | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
@@ -70,7 +70,7 @@ export class Plan implements Entries {
         this.entries = [];
         this.providers = [];
         this.failure = null;
-        this.wait = null;
+        this.broker = null;
         this.linux = null;
         this.strays = [];
         this.natives = new Map<string, string>();

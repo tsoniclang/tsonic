@@ -109,9 +109,9 @@ function failureProvider(command, folder) {
         const at = join(folder, "failure-provider");
         const first = "node_modules/compiler", second = first + "/node_modules/diagnostics";
         const provider = { module: "reports:errors", factory: "create" };
-        const manifest = (failure, version = "1.0.0", wait) => JSON.stringify({
+        const manifest = (failure, version = "1.0.0", broker) => JSON.stringify({
             name: "compiler", dependencies: { diagnostics: version },
-            tsonic: { target: "x", runtime: { package: "diagnostics", failure, wait } }
+            tsonic: { target: "x", runtime: { package: "diagnostics", failure, broker } }
         });
         const source = `
             export class Missing implements ImplicitlyCopyable {}
@@ -161,7 +161,8 @@ function failureProvider(command, folder) {
             assert.equal(result.code, 1, result.errors);
             assert.match(result.errors, /FILE05/);
         }
-        const wait = { module: "reports:park", open: "make", change: "set", sleep: "park", wake: "notify", close: "end" };
+        const broker = { module: "reports:park", ready: "register", handle: "make", wake: "notify",
+            wait: "park", cancel: "retire", shutdown: "end" };
         const reader = {
             runtime: "failure.detail", fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [{ escapes: "no" }]
         };
@@ -173,40 +174,53 @@ function failureProvider(command, folder) {
                 private readonly value: Shared<int32>;
                 constructor() { this.value = new Shared<int32>(0); }
             }
+            export class Port implements ImplicitlyCopyable {}
+            export class Other implements ImplicitlyCopyable {}
+            async function turn(): Task<void> {}
+            export function register(p: Port, writing: boolean): Task<void> { return turn(); }
             export function make(): State { return new State(); }
-            export function set(s: State, fd: int32, r: uint64, w: uint64): void {}
-            export function park(s: State, ms: int32): uint64[] { return []; }
+            export function park(ms: int32, depth: uint32): boolean { return true; }
             export function notify(s: State): void {}
-            export function end(s: State): void {}
+            export function retire(p: Port): void {}
+            export function end(): void {}
         `;
         const file = first + "/package.json", park = second + "/src/park.ts";
         const settings = { main: "src/main.ts", targets: { x: { runtime: "compiler", executor: "compiler" } } };
         await write(at, {
             [second + "/src/errors.ts"]: source,
-            [file]: manifest(provider, undefined, { ...wait, module: "not:requested" })
+            [file]: manifest(provider, undefined, { ...broker, module: "not:requested" })
         });
         const ordinary = await command(at, ["check"]);
         assert.equal(ordinary.code, 0, ordinary.errors);
         await write(at, {
             "tsonic.json": JSON.stringify(settings),
-            [file]: manifest(provider, undefined, wait),
+            [file]: manifest(provider, undefined, broker),
             [second + "/src/park.rules.json"]: JSON.stringify({ inspect: reader }),
             [park]: operations,
         });
         const executor = await command(at, ["build"]);
         assert.equal(executor.code, 0, executor.errors);
-        assert.equal(await readFile(join(at, "out/x/wait.txt"), "utf8"), "selected");
-        for (const invalid of [undefined, { ...wait, wake: "end" }, { ...wait, sleep: "absent" },
-            { ...wait, module: "other:park" }, { ...wait, close: "" }]) {
+        assert.equal(await readFile(join(at, "out/x/broker.txt"), "utf8"), "selected");
+        for (const invalid of [undefined, { ...broker, wake: "end" }, { ...broker, wait: "absent" },
+            { ...broker, module: "other:park" }, { ...broker, shutdown: "" }]) {
             await write(at, { [file]: manifest(provider, undefined, invalid) });
             const result = await command(at, ["check"]);
             assert.equal(result.code, 1, result.errors);
             assert.match(result.errors, /FILE05/);
         }
-        await write(at, { [file]: manifest(provider, undefined, wait) });
-        for (const invalid of [operations.replace("fd: int32", "fd: uint32"), operations.replace("uint64[]", "int64[]"),
+        await write(at, { [file]: manifest(provider, undefined, broker) });
+        for (const invalid of [
+            operations.replace("ms: int32", "ms: uint32"),
+            operations.replace("depth: uint32", "depth: int32"),
+            operations.replace("writing: boolean", "writing: int32"),
             operations.replace("notify(s: State)", "notify(s: owned<State>)"),
-            operations.replace("Detail | null", "State | null")]) {
+            operations.replace("notify(s: State)", "notify(s: Other)"),
+            operations.replace("retire(p: Port)", "retire(p: Other)"),
+            operations.replace("Port implements ImplicitlyCopyable", "Port implements Copyable"),
+            operations.replace("Detail | null", "State | null"),
+            operations.replace("export function end(): void {}", "export function end(): boolean { return false; }"),
+            operations.replace("export function register", "export async function register").replace("return turn();", "await turn();"),
+        ]) {
             await write(at, { [park]: invalid });
             const result = await command(at, ["check"]);
             assert.equal(result.code, 1, result.errors || invalid);

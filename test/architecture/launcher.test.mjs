@@ -422,8 +422,10 @@ test("one table sets dependency versions, host filters and selection errors", ()
         assert.equal(data.tsonic.runtime.package, "@tsonic/common");
         assert.equal(data.tsonic.runtime.platform, "@tsonic/platform-" + key);
         assert.deepEqual(data.tsonic.runtime.failure, { module: "common:failure", factory: "makeReport" });
-        assert.deepEqual(data.tsonic.runtime.wait, key === "js" ? undefined : {
-            module: "common:executor/wait", open: "open", change: "change", sleep: "sleep", wake: "wake", close: "close"
+        assert.equal(data.tsonic.runtime.wait, undefined);
+        assert.deepEqual(data.tsonic.runtime.broker, key === "js" ? undefined : {
+            module: "common:executor/broker", ready: "ready", handle: "handle", wake: "wake",
+            wait: "wait", cancel: "cancel", shutdown: "shutdown"
         });
     }
     for (const row of hosts) assert.equal(select(row.os, row.cpu, row.libc), row);
