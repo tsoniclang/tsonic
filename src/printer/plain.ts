@@ -72,7 +72,7 @@ function write(lines: mut<string[]>, row: PlainRow): void {
 
 export function plainSource(rows: PlainRow[]): string {
     let lines: string[] = [
-        "namespace Tsonic.Generated;",
+        "namespace Tsonic.Generated;\nusing global::Tsonic.Runtime;",
         "internal static class RawLayouts",
         "{",
         "    private static nuint Align(nuint n, uint a) => checked(n + (a - 1U)) & ~(nuint)(a - 1U);"

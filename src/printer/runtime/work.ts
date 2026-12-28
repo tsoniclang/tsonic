@@ -6,9 +6,9 @@ import { typeName, type Symbols } from "../types.js";
 // A push always ends that action. Advance before it can grow the buffer.
 export function work(symbols: Symbols, lines: mut<string[]>, row: Routine, environment: boolean): void {
     const action = environment ? `partial struct E${row.method}` : `readonly struct S${row.method}`;
-    lines.add(`    private ${action} : PendingAction`);
+    lines.add(`    private ${action} : global::Tsonic.Runtime.PendingAction`);
     lines.add("    {");
-    lines.add("    public static void Step(ref Pending pending)");
+    lines.add("    public static void Step(ref global::Tsonic.Runtime.Pending pending)");
     lines.add("    {");
     body(symbols, lines, row);
     lines.add("    }");
@@ -18,7 +18,7 @@ export function work(symbols: Symbols, lines: mut<string[]>, row: Routine, envir
 function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     lines.add(`        ref var v0 = ref pending.Data<${typeName(row.result)}>();`);
     const element = row.element;
-    const action = row.elementBinding ? "Binding" : `S${element ?? 0}`;
+    const action = row.elementBinding ? "global::Tsonic.Runtime.Binding" : `S${element ?? 0}`;
     if (element !== null && row.result.handle !== "") {
         lines.add("        if (pending.Advance() == 0) {");
         lines.add(`            if (v0.BeginLast()) Work<${action}>.Push(ref pending, ref v0.LastValue);`);
@@ -52,7 +52,7 @@ export function policy(symbols: Symbols, lines: mut<string[]>, row: Routine): vo
     }
     lines.add(`        public static void End(ref ${type} v0)`);
     lines.add("        {");
-    if (row.collecting) lines.add("            Fault? releaseError = null;");
+    if (row.collecting) lines.add("            global::Tsonic.Runtime.Fault? releaseError = null;");
     control(symbols, lines, row, "            ", false);
     lines.add("            v0 = default;");
     if (row.collecting) lines.add("            if (releaseError != null) throw releaseError;");

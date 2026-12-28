@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal readonly struct BFloat(ushort bits)
 {

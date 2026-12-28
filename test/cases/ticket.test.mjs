@@ -12,6 +12,7 @@ const provider = input => `using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 namespace Tsonic.Generated;
+using global::Tsonic.Runtime;
 
 sealed class TicketSource : IDisposable, IEnumerator<int>
 {

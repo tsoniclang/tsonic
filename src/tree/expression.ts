@@ -271,7 +271,7 @@ export class TextCall {
     constructor(method: string) {
         this.integerAt = null;
         this.byRef = false;
-        this.owner = "Text";
+        this.owner = "global::Tsonic.Runtime.Text";
         this.callback = null;
         this.brain = [];
         this.optional = null;

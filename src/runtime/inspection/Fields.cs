@@ -38,7 +38,7 @@ internal sealed class Fields(SemanticModel model, int position)
             return trees[0];
         }).ToArray();
         app.Add(request[^2], "generated/Types0.cs");
-        var query = app.Add("namespace Tsonic.Generated; internal class __TsonicQueries { void Here() { } }", "");
+        var query = app.Add("namespace Tsonic.Runtime; internal class __TsonicQueries { void Here() { } }", "");
         var program = app.Compile(projects.ToDictionary(scope => scope.Path), references);
         var site = query.GetRoot().DescendantNodes().OfType<BlockSyntax>().Single().OpenBraceToken.Span.End;
         var reader = new Fields(program.GetSemanticModel(query), site);
@@ -271,7 +271,7 @@ internal sealed class Fields(SemanticModel model, int position)
     {
         if (calls.Count == 0) return;
         var body = string.Join("\n", calls.Select(c => Call(c.Method, c.Index)));
-        var source = $"namespace Tsonic.Generated; internal class __TsonicQueries {{\n{body}\n}}";
+        var source = $"namespace Tsonic.Runtime; internal class __TsonicQueries {{\n{body}\n}}";
         var tree = CSharpSyntaxTree.ParseText(source, (CSharpParseOptions)model.SyntaxTree.Options);
         var program = ((CSharpCompilation)model.Compilation).ReplaceSyntaxTree(model.SyntaxTree, tree);
         var result = program.GetSemanticModel(tree);

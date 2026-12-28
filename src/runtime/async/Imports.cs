@@ -2,7 +2,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // Convert on the owning dispatcher. Detached owners retain their disposal duty.
 internal sealed class Imported<T, Policy> : Execution<T, Policy>

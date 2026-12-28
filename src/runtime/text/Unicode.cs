@@ -1,7 +1,7 @@
 // Unicode 17.0 from the shared compiler, written by scripts/unicode.mjs.
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal static class Unicode
 {

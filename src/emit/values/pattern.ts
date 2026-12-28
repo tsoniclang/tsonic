@@ -48,7 +48,7 @@ function createCall(program: Program, rows: Body, row: Call, built: BuiltIn): Te
         return new MemberCall(new Reference(hit.position), property);
     }
     let call = new TextCall(name);
-    call.owner = "Pattern";
+    call.owner = "global::Tsonic.Runtime.Pattern";
     if (built.same(builtRewrite) || built.same(builtRewriteAll)) {
         const target = rows.taken(rows.at(row.inputs, 2));
         if (is<Id<Slot>>(target)) call.callback = rows.slot(target).type.position;

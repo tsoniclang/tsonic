@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal partial struct Text
 {

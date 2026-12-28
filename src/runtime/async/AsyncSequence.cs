@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal class Producer<T, Policy> : Execution<Unit, PlainItems<Unit>>, Source<T>
     where T : struct where Policy : struct, ReleaseItem<T>

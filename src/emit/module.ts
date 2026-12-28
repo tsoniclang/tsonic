@@ -52,12 +52,12 @@ function reserve(program: Program, method: uint32, layout: mut<Layout>, instance
     routine.sourceModule = program.site(instance.origin).module.position;
     if (instance.form.yields) {
         if (result.item === "") return internal("sequence item", at);
-        routine.outcome = new Type("Unit");
+        routine.outcome = new Type("global::Tsonic.Runtime.Unit");
     } else if (instance.form.waits) {
         if (result.runner === "") return internal("async result", at);
         const payload = program.types.argument(instance.signature.result, 0);
         const kind = program.types.kind(payload);
-        const inner = kind.same(kindVoid) || kind.same(kindNever) ? new Type("Unit") : layout.select(program, payload);
+        const inner = kind.same(kindVoid) || kind.same(kindNever) ? new Type("global::Tsonic.Runtime.Unit") : layout.select(program, payload);
         if (inner === null) return internal("task payload", at);
         routine.outcome = inner;
     }

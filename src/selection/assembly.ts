@@ -26,7 +26,7 @@ class Name implements ImplicitlyCopyable {
 function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
     if (program.types.kind(type).same(kindUnknown)) return new Name("System.Object", "object");
     const scalar = transport(program, type);
-    if (scalar !== null) return new Name(metadata(scalar), scalar.keyword === "Text" ? "string" : scalar.keyword);
+    if (scalar !== null) return new Name(metadata(scalar), scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword);
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type))) return null;
     const key = row.form.external;
@@ -83,7 +83,7 @@ function field(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
     if (type === null || name === null) return null;
     const optional = !part.same(id);
     const armIndex: uint32 = optional ? armTag(program, part) : 0;
-    let result = new Transport(optional && access.read() ? new Type("UnionLoan") : type, managedType(), armIndex, name.signature);
+    let result = new Transport(optional && access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type, managedType(), armIndex, name.signature);
     result.spelling = name.spelling;
     if (access.mutable()) result.mode = "ref ";
     if (access.read() && !optional) result.mode = "in ";
@@ -183,7 +183,7 @@ function output(program: Program, layout: mut<Layout>, result: TypeId, name: str
         const member: Field = fieldAt(program, result, i);
         if (member.name !== name) continue;
         const value = field(program, layout, member.type, ownedPassing);
-        if (value === null || value.type.block || value.type.runner !== "" || value.scalar.keyword === "Foreign") return null;
+        if (value === null || value.type.block || value.type.runner !== "" || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") return null;
         return new OutputSlot(value, position, i, name === "returned");
     }
     return null;
@@ -275,7 +275,7 @@ function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Su
     for (let i: uint32 = 0; i < sig.inputs.count; i += 1) {
         const input = program.input(program.at(sig.inputs, i));
         let value = field(program, layout, input.type, input.content);
-        if (value === null || value.scalar.keyword === "Foreign") return false;
+        if (value === null || value.scalar.keyword === "global::Tsonic.Runtime.Foreign") return false;
         const vector = input.content.owned() && value.conversion === "Arrays" && value.type.block;
         if (vector || (link.expansion === "list" && i + 1 === sig.inputs.count)) {
             if (!program.types.kind(input.type).same(kindList)) return false;
@@ -284,8 +284,8 @@ function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Su
             value.native = "Array<" + part.signature + ">";
             value.spelling = part.spelling;
         } else if (value.type.block) return false;
-        if (value.mode === "ref " && value.scalar.keyword === "Managed" && !(link.exclusive && i === 0)) return false;
-        if (link.instance && i === 0 && value.scalar.keyword !== "Managed" && !opaqueValue(program, input.type)) return false;
+        if (value.mode === "ref " && value.scalar.keyword === "global::Tsonic.Runtime.Managed" && !(link.exclusive && i === 0)) return false;
+        if (link.instance && i === 0 && value.scalar.keyword !== "global::Tsonic.Runtime.Managed" && !opaqueValue(program, input.type)) return false;
         if (i < link.forms.count) {
             const form = link.forms[i];
             value.byReference = form.startsWith("in:");
@@ -315,7 +315,7 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
         if (product === null) return null;
         result = new Transport(product, product, 0, product.keyword);
     }
-    if (result === null || result.scalar.keyword === "Foreign" || result.extent !== null) return null;
+    if (result === null || result.scalar.keyword === "global::Tsonic.Runtime.Foreign" || result.extent !== null) return null;
     if (link.outputs.count === 0 && !scalarForm(result, link.resultForm)) return null;
     const owners = containing(program, layout, row.application.owner);
     if (owners === null) return null;

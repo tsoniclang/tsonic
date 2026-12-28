@@ -6,6 +6,7 @@ import type { Routine, Variable } from "../tree/routine.js";
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
 export class Symbols {
+    readonly runtime: boolean;
     stackProducts: Set<uint32>;
     readonly products: Map<uint32, string>;
     readonly fields: Map<string, string[]>;
@@ -22,7 +23,8 @@ export class Symbols {
     constants: Map<uint32, string>;
     private offsets: Map<uint32, uint32>;
 
-    constructor(tree: Tree, types: Struct[]) {
+    constructor(tree: Tree, types: Struct[], runtime: boolean) {
+        this.runtime = runtime;
         this.stackProducts = new Set<uint32>();
         let products = new Map<uint32, string>();
         let fields = new Map<string, string[]>();
@@ -134,12 +136,12 @@ export class Symbols {
         if (index === null) return "";
         const offset = this.offsets.get(method);
         if (offset === null) throw new Error("Missing check site range");
-        return `M0.SiteBase + ${offset + index}U`;
+        return `global::Tsonic.Runtime.M0.SiteBase + ${offset + index}U`;
     }
 }
 
 export function typeName(type: Type): string {
-    const name = type.indirect ? "Owner" : type.keyword;
+    const name = type.indirect ? "global::Tsonic.Runtime.Owner" : type.keyword;
     return type.address ? `Loan<${name}>` : name;
 }
 

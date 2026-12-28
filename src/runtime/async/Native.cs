@@ -3,7 +3,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // Providers may use this registration when abandoned results admit
 // disposal after the owning thread has exited. A late callback keeps

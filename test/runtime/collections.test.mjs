@@ -4,7 +4,7 @@ import { run } from "./probe.mjs";
 const files = ["Fault.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs",
     "collections/Slice.cs", "collections/Entries.cs", "collections/Map.cs", "storage/Pending.cs"];
 const header = `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { internal const string Bounds="index", Order="order", Key="key", Separator="separator"; }
 `;
 

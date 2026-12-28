@@ -12,8 +12,16 @@ const profile = out => [...out.runtime].sort().join("/") + (out.files.some(f=>f.
 
 // Share only identical runtime closures. Each case has a child namespace.
 // Rewrite generated declarations and qualifications, never source literals.
-function scoped(text,space) {
-    return text.replace(/^namespace Tsonic.Generated;/m,"namespace "+space+";");
+function scoped(text,space,local=space,sites=false) {
+    const scopes = /"(?:[^"\\]|\\.)*"|(?:namespace |global::)Tsonic\.(Runtime|Generated)\b/g;
+    return text.replace(scopes,(token,kind,position)=>{
+        if (!kind) return token;
+        const prefix = token.startsWith("namespace ") ? "namespace " : "global::";
+        const rest = text.slice(position+token.length);
+        if (kind==="Generated") return prefix+(rest.startsWith(".PatternReader.") ? space : local);
+        if ((sites && prefix==="namespace ") || rest.startsWith(".M0.SiteBase")) return prefix+local;
+        return prefix+space;
+    });
 }
 
 // Each profile has one fault runtime. Its reader, if present, precedes
@@ -30,7 +38,8 @@ function stage(cwd,row,group) {
         inspectOutput(file.path,file.text);
         if (file.path==="generated/Messages.cs") continue;
         if (!/^generated\/\w+\.cs$/.test(file.path)) throw Error(file.path);
-        let source = scoped(file.text,local);
+        const sites = /^generated\/Sites(?:_\d+)?\.cs$/.test(file.path);
+        let source = scoped(file.text,space,local,sites);
         source = source.replace(/^    internal const uint SiteBase = ([^;]+);$/m, (_,base) => {
             const prior = group.tables.at(-1);
             group.tables.push("global::" + local + ".M0");
@@ -39,15 +48,13 @@ function stage(cwd,row,group) {
         });
         if (file.path==="generated/Exports.cs") {
             source=source.replace(/^namespace Tsonic\.Exports\./m,"namespace "+published+".")
-                .replace(/^namespace Tsonic\.Generated \{$/m,"namespace "+local+" {")
-                .replace(/^using Encoded_Program = global::Tsonic\.Generated;$/m,"using Encoded_Program = global::"+local+";")
-                .replace(/"(?:[^"\\]|\\.)*"|global::Tsonic\.(Exports|Generated)\./g, (token,kind) =>
-                    kind ? "global::"+(kind==="Exports" ? published : space)+"." : token);
+                .replace(/"(?:[^"\\]|\\.)*"|global::Tsonic\.Exports\./g, token =>
+                    token.startsWith('"') ? token : "global::"+published+".");
         }
         writeFileSync(join(folder,file.path.slice(10)),source);
     }
     if (out.files.some(file => file.text.includes("@CaseProvider.")))
-        writeFileSync(join(folder,"CaseProvider.cs"), scoped(provider,local));
+        writeFileSync(join(folder,"CaseProvider.cs"), scoped(provider,space,local));
     const inputs = row.calls.map(call=>{
         const entries=out.exports.filter(e=>e.name===call.call && (call.instance===undefined || e.instance===call.instance));
         if(entries.length!==1) throw Error("Ambiguous entry "+row.name);
@@ -64,11 +71,9 @@ function runtimeFiles(cwd,out,space) {
     for(const path of new Set(out.runtime)){
         if(!/^[\w./-]+\.cs$/.test(path)||path.includes("..")||path.startsWith("/")) throw Error(path);
         const source=readFileSync(join(runtime,path),"utf8");
-        const code=path.startsWith("reader/") ?
-            source.replace(/^(namespace |using Encoded_Program = global::| +var reason = global::)Tsonic\.Generated/gm,"$1"+space) :
-            scoped(source,space);
+        const code=scoped(source,space);
         const lookup = path === "Fault.cs" ? "using M0 = global::" + space + ".BatchSites;\n" : "";
-        writeFileSync(join(folder,path.replaceAll("/","_")),lookup+"using Generated = global::"+space+";\n"+code);
+        writeFileSync(join(folder,path.replaceAll("/","_")),lookup+code);
     }
     const messages=out.files.find(f=>f.path==="generated/Messages.cs");
     if(messages)writeFileSync(join(folder,"Messages.cs"),scoped(messages.text,space));

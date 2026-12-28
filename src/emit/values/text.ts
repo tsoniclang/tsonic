@@ -121,7 +121,7 @@ function parseMethod(program: Program, target: BuiltInTarget): string | null {
     if (number.keyword === "double") return "ParseDouble";
     if (number.keyword === "float") return "ParseSingle";
     if (number.keyword === "global::System.Half") return "ParseHalf";
-    if (number.keyword === "BFloat") return "ParseBFloat";
+    if (number.keyword === "global::Tsonic.Runtime.BFloat") return "ParseBFloat";
     return `ParseInteger<${number.keyword}>`;
 }
 
@@ -157,7 +157,7 @@ export function joinText(shapes: Shapes, rows: Body, row: Join, skipFirst: boole
             call.brain.add(kind.same(kindBFloat16));
         } else if (is<Literal>(value)) {
             direct = false;
-            call.brain.add(value.type.keyword === "BFloat");
+            call.brain.add(value.type.keyword === "global::Tsonic.Runtime.BFloat");
         }
         else if (is<TextLiteral>(value)) call.brain.add(false);
         else return null;

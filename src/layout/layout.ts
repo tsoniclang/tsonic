@@ -124,7 +124,7 @@ export class Layout {
     }
 
     private local(this: mut<Layout>, program: Program, type: TypeId, handle: Type): Type | null {
-        if (handle.keyword === "Managed") return handle;
+        if (handle.keyword === "global::Tsonic.Runtime.Managed") return handle;
         if (opaqueValue(program, type)) {
             for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
                 if (this.select(program, program.types.argument(type, i)) === null) return null;

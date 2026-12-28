@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal partial struct Pattern
 {

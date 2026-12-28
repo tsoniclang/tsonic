@@ -10,7 +10,7 @@ import { expression, invocation, operand } from "./code.js";
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
 function collect(symbols: Symbols, call: string, enabled: boolean): string {
-    return enabled ? `try { ${call} } catch (Fault ${symbols.cleanupFailure}) { releaseError = ${symbols.cleanupFailure}; }` : call;
+    return enabled ? `try { ${call} } catch (global::Tsonic.Runtime.Fault ${symbols.cleanupFailure}) { releaseError = ${symbols.cleanupFailure}; }` : call;
 }
 
 function release(symbols: Symbols, value: ReleaseValue): string {
@@ -21,7 +21,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
     const hook = value.hook;
     let call = hook === null ? "" : `M0.${symbols.method(hook)}(ref ${place});`;
     if (group !== null) {
-        const action = value.binding ? "Binding" : `S${group}`;
+        const action = value.binding ? "global::Tsonic.Runtime.Binding" : `S${group}`;
         if (value.push) return `Work<${action}>.Push(ref pending, ref ${place});`;
         call = `Work<${action}>.Run(ref ${place});`;
     }
@@ -146,9 +146,9 @@ function selection(value: BindWaiting | SetFlag | IfFlag | SelectCase | Remember
 function extend(symbols: Symbols, step: Extend): string {
     const target = operand(symbols, step.prefix);
     const held = operand(symbols, step.held);
-    if (step.direct) return `Text.Extend(ref ${target}, ${held});`;
+    if (step.direct) return `global::Tsonic.Runtime.Text.Extend(ref ${target}, ${held});`;
     const call = step.text
-        ? `Text.Extend(ref ${target}, ${held}); ${held} = ${target};`
+        ? `global::Tsonic.Runtime.Text.Extend(ref ${target}, ${held}); ${held} = ${target};`
         : `${target}.AppendOwned(0, ${held}.Take()); ${held}.Set(${target}.Take());`;
     return step.flag === null ? call : `if (flag${step.flag}) { ${call} }`;
 }
@@ -185,7 +185,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
         return !waits || slot === null ? "try {" : `bool closing${slot} = Interrupted; try {`;
     }
     if (is<Raise>(value)) return `throw ${symbols.slots[value.slot]}.Raise();`;
-    if (is<Guard>(value)) return `long way${value.id} = -1; ${waits ? "global::System.Exception" : "Fault"}? pending${value.id} = null; try {`;
+    if (is<Guard>(value)) return `long way${value.id} = -1; ${waits ? "global::System.Exception" : "global::Tsonic.Runtime.Fault"}? pending${value.id} = null; try {`;
     if (is<Passage>(value)) return `way${value.guard} = ${value.edge}; goto finish${value.guard};`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
     if (is<Line>(value)) return value.hidden ? "#line hidden" : `#line ${value.line} "${value.path}"`;
@@ -195,7 +195,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
         const slot = value.slot;
         if (row.constructs) return "return;";
         if (row.iterator) return "yield break;";
-        if (slot === null) return waits || resultType.keyword === "Unit" ? "return default;" : "return;";
+        if (slot === null) return waits || resultType.keyword === "global::Tsonic.Runtime.Unit" ? "return default;" : "return;";
         if (resultType.address) return `return loan${slot};`;
         return resultType.storage() ? `return ${symbols.slots[slot]}.Take();` : `return ${symbols.slots[slot]};`;
     }
@@ -208,7 +208,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
 }
 
 function guarded(assign: string, fault: string, site: string): string {
-    return `try { ${assign} } catch (global::System.OverflowException) { throw Fault.At(${site}, Messages.${fault}); }`;
+    return `try { ${assign} } catch (global::System.OverflowException) { throw global::Tsonic.Runtime.Fault.At(${site}, global::Tsonic.Runtime.Messages.${fault}); }`;
 }
 
 function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolean): string {
@@ -220,7 +220,7 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (target !== null && (target.address || (value.bind && row.kept.has(target.slot)))) {
         const source: borrow<Expression> = value.value;
         const next = is<Invoke>(source) ? invocation(symbols, source, "loan") : is<Reference>(source)
-            ? retainedPlace(symbols, source) : `Loan.Snapshot(${expression(symbols, source, site)})`;
+            ? retainedPlace(symbols, source) : `global::Tsonic.Runtime.Loan.Snapshot(${expression(symbols, source, site)})`;
         if (target.address) return `${operand(symbols, target)} = ${next};`;
         const id = target.slot;
         if (waits && row.nativeSlots.has(id)) return `loan${id} = ${next};`;

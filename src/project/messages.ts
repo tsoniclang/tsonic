@@ -3,7 +3,7 @@ import { CSharpFile } from "./files.js";
 
 // These are the shared fault texts. The names are private to the native runtime.
 export function messages(): CSharpFile {
-    return new CSharpFile("generated/Messages.cs", `namespace Tsonic.Generated;
+    return new CSharpFile("generated/Messages.cs", `namespace Tsonic.Runtime;
 internal static class Messages
 {
     internal const string Group = "${faultGroup.text}";

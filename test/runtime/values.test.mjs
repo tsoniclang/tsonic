@@ -4,7 +4,7 @@ import { run } from "./probe.mjs";
 const probe = String.raw`#nullable enable
 using System;
 using System.Runtime.CompilerServices;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal partial struct Text
 {
@@ -194,7 +194,7 @@ test("pattern captures and UTF-16 positions agree with Unicode 17 JavaScript", c
         ...["", "Create", "Sets", "Steps", "Data", "Search"].map(suffix => "patterns/Pattern" + suffix + ".cs")],
         `using System;
 using System.Text.Json;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages {
     internal const string Group = "group", Order = "order", Foreign = "foreign", Separator = "separator";
 }

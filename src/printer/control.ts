@@ -121,7 +121,7 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
     if (is<Guard>(item)) {
         const id = item.id;
         const finish = cx.row.finishes.has(id) ? ` finish${id}: ;` : "";
-        const caught = cx.waits ? `global::System.Exception e${id}) when (e${id} is Fault or Closed` : `Fault e${id}`;
+        const caught = cx.waits ? `global::System.Exception e${id}) when (e${id} is global::Tsonic.Runtime.Fault or global::Tsonic.Runtime.Closed` : `global::Tsonic.Runtime.Fault e${id}`;
         lines.add(at + `} catch (${caught}) { pending${id} = e${id}; }` + finish);
         block(cx, lines, map, item.finalizer, at);
         if (!cx.row.blocks[item.finalizer].terminal) lines.add(at + `if (pending${id} != null) throw pending${id};`);
@@ -131,7 +131,7 @@ function region(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Try 
     const id = item.operation;
     if (slot !== null) {
         const filter = cx.waits ? ` when (closing${slot} == Interrupted)` : "";
-        lines.add(at + `} catch (Fault caught${slot})${filter} { ${cx.symbols.slots[slot]} = ErrorValue.Hold(caught${slot});`);
+        lines.add(at + `} catch (global::Tsonic.Runtime.Fault caught${slot})${filter} { ${cx.symbols.slots[slot]} = global::Tsonic.Runtime.ErrorValue.Hold(caught${slot});`);
     } else if (id !== null) {
         const failed = cx.waits ? `!done${id} && interrupted${id} == Interrupted` : `!done${id}`;
         lines.add(at + `done${id} = true; } finally { if (${failed}) {`);

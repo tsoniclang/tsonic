@@ -2,7 +2,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // One advisory number per thread. Readers never write the table.
 // The number can come from a different map, including a different key type.

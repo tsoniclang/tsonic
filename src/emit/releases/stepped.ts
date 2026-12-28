@@ -38,7 +38,7 @@ export function stepped(program: Program, layout: Layout, tree: mut<Tree>): void
         let step = new Routine(id, armType(layout.shapes, type));
         if (!step.result.emptyArray) {
             step.element = element.position;
-            step.elementBinding = armType(layout.shapes, element).keyword === "Binding";
+            step.elementBinding = armType(layout.shapes, element).keyword === "global::Tsonic.Runtime.Binding";
         }
         tree.steps.add(move(step));
     }

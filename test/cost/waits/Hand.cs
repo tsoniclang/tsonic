@@ -147,10 +147,10 @@ internal static partial class Measure
 
     private static long Complete(Task<long> task)
     {
-        while (!task.IsCompleted) Tsonic.Generated.Loop.Current.Events.Next();
+        while (!task.IsCompleted) Tsonic.Runtime.Loop.Current.Events.Next();
         return task.GetAwaiter().GetResult();
     }
 
     private static async Task<long> Observe(
-        Tsonic.Generated.Wait<long, Tsonic.Generated.PlainItems<long>> wait) => await wait;
+        Tsonic.Runtime.Wait<long, Tsonic.Runtime.PlainItems<long>> wait) => await wait;
 }

@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // Only the executor adds, cancels and expires timers. A ticket can still
 // be revoked between the due report and its turn on the ready queue.

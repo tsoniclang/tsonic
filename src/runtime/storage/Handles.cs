@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal sealed class HandleCell<T>(string name, object? sharedGate = null) where T : struct
 {

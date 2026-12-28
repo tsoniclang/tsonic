@@ -3,7 +3,7 @@ import { run, tasks } from "./probe.mjs";
 
 test("the 16-bit formats round once including halfway cases", () => {
     run(["numbers/SmallFloat.cs"], `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 internal static class Probe {
     static int Main() {
         double mid = 1.00048828125;
@@ -22,7 +22,7 @@ internal static class Probe {
 });
 
 test("division, shifts and power use the selected width", () => {
-    run(["numbers/Number.cs", "Fault.cs"], `namespace Tsonic.Generated;
+    run(["numbers/Number.cs", "Fault.cs"], `namespace Tsonic.Runtime;
 static class Messages { internal const string ZeroDivisor = "zero", Overflow = "overflow", ShiftRange = "shift"; }
 static class Probe {
     static int Main() {
@@ -40,7 +40,7 @@ static class Probe {
 
 test("reserve preserves items and exchange checks both indexes before mutation", () => {
     run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "Fault.cs"], `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { internal const string Bounds = "index", Order = "order"; }
 readonly struct Counting : Items<int>
 {
@@ -98,7 +98,7 @@ class Probe
 test("positions keep the original text and reject invalid boundaries and UTF-8", () => {
     run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Position.cs",
         "text/Format.cs", "numbers/NumberText.cs", "text/Encoding.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "Fault.cs"], `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages {
     internal const string Bounds = "index", Order = "order", Foreign = "foreign", Separator = "separator";
 }
@@ -138,7 +138,7 @@ class Probe
 
 test("compaction preserves order across holes and rehashing", () => {
     run(["storage/Allocation.cs", "collections/Items.cs", "collections/Entries.cs", "collections/Map.cs", "Fault.cs"], `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { internal const string Key = "key"; }
 class Probe
 {
@@ -185,7 +185,7 @@ class Probe
 test("interpolation uses shortest digits at each input width", () => {
     run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Format.cs",
         "numbers/NumberText.cs", "Fault.cs"], `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { internal const string Order = "order", Separator = "separator"; }
 class Probe
 {
@@ -204,7 +204,7 @@ class Probe
 test("numeric parsing checks grammar and rounds the exact decimal once", () => {
     run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Parse.cs", "numbers/SmallFloat.cs"],
         `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 class Probe
 {
     static void Main()
@@ -223,7 +223,7 @@ class Probe
 test("Unicode 17 expansion and final sigma include case-ignorable context", () => {
     run(["storage/Allocation.cs", "storage/TextBlock.cs", "text/Text.cs", "text/Search.cs", "text/Case.cs",
         "text/Unicode.cs", "Fault.cs"], `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { internal const string Order = "order", Separator = "separator"; }
 class Probe
 {
@@ -241,7 +241,7 @@ class Probe
 test("last strong claim and guard reentry", () => {
     run(["storage/Allocation.cs", "collections/Items.cs", "sharing/Count.cs", "sharing/Block.cs", "sharing/Shared.cs",
         "sharing/Mutex.cs", "Fault.cs"], `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { internal const string Reentry = "again"; }
 class Probe
 {
@@ -275,7 +275,7 @@ class Probe
 test("failing value release retains replacement and visits every sibling", () => {
     run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
         "collections/Entries.cs", "collections/Map.cs", "Fault.cs"], `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { internal const string Key="key", Bounds="bounds", Order="order"; }
 struct Failing : Items<int> {
     public static bool Releases => true;
@@ -313,7 +313,7 @@ class Program {
 test("closing a pending chain bypasses catches and owns a queued native result", () => {
     run(tasks, `using System;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Probe {
     static int order;
     static async Task<int> Inner(Flow self, Task<int> source) {
@@ -343,7 +343,7 @@ test("a cursor holds its unopened inputs and disposes only the parked producer",
     run([...tasks, "async/Sequence.cs", "async/AsyncSequence.cs"], `using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Probe {
     static int order;
     sealed class Direct : Iterator<int> {
@@ -381,7 +381,7 @@ static class Probe {
 test("a worker completes its background result before handing back the join result", () => {
     run([...tasks, "sharing/Entry.cs"], `using System;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Probe {
     readonly struct Mark : ReleaseItem<int> {
         internal static int ended;
@@ -403,7 +403,7 @@ test("a ValueTask result is delivered on the publisher loop and native messages 
     run([...tasks, "async/Host.cs", "async/Imports.cs", "async/Publication.cs",
         "storage/TextBlock.cs", "storage/Allocation.cs", "text/Text.cs", "text/Boundary.cs"], String.raw`using System;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Probe {
     static void Main() {
         Host.Run(async () => {
@@ -431,7 +431,7 @@ test("native owner moves once and native arrays are independent copies", () => {
         "text/Text.cs", "text/TextItems.cs", "text/Boundary.cs", "collections/Items.cs",
         "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs", "collections/Arrays.cs", "collections/TextArrays.cs"],
     String.raw`using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { public const string Bounds = "bounds", Order = "order"; }
 class Probe : IDisposable {
     int calls;
@@ -467,7 +467,7 @@ class Probe : IDisposable {
 
 test("aligned reference storage survives a move and releases through the matching API", () => {
     run(["storage/Allocation.cs","storage/Object.cs"],`using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static unsafe class Probe {
     static void Main() {
         foreach (uint alignment in new uint[] {1, 2, 4, 8, 64, 4096}) {
@@ -489,7 +489,7 @@ static unsafe class Probe {
 test("a fixed native result validates the extent before importing storage", () => {
     run(["storage/Allocation.cs", "collections/Items.cs", "collections/List.cs", "collections/Fixed.cs", "collections/Slice.cs",
         "collections/Arrays.cs", "Fault.cs"], `using System;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { public const string Bounds = "bounds", Order = "order"; }
 internal static class Probe
 {
@@ -510,7 +510,7 @@ test("strict UTF-8 windows keep pairs, reject malformed sequences and round trip
         "collections/Items.cs", "collections/Fixed.cs", "collections/Slice.cs", "collections/List.cs"];
     const source = `using System;
 using System.Text;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Messages { internal const string Bounds = "index", Order = "order"; }
 class Probe
 {

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Diagnostics;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // Only the dispatch thread consumes actions. An event racing the end of
 // the loop either enters the final drain or retains its disposal duty.

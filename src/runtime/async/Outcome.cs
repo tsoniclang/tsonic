@@ -2,7 +2,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal readonly struct Unit {}
 

@@ -4,7 +4,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal static class PatternSets
 {

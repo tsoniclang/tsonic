@@ -52,7 +52,7 @@ export async function sourceProject(folder, provider) {
 }
 
 function bridge(owner) {
-    return `namespace Tsonic.Generated;
+    return `namespace Tsonic.Runtime;
 internal partial struct Pattern
 {
     internal static Pattern Create(Text source, uint site) => Create(source, default, site);
@@ -82,10 +82,17 @@ export function embed(file, code, owner) {
             `namespace ${space.replace("Tsonic.Exports.", "Tsonic.Generated.PatternReader.Exports.")} {\n` +
             `internal static class @${name}\n` + code.slice(header.length).replace(calls,"\nnamespace Tsonic.Generated.PatternReader {\n");
     }
+    if (file === "generated/UnionLoans.cs" || /^generated\/Sites(?:_\d+)?\.cs$/.test(file)) {
+        const scope = "namespace Tsonic.Runtime;";
+        if (!code.startsWith(generatedHeader + scope + "\n")) throw new Error("Unknown reader runtime part " + file);
+        if (file === "generated/UnionLoans.cs")
+            return code.replace(/^(    internal static UnionLoan From\(Loan<global::Tsonic\.Generated\.)/gm, "$1PatternReader.");
+        return generatedHeader + nested + "\nusing global::Tsonic.Runtime;\n" + code.slice(generatedHeader.length + scope.length + 1);
+    }
     const header = generatedHeader + root + "\n";
     if (!code.startsWith(header)) throw new Error("Unknown generated reader file " + file);
     // The reader sources are not part of the consuming project.
-    return generatedHeader + nested + "\n" + code.slice(header.length).replace(/^[ \t]*#line [^\n]*$/gm, "");
+    return generatedHeader + nested + "\n" + code.slice(header.length).replace(/global::Tsonic\.Runtime\.M0\.SiteBase/g,"M0.SiteBase").replace(/^[ \t]*#line [^\n]*$/gm, "");
 }
 
 // A namespace description is part of the framework only when all its

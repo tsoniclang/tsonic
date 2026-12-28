@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal partial struct Text
 {

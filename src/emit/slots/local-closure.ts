@@ -43,7 +43,7 @@ function direct(call: Invoke, slots: Set<uint32>): boolean {
 function confined(row: Routine, origin: uint32, slots: Set<uint32>): boolean {
     for (const id of slots) {
         const slot = row.slots[id];
-        if (slot.type.keyword !== "Binding" || slot.captured || row.nativeSlots.has(id)) return false;
+        if (slot.type.keyword !== "global::Tsonic.Runtime.Binding" || slot.captured || row.nativeSlots.has(id)) return false;
         for (const input of row.inputs) if (input === id) return false;
     }
     let seen = new Map<uint32, uint32>();

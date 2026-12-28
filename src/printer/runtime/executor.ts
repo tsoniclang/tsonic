@@ -13,6 +13,8 @@ export function installedBroker(symbols: Symbols, tree: Tree, trigger: uint32, b
     for (const row of tree.methods) {
         if (row.method !== broker.handle) continue;
         const handle = symbols.method(broker.handle);
+        const result = typeName(row.result);
+        const owner = symbols.fields.has(result) ? "global::Tsonic.Generated." + result : result;
         const wait = symbols.method(broker.wait);
         const wake = symbols.method(broker.wake);
         const cancel = symbols.method(broker.cancel);
@@ -20,21 +22,21 @@ export function installedBroker(symbols: Symbols, tree: Tree, trigger: uint32, b
         const release = row.result.storage() ? "if (installed) brokerHandle.End();" : "brokerHandle = default!;";
         let lines: string[] = [
             "#nullable enable",
-            "namespace Tsonic.Generated;",
+            "namespace Tsonic.Runtime;",
             "internal sealed partial class Events",
             "{",
-            `    private ${typeName(row.result)} brokerHandle = default!;`,
+            `    private ${owner} brokerHandle = default!;`,
             "    partial void OpenDescriptors(ref bool installed)",
             "    {",
-            `        brokerHandle = M0.${handle}();`,
+            `        brokerHandle = global::Tsonic.Generated.M0.${handle}();`,
             "        installed = true;",
             "    }",
-            `    partial void WakeDescriptors() => M0.${wake}(brokerHandle);`,
+            `    partial void WakeDescriptors() => global::Tsonic.Generated.M0.${wake}(brokerHandle);`,
             "    partial void WaitDescriptors(int timeout, uint depth, ref bool polled)",
-            `        => polled = M0.${wait}(timeout, depth);`,
+            `        => polled = global::Tsonic.Generated.M0.${wait}(timeout, depth);`,
             "    partial void CloseDescriptors()",
             "    {",
-            `        try { M0.${shutdown}(); }`,
+            `        try { global::Tsonic.Generated.M0.${shutdown}(); }`,
             `        finally { ${release} }`,
             "    }",
             "}"
@@ -46,7 +48,7 @@ export function installedBroker(symbols: Symbols, tree: Tree, trigger: uint32, b
             lines.add("    partial void OnClose(ref global::System.Action? notify)");
             lines.add("    {");
             lines.add("        if (global::System.Threading.SynchronizationContext.Current is Loop loop)");
-            lines.add(`            notify = () => loop.Events.Post(() => M0.${cancel}(Managed.Wrap(this)));`);
+            lines.add(`            notify = () => loop.Events.Post(() => global::Tsonic.Generated.M0.${cancel}(Managed.Wrap(this)));`);
             lines.add("    }");
             lines.add("}");
             break;
@@ -67,12 +69,12 @@ export function installedOffer(symbols: Symbols, tree: Tree, owner: uint32, offe
     if (!bound) return null;
     const lines: string[] = [
         "#nullable enable",
-        "namespace Tsonic.Generated;",
+        "namespace Tsonic.Runtime;",
         "internal sealed partial class Loop",
         "{",
         "    static partial void Dispatch(ErrorValue error, bool task, ref bool accepted)",
         "    {",
-        `        M0.${symbols.method(offer)}(error, task);`,
+        `        global::Tsonic.Generated.M0.${symbols.method(offer)}(error, task);`,
         "        accepted = true;",
         "    }",
         "}"

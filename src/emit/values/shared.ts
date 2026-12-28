@@ -13,7 +13,7 @@ export function createError(shapes: Shapes, rows: Body, operation: Call, read: b
     let value = whole(shapes, rows.taken(rows.at(operation.inputs, 0)));
     if (!is<Reference>(value) && (read || !is<TextLiteral>(value))) return null;
     let call = new TextCall(read ? "Read" : "Create");
-    call.owner = "ErrorValue";
+    call.owner = "global::Tsonic.Runtime.ErrorValue";
     call.arguments.add(move(value));
     return new Assign(result.position, move(call));
 }

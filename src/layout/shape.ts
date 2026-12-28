@@ -31,15 +31,15 @@ export function scalarLiteral(value: Scalar): Literal | null {
 export function plainType(kind: Kind): Type | null {
     if (kind.same(kindUnknown)) return managedType();
     if (kind.same(kindInterface) || kind.same(kindCallable)) {
-        let binding = new Type("Binding");
+        let binding = new Type("global::Tsonic.Runtime.Binding");
         binding.retained = true;
         return binding;
     }
     if (kind.same(kindIndex) || kind.same(kindEntry)) return new Type("uint");
-    if (kind.same(kindRegExp)) return new Type("Pattern");
-    if (kind.same(kindMatch)) return new Type("Hit");
-    if (kind.same(kindPosition)) return new Type("Position");
-    if (kind.same(kindString)) return new Type("Text");
+    if (kind.same(kindRegExp)) return new Type("global::Tsonic.Runtime.Pattern");
+    if (kind.same(kindMatch)) return new Type("global::Tsonic.Runtime.Hit");
+    if (kind.same(kindPosition)) return new Type("global::Tsonic.Runtime.Position");
+    if (kind.same(kindString)) return new Type("global::Tsonic.Runtime.Text");
     if (kind.same(kindAbsence)) return new Type("byte");
     if (kind.same(kindError)) return errorType();
     if (kind.same(kindVoid) || kind.same(kindNever)) return new Type("void");
@@ -61,7 +61,7 @@ export function scalarName(kind: Kind): string | null {
     if (kind.same(kindInt64)) return "long";
     if (kind.same(kindUInt64)) return "ulong";
     if (kind.same(kindFloat16)) return "global::System.Half";
-    if (kind.same(kindBFloat16)) return "BFloat";
+    if (kind.same(kindBFloat16)) return "global::Tsonic.Runtime.BFloat";
     if (kind.same(kindFloat32)) return "float";
     if (kind.same(kindFloat64)) return "double";
     return null;
@@ -82,7 +82,7 @@ export function nativeBlock(shapes: Shapes, type: TypeId): boolean {
 // An imported delegate without a closed construction can still own a target.
 export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
     let value = plainType(shapes.program.types.kind(type));
-    if (value !== null && value.keyword === "Binding") value.retained = nativeBlock(shapes, type);
+    if (value !== null && value.keyword === "global::Tsonic.Runtime.Binding") value.retained = nativeBlock(shapes, type);
     return value;
 }
 
@@ -213,7 +213,7 @@ export function backedElement(program: Program, id: TypeId, type: Type): boolean
 }
 
 export function foreignType(): Type {
-    let type = new Type("Foreign");
+    let type = new Type("global::Tsonic.Runtime.Foreign");
     type.moveOnly = true;
     type.retained = true;
     return type;
@@ -227,7 +227,7 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
     if (part === null && platformOwner(program, type)) part = foreignType();
     if (part === null) {
         if (!ownStruct(program, type) && !kind.same(kindUnion)) return null;
-        part = identity(program, type) ? new Type("Owner") : aggregateType(shapes, type);
+        part = identity(program, type) ? new Type("global::Tsonic.Runtime.Owner") : aggregateType(shapes, type);
         part.indirect = identity(program, type);
     }
     // A zero-filled matrix duplicates independently allocated zero rows.
@@ -257,7 +257,7 @@ export function taskType(shapes: Shapes, type: TypeId): Type | null {
     if (!produces(program.types.kind(type))) return null;
     const inner = program.types.argument(type, 0);
     const kind = program.types.kind(inner);
-    const part = kind.same(kindVoid) || kind.same(kindNever) ? new Type("Unit") : elementType(shapes, inner);
+    const part = kind.same(kindVoid) || kind.same(kindNever) ? new Type("global::Tsonic.Runtime.Unit") : elementType(shapes, inner);
     if (part === null || part.handle === "Guard") return null;
     const release = policy(part);
     const args = `${part.keyword}, ${release}`;
@@ -325,8 +325,8 @@ export function tableType(shapes: Shapes, type: TypeId): Type | null {
     const key = plainType(program.types.kind(program.types.argument(type, 0)));
     const value = kind.same(kindSet) ? new Type("byte") : elementType(shapes, program.types.argument(type, 1));
     if (key === null || value === null || value.handle === "Guard" || value.keyword === "void") return null;
-    const text = key.keyword === "Text";
-    const keys = text ? "TextKey" : `ScalarKey<${key.keyword}>`;
+    const text = key.keyword === "global::Tsonic.Runtime.Text";
+    const keys = text ? "global::Tsonic.Runtime.TextKey" : `ScalarKey<${key.keyword}>`;
     const items = policy(value);
     let result = new Type(`MapBlock<${key.keyword}, ${value.keyword}, ${keys}, ${items}>`);
     result.policy = value.handle === "" ? value.policy : null;
@@ -376,11 +376,11 @@ export function handleType(shapes: Shapes, type: TypeId): Type | null {
 }
 
 export function errorType(): Type {
-    return new Type("ErrorValue");
+    return new Type("global::Tsonic.Runtime.ErrorValue");
 }
 
 export function managedType(): Type {
-    return new Type("Managed");
+    return new Type("global::Tsonic.Runtime.Managed");
 }
 
 function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): string {
@@ -388,18 +388,10 @@ function productName(shapes: Shapes, id: TypeId, taken: mut<Set<string>>): strin
     const alias = shapes.selected.names.alias(id);
     const source = row !== null ? row.name : alias !== null && !shapes.program.types.kind(id).same(kindUnion) ? alias.name : "";
     const name = source.isEmpty ? `T${id.position}` : source;
-    if (productScope.contains(" " + name + " ")) taken.add(name);
+    // Only generated siblings or a product's own nested declarations
+    // share its declaration space. The runtime is a separate namespace.
+    if (name === "M0" || name === "Start" || name === "Data" || name === "ExportCalls" || name === "ProcessCells" ||
+        name === "RawLayouts" || name === "RawStorage" || name === "RawAddress" || name === "NativeSymbols" ||
+        name === "Payload" || name === "Storage" || name === "Fields") taken.add(name);
     return distinct(className(name), taken);
 }
-
-// Zero-arity declarations and unqualified platform types used in the
-// generated namespace. A product also occurs inside Payload and Fields.
-const productScope = " M0 Start Data Messages RawLayouts RawStorage RawAddress ExportCalls NativeSymbols Payload Storage Fields SavedReport ProcessCells LocalEndpoint Slots " +
-    "Arrays Background Binding BorrowedRange Bounds Capacity Closed Count ErrorValue Events Fault FixedViews Flow Foreign Frame Gate " +
-    "Hit Host ListOps Loan Loop Managed ManagedArrays MapRead Number NumberText Owner Pattern PatternData PatternProgram PatternSets " +
-    "Pending PendingAction Place Position ReferenceHandles SmallFloat Text TextArrays TextKey Uncaught Unicode UnionLoan Unit " +
-    "Action ArgumentException ArgumentNullException ArgumentOutOfRangeException Array BFloat BigInteger BinaryPrimitives BitConverter " +
-    "BitOperations CancellationToken Console Convert CultureInfo Encoding Environment Exception HashCode Interlocked InvalidOperationException " +
-    "Math MethodImplOptions Monitor NumberStyles ObjectDisposedException OperationStatus OverflowException Range Rune Stopwatch " +
-    "StringComparer StringComparison SynchronizationContext System Task TaskContinuationOptions TaskCreationOptions TaskScheduler " +
-    "Thread Tsonic Type ValueTask Volatile ";

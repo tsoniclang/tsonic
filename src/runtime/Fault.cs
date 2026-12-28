@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal sealed partial class Fault : Exception
 {

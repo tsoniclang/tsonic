@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // The policy owns copying and release. Growth moves the existing element claims.
 internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T : struct where Policy : struct, Items<T>

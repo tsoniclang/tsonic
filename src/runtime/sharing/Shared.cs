@@ -1,6 +1,6 @@
 #nullable enable
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // Only a last-owner effect needs a count. Plain shared values have
 // one reference to a cell whose field remains stable during collection.

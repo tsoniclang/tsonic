@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Register = System.Action<System.Action, System.Action>;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal sealed partial class Loop : SynchronizationContext, IServiceProvider
 {

@@ -3,7 +3,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // A retained resume function keeps the ticket, never a retired frame.
 internal sealed class Registration : Gate

@@ -154,6 +154,7 @@ export function main(): void {
     assert.doesNotMatch(code, /catch \(Fault [^)]*\) when/);
     writeFileSync(join(cwd, "Probe.cs"), `using System;
 namespace Tsonic.Generated;
+using global::Tsonic.Runtime;
 internal static class Probe {
     static Fault.Site Read(uint i, uint j) {
         try { M0.F${method}(i, j); }

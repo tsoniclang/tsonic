@@ -25,7 +25,7 @@ function driver(code, rows) {
         return pair + `\n        Pair("countedBreak", () => ${generated}, () => Hand.CountedBreak(${groups.operations.labelledBreak}));`;
     });
     // The caller is live for the entire group, including genuine suspension.
-    const body = rows.some(row => row.waits) ? `        Loop.Run(() => {
+    const body = rows.some(row => row.waits) ? `        global::Tsonic.Runtime.Loop.Run(() => {
             var caller = new Execution<Unit, PlainItems<Unit>>();
             var root = caller.Attach(System.Threading.Tasks.Task.FromResult(default(Unit)));
             try {
@@ -33,6 +33,7 @@ ${calls.join("\n")}
             } finally { root.End(); }
         });` : calls.join("\n");
     return `using Tsonic.Generated;
+${rows.some(row => row.waits) ? "using Tsonic.Runtime;\n" : ""}using M0 = global::Tsonic.Generated.M0;
 namespace Cost;
 internal static partial class Measure
 {

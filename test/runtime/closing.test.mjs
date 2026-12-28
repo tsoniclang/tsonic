@@ -3,7 +3,7 @@ import { run, tasks } from "./probe.mjs";
 
 const flow = `using System;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 struct Item : ReleaseItem<int>
 {
@@ -118,7 +118,7 @@ class Probe
 
 const requests = `using System;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 class Probe
 {
@@ -152,7 +152,7 @@ const shutdown = `using System;
 using System.IO;
 using System.Threading.Tasks;
 using Register = System.Action<System.Action,System.Action>;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 class Probe
 {
@@ -201,7 +201,7 @@ test("background failures and work from handler ends use the program result", ()
 const listeners = `using System;
 using System.IO;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 class Probe
 {
@@ -255,7 +255,7 @@ test("refusal closes siblings and a pending main without an installed registry",
 
 const synchronous = `using System;
 using System.Collections.Generic;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 class Probe(string failure) : IEnumerator<int>
 {
@@ -318,7 +318,7 @@ test("a synchronous CLR request consumes its cursor exactly once on every way ou
 const iterator = `using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 class Probe : AsyncIterator<int>
 {
@@ -391,7 +391,7 @@ const notifications = `using System;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 class Probe
 {

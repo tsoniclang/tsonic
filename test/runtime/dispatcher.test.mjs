@@ -4,7 +4,7 @@ import { run, tasks } from "./probe.mjs";
 test("provider continuations stay on the owning thread and end registration releases late work", () => {
     run(tasks, `using System;
 using System.Threading;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Probe {
     static void Main() {
         var saved = new SynchronizationContext();
@@ -57,7 +57,7 @@ test("program lifecycle reopens idle work, closes once and reports failures", ()
     run(tasks, `using System;
 using System.Threading;
 using Register = System.Action<System.Action,System.Action>;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Probe {
     static Register Install => (Register)Loop.Current.GetService(typeof(Register))!;
     static void Main() {
@@ -85,7 +85,7 @@ static class Probe {
 test("idle snapshots drain posted failures without following a repeating timer forever", () => {
     run(tasks, `using System;
 using System.Threading;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Probe {
     static void Main() {
         int count = 0;
@@ -108,7 +108,7 @@ test("a pending entry can be woken without a referenced host operation", () => {
     run(tasks, `using System;
 using System.Threading;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Probe {
     static void Main() {
         Loop.Run(() => {
@@ -127,7 +127,7 @@ test("abandoned native task disposes a late owner once without importing it", ()
         "storage/TextBlock.cs", "storage/Allocation.cs", "text/Text.cs", "text/Boundary.cs"], `using System;
 using System.Threading;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 sealed class Probe : IDisposable {
     private int calls;
     public void Dispose() => Interlocked.Increment(ref calls);
@@ -149,7 +149,7 @@ sealed class Probe : IDisposable {
 test("an owner ready at close reports its disposal error to the closer exactly once", () => {
     run([...tasks,"async/Host.cs","async/Imports.cs","async/Publication.cs"],`using System;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 static class Probe {
     static int calls;
     static void Main() {
@@ -171,7 +171,7 @@ test("a disposal error after detachment is reported once by Uncaught", () => {
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 sealed class Probe : StringWriter {
     readonly ManualResetEventSlim printed = new();
     public override void WriteLine(string text, object value) {

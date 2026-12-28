@@ -34,10 +34,10 @@ export function carried(program: Program, type: TypeId, read: boolean): boolean 
 }
 
 export function resultType(type: Type, read: boolean, ownedResult: boolean): Type {
-    if (read && type.union) return new Type("UnionLoan");
+    if (read && type.union) return new Type("global::Tsonic.Runtime.UnionLoan");
     let result = type;
     result.writableView = type.view && !read;
-    result.borrowed = read && type.keyword === "Binding";
+    result.borrowed = read && type.keyword === "global::Tsonic.Runtime.Binding";
     result.address = !(read && type.scalar) && !result.borrowed && !type.view && !ownedResult;
     return result;
 }

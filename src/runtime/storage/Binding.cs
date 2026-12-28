@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // The key selects a closed call. A loan retains its actual location.
 // Only an owning binding schedules the payload or disposes the target.

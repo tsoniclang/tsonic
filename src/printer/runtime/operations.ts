@@ -15,7 +15,7 @@ function sharePolicy(row: Adapter): string {
 }
 
 export function processCells(rows: Adapter[]): string {
-    let lines: string[] = ["namespace Tsonic.Generated;", "internal static class ProcessCells", "{"];
+    let lines: string[] = ["namespace Tsonic.Generated;\nusing global::Tsonic.Runtime;", "internal static class ProcessCells", "{"];
     let seen = new Set<uint32>();
     for (const row of rows) {
         if (row.access !== "runtime" || row.name !== "process.slot") continue;
@@ -29,7 +29,7 @@ export function processCells(rows: Adapter[]): string {
         lines.add(`        private static ${type} owner;`);
         lines.add(`        internal static ${type} Get(global::System.Func<${type}> create)`);
         lines.add("        {");
-        lines.add('            if (global::System.Threading.Monitor.IsEntered(gate)) throw new Fault("Recursive process slot creation");');
+        lines.add('            if (global::System.Threading.Monitor.IsEntered(gate)) throw new global::Tsonic.Runtime.Fault("Recursive process slot creation");');
         lines.add("            var value = global::System.Threading.LazyInitializer.EnsureInitialized(ref owner, ref published, ref gate, create);");
         lines.add(`            return ${sharePolicy(row)}.Copy(value);`);
         lines.add("        }");
@@ -47,7 +47,7 @@ function slot(lines: mut<string[]>, row: Adapter): void {
     const make = result.retained ? `${output}.Create(${create}, ${result.cross})` : `new ${output}(${create})`;
     lines.add("        try {");
     const id = row.values[0];
-    const call = row.name === "process.slot" ? `ProcessCells.S${id}.Get(` : `Loop.Current.Slots.Get<${output}, ${policy}>(${id}U, `;
+    const call = row.name === "process.slot" ? `ProcessCells.S${id}.Get(` : `global::Tsonic.Runtime.Loop.Current.Slots.Get<${output}, ${policy}>(${id}U, `;
     lines.add(`            return ${call}() => ${make});`);
     lines.add("        } finally { a0.End(); }");
 }
@@ -55,9 +55,9 @@ function slot(lines: mut<string[]>, row: Adapter): void {
 function suspend(lines: mut<string[]>, row: Adapter): void {
     const action = row.delegates[0].type;
     const error = `value.Tag == 0 ? null : value.Data.a${row.values[0]}.Exception`;
-    lines.add("        return Registration.Start(resume => {");
+    lines.add("        return global::Tsonic.Runtime.Registration.Start(resume => {");
     lines.add(`            var signal = new ${action}(value => resume(${error}));`);
-    lines.add(`            try { ${callback(row, 0)}(a0, Binding.Import(signal)); }`);
+    lines.add(`            try { ${callback(row, 0)}(a0, global::Tsonic.Runtime.Binding.Import(signal)); }`);
     lines.add("            finally { a0.End(); }");
     lines.add(`        }, () => ${callback(row, 1)}(a1),`);
     if (row.inputs.count === 3) {
@@ -70,7 +70,7 @@ function suspend(lines: mut<string[]>, row: Adapter): void {
 
 function microtask(lines: mut<string[]>, row: Adapter): void {
     lines.add("        try {");
-    lines.add("            Loop.Current.Events.Microtask(() => {");
+    lines.add("            global::Tsonic.Runtime.Loop.Current.Events.Microtask(() => {");
     lines.add(`                try { ${callback(row, 0)}(a0); }`);
     lines.add("                finally { a0.End(); }");
     lines.add("            });");
@@ -80,8 +80,8 @@ function microtask(lines: mut<string[]>, row: Adapter): void {
 function hostFailure(lines: mut<string[]>, row: Adapter): void {
     lines.add(`        uint? kind = a0.Tag == ${row.values[0]}U ? a0.Read<uint>() : null;`);
     lines.add(`        int? number = a1.Tag == ${row.values[1]}U ? a1.Read<int>() : null;`);
-    lines.add(`        Text? code = a1.Tag == ${row.values[2]}U ? a1.Read<Text>() : null;`);
-    lines.add("        throw Fault.Host(kind, number, code, a2, a3);");
+    lines.add(`        global::Tsonic.Runtime.Text? code = a1.Tag == ${row.values[2]}U ? a1.Read<global::Tsonic.Runtime.Text>() : null;`);
+    lines.add("        throw global::Tsonic.Runtime.Fault.Host(kind, number, code, a2, a3);");
 }
 
 function body(lines: mut<string[]>, row: Adapter): void {
@@ -100,7 +100,7 @@ function body(lines: mut<string[]>, row: Adapter): void {
         return;
     }
     if (row.name === "failure.damaged") {
-        lines.add("        global::System.Environment.FailFast(Text.Export(a0));");
+        lines.add("        global::System.Environment.FailFast(global::Tsonic.Runtime.Text.Export(a0));");
         return;
     }
     if (row.name === "loop.slot" || row.name === "process.slot") return slot(lines, row);
@@ -111,11 +111,11 @@ function body(lines: mut<string[]>, row: Adapter): void {
         lines.add(`            try { return ${callback(row, 1)}(a1, a0); }`);
         lines.add("            finally { a1.End(); }");
         lines.add("        });");
-    } else if (row.name === "task.background") lines.add("        return Binding.Import(a0.StartBackground());");
-    else if (row.name === "task.uncaught") lines.add("        Loop.Current.Report(a0.Exception);");
-    else if (row.name === "timer.start") lines.add("        return Loop.Current.Events.Schedule(a0, a1);");
-    else if (row.name === "loop.idle") lines.add("        return Loop.Current.Events.IdleNanoseconds();");
-    else if (row.name === "diagnostics.stack") lines.add("        return Text.Import(global::System.Environment.StackTrace);");
+    } else if (row.name === "task.background") lines.add("        return global::Tsonic.Runtime.Binding.Import(a0.StartBackground());");
+    else if (row.name === "task.uncaught") lines.add("        global::Tsonic.Runtime.Loop.Current.Report(a0.Exception);");
+    else if (row.name === "timer.start") lines.add("        return global::Tsonic.Runtime.Loop.Current.Events.Schedule(a0, a1);");
+    else if (row.name === "loop.idle") lines.add("        return global::Tsonic.Runtime.Loop.Current.Events.IdleNanoseconds();");
+    else if (row.name === "diagnostics.stack") lines.add("        return global::Tsonic.Runtime.Text.Import(global::System.Environment.StackTrace);");
     else if (row.name === "target.linux") lines.add("        return global::System.OperatingSystem.IsLinux();");
     else throw new Error("Missing runtime projection");
 }

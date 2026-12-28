@@ -69,8 +69,8 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
 
 function constantType(program: Program, layout: mut<Layout>, id: ConstantId): Type | null {
     const row = program.value(id);
-    if (is<PatternConstant>(row)) return new Type("Pattern");
-    if (is<TextConstant>(row)) return new Type("Text");
+    if (is<PatternConstant>(row)) return new Type("global::Tsonic.Runtime.Pattern");
+    if (is<TextConstant>(row)) return new Type("global::Tsonic.Runtime.Text");
     if (is<ScalarConstant>(row) || is<AggregateConstant>(row) || is<AbsentConstant>(row) ||
         is<CallableConstant>(row) || is<FilledConstant>(row)) return layout.select(program, row.type);
     return null;
@@ -126,7 +126,7 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
     const row = program.value(id);
     if (is<CallableConstant>(row)) {
         const target = row.target;
-        return new Literal(new Type("Binding"), is<Id<InstanceKey>>(target) ? 0 : 1, target.position);
+        return new Literal(new Type("global::Tsonic.Runtime.Binding"), is<Id<InstanceKey>>(target) ? 0 : 1, target.position);
     }
     if (is<PatternConstant>(row)) {
         const flags = row.value.flags;

@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal sealed partial class PatternProgram
 {

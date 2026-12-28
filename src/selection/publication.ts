@@ -49,7 +49,7 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
         return value;
     }
     if (kind.same(kindBFloat16)) {
-        let type = new Type("BFloat");
+        let type = new Type("global::Tsonic.Runtime.BFloat");
         type.scalar = true;
         return new Transport(type, type, 0, "float");
     }
@@ -72,7 +72,7 @@ function simple(shapes: Shapes, id: TypeId): Transport | null {
     if (!array && program.types.kind(arm).same(kindError)) return errorValue(shapes, id, arm);
     const scalar = transport(program, arm);
     if (scalar === null) return null;
-    const name = scalar.keyword === "Text" ? "string" : scalar.keyword;
+    const name = scalar.keyword === "global::Tsonic.Runtime.Text" ? "string" : scalar.keyword;
     if (array) {
         const block = sequenceType(shapes, id);
         if (block === null) return null;

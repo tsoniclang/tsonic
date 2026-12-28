@@ -11,31 +11,31 @@ export function converted(input: Transport, name: string): string {
         if (input.armIndex === 0) return `${name}.Export()`;
         return `(${name}.Tag == 0 ? null : ${name}.Data.a${input.armIndex}.Export())`;
     }
-    if (input.conversion === "TextInput") return `new Text.Input(${name})`;
-    if (input.conversion === "ByteInput") return `new Arrays.Input(${name})`;
+    if (input.conversion === "TextInput") return `new global::Tsonic.Runtime.Text.Input(${name})`;
+    if (input.conversion === "ByteInput") return `new global::Tsonic.Runtime.Arrays.Input(${name})`;
     if (input.conversion === "Exception") return `${name}.Exception`;
-    if (input.type.view && input.conversion === "Arrays") return `Arrays.Export(${name})`;
+    if (input.type.view && input.conversion === "Arrays") return `global::Tsonic.Runtime.Arrays.Export(${name})`;
     if (input.conversion === "Enumerator") return `${name}.Publish()`;
-    if (input.type.keyword === "BFloat") return `(float)(double)${name}`;
+    if (input.type.keyword === "global::Tsonic.Runtime.BFloat") return `(float)(double)${name}`;
     if (input.conversion === "Descriptor") return name;
     const keyword = input.scalar.keyword;
     if (input.conversion === "Inline") return `${name}.Data`;
-    if (!input.type.inlineStorage.isEmpty && input.conversion === "TextArrays") return `TextArrays.Export(${name}.ReadPart())`;
+    if (!input.type.inlineStorage.isEmpty && input.conversion === "TextArrays") return `global::Tsonic.Runtime.TextArrays.Export(${name}.ReadPart())`;
     if (!input.type.inlineStorage.isEmpty) return `${name}.Export()`;
     if (input.type.block && input.conversion === "Range") return `${name}.Part().Range()`;
-    if (input.conversion === "ManagedArrays") return `ManagedArrays.Export<${input.spelling}>(${name})`;
-    if (input.type.block) return `${input.conversion}.Export(${name})`;
-    if (keyword === "Managed" && input.armIndex === 0) return `((${input.spelling})${name}.Value!)`;
-    if (keyword === "Foreign" && input.armIndex === 0) return `${name}.As<${input.native}>()`;
-    if (input.type.view && input.conversion === "TextArrays") return `TextArrays.Export(${name})`;
+    if (input.conversion === "ManagedArrays") return `global::Tsonic.Runtime.ManagedArrays.Export<${input.spelling}>(${name})`;
+    if (input.type.block) return `global::Tsonic.Runtime.${input.conversion}.Export(${name})`;
+    if (keyword === "global::Tsonic.Runtime.Managed" && input.armIndex === 0) return `((${input.spelling})${name}.Value!)`;
+    if (keyword === "global::Tsonic.Runtime.Foreign" && input.armIndex === 0) return `${name}.As<${input.native}>()`;
+    if (input.type.view && input.conversion === "TextArrays") return `global::Tsonic.Runtime.TextArrays.Export(${name})`;
     if (input.type.view) return `${name}.${input.conversion}()`;
-    if (input.armIndex === 0) return keyword === "Text" ? `Text.Export(${name})` : input.conversion + name;
+    if (input.armIndex === 0) return keyword === "global::Tsonic.Runtime.Text" ? `global::Tsonic.Runtime.Text.Export(${name})` : input.conversion + name;
     const read = input.scalar.scalar ? "Read" : "As";
-    const arm = input.type.keyword === "UnionLoan" ? `${name}.${read}<${keyword}>()` : `${name}.Data.a${input.armIndex}`;
-    if (input.scalar.block) return `(${name}.Tag == 0 ? null : ${input.conversion}.Export(${arm}))`;
-    if (keyword === "Managed") return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
-    if (keyword === "Foreign") return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;
-    const present = keyword === "Text" ? `Text.Export(${arm})` : `(${keyword}?)${arm}`;
+    const arm = input.type.keyword === "global::Tsonic.Runtime.UnionLoan" ? `${name}.${read}<${keyword}>()` : `${name}.Data.a${input.armIndex}`;
+    if (input.scalar.block) return `(${name}.Tag == 0 ? null : global::Tsonic.Runtime.${input.conversion}.Export(${arm}))`;
+    if (keyword === "global::Tsonic.Runtime.Managed") return `(${name}.Tag == 0 ? null : (${input.spelling})${arm}.Value!)`;
+    if (keyword === "global::Tsonic.Runtime.Foreign") return `(${name}.Tag == 0 ? null : ${arm}.As<${input.native}>())`;
+    const present = keyword === "global::Tsonic.Runtime.Text" ? `global::Tsonic.Runtime.Text.Export(${arm})` : `(${keyword}?)${arm}`;
     return `(${name}.Tag == 0 ? null : ${present})`;
 }
 
@@ -43,13 +43,13 @@ export function returned(output: Transport, call: string): string {
     if (output.conversion === "ClrScalar") return `checked((${output.scalar.keyword})${call})`;
     if (output.conversion.startsWith("Projection")) return `${output.conversion}.Import(${call})`;
     if (output.conversion === "PublicError") {
-        if (output.armIndex === 0) return `ErrorValue.Import(${call} ?? throw new global::System.ArgumentNullException())`;
-        return `${output.type.keyword}.From(ErrorValue.Optional(${call}))`;
+        if (output.armIndex === 0) return `global::Tsonic.Runtime.ErrorValue.Import(${call} ?? throw new global::System.ArgumentNullException())`;
+        return `${output.type.keyword}.From(global::Tsonic.Runtime.ErrorValue.Optional(${call}))`;
     }
     if (output.conversion === "TextLoan") return `a0.Borrow(${call})`;
-    if (output.conversion === "Delegate") return `Binding.Import(${call})`;
+    if (output.conversion === "Delegate") return `global::Tsonic.Runtime.Binding.Import(${call})`;
     if (output.conversion === "Enumerator") return `${output.type.keyword}.Import(${call})`;
-    if (output.type.keyword === "BFloat") return `SmallFloat.ToBFloat((double)${call})`;
+    if (output.type.keyword === "global::Tsonic.Runtime.BFloat") return `global::Tsonic.Runtime.SmallFloat.ToBFloat((double)${call})`;
     if (output.conversion === "Descriptor") return call;
     if (output.conversion === "Range") return `${typeName(output.type)}.Restore(${call})`;
     if (output.conversion === "Adopt") {
@@ -58,38 +58,38 @@ export function returned(output: Transport, call: string): string {
         return `${typeName(output.type)}.${output.conversion}(${call}${extent})`;
     }
     if (output.conversion === "Inline") return `${output.type.keyword}.From(${call})`;
-    if (output.type.emptyArray && output.conversion === "TextArrays") return `TextArrays.Empty(${call})`;
-    if (!output.type.inlineStorage.isEmpty && output.conversion === "TextArrays") return `TextArrays.FixedImport<${output.type.inlineStorage}>(${call})`;
+    if (output.type.emptyArray && output.conversion === "TextArrays") return `global::Tsonic.Runtime.TextArrays.Empty(${call})`;
+    if (!output.type.inlineStorage.isEmpty && output.conversion === "TextArrays") return `global::Tsonic.Runtime.TextArrays.FixedImport<${output.type.inlineStorage}>(${call})`;
     if (!output.type.inlineStorage.isEmpty) return `${output.type.keyword}.Import(${call})`;
-    if (output.conversion === "Owners") return `${output.type.keyword}.ImportOwners(${call}, static x => Foreign.Create(x))`;
+    if (output.conversion === "Owners") return `${output.type.keyword}.ImportOwners(${call}, static x => global::Tsonic.Runtime.Foreign.Create(x))`;
     if (output.type.block) {
         const extent = output.extent;
         const count = extent === null ? "" : `, ${extent}U`;
-        return `${output.conversion}.Import(${call}${count})`;
+        return `global::Tsonic.Runtime.${output.conversion}.Import(${call}${count})`;
     }
     if (output.armIndex !== 0 && !output.scalar.inlineStorage.isEmpty) return `${output.type.keyword}.From(${output.scalar.keyword}.ImportOptional(${call}))`;
     if (output.armIndex !== 0 && output.scalar.block) {
         const count = output.extent;
         const extent = count === null ? "" : `, ${count}U`;
-        return `${output.type.keyword}.From(${output.conversion}.ImportOptional(${call}${extent}))`;
+        return `${output.type.keyword}.From(global::Tsonic.Runtime.${output.conversion}.ImportOptional(${call}${extent}))`;
     }
-    if (output.scalar.keyword === "Managed") {
-        if (output.armIndex === 0) return `Managed.Wrap(${call})`;
-        return `${output.type.keyword}.From(Managed.Optional(${call}))`;
+    if (output.scalar.keyword === "global::Tsonic.Runtime.Managed") {
+        if (output.armIndex === 0) return `global::Tsonic.Runtime.Managed.Wrap(${call})`;
+        return `${output.type.keyword}.From(global::Tsonic.Runtime.Managed.Optional(${call}))`;
     }
-    if (output.scalar.keyword === "Foreign") {
-        if (output.armIndex === 0) return `Foreign.Create(${call})`;
-        return `${output.type.keyword}.From(Foreign.Optional(${call}))`;
+    if (output.scalar.keyword === "global::Tsonic.Runtime.Foreign") {
+        if (output.armIndex === 0) return `global::Tsonic.Runtime.Foreign.Create(${call})`;
+        return `${output.type.keyword}.From(global::Tsonic.Runtime.Foreign.Optional(${call}))`;
     }
-    const text = output.scalar.keyword === "Text";
-    if (output.armIndex === 0) return text ? `Text.Import(${call})` : call;
-    return `${output.type.keyword}.From(${text ? `Text.ImportOptional(${call})` : call})`;
+    const text = output.scalar.keyword === "global::Tsonic.Runtime.Text";
+    if (output.armIndex === 0) return text ? `global::Tsonic.Runtime.Text.Import(${call})` : call;
+    return `${output.type.keyword}.From(${text ? `global::Tsonic.Runtime.Text.ImportOptional(${call})` : call})`;
 }
 
 // Do all potentially failing argument conversions before releasing a
 // provider handle. From that point the callee owns it, even on failure.
 function transfer(input: Transport): boolean {
-    return input.scalar.keyword === "Foreign" && input.mode === "" && input.type.keyword !== "UnionLoan";
+    return input.scalar.keyword === "global::Tsonic.Runtime.Foreign" && input.mode === "" && input.type.keyword !== "global::Tsonic.Runtime.UnionLoan";
 }
 
 function argument(symbols: Symbols, row: Adapter, input: Transport, name: string): string {
@@ -105,7 +105,7 @@ function argument(symbols: Symbols, row: Adapter, input: Transport, name: string
 function imported(symbols: Symbols, output: Transport, call: string): string {
     if (output.conversion !== "DelegateRecord") return returned(output, call);
     const owner = output.type.keyword;
-    return `new ${owner} { ${symbols.field(owner, 0)} = Binding.Import(${call}.Item1) }`;
+    return `new ${owner} { ${symbols.field(owner, 0)} = global::Tsonic.Runtime.Binding.Import(${call}.Item1) }`;
 }
 
 // Import directly into the protected destination. A failing leaf must
@@ -190,7 +190,7 @@ function instance(row: Adapter, inputs: string[]): string {
 
 function outType(value: Transport): string {
     const name = value.scalar.keyword;
-    const spelled = name === "Text" ? "string" : name === "Managed" ? value.spelling : name;
+    const spelled = name === "global::Tsonic.Runtime.Text" ? "string" : name === "global::Tsonic.Runtime.Managed" ? value.spelling : name;
     return value.armIndex === 0 ? spelled : spelled + "?";
 }
 
@@ -225,7 +225,7 @@ function callResult(symbols: Symbols, row: Adapter, call: string): string {
     value.conversion = output.conversion;
     value.extent = output.extent;
     const convert = output.scalar.keyword === "void" ? "" : "static x => " + imported(symbols, value, "x") + ", ";
-    const dispose = part.keyword === "Foreign" ? ", static x => x?.Dispose()" : "";
+    const dispose = part.keyword === "global::Tsonic.Runtime.Foreign" ? ", static x => x?.Dispose()" : "";
     return `${output.type.keyword}.Import(${call}, ${convert}${row.executionMayFail}${dispose})`;
 }
 
@@ -244,7 +244,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         before.add(`receiver = ${inputs[0]};`);
         before.add("loaded = true;");
         inputs[0] = "receiver";
-        cleanup.add("if (loaded) a0 = Managed.Wrap(receiver);");
+        cleanup.add("if (loaded) a0 = global::Tsonic.Runtime.Managed.Wrap(receiver);");
     }
     if (!row.impossible) additional(row, inputs);
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
@@ -274,7 +274,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
         if (!expression.isEmpty) lines.add(`            ${action}`);
         lines.add("        }");
         if (row.fails) {
-            lines.add("        catch (global::System.Exception e) when (Fault.Capture(e, out var savedFault))");
+            lines.add("        catch (global::System.Exception e) when (global::Tsonic.Runtime.Fault.Capture(e, out var savedFault))");
             lines.add("        { throw savedFault; }");
         }
         if (cleanup.count !== 0) {

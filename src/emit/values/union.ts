@@ -66,7 +66,7 @@ export function widenValue(shapes: Shapes, code: Verified, id: OperationId, oper
             source.fields.add(new Member("a", armTag(program, single)));
         } else source.fields.add(projection(arm));
         let narrow = new Assign(operation.result.position, move(source));
-        narrow.bind = !arm.scalar && arm.keyword !== "Binding";
+        narrow.bind = !arm.scalar && arm.keyword !== "global::Tsonic.Runtime.Binding";
         return move(narrow);
     }
     if (!access.owned()) return null;

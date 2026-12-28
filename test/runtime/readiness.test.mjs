@@ -1,4 +1,5 @@
-import { copyFileSync, writeFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -45,7 +46,17 @@ export function next(port: Port, writing: boolean, live: owned<() => boolean>): 
     }), move(live));
 }`;
 
+const names = ["Socket", "Registration", "Mutex", "Text", "List", "Task", "String"];
+const products = names.map(name => `class ${name} {
+    readonly value: int32;
+    constructor(value: int32) { this.value = value; }
+}`).join("\n") + `
+export function verify(value: int32): void {
+${names.map(name => `    if (new ${name}(value).value !== value) throw new Error("${name}");`).join("\n")}
+}`;
+
 const source = `import { spawn } from "support:lib";
+import { verify } from "./names";
 import { standard, close, Endpoint } from "support:io";
 import { create, next } from "support:table";
 function stop(port: owned<Endpoint>): boolean {
@@ -56,6 +67,12 @@ function stop(port: owned<Endpoint>): boolean {
 }
 function live(): boolean { return true; }
 export async function main(): Task<void> {
+    const values: int32[] = [1];
+    const mutex = new Mutex<int32>(values[0]);
+    {
+        using guard = mutex.lock();
+        verify(guard.value);
+    }
     const port = standard(1);
     const pending = next(port, false, live);
     if (!await spawn<Endpoint,boolean>(port,stop)) throw new Error("missed wake");
@@ -76,11 +93,14 @@ test("closing on a worker wakes a sleeping owner before publishing the worker re
             {keeps:true,calls:["later","repeated"],accepts:"native"}
         ]
     }}));
+    writeFileSync(join(cwd,"src/names.ts"),products);
     writeFileSync(join(cwd,"src/main.ts"),source);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     const options = {cwd,timeout:60000};
     execFileSync("dotnet", ["restore","Example.csproj","--disable-build-servers"], options);
     execFileSync(process.execPath,[entry,"build"],options);
+    const types = readFileSync(join(cwd,"out/csharp/generated/Types0.cs"),"utf8");
+    for (const name of names) assert.match(types, new RegExp("struct " + name + "\\b"));
     execFileSync("dotnet", ["build","Example.csproj","-c","Release","--no-restore","--disable-build-servers"],options);
     execFileSync("dotnet", ["bin/Release/net11.0/Example.dll"], {cwd,timeout:10000});
 });

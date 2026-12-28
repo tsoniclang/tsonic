@@ -77,7 +77,7 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         const type = layout.select(program, input.type);
         if (type === null || type.address || type.indirect) return null;
         const union = loan(program, input.type, input.content.read());
-        const carrier = union ? new Type("UnionLoan") : type;
+        const carrier = union ? new Type("global::Tsonic.Runtime.UnionLoan") : type;
         let slot = new Transport(carrier, type, 0, carrier.keyword);
         if (input.content.read() && !union) slot.mode = "in ";
         if (input.content.mutable() && !type.view) slot.mode = "ref ";

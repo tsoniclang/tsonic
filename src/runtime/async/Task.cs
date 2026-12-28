@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // A job owns one observation right. The waiting body, the dispatcher,
 // or the releasing thread takes the only observation right.
@@ -36,7 +36,7 @@ internal partial struct Job<T, Policy> where T : struct where Policy : struct, R
     }
 
     internal Wait<T, Policy> Wait(Flow caller) => new(caller, Detach());
-    internal void Background() => Generated.Background.Start(Detach());
-    internal Action StartBackground() => Generated.Background.Start(Detach());
+    internal void Background() => global::Tsonic.Runtime.Background.Start(Detach());
+    internal Action StartBackground() => global::Tsonic.Runtime.Background.Start(Detach());
     internal void Join() => Loop.Current.Join(Detach());
 }

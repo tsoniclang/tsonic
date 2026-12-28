@@ -1,6 +1,6 @@
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // The key is owned on insertion, borrowed on lookup. Hashing is process-local.
 internal interface KeyPolicy<K> where K : struct

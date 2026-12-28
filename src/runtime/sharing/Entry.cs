@@ -3,7 +3,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // Only an adapter for a declared transferable call may construct an entry.
 // Until Thread.Start succeeds the initiating thread owns the input.

@@ -1,7 +1,7 @@
 using System;
 
 #nullable enable
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal static class TextArrays
 {

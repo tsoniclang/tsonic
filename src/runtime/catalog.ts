@@ -103,9 +103,9 @@ export class Runtime {
     }
 
     private type(this: mut<Runtime>, type: Type): void {
-        if (type.keyword === "ErrorValue") this.message = true;
-        if (type.keyword === "Managed") this.managed = true;
-        if (type.keyword === "Foreign") {
+        if (type.keyword === "global::Tsonic.Runtime.ErrorValue") this.message = true;
+        if (type.keyword === "global::Tsonic.Runtime.Managed") this.managed = true;
+        if (type.keyword === "global::Tsonic.Runtime.Foreign") {
             this.foreign = true;
             this.boundary = true;
             this.addresses = true;
@@ -113,13 +113,13 @@ export class Runtime {
         }
         if (type.runner !== "" || type.nestedTask) this.tasks = true;
         if (type.item !== "" || type.nestedSequence) this.sequences = true;
-        if (type.keyword === "Binding" || type.nestedBinding) this.bindings = true;
-        if (type.keyword === "Hit" || type.keyword === "Pattern") this.pattern();
-        if (type.keyword === "Position") {
+        if (type.keyword === "global::Tsonic.Runtime.Binding" || type.nestedBinding) this.bindings = true;
+        if (type.keyword === "global::Tsonic.Runtime.Hit" || type.keyword === "global::Tsonic.Runtime.Pattern") this.pattern();
+        if (type.keyword === "global::Tsonic.Runtime.Position") {
             this.positions = true;
             this.text = true;
         }
-        if (type.keyword === "Text") this.text = true;
+        if (type.keyword === "global::Tsonic.Runtime.Text") this.text = true;
         const handle = type.handle;
         if (type.shared || (handle !== "" && handle !== "Atomic")) this.shared = true;
         if (type.mutex || handle === "Mutex" || handle === "Guard") this.mutex = true;
@@ -132,7 +132,7 @@ export class Runtime {
             this.textKey = true;
             this.text = true;
         }
-        if (type.keyword === "UnionLoan") this.addresses = true;
+        if (type.keyword === "global::Tsonic.Runtime.UnionLoan") this.addresses = true;
         if (type.address) this.addresses = true;
         if (type.indirect) this.objects = true;
         if (type.block || type.view || type.nestedBlock) this.collections = true;
@@ -164,7 +164,7 @@ export class Runtime {
         }
         if (is<CreateHandle>(value)) this.operand(value.value);
         if (is<PatternLiteral>(value)) this.operand(value);
-        if (is<TextCall>(value) && value.owner === "Pattern") {
+        if (is<TextCall>(value) && value.owner === "global::Tsonic.Runtime.Pattern") {
             this.pattern();
             if (value.method === "Create") {
                 this.reader = true;
@@ -187,9 +187,9 @@ export class Runtime {
         }
         if (is<TextLiteral>(value)) this.operand(value);
         if (is<TextCall>(value) && value.owner === "Place") this.place = true;
-        if (is<TextCall>(value) && value.owner === "ErrorValue") this.message = true;
-        if (is<TextCall>(value) && value.owner === "Managed") this.managed = true;
-        if (is<TextCall>(value) && value.owner === "Text") {
+        if (is<TextCall>(value) && value.owner === "global::Tsonic.Runtime.ErrorValue") this.message = true;
+        if (is<TextCall>(value) && value.owner === "global::Tsonic.Runtime.Managed") this.managed = true;
+        if (is<TextCall>(value) && value.owner === "global::Tsonic.Runtime.Text") {
             this.text = true;
             if (value.method === "Upper" || value.method === "Lower") this.letters = true;
             if (value.method.startsWith("Parse")) this.parse = true;
@@ -268,7 +268,7 @@ export class Runtime {
         for (const row of tree.adapters) {
             for (const item of row.outputs) {
                 this.type(item.transport.scalar);
-                if (item.transport.scalar.keyword === "Text") this.boundary = true;
+                if (item.transport.scalar.keyword === "global::Tsonic.Runtime.Text") this.boundary = true;
             }
             if (row.access === "runtime") {
                 if (row.name === "process.slot") this.processSlots = true;
@@ -294,7 +294,7 @@ export class Runtime {
             this.type(row.result.scalar);
             const part = row.result.taskPart;
             if (part !== null) this.type(part);
-            if (row.result.scalar.keyword === "Text" || row.fails) this.boundary = true;
+            if (row.result.scalar.keyword === "global::Tsonic.Runtime.Text" || row.fails) this.boundary = true;
             for (const input of row.inputs) {
                 if (input.conversion === "ManagedArrays") this.managedArrays = true;
                 if (input.conversion === "Exception") this.message = true;
@@ -302,7 +302,7 @@ export class Runtime {
                 if (input.conversion === "TextArrays") this.textArrays = true;
                 this.type(input.type);
                 this.type(input.scalar);
-                if (input.scalar.keyword === "Text") this.boundary = true;
+                if (input.scalar.keyword === "global::Tsonic.Runtime.Text") this.boundary = true;
             }
         }
     }

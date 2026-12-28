@@ -2,7 +2,7 @@
 using System;
 using System.Numerics;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // Keep the source domain even when a native handle has a scalar CLR type.
 internal readonly struct Managed

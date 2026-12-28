@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal struct Count
 {

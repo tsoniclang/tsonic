@@ -3,7 +3,7 @@ using System.Buffers;
 using System.Text;
 using System.Text.Unicode;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // A partial scalar at a window boundary starts the next window.
 internal partial struct Text

@@ -1,4 +1,4 @@
-using Claim = Tsonic.Generated.Shared<int, Tsonic.Generated.PlainItems<int>>;
+using Claim = Tsonic.Runtime.Shared<int, Tsonic.Runtime.PlainItems<int>>;
 using System;
 using System.Collections.Generic;
 using System.Globalization;

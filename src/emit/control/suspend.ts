@@ -156,7 +156,7 @@ export function frameSlots(shapes: Shapes, code: Verified, row: mut<Routine>): v
         const type = slot.type;
         const source = code.body.slot(new Id<Slot>(i));
         if (type.address || type.borrowed || type.view || (slot.mode !== "" && !row.atBinding.has(i)) ||
-            (!type.scalar && type.runner === "" && type.keyword !== "ErrorValue" &&
+            (!type.scalar && type.runner === "" && type.keyword !== "global::Tsonic.Runtime.ErrorValue" &&
                 (!source.content.owned() || type.storage() || shapes.selected.hasDuty(source.type)))) row.nativeSlots.add(i);
     }
     addresses(code, row);

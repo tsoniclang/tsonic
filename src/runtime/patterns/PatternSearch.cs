@@ -1,5 +1,5 @@
 #nullable enable
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal sealed partial class PatternProgram
 {

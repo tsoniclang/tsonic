@@ -28,7 +28,7 @@ import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import { Shapes } from "../layout/size.js";
 import { Layout } from "../layout/layout.js";
-import { printTypes } from "../printer/struct.js";
+import { printTypes, unionLoans } from "../printer/struct.js";
 import { emitTypes } from "../emit/types/struct.js";
 import { prepareShapes } from "../layout/shape.js";
 import { publications } from "../selection/publication.js";
@@ -36,7 +36,7 @@ import type { Link } from "../selection/names.js";
 import { buildAdapters, selectLinks } from "../selection/links.js";
 import type { CSharpSelection } from "../selection/modules.js";
 import { emitModule, reserveModule, selectMembers } from "../emit/module.js";
-import { type Part, printModule } from "../printer/module.js";
+import { programScope, type Part, printModule } from "../printer/module.js";
 import type { CSharpOptions } from "../selection/options.js";
 import { CSharpFile } from "./files.js";
 import { Symbols } from "../printer/types.js";
@@ -134,7 +134,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     }
     if (used.literals.count !== 0 || used.patterns.count !== 0) project.files.add(new CSharpFile("generated/Data0.cs", textData(used.literals, used.patterns)));
     if (used.managed || used.numbers || used.mutex || used.tables || used.text || used.collections) project.files.add(messages());
-    let symbols = new Symbols(tree, types);
+    let symbols = new Symbols(tree, types, project.runtime.count !== 0);
     if (!storage(project, layout, types, tree, used.pointerIdentity)) return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     const support = providers(project, symbols, tree, used, options);
     if (support !== null) return refused(support);
@@ -142,13 +142,23 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     bridges(project, symbols, tree);
     const parts = printModule(symbols, tree, needsFault(used), used.reader);
     writeParts(program, options, project, parts);
-    if (layout.rawAddress || types.count !== 0 || layout.widths.count !== 0) project.files.add(new CSharpFile("generated/Types0.cs", printTypes(types, layout.widths, layout.rawAddress, table.addressed.elements.count !== 0, used.pointerIdentity)));
+    writeTypes(project, layout, types, used.pointerIdentity);
     if (selection.main === null && !options.internalOnly) {
         const api = library(symbols, space, exports, layout.hosted, new Notices(tree, types));
         publish(project, space, exports, layout.hosted, api);
     }
     project.adapters = replace(tree.adapters, []);
     return new CSharpEmission(move(project), null);
+}
+
+function writeTypes(project: mut<CSharpProject>, layout: Layout, types: Struct[], compare: boolean): void {
+    const loans = unionLoans(types);
+    if (!loans.isEmpty) project.files.add(new CSharpFile("generated/UnionLoans.cs", loans));
+    if (!layout.rawAddress && types.count === 0 && layout.widths.count === 0) return;
+    const views = layout.shapes.table.addressed.elements.count !== 0;
+    const source = printTypes(types, layout.widths, layout.rawAddress, views, compare);
+    const header = programScope(project.runtime.count !== 0);
+    project.files.add(new CSharpFile("generated/Types0.cs", header + source));
 }
 
 function storage(project: mut<CSharpProject>, layout: Layout, types: Struct[], tree: Tree, compare: boolean): boolean {
@@ -237,16 +247,23 @@ function addHandles(project: mut<CSharpProject>, exports: Publication[]): void {
 }
 
 function writeParts(program: Program, options: CSharpOptions, project: mut<CSharpProject>, parts: Part[]): void {
+    let single = true;
+    let found = false;
+    for (const part of parts) {
+        if (part.sites) continue;
+        if (found) single = false;
+        found = true;
+    }
     for (const part of parts) {
         if (part.lines.count === 0 && part.members.count === 0) continue;
         const source = part.source;
-        let name = "M0";
-        if (source !== null && parts.count > 1) {
+        let name = part.sites ? "Sites" : "M0";
+        if (source !== null && !single) {
             const row = program.module(new Id<ModuleKey>(source));
             const hash: borrow<((text: string) => string) | null> = options.digest;
             name = hash === null ? `Module${source}` : "M_" + hash(row.packageInstance + "\u0000" + row.name);
         }
         if (part.index !== 0) name += `_${part.index}`;
-        project.files.add(new CSharpFile("generated/" + name + ".cs", part.text()));
+        project.files.add(new CSharpFile("generated/" + name + ".cs", part.text(project.runtime.count !== 0)));
     }
 }

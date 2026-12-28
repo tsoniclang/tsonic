@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // A managed location survives movement by the collector. The getter is
 // closed over the selected owner and already evaluated positions.

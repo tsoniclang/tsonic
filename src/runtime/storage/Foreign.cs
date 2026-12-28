@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // A supplier owns its immutable borrowed text snapshots until detachment.
 // Reentrant disposal cannot observe a second live owner.

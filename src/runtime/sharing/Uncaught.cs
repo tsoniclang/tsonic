@@ -1,6 +1,6 @@
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal static class Uncaught
 {

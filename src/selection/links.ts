@@ -99,11 +99,11 @@ export function buildAdapters(program: Program, layout: mut<Layout>, names: Outp
         const output = adapter.result;
         const part = output.taskPart;
         if (part !== null) {
-            const validates = part.keyword === "Text" || output.conversion === "TextArrays" || output.extent !== null;
+            const validates = part.keyword === "global::Tsonic.Runtime.Text" || output.conversion === "TextArrays" || output.extent !== null;
             if (validates && !adapter.executionMayFail) {
                 return new Refusal("CSHARP_LINK", `${external.name} needs failslater for result validation at delivery.`, binding.site);
             }
-            if (part.keyword === "Foreign" && !external.rules.effects.closeMayFail) {
+            if (part.keyword === "global::Tsonic.Runtime.Foreign" && !external.rules.effects.closeMayFail) {
                 return new Refusal("CSHARP_LINK", `${external.name} needs failsclose for disposal of an unclaimed owner.`, binding.site);
             }
         }

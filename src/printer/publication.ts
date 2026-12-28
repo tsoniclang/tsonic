@@ -48,7 +48,7 @@ class Arguments {
         if (slot.handleId !== null) {
             if (waits && slot.mode !== "") this.waits = true;
             this.leases.add(`        using var lease${i} = a${i}.Encoded_Cell.Acquire(${slot.mode !== "in "});`);
-            const place = slot.kept ? `Loan.Of(() => ref lease${i}.Value)` : `${slot.mode}lease${i}.Value`;
+            const place = slot.kept ? `global::Tsonic.Runtime.Loan.Of(() => ref lease${i}.Value)` : `${slot.mode}lease${i}.Value`;
             this.args.add(slot.mode === "" ? `lease${i}.Take()` : place);
             if (mutable && slot.type.indirect) this.writes.add(`            a${i} = ${slot.native}.Encoded_Receive(lease${i}.Take());`);
             return;
@@ -60,10 +60,10 @@ class Arguments {
         if (slot.mode === "writeSlice" || slot.mode === "readSlice") {
             if (waits) this.waits = true;
             this.locals.add(`        ${slot.type.keyword} t${i} = default;`);
-            this.conversions.add(`            t${i} = ${slot.conversion}.Import(a${i});`);
+            this.conversions.add(`            t${i} = global::Tsonic.Runtime.${slot.conversion}.Import(a${i});`);
             this.args.add(`t${i}.Part()`);
             this.ends.add(`            t${i}.End();`);
-            if (slot.mode === "writeSlice") this.writes.add(`            ${slot.conversion}.Export(t${i}).CopyTo(a${i}, 0);`);
+            if (slot.mode === "writeSlice") this.writes.add(`            global::Tsonic.Runtime.${slot.conversion}.Export(t${i}).CopyTo(a${i}, 0);`);
             return;
         }
         const width = slot.extent;
@@ -84,12 +84,12 @@ class Arguments {
         const name = slot.kept ? `t${i}.Value` : `t${i}`;
         if (slot.kept) this.locals.add(`        var t${i} = new Cell<${type}>(default!);`);
         else this.locals.add(`        ${type} t${i} = default!;`);
-        const source = slot.conversion === "LentDelegate" ? `Binding.Lend(a${i})` : returned(slot, `a${i}`);
+        const source = slot.conversion === "LentDelegate" ? `global::Tsonic.Runtime.Binding.Lend(a${i})` : returned(slot, `a${i}`);
         this.conversions.add(`            ${name} = ${source};`);
         if (slot.type.storage()) this.ends.add(`            ${name}.End();`);
         if (mutable) this.writes.add(`            a${i} = ${converted(slot, name)};`);
-        if (slot.type.union && slot.mode === "in ") this.args.add(`UnionLoan.From(Loan.Snapshot(${name}))`);
-        else if (slot.kept) this.args.add(`Loan.Of(t${i})`);
+        if (slot.type.union && slot.mode === "in ") this.args.add(`global::Tsonic.Runtime.UnionLoan.From(global::Tsonic.Runtime.Loan.Snapshot(${name}))`);
+        else if (slot.kept) this.args.add(`global::Tsonic.Runtime.Loan.Of(t${i})`);
         else if (slot.type.storage() && slot.mode === "" && slot.conversion !== "LentDelegate") this.args.add(`${name}.Take()`);
         else this.args.add(`${slot.mode}${name}`);
     }
@@ -100,9 +100,11 @@ class Arguments {
 class Output {
     api: string[];
     calls: string[];
-    constructor(space: string) {
+    constructor(space: string, runtime: boolean) {
         this.api = ["using Encoded_Program = global::Tsonic.Generated;", `namespace ${space} {`];
-        this.calls = ["namespace Tsonic.Generated {", "internal static class ExportCalls {"];
+        this.calls = ["namespace Tsonic.Generated {"];
+        if (runtime) this.calls.add("using global::Tsonic.Runtime;");
+        this.calls.add("internal static class ExportCalls {");
     }
 }
 
@@ -117,7 +119,7 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted:
     output.api.add(`    public static ${result} @${row.native}(${plan.publicInputs.join(", ")}) => Encoded_Program.ExportCalls.${target}(${plan.forward.join(", ")});`);
     output.calls.add(`    internal static ${prefix}${result} ${target}(${plan.inputs.join(", ")})`);
     output.calls.add("    {");
-    if (hosted) output.calls.add("        Loop.Current.CheckContext();");
+    if (hosted) output.calls.add("        global::Tsonic.Runtime.Loop.Current.CheckContext();");
     for (const lease of plan.leases) output.calls.add(lease);
     for (const local of plan.locals) output.calls.add(local);
     if (plan.ends.count !== 0) output.calls.add("        try {");
@@ -152,10 +154,10 @@ function method(symbols: Symbols, output: mut<Output>, row: Publication, hosted:
 }
 
 export function library(symbols: Symbols, namespaceName: string, rows: Publication[], hosted: Set<uint32>, notices: Notices): string {
-    let output = new Output(namespaceName);
+    let output = new Output(namespaceName, symbols.runtime);
     if (hosted.count !== 0) {
         output.api.add("public static class Host {");
-        output.api.add(`    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Generated.Host.Run(entry);`);
+        output.api.add(`    public static void Run(global::System.Func<${tasks}> entry) => global::Tsonic.Runtime.Host.Run(entry);`);
         output.api.add("}");
     }
     let handles = new Set<uint32>();
@@ -190,11 +192,11 @@ function handle(lines: mut<string[]>, seen: mut<Set<uint32>>, slot: Transport, n
     const name = slot.spelling;
     lines.add(`${notices.types.get(slot.type.keyword) ?? ""}public sealed class ${name.startsWith("@") ? "" : "@"}${name} : global::System.IDisposable {`);
     lines.add(`    private ${name}() {}`);
-    const type = slot.type.indirect ? "global::Tsonic.Generated.Owner" : "Encoded_Program." + typeName(slot.type);
-    const gate = slot.type.indirect ? ", global::Tsonic.Generated.ReferenceHandles.Gate" : "";
-    lines.add(`    internal global::Tsonic.Generated.HandleCell<${type}> Encoded_Cell { get; } = new(nameof(${name})${gate});`);
+    const type = slot.type.indirect ? "global::Tsonic.Runtime.Owner" : "Encoded_Program." + typeName(slot.type);
+    const gate = slot.type.indirect ? ", global::Tsonic.Runtime.ReferenceHandles.Gate" : "";
+    lines.add(`    internal global::Tsonic.Runtime.HandleCell<${type}> Encoded_Cell { get; } = new(nameof(${name})${gate});`);
     if (slot.type.indirect) {
-        lines.add(`    internal static ${name} Encoded_Receive(${type} value) => global::Tsonic.Generated.ReferenceHandles.Receive(value, static () => new ${name}(), static item => item.Encoded_Cell);`);
+        lines.add(`    internal static ${name} Encoded_Receive(${type} value) => global::Tsonic.Runtime.ReferenceHandles.Receive(value, static () => new ${name}(), static item => item.Encoded_Cell);`);
     } else {
         lines.add(`    internal static ${name} Encoded_Receive(${type} value) {`);
         lines.add(`        var item = new ${name}();`);

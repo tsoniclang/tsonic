@@ -4,7 +4,7 @@ import { typeName } from "./types.js";
 import type { Struct } from "../tree/item.js";
 
 export function printTypes(declarations: Struct[], widths: Set<uint32>, rawAddress: boolean, views: boolean, compare: boolean): string {
-    let lines: string[] = ["namespace Tsonic.Generated;", "#pragma warning disable CS0649"];
+    let lines: string[] = ["#pragma warning disable CS0649"];
     if (rawAddress) addressType(lines, views, compare);
     for (const width of widths) {
         if (width !== 0) {
@@ -43,7 +43,7 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>, rawAddre
         }
         if (item.type.retained && item.tags.count === 0) recordStorage(lines, item);
         lines.add("}");
-        if (item.tags.count !== 0) lend(lines, item);
+
     }
     return lines.join("\n") + "\n";
 }
@@ -159,7 +159,7 @@ function recordStorage(lines: mut<string[]>, item: Struct): void {
 function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
     const name = item.type.keyword;
     const tag = loan ? "loan.Tag" : "Tag";
-    if (loan) lines.add(`    internal static ${name} Read(UnionLoan loan)`);
+    if (loan) lines.add(`    internal static ${name} Read(global::Tsonic.Runtime.UnionLoan loan)`);
     else lines.add(`    internal readonly ${name} Copy()`);
     lines.add("    {");
     lines.add(`        ${name} result = default;`);
@@ -187,10 +187,20 @@ function materialize(lines: mut<string[]>, item: Struct, loan: boolean): void {
     lines.add("    }");
 }
 
+export function unionLoans(declarations: Struct[]): string {
+    let lines: string[] = [];
+    for (const item of declarations) {
+        if (item.tags.count === 0) continue;
+        if (lines.count === 0) lines.add("namespace Tsonic.Runtime;");
+        lend(lines, item);
+    }
+    return lines.count === 0 ? "" : lines.join("\n") + "\n";
+}
+
 function lend(lines: mut<string[]>, item: Struct): void {
     lines.add("internal readonly partial struct UnionLoan");
     lines.add("{");
-    lines.add(`    internal static UnionLoan From(Loan<${item.type.keyword}> source) => source.Value.Tag switch`);
+    lines.add(`    internal static UnionLoan From(Loan<global::Tsonic.Generated.${item.type.keyword}> source) => source.Value.Tag switch`);
     lines.add("    {");
     lines.add("        0 => default,");
     for (const tag of item.tags) {

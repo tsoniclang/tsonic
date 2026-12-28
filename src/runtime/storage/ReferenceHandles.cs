@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal static class ReferenceHandles
 {

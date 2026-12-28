@@ -1,4 +1,4 @@
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // A generated policy uses the verified release plan for a closed element.
 internal interface ReleaseItem<T> where T : struct

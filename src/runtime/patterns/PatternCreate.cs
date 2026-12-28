@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal sealed partial class PatternProgram
 {

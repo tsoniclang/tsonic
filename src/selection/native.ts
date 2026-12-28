@@ -133,7 +133,7 @@ function inputs(program: Program, layout: mut<Layout>, row: External, adapter: m
             else if (input.content.read()) field.mode = "in ";
         }
         if ((!method || i !== 0) && input.content.read() && !produces(program.types.kind(sig.result))) {
-            if (field.type.keyword === "Text" && program.types.kind(input.type).same(kindString) && localLoan(program, row, i)) {
+            if (field.type.keyword === "global::Tsonic.Runtime.Text" && program.types.kind(input.type).same(kindString) && localLoan(program, row, i)) {
                 field.conversion = "TextInput";
             } else if (field.conversion === "Arrays" && field.type.block && field.type.inlineStorage.isEmpty && program.types.kind(input.type).same(kindList) &&
                 program.types.kind(program.types.argument(input.type, 0)).same(kindUInt8) && localLoan(program, row, i)) {
@@ -166,7 +166,7 @@ function tupleField(program: Program, layout: mut<Layout>, id: TypeId, adapter: 
         const field: Field = fieldAt(program, id, i);
         if (!field.content.owned()) return null;
         const child = passage(program, layout, field.type, field.content) ?? tupleField(program, layout, field.type, adapter, input);
-        if (child === null || (input && child.scalar.keyword === "Foreign")) return null;
+        if (child === null || (input && child.scalar.keyword === "global::Tsonic.Runtime.Foreign")) return null;
         fields.add(child);
     }
     tuple.product = adapter.products.count;

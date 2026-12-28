@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal partial struct Text
 {

@@ -1,7 +1,7 @@
 #nullable enable
 using System;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // A projection takes the caller's row. No instance method can return
 // a byref into a defensive copy of a struct receiver.

@@ -1,7 +1,7 @@
 using System;
 
 #nullable enable
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // Local native declarations use explicitly copied arrays. A described
 // CLR array with managed identity uses its own provider type.

@@ -25,7 +25,7 @@ function method(program: Program, target: BuiltInTarget): string | null {
     if (built.same(builtAsTruth)) return "AsTruth";
     if (built.same(builtIsAbsent)) return "IsAbsent";
     if (!built.same(builtAsNumber) || part === null) return null;
-    return part.keyword === "BFloat" ? "AsBrain" : `AsNumber<${part.keyword}>`;
+    return part.keyword === "global::Tsonic.Runtime.BFloat" ? "AsBrain" : `AsNumber<${part.keyword}>`;
 }
 
 export function unknownCall(shapes: Shapes, rows: Body, call: Call, target: BuiltInTarget, routine: Routine): Assign | null {
@@ -34,7 +34,7 @@ export function unknownCall(shapes: Shapes, rows: Body, call: Call, target: Buil
     const name = method(program, target);
     if (slot === null || name === null) return null;
     let expression = new TextCall(name);
-    expression.owner = "Managed";
+    expression.owner = "global::Tsonic.Runtime.Managed";
     if (name !== "Absent") {
         let input = whole(shapes, rows.taken(rows.at(call.inputs, 0)));
         if (input === null) return null;

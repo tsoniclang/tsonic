@@ -36,8 +36,8 @@ export function emitTypes(program: Program, layout: Layout): Struct[] {
             const type = field.type;
             let value = armType(layout.shapes, type);
             const descriptor = field.content.read() && tagged(program, type);
-            if (descriptor) value = new Type("UnionLoan");
-            value.borrowed = field.content.read() && value.keyword === "Binding";
+            if (descriptor) value = new Type("global::Tsonic.Runtime.UnionLoan");
+            value.borrowed = field.content.read() && value.keyword === "global::Tsonic.Runtime.Binding";
             value.address = !(field.content.read() && value.scalar) && !value.borrowed && !descriptor && !value.view && !field.content.owned();
             declaration.names.add(distinct(field.name.isEmpty ? `f${i}` : className(field.name), names));
             declaration.fields.add(value);

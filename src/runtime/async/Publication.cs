@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal partial struct Job<T, Policy> where T : struct where Policy : struct, ReleaseItem<T>
 {

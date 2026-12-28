@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // A handle copy preserves identity. Only a lease gives access to the resource.
 internal sealed partial class LocalEndpoint

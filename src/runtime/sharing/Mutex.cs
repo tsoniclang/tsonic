@@ -2,7 +2,7 @@
 using System;
 using System.Threading;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal class Protected<T>(T value, bool cross) where T : struct
 {

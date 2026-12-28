@@ -22,12 +22,12 @@ export function quoted(value: string): string {
 }
 
 export function textData(literals: Map<uint32, string>, patterns: Map<uint32, PatternLiteral>): string {
-    let lines: string[] = ["namespace Tsonic.Generated;", "internal static class Data", "{"];
-    for (const entry of literals) lines.add(`    internal static readonly Text S${entry.key} = Text.Literal(${quoted(entry.value)});`);
+    let lines: string[] = ["namespace Tsonic.Generated;\nusing global::Tsonic.Runtime;", "internal static class Data", "{"];
+    for (const entry of literals) lines.add(`    internal static readonly global::Tsonic.Runtime.Text S${entry.key} = global::Tsonic.Runtime.Text.Literal(${quoted(entry.value)});`);
     for (const entry of patterns) {
         const pattern = entry.value;
         const args = `${quoted(pattern.value)}, ${pattern.fold}, ${pattern.lines}, ${pattern.dot}`;
-        lines.add(`    internal static readonly Pattern P${entry.key} = new(${args});`);
+        lines.add(`    internal static readonly global::Tsonic.Runtime.Pattern P${entry.key} = new(${args});`);
     }
     lines.add("}");
     return lines.join("\n") + "\n";

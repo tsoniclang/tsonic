@@ -17,12 +17,12 @@ export function transport(program: Program, id: TypeId): Type | null {
     const kind = program.types.kind(id);
     if (kind.same(kindAbsence) || kind.same(kindIndex) || kind.same(kindEntry)) return null;
     const type = plainType(kind);
-    if (type === null || kind.same(kindError) || type.keyword === "BFloat") return null;
-    return type.storage() && type.keyword !== "Text" ? null : type;
+    if (type === null || kind.same(kindError) || type.keyword === "global::Tsonic.Runtime.BFloat") return null;
+    return type.storage() && type.keyword !== "global::Tsonic.Runtime.Text" ? null : type;
 }
 
 export function metadata(type: Type): string {
-    const names: string[] = ["void","bool","sbyte","byte","short","ushort","int","uint","long","ulong","global::System.Half","float","double","Text"];
+    const names: string[] = ["void","bool","sbyte","byte","short","ushort","int","uint","long","ulong","global::System.Half","float","double","global::Tsonic.Runtime.Text"];
     const clr: string[] = ["Void","Boolean","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64","Half","Single","Double","String"];
     for (let i: uint32 = 0; i < names.count; i += 1) if (names[i] === type.keyword) return "System." + clr[i];
     throw new Error("Unclassified native type");
@@ -62,7 +62,7 @@ function array(program: Program, layout: mut<Layout>, id: TypeId, access: Passin
     const type = layout.select(program, id);
     if (type === null) return null;
     let value = new Transport(type, part, 0, (opaque ? part.keyword : metadata(part)) + "[]");
-    value.conversion = part.keyword === "Text" ? "TextArrays" : "Arrays";
+    value.conversion = part.keyword === "global::Tsonic.Runtime.Text" ? "TextArrays" : "Arrays";
     if (access.read()) value.mode = "in ";
     return value;
 }
@@ -75,7 +75,7 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
         const list = array(program, layout, actual, access);
         const union = layout.select(program, id);
         if (list === null || list.conversion === "ManagedArrays" || union === null) return null;
-        let part = new Transport(access.read() ? new Type("UnionLoan") : union, list.type, armTag(program, actual), list.native);
+        let part = new Transport(access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : union, list.type, armTag(program, actual), list.native);
         part.conversion = list.conversion;
         if (program.types.kind(actual).same(kindArray)) {
             const count = program.types.size(program.types.extent(actual));
@@ -88,7 +88,7 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
         const owner = ownerName(program, layout, actual);
         const type = layout.select(program, id);
         if (owner === null || type === null) return null;
-        return new Transport(access.read() ? new Type("UnionLoan") : type, clrHandle(program, actual) ? managedType() : foreignType(), armTag(program, actual), owner);
+        return new Transport(access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type, clrHandle(program, actual) ? managedType() : foreignType(), armTag(program, actual), owner);
     }
     const plain = transport(program, actual);
     if (plain === null && ((!opaqueValue(program, actual) && !ownStruct(program, actual)) || is<Cleanup>(program.cleanup(actual)))) return null;
@@ -96,8 +96,8 @@ function optional(program: Program, layout: mut<Layout>, id: TypeId, access: Pas
     if (scalar === null || scalar.keyword === "void" || (plain === null && scalar.storage())) return null;
     const type = layout.select(program, id);
     if (type === null) return null;
-    const name = scalar.keyword === "Text" ? "System.String" : "System.Nullable\u00601<" + (plain === null ? scalar.keyword : metadata(scalar)) + ">";
-    return new Transport(access.read() ? new Type("UnionLoan") : type, scalar, armTag(program, actual), name);
+    const name = scalar.keyword === "global::Tsonic.Runtime.Text" ? "System.String" : "System.Nullable\u00601<" + (plain === null ? scalar.keyword : metadata(scalar)) + ">";
+    return new Transport(access.read() ? new Type("global::Tsonic.Runtime.UnionLoan") : type, scalar, armTag(program, actual), name);
 }
 
 function span(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
@@ -112,10 +112,10 @@ function span(program: Program, layout: mut<Layout>, id: TypeId, access: Passing
         return parts;
     }
     const scalar = transport(program, program.types.argument(id, 0));
-    if (scalar === null || (scalar.keyword === "Text" && access.mutable()) || scalar.keyword === "void") return null;
+    if (scalar === null || (scalar.keyword === "global::Tsonic.Runtime.Text" && access.mutable()) || scalar.keyword === "void") return null;
     const type = layout.select(program, id);
     if (type === null) return null;
-    if (scalar.keyword === "Text") {
+    if (scalar.keyword === "global::Tsonic.Runtime.Text") {
         let texts = new Transport(type, scalar, 0, "System.ReadOnlySpan\u00601<System.String>");
         texts.conversion = "TextArrays";
         return texts;
@@ -162,7 +162,7 @@ export function passage(program: Program, layout: mut<Layout>, id: TypeId, acces
     if (tagged(program, id)) return optional(program, layout, id, access);
     if (program.types.kind(id).same(kindSlice)) return span(program, layout, id, access);
     const type = transport(program, id);
-    if (type === null || access.mutable() && type.keyword === "Text") return null;
+    if (type === null || access.mutable() && type.keyword === "global::Tsonic.Runtime.Text") return null;
     let part = new Transport(type, type, 0, metadata(type));
     if (access.mutable()) {
         part.mode = "ref ";

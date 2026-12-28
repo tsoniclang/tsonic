@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 // The key is the closed program type, not its potentially shared CLR representation.
 internal sealed class Slots

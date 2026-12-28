@@ -1,7 +1,7 @@
 #nullable enable
 using System.Collections.Generic;
 
-namespace Tsonic.Generated;
+namespace Tsonic.Runtime;
 
 internal interface PendingAction
 {

@@ -11,7 +11,7 @@ import { DelegateCall, Transport } from "../tree/binding.js";
 import { transport } from "./arguments.js";
 
 function spelling(part: Type): string {
-    return part.keyword === "Text" ? "string" : part.keyword;
+    return part.keyword === "global::Tsonic.Runtime.Text" ? "string" : part.keyword;
 }
 
 function name(args: string[], output: string): string {
@@ -48,7 +48,7 @@ export function delegateName(program: Program, id: TypeId): string | null {
 function exported(program: Program, id: TypeId, mode: PassingMode, later: boolean): Transport | null {
     const native = delegateName(program, id);
     if (native === null || (later && !mode.owned())) return null;
-    let type = new Type("Binding");
+    let type = new Type("global::Tsonic.Runtime.Binding");
     type.borrowed = mode.read();
     let slot = new Transport(type, type, 0, native);
     slot.callback = id.position;
@@ -76,7 +76,7 @@ function singleMethod(program: Program, id: TypeId, consuming: boolean): Transpo
         if (part === null || part.keyword === "void") return null;
         args.add(spelling(part));
     }
-    let type = new Type("Binding");
+    let type = new Type("global::Tsonic.Runtime.Binding");
     type.borrowed = true;
     let slot = new Transport(type, type, 0, name(args, spelling(result)));
     slot.callback = id.position;
@@ -91,7 +91,7 @@ export function hostInput(program: Program, id: TypeId, mode: PassingMode): Tran
     if (method && !mode.owned() || !method && !mode.read()) return null;
     const selected = method ? singleMethod(program, id, true) : exported(program, id, mode, false);
     if (selected === null) return null;
-    const binding = new Type("Binding");
+    const binding = new Type("global::Tsonic.Runtime.Binding");
     let slot = new Transport(binding, binding, 0, selected.native);
     slot.callback = id.position;
     slot.conversion = method ? "Delegate" : "LentDelegate";
@@ -129,7 +129,7 @@ export function callback(program: Program, layout: mut<Layout>, id: TypeId, mode
     if (native === null) return null;
     const block = layout.select(program, id);
     if (block === null) return null;
-    let slot = new Transport(block, new Type("Binding"), 0, native);
+    let slot = new Transport(block, new Type("global::Tsonic.Runtime.Binding"), 0, native);
     slot.callback = item.position;
     slot.retained = rules.calls.later;
     slot.conversion = "Delegates";
@@ -183,7 +183,7 @@ class Results {
         let call = new DelegateCall(id.position, native, output);
         call.inputs = move(inputs);
         this.calls.add(move(call));
-        const binding = new Type("Binding");
+        const binding = new Type("global::Tsonic.Runtime.Binding");
         let value = new Transport(binding, binding, 0, native);
         value.conversion = "Delegate";
         return value;
