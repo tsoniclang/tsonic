@@ -12,7 +12,7 @@ import {
 import { linux } from "../system/host";
 import { Endpoint, Lease } from "../io";
 
-export type Packet = { data: uint8[], handles: Endpoint[] };
+export type Packet = { count: uint32, handles: Endpoint[] };
 
 function channel(stream: owned<UnixStream>): Endpoint {
     stream.set_nonblocking(true);
@@ -81,20 +81,19 @@ export function sendHandles(port: Endpoint, data: Slice<uint8>, handles: Slice<E
     return sendRights(lease, data, rights.slice());
 }
 
-function receive(port: Lease, count: uint32): Packet | null {
+function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
+    const count = data.count;
     if (count === 0) throw new Error("EINVAL: Empty worker receive request");
     const fd = port.descriptor();
     const width = uint32(size_of<int32>());
     const space: uint32 = linux() ? unsafe(() => CMSG_SPACE(253 * width)) : 65536;
     let control = controlArea(space);
-    let data: uint8[] = [];
-    data.resize(count, 0);
     let descriptors: int32[] = [];
     descriptors.resize(space / width, 0);
     let files: File[] = [];
     files.reserve(descriptors.count);
     const used = unsafe(() => {
-        let payload: iovec = { iov_base: data.slice(0), iov_len: uint64(count) };
+        let payload: iovec = { iov_base: data, iov_len: uint64(count) };
         let message = zeroed<msghdr>();
         message.msg_iov = payload;
         message.msg_iovlen = 1;
@@ -147,7 +146,6 @@ function receive(port: Lease, count: uint32): Packet | null {
         }
     });
     if (used === null) return null;
-    data.resize(used, 0);
     if (!linux()) {
         for (const file of files) {
             const received = file.as_raw_fd();
@@ -162,9 +160,9 @@ function receive(port: Lease, count: uint32): Packet | null {
         handles.add(new Endpoint(move(file)));
     }
     handles.reverse();
-    return { data: move(data), handles: move(handles) };
+    return { count: used, handles: move(handles) };
 }
 
-export function receiveHandles(port: Endpoint, count: uint32): Packet | null {
-    return receive(port.acquire(), count);
+export function receiveHandles(port: Endpoint, data: mut<Slice<uint8>>): Packet | null {
+    return receive(port.acquire(), data);
 }

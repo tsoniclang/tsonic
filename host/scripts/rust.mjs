@@ -26,19 +26,21 @@ function invoke(row) {
 }
 
 function rustExport(row, i) {
-    const params = [], spans = [], names = [];
+    const params = [], spans = [[], []], names = [[], []];
     for (const arg of row.inputs) {
         if (arg.span) {
-            params.push(arg.id + ": *const u8", arg.id + "_size: u64");
-            spans.push("(" + arg.id + ", " + arg.id + "_size)");
-            names.push(arg.id);
+            const group = arg.mode === "mut" ? 1 : 0;
+            params.push(arg.id + (group ? ": *mut u8" : ": *const u8"), arg.id + "_size: u64");
+            spans[group].push("(" + arg.id + ", " + arg.id + "_size)");
+            names[group].push(arg.id);
         } else params.push(arg.id + ": " + arg.rs);
     }
     params.push("target: *mut u8", "count: u64");
+    const groups = values => values.map(list => "[" + list.join(", ") + "]").join(", ");
     const lines = [...invoke(row), ...success(row.result)];
     return exported(row.symbol, "entry_" + i + "(" + params.join(", ") + ")", [
         "if count != " + row.capacity + " { return Err(BAD); }",
-        "transfer([" + spans.join(", ") + "], target, count, |[" + names.join(", ") + "], output| {",
+        "transfer(" + groups(spans) + ", target, count, |" + groups(names) + ", output| {",
         ...lines.map(line => "    " + line),
         "})"
     ]);

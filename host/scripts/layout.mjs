@@ -43,6 +43,11 @@ function rustArgument(arg) {
             return (t.startsWith("&") ? "&" : "") + "tsonic_runtime::Text::from(" + expr + ")";
         }
     } else if (arg.kind === "bytes") {
+        if (arg.mode === "mut") {
+            if (arg.shape.family !== "slice" || t.replaceAll(" ", "") !== "&mut[u8]" ||
+                arg.writes?.join(",") !== "contents,none") throw Error(arg.name + " unproved exclusive byte span");
+            return name;
+        }
         if (t === "&[u8]") return expr;
         if (t === "Vec<u8>" || t === "&Vec<u8>") return (t.startsWith("&") ? "&" : "") + name + ".to_vec()";
     } else if (t === (arg.kind === "boolean" ? "bool" : arg.rs)) return expr;
@@ -52,6 +57,7 @@ function rustArgument(arg) {
 export function lower(row) {
     const inputs = row.inputs.map((part, i) => {
         const arg = { ...part, ...layout(part.shape, part.name), id: "a" + i };
+        if (arg.mode === "mut" && arg.kind !== "bytes") throw Error(part.name + " non-byte mutable input");
         return { ...arg, expression: rustArgument(arg) };
     });
     const result = { ...layout(row.result, "result"), label: row.result.label };

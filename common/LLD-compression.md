@@ -39,3 +39,48 @@ Check known raw, zlib and gzip vectors independently of the writer. Include both
 Use [RFC 7932](https://www.rfc-editor.org/rfc/rfc7932.html). Store its fixed numeric data only. Include the dictionary, word transforms and literal context tables with provenance and the IETF notice. Check the specified byte count and CRC in the common cases. Do not copy a decoder implementation. Keep the dictionary separately from the sliding history. For a dictionary match validate the base length, word index and transform. Apply omission, affixes and the format's byte transformations, independently of language text casing.
 
 Track the advertised window minus 16, the last two bytes and four most recent eligible distances across meta-blocks. Handle stored and metadata blocks separately. A bit reader retains only uncommitted bytes and the current input. A prefix code, block switch, map run or command either finishes or resumes from its saved bit position with more input. Mutate the corresponding state only after the necessary fields are available. Validate simple and complex codes, code-length repeats, block maps, inverse move-to-front and all declared limits. Consume literal, command and distance block counts separately. Insert literals before decoding the distance. Omit a distance after an insertion that reaches the meta-block end. Preserve an overlapping copy and any remaining transformed word across output chunk boundaries. Reject incomplete final input, nonzero fill and invalid history. Use the same cursor for Node and response decoding.
+
+## Zstandard reader
+
+Implement [RFC 8878](https://www.rfc-editor.org/rfc/rfc8878.html) in
+common/src/compression/zstd. Use the same Input, Delivery, Codec and
+failure path as DEFLATE. Route zstdDecompress here. The current public
+ZstdOptions exposes no dictionary. Refuse a nonzero dictionary ID or
+an external dictionary until a supplier for that ID exists.
+
+In reader.ts stage one complete field or encoded block at a time.
+Consume skippable payloads directly, including across calls. Check magic,
+reserved bits, window, optional content size, dictionary ID, block kind
+and encoded and regenerated limits. Reset entropy tables, repeat offsets,
+history and checksum at each frame. Accept concatenated and skippable
+frames. Require a complete final boundary. Preserve a pending decoded
+block and delivery offset when the caller asks for a small piece. No
+re-reading committed input on a split. Keep at most one encoded and one
+regenerated block of 128 KiB each plus literal scratch, tables, history
+and the current input and delivery piece. Grow history with observed
+bytes only. Keep the most recent addressable window for offset codes
+through 31. Count content separately in uint64.
+
+In bits.ts read forward probability fields and backward entropy streams
+with explicit limits and the terminal marker. In fse.ts decode normalized
+counts including zero runs and the low-probability tail. Spread states
+by the specified odd step, compute each next-state interval and check
+the total. Reuse the same representation for the predefined distributions
+in §3.1.1.3.2.2, a single symbol, an explicit table and repeat mode.
+Repeat requires a prior table in this frame.
+
+In huffman.ts read direct weights or two alternating FSE states. Infer
+the last weight, verify the complete code, then decode one stream or
+four independently bounded streams. A treeless block requires a saved
+tree. Check every jump and the final bit count. In block.ts decode the
+literal, offset and match states and run the length and offset extra
+bits in the specified order. Update the repeated distances including
+zero-literal cases. Validate all ranges before copying. Copy overlapping
+matches one byte at a time through history. Check the final output size
+and the low 32 bits of [XXH64 with seed zero](https://github.com/Cyan4973/xxHash/blob/dev/doc/xxhash_spec.md)
+when the frame requests a checksum. No checksum for skipped frames.
+
+Check independent Node frames, raw, repeated and entropy-coded blocks,
+reused trees and tables, multiple frames, a zero-length last block,
+skippable data, byte splits, checksum mismatch, reserved modes, missing
+history, invalid tables, truncated final fields and output limits.

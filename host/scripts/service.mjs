@@ -37,15 +37,25 @@ fn bounds(address: usize, count: u64) -> Checked<std::ops::Range<usize>> {
     Ok(address..address.checked_add(bytes).ok_or(BAD)?)
 }
 
-fn transfer<const N: usize>(
-    reads: [(*const u8, u64); N], target: *mut u8, count: u64,
-    call: impl FnOnce([&[u8]; N], &mut [u8]) -> Checked<u32>,
+fn separate(left: std::ops::Range<usize>, right: std::ops::Range<usize>) -> Checked<()> {
+    if !left.is_empty() && !right.is_empty() && left.start < right.end && right.start < left.end {
+        return Err(BAD);
+    }
+    Ok(())
+}
+
+fn transfer<const N: usize, const M: usize>(
+    reads: [(*const u8, u64); N], writes: [(*mut u8, u64); M], target: *mut u8, count: u64,
+    call: impl FnOnce([&[u8]; N], [&mut [u8]; M], &mut [u8]) -> Checked<u32>,
 ) -> Checked<u32> {
-    let output = bounds(target.addr(), count)?;
-    for (ptr, size) in reads {
-        let input = bounds(ptr.addr(), size)?;
-        if !input.is_empty() && !output.is_empty() && input.start < output.end && output.start < input.end {
-            return Err(BAD);
+    let exclusive = writes.iter().copied().chain(std::iter::once((target, count)));
+    for (index, (ptr, bytes)) in exclusive.enumerate() {
+        let range = bounds(ptr.addr(), bytes)?;
+        for (src, size) in reads {
+            separate(range.clone(), bounds(src.addr(), size)?)?;
+        }
+        for (dest, size) in &writes[..index] {
+            separate(range.clone(), bounds(dest.addr(), *size)?)?;
         }
     }
     let inputs = reads.map(|(ptr, size)| -> &[u8] {
@@ -54,12 +64,14 @@ fn transfer<const N: usize>(
         // return. The checked nonzero length fits isize and the range is disjoint from output.
         unsafe { std::slice::from_raw_parts(ptr, size as usize) }
     });
-    let bytes = if count == 0 { &mut [][..] } else {
-        // SAFETY: the importer holds this one initialized, stable allocation exclusively through
-        // return. Its checked nonempty range fits isize and overlaps no input. No borrow escapes.
-        unsafe { std::slice::from_raw_parts_mut(target, count as usize) }
+    let writable = |(ptr, size): (*mut u8, u64)| -> &mut [u8] {
+        if size == 0 { return &mut []; }
+        // SAFETY: the importer holds one stable initialized allocation for each exclusive range
+        // through return. All nonempty lengths fit isize. Each write is disjoint from every read
+        // and every other write. Each range is borrowed once and no borrow escapes the call.
+        unsafe { std::slice::from_raw_parts_mut(ptr, size as usize) }
     };
-    call(inputs, bytes)
+    call(inputs, writes.map(writable), writable((target, count)))
 }
 `;
 
@@ -105,7 +117,7 @@ fn claim(slot: u64, turn: u64, expected: Option<usize>) -> Checked<Vec<u8>> {
 
 export function service() {
     const consume = exported(take, "take(slot: u64, turn: u64, target: *mut u8, count: u64)", [
-        "transfer([], target, count, |[], output| {",
+        "transfer([], [], target, count, |[], [], output| {",
         "    let bytes = claim(slot, turn, Some(output.len()))?;",
         "    output.copy_from_slice(&bytes);",
         "    Ok(0)",

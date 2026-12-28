@@ -42,7 +42,7 @@ function family(kind: Kind): string {
     return "unsupported";
 }
 
-class Part {
+export class Part {
     readonly name: string;
     readonly type: uint32;
     readonly mode: string;

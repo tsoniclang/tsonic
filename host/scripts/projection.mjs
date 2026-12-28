@@ -9,7 +9,9 @@ const output = () => [
 function wire(arg) {
     if (!arg.span) return [word(arg.id, arg.kind === "boolean" ? "uint8" : arg.kind)];
     const count = arg.id + "Length";
-    return [{ name: arg.id, type: "Slice<uint8>", range: "read", count }, word(count)];
+    const mutable = arg.mode === "mut";
+    const type = mutable ? "mut<Slice<uint8>>" : "Slice<uint8>";
+    return [{ name: arg.id, type, range: mutable ? "exclusive" : "read", count }, word(count)];
 }
 
 function projection(name, symbol, inputs, initialized) {
@@ -32,9 +34,9 @@ function declaration(row) {
 
 function rules(row, archives) {
     const facts = { fails: row.fails, reenters: row.reenters, thread: "any", requires: "nothing" };
-    if (row.name === "raise") {
+    if (row.runtime) {
         const inputs = row.inputs.map(() => ({ escapes: "no" }));
-        return { ...facts, inputs, runtime: "failure.host", ends: false };
+        return { ...facts, inputs, runtime: row.runtime, ends: false };
     }
     const inputs = row.inputs.map(arg => {
         if (!arg.range) return {};
@@ -52,7 +54,9 @@ function rules(row, archives) {
 function add(files, module, rows, archives) {
     files.set(module + ".ts", rows.map(declaration).join("\n") + "\n");
     const table = Object.fromEntries(rows.map(row => [row.name, rules(row, archives)]));
-    files.set(module + ".rules.json", JSON.stringify(table, null, 2) + "\n");
+    files.set(module + ".rules.json", "{\n" +
+        Object.entries(table).map(([name, rule]) => '    "' + name + '": ' + JSON.stringify(rule)).join(",\n") +
+        "\n}\n");
 }
 
 export function project(files, rows, info, options) {
@@ -71,11 +75,13 @@ export function project(files, rows, info, options) {
         for (const row of group) bindings.push({ module: module + ".ts", ...row });
     }
     const restore = {
-        name: "raise", result: "never", fails: true, reenters: false,
+        name: "raise", runtime: "failure.host", result: "never", fails: true, reenters: false,
         inputs: [word("kind", "uint32 | null"), word("code", "int32 | string | null"),
             word("message", "string"), word("place", "string")]
     };
-    add(files, "src/host/wire/failure", [restore]);
+    const stop = { name: "stop", runtime: "failure.damaged", result: "never", fails: false, reenters: false,
+        inputs: [word("message", "string")] };
+    add(files, "src/host/wire/failure", [restore, stop]);
     const facts = { archives, bindings,
         restore: { module: "src/host/wire/failure.ts", ...restore, kinds: info.names, absent: 0xffffffff } };
     return facts;
