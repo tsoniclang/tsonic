@@ -223,8 +223,7 @@ declare class Atomic<T> {
     constructor(value: T)
     load(): T
     store(value: T): void
-    exchange(value: T): T
-    add(value: T): T
+    compareExchange(expected: T, desired: T): T
 }
 declare function ast<T>(): TypeAst;
 declare function ast(reference: TypeReference): TypeAst;

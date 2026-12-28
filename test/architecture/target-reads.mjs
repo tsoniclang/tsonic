@@ -56,7 +56,7 @@ allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange
     CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
 allow("types/builtins/operations", `Family Inputs familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtError builtErrorText
-    builtWeaken builtUpgrade builtLoad builtStore builtLock builtCount builtAdd builtInsert builtAppend
+    builtWeaken builtUpgrade builtLoad builtStore builtCompareExchange builtLock builtCount builtAdd builtInsert builtAppend
     builtAppendOwned builtPop builtRemove builtExchange builtClear builtReserve builtResize appends builtPart
     builtPartToChange builtHalves builtHalvesToChange builtMap builtSet builtHas builtGet builtLook builtPut
     builtReplace builtTake builtInclude builtExclude builtFound builtJoin builtIsEmpty builtByteCount

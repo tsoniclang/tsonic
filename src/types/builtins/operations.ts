@@ -128,6 +128,7 @@ export const builtWeaken = new BuiltIn("weaken", familyResource, reading, harmle
 export const builtUpgrade = new BuiltIn("upgrade", familyResource, reading, harmless);
 export const builtLoad = new BuiltIn("load", familyResource, reading, harmless);
 export const builtStore = new BuiltIn("store", familyResource, readingValue, harmless);
+export const builtCompareExchange = new BuiltIn("compare exchange", familyResource, readingValue, harmless);
 export const builtLock = new BuiltIn("lock", familyResource, reading, fallible);
 
 export const builtCount = new BuiltIn("count", familyList, reading, harmless);

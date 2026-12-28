@@ -6,7 +6,7 @@ import type { Types } from "../../types/formation/formation.js";
 import { allowed } from "../../types/relations/keys.js";
 import { type BuiltIn, builtAdd, builtInsert, builtReplaceAll, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCompare,
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
-    builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
+    builtCompareExchange, builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
     builtExchange, builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas, builtHalves, builtLook,
     builtInclude, builtExclude, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtRewrite, builtRewriteAll,
@@ -84,6 +84,7 @@ class Takes implements ImplicitlyCopyable {
 
 const none = new Takes(0, null, null);
 const element = new Takes(1, shapeInside, null);
+const twoElements = new Takes(2, shapeInside, shapeInside);
 const number = new Takes(1, shapeCount, null);
 const key = new Takes(1, shapeKey, null);
 const entry = new Takes(2, shapeKey, shapeInside);
@@ -250,6 +251,7 @@ function ofResource(kind: Kind, name: string): Offer | null {
     if (kind.same(kindError)) return name === "message" ? property(builtErrorText, text) : null;
     if (!kind.same(kindAtomic)) return null;
     if (name === "load") return method(builtLoad, none, new Result(shapeInside, false));
+    if (name === "compareExchange") return method(builtCompareExchange, twoElements, new Result(shapeInside, false));
     return name === "store" ? method(builtStore, element, nothing) : null;
 }
 

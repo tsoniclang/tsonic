@@ -14,6 +14,22 @@ function check(text, bytes = 100000) {
     return api.checkSource(project);
 }
 
+test("compareExchange checks two values of the cell type and returns that type", () => {
+    for (const type of ["boolean", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64"]) {
+        const result = check(`export function claim(cell: Atomic<${type}>, from: ${type}, to: ${type}): ${type} {
+            return cell.compareExchange(from, to);
+        }`);
+        assert.deepEqual(result.diagnostics, [], type);
+        assert.ok(result.program, type);
+    }
+    for (const [args, code] of [["", "CALL02"], ["0", "CALL02"], ["0, 1, 2", "CALL02"],
+        ["false, 1", "CALL03"], ["0, false", "CALL03"]]) {
+        const result = check(`export function claim(cell: Atomic<int32>): int32 { return cell.compareExchange(${args}); }`);
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => d.code), [code], args);
+    }
+});
+
 test("a call without a project is a mistake of the caller", () => {
     for (const wrong of [null, undefined, {}]) assert.throws(() => api.checkSource(wrong), TypeError);
 });

@@ -3,6 +3,10 @@
     {
       "rule": "an Atomic type holds a boolean or an integer",
       "cases": [
+        {
+          "name": "atomic-compare-exchange", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 123, "evaluation": "CONST03" }]
+        },
         { "name": "atomic-type-holds-boolean-integer-1", "accepted": true },
         {
           "name": "atomic-type-holds-boolean-integer-2",

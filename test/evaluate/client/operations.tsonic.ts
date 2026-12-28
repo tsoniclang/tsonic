@@ -2,7 +2,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
-import { builtAtomic, builtClear, builtError, type BuiltIn, builtLoad, builtLock, builtMap, builtMutex, builtPut, builtShared, builtStore,
+import { builtAtomic, builtCompareExchange, builtClear, builtError, type BuiltIn, builtLoad, builtLock, builtMap, builtMutex, builtPut, builtShared, builtStore,
     builtUpgrade, builtWeaken } from "../../../src/types/builtins/operations.js";
 import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
@@ -191,6 +191,7 @@ function builtIn(name: string): BuiltIn {
     if (name === "weaken") return builtWeaken;
     if (name === "upgrade") return builtUpgrade;
     if (name === "load") return builtLoad;
+    if (name === "compare exchange") return builtCompareExchange;
     return name === "store" ? builtStore : builtLock;
 }
 export function callsBuiltIn(draft: mut<Draft>, result: uint32, name: string, type: uint32): void {

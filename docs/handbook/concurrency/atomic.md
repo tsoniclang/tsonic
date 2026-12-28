@@ -20,7 +20,22 @@ export function stopped(): boolean {
 }
 ```
 
-The `const` keeps the same cell. Its methods can still change the value inside. There is no direct access to that storage. Every reader goes through `load`. Use the same cell across [threads](threads.md).
+The `const` keeps the same cell. Its methods can still change the value inside. There is no direct access to that storage. Use `load` for a read without a write. Use the same cell across [threads](threads.md).
+
+## Claim a value once
+
+Two threads can both read zero before either stores a value. Use `compareExchange(expected, desired)` to compare and conditionally write in one atomic step. It returns the value it found. If that value equals `expected`, the call stored `desired`. Both arguments run even when the comparison fails.
+
+```ts {file="claim.ts" call="winner()" gives="7"}
+export function winner(): int32 {
+    const cell = new Atomic<int32>(0);
+    const first = cell.compareExchange(0, 7);
+    const second = cell.compareExchange(0, 9);
+    return first + second;
+}
+```
+
+The first call returns zero and installs seven. The second returns seven and leaves it in place. Another thread could change the cell immediately after either operation.
 
 ## Choose a supported type
 
