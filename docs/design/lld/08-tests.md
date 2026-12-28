@@ -463,11 +463,18 @@ site, add an extra method, change the source path and add handwritten
 unsafe application code. All must fail. Cast, identity, unused imports
 and unreachable closed operations must require no such unit or flag.
 Recheck ordinary projects with compiler unsafe support disabled.
-The signed C# row in 12-lowering/unsafe-exceptions.md has no unsafe
-exception. Pin this empty set in the test and verify the external row
-when the coordination document is mounted. The attribute in part 10
-does not use an unsafe context. Match it only at the exact printer
-site and on its isolated scalar bridge.
+
+When the coordination document 12-lowering/unsafe-exceptions.md is
+mounted, match all signed C# decisions, including their limits. Three
+file operations cover exclusive directory creation, hard links and
+removal of a file. Their private imports require checked scalars and
+borrowed ranges without an unsafe block. The reader decision covers a
+proven span only for the matching invocation. Reject added, missing,
+repeated or altered decisions. These entries grant no access site in
+the ordinary printer, runtime or application. Enforce the same site
+checks with or without the document. The attribute in part 10 uses no
+unsafe context. Match it only at the exact printer site and on its
+isolated scalar bridge.
 
 Part 6 §17 permits the managed import attribute only for a checked
 package call. Limit it to one exact printer template and the complete
