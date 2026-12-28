@@ -82,13 +82,11 @@ Use the processor's own stack. A backtrace of the Rust service would
 observe the wrong execution. The optional trace on a Mojo Error also
 is available only in some builds. Preserve the entire available text.
 
-Service endpoints carry a slot and a turn. Only an outstanding poll
-registration may borrow their descriptor. The generated provider owns
-the transfer of a service endpoint and its retirement. Never turn its
-slot into a RawFileDescriptor. The standard channels borrow process
-descriptors. Retiring a channel cancels its registrations without
-closing the process descriptor. Check descriptor reuse, retirement with
-a live read, cancellation and independent executors in the joint run.
+All endpoints use the selected service's one Endpoint identity.
+The service holds the slot and turn. An outstanding registration
+keeps a loan live, never an independent descriptor owner. Retirement
+invalidates delivery before reuse. Check descriptor reuse, retirement
+with a live read, cancellation and independent executors together.
 
 ## 5. Mixed system calls and endpoint retirement
 
@@ -106,16 +104,9 @@ matching result shape. No handwritten payload, symbol or status mapping.
   A terminal needs the service to query its size. Use the result of
   that query, including a subsequently closed terminal and an unknown
   size. Never substitute zero columns or rows.
-- `io.standard` and `io.close` use the checked runtime roles of part 16.
-  Standard takes only 0 through 2. Retirement invalidates the turn
-  before use of the underlying resource can end. A local owner closes
-  its file once after the last lease. A borrowed descriptor is never
-  closed. A service endpoint is retired by the service.
-- Sequential reading on a local file requires a live local file loan.
-  A read through a service slot uses the generated read, even for a
-  null position. A local poll number cannot stand in for a file loan.
-  Positioned reads, write progress and errors require the service.
-  Do not replay an interrupted partial operation or guess an errno.
+- Standard streams, files, sockets, watches and child pipes all
+  stay with the service under §9. A process-owned standard descriptor
+  remains open when its service registration retires.
 - Use the generated clock for both branches. In Mojo 1.3.0
   `std/time/time.mojo` lines 54–83 drop the status of clock_gettime
   and do not check signed nanosecond overflow.
@@ -184,15 +175,8 @@ locally. Forward matching functions directly. Adapt only where a
 platform-owned value crosses the boundary. Reuse network/types for
 addresses and options.
 
-`service:io` exports the service's Endpoint, locally called
-ServiceEndpoint. A service endpoint identifies a live service slot and
-turn. The platform Endpoint identifies a registered resource and has
-its own lifetime. Its payload is exactly the local descriptor or that
-service endpoint. Acquisition returns a lease. Borrow the payload from
-the lease and narrow by its type. Never make a local descriptor from
-a remote number. Hold the lease for the entire operation. A fresh file
-transfer uses §9. Translate other returned handles at the platform
-boundary and expose only the common contract to callers.
+Use the Endpoint of `service:io` throughout the platform. Re-export
+the same nominal identity. Never introduce a second local handle.
 
 | Module | Generated selections |
 | --- | --- |
@@ -201,11 +185,11 @@ boundary and expose only the common contract to callers.
 | system/context | Working folder, starting environment and parent channel |
 | os | System data, memory, affinity, kernel, priority, accounts, CPU samples and network interfaces |
 | fs, fs/watch | Open-file data, access, attributes, directory entries, rename, tree removal, open owners, position, synchronization and watch source |
-| io | Reads through service slots, positioned reads, counted writes and a synchronous wait over endpoints. See §9 for sequential file reads. |
+| io | One form of endpoint, standard streams, retirement, reads, writes and synchronous readiness under §9. |
 | network/address, network/socket | Resolution, interface scope, connection, options, names, half-close and datagrams |
 | child_process/system, worker_threads/native | Child start, signal and reap, channel creation and handle transfers |
 
-Import the local cases of §§2–6 and §§8–9 directly. Service calls are
+Import the local cases of §§2–6 and §8 directly. Service calls are
 synchronous. Common owns blocking composition, retry and result
 interpretation. Do not catch a service failure and retry locally.
 Generated readers validate the extent before converting bytes and
@@ -231,49 +215,20 @@ look the name up again. An open file after unlink still uses statFile.
 Check a regular file, a dangling final link both ways, a timestamp
 before the epoch and an access error. Compare all eight words.
 
-## 9. Sequential file reads
+## 9. One service owner for all endpoints
 
-Use the handoff and lease rules of shared part 16 §5. The registration
-owns the freshly transferred descriptor from a successful open. Take
-a lease before inspecting its payload. For an empty destination return
-zero without a system read. For a local file with no explicit position
-pass the caller's mutable live span to std.io.RawFileDescriptor.read_bytes
-once. This operation returns the number of bytes actually placed in
-the span (std/io/file_descriptor.mojo lines 148–176). Keep the lease
-through the call and any failure. The temporary descriptor value owns
-nothing. A service token never becomes a descriptor.
+Pin `@tsonic/service` at 0.3.0. Import all endpoint operations except
+the executor's ready and reference from `service:io`. No open transfers
+a descriptor to the consumer. Standard streams and opened files use the
+same service as connections. Preserve one registration and retirement
+path, one kind of wait set and one ordering of ready indices.
 
-Use the generated reader for a service endpoint or an explicit position.
-Use a scoped loan for an operation on a transferred file. Preserve
-WouldBlock for common to interpret. Keep counted writes with the service.
-The raw write at lines 122–134 asserts full progress and discards the
-count. Reopening a pathname or moving the cursor around a positioned
-operation would change the observation under concurrent use.
-
-Check short reads, EOF, an empty buffer, WouldBlock, a failed adoption,
-close during a read, slot reuse, positioned reads leaving the cursor
-alone and a file renamed before it is read.
-
-### 9.1. The selected operations
-
-Pin `@tsonic/service` at 0.3.0. This package supplies `service:io` and
-`service:descriptor`. The platform is the only layer that distinguishes
-the service token from a local file. The io.endpoint constructor adopts
-the complete payload union. io.acquire holds a lease, io.file returns
-its borrowed payload and io.descriptor lends a live number for the call.
-The registration records borrowed standard descriptors separately from
-transferred file ownership. Neither is manufactured from a service slot.
-
-A read or write acquires once. Narrow the borrowed payload under that
-lease. Call the service's ordinary read or write with its own Endpoint
-for the remote arm. For a local arm, lend the descriptor to readAt or
-writeAt with the explicit offset. A sequential read takes a mutable
-local RawFileDescriptor value without adopting the number again. A
-sequential write uses writeSome. Pass the whole caller range through
-each branch. Never repeat a partial operation. The empty read returns
-zero before any system call. Preserve output count, zero, null and
-native errors, including WouldBlock and BrokenPipe.
-
-A wait set uses service:io.waitReady and retains every source until it
-returns or fails. Preserve input order, including repeated entries, and
-the original deadline. No wait on one subset followed by another.
+RawFileDescriptor.read_bytes can perform a sequential read. It cannot
+perform a positioned read, and the corresponding write_bytes discards
+the count. Using that one operation would require a second file owner
+and a mixed wait set. Instead pass each live initialized caller span
+to the selected reader. Preserve short counts, EOF, zero capacity,
+WouldBlock, BrokenPipe and the position of a sequential file cursor.
+Do not replay partial operations. Check closing during a wait,
+duplicate inputs, a standard stream with a file in the same wait set
+and a file renamed before a positioned read.
