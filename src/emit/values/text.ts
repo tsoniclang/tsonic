@@ -7,16 +7,16 @@ import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
 import { domainFloat16, domainBFloat16, domainFloat32 } from "@names/declarations/standard";
 import { floating } from "@types/domains/domains";
-import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains,
+import { type BuiltIn, builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
-    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
+    builtOffset8, builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
     builtUpper } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { scalarAt, unitLength } from "@platform/strings";
 import { formString, NumberShape, SliceShape, wide } from "../../layout/model/shape.js";
-import { type RuntimeFunction, runtimeAfterText, runtimeCodeAt, runtimeCompareText, runtimeCountBytes, runtimeCountCharacters,
-    runtimeDecodeText, runtimeEncodeText, runtimeEndOf, runtimeFindLast, runtimeFindText, runtimeJoinPart, runtimeNextPlace, runtimePlaceAt, runtimePlaceIn,
+import { type RuntimeFunction, runtimeAfterText, runtimeByteOffset, runtimeCodeAt, runtimeCompareText, runtimeCountBytes, runtimeCountCharacters,
+    runtimeDecodeText, runtimeEncodeText, runtimeEndOf, runtimeFindLast, runtimeFindText, runtimeJoinPart, runtimeNextPlace, runtimePlaceAt, runtimePlaceAtByte, runtimePlaceIn,
     runtimeReadHalf, runtimeReadBFloat, runtimeShowHalf, runtimeShowBFloat,
     runtimePreviousPlace, runtimeReadDouble, runtimeReadInteger, runtimeReadSingle, runtimeReadWide, runtimeReplaceText, runtimeShowDouble, runtimeShowSingle,
     runtimeSliceText, runtimeSplitText, runtimeStartOf, runtimeTextOfCode, runtimeTrimText } from "../../runtime/catalog.js";
@@ -57,6 +57,7 @@ function sameFunction(operation: BuiltIn): RuntimeFunction | null {
     if (operation.same(builtStart)) return runtimeStartOf;
     if (operation.same(builtEnd)) return runtimeEndOf;
     if (operation.same(builtFindLast)) return runtimeFindLast;
+    if (operation.same(builtAt8)) return runtimePlaceAtByte;
     if (operation.same(builtAt16)) return runtimePlaceAt;
     if (operation.same(builtAfter)) return runtimeAfterText;
     if (operation.same(builtNext)) return runtimeNextPlace;
@@ -206,6 +207,13 @@ export function textCall(frame: mut<Frame>, source: Source, id: OperationId, tar
     if (operation.same(builtReplaceAll)) return replaced(frame, inputs, faultSite(source, id, "Replace"));
     if (operation.same(builtFind)) return find(frame, inputs, faultSite(source, id, "Find"));
     if (operation.same(builtSlice)) return slice(frame, inputs, faultSite(source, id, "Slice"));
+    if (operation.same(builtOffset8)) {
+        let args = new IdList<Expression>();
+        args.append(first);
+        args.append(inputs.at(1));
+        frame.locate(args, faultSite(source, id, "Offset"));
+        return frame.link.invoke(runtimeByteOffset, args);
+    }
     if (!operation.same(builtOffset16)) throw new Error("Unknown operation of a text");
     return placeIn(frame, first, inputs.at(1), faultSite(source, id, "Offset"));
 }

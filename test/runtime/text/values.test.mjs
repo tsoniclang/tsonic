@@ -396,3 +396,22 @@ test("a unique byte list copies only the occupied prefix on geometric growth", (
         for (let i = 0; i < n; i++) assert.equal(bytes.data[i], i & 255);
     }
 });
+
+test("UTF-8 positions count scalars and reject a foreign text", () => {
+    for (const text of ["", "a😀b", "\x7f\u0080\u07ff\u0800\uffff\u{10000}\u{10ffff}"]) {
+        let bytes = 0, units = 0;
+        assert.equal(place.placeAtByte(text, 0).at, 0);
+        for (const scalar of text) {
+            const next = bytes + Buffer.byteLength(scalar);
+            for (let n = bytes + 1; n < next; n++) assert.equal(place.placeAtByte(text, n), null);
+            units += scalar.length;
+            const position = place.placeAtByte(text, next);
+            assert.equal(position.at, units);
+            assert.equal(place.byteOffset(text, position, ...at), next);
+            bytes = next;
+        }
+        assert.equal(place.byteOffset(text, place.startOf(text), ...at), 0);
+        assert.equal(place.placeAtByte(text, bytes + 1), null);
+    }
+    fails("Foreign", () => place.byteOffset("a", place.startOf("b"), ...at));
+});

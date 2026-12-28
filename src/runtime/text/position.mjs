@@ -62,3 +62,28 @@ export function placeAt(text, at) {
     if (at > text.length || insidePair(text, at)) return null;
     return new Position(text, at);
 }
+
+function byteWidth(scalar) {
+    return scalar < 0x80 ? 1 : scalar < 0x800 ? 2 : scalar < 0x10000 ? 3 : 4;
+}
+
+export function byteOffset(text, position, operation, site, start, end) {
+    const stop = placeIn(text, position, operation, site, start, end);
+    let bytes = 0;
+    for (let at = 0; at < stop;) {
+        const width = byteWidth(text.codePointAt(at));
+        bytes += width;
+        at += width === 4 ? 2 : 1;
+    }
+    return bytes;
+}
+
+export function placeAtByte(text, bytes) {
+    let at = 0;
+    while (bytes > 0 && at < text.length) {
+        const width = byteWidth(text.codePointAt(at));
+        bytes -= width;
+        at += width === 4 ? 2 : 1;
+    }
+    return bytes === 0 ? new Position(text, at) : null;
+}

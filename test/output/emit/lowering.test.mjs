@@ -534,3 +534,20 @@ test("the counted iterator persists across requests and closes before the first 
     assert.deepEqual([...api.numbers(-3)], []);
     assert.deepEqual([...api.products(4)], [0,1,4,9]);
 });
+
+test("UTF-8 positions in emitted code reject bytes inside a scalar and beyond the end", async () => {
+    const { api } = await run(`
+        export function byte(text:string, n:uint32):int32 {
+            const at = text.at8(n)
+            if (at === null) return -1
+            return int32(text.offset16(at))
+        }
+        export function last(text:string):uint32 { return text.offset8(text.end) }
+        export function before(text:string, part:string):uint32 {
+            return text.offset8(text.find(part) ?? text.end)
+        }
+    `);
+    assert.equal(api.before("a😀b", "b"), 5);
+    assert.equal(api.last("a😀b"), 6);
+    assert.deepEqual(Array.from({ length: 8 }, (_, n) => api.byte("a😀b", n)), [0, 1, -1, -1, -1, 3, 4, -1]);
+});
