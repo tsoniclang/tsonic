@@ -1,0 +1,129 @@
+# 10. The shared machine interface
+
+This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/26f1464ed/spec/current/lld/program/writers.md)
+and parts 0, 3, 8, 9 and 26. The earlier chapters describe the old producer until
+it switches. The two producers never have discretion over the same call.
+SA supplies isolated rows. Publication of the corresponding fields on Program,
+Call, Selection and native descriptions connects those same consumers.
+
+## Input and ownership
+
+Use the closed Carrier on the type row and the operation on MachineTarget.
+Validate shape against the shared predicates before writing a tree. Reject an
+unsupported width, address space or alignment before emission. Types, orders,
+view and clone id come from the row. They occupy no actual argument.
+Use the already evaluated inputs in order, once. Apply the existing slot
+conversion, backing and failure route of the call. A projected result refers to
+that actual slot. Keep the parent alive across any saved loan. Rebuild an
+address only from retained backing and saved coordinates.
+
+| Carrier | Mojo representation | End |
+| --- | --- | --- |
+| Block[T] | A unique typed allocation, UInt32 capacity, base pointer and the element's origins. The typed allocator supplies alignment. Each slot starts uninitialized. Live state belongs to the caller. Checked raw operations can keep a shadow of that state. | Free the empty allocation once. Never iterate a presumed live prefix. |
+| UnsafeCell[T] | One T in place. An interior projection borrows the actual field through a mutable address. Do not promise immutable storage to Mojo across that access. | The ordinary end of T unless Open consumed it. |
+| Word[T] | A single aligned atomic of the exact integer width, one byte for Bool, or synchronized pointer storage retaining the original pointer. | Storage only. No plain access after construction. |
+
+Use typed initialization and destructive moves even for elements with no
+data bytes. Logical indices, counts and obligations survive a zero stride.
+No automatic destruction of a moved slot. A live element with an explicit end
+follows the generated end for its concrete type, including its error path.
+Carriers keep all element origins. A cell grants neither synchronization nor
+permission to cross threads.
+
+## Actions
+
+| Storage | Mojo action |
+| --- | --- |
+| Allocate, Capacity | Check alignment, stride and representable product before allocation. Use the platform failure policy. Zero capacity is valid. Read the saved count without reading elements. |
+| Put | Initialize the empty slot from the consumed argument, committing it once. |
+| Read, Edit | Lend the live slot under the read or change grant. |
+| Take, End | Take the slot and mark it vacant first. Return the value for Take. For End run its ordinary end after detachment, also on the failing route. |
+| Transfer | Check both ranges by subtraction before moving. Move a live range between distinct allocations into empty slots in ascending order. |
+| Slide | Move right from the end and left from the beginning. Only the destination outside the source must be empty. Only the source outside the destination becomes vacant. Equal positions and empty ranges do nothing. |
+| Free | Consume the empty owner. Use its normal deallocator. |
+
+Neither range move executes user code, destroys a value, allocates, copies an
+element or raises between moves. Reservation allocates the replacement before
+any destructive step. A raw author owns the live-set invariant on every exit.
+
+| Interior | Mojo action |
+| --- | --- |
+| Enclose, Open | Move into the field or move out of the consumed cell. |
+| Exclusive | Lend the field for change under the mutable receiver. |
+| Access, Inspect | Lend only the field through interior storage for change or reading respectively. Exclusion is the caller's duty. |
+
+| Atomic | Mojo action |
+| --- | --- |
+| Init | Initialize the word with the given value. |
+| Load, Store | Atomic load or store with the selected order. |
+| Exchange | Atomic exchange and return the previous value. |
+| CompareExchange | Strong comparison of the expected bits, installing desired on success. Return the observed old value on either outcome. Use both selected orders. |
+| FetchAdd | Integer atomic addition modulo the element width. Return the pre-add value. |
+
+Use the shared order checks. Relaxed, Acquire, Release, AcqRel and SeqCst
+map to the corresponding Mojo order or stronger synchronization. A native
+primitive returning the updated sum needs one wrapping subtraction, never a
+second load. Use one synchronization discipline for every access to a word.
+
+| Collection | Mojo action |
+| --- | --- |
+| Len, Reserve | Read List, Array or Span length. Reserve additional room after checking the sum against UInt32. |
+| Push, Insert | Check size and insert position before handoff. Move the input into the list once. |
+| Append, AppendOwned | Include extra room for later individual elements. Copy a borrowed source or move an owned source in order and release the emptied backing. Use the exact initial reservation and geometric subsequent growth. |
+| Pop, Remove | Return absence on empty Pop. Otherwise take the last value. Remove checks the index before taking and shifting the suffix. |
+| Swap | Check both indices before mutation. For distinct positions exchange the values and their obligations in place. |
+| Clear | Detach the whole prefix at once, preserving reservation. End the detached values from last to first. |
+| Resize | On shrink detach the suffix before ending it in reverse. On growth use a representation copy for a null clone, otherwise call exactly the closed clone instance once per new element. Commit each successful result immediately. A failed clone leaves that prefix intact and follows the call's failure route after temporary cleanup. |
+| Part, PartToChange | Lend a read or mutable Span. Defaults are zero and length. With two bounds check order before extent. Keep the existing split operation. |
+
+For detached parts finish every remaining end after a failure and preserve the
+first failure. Use the selected FailedEnd route. Empty elements still count.
+Carried loans follow the result slot through every move and exchange.
+
+| Other actions | Mojo action |
+| --- | --- |
+| CharCode, Code8, Code16, FromCode | Read the UInt32 scalar. Reject above 0x7f or 0xffff on narrowing. Reject surrogates and values above 0x10ffff on construction. |
+| Error, NativeError | Move the message into the ordinary error. For a native error preserve the original site and payload, calling the selected host conversion and exclusive claim once where required. |
+| ReplaceValue | Exchange the entire writable place with the consumed value and return the old one without ending it. The optional narrowed view applies only to the outgoing value. Keep the two sets of origins distinct. |
+
+## Driver and external evidence
+
+Consume selection.driver by id. Start the selected zero-argument synchronous
+wrapper once for an application requiring it. Otherwise enter synchronous main
+directly. Library entries retain the caller's executor and never start a loop.
+Use the selected suspend external to consume registration and install the stop
+function on the frame. Route an unhandled failure to uncaught. Use host and
+claim for native failure conversion. Reject a missing required id. Pass the
+current executor exactly for a selected body or closed external needing it,
+including a zero-argument call. Preserve it through callbacks and returns.
+Workers have their own executor. The package owns scheduling and shutdown.
+
+Keep Unknown, None, Required and Stated distinct through native description
+reading. Unknown supplies no evidence. None records an explicit absence of a
+condition. Required records an obligation without prose. Stated keeps either
+the minimum bound or the nonempty residual text. Never infer thread, failure,
+reentry or caller executor facts from a condition.
+
+## Retirement when the shared producer switches
+
+The names below are under `src` unless qualified. For mixed files only the
+listed special case leaves. Keep ordinary representation, release, device,
+pointer and foreign-call support.
+
+| Old owner | Successor |
+| --- | --- |
+| `emit/operations/map.ts`, `runtime/collections/map.mojo` | Ordinary library table, iteration, hashing and release bodies. |
+| Built-in dispatch of `emit/operations/list.ts` | ListAction and SliceAction with the typed List and Span helpers. |
+| `emit/values/shared.ts`, `emit/values/guard.ts`, shared cases of `emit/types/cell.ts` | Ordinary library fields, loans and calls over Storage, Interior and Atomic. |
+| `runtime/sharing/block.mojo`, `count.mojo`, `shared.mojo` | Library ownership counts and upgrade over Block and Word. |
+| `runtime/sharing/mutex.mojo`, `futex.mojo`, `unfair.mojo` | Library synchronization over platform lock and wait functions. |
+| `emit/values/unknown.ts`, `runtime/storage/unknown.mojo` | Ordinary library payloads and selected interop bindings. |
+| `selection/position.ts`, `emit/values/position.ts`, `runtime/text/position.mojo` | Library position and cursor bodies. |
+| `emit/values/pattern.ts`, `runtime/text/pattern.mojo`, `pattern_create.mojo`, `pattern_matches.mojo`, `pattern_search.mojo`, `pattern_steps.mojo`, `scripts/pattern-reader.mjs` | Constant data and ordinary pattern code. |
+| Text methods of `emit/values/text.ts`, `text-range.ts`, `runtime/text/text.mojo`, `unicode.mojo` | Library text bodies and selected native primitives. ScalarUnit retains scalar conversions. |
+| Checked arithmetic, index and formatting cases of `runtime/numbers/number.mojo`, `number_text.mojo` and numeric emission | Scalar instructions, library checks and conversions. |
+| Discovery in `selection/driver.ts`, `emit/types/driver.ts` and `emit/adapters/executor.ts`, `background.ts`, `subscription.ts`, `runtime.ts` | Selected ids and executor facts. Keep frame plumbing. |
+| `runtime/async/loop.mojo`, `events.mojo`, `epoll.mojo`, `kqueue.mojo`, `poller.mojo`, `pool.mojo` | Driver package and its selected native services. |
+
+The cost ceiling is 1.10 times the current time for each moved class. SA
+fixtures establish no performance result.
