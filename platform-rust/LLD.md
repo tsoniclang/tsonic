@@ -586,3 +586,16 @@ the compiler. A single expression does not itself establish safety.
 Check the import graph, projection shapes, long bounds, empty and
 non-ASCII input, embedded zeros, targets with distinct alias widths,
 group lookups, short worker reads and failed cleanup.
+
+## S3. Initializing native records
+
+Allocate each nominal rlimit, timespec, iovec, membership and linger
+value by a single acknowledged std::mem::zeroed call. These C records
+contain integers, fixed arrays or nullable raw addresses. All their
+zero bit patterns are valid before use. The zeroed pointer fields are
+never dereferenced. Fill each required input before calling the system.
+For output records consume fields only after success. A timeout of zero
+and a zero linger duration are intentional. Keep structural literals
+for Tsonic records. Check normalized negative timestamps, empty vectors,
+IPv4 and IPv6 memberships, the nonblocking watch timeout and failed
+resource queries. Other native classes require their own justification.
