@@ -565,7 +565,7 @@ module without following re-exports.
 
 Convert ArgsOs, VarsOs and ReadDir explicitly with sequence(). Project
 PathBuf via as_path() and OsString via as_os_str() before reading text.
-Preserve the selected UTF-8 policy. Give CString.new the UTF-8 byte list
+Preserve the selected UTF-8 policy. Give the CString constructor the UTF-8 byte list
 without a terminator. Propagate its interior-zero error before the call.
 
 Use the actual target integer widths for mode and address family. On
@@ -660,3 +660,11 @@ and os.ts. Only accountNumber and accountDetails need the lookups.
 Selection of other operations must not require the private pointer
 projections. Verify this in the target reader independently of import
 order. Do not invent an account result when projection is unavailable.
+
+### S2.2. Owned CString constructor
+
+The reader projects the Rust constructor as `new CString(value.toBytes())`.
+Use it for account and group names, file paths, host, service and zone
+names and sysctl keys. The constructor takes the owned UTF-8 list. Keep
+the resulting CString alive through each native use. An embedded zero
+fails before any observation or mutation of the OS.
