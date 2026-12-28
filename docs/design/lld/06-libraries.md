@@ -453,3 +453,36 @@ Check an active use and an unselected declaration with the same facts.
 A public safe process owner must support one initializer, recursive
 entry detection, failure rollback, waiting and publication, and
 exactly one end of each factory before this limit can change.
+
+## 17. A written declaration for a module function
+
+Shared parts 14 and 16 distinguish a module and function name from
+an archive and symbol. Keep the archive path unchanged. For a module,
+the command uses the declaring package's selected Mojo installation.
+Resolve ordinary imports and module requests with the same reader,
+package identity, document, public re-exports and overload projections.
+The producer of the rules may be a library or the application itself.
+A spelling in the rules is never a path or text to emit.
+
+Keep the projected input types, access modes and result alongside the
+identity of each callable. Check against the declaration before output.
+Keep only a unique match. Compare the actual native type behind a
+handle, including its defining module. Preserve result origins and the
+native input and result conversions. Reject a missing or ambiguous
+match, a contradicting failure guarantee or a change of type or access.
+An omitted overload which the ordinary reader cannot distinguish
+remains an obstacle. A concrete scalar can select a width-one numeric
+specialization. A generic declaration requires the whole admitted
+domain to match, including each native bound. No proof follows from
+the set of reached calls.
+
+Use the selected link for this declaration. Its checked target identity
+and conversions pass to ordinary call emission. The author warrants
+effects beyond the signature under part 14. The warranty never changes
+the facts of another import. In particular, a written declaration for
+a scalar square root gives no permission on an ordinary import of it.
+
+Check forwarding and direct imports, two declarations of the same
+function, differing input modes and results, absent and ambiguous
+names, omitted cases, generic bounds, an unchanged ordinary caller
+premise and the existing archive path.
