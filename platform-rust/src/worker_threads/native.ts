@@ -14,12 +14,17 @@ import { Endpoint, Lease } from "../io";
 
 export type Packet = { count: uint32, handles: Endpoint[] };
 
-export function channelPair(): Endpoint[2] {
+export function channelFiles(): { left: File, right: File } {
     const { first, second } = UnixStream.pair();
     first.set_nonblocking(true);
     second.set_nonblocking(true);
     const left = File.from(OwnedFd.from(move(first)));
     const right = File.from(OwnedFd.from(move(second)));
+    return { left: move(left), right: move(right) };
+}
+
+export function channelPair(): Endpoint[2] {
+    const { left, right } = channelFiles();
     return [new Endpoint(move(left)), new Endpoint(move(right))];
 }
 
