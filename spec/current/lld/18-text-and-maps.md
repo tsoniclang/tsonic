@@ -25,7 +25,7 @@ Text, maps and sets share the rules below. See [target coverage](../../../docs/h
 | `int32.parse(a)`, and so for each number type | the number, or `null` |
 | `string.fromCode(c)`, `string.fromBytes(data)` | a text, or `null` if the input is not valid. Bytes are UTF-8. `data` is a `Slice<uint8>`, so a whole list or a part of one fits. |
 | `a.toBytes()` | a `uint8[]` in UTF-8 |
-| `a.byteCount` | number of UTF-8 bytes, equal to `a.toBytes().length` |
+| `a.byteCount` | number of UTF-8 bytes, equal to `a.toBytes().count` |
 | `a.characterCount` | number of Unicode scalar values |
 
 **Text results.** The [steps](program/checked-program.md#steps-of-built-in-calls), [text and pattern rules](program/checked-program.md#language-faults) and [results in part 0](program/checked-program.md#results) apply equally to evaluation and native code. They cover empty input, Unicode, search, joining, parsing and the spelling of numbers.

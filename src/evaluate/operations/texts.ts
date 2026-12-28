@@ -12,9 +12,9 @@ import { findUnits, lastUnits, scalarAt, sliceUnits, unitLength } from "../../pl
 import { SourceText, unitWidth, width8 } from "../../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../../platform/unicode.js";
 import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../../types/domains/domains.js";
-import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains,
+import { builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
-    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
+    builtOffset8, builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
     builtUpper } from "../../types/builtins/operations.js";
 import { type Fault, faultForeign, faultOrder, faultSeparator } from "../../types/domains/operators.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -386,18 +386,18 @@ export class TextCall {
         if (operation.same(builtStart)) return this.at(machine, source, text, 0);
         if (operation.same(builtEnd)) return this.at(machine, source, text, size);
         if (operation.same(builtSlice)) return this.slice(machine, source, account, text);
-        if (operation.same(builtOffset16)) {
+        if (operation.same(builtOffset8) || operation.same(builtOffset16)) {
             const place = this.place(machine, source, 1);
             if (place.text !== text) return faultForeign;
-            const outside = toOutside(text, place.offset);
+            const outside = toOutside(text, place.offset, operation.same(builtOffset16));
             if (!account.takeRead(outside.read)) return null;
-            // at16 rejects an offset inside a character. Every other position was made on a boundary.
+            // Every position was made on a character boundary.
             if (outside.offset === null) throw new Error("No character begins here");
             return this.count(machine, source, outside.offset);
         }
         const number = this.number(machine, source, 1);
-        if (!operation.same(builtAt16)) throw new Error("Unknown operation of a text");
-        const inside = toInside(text, number);
+        if (!operation.same(builtAt8) && !operation.same(builtAt16)) throw new Error("Unknown operation of a text");
+        const inside = toInside(text, number, operation.same(builtAt16));
         return account.takeRead(inside.read) ? this.at(machine, source, text, inside.offset) : null;
     }
 

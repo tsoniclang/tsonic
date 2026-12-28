@@ -50,7 +50,7 @@ test("modules, findings and wanted names have the order of their characters on e
     }
 });
 
-test("a number in UTF-16 is paid for where the text has to be walked through", () => {
+test("an offset is charged only when its encoding needs a scan", () => {
     const source = (count, condition) => "function ok(s: string): boolean { for (let i: int32 = 0; i < 12; i += 1) { if (" + condition
         + ") return false; } return true; } export const answer: boolean = ok(\"" + "é".repeat(count) + "\");";
     const steps = 1000;
@@ -63,7 +63,11 @@ test("a number in UTF-16 is paid for where the text has to be walked through", (
         assert.equal(run(host, 4096, far), "accepted", far);
         assert.equal(run(other, 4096, far), "evaluationSteps", far);
     }
-    for (const near of ["s.at16(0) === null", "s.offset16(s.start) !== 0"]) {
+    for (const far of ["s.at8(8191) !== null", "s.offset8(s.end) !== 8192", "s.at8(4294967295) !== null"]) {
+        assert.equal(run(host, 4096, far), "evaluationSteps", far);
+        assert.equal(run(other, 4096, far), "accepted", far);
+    }
+    for (const near of ["s.at16(0) === null", "s.offset16(s.start) !== 0", "s.at8(0) === null", "s.offset8(s.start) !== 0"]) {
         for (const api of [host, other]) assert.equal(run(api, 4096, near), "accepted", near);
     }
 });

@@ -91,6 +91,17 @@ export function suffix(label: string, other: string): string {
 }
 ```
 
+## Read a UTF-8 byte offset
+
+Use `at8` to convert a byte offset to a position and `offset8` to count the bytes before it. In `"a😀b"`, `b` starts at byte 5 and the text ends at byte 6. An offset inside a character, such as 2, gives `null`. An offset larger than `byteCount` also gives `null`.
+
+```ts
+export function suffix(text: string, bytes: uint32): string | null {
+    const start = text.at8(bytes);
+    return start === null ? null : text.slice(start);
+}
+```
+
 ## Exchange positions with an editor using UTF-16
 
 Editors often count UTF-16 units from zero. Use `at16` to read such an offset and `offset16` to send one back. Offsets inside a two-unit character or beyond the end give `null`.

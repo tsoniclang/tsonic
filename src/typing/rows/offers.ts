@@ -4,9 +4,9 @@ import { type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindP
     kindWeak, lengthVaries, hasElements, hasEntries, kindMap } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { allowed } from "../../types/relations/keys.js";
-import { type BuiltIn, builtAdd, builtInsert, builtReplaceAll, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCompare,
+import { type BuiltIn, builtAdd, builtInsert, builtReplaceAll, builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCompare,
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
-    builtCompareExchange, builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
+    builtCompareExchange, builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset8, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
     builtExchange, builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas, builtHalves, builtLook,
     builtInclude, builtExclude, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtRewrite, builtRewriteAll,
@@ -206,6 +206,8 @@ function ofText(name: string): Offer | null {
     if (name === "find") return method(builtFind, new Takes(1, shapeText, shapePosition), maybePlace);
     if (name === "findLast") return method(builtFindLast, texts, maybePlace);
     if (name === "slice") return method(builtSlice, new Takes(1, shapePosition, shapePosition), text);
+    if (name === "offset8") return method(builtOffset8, new Takes(1, shapePosition, null), count);
+    if (name === "at8") return method(builtAt8, number, maybePlace);
     if (name === "offset16") return method(builtOffset16, new Takes(1, shapePosition, null), count);
     return name === "at16" ? method(builtAt16, number, maybePlace) : null;
 }

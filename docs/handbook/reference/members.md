@@ -60,6 +60,8 @@ A `Position` belongs to a text. Use it only with equal text. In the table `p` an
 | `p.next()`, `p.previous()` | One character forwards or back, or `null` at the boundary |
 | `p.code` | Number of the character following `p`, or `null` at the end |
 | `s.slice(p)`, `s.slice(p, q)` | Text from `p` to the end or up to `q`, excluding `q` |
+| `s.offset8(p)` | Number of UTF-8 bytes before `p` |
+| `s.at8(n)` | Position at that UTF-8 byte boundary, including the end, or `null` |
 | `s.offset16(p)` | Number of UTF-16 code units before `p` |
 | `s.at16(n)` | Position at that UTF-16 offset, or `null` if it is no character boundary |
 

@@ -26,6 +26,26 @@
           "calls": [{ "call": "run", "with": ["a😀b"], "gives": "98 128512 97 " }]
         },
         {
+          "name": "numbers-in-utf-8", "library": true, "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["", 0], "gives": 0 },
+            { "call": "run", "with": ["", 1], "gives": null },
+            { "call": "run", "with": ["a😀b", 0], "gives": 0 },
+            { "call": "run", "with": ["a😀b", 1], "gives": 1 },
+            { "call": "run", "with": ["a😀b", 2], "gives": null },
+            { "call": "run", "with": ["a😀b", 3], "gives": null },
+            { "call": "run", "with": ["a😀b", 4], "gives": null },
+            { "call": "run", "with": ["a😀b", 5], "gives": 5 },
+            { "call": "run", "with": ["a😀b", 6], "gives": 6 },
+            { "call": "run", "with": ["a😀b", 7], "gives": null },
+            { "call": "run", "with": ["é€😀b", 1], "gives": null },
+            { "call": "run", "with": ["é€😀b", 2], "gives": 2 },
+            { "call": "run", "with": ["é€😀b", 4], "gives": null },
+            { "call": "run", "with": ["é€😀b", 9], "gives": 9 },
+            { "call": "run", "with": ["é", 4294967295], "gives": null }
+          ]
+        },
+        {
           "name": "numbers-in-utf-16", "library": true, "accepted": ["run"],
           "calls": [
             { "call": "run", "with": ["a😀b", 3], "gives": 3 },
@@ -66,6 +86,13 @@
         {
           "name": "searching-from-it", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "with": ["a", "b"], "throws": "The position belongs to another text" }]
+        },
+        {
+          "name": "its-byte-number", "library": true, "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["a", "b"], "throws": "The position belongs to another text" },
+            { "call": "run", "with": ["😀", "😀"], "gives": 4 }
+          ]
         },
         {
           "name": "its-number", "library": true, "accepted": ["run"],
@@ -140,6 +167,10 @@
         {
           "name": "end-at-a-number", "library": true,
           "refused": [{ "code": "CALL03", "at": "1", "start": 65, "end": 66, "expected": "Position", "actual": "Integer" }]
+        },
+        {
+          "name": "byte-offset-of-a-number", "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 58, "end": 59, "expected": "Position", "actual": "Integer" }]
         },
         {
           "name": "offset-of-a-number", "library": true,

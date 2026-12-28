@@ -38,7 +38,7 @@ import { type BuiltIn,
     builtSet, builtGet, builtPut, builtReplace, builtTake, builtInclude, builtExclude, builtFound, builtJoin,
     builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
     builtEndsWith, builtSplit, builtReplaceAll, builtTrim, builtUpper, builtLower, builtToBytes, builtStart,
-    builtEnd, builtFind, builtFindLast, builtSlice, builtOffset16, builtAt16, builtAfter, builtNext,
+    builtEnd, builtFind, builtFindLast, builtSlice, builtOffset8, builtOffset16, builtAt8, builtAt16, builtAfter, builtNext,
     builtPrevious, builtCode, builtParse, builtFromCode, builtFromBytes, builtRegExp, builtTest, builtMatch,
     builtMatches, builtSwap, builtSwapAll, builtRewrite, builtRewriteAll, builtDivide, builtMatchText,
     builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed, builtNamedStart,
@@ -259,6 +259,8 @@ function group3(): boolean {
         && builtin(builtFindLast, readPassing, readPassing, null)
         && builtin(builtSlice, readPassing, readPassing, null)
         && builtin(builtSlice, readPassing, readPassing, readPassing)
+        && builtin(builtOffset8, readPassing, readPassing, null)
+        && builtin(builtAt8, readPassing, ownedPassing, null)
         && builtin(builtOffset16, readPassing, readPassing, null)
         && builtin(builtAt16, readPassing, ownedPassing, null)
         && builtin(builtAfter, readPassing, readPassing, null)

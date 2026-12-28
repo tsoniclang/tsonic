@@ -20,11 +20,19 @@
           "calls": [{ "call": "run", "gives": "The position belongs to another text" }]
         },
         {
+          "name": "foreign-byte-offset", "library": true, "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "The position belongs to another text" }]
+        },
+        {
           "name": "foreign-offset", "library": true, "accepted": ["run"],
           "calls": [{ "call": "run", "gives": "The position belongs to another text" }]
         },
         { "name": "reversed", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": "The end is before the start" }] }
       ]
+    },
+    {
+      "rule": "A byte offset counts UTF-8 and permits exactly the scalar boundaries and end.",
+      "cases": [{ "name": "utf8-boundaries", "library": true, "accepted": ["run"], "calls": [{ "call": "run", "gives": true }] }]
     },
     {
       "rule": "The conversion to UTF-16 counts two units for a supplementary character and excludes its middle.",

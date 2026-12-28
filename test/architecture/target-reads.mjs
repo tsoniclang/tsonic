@@ -63,7 +63,7 @@ allow("types/builtins/operations", `Family Inputs familyList familyText familyMa
     builtReplace builtTake builtInclude builtExclude builtFound builtJoin builtIsEmpty builtByteCount
     builtCharacterCount builtCompare builtContains builtStartsWith builtEndsWith builtSplit builtReplaceAll
     builtTrim builtUpper builtLower builtToBytes builtStart builtEnd builtFind builtFindLast builtSlice
-    builtOffset16 builtAt16 builtAfter builtNext builtPrevious builtCode builtParse builtFromCode builtFromBytes
+    builtOffset8 builtAt8 builtOffset16 builtAt16 builtAfter builtNext builtPrevious builtCode builtParse builtFromCode builtFromBytes
     builtRegExp builtTest builtMatch builtMatches builtSwap builtSwapAll builtRewrite builtRewriteAll builtDivide
     builtMatchText builtMatchStart builtMatchEnd builtGroup builtGroupStart builtGroupEnd builtNamed builtNamedStart
     builtNamedEnd builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse
