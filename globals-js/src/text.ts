@@ -1,7 +1,7 @@
 import { TextEncoder as CommonEncoder } from "common:text/codecs";
 import {
     nativeCreateTextDecoder, nativeDecode, nativeDecodeInput, type NativeTextDecoder
-} from "./text.js";
+} from "./text/codec.js";
 
 export class TextEncoder {
     readonly encoding: string;
