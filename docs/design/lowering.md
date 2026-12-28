@@ -95,3 +95,7 @@ Emit `[...xs]` for one complete ordinary array spread into an empty list with id
 ## 33. Nested arrays
 
 Allocate each ordinary outer array at its closed extent. Initialize each row by index with a fresh recursively initialized array. No partially filled array escapes. Use an expression with a local loop where construction occurs inside another expression. Keep typed-array initialization and the P0 element zero at the leaves.
+
+## Native files
+
+C is forbidden. Handwritten C#, Mojo and Rust need the explicit approval of Jeswin, Claude and Ada for every file and new function, including tests. List approved files and existing unapproved files separately. The second list may only shrink. Fail the repository check for a new unapproved file or any growth or new definition in a listed file. Exclude generated output outside the repository. Do not ship a package containing an unapproved file.
