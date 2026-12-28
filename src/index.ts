@@ -68,7 +68,6 @@ export class ExternalSite implements ImplicitlyCopyable {
     readonly arity: uint32;
     readonly runtime: string | null;
     readonly foreign: boolean;
-    readonly moduleLink: boolean;
 
     constructor(program: Program, external: External) {
         const module: Module = program.module(external.module);
@@ -88,7 +87,6 @@ export class ExternalSite implements ImplicitlyCopyable {
         this.arity = inputs.count + loans;
         this.runtime = external.rules.effects.runtime;
         this.foreign = external.rules.effects.foreign !== null;
-        this.moduleLink = external.rules.effects.foreignModule !== null;
     }
 }
 

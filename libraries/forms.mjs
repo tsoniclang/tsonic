@@ -24,7 +24,7 @@ const grouped = form => group(form, held(form));
 // An input that takes over its value says so around the whole type: `owned<(() => void) | null>`.
 export function nullable(form, empty) {
     const inner = form.text.match(/^owned<(.*)>$/s)?.[1], text = group(form, inner ?? form.text) + " | null";
-    return { ...form, nullable: form, text: inner === undefined ? text : "owned<" + text + ">", held: inner === undefined ? undefined : text, convert: { kind: "nullable", empty, of: form.convert } };
+    return { ...form, text: inner === undefined ? text : "owned<" + text + ">", held: inner === undefined ? undefined : text, convert: { kind: "nullable", empty, of: form.convert } };
 }
 
 function literal(type) {
@@ -91,7 +91,7 @@ export class Forms {
 
     #task(settled, at) {
         const made = this.take(settled, inside(at, "value"));
-        return made.text === null ? made : { text: "Task<" + made.text + ">", places: made.places, element: made, kind: "promise", convert: { kind: "task", of: made.convert }, copy: false };
+        return made.text === null ? made : { text: "Task<" + made.text + ">", places: made.places, kind: "promise", convert: { kind: "task", of: made.convert }, copy: false };
     }
 
     #open(row) { return { text: row.name, kind: "type", convert: { kind: "type", index: row.index }, copy: false }; }
@@ -109,7 +109,7 @@ export class Forms {
         if (kinds.includes("bytes") && open) return refuse("a union of bytes and a list that can be bytes");
         if (new Set(kinds.map(kind => kind === "error" ? "object" : kind)).size !== kinds.length) return refuse("a union of types that cannot be told apart");
         const sorted = forms.toSorted((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-        return { text: sorted.map(grouped).join(" | "), kind: "union", alternatives: sorted, convert: { kind: "union", of: sorted.map(form => ({ test: form.kind, form: form.convert })) },
+        return { text: sorted.map(grouped).join(" | "), kind: "union", convert: { kind: "union", of: sorted.map(form => ({ test: form.kind, form: form.convert })) },
             calls: sorted.some(form => form.calls === true), places: sorted.some(form => form.places !== undefined) ? sorted.flatMap(form => form.places ?? []) : undefined, copy: sorted.every(form => form.copy), values: null };
     }
 
@@ -144,7 +144,7 @@ export class Forms {
         if (item.text === null) return item;
         if (["void", "never"].includes(item.kind)) return refuse("a list of nothing");
         const own = grouped(item) + "[]";
-        return { text: !input ? own : item.calls ? "owned<" + own + ">" : "Slice<" + held(item) + ">", held: own, calls: item.calls, places: item.places, kind: "list", element: item, convert: { kind: "list", of: item.convert }, copy: false };
+        return { text: !input ? own : item.calls ? "owned<" + own + ">" : "Slice<" + held(item) + ">", held: own, calls: item.calls, places: item.places, kind: "list", convert: { kind: "list", of: item.convert }, copy: false };
     }
 
     // Any number of values for `...rest`: the form of one of them, and that of all as one input. Null if one of them has no
@@ -166,7 +166,7 @@ export class Forms {
         const row = this.homes.type(generic && chosen.choice === null ? target : type, symbol, plain, at, chosen.choice);
         row.generics ??= generic && chosen.choice === null ? Generics.ofClass(this.checker, target) : new Generics(row.type);
         row.handle = true;
-        return { text: mark(row), kind: "object", identity: row.key, convert: same, copy: true, made: type.getConstructSignatures().length > 0 };
+        return { text: mark(row), kind: "object", convert: same, copy: true, made: type.getConstructSignatures().length > 0 };
     }
 
     // The choice of types of a class with type parameters, null for another type, or why there is none.
@@ -272,7 +272,7 @@ export class Forms {
             const made = has(settled, F.Void | F.Undefined) ? { text: "void", convert: same } : this.giveSingle(settled, inside(at, "value"), false);
             if (made.text === null) return other(["object"]);
             const text = "Task<" + held(made) + ">";
-            return form({ text: "owned<" + text + ">", held: text, calls: made.calls, element: made, kind: "promise", convert: { kind: "promise", of: made.convert }, copy: false });
+            return form({ text: "owned<" + text + ">", held: text, calls: made.calls, kind: "promise", convert: { kind: "promise", of: made.convert }, copy: false });
         }
         if (type.symbol === this.probes.callable.symbol) return other(["function"]);
         if (type.getCallSignatures().length > 0) {
@@ -332,7 +332,6 @@ export class Forms {
         return results.map(row => {
             const text = "(" + inputs.map(item => item.name + ": " + item.form.text).join(", ") + ") => " + returned(inputs, row);
             return { text: "owned<" + text + ">", held: text, calls: true, kind: "function", copy: false,
-                callback: { inputs: inputs.map(item => item.form), result: row },
                 convert: { kind: "function", inputs: inputs.map(item => item.form.convert), rest: inputs.at(-1)?.rest === true, result: row.convert } };
         });
     }
@@ -353,10 +352,8 @@ export class Forms {
         }
         const result = this.take(signature.getReturnType(), inside(at, "result"));
         if (result.text === null) return refuse("a function whose result is " + result.reason);
-        const args = inputs.map(({ name, form }) => ({ ...form, name }));
-        const { texts, text, origin } = ofLibrary(args, result, at.generics.open.map(item => item.name));
+        const { texts, text } = ofLibrary(inputs.map(({ name, form }) => ({ ...form, name })), result, at.generics.open.map(item => item.name));
         return { text: "(" + inputs.map((item, index) => item.name + ": " + texts[index]).join(", ") + ") => " + text, kind: "function", copy: true,
-            callback: { inputs: args, result, texts, origin },
             places: [...inputs.map(item => item.form.calls === true), ...result.places ?? []],
             convert: { kind: "function", inputs: inputs.map(item => item.form.convert), rest: false, result: result.convert } };
     }
@@ -378,7 +375,7 @@ export class Forms {
         else {
             const used = fields.filter(item => item.form !== null), functions = used.some(item => item.form.calls === true);
             row.copy = used.every(item => item.form.copy);
-            found.push({ text: functions ? "owned<" + mark(row) + ">" : mark(row), held: mark(row), calls: functions, kind: "object", identity: row.key, convert: { kind: "data", id: row.key }, copy: row.copy });
+            found.push({ text: functions ? "owned<" + mark(row) + ">" : mark(row), held: mark(row), calls: functions, kind: "object", convert: { kind: "data", id: row.key }, copy: row.copy });
         }
         if (symbol !== null) {
             const object = this.homes.type(type, symbol, true, at, chosen.choice);

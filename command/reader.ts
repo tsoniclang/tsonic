@@ -22,7 +22,6 @@ export declare class Reader implements ImplicitlyCopyable {
     member(name: string): void;
     // Reads the types. The steps of the answer follow.
     read(folder: string): void;
-    bind(id: string, root: string, folder: string, specifier: string, name: string, shape: string): void;
     site(id: string, instance: string, module: string, name: string): void;
     // The steps with the links of these functions follow. `folder` is that of the output.
     link(folder: string): void;

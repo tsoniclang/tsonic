@@ -9,7 +9,6 @@ import { ExternalSite, externals, linkField, linkFunction, linkNothing, linkNumb
     linkValue } from "../src/index";
 import { providerRefusal, runtimeProblem } from "../src/selection/library";
 import { JavaScriptOptions } from "../src/selection/options";
-import { bindings } from "./projection";
 import { Reader, exported, named, pathTo } from "./reader";
 
 const code = "JS_PROVIDER";
@@ -26,7 +25,6 @@ export function link(request: JavaScriptRequest, plan: Plan, options: mut<JavaSc
         else output.refuseAt(at.instance, at.source, at.start, refusal.code, refusal.message);
         return;
     }
-    bindings(request.program, plan, reader);
     const folder = realFolder(plan.output);
     linkNative(sites, plan, folder, options, output);
     if (output.refusals.count !== 0) return;
@@ -39,12 +37,6 @@ export function link(request: JavaScriptRequest, plan: Plan, options: mut<JavaSc
     }
     reader.link(folder);
     while (reader.next()) {
-        if (reader.word() === "moduleRefusal") {
-            const row = request.program.moduleRequest(uint32(reader.number(0)));
-            const owner = request.program.module(row.module);
-            output.refuseAt(owner.packageInstance, owner.name, request.program.site(row.origin).start, code, reader.text(1));
-            return;
-        }
         if (reader.word() === "refuse") {
             const position = supplied.get(reader.text(1));
             if (position === null) throw new Error("The reader refused an unknown provider");
@@ -90,7 +82,7 @@ function importsOf(sites: List<ExternalSite>, plan: Plan, folder: string): Map<s
     let paths: string[] = [];
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        if (site.runtime !== null || site.moduleLink) continue;
+        if (site.runtime !== null) continue;
         const path = plan.native(site.instance, site.source);
         if (path === null || !existsSync(path)) continue;
         if (site.instance === "project") imports.set(path, pathTo(folder, path));
@@ -108,7 +100,7 @@ function linkNative(sites: List<ExternalSite>, plan: Plan, folder: string, optio
     let linked = new Set<string>();
     for (let position: uint32 = 0; position < rowCount(sites); position += 1) {
         const site = rowAt(sites, position);
-        if (site.runtime !== null || site.moduleLink) continue;
+        if (site.runtime !== null) continue;
         const path = plan.native(site.instance, site.source);
         if (path === null) continue;
         if (!linked.add(site.id)) continue;

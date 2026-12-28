@@ -95,12 +95,6 @@ export class Reader {
     name(this: mut<Reader>, name: string): void { this.pending.add('["name",' + quoted(name) + "]"); }
     member(this: mut<Reader>, name: string): void { this.pending.add('["member",' + quoted(name) + "]"); }
 
-    bind(this: mut<Reader>, id: string, root: string, folder: string, specifier: string, name: string, shape: string): void {
-        if (this.first.isEmpty) this.first = specifier + " in " + folder;
-        this.pending.add('["bind",' + quoted(id) + "," + quoted(root) + "," + quoted(folder) + "," + quoted(specifier)
-            + "," + quoted(name) + "," + quoted(shape) + "]");
-    }
-
     site(this: mut<Reader>, id: string, instance: string, module: string, name: string): void {
         if (this.first.isEmpty) return;
         this.pending.add('["site",' + quoted(id) + "," + quoted(instance) + "," + quoted(module) + "," + quoted(name) + "]");

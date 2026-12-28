@@ -17,11 +17,11 @@ function objectIdentity(type) {
 }
 
 // Describes the exports in `uses`, a list of { library, names }, and the members with a name in `members`.
-export function describe(folder, uses, members, project = null) {
+export function describe(folder, uses, members) {
     const program = open(uses.map(row => row.library)), spelled = new Set(members);
     // An input accepts an object of the library only if the program can have one. That is known after a first round.
     for (let reached = new Set(); ;) {
-        const answer = new Description(program, folder, spelled, reached, project);
+        const answer = new Description(program, folder, spelled, reached);
         for (const { library, names } of uses) answer.library(library, names);
         const modules = answer.finish();
         const all = reached.union(answer.objects);
@@ -52,8 +52,7 @@ class Description {
     #queue = [];
     #listed = new Set();
 
-    constructor(program, folder, spelled, reached, project) {
-        this.project = project;
+    constructor(program, folder, spelled, reached) {
         this.program = program;
         this.checker = program.checker;
         this.spelled = spelled;
@@ -209,8 +208,7 @@ class Description {
             if (item.calls === true) facts.push(...callable(id, "input", index));
         }
         for (const [place, called] of (result.places ?? []).entries()) if (called) facts.push(...callable(id, "result", place));
-        const projection = this.project === null || kind !== "function" ? {} : { projection: this.project(call, texts, origin) };
-        row.links.push({ ...projection, id, kind, access, owner: owner?.name ?? null, name, signature: call.signature,
+        row.links.push({ id, kind, access, owner: owner?.name ?? null, name, signature: call.signature,
             types: call.inputs.map(item => [...item.types.map(type => this.#typeText(type)), ...item.absent === undefined ? [] : [item.absent]]), inputs: call.inputs.map(item => item.convert), result: result.convert });
         return id;
     }

@@ -11,7 +11,6 @@
     "Reader.name": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "Reader.member": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "Reader.read": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
-    "Reader.bind": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}, {}, {}]},
     "Reader.site": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
     "Reader.link": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "Reader.next": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
