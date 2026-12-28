@@ -123,7 +123,10 @@ export function checkDemand(root, required = []) {
                 if (name.startsWith("@tsonic/platform-")) errors.push(pkg + " depends directly on " + name);
             }
         }
-        for (const file of files(join(root, pkg, "src"), ".ts")) {
+        const source = join(root, pkg, "src");
+        for (const file of files(source, ".ts")) {
+            const name = relative(source, file).slice(0, -3).split("/")[0];
+            if (name === "crypto" || (pkg === "globals-native" && name === "intl")) continue;
             if (usesPlatform(readFileSync(file, "utf8"))) errors.push(relative(root, file) + " imports platform directly");
         }
     }

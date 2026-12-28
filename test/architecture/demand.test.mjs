@@ -46,6 +46,16 @@ function graphCases() {
     put("host/src/io.ts", 'import type { Owner } from "common:stream"; export function take(): void {}');
     assert.throws(() => checkDemand(root), /cannot depend on common/);
     put("host/src/io.ts", "export function take(): void {}");
+    put("node-native/src/crypto/native.ts", request);
+    put("globals-native/src/crypto.ts", request);
+    put("globals-native/src/intl/dates.ts", request);
+    assert.equal(checkDemand(root).reached, 3);
+    put("node-native/src/intl.ts", request);
+    assert.throws(() => checkDemand(root), /imports platform directly/);
+    put("node-native/src/intl.ts", "");
+    put("node-native/src/crypto-extra.ts", request);
+    assert.throws(() => checkDemand(root), /imports platform directly/);
+    put("node-native/src/crypto-extra.ts", "");
     put("node-native/src/sample.ts", request);
     assert.throws(() => checkDemand(root), /imports platform directly/);
     put("node-native/src/sample.ts", "");
