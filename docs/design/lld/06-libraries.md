@@ -35,6 +35,13 @@ The bootstrap command uses `tool.mjs` and `bytes.mjs`. The native command uses `
 
 ## 2. Finding
 
+Under shared part 21, `Mojo.sourceEnding()` supplies `.mojo` to the
+shared command for explicit native source imports. The command owns
+resolution of the source. Use the same suffix for `ending()` while
+the old provider interface remains in the shared command. Keep one
+definition of the suffix. This is separate from looking up installed
+packages by module name below.
+
 The shared `command/package/npm` reader finds Tsonic packages in `node_modules`.
 The version and direct dependencies come from `package.json`. The import
 name, targets and private modules come from `tsonic.json`. A project can
