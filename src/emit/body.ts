@@ -191,7 +191,7 @@ class Writer {
     }
 
     private operation(this: mut<Writer>, id: OperationId): void {
-        if (this.source.spared(id)) return;
+        if (this.source.spared(id) || this.growth.omitted(id)) return;
         this.frame.link.from(this.source.program, this.source.code.body.row(id).origin);
         if (!this.structured(id)) {
             this.scopes.before(this.frame, id);

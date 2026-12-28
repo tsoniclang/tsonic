@@ -19,8 +19,8 @@ import { rowCount } from "@platform/list";
 import { returnsPlace, takesPlace } from "../../layout/loans/forms.js";
 import type { CallSignature } from "@core/storage/signature";
 import { ListShape, MapShape, replaceable } from "../../layout/model/shape.js";
-import { Assign, Element, type Expression, Sequence } from "../../tree/expression.js";
-import { create, type ExpressionId, invoke, member, nothing, reference } from "../frame/expression.js";
+import { Assign, Element, type Expression, Sequence, Spread } from "../../tree/expression.js";
+import { create, type ExpressionId, invoke, list, member, nothing, reference } from "../frame/expression.js";
 import type { Growth } from "./growth.js";
 import type { Frame } from "../frame/frame.js";
 import type { Homes } from "../slots/homes.js";
@@ -250,6 +250,15 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
         return;
     }
     const target = operation.target;
+    const spread = growth.spread(id);
+    if (spread !== null) {
+        const from = behind(frame, source, inputAt(source, operation, 0));
+        let parts = new IdList<Expression>();
+        parts.append(frame.link.tree.expressions.add(new Spread(from)));
+        const array = list(frame.link.tree, parts);
+        give(frame, source, homes, spread, new Stored(array, null));
+        return;
+    }
     if (is<BuiltInTarget>(target) && growth.gives(id)) {
         const inputs = operands(frame, source, operation);
         for (let i: uint32 = 0; i < inputs.count(); i += 1) frame.effect(inputs.at(i));

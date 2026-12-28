@@ -479,3 +479,29 @@ test("observable list prefixes and incomplete array writes retain initialization
     assert.match(text, /\.push\(/);
     assert.match(text, /\.fill\(0\)/);
 });
+
+test("a private plain spread copies into a separate array", async () => {
+    const { api, text } = await run(`
+        export function copyItems(n:int32):int32 {
+            const xs:int32[]=[n,3]
+            let out=[...xs]
+            out[0]=7
+            return xs[0]+out[1]
+        }
+    `);
+    assert.equal(api.copyItems(20), 23);
+    assert.match(text, /\[\.\.\.xs\]/);
+    assert.doesNotMatch(text, /appendAll/);
+});
+
+test("an external array spread keeps indexed reads and ignores a custom iterator", async () => {
+    const { api } = await run(`
+        export function copyItems(xs:int32[]):int32 {
+            let out=[...xs]
+            return out[0]
+        }
+    `);
+    const xs = [12];
+    xs[Symbol.iterator] = () => { throw Error("custom iterator"); };
+    assert.equal(api.copyItems(xs), 12);
+});

@@ -1,10 +1,16 @@
-import type { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
+import { ArrayBuild } from "@core/operations/build";
+import { wholeSlot } from "@core/bodies/fillers";
+import type { Slot, SlotId } from "@core/storage/slot";
+import { builtAppend, builtPart } from "@types/builtins/operations";
+import { same } from "../adapters/helper.js";
+import { directNext } from "../frame/next.js";
+import type { IdList } from "@base/identity/list";
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Arm, type Verified } from "@core/bodies/verified";
 import { BuiltInTarget, Call } from "@core/operations/call";
 import type { OperationId } from "@core/operations/operation";
-import { Write } from "@core/operations/transfer";
+import { Borrow, Write } from "@core/operations/transfer";
 import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { TypeId } from "@types/rows/type-rows";
@@ -35,6 +41,9 @@ class Change implements ImplicitlyCopyable {
 }
 
 export class Growth {
+    // One skips an empty builder or its append. A larger number names
+    // the builder result supplied directly by the full part.
+    private spreads: Uint32Vector;
     private group: Uint32Vector;
     private changes: List<Change>;
     private flags: Uint32Vector;
@@ -45,10 +54,70 @@ export class Growth {
         this.group = new Uint32Vector(allOperations);
         this.changes = createList<Change>();
         this.flags = new Uint32Vector(allOperations);
+        this.spreads = new Uint32Vector(allOperations);
+        for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+            const op = code.body.row(id).operation;
+            if (is<ArrayBuild>(op) && op.elements.count === 0) this.single(source, id, op);
+        }
         if (code.prefixRowCount() === 0) return;
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             if (is<Write>(code.body.row(id).operation)) this.index(source, id);
         }
+    }
+
+    private single(this: mut<Growth>, source: Source, id: OperationId, build: ArrayBuild): void {
+        const shape = source.layout.shapes.at(build.type);
+        if (!is<ListShape>(shape) || shape.packed || !same(source.layout, shape.element)
+            || source.layout.releasing.has(shape.element) || source.layout.outside.gives(build.type)) return;
+        const code: borrow<Verified> = source.code;
+        const read = directNext(code, id);
+        if (read === null || !is<Borrow>(code.body.row(read).operation)) return;
+        const at = directNext(code, read);
+        if (at === null) return;
+        const part = code.body.row(at).operation;
+        if (!is<Call>(part) || part.inputs.count !== 1) return;
+        const target = part.target;
+        const result = part.result;
+        if (!is<BuiltInTarget>(target) || !target.operation.same(builtPart) || !target.type.same(build.type) || result === null) return;
+        const dest = directNext(code, at);
+        if (dest === null) return;
+        const loan = code.body.row(dest).operation;
+        if (!is<Borrow>(loan)) return;
+        const owner = wholeSlot(code.body, loan.place);
+        if (owner === null || !owner.same(build.result)) return;
+        const insert = directNext(code, dest);
+        if (insert === null) return;
+        const append = code.body.row(insert).operation;
+        if (!is<Call>(append) || append.inputs.count !== 3) return;
+        const call = append.target;
+        if (!is<BuiltInTarget>(call) || !call.operation.same(builtAppend)) return;
+        const into = code.body.taken(code.body.at(append.inputs, 0));
+        const items = code.body.taken(code.body.at(append.inputs, 2));
+        if (!is<Id<Slot>>(into) || !into.same(loan.result) || !is<Id<Slot>>(items) || !items.same(result)) return;
+        const next = directNext(code, insert);
+        if (next === null) return;
+        const write = code.body.row(next).operation;
+        if (!is<Write>(write)) return;
+        const prefix = code.prefix(next);
+        for (let i: uint32 = 0; i < prefix.count; i += 1) {
+            if (code.prefixRow(code.at(prefix, i)).canGive) return;
+        }
+        const value = write.value;
+        if (!is<Id<Slot>>(value) || !value.same(build.result)) return;
+        this.spreads.extend(insert.position + 1);
+        this.spreads.replace(id.position, 1);
+        this.spreads.replace(at.position, build.result.position + 2);
+        this.spreads.replace(dest.position, 1);
+        this.spreads.replace(insert.position, 1);
+    }
+
+    omitted(id: OperationId): boolean {
+        return id.position < this.spreads.count() && this.spreads.at(id.position) === 1;
+    }
+
+    spread(id: OperationId): SlotId | null {
+        const slot: uint32 = id.position < this.spreads.count() ? this.spreads.at(id.position) : 0;
+        return slot < 2 ? null : new Id<Slot>(slot - 2);
     }
 
     // The prefix starts at the delivery into Write. The first Arm encloses
