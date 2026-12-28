@@ -81,6 +81,8 @@ function indexed(root: string, rows: owned<string[]>, modules: string[], request
     const doc = new Document(new Json(move(rows), offset));
     if (doc.version === "60") collectSymbols(doc.json, reader.symbols);
     let homes = new Homes(doc, root);
+    if (standard(root)) reader.standardHomes(doc, homes);
+    else reader.imports(doc, homes, result);
     homes.partial = reader.partial;
     for (const name of reader.members) homes.members.add(name);
     if (root !== "core" && doc.usesCoreAliases() && !reader.folder.isEmpty) {
@@ -124,6 +126,8 @@ function inModule(lib: mut<Library>, doc: Document, homes: Homes, requested: str
     collect(lib, doc, homes, requested);
 }
 
+function standard(root: string): boolean { return root === "std" || root === "core" || root === "alloc"; }
+
 export class Reader {
     tools: Tools;
     folder: string;
@@ -145,6 +149,7 @@ export class Reader {
     wrapperHomes: Map<string, string>;
     private inspected: Set<string>;
     private definitions: Map<string, string>;
+    private standardIds: Map<string, string>;
     private exposed: Map<string, string>;
 
     constructor() {
@@ -162,7 +167,31 @@ export class Reader {
         this.wrapperHomes = new Map<string, string>();
         this.inspected = new Set<string>();
         this.definitions = new Map<string, string>();
+        this.standardIds = new Map<string, string>();
         this.exposed = new Map<string, string>();
+    }
+
+    standardHomes(this: mut<Reader>, doc: Document, homes: Homes): void {
+        homes.definitions(doc, this.definitions);
+    }
+
+    // A private use in a native file creates no public re-export. Only
+    // an identity already selected through its defining crate can name it.
+    imports(doc: Document, homes: mut<Homes>, libraries: mut<Library[]>): void {
+        if (this.standardIds.count === 0) return;
+        const j: borrow<Json> = doc.json;
+        for (const row of j.children(j.get(j.root, "paths"))) {
+            const kind = j.field(row, "kind");
+            if (kind !== "struct" && kind !== "enum") continue;
+            const id = j.key(row);
+            if (j.field(row, "crate_id") === "0" || homes.imported.has(id)) continue;
+            const path = this.definitions.get(doc.canonical(id));
+            if (path === null || path.isEmpty) continue;
+            const identity = this.standardIds.get(path);
+            if (identity === null || identity.isEmpty) continue;
+            homes.imported.set(id, path);
+            for (let i: uint32 = 0; i < libraries.count; i += 1) libraries[i].standards.set(path, identity);
+        }
     }
 
     index(this: mut<Reader>, folder: string, root: string): string {
@@ -237,6 +266,10 @@ export class Reader {
                 const parts = item.path.split("::");
                 if (owner !== null) this.links[owner].fields.add({ source: item.name, native: parts[parts.count - 1], type: item.field, storage: item.fieldForm });
             }
+            if (item.type && standard(lib.module.split("::")[0]) && item.link.parameters.count === 0) {
+                const known = this.standardIds.get(item.path);
+                this.standardIds.set(item.path, known === null || known === item.id ? item.id : "");
+            }
             this.ids.set(item.id, this.links.count);
             this.links.add(this.linked(item));
         }
@@ -260,7 +293,7 @@ export class Reader {
             return end !== null && id === item.id.slice(item.id.start, end) + "::" + dependency;
         }
         const canonical = this.definitions.get(dependency) ?? dependency;
-        return id.endsWith("::" + canonical) && !canonical.isEmpty;
+        return !canonical.isEmpty && (this.standardIds.get(canonical) ?? "") === id;
     }
 
     find(id: string): Link | null {

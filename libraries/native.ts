@@ -35,6 +35,7 @@ export class CallbackShape {
 }
 
 export class Declaration {
+    classes: Set<string>;
     ownerArguments: string[];
     callbacks: CallbackShape[];
     readonly path: string;
@@ -50,6 +51,7 @@ export class Declaration {
     requires: string;
 
     constructor(path: string, ordinal: uint32, result: string, fails: boolean, waits: boolean) {
+        this.classes = new Set<string>();
         this.ownerArguments = [];
         this.callbacks = [];
         this.path = ordinal === 0 ? path : `${path}_${ordinal}`;
@@ -269,6 +271,12 @@ function select(lib: Library, declaration: Declaration, supplied: string[] | nul
             if (omitted.id === lib.instance + "::" + declaration.path) { return new Match(null, omitted.reason); }
         }
         return new Match(null, "No native operation " + declaration.path);
+    }
+    for (const dependency of lib.items[found].dependencies) {
+        const id = lib.standards.get(dependency);
+        if (id !== null && !declaration.classes.has(id)) {
+            return new Match(null, declaration.path + ": expected the standard type " + dependency);
+        }
     }
     const template: borrow<Link> = lib.items[found].link;
     if (supplied !== null) {

@@ -97,12 +97,16 @@ function declaration(program: Program, row: External, module: string): Declarati
     }
     const waits = program.types.kind(signature.result).same(kindTask);
     let wanted = new Declaration(path, 0, result, row.rules.effects.mayFail, waits);
+    const form = program.classForm(signature.result);
+    if (form !== null && form.external !== null) wanted.classes.add(form.external);
     wanted.receiver = signature.receiver;
     wanted.ownerArguments = ownerArguments(program, row);
     const condition = row.rules.effects.condition;
     if (condition !== null) wanted.requires = condition;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
+        const identity = program.classForm(input.type);
+        if (identity !== null && identity.external !== null) wanted.classes.add(identity.external);
         let text = textOfType(program, input.type);
         if (input.content.mutable()) text = "mut<" + text + ">";
         else if (input.content.owned() && !scalarValue(program, input.type)) text = "owned<" + text + ">";

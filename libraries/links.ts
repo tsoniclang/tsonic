@@ -232,6 +232,7 @@ export class Crate implements ImplicitlyCopyable {
 }
 
 export class Library {
+    standards: Map<string, string>;
     crate: Crate | null;
     references: Reference[];
     redirect: string;
@@ -245,6 +246,7 @@ export class Library {
     omissions: Omission[];
 
     constructor(module: string) {
+        this.standards = new Map<string, string>();
         this.module = module;
         this.crate = null;
         this.instance = "";

@@ -98,6 +98,14 @@ function sourceFiles(write) {
     if (process.platform === "linux" && process.arch === "x64") {
         exports["src/priority.ts"] = ["priority"];
         exports["src/lookup.ts"] = ["owner"];
+        exports["src/command.ts"] = ["prepareChild"];
+        write("src/command.ts", `import { Command } from "std::process";
+import { prepare } from "platform:native";
+export function prepareChild(): void {
+    let command = new Command("true");
+    unsafe(() => prepare(command, -1, false));
+}
+`);
         moduleRequests(write);
         write("src/priority.ts", `import { SYS_getpriority, syscall } from "libc";
 export function priority(pid: int32): int64 {
@@ -149,6 +157,8 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     if (process.platform === "linux" && process.arch === "x64") {
         assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
         assert.ok(operations.some(row => row.name === "owner"));
+        const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+        assert.match(root, /&mut crate::tsonic_types::T\d+,[^}]+platform_rust::prepare\(/);
         assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::getuid\(\)/);
         assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
     }
