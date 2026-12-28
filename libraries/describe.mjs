@@ -57,7 +57,7 @@ class Description {
         this.program = program;
         this.checker = program.checker;
         this.spelled = spelled;
-        this.homes = new Homes(program.program, program.checker, folder);
+        this.homes = new Homes(program.program, program.checker, folder, program.libraries);
         this.forms = new Forms(program.checker, program.probes, this.homes, reached, program.lost);
     }
 
@@ -115,7 +115,7 @@ class Description {
         const { symbol } = found, at = { home: row.home, name, depth: 0, generics: new Generics() };
         if (symbol === undefined) return leave("its default export is called " + found.elsewhere + " here");
         // A package that has only types has nothing to load.
-        const access = library.format === null ? null : { module: library.native, types: library.types, files: row.asked.get(name), ...found.access };
+        const access = library.format === null ? null : { module: library.native, source: library.source, types: library.types, files: row.asked.get(name), ...found.access };
         if (symbol.flags & (S.Enum | S.EnumMember)) return leave("an enumeration");
         if (found.value !== undefined) return this.#joined(row, found, access, at, leave);
         if (symbol.flags & (S.Class | S.Interface | S.TypeAlias)) this.#type(row, symbol, { access, at, leave });

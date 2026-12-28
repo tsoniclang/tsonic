@@ -14,9 +14,10 @@ const probes = { bytes: "Uint8Array<ArrayBuffer>", anyBytes: "Uint8Array", promi
 export function open(libraries) {
     const folders = Map.groupBy(libraries, row => row.from), sources = new Map();
     for (const [folder, rows] of folders) {
-        sources.set(join(folder, "tsonic.mts"), rows.map(row => `import ${JSON.stringify(row.native)};\n`).join("")
+        sources.set(join(folder, "tsonic.mts"), rows.map(row => `import ${JSON.stringify(row.source ? row.types : row.native)};\n`).join("")
             + Object.entries(probes).map(([name, type]) => `declare const probe_${name}: ${type};\n`).join(""));
     }
+    const declarations = new Set(libraries.filter(row => row.source).map(row => row.types));
     const options = settings;
     const host = ts.createCompilerHost(options), read = host.getSourceFile, exists = host.fileExists, text = host.readFile;
     // The options for the file have its format, and with it the types for `import` count.
@@ -25,6 +26,9 @@ export function open(libraries) {
     host.readFile = path => sources.get(path) ?? text(path);
     // TypeScript would take two copies of the same version for one. They are two libraries.
     host.resolveModuleNameLiterals = (names, from, redirected, all, file) => names.map(name => {
+        if (sources.has(from) && declarations.has(name.text)) {
+            return { resolvedModule: { resolvedFileName: name.text, extension: ts.Extension.Dts } };
+        }
         if (isBuiltin(name.text)) {
             const path = nodeDeclaration(name.text.replace(/^node:/, ""), dirname(from));
             if (!path) return { resolvedModule: undefined };
@@ -41,7 +45,7 @@ export function open(libraries) {
     const first = program.getSourceFile(sources.keys().next().value).statements.filter(ts.isVariableStatement);
     const types = Object.fromEntries(first.map(row => row.declarationList.declarations[0]).map(row => [row.name.text.slice(6), checker.getTypeAtLocation(row)]));
     const lost = "a type that was not found";
-    return { program, checker, lost, probes: types, exportsOf: row => exportsOf(checker, row, modules.get(row)) };
+    return { program, checker, libraries, lost, probes: types, exportsOf: row => exportsOf(checker, row, modules.get(row)) };
 }
 
 export const plainSymbol = (checker, symbol) => symbol.flags & S.Alias ? checker.getAliasedSymbol(symbol) : symbol;

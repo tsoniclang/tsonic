@@ -223,7 +223,7 @@ export class Reader {
     #steps = [];
     #at = -1;
 
-    use(instance, folder, specifier) { this.#uses.push({ instance, folder, specifier, names: [] }); }
+    use(instance, folder, specifier, source = null) { this.#uses.push({ instance, folder, specifier, source, names: [] }); }
     name(name) { this.#uses.at(-1).names.push(name); }
     member(name) { this.#members.push(name); }
 
@@ -256,10 +256,18 @@ export class Reader {
         const { loadsFrom } = load("../libraries/find.mjs"), { contentOf } = load("../libraries/homes.mjs");
         const selected = new Set(this.#sites.map(site => site.id)), imports = [];
         for (const row of this.#modules) for (const link of row.links) {
-            if (selected.has(link.id) && link.access != null) imports.push(link.access.module);
+            if (selected.has(link.id) && link.access != null && !link.access.source) imports.push(link.access.module);
         }
         for (const [id, { link }] of bindings) if (selected.has(id)) imports.push(link.access.module);
-        this.#start(linkSteps(this.#sites, this.#modules, { loads: loadsFrom(folder, imports), contentOf, bindings, data }));
+        const installed = loadsFrom(folder, imports);
+        const loads = access => {
+            if (!access.source) return installed(access);
+            const { source, types, files } = access;
+            try {
+                return files.size === 1 && files.has(realpathSync(source)) && realpathSync(source.slice(0, -3) + ".d.ts") === types;
+            } catch { return false; }
+        };
+        this.#start(linkSteps(this.#sites, this.#modules, { loads, path: file => pathTo(folder, file), contentOf, bindings, data }));
     }
 
     #start(steps) {

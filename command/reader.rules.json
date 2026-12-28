@@ -7,7 +7,7 @@
     "named": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {"escapes": "no"}]},
     "Reader": {"category": "handle", "identity": true},
     "Reader.constructor": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": []},
-    "Reader.use": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}]},
+    "Reader.use": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}, {}, {}, {}]},
     "Reader.name": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "Reader.member": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},
     "Reader.read": {"fails": true, "reenters": false, "thread": "program", "requires": "nothing", "inputs": [{}]},

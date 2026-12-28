@@ -57,9 +57,9 @@ function* conversion(value) {
 // How the backend calls the kinds of the reader that need no form of their own. A member has no access: it is reached by its object.
 const forms = { method: "function", static: "function" };
 
-function* call({ id, kind, access, name, inputs, result }) {
+function* call({ id, kind, access, name, inputs, result }, path) {
     const { module, how, name: exported } = access ?? { module: "", how: "object", name };
-    yield ["function", id, forms[kind] ?? kind, module, how, exported];
+    yield ["function", id, forms[kind] ?? kind, access?.source ? path(access.source) : module, how, exported];
     if (kind === "static") yield ["static", name];
     // The output makes plain data itself.
     if (kind !== "make") for (const value of [...inputs, result]) yield* conversion(value);
@@ -78,10 +78,16 @@ function* object({ id, fields }) {
 
 // The links for the functions that a program can reach. `loads` says whether the output can load the module of an import,
 // and `contentOf` gives the state of a library now.
-export function* linkSteps(sites, modules, { loads, contentOf, bindings = new Map(), data = [] }) {
+export function* linkSteps(sites, modules, { loads, path, contentOf, bindings = new Map(), data = [] }) {
     const homes = new Map(modules.map(row => [JSON.stringify([row.instance, row.module]), row])), states = new Map();
     const current = ({ instance, content, origin }) => {
-        if (!states.has(instance)) states.set(instance, origin === null || contentOf(origin) === content);
+        if (!states.has(instance)) {
+            try { states.set(instance, origin === null || contentOf(origin) === content); }
+            catch (error) {
+                if (!error.code) throw error;
+                states.set(instance, false);
+            }
+        }
         return states.get(instance);
     };
     for (const { id, instance, module, name } of sites) {
@@ -94,7 +100,7 @@ export function* linkSteps(sites, modules, { loads, contentOf, bindings = new Ma
         }
         // The backend compares the number of links with the functions.
         for (const link of binding ? [binding.link] : home.links.filter(row => row.id === id)) {
-            if (link.access === undefined || link.access === null || loads(link.access)) yield* call(link);
+            if (link.access === undefined || link.access === null || loads(link.access)) yield* call(link, path);
             else {
                 yield ["refuse", name + " of " + instance + " is in a copy of " + link.access.module + " that the output cannot load.", id];
                 return;

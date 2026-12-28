@@ -1,9 +1,9 @@
 import { isBuiltin } from "node:module";
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
 import ts from "typescript";
-import { instanceOf, packageOf, placeOf } from "./package.mjs";
+import { instanceOf, packageOf, placeOf, typeOf } from "./package.mjs";
 import { nameOf, plainSymbol } from "./program.mjs";
 
 function moduleName(folder, file) {
@@ -15,10 +15,20 @@ function moduleName(folder, file) {
 export const digest = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
 
 // The state of a package: its description and the files with types that were read.
-export function contentOf({ folder, files }) {
-    const hash = createHash("sha256").update(readFileSync(join(folder, "package.json")));
+export function contentOf({ folder, files, sources = [] }) {
+    const manifest = join(folder, "package.json"), hash = createHash("sha256");
+    if (existsSync(manifest)) hash.update(readFileSync(manifest));
     for (const path of files) hash.update("\0" + path + "\0").update(readFileSync(join(folder, path)));
+    for (const path of sources) {
+        const file = join(folder, path);
+        hash.update(JSON.stringify([path, typeOf(file)])).update(readFileSync(file));
+    }
     return hash.digest("hex");
+}
+
+function inside(folder, path) {
+    const local = relative(folder, path);
+    return !isAbsolute(local) && local !== ".." && !local.startsWith(".." + sep);
 }
 
 // The modules that types belong to, and the types that are described.
@@ -30,11 +40,15 @@ export class Homes {
     // The files of libraries by their real path.
     #files;
     #packages = new Map();
+    #roots;
+    #sources;
     #modules = new Map();
     #types = new Map();
     #names = new Map();
 
-    constructor(program, checker, folder) {
+    constructor(program, checker, folder, libraries) {
+        this.#sources = libraries.filter(row => row.source);
+        this.#roots = [...new Set(this.#sources.map(row => realpathSync(row.from)))].sort((a, b) => b.length - a.length);
         this.#program = program;
         this.#checker = checker;
         this.#folder = realpathSync(folder);
@@ -43,9 +57,16 @@ export class Homes {
             .map(file => [realpathSync(file.fileName), file]));
     }
 
+    #owner(path) {
+        const owner = packageOf(path);
+        const root = this.#roots.find(folder => inside(folder, path));
+        if (!root || (owner && inside(root, owner.folder))) return owner;
+        return { folder: root, name: "application", version: "0.0.0" };
+    }
+
     #package(file) {
         if (this.#program.isSourceFileDefaultLibrary(file)) return { name: "javascript", version: ts.version, place: "", folder: null };
-        const path = realpathSync(file.fileName), owner = packageOf(path);
+        const path = realpathSync(file.fileName), owner = this.#owner(path);
         if (owner === null) throw new Error("The types in " + path + " belong to no package.");
         const directory = relative(owner.folder, path).replaceAll("\\", "/").startsWith("node-types/")
             ? join(owner.folder, "node-types") : owner.folder;
@@ -58,7 +79,9 @@ export class Homes {
     // Where the state of a package comes from. The types of JavaScript itself are a part of this compiler.
     #origin({ folder }) {
         if (folder === null) return null;
-        return { folder, files: [...this.#files.keys()].filter(path => packageOf(path)?.folder === folder).sort().map(path => relative(folder, path)) };
+        const files = [...this.#files.keys()].filter(path => this.#owner(path)?.folder === folder);
+        const sources = this.#sources.filter(row => files.includes(row.types)).map(row => relative(folder, row.runtime));
+        return { folder, files: files.sort().map(path => relative(folder, path)), sources: [...new Set(sources)].sort() };
     }
 
     module(owner, name) {

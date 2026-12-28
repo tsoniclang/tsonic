@@ -86,9 +86,10 @@ export class Reader {
         this.at = 0;
     }
 
-    use(this: mut<Reader>, instance: string, folder: string, name: string): void {
+    use(this: mut<Reader>, instance: string, folder: string, name: string, source: string | null): void {
         if (this.first.isEmpty) this.first = name + " in " + folder;
-        this.pending.add('["use",' + quoted(instance) + "," + quoted(folder) + "," + quoted(name) + "]");
+        this.pending.add('["use",' + quoted(instance) + "," + quoted(folder) + "," + quoted(name) + ","
+            + (source === null ? "null" : quoted(source)) + "]");
     }
 
     name(this: mut<Reader>, name: string): void { this.pending.add('["name",' + quoted(name) + "]"); }

@@ -16,7 +16,7 @@ export declare function named(folder: string, paths: string[]): string[];
 
 export declare class Reader implements ImplicitlyCopyable {
     constructor();
-    use(instance: string, folder: string, name: string): void;
+    use(instance: string, folder: string, name: string, source: string | null): void;
     // A name that the last use needs.
     name(name: string): void;
     member(name: string): void;

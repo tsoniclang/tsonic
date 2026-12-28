@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, join, relative, isAbsolute, sep } from "node:path";
 import ts from "typescript";
@@ -47,9 +47,28 @@ export function loadsFrom(folder, imports) {
     };
 }
 
+// The collector has selected a single real file. Its specifier is relative to
+// the source root, which need not be the package or the output directory.
+function sourceFile({ specifier: name, source, folder: from }) {
+    const declaration = source.slice(0, -3) + ".d.ts";
+    if (!source.endsWith(".js")) return missing("Expected a JavaScript file at " + source + ".");
+    try {
+        for (const path of [source, declaration]) {
+            if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return missing("Missing file " + path + ".");
+            const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+            const issue = file.parseDiagnostics[0];
+            if (issue) return missing(path + ": " + ts.flattenDiagnosticMessageText(issue.messageText, " "));
+        }
+        const runtime = realpathSync(source);
+        return { found: true, name, native: name, source, from, types: realpathSync(declaration), runtime, format: formatOf(runtime) };
+    } catch (error) {
+        return missing("Cannot read " + name + ". " + error.message);
+    }
+}
+
 export function findAll(uses) {
-    const rows = uses.map(row => declared(row.specifier, row.folder));
-    for (const [folder, group] of Map.groupBy(rows.filter(row => row.found), row => row.from)) {
+    const rows = uses.map(row => row.source == null ? declared(row.specifier, row.folder) : sourceFile(row));
+    for (const [folder, group] of Map.groupBy(rows.filter(row => row.found && !row.source), row => row.from)) {
         const paths = executables(folder, group.map(row => row.native));
         for (const row of group) {
             const builtin = isBuiltin(row.native);

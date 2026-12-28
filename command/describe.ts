@@ -6,7 +6,7 @@ import { Reader } from "./reader";
 export function describe(reader: mut<Reader>, question: Question, answer: mut<Answer>): void {
     if (question.uses.count === 0) return;
     for (const use of question.uses) {
-        reader.use(use.instance, use.folder, use.specifier);
+        reader.use(use.instance, use.folder, use.specifier, use.source);
         for (const name of use.names) reader.name(name);
     }
     for (const name of question.members) reader.member(name);
