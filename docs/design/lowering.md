@@ -1091,3 +1091,23 @@ with no native code. Never reconstruct the detail from text or
 consume the error. The broker may inspect it and then throw the
 same error. Check an absent detail on a plain error and inspect
 one produced by the service twice across a rethrow.
+
+### 34.3. A returned owner while the broker ends its guard
+
+Returning the wake capability in `arm` first ends a guard and then
+releases the broker owner. The first action cannot fail. A later
+one may fail and discard the return value. The shared projection's
+failure fact describes one action. It cannot answer for the tail.
+
+At slot planning read the projected `Lose` actions, the actions
+that discard a pending result. When one needs an owned value,
+give that result a home before deciding which returns can stay
+as expressions. The write evaluates it once. A successful exit
+transfers it. A failing cleanup releases that same occupant.
+Preserve the existing evaluation and transfer order for returns
+with no remaining disposal. No second failure analysis or scan of
+the possible tails is needed.
+
+Check a nonfailing inner cleanup followed by a failing outer one
+on return, including exactly one discard and the successful path.
+Exercise the broker's own return in the installed application.
