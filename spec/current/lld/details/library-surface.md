@@ -613,7 +613,7 @@ Read `error.message` as [part 8](../08-failure.md) specifies.
 `platform:diagnostics` supplies hostFailure, damaged and stack
 with the types below and `claim(error: mut<Error>): boolean` for the
 single delivery of the payload. `platform:interop` supplies the opaque
-ThreadBound class Handle with a private constructor. Its explicit
+ThreadBound class Handle without a constructor. Its explicit
 `clone(): Handle` retains the same host identity for a new owner. End
 each handle independently, releasing the host claim with the last one.
 Unknown delegates cloning to that operation. It grants no implicit copy

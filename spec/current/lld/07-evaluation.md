@@ -376,6 +376,8 @@ A declaration has one set of findings, even if it occurs in a request and in the
 | --- | --- |
 | program/templates/initializers | Number constants in declaration order and keep their checked sources |
 | program/evaluation/constants | Keep active machines and follow the module reads they reach |
+| program/evaluation/execution | One suspended machine with its frames, its account and the reads it waits for |
+| program/evaluation/slash | Run the factory of a slash literal and turn its answer into a constant or a finding at the exact character |
 | program/evaluation/values | Write materialized values and publish the result rows without private operands |
 
 Give every declaration its key before typing a request. A module read has the declared type, read access and the name of the declaration. An inferred type depends on the types missing at the reads in its expression. A declared type ends an inference path. Record every edge of a cycle in order. A completed header input supplies its stored term without executing again.
