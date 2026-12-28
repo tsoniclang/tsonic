@@ -40,7 +40,7 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
 | tagged scalar unions | a struct with a single typed `Variant` payload | the same |
 | other unions | a struct with words and a tag | `Variant` |
 | function | dispatch number and environment pointer. A read loan copies both fields. | a closure parameter or the same |
-| interface | dispatch number and object pointer. Add an element count if the interface can hold a slice. A read loan copies these fields. | a trait parameter or the same |
+| interface | typed receiver for local read deliveries ([lowering §29.1](../lowering.md#291-interfaces-supplied-by-read-loans)). For owned and incoming deliveries see part 4 §7. A read loan copies these fields. | a trait parameter or the same |
 | `null` alone | `NoneType`. A slot of this type has no variable. | the same |
 | Void, Entry | void results need no value. Use `NoneType` as a generic payload. An Entry is a collection-local `Int` position with negative miss sentinel | native |
 | `never` | `Never`. A call that gives it ends its block. An empty container can name this type. A checked read keeps its checks and has no value to copy. A lookup with result `never \| null` evaluates the lookup and gives only `None`. | the same |

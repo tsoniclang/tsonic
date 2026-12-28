@@ -571,3 +571,32 @@ Use existing position and fault entries for the same checks as
 other text operations. Test empty and multibyte ranges, an equal
 copy, a foreign end before the start, reversed positions, valid and
 invalid UTF-8, and mutation of the original bytes after conversion.
+
+## 29. Typed interface receivers (9)
+
+### 29.1. Interfaces supplied by read loans
+
+Choose one representation for each selected closed interface. Read
+the reached InterfaceBuild operations and their deliveries from the
+same selection used for dispatch. A nonempty set of local read
+deliveries with read receivers, no owner and no incoming native case
+needs only a typed view. Resolve it once before output. Keep the
+source owner live through every read. Never take the address of a copy
+of an object or of a temporary slice descriptor.
+
+One delivery needs just its receiver. Store a typed read pointer to
+the existing object with the receiver origin, or the read span itself
+for a slice. Use the ordinary checked pointer constructor. For several
+deliveries keep the existing dispatch number with one optional typed
+field per delivery. The constructor sets exactly that field and leaves
+the rest absent. Select a field only in its matching arm. Read the
+concrete object through the typed pointer. A slice already carries
+its element type, length and origin. Keep one evaluation of the source
+and the existing requirement order. No untyped address, cast, backing
+allocation or separate count belongs to this view.
+
+A loan of an owner still needs to represent the live owner. Do not
+apply this representation to an ownership transfer, a mutable
+receiver, or a separately supplied native implementation. Test a
+single receiver, two unrelated receivers, two generic applications
+and a slice, with calls across a module boundary and on failure.

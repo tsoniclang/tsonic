@@ -205,26 +205,17 @@ The same descriptor covers all suppliers of one closed signature. Use `Outside.c
 
 ## 7. Interface values
 
-Each interface has the same number and pointer convention. Example with two local suppliers only
-
-    struct Shape[origin_r: ImmOrigin](Movable, TrivialRegisterPassable):
-        var code: UInt32
-        var object: Pointer[NoneType, Self.origin_r]
-
-        def call_0(self) raises Failure -> Int32:
-            if self.code == 0:
-                return area(known[Circle](self.object)[])
-            return area_1(known[Square](self.object)[])
+Use [lowering §29.1](../lowering.md#291-interfaces-supplied-by-read-loans) for a closed interface supplied exclusively by local reads. One receiver needs no dispatch number. Several receivers share the dispatch number with exactly one typed optional receiver. The following rules for storage in §6 apply to the owning and external cases.
 
 - Use `InterfaceLayout.requirements` by position. Match native members by their supplied ids. Local cases use `Delivery.methods`. With `Outside.gives` include the incoming case of §6 with a typed entry per requirement, respecting receiver access, and an owned end. A slot with neither kind is unreachable.
 - **A call that never returns** has the result `Never`, also through a function value or an interface value. Mojo then knows that nothing follows it.
 - For owning InterfaceBuild use §6 storage by `inside`. Move the object once. End it before reclaiming storage.
-- **A loan for reading** has the same type and fields. Its object is the place that is lent. From an owned value it is a copy of the fields. So nothing is stored for a loan, and it can leave the function, also as an arm of a union:
+- **A loan for reading from an owner** has the same type and fields as the owner. Its object is the place that is lent. From an owned value it is a copy of the fields. So nothing is stored for a loan, and it can leave the function, also as an arm of a union:
 
       function either(a: Tile): borrow<Shape | Dot, a> { return a; }
 
 - A Change loan of an existing interface variable points to that variable and can replace the owned descriptor. For InterfaceBuild use its actual access. Own transfers the object, Read preserves a read view, Change retains the original mutable backing for the granted projection. Never point into a temporary descriptor for a returned right. If a native provider cannot preserve a required replacement through its representation, report MOJO_LINK at that use.
-- **From a slice.** A slice as `Indexed<T>` has no object that a pointer could name, because a loan of it is the view itself. If `delivery` has a slice for an interface type, the struct has a third field, the count, and `object` is the address of the first element. For every other class behind this interface the count is 0.
+- **From a slice beside owners or external suppliers.** A slice as `Indexed<T>` has no object that a pointer could name, because a loan of it is the view itself. If `delivery` has a slice for an interface type, the struct has a third field, the count, and `object` is the address of the first element. For every other class behind this interface the count is 0.
 - A branch gives the object the access of the receiver.
 - An interface as a bound of a type parameter needs none of this: the instance is closed and calls the function directly.
 - Traits of Mojo are not used, because a trait has no value that hides its type.
