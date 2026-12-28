@@ -236,7 +236,7 @@ and supplies default flags. Require a positive read high-water mark
 as specified in [section 4](../design.md#4-how-the-form-differs-from-node).
 A write mark of zero is valid. It passes the path, flags and options to
 `src/fs/stream-open.ts`. There, apply JavaScript bounds from
-`src/fs/from-node.ts` and build the options for `stream-open.mjs`.
+`src/fs/from-node.ts` and build the options for `stream-open-host.js`.
 The open starts on construction. Deliver its one failure to waiting
 read, write and end calls. A JavaScript error event settles the pending
 operation even if automatic close is disabled and a native callback
@@ -280,7 +280,6 @@ src/fs/watcher.ts, src/fs/watch.ts, src/fs/watch-host.js, src/fs/watch-host.d.ts
 src/fs/streams.ts
 src/fs/stream-open.ts, src/fs/stream-open-host.js, src/fs/stream-open-host.d.ts
 src/fs/handles.ts, src/fs/handles-host.js, src/fs/handles-host.d.ts
-src/fs/watch-handles.ts, src/fs/watch-handles.ts
 ```
 
 The installed clients under `contract/cases/fs/` include `handles/handle.ts`,
@@ -376,7 +375,7 @@ completion. Each signature and named error code requires a case.
 ### Construction boundary
 
 The handle inputs of factory-created classes belong to the private module
-`src/fs/handles.ts` or `src/fs/watch-handles.ts`. Only this package can name them. The constructor
+`src/fs/handles.ts` or `src/fs/watch-host.d.ts`. Only this package can name them. The constructor
 transfers ownership without exposing a platform object.
 
 Check directory and junction link kinds, invalid kinds, incompatible copy
@@ -442,5 +441,4 @@ away and rejected operations on a closed handle.
 - `src/fs/stream-open-host.js`, `src/fs/stream-open-host.d.ts`, `src/fs/stream-open.ts`
 - `src/fs/streams.ts`
 - `src/fs/watcher.ts`
-- `src/fs/watch-handles.ts`
 - `src/fs/watch-host.js`, `src/fs/watch-host.d.ts`, `src/fs/watch.ts`, `src/fs/watch.mjs`, `src/fs/watch.rules.json`
