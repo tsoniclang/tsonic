@@ -6,6 +6,13 @@ import { Assembly } from "./packages/assemblies";
 import { Fact, Item, Link } from "./links";
 import { Spellings } from "./packages/identity";
 
+// LLD 11 §4. An opaque CLR class gives no proof that any of its
+// arguments may be omitted from the content and transfer checks.
+function storedArguments(item: mut<Item>, arity: uint32): void {
+    for (let i: uint32 = 0; i < arity; i += 1)
+        item.facts.add(new Fact("type", i, "storage", "stored", ""));
+}
+
 export function head(source: Assembly, path: string, names: Spellings): Item {
     let item = new Item(new Link(source.id, path, "", 0));
     item.id = source.id + "::" + path;
@@ -14,6 +21,7 @@ export function head(source: Assembly, path: string, names: Spellings): Item {
     const parts = path.split("\u0060");
     const arity: uint32 = parts.count === 1 ? 0 : uint32.parse(parts[1]) ?? 0;
     if (arity > 256) { throw new Error("Unsupported type arity"); }
+    storedArguments(item, arity);
     let params: string[] = [];
     for (let i: uint32 = 0; i < arity; i += 1) { params.add(`T${i}`); }
     const suffix = arity === 0 ? "" : "<" + params.join(", ") + ">";
@@ -41,8 +49,7 @@ export function arrayHead(): Item {
     item.text = "export declare class ClrArray<T> implements ImplicitlyCopyable";
     item.whole("category", "handle");
     item.whole("identity", "yes");
-    // LLD 11 §4. ClrArray<T> stores the actual element values.
-    item.facts.add(new Fact("type", 0, "storage", "stored", ""));
+    storedArguments(item, 1);
     return move(item);
 }
 

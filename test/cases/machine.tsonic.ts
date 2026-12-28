@@ -12,6 +12,7 @@ import { requireMachine } from "../../src/selection/machine.js";
 import { runtimeFiles } from "../../src/runtime/files.js";
 import { messages } from "../../src/project/messages.js";
 import { readerCondition, statedCondition } from "../../libraries/conditions.js";
+import { arrayHead } from "../../libraries/homes.js";
 import { Item, Link } from "../../libraries/links.js";
 
 class Selected implements SelectedServices {
@@ -40,6 +41,18 @@ function checkDriver(): void {
     if (!is<Stated>(readerCondition(item, "whole", 0))) throw new Error("Stated condition");
 }
 
+function checkStorage(): void {
+    const array = arrayHead();
+    let seen = false;
+    for (const fact of array.facts) {
+        if (fact.name !== "storage") continue;
+        if (seen || fact.subject !== "type" || fact.position !== 0 || fact.value !== "stored")
+            throw new Error("Invalid CLR array content");
+        seen = true;
+    }
+    if (!seen) throw new Error("Missing CLR array content");
+}
+
 function checkShapes(): void {
     if (!validDriverAndConditions() || !refuseMalformed() || validFixture(machineCount))
         throw new Error("Invalid shared machine fixture");
@@ -52,6 +65,7 @@ function checkShapes(): void {
         }
     }
     checkDriver();
+    checkStorage();
 }
 
 export function fixtureProgram(): string {
