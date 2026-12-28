@@ -25,3 +25,8 @@ Service-owned values have typed slot and turn. Claim a live lease under the tabl
 ## Cases
 
 Cover scalar limits, negative zero and NaN payloads, noncanonical booleans, embedded NUL and invalid UTF-8, byte counts, empty spans, trailing bytes, omitted and unexpected fields, null alternatives and nested arrays. Check close during an outstanding lease, stale turns, competing takes, abandoned failures, cancellation before publication and refusal without executing the supplier. Compare all three generated signatures with the single checked plan.
+## Failure projection and binding
+
+Check the common failure module as an independent input. Read the first checked input of failureText for the detail shape and its field order. Read the kind cases and nativeCode cases from those field types. The optional absence of any system detail uses UInt32.MaxValue in place of the kind and the null code case. An actual Other kind remains distinct. Readers reject unknown cases and a native code without a kind. In development a build against a runtime lacking native detail must report that limitation. Refuse a release without native detail support.
+
+The module and export name identify a supplier row. The emitted Rust symbol already contains every module prefix needed to call it. Prefix it once with crate::. Expose the two service operations as tsonic_host_v2_take and tsonic_host_v2_release. The service takes a ticket by slot and turn with an exclusive output range of exactly its length. Both service operations return the same UInt32 boundary status.
