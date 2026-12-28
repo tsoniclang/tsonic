@@ -1,8 +1,29 @@
-import { fill } from "platform:random";
+import { open } from "platform:fs";
+import { close, read, waitReady } from "platform:io";
 import { slot } from "platform:loop";
 
 export function fillRandom(bytes: mut<Slice<uint8>>): void {
-    if (bytes.count !== 0) fill(bytes);
+    if (bytes.count === 0) return;
+    const port = open("/dev/urandom", 1, 0);
+    try {
+        let offset: uint32 = 0;
+        while (offset < bytes.count) {
+            const left = bytes.count - offset;
+            const count = left > 65536 ? 65536 : left;
+            const part = read(port, count, null);
+            if (part === null) {
+                waitReady([port], [false], -1);
+                continue;
+            }
+            if (part.count === 0 || part.count > count) throw new Error("Incomplete system random read");
+            for (const byte of part) {
+                bytes[offset] = byte;
+                offset += 1;
+            }
+        }
+    } finally {
+        close(port);
+    }
 }
 
 class Samples {
