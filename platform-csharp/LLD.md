@@ -516,3 +516,9 @@ one mutex. No concurrent call or retained span is possible. A clone
 starts a separate lifetime. The platform module still exposes only
 equal. No reader exemption, generated marker or new C# runtime helper
 is required. See common LLD-crypto §6 for the lock and drop rules.
+
+## Thread operations
+
+`src/threads.ts` and its rules provide the dedicated handle, start and
+join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
+Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the executor worker pool.

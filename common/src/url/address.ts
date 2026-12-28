@@ -12,13 +12,13 @@ export function unicodeHost(domain: string): string {
 }
 
 function isForbiddenHost(c: uint32): boolean {
-    return c === 0 || c === 9 || c === 10 || c === 13 || c === 0x20 || c === "#".code || c === "/".code
-        || c === ":".code || c === "<".code || c === ">".code || c === "?".code || c === "@".code || c === "[".code
-        || c === "\\".code || c === "]".code || c === "^".code || c === "|".code;
+    return c === 0 || c === 9 || c === 10 || c === 13 || c === 0x20 || c === char("#").code || c === char("/").code
+        || c === char(":").code || c === char("<").code || c === char(">").code || c === char("?").code || c === char("@").code || c === char("[").code
+        || c === char("\\").code || c === char("]").code || c === char("^").code || c === char("|").code;
 }
 
 function isForbiddenDomain(c: uint32): boolean {
-    return isForbiddenHost(c) || c < 0x20 || c === "%".code || c === 0x7F;
+    return isForbiddenHost(c) || c < 0x20 || c === char("%").code || c === 0x7F;
 }
 
 function isPlainDomain(domain: string): boolean {
@@ -36,7 +36,7 @@ function toAscii(domain: string): string | null {
 }
 
 function bracketed(input: Slice<uint32>): string | null {
-    if (input.count < 2 || input[input.count - 1] !== "]".code) return null;
+    if (input.count < 2 || input[input.count - 1] !== char("]").code) return null;
     return parseIpv6(input.slice(1, input.count - 1));
 }
 
@@ -62,9 +62,9 @@ function domainName(input: Slice<uint32>): string | null {
     let bytes: uint8[] = [];
     bytes.reserve(input.count);
     for (const c of input) {
-        if (c === "%".code || c > 0x7F) return encodedDomain(input);
+        if (c === char("%").code || c > 0x7F) return encodedDomain(input);
         if (isForbiddenDomain(c)) return null;
-        bytes.add(uint8(c >= "A".code && c <= "Z".code ? c + 32 : c));
+        bytes.add(uint8(c >= char("A").code && c <= char("Z").code ? c + 32 : c));
     }
     const domain = textOfBytes(bytes);
     if ((domain.startsWith("xn--") || domain.contains(".xn--")) && nativeDomainToAscii(domain) === null) return null;
@@ -73,7 +73,7 @@ function domainName(input: Slice<uint32>): string | null {
 
 // The host in its written form, or null if the text is no host. An opaque host is one of a scheme that is not special.
 export function parseHost(input: Slice<uint32>, opaque: boolean): string | null {
-    if (input.count > 0 && input[0] === "[".code) return bracketed(input);
+    if (input.count > 0 && input[0] === char("[").code) return bracketed(input);
     if (opaque) return opaqueName(input);
     if (input.count === 0) return null;
     return domainName(input);

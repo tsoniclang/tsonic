@@ -66,7 +66,7 @@ function increment(value: string): string {
         const last = end.previous();
         if (last === null) return "1" + zeros;
         const digit = last.code ?? 0;
-        if (digit !== "9".code) return value.slice(value.start, last) + (string.fromCode(digit + 1) ?? "") + zeros;
+        if (digit !== char("9").code) return value.slice(value.start, last) + (string.fromCode(digit + 1) ?? "") + zeros;
         end = last;
         zeros += "0";
     }

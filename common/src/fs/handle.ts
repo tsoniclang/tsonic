@@ -1,6 +1,6 @@
 import { drop } from "lang:classes";
 import { Atomic } from "lang:threads";
-import { blocking } from "../tasks/blocking";
+import { pooled } from "../threads";
 import { close, type Endpoint } from "platform:io";
 import { read, write } from "../io";
 import { changeMode, open, statFile, syncFile, truncateOpen } from "platform:fs";
@@ -95,7 +95,8 @@ export class FileHandleHandle {
     }
 
     static async openTask(path: string, flags: string, hasMode: boolean, mode: uint32): Task<FileHandleHandle> {
-        const lease = await blocking(openRequest(path, flags, hasMode, mode), runOpen);
+        const request = openRequest(path, flags, hasMode, mode);
+        const lease = await pooled<Lease>(() => runOpen(move(request)));
         return new FileHandleHandle(move(lease));
     }
 
@@ -107,7 +108,7 @@ export class FileHandleHandle {
 
     async readAsync(position: int64 | null, length: uint32): Task<uint8[]> {
         const request: Read = { port: this.lease.endpoint(), position, length };
-        return await blocking(move(request), runRead);
+        return await pooled<uint8[]>(() => runRead(move(request)));
     }
 
     write(data: Slice<uint8>, position: int64 | null): uint32 {
@@ -116,7 +117,7 @@ export class FileHandleHandle {
 
     async writeAsync(data: owned<uint8[]>, position: int64 | null): Task<uint32> {
         const request: Write = { port: this.lease.endpoint(), position, data: move(data) };
-        return await blocking(move(request), runWrite);
+        return await pooled<uint32>(() => runWrite(move(request)));
     }
 
     writeText(data: string, position: int64 | null): uint32 {
@@ -129,21 +130,28 @@ export class FileHandleHandle {
     }
 
     async statAsync(): Task<int64[8]> {
-        return await blocking(this.lease.endpoint(), runStat);
+        const port = this.lease.endpoint();
+        return await pooled<int64[8]>(() => runStat(port));
     }
 
     async truncateAsync(length: int64): Task<void> {
         const request: Resize = { port: this.lease.endpoint(), length };
-        await blocking(move(request), runResize);
+        await pooled<void>(() => runResize(move(request)));
     }
 
-    async syncAsync(): Task<void> { await blocking(this.lease.endpoint(), runSync); }
+    async syncAsync(): Task<void> {
+        const port = this.lease.endpoint();
+        await pooled<void>(() => runSync(port));
+    }
 
     closeSync(): void { this.lease.finish(); }
 
     async closeAsync(): Task<void> {
         const port = this.lease.take();
-        if (port !== null) await blocking(new Lease(port), runClose);
+        if (port !== null) {
+            const request = new Lease(port);
+            await pooled<void>(() => runClose(move(request)));
+        }
     }
 }
 

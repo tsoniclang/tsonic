@@ -4,7 +4,7 @@ export function words(text: string): uint32[] {
     let size: uint32 = 0;
     let value: uint32 = 0;
     for (const c of text) {
-        value = value * 36 + (c.code <= "9".code ? c.code - "0".code : c.code - "a".code + 10);
+        value = value * 36 + (c.code <= char("9").code ? c.code - char("0").code : c.code - char("a").code + 10);
         size += 1;
         if (size === 4) {
             values.add(value);

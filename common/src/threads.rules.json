@@ -1,11 +1,10 @@
 {
-    "spawn": {
+    "pooled": {
         "runtime": "task.spawn",
         "thread": "any", "requires": "nothing", "fails": true, "reenters": false,
         "failslater": true, "failsclose": true,
-        "types": [{"takes": "any"}, {"takes": "any"}],
+        "types": [{"takes": "any"}],
         "inputs": [
-            {"keeps": true},
             {"keeps": true, "calls": ["during", "later", "foreign"], "accepts": "native"}
         ]
     }

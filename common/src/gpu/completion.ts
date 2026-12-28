@@ -2,7 +2,7 @@ import {
     type NativeQueue, type Point, type Pending, type Observation,
     claim, synchronize, checkpoint, recording
 } from "platform:gpu";
-import { blocking } from "../tasks/blocking";
+import { pooled } from "../threads";
 
 function reason(code: uint32): string {
     if (code === 1) return "GPU index out of range";
@@ -19,7 +19,7 @@ function waitFor(work: owned<Pending>): Observation {
 
 export async function observe(point: Point): Task<uint64 | null> {
     const work = claim(point);
-    const result = await blocking<Pending, Observation>(move(work), waitFor);
+    const result = await pooled<Observation>(() => waitFor(move(work)));
     if (result.code !== 0) {
         const message = reason(result.code);
         if (result.place.isEmpty) throw new Error(message);

@@ -22,32 +22,32 @@ export function cleaned(text: string, trim: boolean): uint32[] {
 }
 
 function isSchemeCharacter(c: uint32): boolean {
-    return (c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code) || (c >= "0".code && c <= "9".code)
-        || c === "+".code || c === "-".code || c === ".".code;
+    return (c >= char("a").code && c <= char("z").code) || (c >= char("A").code && c <= char("Z").code) || (c >= char("0").code && c <= char("9").code)
+        || c === char("+").code || c === char("-").code || c === char(".").code;
 }
 
 // The number of characters of the scheme in front of ':', or 0.
 export function schemeLength(input: Slice<uint32>): uint32 {
     if (input.count === 0) return 0;
     const first = input[0] | 32;
-    if (first < "a".code || first > "z".code) return 0;
+    if (first < char("a").code || first > char("z").code) return 0;
     let i: uint32 = 1;
     while (i < input.count && isSchemeCharacter(input[i])) i += 1;
-    return i < input.count && input[i] === ":".code ? i : 0;
+    return i < input.count && input[i] === char(":").code ? i : 0;
 }
 
 export function schemeText(input: Slice<uint32>, length: uint32): string {
     let out: uint8[] = [];
     out.reserve(length);
     for (const c of input.slice(0, length)) {
-        out.add(uint8(c >= "A".code && c <= "Z".code ? c + 32 : c));
+        out.add(uint8(c >= char("A").code && c <= char("Z").code ? c + 32 : c));
     }
     return textOfBytes(out);
 }
 
 export function skipSlashes(input: Slice<uint32>, start: uint32): uint32 {
     let i = start;
-    while (i < input.count && (input[i] === "/".code || input[i] === "\\".code)) i += 1;
+    while (i < input.count && (input[i] === char("/").code || input[i] === char("\\").code)) i += 1;
     return i;
 }
 
@@ -55,9 +55,9 @@ export function skipSlashes(input: Slice<uint32>, start: uint32): uint32 {
 export function portColon(input: Slice<uint32>): uint32 {
     let brackets = false;
     for (let i: uint32 = 0; i < input.count; i += 1) {
-        if (input[i] === "[".code) brackets = true;
-        else if (input[i] === "]".code) brackets = false;
-        else if (input[i] === ":".code && !brackets) return i;
+        if (input[i] === char("[").code) brackets = true;
+        else if (input[i] === char("]").code) brackets = false;
+        else if (input[i] === char(":").code && !brackets) return i;
     }
     return input.count;
 }
@@ -66,7 +66,7 @@ export function portColon(input: Slice<uint32>): uint32 {
 export function portNumber(digits: Slice<uint32>): int32 {
     let value: int32 = 0;
     for (const c of digits) {
-        value = value * 10 + int32(c - "0".code);
+        value = value * 10 + int32(c - char("0").code);
         if (value > 65535) return -1;
     }
     return value;
@@ -74,7 +74,7 @@ export function portNumber(digits: Slice<uint32>): int32 {
 
 function setPort(url: mut<UrlRecord>, digits: Slice<uint32>): boolean {
     if (digits.count === 0) return true;
-    for (const c of digits) if (c < "0".code || c > "9".code) return false;
+    for (const c of digits) if (c < char("0").code || c > char("9").code) return false;
     const port = portNumber(digits);
     if (port < 0) return false;
     const standard = defaultPort(url.scheme);
@@ -87,7 +87,7 @@ function setUserinfo(url: mut<UrlRecord>, input: Slice<uint32>): void {
     let password: uint8[] = [];
     let second = false;
     for (const c of input) {
-        if (c === ":".code && !second) second = true;
+        if (c === char(":").code && !second) second = true;
         else if (second) addEncoded(password, c, userinfoSet);
         else addEncoded(name, c, userinfoSet);
     }
@@ -103,11 +103,11 @@ export function parseAuthority(url: mut<UrlRecord>, input: Slice<uint32>, start:
     let colonSeen = false;
     while (end < input.count) {
         const c = input[end];
-        if (c === "/".code || c === "?".code || c === "#".code || (special && c === "\\".code)) break;
-        if (c === "@".code) {
+        if (c === char("/").code || c === char("?").code || c === char("#").code || (special && c === char("\\").code)) break;
+        if (c === char("@").code) {
             hostStart = end + 1;
             colonSeen = false;
-        } else if (c === ":".code) colonSeen = true;
+        } else if (c === char(":").code) colonSeen = true;
         end += 1;
     }
     if (hostStart > start) {

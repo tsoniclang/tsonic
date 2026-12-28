@@ -1,4 +1,4 @@
-import { blocking } from "../tasks/blocking";
+import { pooled } from "../threads";
 import type { CopyPolicy, DirectoryPage } from "./types";
 import {
     accessPath, changeMode, changeOwner, changeTimes, copyContents, fileSystemNumbers, readBytes,
@@ -18,7 +18,7 @@ function runStatNumbers(input: owned<StatPath>): int64[8] {
 
 export function statNumbersTask(path: string, follow: boolean): Task<int64[8]> {
     const request: StatPath = { path: path, follow: follow };
-    return blocking(move(request), runStatNumbers);
+    return pooled<int64[8]>(() => runStatNumbers(move(request)));
 }
 
 type OptionalPath = { path: string, follow: boolean, required: boolean };
@@ -29,7 +29,7 @@ function runStatOptional(input: owned<OptionalPath>): int64[8] | null {
 
 export function statOptionalTask(path: string, follow: boolean, required: boolean): Task<int64[8] | null> {
     const request: OptionalPath = { path: path, follow: follow, required: required };
-    return blocking(move(request), runStatOptional);
+    return pooled<int64[8] | null>(() => runStatOptional(move(request)));
 }
 
 function runReadBytes(input: owned<string>): uint8[] {
@@ -37,7 +37,7 @@ function runReadBytes(input: owned<string>): uint8[] {
 }
 
 export function readBytesTask(path: string): Task<uint8[]> {
-    return blocking(path, runReadBytes);
+    return pooled<uint8[]>(() => runReadBytes(path));
 }
 
 type ReadText = { path: string, encoding: string };
@@ -48,7 +48,7 @@ function runReadText(input: owned<ReadText>): string {
 
 export function readTextTask(path: string, encoding: string): Task<string> {
     const request: ReadText = { path: path, encoding: encoding };
-    return blocking(move(request), runReadText);
+    return pooled<string>(() => runReadText(move(request)));
 }
 
 type WriteBytes = { path: string, data: uint8[], append: boolean };
@@ -59,7 +59,7 @@ function runWriteBytes(input: owned<WriteBytes>): void {
 
 export function writeBytesTask(path: string, data: owned<uint8[]>, append: boolean): Task<void> {
     const request: WriteBytes = { path: path, data: move(data), append: append };
-    return blocking(move(request), runWriteBytes);
+    return pooled<void>(() => runWriteBytes(move(request)));
 }
 
 type WriteText = { path: string, data: string, append: boolean };
@@ -70,7 +70,7 @@ function runWriteText(input: owned<WriteText>): void {
 
 export function writeTextTask(path: string, data: string, append: boolean): Task<void> {
     const request: WriteText = { path: path, data: data, append: append };
-    return blocking(move(request), runWriteText);
+    return pooled<void>(() => runWriteText(move(request)));
 }
 
 type CopyRequest = { from: string, to: string, policy: CopyPolicy };
@@ -82,7 +82,7 @@ function runCopyWithPolicy(input: owned<CopyRequest>): void {
 
 export function cpNative(from: string, to: string, policy: owned<CopyPolicy>): Task<void> {
     const request: CopyRequest = { from: from, to: to, policy: move(policy) };
-    return blocking(move(request), runCopyWithPolicy);
+    return pooled<void>(() => runCopyWithPolicy(move(request)));
 }
 
 type Paths = { source: string, target: string };
@@ -93,7 +93,7 @@ function runCopyContents(input: owned<Paths>): void {
 
 export function copyContentsTask(source: string, target: string): Task<void> {
     const request: Paths = { source: source, target: target };
-    return blocking(move(request), runCopyContents);
+    return pooled<void>(() => runCopyContents(move(request)));
 }
 
 type Folder = { path: string, parents: boolean };
@@ -104,7 +104,7 @@ function runMakeFolder(input: owned<Folder>): string | null {
 
 export function makeFolderTask(path: string, parents: boolean): Task<string | null> {
     const request: Folder = { path: path, parents: parents };
-    return blocking(move(request), runMakeFolder);
+    return pooled<string | null>(() => runMakeFolder(move(request)));
 }
 
 function runMakeTemporary(input: owned<string>): string {
@@ -112,7 +112,7 @@ function runMakeTemporary(input: owned<string>): string {
 }
 
 export function makeTemporaryTask(prefix: string): Task<string> {
-    return blocking(prefix, runMakeTemporary);
+    return pooled<string>(() => runMakeTemporary(prefix));
 }
 
 function runListFolder(input: owned<string>): string[] {
@@ -120,7 +120,7 @@ function runListFolder(input: owned<string>): string[] {
 }
 
 export function listFolderTask(path: string): Task<string[]> {
-    return blocking(path, runListFolder);
+    return pooled<string[]>(() => runListFolder(path));
 }
 
 function runRenameEntry(input: owned<Paths>): void {
@@ -129,7 +129,7 @@ function runRenameEntry(input: owned<Paths>): void {
 
 export function renameEntryTask(source: string, target: string): Task<void> {
     const request: Paths = { source: source, target: target };
-    return blocking(move(request), runRenameEntry);
+    return pooled<void>(() => runRenameEntry(move(request)));
 }
 
 type Link = { target: string, path: string };
@@ -140,7 +140,7 @@ function runMakeLink(input: owned<Link>): void {
 
 export function makeLinkTask(target: string, path: string): Task<void> {
     const request: Link = { target: target, path: path };
-    return blocking(move(request), runMakeLink);
+    return pooled<void>(() => runMakeLink(move(request)));
 }
 
 function runRemoveFile(input: owned<string>): void {
@@ -148,7 +148,7 @@ function runRemoveFile(input: owned<string>): void {
 }
 
 export function removeFileTask(path: string): Task<void> {
-    return blocking(path, runRemoveFile);
+    return pooled<void>(() => runRemoveFile(path));
 }
 
 type Removal = { path: string, force: boolean, recursive: boolean };
@@ -159,7 +159,7 @@ function runRemoveEntry(input: owned<Removal>): void {
 
 export function removeEntryTask(path: string, force: boolean, recursive: boolean): Task<void> {
     const request: Removal = { path: path, force: force, recursive: recursive };
-    return blocking(move(request), runRemoveEntry);
+    return pooled<void>(() => runRemoveEntry(move(request)));
 }
 
 type Access = { path: string, mode: uint32 };
@@ -170,7 +170,7 @@ function runAccessPath(input: owned<Access>): void {
 
 export function accessPathTask(path: string, mode: uint32): Task<void> {
     const request: Access = { path: path, mode: mode };
-    return blocking(move(request), runAccessPath);
+    return pooled<void>(() => runAccessPath(move(request)));
 }
 
 type Mode = { path: string, mode: uint32 };
@@ -181,7 +181,7 @@ function runChangeMode(input: owned<Mode>): void {
 
 export function changeModeTask(path: string, mode: uint32): Task<void> {
     const request: Mode = { path: path, mode: mode };
-    return blocking(move(request), runChangeMode);
+    return pooled<void>(() => runChangeMode(move(request)));
 }
 
 type Owner = { path: string, uid: int32, gid: int32, follow: boolean };
@@ -192,7 +192,7 @@ function runChangeOwner(input: owned<Owner>): void {
 
 export function changeOwnerTask(path: string, uid: int32, gid: int32, follow: boolean): Task<void> {
     const request: Owner = { path: path, uid: uid, gid: gid, follow: follow };
-    return blocking(move(request), runChangeOwner);
+    return pooled<void>(() => runChangeOwner(move(request)));
 }
 
 type Times = { path: string, times: int64[4], follow: boolean };
@@ -203,7 +203,7 @@ function runChangeTimes(input: owned<Times>): void {
 
 export function changeTimesTask(path: string, times: owned<int64[4]>, follow: boolean): Task<void> {
     const request: Times = { path: path, times: move(times), follow: follow };
-    return blocking(move(request), runChangeTimes);
+    return pooled<void>(() => runChangeTimes(move(request)));
 }
 
 type HardLink = { path: string, destination: string };
@@ -214,7 +214,7 @@ function runMakeHardLink(input: owned<HardLink>): void {
 
 export function makeHardLinkTask(path: string, destination: string): Task<void> {
     const request: HardLink = { path: path, destination: destination };
-    return blocking(move(request), runMakeHardLink);
+    return pooled<void>(() => runMakeHardLink(move(request)));
 }
 
 function runReadLink(input: owned<string>): string {
@@ -222,7 +222,7 @@ function runReadLink(input: owned<string>): string {
 }
 
 export function readLinkTask(path: string): Task<string> {
-    return blocking(path, runReadLink);
+    return pooled<string>(() => runReadLink(path));
 }
 
 function runRemoveFolder(input: owned<string>): void {
@@ -230,7 +230,7 @@ function runRemoveFolder(input: owned<string>): void {
 }
 
 export function removeFolderTask(path: string): Task<void> {
-    return blocking(path, runRemoveFolder);
+    return pooled<void>(() => runRemoveFolder(path));
 }
 
 type Truncate = { path: string, length: int64 };
@@ -241,7 +241,7 @@ function runTruncateFile(input: owned<Truncate>): void {
 
 export function truncateFileTask(path: string, length: int64): Task<void> {
     const request: Truncate = { path: path, length: length };
-    return blocking(move(request), runTruncateFile);
+    return pooled<void>(() => runTruncateFile(move(request)));
 }
 
 function runFileSystemNumbers(input: owned<string>): int64[7] {
@@ -249,7 +249,7 @@ function runFileSystemNumbers(input: owned<string>): int64[7] {
 }
 
 export function fileSystemNumbersTask(path: string): Task<int64[7]> {
-    return blocking(path, runFileSystemNumbers);
+    return pooled<int64[7]>(() => runFileSystemNumbers(path));
 }
 
 function runDirectoryPage(input: owned<string>): DirectoryPage {
@@ -257,5 +257,5 @@ function runDirectoryPage(input: owned<string>): DirectoryPage {
 }
 
 export function directoryTask(path: string): Task<DirectoryPage> {
-    return blocking(path, runDirectoryPage);
+    return pooled<DirectoryPage>(() => runDirectoryPage(path));
 }

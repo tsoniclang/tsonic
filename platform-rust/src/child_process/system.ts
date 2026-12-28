@@ -5,7 +5,7 @@ import { unsafe } from "lang:unsafe";
 import { File } from "std::fs";
 import { Error as IoError, pipe } from "std::io";
 import { zeroed } from "std::mem";
-import { Builder } from "std::thread";
+import { spawn } from "../threads";
 import {
     waitpid,
     kill, EINTR, ECHILD, ESRCH, WNOHANG, WIFEXITED, WEXITSTATUS, WIFSIGNALED, WTERMSIG,
@@ -91,7 +91,7 @@ class Child {
         if (this.status !== null) return;
         const pid = this.pid;
         try {
-            new Builder().spawn(move((): int32 => { reapAbandoned(pid); return pid; }));
+            spawn<void>(() => reapAbandoned(pid));
         } catch {
             reapAbandoned(pid);
         }

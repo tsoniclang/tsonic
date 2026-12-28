@@ -132,7 +132,7 @@ accessor or close operation.
 ### 6.1. Calls reached by net, dgram and dns
 
 * Request an IP interface index only for a named scope. Use
-  common:tasks/blocking for a system resolver call. One owned request
+  common:threads.pooled for a system resolver call. One owned request
   holds host, port, family, datagram selector and hints. A reverse query
   takes one validated numeric Address and returns host and service. Both
   ordinary platform calls borrow their inputs only on that worker.

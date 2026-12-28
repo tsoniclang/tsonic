@@ -7,11 +7,11 @@ export function line(code: uint32): boolean {
     return code === 10 || code === 13 || code === 0x2028 || code === 0x2029;
 }
 
-function digit(c: uint32): boolean { return c >= "0".code && c <= "9".code; }
+function digit(c: uint32): boolean { return c >= char("0").code && c <= char("9").code; }
 
 export function word(data: Unicode, code: uint32, fold: boolean): boolean {
     const c = fold ? data.canonical(code) : code;
-    return digit(c) || c === "_".code || (c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code);
+    return digit(c) || c === char("_").code || (c >= char("a").code && c <= char("z").code) || (c >= char("A").code && c <= char("Z").code);
 }
 
 function property(data: Unicode, name: string, c: uint32): boolean {
@@ -60,8 +60,8 @@ export function boundary(data: Unicode, kind: uint32, cursor: Position, multilin
     const previous = cursor.previous();
     const before = previous === null ? uint32(0x110000) : previous.code ?? 0x110000;
     const after = cursor.code ?? 0x110000;
-    if (kind === "^".code) return previous === null || (multiline && line(before));
-    if (kind === "$".code) return after === 0x110000 || (multiline && line(after));
+    if (kind === char("^").code) return previous === null || (multiline && line(before));
+    if (kind === char("$").code) return after === 0x110000 || (multiline && line(after));
     const different = word(data, before, fold) !== word(data, after, fold);
-    return different === (kind === "b".code);
+    return different === (kind === char("b").code);
 }
