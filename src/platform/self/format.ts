@@ -7,7 +7,7 @@ export function decimal(value: uint32): string { return `${value}`; }
 
 export function binaryDigits(high: uint32, low: uint32, single: boolean): string {
     let codec = createFloatCodec();
-    const value = unpackFloat(codec, new NumericBits(high, low), single);
+    const value = unpackFloat(codec, new NumericBits(0, 0, high, low), single);
     return `${value}`;
 }
 

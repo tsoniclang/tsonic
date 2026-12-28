@@ -331,7 +331,7 @@ export class BodyEvidence implements Evidence {
         const row = this.constants.at(constant);
         if (is<StaticConstant>(row)) return null;
         if (!is<ScalarConstant>(row)) throw new Error("Non-scalar index");
-        return row.value.bits.low;
+        return row.value.bits.word3;
     }
 
     // A guard has one loan, of its mutex. An open type has one position, because nobody knows more about it.

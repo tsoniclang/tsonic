@@ -1,4 +1,4 @@
-import { domainAt, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt64, domainUInt64,
+import { domainAt, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, domainInt128, domainUInt128,
     NumericDomain, numericTypes } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
@@ -44,7 +44,7 @@ export class NumberSet implements ImplicitlyCopyable {
 
 export const noNumbers = new NumberSet(0);
 
-// A written number whose type is a parameter. For the integers it has the two's complement in 64 bits. The bits of a kind that is
+// A written number whose type is a parameter. For the integers it has the two's complement in 128 bits. The bits of a kind that is
 // no member are zero.
 export class OpenNumber implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -66,31 +66,30 @@ export class OpenNumber implements ImplicitlyCopyable {
         for (let position: uint32 = 0; position < numericTypes; position += 1) {
             if (set.at(position) && encodeLiteral(value, negative, domainAt(position)) === null) return domainAt(position);
         }
-        const whole = set.first(true) === null ? null : encodeLiteral(value, negative, negative ? domainInt64 : domainUInt64);
+        const whole = set.first(true) === null ? null : encodeLiteral(value, negative, negative ? domainInt128 : domainUInt128);
         const half = set.has(domainFloat16) ? encodeLiteral(value, negative, domainFloat16) : null;
         const bfloat = set.has(domainBFloat16) ? encodeLiteral(value, negative, domainBFloat16) : null;
-        const small = new NumericBits(half === null ? 0 : half.low, bfloat === null ? 0 : bfloat.low);
+        const small = new NumericBits(0, 0, half === null ? 0 : half.word3, bfloat === null ? 0 : bfloat.word3);
         const single = set.has(domainFloat32) ? encodeLiteral(value, negative, domainFloat32) : null;
         const double = set.has(domainFloat64) ? encodeLiteral(value, negative, domainFloat64) : null;
         return new OpenNumber(type, whole ?? zeroBits, small, single ?? zeroBits, double ?? zeroBits);
     }
 
     value(domain: NumericDomain): Scalar {
-        if (domain.same(domainFloat16)) return Scalar.number(domain, new NumericBits(0, this.small.high));
-        if (domain.same(domainBFloat16)) return Scalar.number(domain, new NumericBits(0, this.small.low));
+        if (domain.same(domainFloat16)) return Scalar.number(domain, new NumericBits(0, 0, 0, this.small.word2));
+        if (domain.same(domainBFloat16)) return Scalar.number(domain, new NumericBits(0, 0, 0, this.small.word3));
         if (domain.same(domainFloat32)) return Scalar.number(domain, this.single);
         if (domain.same(domainFloat64)) return Scalar.number(domain, this.double);
         const width = widthOf(domain);
-        if (width === 64) return Scalar.number(domain, this.whole);
+        if (width === 128) return Scalar.number(domain, this.whole);
+        if (width === 64) return Scalar.number(domain, new NumericBits(0, 0, this.whole.word2, this.whole.word3));
         const all: uint32 = 0xffff_ffff;
-        return Scalar.number(domain, new NumericBits(0, this.whole.low & (all >> (32 - width))));
+        return Scalar.number(domain, new NumericBits(0, 0, 0, this.whole.word3 & (all >> (32 - width))));
     }
 
     same(other: OpenNumber): boolean {
-        return this.whole.low === other.whole.low && this.whole.high === other.whole.high
-            && this.small.high === other.small.high && this.small.low === other.small.low
-            && this.single.low === other.single.low
-            && this.double.low === other.double.low && this.double.high === other.double.high;
+        return this.whole.same(other.whole) && this.small.same(other.small)
+            && this.single.same(other.single) && this.double.same(other.double);
     }
 }
 

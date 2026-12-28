@@ -6,7 +6,7 @@ import type { Origin } from "../../core/storage/origin.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { type borrow, Error, move, type owned, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-export { attrInline, attrAlign, attrCname, attrDeprecated, type CoreMarker } from "../../names/declarations/core.js";
+export { attrInline, attrAlign, attrPacked, attrCname, attrDeprecated, type CoreMarker } from "../../names/declarations/core.js";
 export { attrFunction, attrClass, attrRecord, attrMethod, attrField, attrConstructor, attrParameter, type AttributePlace } from "../../source/facts.js";
 
 import type { Scalar } from "../../types/domains/value.js";
@@ -139,7 +139,7 @@ export class Attributes {
     alignment(request: Attribute): uint32 {
         const value = this.argument(request, 0).value;
         if (is<string>(value)) throw new Error("Expected an alignment");
-        return value.bits.low;
+        return value.bits.word3;
     }
 
     find(subject: Origin, marker: CoreMarker): Attribute | null {

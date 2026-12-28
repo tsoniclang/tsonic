@@ -183,7 +183,7 @@ Category        = Value | Owner | Handle
 OriginRole      = Acknowledged | Written | Transfer | ImplicitCopy | Temporary | Argument
                 | Receiver | Result | Closing | Condition | Omitted | Suspension
 AttributePlace  = Function | Class | Record | Method | Field | Constructor | Parameter
-CoreMarker      = inline | align | packed | cname | deprecated
+CoreMarker      = inline | align | packed | cname | deprecated | native
 WriteEffect     = None | Contents | Replace
 Condition       = AboveMinimum | Residual(text)
 AllowedValue    = Text(text) | Number(decimalText) | Truth(boolean)

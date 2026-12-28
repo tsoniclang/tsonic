@@ -185,8 +185,7 @@ export class Comparison {
             return right.parameter !== null && left.slot === right.slot && this.declaration(sides, left.declaration, right.declaration);
         }
         if (is<StaticValue>(left)) {
-            return is<StaticValue>(right) && left.domain.same(right.domain) && left.bits.low === right.bits.low
-                && left.bits.high === right.bits.high;
+            return is<StaticValue>(right) && left.domain.same(right.domain) && left.bits.same(right.bits);
         }
         if (is<ClassType>(left)) {
             return is<ClassType>(right) && left.actuals.count === right.actuals.count

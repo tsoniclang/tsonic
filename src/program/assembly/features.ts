@@ -18,7 +18,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, is, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Span } from "../../source/span.js";
 import { type Kind, kindAbsence, kindArray, kindBoolean, kindIndex, kindNominal, kindRecord, kindUnion, kindFloat16,
-    kindBFloat16, kindFloat32, kindFloat64, kindInt32, kindUInt32, kindInt64, kindUInt64 } from "../../types/domains/domains.js";
+    kindBFloat16, kindFloat32, kindFloat64, kindInt32, kindUInt32, kindInt64, kindUInt64, kindInt128, kindUInt128 } from "../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
 import { FeatureTest, KernelChecks, KernelPlan } from "../rows/kernel-checks.js";
@@ -27,6 +27,7 @@ import { written } from "../rows/order.js";
 import type { Program, ProgramRows } from "../rows/program.js";
 
 export function numberFeature(kind: Kind): string | null {
+    if (kind.same(kindInt128) || kind.same(kindUInt128)) return "int128";
     if (kind.same(kindInt64) || kind.same(kindUInt64)) return "int64";
     if (kind.same(kindFloat64)) return "float64";
     if (kind.same(kindFloat16)) return "float16";

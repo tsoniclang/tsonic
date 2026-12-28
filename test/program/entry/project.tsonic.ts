@@ -51,7 +51,7 @@ export function appendCounts(program: Program): List<uint32> {
             const count = body.rows.taken.at(body.rows.pool.at(op.inputs, 1));
             if (!is<Id<Constant>>(count)) continue;
             const value = program.value(count);
-            if (is<ScalarConstant>(value)) appendRow(counts, value.value.bits.low);
+            if (is<ScalarConstant>(value)) appendRow(counts, value.value.bits.word3);
         }
     }
     return move(counts);

@@ -15,7 +15,7 @@ const binary = [opAdd, opSubtract, opMultiply, opDivide, opRemainder, opShiftLef
 
 function raw(input: bigint, width: number): NumericBits {
     const reduced = BigInt.asUintN(width, input);
-    return new NumericBits(Number(reduced >> 32n), Number(reduced & 0xffff_ffffn));
+    return new NumericBits(0, 0, Number(reduced >> 32n), Number(reduced & 0xffff_ffffn));
 }
 
 // Every number of 8 bits, and those near the limits of the others.
@@ -34,18 +34,18 @@ test("an operation can fail if some value of its unknown operands makes it fail"
             for (const operator of binary) {
                 const operation = new NumericOperation(operator, domain, policy(operator, domain, checked));
                 const real = (left: NumericBits, right: NumericBits) => fails(it => it.calculate(operator, domain, policy(operator, domain, checked), left, right));
-                const rights = operator.same(opPower) ? [0, 1, 2, 3, width, 300].map(count => new NumericBits(0, count)) : shift(operator) ? [0, 1, width - 1, width, 300].map(count => new NumericBits(0, count)) : values;
+                const rights = operator.same(opPower) ? [0, 1, 2, 3, width, 300].map(count => new NumericBits(0, 0, 0, count)) : shift(operator) ? [0, 1, width - 1, width, 300].map(count => new NumericBits(0, 0, 0, count)) : values;
                 const anyRight = new Set<NumericBits>();
                 let some = false;
                 for (const right of rights) {
                     const failing = values.filter(left => real(left, right));
                     if (failing.length !== 0) some = true;
-                    const answer = arithmeticFails(operation, null, right), where = [width, signed, checked, right.low].join(" ");
+                    const answer = arithmeticFails(operation, null, right), where = [width, signed, checked, right.word3].join(" ");
                     // For a sum of nothing the answer can be more careful than the truth.
                     const exact = [opDivide, opRemainder, opShiftLeft, opShiftRight, opShiftRightUnsigned, opPower].some(other => other.same(operator));
                     assert.ok(exact ? answer === (failing.length !== 0) : answer || failing.length === 0, where);
                     for (const left of failing) anyRight.add(left);
-                    if (width !== 8 || right.low % 16 < 3) for (const left of values) assert.equal(arithmeticFails(operation, left, right), failing.includes(left), where);
+                    if (width !== 8 || right.word3 % 16 < 3) for (const left of values) assert.equal(arithmeticFails(operation, left, right), failing.includes(left), where);
                 }
                 assert.equal(arithmeticFails(operation, null, null), some);
                 for (const left of anyRight) assert.equal(arithmeticFails(operation, left, null), true);

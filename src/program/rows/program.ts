@@ -1,3 +1,5 @@
+import { PackedStorage, type AddressDemand } from "./packed.js";
+import type { PackedPlacement } from "../../core/storage/packed.js";
 import type { ThreadPromise } from "../../types/formation/bounds.js";
 import { Attributes } from "./attributes.js";
 import { Kernels } from "./kernels.js";
@@ -257,6 +259,7 @@ export class ProgramRows {
 export class Program {
     kernels: Kernels;
     attributes: Attributes;
+    placements: PackedStorage;
     readonly types: Types;
     readonly rows: ProgramRows;
     private readonly sites: Table<Node, Site>;
@@ -269,12 +272,19 @@ export class Program {
         main: InstanceId | null) {
         this.kernels = new Kernels();
         this.attributes = new Attributes();
+        this.placements = new PackedStorage();
         this.types = move(types);
         this.rows = move(rows);
         this.sites = move(sites);
         this.lines = move(lines);
         this.main = main;
     }
+
+    packed(type: TypeId): borrow<PackedPlacement | null, this> {
+        return this.placements.packed(type);
+    }
+    addressCount(body: uint32): uint32 { return this.placements.addressCount(body); }
+    address(body: uint32, index: uint32): AddressDemand { return this.placements.address(body, index); }
 
     at<T>(run: Run<T>, position: uint32): Id<T> { return this.rows.pool.at(run, position); }
     runtimeFunctions(): uint32 { return this.rows.runtimeFunctions(); }

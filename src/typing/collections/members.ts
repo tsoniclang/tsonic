@@ -29,7 +29,7 @@ import { sharedField, WrittenField } from "../places/shared-fields.js";
 import { hasPayload, payload, property, ResourceMember } from "../resources/resources.js";
 
 function knownCode(context: Context, rows: mut<TypedRows>, site: NodeId, code: Scalar, name: string): ExpressionId | null {
-    if (name === "code8" && code.bits.low > 127 || name === "code16" && code.bits.low > 65535) return null;
+    if (name === "code8" && code.bits.word3 > 127 || name === "code16" && code.bits.word3 > 65535) return null;
     const domain = name === "code8" ? domainUInt8 : name === "code16" ? domainUInt16 : domainUInt32;
     const value = Scalar.number(domain, code.bits);
     return rows.expression(site, context.headers.types().existingPrimitive(value.kind), value);

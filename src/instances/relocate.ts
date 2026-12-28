@@ -18,7 +18,7 @@ import type { Quotation, QuotationId } from "../types/formation/quotations.js";
 // Resolve pending order terms through the template's ordinary type projection.
 function project(types: Types, map: Relocation, value: OrderArgument): MemoryOrder {
     if (is<MemoryOrder>(value)) return value;
-    return new MemoryOrder(types.staticValue(map.type(value)).bits.low);
+    return new MemoryOrder(types.staticValue(map.type(value)).bits.word3);
 }
 
 export function projectedOrders(types: Types, map: Relocation, target: BuiltInTarget): AtomicOrders | null {

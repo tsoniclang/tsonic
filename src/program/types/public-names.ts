@@ -153,8 +153,10 @@ class Codes {
         if (is<ConstructorType>(shape)) code.declaration(program, shape.declaration);
         if (is<StaticValue>(shape)) {
             this.part(code, shape.domain);
-            code.word(shape.bits.high);
-            code.word(shape.bits.low);
+            code.word(shape.bits.word0);
+            code.word(shape.bits.word1);
+            code.word(shape.bits.word2);
+            code.word(shape.bits.word3);
         }
         if (kind.same(kindUnion)) {
             const count = program.types.alternativeCount(type);

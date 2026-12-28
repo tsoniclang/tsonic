@@ -52,8 +52,7 @@ class Change implements ImplicitlyCopyable {
 function same(cell: Cell, zero: Cell): boolean {
     const left = cell.value;
     const right = zero.value;
-    return is<Scalar>(left) && is<Scalar>(right) && left.bits.low === right.bits.low
-        && left.bits.high === right.bits.high
+    return is<Scalar>(left) && is<Scalar>(right) && left.bits.same(right.bits)
         && sameTypeId(cell.arm, zero.arm);
 }
 

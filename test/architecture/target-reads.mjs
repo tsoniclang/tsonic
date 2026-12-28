@@ -35,13 +35,13 @@ allow("platform/bits", `NumericBits`);
 allow("platform/text", `unitWidth width16 usesUtf16 length16 width8 hasScalar SourceText`);
 allow("patterns/characters", `decimal identifierStart identifierPart`);
 allow("patterns/pattern", `PatternFlags PatternText PatternMistake`);
-allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainUInt8 domainUInt16 domainUInt32 domainUInt64
+allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainInt128 domainUInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt128
     domainFloat16 domainBFloat16 domainFloat32 domainFloat64 numericTypes domainAt Library libraryArray libraryList
     librarySlice libraryIndex libraryShared libraryWeak libraryAtomic libraryMutex libraryGuard libraryTask
     librarySequence libraryAsyncSequence libraryError libraryMap librarySet libraryPosition libraryRegExp
     libraryMatch libraryUnknown standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
     shareable TransferCapability movable copyable implicitlyCopyable`);
-allow("types/domains/domains", `Kind kindInt8 kindInt16 kindInt32 kindInt64 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindFloat16 kindBFloat16
+allow("types/domains/domains", `Kind kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
     kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindShared kindWeak kindAtomic kindMutex
     kindGuard kindTask kindSequence kindAsyncSequence kindError kindMap kindSet kindPosition kindRegExp kindMatch
     kindUnknown kindBoolean kindString kindNever kindAbsence kindVoid kindEntry kindStaticValue kindCallable
@@ -75,6 +75,7 @@ allow("core/storage/constant", `StaticConstant ScalarConstant TextConstant Patte
 allow("core/storage/delivery", `Delivery`);
 allow("core/storage/key", `InstanceKey ClosureKey DeliveryKey ExternalKey ModuleConstantKey InstanceId ClosureId BodyId DeliveryId
     ExternalId ModuleConstantId`);
+allow("core/storage/packed", `PackedPlacement PackedField PackedProjection arrayBytes`);
 allow("core/storage/layout", `hidden resource laidOut FieldDeclaration Field ClassForm ClassLayout RecordLayout InterfaceLayout Requirement
     FieldPart ArmPart ElementsPart PayloadPart CleanupPart partType EndKind NoEnd Storage Cleanup`);
 allow("core/storage/marks", `ScopeMark LoopMark ScopeId LoopId rootScope`);
@@ -97,7 +98,8 @@ allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Tes
 allow("core/operations/call", `SlotTarget ValueTarget BuiltInTarget Target bodyOfTarget externalOfTarget Call elementUse`);
 allow("core/bodies/function", `ordinaryForm taskForm sequenceForm asyncSequenceForm Application Instance Closure BodyForm`);
 allow("program/rows/boundary", `Overload External ModuleConstant ExportedAlias Entry Module Site`);
-allow("program/rows/attributes", `AttributeMember AttributeSubject AttributeArgument Attribute Inputs Attributes attrInline attrAlign attrCname
+allow("program/rows/packed", `AddressDemand`);
+allow("program/rows/attributes", `AttributeMember AttributeSubject AttributeArgument Attribute Inputs Attributes attrInline attrAlign attrPacked attrCname
     attrDeprecated CoreMarker attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter
     AttributePlace`);
 allow("program/rows/kernels", `FixedFunction KernelBinding KernelInstance KernelCapture KernelLaunch Kernels`);

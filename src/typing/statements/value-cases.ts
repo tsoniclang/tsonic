@@ -28,7 +28,7 @@ type CaseValue = Scalar | string | OpenNumber;
 function equal(left: CaseValue, right: CaseValue): boolean {
     if (is<string>(left)) return is<string>(right) && left === right;
     if (is<OpenNumber>(left)) return is<OpenNumber>(right) && left.same(right);
-    if (left.kind.same(kindChar)) return is<Scalar>(right) && right.kind.same(kindChar) && left.bits.low === right.bits.low;
+    if (left.kind.same(kindChar)) return is<Scalar>(right) && right.kind.same(kindChar) && left.bits.word3 === right.bits.word3;
     const domain = numeric(left.kind);
     if (!is<Scalar>(right) || domain === null) return false;
     let arithmetic = new Arithmetic();

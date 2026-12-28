@@ -48,7 +48,7 @@ function memberOf(source: Source, union: TypeId, name: string): TypeId {
     throw new Error("Missing class in the source of the language");
 }
 
-function number(value: uint32): Scalar { return Scalar.number(domainUInt32, new NumericBits(0, value)); }
+function number(value: uint32): Scalar { return Scalar.number(domainUInt32, new NumericBits(0, 0, 0, value)); }
 
 // One object of a class of the language, while its fields are filled. Null results come from an account that is empty.
 class Node {
@@ -104,7 +104,7 @@ export function referenced(machine: Machine, value: Value | null): TypeId {
     if (!is<Id<ObjectMark>>(value)) throw new Error("Expected a reference to a type");
     const content = machine.memory.read(value, 0).value;
     if (!is<Scalar>(content)) throw new Error("Expected the number of a type");
-    return new Id<TypeRow>(content.bits.low);
+    return new Id<TypeRow>(content.bits.word3);
 }
 
 function field(machine: mut<Machine>, source: Source, account: mut<Account>, type: TypeId, row: DescribedField): Node | null {

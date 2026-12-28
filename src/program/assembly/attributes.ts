@@ -3,7 +3,8 @@ import { issueATTR02, issueATTR03 } from "../../diagnostics/codes.js";
 import { chargePublication } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
-import { attrAlign, attrCname, attrInline, CoreDeclaration, type CoreMarker } from "../../names/declarations/core.js";
+import { validAlignment } from "../../core/storage/packed.js";
+import { attrAlign, attrPacked, attrCname, attrInline, CoreDeclaration, type CoreMarker } from "../../names/declarations/core.js";
 import { nameId } from "../../names/declarations/declaration.js";
 import { Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -34,11 +35,11 @@ function symbol(text: string): boolean {
 
 function valid(value: string | Scalar, core: CoreMarker): boolean {
     if (is<string>(value)) return !core.same(attrCname) || symbol(value);
-    const bytes = value.bits.low;
-    return bytes !== 0 && (bytes & (bytes - 1)) === 0;
+    return validAlignment(value.bits.word3);
 }
 
 function permits(bindings: Bindings, target: AttributeSubject, core: CoreMarker): boolean {
+    if (core.same(attrPacked)) return target.place.same(attrClass);
     if (core.same(attrAlign)) return target.place.same(attrClass) || target.place.same(attrRecord);
     if (core.same(attrInline)) return target.place.same(attrFunction) || target.place.same(attrMethod);
     if (!core.same(attrCname)) return true;
@@ -50,6 +51,7 @@ function permits(bindings: Bindings, target: AttributeSubject, core: CoreMarker)
 
 function permittedPlaces(core: CoreMarker): string {
     if (core.same(attrInline)) return "inline can stand before a function or method";
+    if (core.same(attrPacked)) return "Use a Plain value class for packed storage. Records cannot be packed";
     if (core.same(attrAlign)) return "align can stand before a class or record";
     return "cname needs a single function without type parameters";
 }
@@ -113,7 +115,7 @@ class Directives {
             return false;
         }
         const site = syntax.child(node, call.inputs.first);
-        const value = this.values.value(site, core.same(attrAlign) ? kindUInt32 : kindString);
+        const value = this.values.value(site, core.same(attrAlign) || core.same(attrPacked) ? kindUInt32 : kindString);
         if (value === null || !valid(value, core)) {
             this.reports.report(Finding.plain(issueATTR03, syntax.span(site), null));
             return false;

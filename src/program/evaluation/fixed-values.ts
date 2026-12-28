@@ -58,8 +58,7 @@ class FixedValues {
     private row(this: mut<FixedValues>, known: Known, left: Constant, right: Constant, site: Span, reports: mut<Reports>): boolean {
         const rows: borrow<ProgramRows> = known.rows;
         if (is<ScalarConstant>(left)) {
-            return is<ScalarConstant>(right) && left.value.kind.same(right.value.kind) && left.value.bits.low === right.value.bits.low
-                && left.value.bits.high === right.value.bits.high;
+            return is<ScalarConstant>(right) && left.value.kind.same(right.value.kind) && left.value.bits.same(right.value.bits);
         }
         if (is<TextConstant>(left)) return is<TextConstant>(right) && left.value === right.value;
         if (is<PatternConstant>(left)) return is<PatternConstant>(right) && left.value.same(right.value);

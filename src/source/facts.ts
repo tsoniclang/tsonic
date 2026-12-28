@@ -397,8 +397,8 @@ function markerFact(name: string, value: string): MarkerFact | null {
     // The suffix is a type name from the input protocol. Reject unknown spellings at admission.
     const typeName = sliceUnits(value, colon + 1, unitLength(value));
     if (field === null || typeName === null || !validLabel(field)) return null;
-    if (typeName === "string" || typeName === "boolean" || typeName === "int8" || typeName === "int16" || typeName === "int32" || typeName === "int64"
-        || typeName === "uint8" || typeName === "uint16" || typeName === "uint32" || typeName === "uint64" || typeName === "float16" || typeName === "bfloat16"
+    if (typeName === "string" || typeName === "boolean" || typeName === "int8" || typeName === "int16" || typeName === "int32" || typeName === "int64" || typeName === "int128"
+        || typeName === "uint8" || typeName === "uint16" || typeName === "uint32" || typeName === "uint64" || typeName === "uint128" || typeName === "float16" || typeName === "bfloat16"
         || typeName === "float32" || typeName === "float64") return new MarkerFact(name, typeName, field);
     return null;
 }

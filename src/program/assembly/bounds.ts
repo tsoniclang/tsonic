@@ -47,7 +47,7 @@ function sameCollection(body: Body, counted: Place, place: Place, depth: uint32)
 function unsignedConstant(program: Program, id: ConstantId): uint32 | null {
     if (id.position >= program.values()) return null;
     const value = program.value(id);
-    return is<ScalarConstant>(value) && value.value.kind.same(kindUInt32) ? value.value.bits.low : null;
+    return is<ScalarConstant>(value) && value.value.kind.same(kindUInt32) ? value.value.bits.word3 : null;
 }
 
 // A check must have completed in this block or an enclosing block before

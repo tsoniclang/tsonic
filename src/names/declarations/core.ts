@@ -2,8 +2,8 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
+import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32,
+    domainUInt64, domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
     ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
@@ -34,6 +34,7 @@ export const attrAlign = new CoreMarker("align", 1);
 export const attrCname = new CoreMarker("cname", 2);
 export const attrDeprecated = new CoreMarker("deprecated", 3);
 export const attrNative = new CoreMarker("native", 4);
+export const attrPacked = new CoreMarker("packed", 5);
 
 const comptimeOperation = new Operation("comptime");
 const codeOperation = new Operation("code");
@@ -263,10 +264,12 @@ export class CoreCatalog {
         this.declare(domainInt16, "lang:numbers");
         this.declare(domainInt32, "lang:numbers");
         this.declare(domainInt64, "lang:numbers");
+        this.declare(domainInt128, "lang:numbers");
         this.declare(domainUInt8, "lang:numbers");
         this.declare(domainUInt16, "lang:numbers");
         this.declare(domainUInt32, "lang:numbers");
         this.declare(domainUInt64, "lang:numbers");
+        this.declare(domainUInt128, "lang:numbers");
         this.declare(domainFloat16, "lang:numbers");
         this.declare(domainBFloat16, "lang:numbers");
         this.declare(domainFloat32, "lang:numbers");
@@ -277,6 +280,7 @@ export class CoreCatalog {
         this.declare(directive, "lang:attributes");
         this.declare(attrInline, "lang:attributes");
         this.declare(attrAlign, "lang:attributes");
+        this.declare(attrPacked, "lang:attributes");
         this.declare(attrCname, "lang:attributes");
         this.declare(attrDeprecated, "lang:attributes");
         this.declare(attrNative, "lang:attributes");

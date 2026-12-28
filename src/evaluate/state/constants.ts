@@ -36,7 +36,7 @@ export function zeroOf(types: Types, type: TypeId): Cell | null {
     }
     const kind = types.kind(type);
     const domain = numeric(kind);
-    if (domain !== null) return plainCell(Scalar.number(domain, new NumericBits(0, 0)));
+    if (domain !== null) return plainCell(Scalar.number(domain, new NumericBits(0, 0, 0, 0)));
     if (kind.same(kindBoolean)) return plainCell(truth(false));
     if (kind.same(kindChar)) return plainCell(Scalar.character(0));
     return kind.same(kindAbsence) ? plainCell(Scalar.absent()) : null;

@@ -50,7 +50,7 @@ export function union(builder: mut<Builder>): uint32 {
 }
 
 export function array(builder: mut<Builder>, element: uint32, length: uint32): uint32 {
-    const size = builder.types.constant(Scalar.number(domainUInt32, new NumericBits(0, length)));
+    const size = builder.types.constant(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, length)));
     let actuals = new IdList<TypeRow>();
     actuals.append(typeAt(element));
     actuals.append(size);
@@ -105,7 +105,7 @@ export function declared(builder: mut<Builder>, kind: Kind): TypeId {
 }
 
 export function index(builder: mut<Builder>, length: uint32): uint32 {
-    const size = builder.types.constant(Scalar.number(domainUInt32, new NumericBits(0, length)));
+    const size = builder.types.constant(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, length)));
     let actuals = new IdList<TypeRow>();
     actuals.append(size);
     return builder.types.library(kindIndex, actuals).position;

@@ -17,7 +17,7 @@ import { Types } from "../../../src/types/formation/formation.js";
 import type { TypeId, TypeRow } from "../../../src/types/rows/type-rows.js";
 
 function array(types: mut<Types>, element: TypeId, length: uint32): TypeId {
-    const size = types.constant(Scalar.number(domainUInt32, new NumericBits(0, length)));
+    const size = types.constant(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, length)));
     let actuals = new IdList<TypeRow>();
     actuals.append(element);
     actuals.append(size);
@@ -41,10 +41,10 @@ export function filled(change: string): boolean {
     let value = yes;
     if (change === "text") value = rows.constants.add(new TextConstant("a"));
     if (change === "zero") value = rows.constants.add(new ScalarConstant(flag, Scalar.logical(false)));
-    if (change === "wrong domain") value = rows.constants.add(new ScalarConstant(flag, Scalar.number(domainUInt32, new NumericBits(0, 1))));
+    if (change === "wrong domain") value = rows.constants.add(new ScalarConstant(flag, Scalar.number(domainUInt32, new NumericBits(0, 0, 0, 1))));
     if (change === "negative zero") {
         element = number;
-        value = rows.constants.add(new ScalarConstant(number, Scalar.number(domainFloat64, new NumericBits(0x8000_0000, 0))));
+        value = rows.constants.add(new ScalarConstant(number, Scalar.number(domainFloat64, new NumericBits(0, 0, 0x8000_0000, 0))));
     }
     if (change === "present false" || change === "absent") {
         element = maybe;

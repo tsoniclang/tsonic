@@ -13,7 +13,7 @@ import { domain } from "./types.tsonic.js";
 // Constants. An aggregate takes the parts that were added before it.
 export function numberValue(builder: mut<Builder>, name: string, high: uint32, low: uint32): uint32 {
     const type = builder.types.primitive(new Kind(domain(name)));
-    return builder.rows.constants.add(new ScalarConstant(type, Scalar.number(domain(name), new NumericBits(high, low)))).position;
+    return builder.rows.constants.add(new ScalarConstant(type, Scalar.number(domain(name), new NumericBits(0, 0, high, low)))).position;
 }
 export function truthValue(builder: mut<Builder>, value: boolean): uint32 {
     const type = builder.types.primitive(kindBoolean);

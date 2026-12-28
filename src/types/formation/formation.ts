@@ -1,3 +1,4 @@
+import { BitIndex } from "../../base/identity/bit-index.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
@@ -43,7 +44,7 @@ export class Types {
     private questions: PairIndex;
     private constructors: PairIndex;
     private applications: PairIndex;
-    private bitPatterns: PairIndex;
+    private bitPatterns: BitIndex;
     private constants: PairIndex;
     calculations: Calculations;
     private qualified: Contracts;
@@ -73,7 +74,7 @@ export class Types {
         this.questions = new PairIndex();
         this.constructors = new PairIndex();
         this.applications = new PairIndex();
-        this.bitPatterns = new PairIndex();
+        this.bitPatterns = new BitIndex();
         this.constants = new PairIndex();
         this.calculations = new Calculations();
         this.qualified = new Contracts();
@@ -225,15 +226,14 @@ export class Types {
         const shape: borrow<Type> = this.at(term).shape;
         if (!is<StaticValue>(shape)) throw new Error("Not a closed static argument");
         const domain = numeric(this.kind(shape.domain));
-        return domain === null ? Scalar.logical(shape.bits.low === 1) : Scalar.number(domain, shape.bits);
+        return domain === null ? Scalar.logical(shape.bits.word3 === 1) : Scalar.number(domain, shape.bits);
     }
 
     constant(this: mut<Types>, value: Scalar): TypeId {
         if (!value.kind.numeric() && !value.kind.same(kindBoolean)) throw new Error("Invalid static scalar");
         const domain = this.primitive(value.kind);
-        const next = this.bitPatterns.count();
-        const key = value.kind.same(kindBoolean) ? value.bits.low
-            : this.bitPatterns.insert(value.bits.low, value.bits.high, next) ?? next;
+        const key = value.kind.same(kindBoolean) ? value.bits.word3
+            : this.bitPatterns.intern(value.bits);
         const index = this.count();
         const prior = this.constants.insert(domain.position, key, index);
         if (prior !== null) return new Id<TypeRow>(prior);
@@ -408,13 +408,13 @@ export class Types {
         if (this.open(term) || !this.kind(term).same(kindStaticValue)) return null;
         const value = this.staticValue(term);
         if (!value.kind.same(kindUInt32)) throw new Error("Not an extent");
-        return value.bits.low;
+        return value.bits.word3;
     }
 
     projectsStorage(type: TypeId): boolean {
         const shape: borrow<Type> = this.at(type).shape;
         if (is<ConstructorType>(shape)) return true;
-        return is<StaticValue>(shape) && this.kind(shape.domain).same(kindUInt32) && shape.bits.low === 0;
+        return is<StaticValue>(shape) && this.kind(shape.domain).same(kindUInt32) && shape.bits.word3 === 0;
     }
     private specialized(range: TypeRange): boolean {
         if (range.patterned) return false;

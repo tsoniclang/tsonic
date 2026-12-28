@@ -1,3 +1,4 @@
+import { BitIndex } from "../../base/identity/bit-index.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
@@ -11,7 +12,7 @@ const none: uint32 = 0;
 export class Entries {
     // Each key has a number. A map has keys of one type, so a number and a text can have the same one.
     private texts: TextIndex;
-    private numbers: PairIndex;
+    private numbers: BitIndex;
     // By map and key a row of `places`, and there one more than the position of the entry, or zero.
     private rows: PairIndex;
     private places: Uint32Vector;
@@ -21,7 +22,7 @@ export class Entries {
 
     constructor() {
         this.texts = new TextIndex(0xffff_ffff);
-        this.numbers = new PairIndex();
+        this.numbers = new BitIndex();
         this.rows = new PairIndex();
         this.places = new Uint32Vector(0xffff_ffff);
         this.maps = new PairIndex();
@@ -72,7 +73,7 @@ export class Entries {
     private known(key: Value): uint32 | null {
         if (is<TextValue>(key)) return this.texts.lookup(key.text);
         if (!is<Scalar>(key)) throw new Error("Expected a key");
-        return this.numbers.lookup(key.bits.low, key.bits.high);
+        return this.numbers.lookup(key.bits);
     }
 
     private number(this: mut<Entries>, key: Value): uint32 {
@@ -82,7 +83,6 @@ export class Entries {
             return text;
         }
         if (!is<Scalar>(key)) throw new Error("Expected a key");
-        const next = this.numbers.count();
-        return this.numbers.insert(key.bits.low, key.bits.high, next) ?? next;
+        return this.numbers.intern(key.bits);
     }
 }

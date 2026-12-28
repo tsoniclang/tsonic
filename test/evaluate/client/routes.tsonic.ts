@@ -44,7 +44,7 @@ import { ownedPassing, readPassing } from "../../../src/types/rows/type-rows.js"
 import { addRun, ticketProgram, ticketRows, TicketTypes } from "../../program/ownership/ticket.tsonic.js";
 
 function slot(n: uint32): Id<Slot> { return new Id<Slot>(n); }
-function number(n: uint32): Scalar { return Scalar.number(domainUInt32, new NumericBits(0, n)); }
+function number(n: uint32): Scalar { return Scalar.number(domainUInt32, new NumericBits(0, 0, 0, n)); }
 
 // Ticket enters the loop and its guard, then stops at the external call to more.
 export function ticketGuard(): boolean {
@@ -194,7 +194,7 @@ export function scalarPositions(): boolean {
         if (!advance(machine, source, account, code, step)) return false;
         const value = slotCell(machine, code, slot(2)).value;
         const expected: uint32 = i === 0 ? 65 : i === 1 ? 128512 : 233;
-        if (!is<Scalar>(value) || value.bits.low !== expected) return false;
+        if (!is<Scalar>(value) || value.bits.word3 !== expected) return false;
     }
     return !advance(machine, source, account, code, step);
 }

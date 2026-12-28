@@ -167,21 +167,21 @@ function real(bits: NumericBits, domain: NumericDomain): string {
     const lowOnly = size !== 64;
     const width = fractionOf(domain);
     const bias = biasOf(domain);
-    const field = lowOnly ? bits.low : bits.high;
+    const field = lowOnly ? bits.word3 : bits.word2;
     const fraction: uint32 = lowOnly ? width : 20;
     const one: uint32 = 1;
     const mask = (one << fraction) - 1;
     const largest = 2 * bias + 1;
     const exponent = (field >> fraction) & largest;
     const above = field & mask;
-    const empty = above === 0 && (lowOnly || bits.low === 0);
+    const empty = above === 0 && (lowOnly || bits.word3 === 0);
     if (exponent === largest && !empty) return "NaN";
     let output = createText();
     if (field >> (size === 16 ? 15 : 31) !== 0) appendText(output, "-");
     if (exponent === largest) appendText(output, "Infinity");
     else if (exponent === 0 && empty) appendText(output, "0");
     else {
-        let significand = lowOnly ? wideWord(above) : addWide(shiftLeftWide(wideWord(above), 32), wideWord(bits.low));
+        let significand = lowOnly ? wideWord(above) : addWide(shiftLeftWide(wideWord(above), 32), wideWord(bits.word3));
         if (exponent !== 0) significand = addWide(significand, shiftLeftWide(wideWord(1), width));
         const power: uint32 = exponent === 0 ? 1 : exponent;
         let interval = new Interval(significand, power, bias + width, empty && exponent > 1);

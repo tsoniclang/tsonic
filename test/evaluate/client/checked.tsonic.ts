@@ -56,7 +56,7 @@ class Answers implements Evidence {
     index(constant: ConstantId): uint32 | null {
         const row: Constant = this.rows.constants.at(constant);
         if (!is<ScalarConstant>(row)) throw new Error("The index is not a number");
-        return row.value.bits.low;
+        return row.value.bits.word3;
     }
     filled(origin: Origin): Span { return this.span(origin); }
     place(origin: Origin): Span { return this.span(origin); }

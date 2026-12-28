@@ -37,7 +37,7 @@ function magnitude(words: uint32[], negative: boolean): Wide {
 export function wideWord(value: uint32): Wide { return new Wide([value], false); }
 
 export function wideInteger(bits: NumericBits): Wide {
-    return new Wide([bits.low, bits.high], false);
+    return new Wide([bits.word3, bits.word2, bits.word1, bits.word0], false);
 }
 
 export function lowWord(value: Wide): uint32 {
@@ -45,11 +45,18 @@ export function lowWord(value: Wide): uint32 {
     return value.negative ? uint32(radix - uint64(low)) : low;
 }
 
+function nextWord(value: Wide, index: uint32, carry: boolean): uint32 {
+    const part = word(value.words, index);
+    if (!value.negative) return part;
+    return carry ? uint32(radix - uint64(part)) : ~part;
+}
+
 export function wideBits(value: Wide): NumericBits {
-    let high = word(value.words, 1);
-    const low = lowWord(value);
-    if (value.negative) high = low === 0 ? uint32(radix - uint64(high)) : ~high;
-    return new NumericBits(high, low);
+    const last = lowWord(value);
+    const third = nextWord(value, 1, last === 0);
+    const second = nextWord(value, 2, (last | third) === 0);
+    const first = nextWord(value, 3, (last | third | second) === 0);
+    return new NumericBits(first, second, third, last);
 }
 
 function leadingZeros(value: uint32): uint32 {
@@ -71,7 +78,7 @@ export function wideLength(value: Wide): uint32 {
 export function truncateWide(value: float64): Wide | null {
     let codec = createFloatCodec();
     const packed = packFloat(codec, value, false);
-    const bits = (uint64(packed.high) << 32) | uint64(packed.low);
+    const bits = (uint64(packed.word2) << 32) | uint64(packed.word3);
     const exponent = uint32((bits >>> 52) & 2047);
     if (exponent === 2047) return null;
     if (exponent < 1023) return wideWord(0);

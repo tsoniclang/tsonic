@@ -31,7 +31,7 @@ import { Expecting, ListParts, UnpackingList } from "../rows/statements.js";
 
 function written(context: Context, rows: mut<TypedRows>, node: NodeId, position: uint32): ExpressionId {
     const type = context.headers.types().existingPrimitive(kindUInt32);
-    return rows.expression(node, type, Scalar.number(domainUInt32, new NumericBits(0, position)));
+    return rows.expression(node, type, Scalar.number(domainUInt32, new NumericBits(0, 0, 0, position)));
 }
 
 // Whether there is an element at the position.

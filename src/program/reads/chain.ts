@@ -1,5 +1,6 @@
+import { BitIndex } from "../../base/identity/bit-index.js";
 import { Id } from "../../base/identity/id.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
+import { NumericBits } from "../../platform/bits.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Edge, wayCompleted, wayNo, wayYes } from "../../core/bodies/edge.js";
 import { FirstStore, Install, Possible, Replace, type RouteId, type StartId } from "../../core/bodies/release.js";
@@ -53,22 +54,23 @@ export class Chain {
 }
 
 // A key is a value, not the position of a literal occurrence. Within
-// one domain the two words of an integer or truth are its exact value.
+// one domain the four words of an integer or truth are its exact value.
 class Keys {
-    private words: PairIndex;
+    private words: BitIndex;
     private texts: TextIndex;
 
     constructor() {
-        this.words = new PairIndex();
+        this.words = new BitIndex();
         this.texts = new TextIndex(0xffff_ffff);
     }
 
     add(this: mut<Keys>, program: Program, key: ConstantId | TypeId): boolean {
-        if (is<Id<TypeRow>>(key)) return this.words.insert(key.position, 0, 0) === null;
+        const next = this.words.count();
+        if (is<Id<TypeRow>>(key)) return this.words.intern(new NumericBits(0, 0, 0, key.position)) === next;
         const value = program.value(key);
         if (is<ScalarConstant>(value)) {
             const bits = value.value.bits;
-            return this.words.insert(bits.high, bits.low, 0) === null;
+            return this.words.intern(bits) === next;
         }
         if (!is<TextConstant>(value)) return false;
         const before = this.texts.count();

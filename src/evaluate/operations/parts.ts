@@ -107,13 +107,13 @@ class Elements {
         this.name(machine, source.types(), element, count);
         this.keep(machine, count, skipped, tail);
         const counter = this.row.count;
-        if (counter !== null) give(machine, counter, plainCell(Scalar.number(domainUInt32, new NumericBits(0, count))));
+        if (counter !== null) give(machine, counter, plainCell(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, count))));
     }
 }
 
 // Two views of the same elements.
 function split(machine: mut<Machine>, source: Source, code: Verified, operation: Split): Fault | null {
-    const at = scalarAt(machine, source, code, operation.at).bits.low;
+    const at = scalarAt(machine, source, code, operation.at).bits.word3;
     const place = location(takeSlot(machine, code, operation.source));
     const count = countAt(machine, source, place);
     if (at > count) {
@@ -166,7 +166,7 @@ export function advance(machine: mut<Machine>, source: Source, account: mut<Acco
     } else if (is<Element>(item)) {
         if (position >= countAt(machine, source, place)) return false;
         machine.traversal(true);
-        give(machine, item.at, plainCell(Scalar.number(domainUInt32, new NumericBits(0, position))));
+        give(machine, item.at, plainCell(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, position))));
     } else {
         const type = code.body.rows.slots.at(request.source).type;
         const cell = present(machine, source, new Spot(place, receiver.arm), type);

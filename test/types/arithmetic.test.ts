@@ -12,7 +12,7 @@ import { test } from "node:test";
 
 function raw(input: bigint, width: number): NumericBits {
     const reduced = BigInt.asUintN(width, input);
-    return new NumericBits(Number(reduced >> 32n), Number(reduced & 0xffff_ffffn));
+    return new NumericBits(0, 0, Number(reduced >> 32n), Number(reduced & 0xffff_ffffn));
 }
 
 function value(calculation: Calculation, result: NumericBits | null) {
@@ -22,7 +22,7 @@ function value(calculation: Calculation, result: NumericBits | null) {
         return fault;
     }
     assert.equal(fault, null);
-    return (BigInt(result.high) << 32n) | BigInt(result.low);
+    return (BigInt(result.word2) << 32n) | BigInt(result.word3);
 }
 
 test("integer operations preserve fixed-width signedness and fault independently of host arithmetic", () => {

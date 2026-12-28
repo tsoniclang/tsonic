@@ -2,6 +2,8 @@ import { bindProviders } from "../../signatures/relations/providers.js";
 import { admitNative } from "./native.js";
 import { requestsOf } from "./requests.js";
 import { validateProgram } from "./validation.js";
+import { packedStorage } from "./packed-addresses.js";
+import { checkPacking } from "./packed-layouts.js";
 import { checkedAttributes } from "./attributes.js";
 import { checkDevices } from "./device.js";
 import { Id } from "../../base/identity/id.js";
@@ -209,14 +211,17 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     if (!bindings.syntax().admitPass(chargePublication, reports)) return null;
     const offsets = bindings.syntax().offsets();
     const locations = sites(bindings.syntax(), offsets, start.places, rows.modules);
+    const attributes = checkedAttributes(bindings, rows, requests.late, reports);
+    if (attributes === null || !checkPacking(bindings, tasks, attributes, reports)) return null;
     let types = move(tasks).intoTypes();
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
     names(bindings, types, rows);
     let program = new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.main);
-    const attributes = checkedAttributes(bindings, program.rows, requests.late, reports);
-    if (attributes === null) return null;
     program.attributes = move(attributes);
+    const placements = packedStorage(program, bindings, reports);
+    if (placements === null) return null;
+    program.placements = move(placements);
     const kernels = prepareKernels(program, bindings, reports);
     if (kernels === null) return null;
     program.kernels = move(kernels);

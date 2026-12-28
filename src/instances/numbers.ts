@@ -160,7 +160,7 @@ export class Numbers {
         const left = this.value(types, map, op.left);
         const right = this.value(types, map, op.right);
         const width = shiftWidth(operation);
-        if (width !== null && right !== null && right.low >= width) return new InvalidShift(width, right.low);
+        if (width !== null && right !== null && right.word3 >= width) return new InvalidShift(width, right.word3);
         if (left !== null && right !== null && !platformPower(op.operator, op.domain)) {
             let calculation = new Calculation();
             const result = calculation.calculate(op.operator, op.domain, op.policy, left, right);

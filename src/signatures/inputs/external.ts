@@ -19,10 +19,10 @@ import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import { boundedSignature, type ExternalHead } from "./bounded.js";
 import { RuntimeSignature, runtimeEffects } from "./runtime.js";
 import { Supply } from "./supply.js";
-import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindSlice, kindString,
+import { type Kind, kindBoolean, kindNever, kindSlice, kindString,
     kindCallable, kindUInt32, kindUInt64, kindUInt8, kindFloat16, kindBFloat16, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
 import { SourceText } from "../../platform/text.js";
-import { numberIn } from "../../types/domains/numbers.js";
+import { numberIn, signedInteger } from "../../types/domains/numbers.js";
 import type { Types } from "../../types/formation/formation.js";
 import { implicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
@@ -125,6 +125,9 @@ class Whole {
                 this.independent = false;
                 this.thread = fact.position;
             }
+        }
+        if (this.requires === null && item.place.start === null) {
+            this.requires = new Requires(new Residual("Check the native preconditions"));
         }
     }
 }
@@ -238,7 +241,8 @@ function has(types: Types, type: TypeId, value: AllowedValue): boolean {
 }
 
 function signed(kind: Kind): boolean {
-    return kind.same(kindInt8) || kind.same(kindInt16) || kind.same(kindInt32) || kind.same(kindInt64);
+    const domain = numeric(kind);
+    return domain !== null && signedInteger(domain);
 }
 
 // One input of the operation, or its receiver.
@@ -476,15 +480,16 @@ function fixedMember(whole: Whole, bindings: Bindings, head: ExternalHead, types
     return true;
 }
 
-function operationEffects(whole: Whole, ends: boolean | null, independent: boolean, requires: Requires, link: ForeignLink | null): OperationRule {
+function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink | null): OperationRule {
     const unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
-        : null;
-    const condition = requires.condition;
+        : whole.independent === null ? "the native declaration does not state a calling thread"
+        : whole.requires === null ? "the native declaration does not state its caller obligations" : null;
+    const condition = whole.requires === null ? null : whole.requires.condition;
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.body) : null;
     const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported, link, whole.fixed);
     const failures = new Failures(whole.fails, whole.execution, whole.close);
     const platform = new OperationPlatform(device, whole.runtime, whole.noResultCalls);
-    return new OperationRule(failures, ends, independent, support, platform);
+    return new OperationRule(failures, ends, whole.independent ?? false, support, platform);
 }
 
 function acceptsInput(types: Types, input: Input, item: Item, whole: Whole, residual: boolean): ParameterRule | null {
@@ -525,17 +530,17 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     if (!reports.admitWork(chargeHeaders, count + 1, site) || !reports.admitWork(chargeHeaders, item.count(), site)) return null;
     const whole = new Whole(item);
     const link = whole.link.checked();
-    const requires = whole.requires ?? (item.place.start === null ? new Requires(new Residual("Check the native preconditions")) : null);
-    const independent = whole.independent;
-    if (independent === null && whole.link.stated()) return invalidContract(reports, site);
-    if (independent === null) {
+    const requires = whole.requires;
+    if ((whole.independent === null || requires === null)
+        && (whole.link.stated() || whole.runtime !== null || whole.device || whole.fixed)) return invalidContract(reports, site);
+    if (whole.independent === null && item.place.start === null) {
         reports.report(Finding.plain(issueEXTERNAL01, site, null));
         return null;
     }
     const result = types.resultType(signature);
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
     const arity = typeParameterCount(syntax, node);
-    if (!placed(item, count, arity, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition)
+    if (!placed(item, count, arity, head.receiver !== null) || (requires !== null && is<AboveMinimum>(requires.condition))
         || (whole.link.stated() && (link === null || !foreignSignature(whole, head, types, arity)))
         || !boundedSignature(bindings, types, head, item, reports)
         || !fixedMember(whole, bindings, head, types, item)
@@ -551,7 +556,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         const plain = supportsCopy(types, type, implicitCopy, reports, site);
         if (reports.stopped()) return null;
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
-        const accepted = acceptsInput(types, input, item, whole, is<Residual>(requires.condition));
+        const accepted = acceptsInput(types, input, item, whole, requires !== null && is<Residual>(requires.condition));
         if (accepted === null) {
             const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
@@ -560,7 +565,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     }
     const places = placeRules(item, whole.noResultCalls, reports, site);
     if (!valid || places === null) return null;
-    const effects = operationEffects(whole, ends, independent, requires, link);
+    const effects = operationEffects(whole, ends, link);
     const key = whole.runtime;
     if (key !== null) {
         const shape = new RuntimeSignature(key, head.declaration, signature, result, arity);

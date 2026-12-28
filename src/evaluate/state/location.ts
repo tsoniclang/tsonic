@@ -188,7 +188,7 @@ function follow(machine: Machine, source: Source, code: Verified, spot: Spot, st
     // The only other step is through a shared value or a guard, both prohibited in the machine.
     if (!is<ElementStep>(step)) throw new Error("No shared value exists in the compiler");
     const at = step.index;
-    const index = scalar(is<Id<Slot>>(at) ? slotCell(machine, code, at).value : flat(source.value(at))).bits.low;
+    const index = scalar(is<Id<Slot>>(at) ? slotCell(machine, code, at).value : flat(source.value(at))).bits.word3;
     return elementAt(machine, source, location, index, step.type);
 }
 

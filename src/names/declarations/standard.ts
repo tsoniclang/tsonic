@@ -14,15 +14,17 @@ export const domainInt8 = new NumericDomain(0);
 export const domainInt16 = new NumericDomain(1);
 export const domainInt32 = new NumericDomain(2);
 export const domainInt64 = new NumericDomain(3);
-export const domainUInt8 = new NumericDomain(4);
-export const domainUInt16 = new NumericDomain(5);
-export const domainUInt32 = new NumericDomain(6);
-export const domainUInt64 = new NumericDomain(7);
-export const domainFloat16 = new NumericDomain(8);
-export const domainBFloat16 = new NumericDomain(9);
-export const domainFloat32 = new NumericDomain(10);
-export const domainFloat64 = new NumericDomain(11);
-export const numericTypes: uint32 = 12;
+export const domainInt128 = new NumericDomain(4);
+export const domainUInt8 = new NumericDomain(5);
+export const domainUInt16 = new NumericDomain(6);
+export const domainUInt32 = new NumericDomain(7);
+export const domainUInt64 = new NumericDomain(8);
+export const domainUInt128 = new NumericDomain(9);
+export const domainFloat16 = new NumericDomain(10);
+export const domainBFloat16 = new NumericDomain(11);
+export const domainFloat32 = new NumericDomain(12);
+export const domainFloat64 = new NumericDomain(13);
+export const numericTypes: uint32 = 14;
 
 export function domainAt(position: uint32): NumericDomain {
     if (position >= numericTypes) throw new Error("Expected a numeric type");
@@ -40,10 +42,12 @@ function spellingOf(domain: NumericDomain): NumericSpelling {
     if (domain.same(domainInt16)) return new NumericSpelling("int16", "Int16");
     if (domain.same(domainInt32)) return new NumericSpelling("int32", "Int32");
     if (domain.same(domainInt64)) return new NumericSpelling("int64", "Int64");
+    if (domain.same(domainInt128)) return new NumericSpelling("int128", "Int128");
     if (domain.same(domainUInt8)) return new NumericSpelling("uint8", "UInt8");
     if (domain.same(domainUInt16)) return new NumericSpelling("uint16", "UInt16");
     if (domain.same(domainUInt32)) return new NumericSpelling("uint32", "UInt32");
     if (domain.same(domainUInt64)) return new NumericSpelling("uint64", "UInt64");
+    if (domain.same(domainUInt128)) return new NumericSpelling("uint128", "UInt128");
     if (domain.same(domainFloat16)) return new NumericSpelling("float16", "Float16");
     if (domain.same(domainBFloat16)) return new NumericSpelling("bfloat16", "BFloat16");
     if (domain.same(domainFloat32)) return new NumericSpelling("float32", "Float32");
@@ -62,30 +66,30 @@ export class Library implements ImplicitlyCopyable {
 }
 
 // An array and a list have no names of their own. Only the brackets of a type write them.
-export const libraryArray = new Library(12);
-export const libraryList = new Library(13);
+export const libraryArray = new Library(14);
+export const libraryList = new Library(15);
 // A part of an array or a list. No value has this type, only a loan does.
-export const librarySlice = new Library(14);
-export const libraryIndex = new Library(15);
-export const libraryShared = new Library(16);
-export const libraryWeak = new Library(17);
-export const libraryAtomic = new Library(18);
-export const libraryMutex = new Library(19);
-export const libraryGuard = new Library(20);
-export const libraryTask = new Library(21);
-export const librarySequence = new Library(22);
-export const libraryAsyncSequence = new Library(23);
-export const libraryError = new Library(24);
-export const libraryMap = new Library(25);
-export const librarySet = new Library(26);
+export const librarySlice = new Library(16);
+export const libraryIndex = new Library(17);
+export const libraryShared = new Library(18);
+export const libraryWeak = new Library(19);
+export const libraryAtomic = new Library(20);
+export const libraryMutex = new Library(21);
+export const libraryGuard = new Library(22);
+export const libraryTask = new Library(23);
+export const librarySequence = new Library(24);
+export const libraryAsyncSequence = new Library(25);
+export const libraryError = new Library(26);
+export const libraryMap = new Library(27);
+export const librarySet = new Library(28);
 // A place in a text.
-export const libraryPosition = new Library(27);
-export const libraryRegExp = new Library(28);
+export const libraryPosition = new Library(29);
+export const libraryRegExp = new Library(30);
 // What a pattern has found in a text.
-export const libraryMatch = new Library(29);
+export const libraryMatch = new Library(31);
 // A value of a library whose type the library does not say.
-export const libraryUnknown = new Library(30);
-export const standardTypes: uint32 = 31;
+export const libraryUnknown = new Library(32);
+export const standardTypes: uint32 = 33;
 
 export function libraryAt(position: uint32): Library {
     if (position < numericTypes || position >= standardTypes) throw new Error("Expected a library type");

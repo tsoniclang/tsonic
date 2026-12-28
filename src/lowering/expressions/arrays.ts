@@ -30,7 +30,7 @@ import { constant, install, operand } from "../values/values.js";
 
 export function unsigned(frame: mut<Frame>, n: uint32): Taken {
     const type = frame.targets.primitive(kindUInt32);
-    return constant(frame, type, Scalar.number(domainUInt32, new NumericBits(0, n)));
+    return constant(frame, type, Scalar.number(domainUInt32, new NumericBits(0, 0, 0, n)));
 }
 
 export function extentOf(frame: mut<Frame>, term: TypeId): Taken {

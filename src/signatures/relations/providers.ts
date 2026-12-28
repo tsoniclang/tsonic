@@ -1,3 +1,5 @@
+import type { Item, Items } from "../../source/items.js";
+import { Fails, InputThread, ProgramThread, Keeps, Writes, Reenters, subjectReceiver, subjectWhole } from "../../source/facts.js";
 import { Member } from "../../syntax/nodes/expression.js";
 // Resolve the provider separately from the source contract. Resolve class identities before
 // comparing any member or function, including one declared earlier than its result class.
@@ -8,7 +10,7 @@ import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
 import { ClassValue, Family } from "../../names/declarations/symbol.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
-import { is, type mut, type uint32 } from "../../platform/core.js";
+import { type borrow, is, type mut, type uint32 } from "../../platform/core.js";
 import type { ExternalRules, ParameterRule } from "../../source/external.js";
 import { AboveMinimum, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, Residual, type Write } from "../../source/facts.js";
 import { Constructor, Routine } from "../../syntax/nodes/declaration.js";
@@ -47,8 +49,6 @@ function safeInput(source: ParameterRule, native: ParameterRule): boolean {
     const have = source.condition;
     if (is<AboveMinimum>(need) && !is<AboveMinimum>(have)) return false;
     if (is<Residual>(need) && (!is<Residual>(have) || need.text !== have.text)) return false;
-    if (native.retained && !source.retained) return false;
-    if (!covers(source.normal, native.normal) || !covers(source.failure, native.failure)) return false;
     if (native.plain !== source.plain) return false;
     if (native.byteCount === null ? source.byteCount !== null : source.byteCount === null || native.byteCount !== source.byteCount) return false;
     const limit = native.bound;
@@ -69,15 +69,51 @@ function safeInput(source: ParameterRule, native: ParameterRule): boolean {
     return true;
 }
 
-function safe(source: ExternalRules, native: ExternalRules): boolean {
+// Only the reader's statements are evidence against a separate contract.
+// In particular the fallback for an unbound direct call is never a statement.
+function permitsReentry(item: Item): boolean {
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        const fact = item.at(i).fact;
+        if (is<Reenters>(fact)) return fact.possible;
+    }
+    return true;
+}
+
+function honors(input: ParameterRule, fact: Keeps | Writes): boolean {
+    if (is<Keeps>(fact)) return !fact.possible || input.retained;
+    return covers(input.normal, fact.success) && covers(input.failure, fact.error);
+}
+
+function stated(source: ExternalRules, author: Item, reader: Item): boolean {
+    const have = source.effects;
+    for (let i: uint32 = 0; i < reader.count(); i += 1) {
+        const row = reader.at(i);
+        const fact = row.fact;
+        if (row.subject.same(subjectWhole)) {
+            if (is<InputThread>(fact) || (is<ProgramThread>(fact) && have.independent)) return false;
+            if (is<Reenters>(fact) && fact.possible && !permitsReentry(author)) return false;
+            if (is<Fails>(fact) && fact.possible) {
+                if (fact.name === "fails" && !have.mayFail) return false;
+                if (fact.name === "failslater" && !have.executionMayFail) return false;
+                if (fact.name === "failsclose" && !have.closeMayFail) return false;
+            }
+        } else if (is<Keeps | Writes>(fact)) {
+            if (row.subject.same(subjectReceiver)) {
+                if (source.receiver === null || !honors(source.receiver, fact)) return false;
+            } else if (!honors(source.parameter(row.position), fact)) return false;
+        }
+    }
+    return true;
+}
+
+function safe(source: ExternalRules, native: ExternalRules, author: Item, reader: Item): boolean {
     const need = native.effects;
     const have = source.effects;
     if (have.runtime !== null || have.foreign !== null || have.device !== null || have.fixed) return false;
     if (need.condition !== null && (have.condition === null || need.condition !== have.condition)) return false;
-    if (need.unsupported !== null || (!need.independent && have.independent)) return false;
-    if ((need.mayFail && !have.mayFail) || (need.executionMayFail && !have.executionMayFail)
-        || (need.closeMayFail && !have.closeMayFail) || (!(have.ends ?? true) && (need.ends ?? true))) return false;
+    if (!(have.ends ?? true) && (need.ends ?? true)) return false;
     if (source.parameterCount() !== native.parameterCount()) return false;
+    if (!stated(source, author, reader)) return false;
     if (source.receiver === null || native.receiver === null) {
         if (source.receiver !== null || native.receiver !== null) return false;
     } else if (!safeInput(source.receiver, native.receiver)) return false;
@@ -99,8 +135,11 @@ function equivalent(sides: Sides, id: DeclarationId, target: DeclarationId, form
     if (!is<CallableHeader>(source) || !is<CallableHeader>(reader)) return false;
     const a = source.external;
     const b = reader.external;
-    return a !== null && b !== null && forms.callable(sides, id, target)
-        && safe(sides.headers.rules(a), sides.headers.rules(b));
+    const items: borrow<Items> = sides.bindings.syntax().items;
+    const author = items.placed(sides.bindings.definition(id).position);
+    const provider = items.placed(sides.bindings.definition(target).position);
+    return a !== null && b !== null && author !== null && provider !== null && forms.callable(sides, id, target)
+        && safe(sides.headers.rules(a), sides.headers.rules(b), items.at(author), items.at(provider));
 }
 
 function candidate(sides: Sides, id: DeclarationId, forms: Forms): Family | null {

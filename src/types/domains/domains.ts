@@ -2,15 +2,15 @@ import { Id } from "../../base/identity/id.js";
 import { Error, is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import type { ConversionRule as ConversionName, TypeKind } from "../../platform/vocabulary.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
-import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
+import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32,
+    domainUInt64, domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain,
     domainAt, libraryAt, numericTypes, standardTypes, Library } from "../../names/declarations/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
     readonly position: uint32;
-    constructor(position: uint32) { this.position = position; }
+    constructor(position: uint32) { this.position = standardTypes + position; }
 }
 
 // A classification for queries. The interned type itself carries its own constituents.
@@ -38,10 +38,12 @@ export const kindInt8 = new Kind(domainInt8);
 export const kindInt16 = new Kind(domainInt16);
 export const kindInt32 = new Kind(domainInt32);
 export const kindInt64 = new Kind(domainInt64);
+export const kindInt128 = new Kind(domainInt128);
 export const kindUInt8 = new Kind(domainUInt8);
 export const kindUInt16 = new Kind(domainUInt16);
 export const kindUInt32 = new Kind(domainUInt32);
 export const kindUInt64 = new Kind(domainUInt64);
+export const kindUInt128 = new Kind(domainUInt128);
 export const kindFloat16 = new Kind(domainFloat16);
 export const kindBFloat16 = new Kind(domainBFloat16);
 export const kindFloat32 = new Kind(domainFloat32);
@@ -66,25 +68,25 @@ export const kindRegExp = new Kind(libraryRegExp);
 export const kindMatch = new Kind(libraryMatch);
 export const kindUnknown = new Kind(libraryUnknown);
 
-export const kindBoolean = new Kind(new Builtin(31));
-export const kindString = new Kind(new Builtin(32));
-export const kindChar = new Kind(new Builtin(33));
-export const kindNever = new Kind(new Builtin(34));
-export const kindAbsence = new Kind(new Builtin(35));
-export const kindVoid = new Kind(new Builtin(36));
+export const kindBoolean = new Kind(new Builtin(0));
+export const kindString = new Kind(new Builtin(1));
+export const kindChar = new Kind(new Builtin(2));
+export const kindNever = new Kind(new Builtin(3));
+export const kindAbsence = new Kind(new Builtin(4));
+export const kindVoid = new Kind(new Builtin(5));
 // One entry of a map or a set, or none. Only the compiler has values of this type.
-export const kindEntry = new Kind(new Builtin(37));
-export const kindSelf = new Kind(new Builtin(38));
-export const kindTypeConstructor = new Kind(new Builtin(39));
-export const kindStaticValue = new Kind(new Builtin(40));
-export const kindCallable = new Kind(new Builtin(41));
-export const kindUnion = new Kind(new Builtin(42));
-export const kindRecord = new Kind(new Builtin(43));
-export const kindNominal = new Kind(new Builtin(44));
-export const kindInterface = new Kind(new Builtin(45));
-export const kindWildcard = new Kind(new Builtin(46));
-export const kindVariable = new Kind(new Builtin(47));
-export const kindApplication = new Kind(new Builtin(48));
+export const kindEntry = new Kind(new Builtin(6));
+export const kindSelf = new Kind(new Builtin(7));
+export const kindTypeConstructor = new Kind(new Builtin(8));
+export const kindStaticValue = new Kind(new Builtin(9));
+export const kindCallable = new Kind(new Builtin(10));
+export const kindUnion = new Kind(new Builtin(11));
+export const kindRecord = new Kind(new Builtin(12));
+export const kindNominal = new Kind(new Builtin(13));
+export const kindInterface = new Kind(new Builtin(14));
+export const kindWildcard = new Kind(new Builtin(15));
+export const kindVariable = new Kind(new Builtin(16));
+export const kindApplication = new Kind(new Builtin(17));
 
 export function numeric(kind: Kind): NumericDomain | null { return kind.domain(); }
 
@@ -149,7 +151,7 @@ export function libraryKind(declaration: CoreDeclaration): Kind {
 
 export function atomicDomain(kind: Kind): boolean {
     const value = numeric(kind);
-    return kind.same(kindBoolean) || (value !== null && !floating(value));
+    return kind.same(kindBoolean) || (value !== null && !floating(value) && !value.same(domainInt128) && !value.same(domainUInt128));
 }
 
 class ConversionRule implements ImplicitlyCopyable {

@@ -27,7 +27,7 @@ function prepare(text = chain) {
         return pending;
     };
     const answer = (id: HeaderId, reply: PrerequisiteAnswer) => headers.complete(bindings, id, reply, reports);
-    const term = (n: number, domain = domainUInt32) => numericTerm(headers.editTypes(), domain, new NumericBits(0, n));
+    const term = (n: number, domain = domainUInt32) => numericTerm(headers.editTypes(), domain, new NumericBits(0, 0, 0, n));
     const publish = () => {
         if (headers.taskCount()) assert.ok(headers.validate(bindings, reports));
         assert.ok(headers.finishDomains(bindings, reports));
@@ -194,7 +194,7 @@ test("failed admission while answering a request cannot produce an empty success
     assert.ok(key);
     const pending = headers.state(key).pending();
     assert.ok(pending);
-    const term = numericTerm(headers.editTypes(), domainInt32, new NumericBits(0, 0xffff_ffff));
+    const term = numericTerm(headers.editTypes(), domainInt32, new NumericBits(0, 0, 0, 0xffff_ffff));
     const reply = PrerequisiteAnswer.constant(pending, bindings.declarationAt(2), term);
     const state = headers.complete(bindings, key, reply, reports);
     assert.equal(state.failure()?.position, pending.site().position);

@@ -71,8 +71,8 @@ function places(machine: mut<Machine>, source: Source, code: Verified, operation
     const relation = operation.relation;
     if (relation.same(relationEqual)) return answer(machine, operation.result, left.offset === right.offset);
     if (relation.same(relationNotEqual)) return answer(machine, operation.result, left.offset !== right.offset);
-    const first = new NumericBits(0, left.offset);
-    const second = new NumericBits(0, right.offset);
+    const first = new NumericBits(0, 0, 0, left.offset);
+    const second = new NumericBits(0, 0, 0, right.offset);
     const holds = machine.calculation.compare(orderOf(relation), domainUInt32, first, second);
     return answer(machine, operation.result, holds);
 }
@@ -84,7 +84,7 @@ function equal(machine: Machine, source: Source, code: Verified, subject: PlainS
     if (subject.same(compareIdentity)) return objectOf(machine, left).same(objectOf(machine, right));
     // Truth values and indexes.
     if (!is<Scalar>(left) || !is<Scalar>(right)) throw new Error("Expected a number or a truth value");
-    return left.bits.low === right.bits.low;
+    return left.bits.word3 === right.bits.word3;
 }
 
 function compare(machine: mut<Machine>, source: Source, code: Verified, operation: Compare): boolean {
@@ -103,7 +103,7 @@ function compare(machine: mut<Machine>, source: Source, code: Verified, operatio
 
 function bound(machine: Machine, source: Source, code: Verified, bound: Bound): Fault | null {
     const position = scalarAt(machine, source, code, bound.index).bits;
-    return position.high === 0 && bound.comparison.permits(position.low, scalarAt(machine, source, code, bound.length).bits.low) ? null : faultBounds;
+    return (position.word0 | position.word1 | position.word2) === 0 && bound.comparison.permits(position.word3, scalarAt(machine, source, code, bound.length).bits.word3) ? null : faultBounds;
 }
 
 function test(machine: Machine, source: Source, code: Verified, operation: Test): boolean {

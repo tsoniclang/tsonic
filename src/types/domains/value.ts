@@ -15,14 +15,14 @@ export class Scalar implements ImplicitlyCopyable {
     }
 
     static number(domain: NumericDomain, bits: NumericBits): Scalar { return new Scalar(new Kind(domain), bits); }
-    static character(value: uint32): Scalar { return new Scalar(kindChar, new NumericBits(0, value)); }
-    static logical(value: boolean): Scalar { return new Scalar(kindBoolean, value ? new NumericBits(0, 1) : zeroBits); }
+    static character(value: uint32): Scalar { return new Scalar(kindChar, new NumericBits(0, 0, 0, value)); }
+    static logical(value: boolean): Scalar { return new Scalar(kindBoolean, value ? new NumericBits(0, 0, 0, 1) : zeroBits); }
     static absent(): Scalar { return new Scalar(kindAbsence, zeroBits); }
 
-    booleanValue(): boolean | null { return this.kind.same(kindBoolean) ? this.bits.low === 1 : null; }
+    booleanValue(): boolean | null { return this.kind.same(kindBoolean) ? this.bits.word3 === 1 : null; }
 }
 
-export const zeroBits = new NumericBits(0, 0);
+export const zeroBits = new NumericBits(0, 0, 0, 0);
 const trueScalar = Scalar.logical(true);
 const falseScalar = Scalar.logical(false);
 

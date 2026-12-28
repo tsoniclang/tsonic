@@ -273,9 +273,12 @@ export class NodeId {
     readonly position: uint32;
 }
 export class NumericBits {
-    private readonly brand: void; constructor(high: uint32, low: uint32);
-    readonly low: uint32;
-    readonly high: uint32;
+    private readonly brand: void; constructor(word0: uint32, word1: uint32, word2: uint32, word3: uint32);
+    readonly word0: uint32;
+    readonly word1: uint32;
+    readonly word2: uint32;
+    readonly word3: uint32;
+    same(other: NumericBits): boolean;
 }
 export class NumericDomain {
     private constructor(); private readonly brand: void;

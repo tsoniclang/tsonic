@@ -122,7 +122,7 @@ function decoded(bytes: Uint32Vector): string | null {
     return finishText(output);
 }
 
-function numberOf(value: uint32, domain: NumericDomain): Scalar { return Scalar.number(domain, new NumericBits(0, value)); }
+function numberOf(value: uint32, domain: NumericDomain): Scalar { return Scalar.number(domain, new NumericBits(0, 0, 0, value)); }
 
 // Reads the inputs of one operation and writes its result.
 export class TextCall {
@@ -152,7 +152,7 @@ export class TextCall {
     private number(machine: mut<Machine>, source: Source, position: uint32): uint32 {
         const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, position));
         if (!is<Scalar>(value)) throw new Error("Expected a number");
-        return value.bits.low;
+        return value.bits.word3;
     }
 
     // Null stands for the `null` of the result.
@@ -221,7 +221,7 @@ export class TextCall {
             const value = this.element(machine, source, list, position, kindUInt8);
             // fromBytes takes only a slice of uint8.
             if (!is<Scalar>(value)) throw new Error("Expected a byte");
-            bytes.append(value.bits.low);
+            bytes.append(value.bits.word3);
         }
         const text = decoded(bytes);
         return text === null ? this.give(machine, source, null) : this.words(machine, source, account, text);
@@ -331,7 +331,7 @@ export class TextCall {
         if (common === null) return null;
         if (!operation.same(builtCompare)) return this.give(machine, source, truth(common === length));
         const relation = orderAt(text, other, common);
-        const sign = relation === 0 ? new NumericBits(0, 0) : relation > 0 ? new NumericBits(0, 1) : new NumericBits(0, 0xffff_ffff);
+        const sign = relation === 0 ? new NumericBits(0, 0, 0, 0) : relation > 0 ? new NumericBits(0, 0, 0, 1) : new NumericBits(0, 0, 0, 0xffff_ffff);
         return this.give(machine, source, Scalar.number(domainInt32, sign));
     }
 

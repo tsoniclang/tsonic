@@ -143,8 +143,9 @@ test("type vocabulary positions follow the standard domains, libraries and built
     const end = (name: string) => Number(standard.match(new RegExp("const " + name + ": uint32 = (\\d+)"))?.[1]);
     const numbers = end("numericTypes"), families = end("standardTypes");
     assert.ok(0 < numbers && numbers < families && families < rows.length && numbers <= 32);
+    assert.match(types, /class Builtin\b[^}]*this\.position = standardTypes \+ position;/);
     for (const [index, [, name, group, position]] of rows.entries()) {
-        assert.equal(Number(position), index, name);
+        assert.equal(Number(position) + (group === "Builtin" ? families : 0), index, name);
         assert.equal(group, index < numbers ? "NumericDomain" : index < families ? "Library" : "Builtin", name);
     }
     assert.deepEqual(rows.slice(-2).map(row => row[1]), ["kindVariable", "kindApplication"]);

@@ -390,6 +390,16 @@ test("a binding keeps the reader identity and checks the provider before use", (
         return project;
     }
     check(input(count));
+    const unknown = {thread: undefined, requires: undefined};
+    check(input(count, unknown));
+    check(input(count.replace("binds:", "fails:false, binds:"), unknown));
+    const direct = count.replace("return count()", "return provider()");
+    check(input(direct, unknown), "LINK10");
+    check(input(direct, {thread:undefined}), "LINK10");
+    check(input(direct, {requires:undefined}), "LINK10");
+    check(input(count, {thread:"program", requires:undefined}), "EXTERNAL02");
+    check(input(count, {thread:undefined, requires:{text:"Hold the lock"}}), "EXTERNAL02");
+    check(input(count.replace("binds:", "reenters:false, binds:"), {...unknown, reenters:true}), "EXTERNAL02");
     check(input(count, {}, "int32"), "EXTERNAL02");
     check(input(count, {thread:"program"}), "EXTERNAL02");
     check(input(count.replace("binds:", 'fails:false, binds:'), {fails:true}), "EXTERNAL02");

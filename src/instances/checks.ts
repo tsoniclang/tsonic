@@ -75,9 +75,9 @@ export class Dimensions {
 
     // Whether the place of a split or an end of a slice is right or not known.
     part(at: NumericBits | null, size: uint32 | null, origin: Origin, input: uint32, reports: mut<Reports>): boolean {
-        if (at === null || size === null || at.low <= size) return true;
+        if (at === null || size === null || at.word3 <= size) return true;
         const sites = this.sites.part(origin, input);
-        reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, at.low));
+        reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, at.word3));
         return false;
     }
 
@@ -166,9 +166,9 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             const index = numbers.value(types, map, op.index);
             const size = numbers.value(types, map, op.length);
             if (index === null || size === null) continue;
-            if (op.comparison.permits(index.low, size.low)) map.prove(i);
+            if (op.comparison.permits(index.word3, size.word3)) map.prove(i);
             else {
-                dimensions.bound(index.low, size.low, op, row.origin, reports);
+                dimensions.bound(index.word3, size.word3, op, row.origin, reports);
                 valid = false;
             }
         } else if (is<Split>(op)) {

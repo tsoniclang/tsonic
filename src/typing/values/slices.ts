@@ -104,9 +104,9 @@ export function inside(context: Context, rows: TypedRows, node: NodeId, inputs: 
     for (let position: uint32 = 1; position < inputs.count(); position += 1) {
         const id = inputs.at(position);
         const value = rows.known.constant(rows.expressions, id);
-        if (!is<Scalar>(value) || value.bits.low <= size) continue;
+        if (!is<Scalar>(value) || value.bits.word3 <= size) continue;
         const site: TypedExpression = rows.expressions.at(id);
-        reports.report(Finding.difference(issueINDEX01, syntax.span(site.node), syntax.span(node), size, value.bits.low));
+        reports.report(Finding.difference(issueINDEX01, syntax.span(site.node), syntax.span(node), size, value.bits.word3));
         return false;
     }
     return true;

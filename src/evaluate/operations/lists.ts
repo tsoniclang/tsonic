@@ -74,7 +74,7 @@ export class ListCall {
         // List indices, lengths and spare counts have the type uint32.
         const value = takeFlat(machine, source, this.code, inputOf(this.code, this.call, input));
         if (!is<Scalar>(value)) throw new Error("Expected a number");
-        return value.bits.low;
+        return value.bits.word3;
     }
 
     private result(machine: mut<Machine>, cell: Cell): void {
@@ -218,7 +218,7 @@ export class ListCall {
         }
         if (operation.same(builtCount)) {
             const count = countAt(machine, source, place);
-            this.result(machine, plainCell(Scalar.number(domainUInt32, new NumericBits(0, count))));
+            this.result(machine, plainCell(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, count))));
             machine.advance(source);
             return null;
         }

@@ -139,7 +139,7 @@ export function asked(types: Types, expected: TypeId): TypeId | null {
 }
 
 export function countOf(context: mut<Context>, count: uint32): TypeId {
-    return context.headers.editTypes().constant(Scalar.number(domainUInt32, new NumericBits(0, count)));
+    return context.headers.editTypes().constant(Scalar.number(domainUInt32, new NumericBits(0, 0, 0, count)));
 }
 
 export function arrayOf(context: mut<Context>, element: TypeId, count: uint32): TypeId {
@@ -244,7 +244,7 @@ export class Subscript implements ImplicitlyCopyable {
             return null;
         }
         const fact = rows.known.constant(rows.expressions, index);
-        const known = is<Scalar>(fact) && domain.same(kindUInt32) ? fact.bits.low : null;
+        const known = is<Scalar>(fact) && domain.same(kindUInt32) ? fact.bits.word3 : null;
         const size = extent === null ? null : types.size(extent);
         const finding = indexLimit(syntax, left.node, right.node, size, known);
         if (finding !== null) {

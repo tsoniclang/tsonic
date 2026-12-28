@@ -126,7 +126,7 @@ test("the ordinary host sources execute for each indexing convention", async () 
                 let codec = createFloatCodec();
                 const single = packFloat(codec, 1.5, true);
                 const pair = packFloat(codec, 1.5, false);
-                if (single.high !== 0 || single.low !== 0x3fc0_0000 || pair.high !== 0x3ff8_0000 || pair.low !== 0)
+                if (single.word2 !== 0 || single.word3 !== 0x3fc0_0000 || pair.word2 !== 0x3ff8_0000 || pair.word3 !== 0)
                     throw new Error("pack");
                 if (binaryDigits(0, 0x3fc0_0000, true) !== "1.5" || binaryDigits(0x3ff8_0000, 1, false) !== "1.5")
                     throw new Error("unpack");
@@ -165,7 +165,7 @@ function wideCases() {
             ["invertWide(a)", ~a], ["shiftRightWide(a, 37)", a >> 37n],
             ["shiftLeftWide(a, 65)", a << 65n], ["shiftRightWide(a, 300)", a >> 300n],
             ["unsignedWide(a, 35)", BigInt.asUintN(35, a)], ["signedWide(a, 33)", BigInt.asIntN(33, a)],
-            ["wideInteger(wideBits(a))", BigInt.asUintN(64, a)]
+            ["wideInteger(wideBits(a))", BigInt.asUintN(128, a)]
         ];
         cases.push(`{
             const a = ${wide(a)};

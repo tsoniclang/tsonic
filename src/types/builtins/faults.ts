@@ -9,14 +9,15 @@ import { modeChecked, type NumericConversion, type NumericOperation } from "../d
 
 // Whether an operation on numbers can fail. An operand that is not known is null, and can be any number of its domain.
 
-function zero(bits: NumericBits): boolean { return bits.low === 0 && bits.high === 0; }
+function zero(bits: NumericBits): boolean { return (bits.word0 | bits.word1 | bits.word2 | bits.word3) === 0; }
 
 function minusOne(bits: NumericBits, domain: NumericDomain): boolean {
     if (!signedInteger(domain)) return false;
     const width = widthOf(domain);
     const all: uint32 = 0xffff_ffff;
-    if (width < 32) return bits.low === (all >> (32 - width));
-    return bits.low === all && (width === 32 || bits.high === all);
+    if (width < 32) return bits.word3 === (all >> (32 - width));
+    if (width === 128) return (bits.word0 & bits.word1 & bits.word2 & bits.word3) === all;
+    return bits.word3 === all && (width === 32 || bits.word2 === all);
 }
 
 // The least number of a signed domain has no positive counterpart.
@@ -24,8 +25,9 @@ export function isMinimum(domain: NumericDomain, bits: NumericBits): boolean {
     if (!signedInteger(domain)) return false;
     const width = widthOf(domain);
     const sign: uint32 = 0x8000_0000;
-    if (width > 32) return bits.low === 0 && bits.high === sign;
-    return bits.low === (sign >> (32 - width));
+    if (width === 128) return bits.word0 === sign && (bits.word1 | bits.word2 | bits.word3) === 0;
+    if (width > 32) return bits.word3 === 0 && bits.word2 === sign;
+    return bits.word3 === (sign >> (32 - width));
 }
 
 function calculationFails(operation: NumericOperation, left: NumericBits, right: NumericBits | null): boolean {
@@ -50,12 +52,12 @@ export function arithmeticFails(operation: NumericOperation, left: NumericBits |
     if (left !== null && right !== null) return calculationFails(operation, left, right);
     const checked = operation.policy.same(modeChecked);
     if (shift(operator)) {
-        if (right === null || right.low >= widthOf(domain)) return true;
+        if (right === null || right.word3 >= widthOf(domain)) return true;
         return checked && operator.same(opShiftLeft) && !zero(right);
     }
     if (operator.same(opDivide)) return right === null || zero(right) || (checked && minusOne(right, domain));
     if (operator.same(opRemainder)) return right === null || zero(right);
-    if (operator.same(opPower) && right !== null && right.low <= 1) return false;
+    if (operator.same(opPower) && right !== null && right.word3 <= 1) return false;
     return checked;
 }
 

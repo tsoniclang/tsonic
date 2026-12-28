@@ -18,13 +18,13 @@ export function orderDestination(context: Context): Destination {
 
 function argument(context: Context, rows: TypedRows, id: ExpressionId): OrderArgument | null {
     const value = rows.known.constant(rows.expressions, id);
-    if (is<Scalar>(value)) return new MemoryOrder(value.bits.low);
+    if (is<Scalar>(value)) return new MemoryOrder(value.bits.word3);
     let current = id;
     while (rows.known.settled(current)) {
         const part = rows.expressions.at(current).meaning;
         if (is<StaticRead>(part)) {
             const types = context.headers.types();
-            return types.open(part.term) ? part.term : new MemoryOrder(types.staticValue(part.term).bits.low);
+            return types.open(part.term) ? part.term : new MemoryOrder(types.staticValue(part.term).bits.word3);
         }
         if (!is<Read>(part)) break;
         const source = rows.known.initializer(part.local);

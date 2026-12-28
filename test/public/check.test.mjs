@@ -200,7 +200,7 @@ test("a finding about an item of a library shows the name that it has there", ()
 test("a limit that is reached in a text of code has the place in the text", async () => {
     const [{ content }] = (await readCases()).filter(({ name }) => name === "code/text-positions:two-wrappers-behind-astral-text");
     const [finding] = content.refused;
-    const { limit } = api.checkSource(build(api, projectOf({ ...content, limits: { diagnostics: 0 } })));
+    const { limit } = api.checkSource(build(api, projectOf({ ...content, ambient: { app: ["lang:comptime", "lang:numbers"] }, limits: { diagnostics: 0 } })));
     assert.deepEqual([limit.dimension, limit.operation], ["diagnostics", "BIND04"]);
     const [{ start, end, text }] = limit.trail;
     assert.deepEqual([start, end], [finding.start, finding.end]);
@@ -273,7 +273,7 @@ test("nameItems always checks text and only resolves names in files reached for 
 test("an Unknown argument rules out none of the omitted kinds", () => {
     for (const type of ["Unknown", "boolean", "string"]) {
         for (const kind of ["text", "number", "truth", "list", "function", "object", "null"]) {
-            const text = `import {f} from "m"; export function run(x:${type}):void { f(x); }`;
+            const text = `import { Unknown } from "lang:interop"; import {f} from "m"; export function run(x:${type}):void { f(x); }`;
             const result = described(text, p => {
                 api.describeModule(p, "lib", "m", "m", "v");
                 api.declareItem(p, "f", "f", "f", `export declare function f(x:${type}):void;`);
@@ -475,7 +475,8 @@ test("throw converts only the native error identified by a reader, with the ordi
 });
 
 function addressSource(p, file, id) {
-    const source = "export declare class Address<T extends Plain> implements ImplicitlyCopyable {}";
+    const source = 'import { Plain, ImplicitlyCopyable, ThreadBound } from "lang:capabilities"; '
+        + 'export declare class Address<T extends Plain> implements ImplicitlyCopyable, ThreadBound {}';
     api.addModule(p, "app", file, Buffer.from(source));
     api.nameItems(p, "app", file, source);
     api.nameItem(p, "Address", id);
@@ -487,6 +488,7 @@ function addressSource(p, file, id) {
 
 test("the native reader and a source re-export use one Pointer identity in a Plain record", () => {
     const text = `
+        import { Plain } from "lang:capabilities";
         import type { Public } from "./pass";
         import type { Packet } from "socket";
         function requirePlain<T extends Plain>(v: T): void {}
@@ -537,7 +539,7 @@ test("a raw native field cannot turn a managed handle, a string or a list into P
         assert.equal(result.issue?.code, "IN10", JSON.stringify([field, result.issue, result.diagnostics]));
         assert.ok(["EXTERNAL02", "CAP03"].includes(result.issue.field), JSON.stringify(result.issue));
     }
-    const source = "export declare class Fake implements ImplicitlyCopyable, Plain { pad: uint8[8]; }";
+    const source = 'import { Plain, ImplicitlyCopyable } from "lang:capabilities"; ' + "export declare class Fake implements ImplicitlyCopyable, Plain { pad: uint8[8]; }";
     const result = described(source, p => {
         api.nameItems(p, "app", "entry.ts", source);
         api.nameItem(p, "Fake", "f");
@@ -547,7 +549,7 @@ test("a raw native field cannot turn a managed handle, a string or a list into P
 });
 
 test("source rules cannot claim a native error identity", () => {
-    const source = "export declare class Failure implements ImplicitlyCopyable {}";
+    const source = 'import { Plain, ImplicitlyCopyable } from "lang:capabilities"; ' + "export declare class Failure implements ImplicitlyCopyable {}";
     const result = described(source, p => {
         api.nameItems(p, "app", "entry.ts", source);
         api.nameItem(p, "Failure", "f");

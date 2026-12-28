@@ -1,4 +1,4 @@
-import { domainFloat16, domainFloat32, type NumericDomain } from "../../names/declarations/standard.js";
+import { domainBFloat16, domainFloat16, domainFloat32, type NumericDomain } from "../../names/declarations/standard.js";
 import { floating } from "./domains.js";
 import { type ArithmeticPolicy, type Fault, faultOverflow, faultConversionRange, faultShiftRange,
     faultZeroDivisor, faultBounds, modeChecked } from "./operators.js";
@@ -87,13 +87,15 @@ export class Calculation {
         if (!floating(destination)) return store(value, destination, mode.same(modeChecked)) ?? this.fail(faultOverflow);
         const negative = compareWide(value, wideWord(0)) < 0;
         const result = floatBits(negative ? negateWide(value) : value, wideWord(1), false, negative, destination);
-        if (result === null && destination.same(domainFloat16)) return new NumericBits(0, negative ? 0xfc00 : 0x7c00);
-        if (result === null) throw new Error("Fixed integer exceeds float range");
-        return result;
+        if (result !== null) return result;
+        if (destination.same(domainFloat16)) return new NumericBits(0, 0, 0, negative ? 0xfc00 : 0x7c00);
+        if (destination.same(domainBFloat16)) return new NumericBits(0, 0, 0, negative ? 0xff80 : 0x7f80);
+        if (destination.same(domainFloat32)) return new NumericBits(0, 0, 0, negative ? 0xff80_0000 : 0x7f80_0000);
+        throw new Error("Fixed integer exceeds float64 range");
     }
 
     equal(this: mut<Calculation>, left: NumericBits, right: NumericBits, domain: NumericDomain): boolean {
-        if (!floating(domain)) return left.high === right.high && left.low === right.low;
+        if (!floating(domain)) return left.same(right);
         const first = this.read(left, domain);
         return first === this.read(right, domain);
     }
@@ -125,9 +127,9 @@ export class Calculation {
         if (operator.same(opComplement)) return invertWide(left);
         if (second === null) throw new Error("Missing binary operand");
         if (shift(operator)) {
-            if (second.low >= widthOf(domain)) return this.fail(faultShiftRange);
-            if (operator.same(opShiftRightUnsigned)) return shiftRightWide(wideInteger(first), second.low);
-            return operator.same(opShiftLeft) ? shiftLeftWide(left, second.low) : shiftRightWide(left, second.low);
+            if (second.word3 >= widthOf(domain)) return this.fail(faultShiftRange);
+            if (operator.same(opShiftRightUnsigned)) return shiftRightWide(wideInteger(first), second.word3);
+            return operator.same(opShiftLeft) ? shiftLeftWide(left, second.word3) : shiftRightWide(left, second.word3);
         }
         const right = integer(second, domain);
         if (operator.same(opAdd)) return addWide(left, right);
@@ -146,7 +148,7 @@ export class Calculation {
     // Multiplies as often as the exponent has bits. A factor that does not fit makes the result too large as well, because it is
     // only formed if it is used.
     private power(this: mut<Calculation>, domain: NumericDomain, base: NumericBits, exponent: uint32, checked: boolean): NumericBits | null {
-        let result: NumericBits = new NumericBits(0, 1);
+        let result: NumericBits = new NumericBits(0, 0, 0, 1);
         let factor: NumericBits = base;
         let rest = exponent;
         while (rest !== 0) {
@@ -171,9 +173,10 @@ export class Calculation {
             const right: float64 = second === null ? 0 : this.read(second, domain);
             return this.rounded(floatOperation(operator, left, right), domain);
         }
-        if (operator.same(opPower) && second !== null) return this.power(domain, first, second.low, mode.same(modeChecked));
+        if (operator.same(opPower) && second !== null) return this.power(domain, first, second.word3, mode.same(modeChecked));
         const result = this.integerOperation(operator, domain, first, second);
         if (result === null) return null;
-        return store(result, domain, mode.same(modeChecked)) ?? this.fail(faultOverflow);
+        const check = mode.same(modeChecked) && !operator.same(opShiftRightUnsigned) && !operator.same(opComplement);
+        return store(result, domain, check) ?? this.fail(faultOverflow);
     }
 }

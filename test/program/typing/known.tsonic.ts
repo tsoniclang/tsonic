@@ -12,7 +12,7 @@ import { Calculation, Choice, Comparison, type ExpressionId, Negation, Read, Sho
 import { Local } from "../../../src/typing/rows/locals.js";
 
 function number(rows: mut<TypedRows>, value: uint32): ExpressionId {
-    const scalar = Scalar.number(domainInt32, new NumericBits(0, value));
+    const scalar = Scalar.number(domainInt32, new NumericBits(0, 0, 0, value));
     return rows.expression(new Id<Node>(0), new Id<TypeRow>(0), scalar);
 }
 

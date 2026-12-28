@@ -182,7 +182,7 @@ class BoundSites implements Sites {
 export function boundAtLength(insertion: boolean): boolean {
     let builder = createBuilder();
     const type = builder.types.primitive(kindUInt32);
-    const size = Scalar.number(domainUInt32, new NumericBits(0, 3));
+    const size = Scalar.number(domainUInt32, new NumericBits(0, 0, 0, 3));
     const n = builder.rows.constants.add(new ScalarConstant(type, size));
     let rows = new BodyRows();
     rows.operations.add(new OperationRow(origin(), new Bound(n, n, insertion ? through : below, true, false)));

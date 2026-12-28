@@ -139,7 +139,7 @@ export class NamedTypes {
                 return null;
             }
             if (target.denotes(libraryAtomic) && !types.kind(actual).same(kindWildcard) && !atomicPayload(this.bindings, types, actual)) {
-                reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
+                reports.report(Finding.hinted(issueRESOURCE01, syntax.span(argument), syntax.span(head), "Use Mutex<T> for a payload without atomic operations"));
                 return null;
             }
             if (index === 1 && hasEntries(libraryKind(target)) && !isKey(types.kind(actual))) {

@@ -14,7 +14,7 @@ export const undecided: uint32 = 3;
 
 export function truthOf(value: Scalar): uint32 {
     if (!value.kind.same(kindBoolean)) return undecided;
-    return value.bits.low === 0 ? surelyFalse : surelyTrue;
+    return value.bits.word3 === 0 ? surelyFalse : surelyTrue;
 }
 
 // The answer of a test, and the members that are left with each answer. Null stands for all members that the place can have.

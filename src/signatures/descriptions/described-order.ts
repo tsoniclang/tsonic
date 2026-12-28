@@ -285,7 +285,7 @@ export class DescribedOrder {
         const left = types.staticValue(step.left);
         const right = types.staticValue(step.right);
         const domain = numeric(left.kind);
-        if (domain === null) return new Verdict(direction(left.bits.low, right.bits.low));
+        if (domain === null) return new Verdict(direction(left.bits.word3, right.bits.word3));
         return new Verdict(this.calculation.compare(orderOf(relationLess), domain, left.bits, right.bits) ? -1 : 1);
     }
 

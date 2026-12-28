@@ -1,3 +1,4 @@
+import { zeroBits } from "../../types/domains/value.js";
 import { contractConversion } from "../../types/relations/relations.js";
 import { matchesCallable, validClosure, validConstant, validDeclarations, validSignature } from "./references.js";
 import { validPlaces } from "./bounds.js";
@@ -48,7 +49,7 @@ function zeroElement(program: Program, element: TypeId, id: ConstantId): boolean
     if (kind.same(kindAbsence)) return is<AbsentConstant>(item) ? true : null;
     if (!kind.same(kindBoolean) && !kind.same(kindChar) && numeric(kind) === null) return false;
     if (!is<ScalarConstant>(item) || !item.value.kind.same(kind)) return null;
-    return item.value.bits.high === 0 && item.value.bits.low === 0;
+    return item.value.bits.same(zeroBits);
 }
 
 // Check the representation without visiting any unwritten element.

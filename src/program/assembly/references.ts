@@ -1,3 +1,4 @@
+import { widthOf } from "../../types/domains/numbers.js";
 import { scalarValue } from "../../types/domains/value.js";
 import { Id } from "../../base/identity/id.js";
 import { fits } from "../../base/order/range.js";
@@ -102,13 +103,16 @@ export function validConstant(program: Program, value: Constant, id: ConstantId)
     if (type === null || type.position >= program.types.count()) return false;
     const kind = program.types.kind(type);
     if (is<ScalarConstant>(value)) {
+        const domain = numeric(kind);
+        const width: uint32 = domain === null ? (kind.same(kindBoolean) ? 1 : 32) : widthOf(domain);
+        if (!value.value.bits.fits(width)) return false;
         if (kind.same(kindChar)) {
             const bits = value.value.bits;
-            return value.value.kind.same(kindChar) && bits.high === 0 && scalarValue(bits.low);
+            return value.value.kind.same(kindChar) && scalarValue(bits.word3);
         }
         if (kind.same(kindIndex)) {
             const size = program.types.size(program.types.extent(type));
-            return size !== null && value.value.kind.same(kindUInt32) && value.value.bits.high === 0 && value.value.bits.low < size;
+            return size !== null && value.value.kind.same(kindUInt32) && value.value.bits.word3 < size;
         }
         return (kind.same(kindBoolean) || numeric(kind) !== null) && kind.same(value.value.kind);
     }

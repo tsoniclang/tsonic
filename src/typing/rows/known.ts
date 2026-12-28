@@ -33,7 +33,7 @@ function compared(test: Comparison, left: Scalar | string, right: Scalar | strin
             }
             equal = arithmetic.equal(left.bits, right.bits, subject);
         } else {
-            equal = left.bits.low === right.bits.low;
+            equal = left.bits.word3 === right.bits.word3;
         }
     }
     return truth(relation.same(relationEqual) ? equal : !equal);

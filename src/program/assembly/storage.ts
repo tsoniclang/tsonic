@@ -217,7 +217,7 @@ function element(program: Program, step: ElementStep): uint32 | null {
     const index = step.index;
     if (!is<Id<Constant>>(index)) return null;
     const item = program.rows.constants.at(index);
-    return is<ScalarConstant>(item) ? item.value.bits.low : null;
+    return is<ScalarConstant>(item) ? item.value.bits.word3 : null;
 }
 
 // A write to a containing object supplies the remaining field path. A

@@ -163,7 +163,7 @@ export class MapCall {
         const map = objectAt(machine, location(receiver));
         if (operation.same(builtCount)) {
             const count = machine.memory.entries.count(map);
-            this.result(machine, Scalar.number(domainUInt32, new NumericBits(0, count)));
+            this.result(machine, Scalar.number(domainUInt32, new NumericBits(0, 0, 0, count)));
         } else if (operation.same(builtGet)) this.get(machine, source, account, map);
         else if (operation.same(builtPut) || operation.same(builtReplace)) return this.put(machine, source, account, map);
         else if (operation.same(builtTake) || operation.same(builtExclude)) this.take(machine, source, map);

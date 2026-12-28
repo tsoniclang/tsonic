@@ -59,10 +59,10 @@ function changed(operation: Operation): PlaceId | null {
 
 // The index, if the closed types say it.
 function indexOf<Q extends Question>(question: mut<Q>, constant: Constant, reports: mut<Reports>): uint32 | null {
-    if (is<ScalarConstant>(constant)) return constant.value.bits.low;
+    if (is<ScalarConstant>(constant)) return constant.value.bits.word3;
     if (!is<StaticConstant>(constant)) return null;
     const value = question.term(constant.term, reports);
-    return value === null ? null : value.bits.low;
+    return value === null ? null : value.bits.word3;
 }
 
 // The members that are left at each place that a test has asked about.
