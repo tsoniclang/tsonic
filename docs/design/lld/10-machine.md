@@ -1,0 +1,116 @@
+# 10. Machine instructions and the native boundary
+
+This section implements the [shared writer contract](https://github.com/tsoniclang/tsonic/blob/e617eca3a/spec/current/lld/program/writers.md),
+part 26 and the platform inventory in library surface section 8.
+During SA the closed fixture supplies a carrier. S7 supplies the same row
+through program.types.carrier(id). Neither a class name nor a method name
+selects an instruction. A Call owns its ordered arguments, result and
+failure edge. Read its MachineTarget once. Check the shared shape and
+word predicates before writing. Reject an absent required row.
+
+## 1. Representation and operations
+
+The type writer preserves the exact closed element, including its loans,
+alignment and cleanup. A Block is a unique Box of a slice of MaybeUninit
+elements. It is separate from the existing single recursive value box.
+Allocate uses the checked slice layout with the target allocation policy,
+including zero length and zero sized elements. Capacity uses the length.
+Free and ordinary storage destruction release an empty allocation. The
+raw author proves liveness, holes, disjointness and valid ranges. There
+is no element bitmap or element destructor on the storage owner.
+
+Put writes an empty slot. Read and Edit borrow the live element in place.
+Take moves it out. End takes first and uses the selected ordinary end
+including its failure edge. Nothing can revisit that slot on failure.
+Transfer and Slide check both ranges by subtraction before moving. The
+former moves between allocations and the latter permits overlap. Use
+one nonoverlapping copy or one overlapping copy of MaybeUninit slots.
+The vacated difference becomes holes. No user code runs within a move.
+Equal starts in one allocation and zero lengths need no access.
+
+UnsafeCell lies inline. Enclose, Open and Exclusive use new, into_inner
+and get_mut. Access and Inspect borrow the pointer from get for change
+and reading respectively. Only these raw calls rely on the caller's
+exclusion proof. No dynamic borrow state is added.
+
+Word lies inline as the standard atomic matching the closed integer,
+boolean or address. Init constructs it. Load, Store, Exchange, strong
+CompareExchange and FetchAdd use load, store, swap, compare_exchange
+and fetch_add. Write each shared order as a static Ordering. Both
+compare outcomes give the observed word. Addition wraps. The shared
+matrix excludes illegal widths, operations and order pairs.
+
+Len reads the count. Push adds one. Insert and Remove check the index
+before changing the list. Swap checks both indices before exchange.
+Append reserves for the read source and remaining extra elements and
+appends copies in order. AppendOwned moves them and ends empty storage.
+Pop preserves the optional element. Reserve requests additional room.
+Clear detaches the live range and Resize detaches a shrinking suffix
+before ending them backwards, keeping the first failure and capacity.
+Growth invokes the selected clone once per new element and commits
+each success before the next call. No fallback clone for a selected id.
+
+Part and PartToChange lend a range of the original slice. Default start
+to zero and limit to length. Compare explicit endpoints before testing
+the upper bound. Keep the existing two-output split for Halves.
+CharCode widens a scalar. Code8 and Code16 require one encoded unit,
+bounded by 127 and 65535. FromCode rejects non-scalars. Use the checked
+conversion edge. Error constructs a language failure and NativeError
+keeps the original host cause. ReplaceValue uses mem::replace on the
+whole place, returns the old view and never ends either input.
+
+## 2. Selection and evidence
+
+Selection.driver supplies the only reached identities. Enter start
+directly when present. It is a synchronous void wrapper. Otherwise enter
+the synchronous main. A library exposes its exported signatures and
+takes the caller executor. Resolve suspend, uncaught, host and claim by
+their external ids to install the current stop, report an unobserved
+failure, keep the original cause and consume an offer once respectively.
+Supply the hidden executor according to selection.needsExecutor on the
+body index and the closed external effect, including zero arguments.
+Only the described receiver callback of Executor.enter substitutes its
+receiver, once, synchronously on this thread.
+
+The reader distinguishes unknown evidence, proof of no requirement,
+an unsafe signature requiring a condition, and a stated condition.
+Keep AboveMinimum distinct from nonempty residual text. Use shared
+validEvidence and coversCondition. Unknown cannot discharge a promise.
+
+## 3. Native files
+
+The allocation identity addresses one header and one MaybeUninit value.
+Take leaves a hole. Release reclaims the allocation and returns its header.
+Threads transfer a void job. Scope finishes all jobs on either exit.
+An owning thread runs endthread once on exit, including pool workers,
+never between jobs. Lock and WaitSet release and reacquire around wait.
+Process slots serialize publication and roll back abandoned reservations.
+Published process roots remain live for detached readers. Only thread
+and executor slots run retirement jobs, once in reverse publication order.
+Wake targets the owning executor. The library owns driving and idle work.
+
+Use native fences, wait, time, descriptors, host failure facts, opaque
+values, raw addresses, scalar text and hashing only where the section 8
+headers request them. Fault returns the native category number, code
+and name from the cause. Common code constructs HostFailure. Neither a
+message parser nor a registry owns native identity.
+
+## 4. Necessity and removal at the shared cut
+
+| Present owner | Successor and reason |
+| --- | --- |
+| src/layout/layout.ts owners and src/emit/types/typing.ts shared resource cases | Explicit Rc and Arc library classes own the choice. |
+| src/emit/frame/choices.ts and source.ts presence and walk facts, src/emit/operations/call.ts observer | Library bodies own membership and position walks. Keep general use and loan facts. |
+| src/emit/operations/list.ts and prefix.ts list cases | Machine list and slice actions consume checked inputs. |
+| src/emit/operations/map.ts and src/emit/values/pattern.ts | Library collections and pattern bodies own these operations. |
+| src/emit/values/shared.ts and text.ts intrinsic cases | Allocation and text library methods own these decisions. Preserve general shared steps and scalar literals. |
+| src/emit/adapters/runtime.ts and src/selection/report.ts role cases | Ordinary described external calls plus reached driver ids. |
+| src/project/emission.ts driverOf, src/project/start.ts legacy launch modes and src/layout/layout.ts needsLoop propagation | Shared driver and executor selection own reachability. |
+| runtime/sharing/shared.rs, count.rs, mutex.rs, atomic.rs and scope.rs | Library owners, platform allocation and threads, and inline Word. |
+| runtime/collections/map.rs and list.rs legacy total reserve | Library collections and additional reserve in the machine action. |
+| runtime/async/start.rs, pool.rs and turns.rs driver policy | Common driver, executor and native job primitives. |
+
+Keep each existing route until shared produces its replacement. Remove
+only the superseded responsibilities in mixed files. The SA gate exercises
+the closed fixtures and their malformed neighbors. The 1.10 cost gate
+belongs to the later class move with real producers.

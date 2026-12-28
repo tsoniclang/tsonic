@@ -577,3 +577,5 @@ For a Rust `'static` argument check the concrete Rust representation, including 
 ## Native ownership and initialization
 
 Keep a native handle in its typed owner after a successful acquisition. Check the status, extent, initialization and lifetime required by the binding before exposing a Rust value. A callback has its checked ownership interval from section 7. Isolate each foreign operation, erased call, pin projection and transfer of uninitialized storage with its local safety reason. Use safe operations on typed values between those boundaries. Do not introduce a copy, extra allocation, second observable check or different release order to hide a native obligation.
+
+See [machine actions and their native boundary](10-machine.md) for the shared cut.
