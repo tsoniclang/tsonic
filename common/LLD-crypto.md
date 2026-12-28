@@ -230,7 +230,9 @@ any difference in results.
 ### Portable derivation entry
 
 Put the portable hkdf and pbkdf2 functions in hash/rounds.ts. The
-common derive.ts re-exports them. A selected implementation can call
+common derive.ts declares both functions and calls rounds. Each target
+provides functions with the same public signatures. A re-export would
+require the same underlying declarations under LINK08. A target can call
 rounds for a public algorithm missing on that platform. For example,
 the CLR implementation uses rounds for MD5. It must never retry a
 failed platform call. The CLR imports its static operations directly.
