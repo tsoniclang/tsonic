@@ -1,3 +1,4 @@
+import { stopWait } from "../adapters/subscription.js";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 // Lowering §34.2. The common loop calls a single step of the entry. No task handle escapes.
 import type { Id } from "@base/identity/id";
@@ -12,7 +13,7 @@ import { intrinsicBool, intrinsicInt32, intrinsicOptional } from "../../tree/int
 import { FunctionItem } from "../../tree/item.js";
 import { operatorAnd, operatorEqual, operatorNotEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
-import { Assign, Evaluate, If, Return, type Statement, Variable } from "../../tree/statement.js";
+import { Assign, Evaluate, If, Raise, Return, type Statement, Variable } from "../../tree/statement.js";
 import { conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
 import { binary, type ExpressionId, integer, invoke, invoke1, load, member, method0, method1, reference, take, truth, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
@@ -65,11 +66,21 @@ function suspended(link: mut<Link>, driver: Driver, type: Id<Type>, fresh: Expre
     const head = member(link.tree, base, "head");
     const stopping = member(link.tree, head, "closing");
     add(link, body, new Assign(stopping, closing));
+    stopWait(link, loop, closing, head, body);
     const step = method1(link.tree, frame, "step", loop);
     const finished = link.runtime(runtimeStepends);
     const terminal = reference(link.tree, finished);
     const complete = binary(link.tree, operatorEqual, step, terminal);
-    add(link, body, new If(complete, ended, null));
+    const report = member(link.tree, head, "failure");
+    const failed = method0(link.tree, report, "take");
+    let raise = new IdList<Statement>();
+    add(link, raise, new Raise(failed));
+    const rejected = link.tree.block(raise);
+    let check = new IdList<Statement>();
+    add(link, check, new If(report, rejected, null));
+    add(link, check, new Return(yes));
+    const finish = link.tree.block(check);
+    add(link, body, new If(complete, finish, null));
 
     const maker = typeValue(link.tree, optional);
     const transfer = take(link.tree, held);

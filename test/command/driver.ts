@@ -25,3 +25,18 @@ export function inbox(): Port { return new Port(); }
 export function publish(port: Port, ticket: uint64): void {}
 export function elapsed(): int64 { return 73; }
 export function drain(): int32 { return 0; }
+
+type Delivered = (error: owned<Error | null>) => void;
+type Registration = (resume: owned<Delivered>) => void;
+type Live = () => boolean;
+export function running(): uint64 { return 1; }
+export function listen(register: owned<Registration>, detach: owned<() => void>,
+    referenced: owned<Live | null>, deliver: owned<Delivered>): uint64 {
+    register(move((error: owned<Error | null>): void => { }));
+    detach();
+    deliver(null);
+    return 2;
+}
+export function retire(ticket: uint64): void {}
+export function enqueue(action: owned<() => void>): void { action(); }
+export function report(error: owned<Error>): void { throw move(error); }

@@ -134,6 +134,30 @@ export function emitProject(program: Program, options: MojoOptions): MojoEmissio
     return emitSelected(program, order, options, options.report, null, null);
 }
 
+// §34.6. A subscription has no native frame. Never give a native
+// producer of the same checked type the subscription representation.
+function checkSubscriptions(order: OutputOrder, names: OutputNames): Refusal | null {
+    const subscribed = names.functions.subscription;
+    if (subscribed === null) return null;
+    const driver = names.driver;
+    const executor = names.executor;
+    const selection: borrow<Selection> = order.selection;
+    if (executor === null || !selection.index.body(selection.bodies.instance(executor.subscribe))) {
+        return new Refusal("MOJO_LINK", "A suspension needs the checked subscription provider", null);
+    }
+    for (let i: uint32 = 0; i < names.frames.count(); i += 1) {
+        const frame = names.frames.row(i);
+        if (driver !== null && driver.waiting && frame.body === driver.main.position) continue;
+        if (frame.result.same(subscribed)) return new Refusal("MOJO_LINK", "A suspension and a native task need separate producers", null);
+    }
+    for (let i: uint32 = 0; i < rowCount(names.frames.answers); i += 1) {
+        if (rowAt(names.frames.answers, i).result.same(subscribed)) {
+            return new Refusal("MOJO_LINK", "A subscription and a native pending task need separate producers", null);
+        }
+    }
+    return null;
+}
+
 export function emitSelected(program: Program, order: OutputOrder, options: MojoOptions, report: FailurePlan | null, executor: ExecutorPlan | null, idle: InstanceId | null): MojoEmission {
     const selection: borrow<Selection> = order.selection;
     const entries: borrow<List<Entry>> = selection.entries;
@@ -146,6 +170,8 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     const factory = report !== null && selection.index.body(selection.bodies.instance(report.factory)) ? report.factory : null;
     const counter = idle !== null && selection.index.body(selection.bodies.instance(idle)) ? idle : null;
     let names = new OutputNames(program, order, layout, move(functions), entries, factory, executor, counter);
+    const suspension = checkSubscriptions(order, names);
+    if (suspension !== null) return refused(suspension);
     const problem = checkAttributes(program, layout, names, selection.attributes);
     if (problem !== null) return refused(problem);
     prepareFrames(program, layout, names, options.test);

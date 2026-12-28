@@ -258,7 +258,14 @@ function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, in
         const run = link.tree.types.run(parameters);
         return link.tree.types.add(new Type(name, run));
     }
-    if (kind.same(kindTask)) return runtime1(link, runtimeTask, inside);
+    if (kind.same(kindTask)) {
+        const suspended = link.names.functions.subscription;
+        if (suspended !== null && suspended.same(type)) {
+            const name = link.common("SubscriptionTask");
+            return link.plain(name);
+        }
+        return runtime1(link, runtimeTask, inside);
+    }
     if (kind.same(kindAsyncSequence)) return runtime1(link, runtimeAsyncSequence, inside);
     throw new Error("A type without a form in Mojo");
 }

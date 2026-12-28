@@ -1,3 +1,4 @@
+import { answerKey, deliver, delivery } from "../adapters/subscription.js";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -17,7 +18,7 @@ import { runtimeFailure, runtimeKnown, runtimeKnownview, runtimeNoobject, runtim
 import type { Callable } from "../../selection/callables.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
-import { intrinsicNever, intrinsicNoneType, intrinsicUInt32 } from "../../tree/intrinsic.js";
+import { intrinsicNever, intrinsicNoneType, intrinsicUInt32, intrinsicUInt64 } from "../../tree/intrinsic.js";
 import { copyBits, copyNever, copySilent, Method, StructField, StructEnd, StructForm, StructItem } from "../../tree/item.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
@@ -134,6 +135,17 @@ class Dispatch {
     driver(this: mut<Dispatch>, type: TypeId): void {
         const entry = this.link.names.driver;
         const plan: borrow<ExecutorPlan | null> = this.link.names.executor;
+        if (delivery(this.link, type)) {
+            const owner = this.loop;
+            if (owner === null) throw new Error("A delivery needs the owning loop");
+            const answer = this.part(answerKey);
+            let values = new IdList<Expression>();
+            this.passes(values, 1);
+            let steps = new IdList<Statement>();
+            deliver(this.link, owner, answer, values.at(0), steps);
+            this.branch(driverNumber(this.link, type), true, steps);
+            return;
+        }
         if (entry === null || plan === null) return;
         if (!type.same(plan.resumeType) && !type.same(plan.endType)) return;
         const number = driverNumber(this.link, type);
@@ -461,6 +473,10 @@ export function writeDispatch(link: mut<Link>, type: TypeId, table: mut<Callback
         const pointer = pointerTo(link, nothing, false);
         link.inside = false;
         fields.append(link.tree.fields.add(new StructField(objectName, pointer)));
+        if (delivery(link, type)) {
+            const key = link.plain(intrinsicUInt64);
+            fields.append(link.tree.fields.add(new StructField(answerKey, key)));
+        }
         if (link.layout.views.counts(type)) fields.append(link.tree.fields.add(new StructField(countName, code)));
     }
     let methods = new IdList<Method>();
@@ -505,6 +521,10 @@ export function valueOf(link: mut<Link>, type: TypeId, number: uint32, object: E
     const form = valueType(link, type);
     const callee = typeValue(link.tree, form);
     const code = integer(link.tree, number);
+    if (delivery(link, type)) {
+        const ordinary = integer(link.tree, 0);
+        return invoke3(link.tree, callee, code, object, ordinary);
+    }
     if (!link.layout.views.counts(type)) return invoke2(link.tree, callee, code, object);
     const zero = integer(link.tree, 0);
     return invoke3(link.tree, callee, code, object, count ?? zero);
@@ -527,4 +547,16 @@ export function plainFunction(link: mut<Link>, type: TypeId, number: uint32): Ex
     const callee = reference(link.tree, binding);
     const nothing = invoke0(link.tree, callee);
     return valueOf(link, type, number, nothing, null);
+}
+
+
+export function deliveryFunction(link: mut<Link>, type: TypeId, key: ExpressionId): ExpressionId {
+    const form = valueType(link, type);
+    const callee = typeValue(link.tree, form);
+    const number = driverNumber(link, type);
+    const code = integer(link.tree, number);
+    const binding = link.runtime(runtimeNoobject);
+    const make = reference(link.tree, binding);
+    const nothing = invoke0(link.tree, make);
+    return invoke3(link.tree, callee, code, nothing, key);
 }

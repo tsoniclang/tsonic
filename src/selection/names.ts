@@ -87,7 +87,7 @@ export class OutputNames {
         this.callables = new Callables(program, order, layout.bodies);
         this.variants = new HostInstances(program, order.selection.kernels);
         this.frames = new FrameNames(program, order, layout, names, this.variants);
-        const subscriptions = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.subscribe));
+        const subscriptions = functions.subscription !== null && executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.subscribe));
         const driving = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.run));
         const driver = driving ? entryDriver(program, names, subscriptions) : null;
         if (driver !== null && driver.waiting) functions.reserveEntry();

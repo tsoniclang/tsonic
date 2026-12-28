@@ -1,3 +1,4 @@
+import { writeSubscriptions } from "./adapters/subscription.js";
 import type { FailurePlan } from "@program/targets/selection/failure";
 import type { Parameter } from "../tree/type.js";
 import { IdList } from "@base/identity/list";
@@ -57,7 +58,8 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
         link.gpu.host = host;
         const name = host === null ? link.instance(id) : link.host(host);
         const code = waits ? activation(link, program, layout, body) : instanceBody(link, program, layout, id, new IdList<Parameter>());
-        link.item(new FunctionItem(name, code));
+        const driver = link.names.driver;
+        if (driver === null || !driver.waiting || !id.same(driver.main)) link.item(new FunctionItem(name, code));
         if (host === null) break;
     }
     link.gpu.host = null;
@@ -182,6 +184,7 @@ export function emitTypes(program: Program, layout: Layout, names: OutputNames, 
         const type = names.structs.row(i).type;
         if (program.types.kind(type).same(kindCallable) && (descriptors.uses(type.position) || visible.at(type.position) !== 0)) link.struct(type);
     }
+    writeSubscriptions(link);
     writeCells(link);
     if (layout.steps.any()) writeSteps(link);
     writeStructs(link, program, layout, names, null);

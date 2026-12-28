@@ -1,3 +1,4 @@
+import { subscribe } from "./subscription.js";
 // Lowering §22.2. Typed platform routines for closed runtime operations.
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -98,7 +99,7 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         parameters.append(link.tree.parameters.add(new Parameter(form.convention, name, form.type)));
         names.append(reference(link.tree, name));
     }
-    const fails = role === "pointer.heapAllocate" || role === "loop.slot";
+    const fails = role === "pointer.heapAllocate" || role === "loop.slot" || role === "task.suspend";
     if (fails) {
         const place = link.tree.bindings.add(new Binding("place"));
         const location = link.plain(intrinsicStaticString);
@@ -117,6 +118,8 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         const yes = truth(link.tree, true);
         body.append(link.tree.addStatement(new Assign(marked, yes)));
         body.append(link.tree.addStatement(new Return(yes)));
+    } else if (role === "task.suspend" && loop !== null) {
+        subscribe(link, loop, names, names.at(signature.inputs.count), body);
     } else if (role === "loop.slot" && loop !== null) {
         executorSlot(link, id, loop, names.at(0), names.at(1), body);
     } else pointer(link, id, role, names, body);
@@ -161,6 +164,6 @@ export function localCall(link: mut<Link>, loop: ExpressionId | null, id: Extern
         inputs.append(loop);
     }
     for (let i: uint32 = 0; i < given.count(); i += 1) inputs.append(given.at(i));
-    if (role === "pointer.heapAllocate" || role === "loop.slot") inputs.append(place);
+    if (role === "pointer.heapAllocate" || role === "loop.slot" || role === "task.suspend") inputs.append(place);
     return invoke(link.tree, callee, inputs);
 }

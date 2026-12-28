@@ -1,3 +1,4 @@
+import { pendingAnswer, takeAnswer } from "../adapters/subscription.js";
 import { IdList } from "@base/identity/list";
 import { type Slot, type SlotId } from "@core/storage/slot";
 import type { Body } from "@core/bodies/body";
@@ -87,6 +88,13 @@ function deliver(frame: mut<Frame>, value: ExpressionId): void {
 export function ask(frame: mut<Frame>, source: Source, operation: Start | Await | Yield | Advance, number: uint32, discard: IdList<Statement>): boolean {
     if (is<Await>(operation)) {
         const task = taken(frame, source, operation.task);
+        const driver = frame.link.names.driver;
+        if (driver !== null && driver.waiting && driver.main.position === source.body) {
+            const owner = loopOf(frame);
+            const join = method1(frame.link.tree, task, "join", owner);
+            frame.statement(new Evaluate(join, true));
+            return true;
+        }
         const address = method0(frame.link.tree, task, "leave");
         const inner = headPart(frame, "inner");
         frame.statement(new Assign(inner, address));
@@ -110,12 +118,16 @@ export function ask(frame: mut<Frame>, source: Source, operation: Start | Await 
 }
 
 // if waits(frame.base.head, 2): return stepwaits
-export function wait(frame: mut<Frame>, number: uint32, discard: IdList<Statement>): void {
+export function wait(frame: mut<Frame>, source: Source, number: uint32, discard: IdList<Statement>): void {
     const head = basePart(frame, "head");
     const point = integer(frame.link.tree, number);
-    const test = runtimeCall2(frame.link, runtimeWaits, head, point);
+    const driver = frame.link.names.driver;
+    const owner = loopOf(frame);
+    const subscribed = driver !== null && driver.waiting && driver.main.position === source.body;
+    const test = subscribed ? pendingAnswer(frame.link, owner) : runtimeCall2(frame.link, runtimeWaits, head, point);
     frame.enter();
-    leaving(frame, discard, runtimeStepwaits);
+    if (subscribed) pause(frame, number, runtimeStepwaits, discard);
+    else leaving(frame, discard, runtimeStepwaits);
     const inside = frame.leave();
     const block = frame.link.tree.block(inside);
     frame.statement(new If(test, block, null));
@@ -164,6 +176,13 @@ function received(frame: mut<Frame>, source: Source, task: SlotId, type: Id<Type
 export function receive(frame: mut<Frame>, source: Source, variables: Variables, operation: Await): void {
     const task = operation.task;
     if (is<Id<Constant>>(task)) throw new Error("Expected a task with a slot");
+    const driver = frame.link.names.driver;
+    if (driver !== null && driver.waiting && driver.main.position === source.body) {
+        const owner = loopOf(frame);
+        const action = takeAnswer(frame.link, owner);
+        frame.includeAll(action);
+        return;
+    }
     const result = operation.result;
     if (result === null) {
         const inside = source.program.types.argument(source.slot(task).type, 0);

@@ -89,6 +89,7 @@ export class ArchiveLink implements ImplicitlyCopyable {
 
 function operation(role: string): RuntimeLink | null {
     if (role === "failure.host") return new RuntimeLink(role, new Needs(true, false, null));
+    if (role === "task.suspend") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "loop.slot") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "pointer.heapAllocate") return new RuntimeLink(role, new Needs(true, false, null));
     if (role === "loop.idle") return new RuntimeLink(role, new Needs(true, true, null));
@@ -270,6 +271,7 @@ export class NativeParameter implements ImplicitlyCopyable {
 
 // The link of each external function that the output uses.
 export class FunctionLinks {
+    subscription: TypeId | null;
     host: ExternalId | null;
     private rows: List<FunctionLink | RuntimeLink | ArchiveLink>;
     // By external function: the position of its row plus one.
@@ -288,6 +290,7 @@ export class FunctionLinks {
 
     constructor(program: Program, supplied: SuppliedLinks) {
         this.host = null;
+        this.subscription = null;
         this.rows = createList<FunctionLink | RuntimeLink | ArchiveLink>();
         this.positions = zeros(program.externals());
         this.conversions = new Uint32Vector(0xffff_ffff);
@@ -381,6 +384,14 @@ export class FunctionLinks {
         const selected = operation(role);
         if (selected === null) return concat("No Mojo runtime operation for ", role);
         if (role === "failure.host") this.host = id;
+        if (role === "task.suspend") {
+            this.subscription = program.external(id).signature.result;
+            this.states.intern("@suspend.serial");
+            this.states.intern("@suspend.answers");
+            this.states.intern("@suspend.waiting");
+            this.states.intern("@suspend.ticket");
+            this.states.intern("@suspend.consumer");
+        }
         if (role === "loop.slot") {
             const owner = program.external(id).signature.result;
             const payload = program.types.argument(owner, 0);

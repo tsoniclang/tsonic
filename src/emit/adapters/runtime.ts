@@ -53,7 +53,7 @@ export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id
         const name = reference(link.tree, target);
         return method0(link.tree, name, "is_linux");
     }
-    if (role === "failure.claim" || role === "loop.slot" || role === "loop.idle" || role === "diagnostics.stack" || role === "pointer.heapAllocate"
+    if (role === "task.suspend" || role === "failure.claim" || role === "loop.slot" || role === "loop.idle" || role === "diagnostics.stack" || role === "pointer.heapAllocate"
         || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return localCall(link, loop, id, role, given, place);
     const signature = link.program.external(id).signature;
     if (role === "pointer.address") {

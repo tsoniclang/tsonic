@@ -767,6 +767,45 @@ export async function main(): Task<void> {
     }
 });
 
+test("a checked subscription carries its own answer through the private entry driver", () => {
+    const at = placed("private-subscription", "test/command/hello", []);
+    writeFileSync(join(at, "src/wait.ts"), `
+type Delivered = (error: owned<Error | null>) => void;
+type Register = (resume: owned<Delivered>) => void;
+export declare function wait(register: owned<Register>, detach: owned<() => void>): Task<void>;
+`);
+    writeFileSync(join(at, "src/wait.rules.json"), JSON.stringify({
+        wait: {
+            runtime: "task.suspend", thread: "program", requires: "nothing",
+            reenters: true, fails: true, failslater: true, failsclose: true,
+            inputs: [
+                { keeps: false, calls: ["during"], accepts: "native" },
+                { keeps: true, calls: ["later"], accepts: "native" }
+            ]
+        }
+    }));
+    writeFileSync(join(at, "src/main.ts"), `
+import { wait } from "./wait.js";
+function register(resume: owned<(error: owned<Error | null>) => void>): void { resume(null); }
+function detach(): void {}
+export async function main(): Task<void> {
+    await wait(register, detach);
+    await wait(register, detach);
+    throw new Error("observed both answers");
+}
+`);
+    const app = builtBy(at);
+    assert.equal(app.code, 1, app.errors);
+    assert.equal(app.errors.split("observed both answers").length, 2, app.errors);
+    const manifest = JSON.parse(readFileSync(join(at, "out/mojo/manifest.json"), "utf8"));
+    const text = manifest.files.filter(p => p.endsWith(".mojo") && !p.startsWith("tsonic_runtime/"))
+        .map(p => readFileSync(join(at, "out/mojo", p), "utf8")).join("\n");
+    assert.match(text, /struct SubscriptionTask/);
+    assert.match(text, /\.join\(/);
+    assert.match(text, /def listen\(/);
+    assert.match(text, /answer_key/);
+});
+
 test("written module signatures use the installed scalar overload without changing ordinary imports", () => {
     const at = placed("foreign-math", "test/command/hello", []);
     const source = join(at, "src/roots.ts");

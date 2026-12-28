@@ -1,6 +1,8 @@
 // Lowering §34.2. Only the entry uses these private routines.
 import type { Instance } from "@core/bodies/function";
 import { Advance, Await, Background } from "@core/operations/control";
+import { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
 import type { InstanceId } from "@core/storage/key";
 import { type borrow, type ImplicitlyCopyable, is, type mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
@@ -33,7 +35,8 @@ export function entryDriver(program: Program, names: mut<TakenNames>, subscripti
         const op = row.code.body.row(id).operation;
         if (is<Advance | Background>(op)) return null;
         if (is<Await>(op)) {
-            if (!subscriptions) return null;
+            const task = op.task;
+            if (!subscriptions || !is<Id<Slot>>(task) || !row.code.body.slot(task).type.same(row.signature.result)) return null;
             waiting = true;
         }
     }
