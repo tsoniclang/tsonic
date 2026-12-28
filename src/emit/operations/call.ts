@@ -181,14 +181,14 @@ function operands(frame: mut<Frame>, source: Source, operation: Call): IdList<Ex
     return move(inputs);
 }
 
-function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId | null {
+function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget, used: boolean): ExpressionId | null {
     const wanted: BuiltIn = target.operation;
     if (wanted.same(builtMap) || wanted.same(builtSet)) return newMap(frame, source, target.type);
     let inputs = operands(frame, source, operation);
     const first = inputs.at(0);
-    if (wanted.family.same(familyMap) || is<MapShape>(source.layout.shapes.at(target.type))) return mapCall(frame, source, operation, target, inputs);
+    if (wanted.family.same(familyMap) || is<MapShape>(source.layout.shapes.at(target.type))) return mapCall(frame, source, operation, target, inputs, used);
     if (appends(wanted)) return append(frame, source, target, inputs, takenType(source.program, source.code.body, inputAt(source, operation, 2)));
-    if (wanted.family.same(familyList)) return listCall(frame, source, id, target, inputs);
+    if (wanted.family.same(familyList)) return listCall(frame, source, id, target, inputs, used);
     if (wanted.family.same(familyText)) return textCall(frame, source, id, target, inputs);
     if (wanted.same(builtShared)) return share(frame.link, source.layout, target.type, first);
     if (wanted.same(builtUpgrade)) return upgrade(frame.link, source.layout, target.type, first);
@@ -249,10 +249,11 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
         growth.supplied(frame, id, target);
         return;
     }
-    const value = is<BuiltInTarget>(target) ? builtIn(frame, source, id, operation, target) : invocation(frame, source, operation);
-    if (value === null) return;
     const result = operation.result;
-    if (result === null || !homes.read(result)) {
+    const used = result !== null && homes.read(result);
+    const value = is<BuiltInTarget>(target) ? builtIn(frame, source, id, operation, target, used) : invocation(frame, source, operation);
+    if (value === null) return;
+    if (result === null || !used) {
         frame.effect(value);
         return;
     }

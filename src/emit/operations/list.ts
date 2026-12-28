@@ -32,7 +32,7 @@ function others(inputs: IdList<Expression>): IdList<Expression> {
 }
 
 // Fails outside of the list. Then: list.splice(index, 1)[0]
-function remove(frame: mut<Frame>, source: Source, id: OperationId, packed: boolean, inputs: IdList<Expression>): ExpressionId {
+function remove(frame: mut<Frame>, source: Source, id: OperationId, packed: boolean, inputs: IdList<Expression>, used: boolean): ExpressionId {
     const list = inputs.at(0);
     const index = inputs.at(1);
     const count = member(frame.link.tree, list, packed ? "count" : "length");
@@ -42,6 +42,7 @@ function remove(frame: mut<Frame>, source: Source, id: OperationId, packed: bool
     let part = others(inputs);
     part.append(integer(frame.link.tree, 1));
     const removed = invokeMember(frame.link.tree, list, "splice", part);
+    if (!used) return removed;
     const zero = integer(frame.link.tree, 0);
     return frame.link.tree.expressions.add(new Element(removed, zero));
 }
@@ -92,7 +93,7 @@ export function append(frame: mut<Frame>, source: Source, target: BuiltInTarget,
 }
 
 // The call of an operation of an array, a list or a slice of this type, or null if nothing is left to do.
-export function listCall(frame: mut<Frame>, source: Source, id: OperationId, target: BuiltInTarget, inputs: IdList<Expression>): ExpressionId | null {
+export function listCall(frame: mut<Frame>, source: Source, id: OperationId, target: BuiltInTarget, inputs: IdList<Expression>, used: boolean): ExpressionId | null {
     const type = target.type;
     const operation: BuiltIn = target.operation;
     if (lends(operation)) return sliceOf(frame, source, id, type, inputs);
@@ -103,7 +104,7 @@ export function listCall(frame: mut<Frame>, source: Source, id: OperationId, tar
     }
     const shape = source.layout.shapes.at(type);
     if (!is<ListShape>(shape)) throw new Error("Expected a list");
-    if (operation.same(builtRemove)) return remove(frame, source, id, shape.packed, inputs);
+    if (operation.same(builtRemove)) return remove(frame, source, id, shape.packed, inputs, used);
     if (shape.packed) return ofBytes(frame, operation, inputs);
     const list = inputs.at(0);
     if (operation.same(builtAdd)) {
@@ -120,6 +121,7 @@ export function listCall(frame: mut<Frame>, source: Source, id: OperationId, tar
     }
     if (operation.same(builtPop)) {
         const last = invokeMember(frame.link.tree, list, "pop", new IdList<Expression>());
+        if (!used) return last;
         const call = source.code.body.row(id).operation;
         if (!is<Call>(call)) throw new Error("Expected a list call");
         const result = call.result;

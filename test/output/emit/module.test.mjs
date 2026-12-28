@@ -399,3 +399,36 @@ test("a native pattern test resets its cursor on every call", async () => {
     assert.deepEqual(["x","x","a","x"].map(api.check), [true,true,false,true]);
     assert.match(text, /\.lastIndex = 0;\s+return \w+\.test\(s\)/);
 });
+
+test("discarded collection results keep the mutation and its bounds", async () => {
+    const { api, text } = await run(`
+        export function change(i:uint32):uint32 {
+            let xs:int32[]=[1,2]
+            let set=new Set<int32>()
+            set.add(1)
+            set.add(1)
+            xs.remove(i)
+            xs.pop()
+            xs.pop()
+            return set.count+xs.count
+        }
+    `);
+    assert.equal(api.change(0), 1);
+    assert.throws(() => api.change(2));
+    assert.match(text, /\.add\(1\);/);
+    assert.match(text, /\.splice\(i, 1\);/);
+    assert.match(text, /\n +xs\.pop\(\);/);
+});
+
+test("indexed row initialization makes independent rows", async () => {
+    const { api, text } = await run(`
+        export function grid(n:int32):int32 {
+            let a=new int32[4][8]()
+            a[0][1]=n
+            return a[0][1]+a[1][1]
+        }
+    `);
+    assert.equal(api.grid(4), 4);
+    assert.match(text, /rows\[i\] = new Array\(8\)\.fill\(0\)/);
+    assert.doesNotMatch(text, /\.map\(/);
+});

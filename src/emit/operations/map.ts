@@ -61,12 +61,17 @@ function clear(frame: mut<Frame>, source: Source, type: TypeId, shape: MapShape,
 }
 
 // The call of an operation of a map or a set of this type, or null if nothing is left to do.
-export function mapCall(frame: mut<Frame>, source: Source, operation: Call, target: BuiltInTarget, inputs: mut<IdList<Expression>>): ExpressionId | null {
+export function mapCall(frame: mut<Frame>, source: Source, operation: Call, target: BuiltInTarget, inputs: mut<IdList<Expression>>, used: boolean): ExpressionId | null {
     const wanted: BuiltIn = target.operation;
     const map = inputs.at(0);
     if (wanted.same(builtFound)) return map;
     if (wanted.same(builtCount)) return member(frame.link.tree, map, "size");
-    if (wanted.same(builtInclude)) return frame.link.invoke(runtimeInclude, inputs);
+    if (wanted.same(builtInclude)) {
+        if (used) return frame.link.invoke(runtimeInclude, inputs);
+        let key = new IdList<Expression>();
+        key.append(inputs.at(1));
+        return invokeMember(frame.link.tree, map, "add", key);
+    }
     if (wanted.same(builtExclude)) {
         let key = new IdList<Expression>();
         key.append(inputs.at(1));

@@ -2,13 +2,15 @@ import { IdList } from "@base/identity/list";
 import { Error, is, type mut } from "@platform/core";
 import { ArrayShape, formBoolean, formNull, ListShape, NumberShape, PlainShape, type Shape, type Shapes, UnionShape, wide } from "../../layout/model/shape.js";
 import { runtimeMakeBytes } from "../../runtime/catalog.js";
-import type { Binding } from "../../tree/binding.js";
-import { Arrow, type Expression } from "../../tree/expression.js";
+import { Binding } from "../../tree/binding.js";
+import { Arrow, Assign, Element, type Expression } from "../../tree/expression.js";
 import { intrinsicArray, intrinsicFloat16Array, intrinsicUint8Array } from "../../tree/intrinsic.js";
 import { TruthLiteral, WideLiteral } from "../../tree/literal.js";
+import { Constant, Evaluate, Repeat, Return, type Statement } from "../../tree/statement.js";
+import { operatorLess } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
-import { create1, type ExpressionId, integer, invoke1, list, member, nothing, returning } from "../frame/expression.js";
+import { binary, create1, type ExpressionId, integer, invoke, invoke1, list, member, nothing, reference } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 // An array or a list with these elements.
@@ -38,11 +40,27 @@ function zero(tree: mut<Tree>, element: Shape): ExpressionId {
     throw new Error("The type has no zero value");
 }
 
-// () => value
-function maker(tree: mut<Tree>, value: ExpressionId): ExpressionId {
-    const body = returning(tree, value);
+// Build rows in their own lexical scope, at the original expression site.
+function rows(tree: mut<Tree>, shape: ArrayShape, array: ExpressionId, inner: ExpressionId): ExpressionId {
+    const result = tree.bindings.add(new Binding("rows"));
+    const index = tree.bindings.add(new Binding("i"));
+    const value = reference(tree, result);
+    const i = reference(tree, index);
+    const length = integer(tree, shape.length);
+    const condition = binary(tree, operatorLess, i, length);
+    const target = tree.expressions.add(new Element(value, i));
+    const store = tree.expressions.add(new Assign(target, inner));
+    let body = new IdList<Statement>();
+    body.append(tree.addStatement(new Evaluate(store)));
+    const block = tree.block(body);
+    let steps = new IdList<Statement>();
+    steps.append(tree.addStatement(new Constant(result, array)));
+    steps.append(tree.addStatement(new Repeat(null, condition, null, block, index)));
+    steps.append(tree.addStatement(new Return(value)));
     const parameters = tree.bindings.run(new IdList<Binding>());
-    return tree.expressions.add(new Arrow(new Routine(parameters, body), false, false));
+    const routine = new Routine(parameters, tree.block(steps));
+    const build = tree.expressions.add(new Arrow(routine, false, false));
+    return invoke(tree, build, new IdList<Expression>());
 }
 
 // An array with the zero value of its element type everywhere. Each array inside is an object of its own.
@@ -50,15 +68,11 @@ export function zeroArray(tree: mut<Tree>, shapes: Shapes, shape: ArrayShape): E
     const array = emptyArray(tree, shape);
     if (shape.half || shape.packed || shape.length === 0) return array;
     const element = shapes.at(shape.element);
-    const fill = member(tree, array, "fill");
     if (!is<ArrayShape>(element)) {
+        const fill = member(tree, array, "fill");
         const value = zero(tree, element);
         return invoke1(tree, fill, value);
     }
-    const none = nothing(tree);
-    const places = invoke1(tree, fill, none);
     const inner = zeroArray(tree, shapes, element);
-    const make = maker(tree, inner);
-    const map = member(tree, places, "map");
-    return invoke1(tree, map, make);
+    return rows(tree, shape, array, inner);
 }
