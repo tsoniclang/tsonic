@@ -1,4 +1,4 @@
-import { Connection } from "./connection";
+import { Connection } from "common:network/connection";
 import { Decoder } from "common:network/framing";
 import { Header } from "common:network/headers";
 import { reportError } from "../subscriptions/report";

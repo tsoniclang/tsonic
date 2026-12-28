@@ -1,7 +1,7 @@
-import { Header, Format, requestLine, statusLine, checkTrailer } from "common:network/headers";
-import { headLimit, fieldLimit, checkSize } from "common:network/framing";
+import { Header, Format, requestLine, statusLine, checkTrailer } from "./headers";
+import { headLimit, fieldLimit, checkSize } from "./framing";
 import { Connection } from "./connection";
-import { hexDigit } from "common:text/hex";
+import { hexDigit } from "../text/hex";
 
 class HeadText {
     private parts: string[];

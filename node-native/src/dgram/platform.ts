@@ -2,12 +2,12 @@ import { EventSubscription } from "../events";
 import { emitError } from "../events/transport";
 import { AddressFields } from "../net/addresses";
 import { info } from "../net/options";
-import { addressFamily, literal, lookup, NativeAddress } from "../network/address";
+import { Address, literal, lookup } from "common:network/address";
 import {
-    connectTo, NativeSocket, socketOpen, socketBind, socketClose, socketDelay, socketDisconnect,
-    socketReuse, socketName, socketOnlyV6, socketFlag, socketTTL, socketSetBuffer, socketGetBuffer,
-    socketMembership, socketSend, socketWritable
-} from "../network/socket";
+    Port, openSocket, closeSocket as releasePort, waitPort, bindSocket, selectPeer, socketName, configure,
+    bufferBytes, sendPacket, BufferSize, Reuse, IPv6Only, TimeToLive, Membership, Broadcast, MulticastLoopback
+} from "common:network/socket";
+import { delay } from "common:network/turns";
 import { Endpoint, Message } from "./handles";
 import { notify, receiving } from "./delivery";
 
@@ -22,19 +22,19 @@ function host(family: int32, local: boolean): string {
     return local ? "0.0.0.0" : "127.0.0.1";
 }
 
-function bind(socket: Shared<Endpoint>, address: NativeAddress): NativeSocket {
+function bind(socket: Shared<Endpoint>, address: Address): Port {
     if (socket.value.current() !== null) throw new Error("ERR_SOCKET_ALREADY_BOUND: Socket is already bound");
-    const native = socketOpen(socket.value.family, true);
+    const native = openSocket(socket.value.family, true);
     try {
-        if (socket.value.reuse) socketReuse(native, false);
-        if (socket.value.onlyV6 && socket.value.family === 6) socketOnlyV6(native, true);
-        socketBind(native, address);
+        if (socket.value.reuse) configure(native, new Reuse(false));
+        if (socket.value.onlyV6 && socket.value.family === 6) configure(native, new IPv6Only());
+        bindSocket(native, address);
         const receive = socket.value.receiveSize;
         const send = socket.value.sendSize;
-        if (receive !== null) socketSetBuffer(native, false, receive);
-        if (send !== null) socketSetBuffer(native, true, send);
+        if (receive !== null) configure(native, new BufferSize(false, receive));
+        if (send !== null) configure(native, new BufferSize(true, send));
     } catch (error) {
-        socketClose(native);
+        releasePort(native);
         throw move(error);
     }
     {
@@ -45,7 +45,7 @@ function bind(socket: Shared<Endpoint>, address: NativeAddress): NativeSocket {
     return native;
 }
 
-function implicit(socket: Shared<Endpoint>): NativeSocket {
+function implicit(socket: Shared<Endpoint>): Port {
     const current = socket.value.current();
     if (current !== null) return current;
     const local = literal(host(socket.value.family, true), 0);
@@ -69,7 +69,7 @@ export async function bindNative(socket: Shared<Endpoint>, port: uint32, address
     } finally { owner.value.binding.leave(ticket); }
 }
 
-async function ready(socket: owned<Shared<Endpoint>>): Task<NativeSocket> {
+async function ready(socket: owned<Shared<Endpoint>>): Task<Port> {
     const ticket = socket.value.binding.join();
     try {
         const pending = socket.value.binding.wait(ticket);
@@ -91,7 +91,7 @@ export async function connectNative(socket: Shared<Endpoint>, port: uint32, addr
         const current = owner.value.current();
         const native = current === null ? await ready(copy(owner)) : current;
         const choices = await lookup(address ?? host(family, false), number, family, true, 0);
-        await connectTo(native, choices[0]);
+        selectPeer(native, choices[0]);
     } catch (error) {
         emitError(owner.value.errors, error);
         throw move(error);
@@ -100,7 +100,7 @@ export async function connectNative(socket: Shared<Endpoint>, port: uint32, addr
 }
 
 export function disconnectNative(socket: Shared<Endpoint>): void {
-    socketDisconnect(socket.value.bound());
+    selectPeer(socket.value.bound(), null);
 }
 
 function fields(socket: Shared<Endpoint>, peer: boolean): AddressFields {
@@ -117,7 +117,7 @@ export function peerFields(socket: Shared<Endpoint>): AddressFields {
 }
 
 async function queued(
-    socket: owned<Shared<Endpoint>>, native: NativeSocket, message: owned<uint8[]>, destination: NativeAddress | null
+    socket: owned<Shared<Endpoint>>, native: Port, message: owned<uint8[]>, destination: Address | null
 ): Task<void> {
     const target = destination;
     const size = int64(message.count);
@@ -126,9 +126,9 @@ async function queued(
     socket.value.bytes.store(socket.value.bytes.load() + size);
     try {
         const pending = socket.value.writing.wait(ticket);
-        if (pending === null) await socketWritable(native);
+        if (pending === null) await waitPort(native, true);
         else await move(pending);
-        while (!socketSend(native, message, target)) await socketWritable(native);
+        while (!sendPacket(native, message, target)) await waitPort(native, true);
     } finally {
         socket.value.queued.store(socket.value.queued.load() - 1);
         socket.value.bytes.store(socket.value.bytes.load() - size);
@@ -143,19 +143,19 @@ export async function sendNative(
     const size = message.count;
     const current = owner.value.current();
     const native = current === null ? await ready(copy(owner)) : current;
-    let target: NativeAddress | null = null;
+    let target: Address | null = null;
     if (port !== null) {
         const family = owner.value.family;
         const name = address ?? host(family, false);
         const number = portNumber(port);
         const direct = literal(name, number);
-        if (direct !== null && addressFamily(direct) === family) target = direct;
+        if (direct !== null && direct.family === family) target = direct;
         else {
             const choices = await lookup(name, number, family, true, 0);
             target = choices[0];
         }
     }
-    if (!owner.value.writing.idle() || !socketSend(native, message, target)) {
+    if (!owner.value.writing.idle() || !sendPacket(native, message, target)) {
         await queued(move(owner), native, move(message), target);
     }
     return size;
@@ -164,41 +164,42 @@ export async function sendNative(
 export async function closeSocket(socket: Shared<Endpoint>): Task<void> {
     const owner = copy(socket);
     owner.value.stop();
-    await socketDelay(0);
+    await delay(0);
     notify(owner.value.closing);
 }
 
 export function setTTLNative(socket: Shared<Endpoint>, ttl: uint32, multicast: boolean): void {
-    socketTTL(socket.value.bound(), ttl, multicast);
+    configure(socket.value.bound(), new TimeToLive(multicast, ttl));
 }
 
 export function setFlagNative(socket: Shared<Endpoint>, enabled: boolean, broadcast: boolean): void {
-    socketFlag(socket.value.bound(), broadcast, enabled);
+    if (broadcast) configure(socket.value.bound(), new Broadcast(enabled));
+    else configure(socket.value.bound(), new MulticastLoopback(enabled));
 }
 
 export function membershipNative(socket: Shared<Endpoint>, group: string, local: string | null, add: boolean): void {
     const target = literal(group, 0);
     if (target === null) throw new Error("EINVAL: Invalid multicast address");
-    let address: NativeAddress | null = null;
+    let address: Address | null = null;
     if (local !== null) {
         address = literal(local, 0);
         if (address === null) throw new Error("EINVAL: Invalid multicast interface");
     }
-    socketMembership(implicit(socket), target, address, add);
+    configure(implicit(socket), new Membership(target, address, add));
 }
 
-function buffers(socket: Shared<Endpoint>): NativeSocket {
+function buffers(socket: Shared<Endpoint>): Port {
     const native = socket.value.current();
     if (native === null) throw new Error("ERR_SOCKET_BUFFER_SIZE: Bad file descriptor");
     return native;
 }
 
 export function setBufferSize(socket: Shared<Endpoint>, send: boolean, size: uint32): void {
-    socketSetBuffer(buffers(socket), send, size);
+    configure(buffers(socket), new BufferSize(send, size));
 }
 
 export function bufferSize(socket: Shared<Endpoint>, send: boolean): uint32 {
-    return socketGetBuffer(buffers(socket), send);
+    return bufferBytes(buffers(socket), send);
 }
 
 export function queueSize(socket: Shared<Endpoint>): int64 { return socket.value.bytes.load(); }

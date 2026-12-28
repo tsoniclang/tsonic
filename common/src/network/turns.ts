@@ -1,6 +1,6 @@
 import { NativeSignal, nativeSignal, nativeWait, nativeWake } from "../events/wake";
 import { Waiters } from "../streams/wait";
-import { socketDelay } from "./socket";
+import { start } from "platform:timer";
 
 class Ticket {
     readonly number: uint64;
@@ -117,7 +117,7 @@ export async function within(work: owned<Task<void>>, milliseconds: uint32): Tas
     const winner = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
     const wait = nativeWait(ready);
     const result = finish(move(work), ready, copy(winner), 1);
-    const alarm = finish(socketDelay(milliseconds), ready, copy(winner), 2);
+    const alarm = finish(start(milliseconds, true), ready, copy(winner), 2);
     await move(wait);
     if (winner.value.load() === 2) {
         await move(alarm);
@@ -125,4 +125,9 @@ export async function within(work: owned<Task<void>>, milliseconds: uint32): Tas
     }
     await move(result);
     return true;
+}
+
+
+export function delay(milliseconds: uint32): Task<void> {
+    return start(milliseconds, true);
 }

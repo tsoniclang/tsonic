@@ -1,14 +1,15 @@
 import { CloseWait } from "./closed";
 import { AddressInfo, ServerOptions, checkPort } from "./addresses";
 import { Connections, SocketHandle, Wire } from "./socket";
-import { info, pathAddress } from "./options";
+import { info } from "./options";
 import { Listeners, dispatch, watchSource, emitError } from "../events/transport";
-import { Connection } from "../network/connection";
-import { NativeAddress, addressFamily, lookup } from "../network/address";
+import { Connection } from "common:network/connection";
+import { Address, unixAddress, lookup } from "common:network/address";
 import {
-    NativeSocket, socketOpen, socketClose, socketClosed, socketName, socketListen, socketReuse, socketBind,
-    acceptFrom, socketNoDelay, socketKeepAlive, socketDelay
-} from "../network/socket";
+    Port, closeSocket, waitPort, openSocket, socketName, listenOn, configure, bindSocket, tryAccept,
+    NoDelay, KeepAlive, Reuse
+} from "common:network/socket";
+import { delay } from "common:network/turns";
 
 const unused: uint32 = 0;
 const binding: uint32 = 1;
@@ -29,7 +30,7 @@ class Service {
     readonly pause: boolean;
     readonly keepAlive: boolean;
     readonly keepDelay: uint32;
-    readonly socket: Mutex<NativeSocket | null>;
+    readonly socket: Mutex<Port | null>;
     readonly phase: Atomic<uint32>;
     readonly limit: Mutex<int32 | null>;
     readonly clients: Shared<Connections>;
@@ -44,7 +45,7 @@ class Service {
         this.pause = options.pauseOnConnect ?? false;
         this.keepAlive = options.keepAlive ?? false;
         this.keepDelay = options.keepAliveInitialDelay ?? 0;
-        this.socket = new Mutex<NativeSocket | null>(null);
+        this.socket = new Mutex<Port | null>(null);
         this.phase = new Atomic<uint32>(unused);
         this.limit = new Mutex<int32 | null>(null);
         this.clients = new Shared<Connections>(new Connections());
@@ -61,10 +62,14 @@ class Service {
         this.phase.store(binding);
     }
 
-    stop(): void {
+    private remove(): Port | null {
         using guard = this.socket.lock();
-        const socket = replace(guard.value, null);
-        if (socket !== null) socketClose(socket);
+        return replace(guard.value, null);
+    }
+
+    stop(): void {
+        const socket = this.remove();
+        if (socket !== null) closeSocket(socket);
     }
 
     maximum(): int32 | null {
@@ -99,7 +104,7 @@ function deliver(server: Shared<Service>, socket: SocketHandle, listeners: Liste
     }
 }
 
-async function serve(owner: owned<Weak<Service>>, socket: NativeSocket, wire: owned<Shared<Wire>>): Task<void> {
+async function serve(owner: owned<Weak<Service>>, socket: Port, wire: owned<Shared<Wire>>): Task<void> {
     let connected = false;
     try {
         await wire.value.connection.accept(socket);
@@ -119,21 +124,21 @@ async function serve(owner: owned<Weak<Service>>, socket: NativeSocket, wire: ow
     }
 }
 
-function accepted(owner: Weak<Service>, socket: NativeSocket): void {
+function accepted(owner: Weak<Service>, socket: Port): void {
     const server = owner.upgrade();
     if (server === null) {
-        socketClose(socket);
+        closeSocket(socket);
         return;
     }
     const maximum = server.value.maximum();
     const count = server.value.clients.value.count.load();
     if (maximum !== null && (maximum <= 0 || count >= uint32(maximum))) {
-        socketClose(socket);
+        closeSocket(socket);
         return;
     }
-    if (addressFamily(socketName(socket, false)) !== 0) {
-        socketNoDelay(socket, true);
-        if (server.value.keepAlive) socketKeepAlive(socket, true, server.value.keepDelay);
+    if (socketName(socket, false).family !== 0) {
+        configure(socket, new NoDelay(true));
+        if (server.value.keepAlive) configure(socket, new KeepAlive(true, server.value.keepDelay));
     }
     const state = new Wire(new Connection(), server.value.clients, server.value.half, server.value.pause);
     server.value.clients.value.count.store(count + 1);
@@ -142,23 +147,34 @@ function accepted(owner: Weak<Service>, socket: NativeSocket): void {
     dispatch(move(task), move((error: Error): void => { emitError(errors, error); }));
 }
 
-async function receive(owner: owned<Weak<Service>>, listener: NativeSocket): Task<void> {
-    while (!socketClosed(listener)) {
+function listeningOn(owner: Weak<Service>, listener: Port): boolean {
+    const server = owner.upgrade();
+    if (server === null || server.value.phase.load() !== listening) return false;
+    using guard = server.value.socket.lock();
+    return guard.value === listener;
+}
+
+async function receive(owner: owned<Weak<Service>>, listener: Port): Task<void> {
+    while (listeningOn(owner, listener)) {
         try {
-            const socket = await acceptFrom(listener);
+            const socket = tryAccept(listener);
+            if (socket === null) {
+                await waitPort(listener, false);
+                continue;
+            }
             try {
                 accepted(owner, socket);
             } catch (error) {
-                socketClose(socket);
+                closeSocket(socket);
                 report(owner, error);
             }
         } catch (error) {
-            if (socketClosed(listener)) return;
+            if (!listeningOn(owner, listener)) return;
             const message = error.message;
             if (!message.startsWith("EMFILE:") && !message.startsWith("ENFILE:") &&
                 !message.startsWith("ENOBUFS:") && !message.startsWith("ENOMEM:")) throw move(error);
             report(owner, error);
-            if (!socketClosed(listener)) await socketDelay(100);
+            if (listeningOn(owner, listener)) await delay(100);
         }
     }
 }
@@ -168,27 +184,29 @@ function report(owner: Weak<Service>, error: Error): void {
     if (server !== null) emitError(server.value.errors, error);
 }
 
-function bind(address: NativeAddress): NativeSocket {
-    const family = addressFamily(address);
-    const listener = socketOpen(family, false);
+function bind(address: Address): Port {
+    const family = address.family;
+    const listener = openSocket(family, false);
     try {
-        if (family !== 0) socketReuse(listener, false);
-        socketBind(listener, address);
+        if (family !== 0) configure(listener, new Reuse(false));
+        bindSocket(listener, address);
         return listener;
     } catch (error) {
-        socketClose(listener);
+        closeSocket(listener);
         throw move(error);
     }
 }
 
-function launch(server: Shared<Service>, listener: NativeSocket): AddressInfo {
+function launch(server: Shared<Service>, listener: Port): AddressInfo {
+    let published = false;
     try {
-        socketListen(listener, 511);
+        listenOn(listener, 511);
         const result = info(socketName(listener, false));
         {
             using guard = server.value.socket.lock();
             guard.value = listener;
         }
+        published = true;
         server.value.phase.store(listening);
         const errors = copy(server.value.errors);
         watchSource(dispatch(receive(server.weak(), listener), move((error: Error): void => {
@@ -197,12 +215,13 @@ function launch(server: Shared<Service>, listener: NativeSocket): AddressInfo {
         notify(server.value.listening);
         return move(result);
     } catch (error) {
-        socketClose(listener);
+        if (published) server.value.stop();
+        else closeSocket(listener);
         throw move(error);
     }
 }
 
-async function bindTcp(port: uint32, host: string): Task<NativeSocket> {
+async function bindTcp(port: uint32, host: string): Task<Port> {
     if (!host.isEmpty) {
         const addresses = await lookup(host, uint16(port), 0, false, 0);
         if (addresses.count === 0) throw new Error("ENOTFOUND: No address to bind");
@@ -231,7 +250,7 @@ async function listenTcp(server: owned<Shared<Service>>, port: uint32, host: str
 }
 
 async function listenPath(server: owned<Shared<Service>>, path: string): Task<void> {
-    const address = pathAddress(path);
+    const address = unixAddress(path);
     server.value.begin();
     try { launch(server, bind(address)); }
     catch (error) {

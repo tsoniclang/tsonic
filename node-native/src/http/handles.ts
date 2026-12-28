@@ -1,8 +1,8 @@
 import { Listeners, emitError } from "../events/transport";
-import { Connection } from "../network/connection";
+import { Connection } from "common:network/connection";
 import { Decoder } from "common:network/framing";
 import { Header, Head } from "common:network/headers";
-import { Turns } from "../network/turns";
+import { Turns } from "common:network/turns";
 import { Waiters } from "../streams/wait";
 import { StringDecoder } from "../string_decoder";
 import { Headers } from "./headers";

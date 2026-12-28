@@ -2,7 +2,7 @@ import { Listeners, emitError } from "../events/transport";
 import { Deadline } from "../http/deadline";
 import { HeaderSnapshot, Headers } from "../http/headers";
 import { SocketHandle } from "../net/socket";
-import { Turns } from "../network/turns";
+import { Turns } from "common:network/turns";
 import { ByteQueue, prematureCloseMessage } from "../stream/state";
 import { Waiters } from "../streams/wait";
 import { StringDecoder } from "../string_decoder";

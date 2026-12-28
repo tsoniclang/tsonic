@@ -1,0 +1,99 @@
+import { Endpoint, read, write, ready, close } from "platform:io";
+import {
+    open, bind, listen, connect, accept, name, idle, halfClose, datagramPeer,
+    receive, send, setOption, bufferSize
+} from "platform:network/socket";
+import {
+    Address, Packet, Option, TimeToLive, Membership, Reuse, IPv6Only, BufferSize,
+    KeepAlive, NoDelay, ResetOnClose, Broadcast, MulticastLoopback
+} from "platform:network/types";
+
+export {
+    Packet, TimeToLive, Membership, Reuse, IPv6Only, BufferSize,
+    KeepAlive, NoDelay, ResetOnClose, Broadcast, MulticastLoopback
+} from "platform:network/types";
+
+export type Port = Endpoint;
+
+export function openSocket(family: int32, datagram: boolean): Port {
+    if (family !== 0 && family !== 4 && family !== 6) throw new Error("EINVAL: Unsupported address family");
+    return open(family, datagram);
+}
+
+export function bindSocket(socket: Port, address: Address): void { bind(socket, address); }
+export function socketName(socket: Port, peer: boolean): Address { return name(socket, peer); }
+export function closeSocket(socket: Port): void { close(socket); }
+export function socketIdle(socket: Port): boolean { return idle(socket); }
+export function listenOn(socket: Port, backlog: int32): void { listen(socket, backlog); }
+
+export function configure(socket: Port, request: Option): void {
+    if (is<TimeToLive>(request)) {
+        if (request.hops > 255 || (!request.multicast && request.hops === 0)) throw new Error("EINVAL: Invalid time to live");
+    }
+    if (is<Membership>(request)) {
+        const local = request.local;
+        if (local !== null && local.family !== request.group.family) throw new Error("EINVAL: Mismatched address family");
+    }
+    setOption(socket, request);
+}
+
+export function bufferBytes(socket: Port, sending: boolean): uint32 {
+    return bufferSize(socket, sending);
+}
+
+export function connectTo(socket: Port, address: Address): Task<void> {
+    return connect(socket, address);
+}
+
+export function selectPeer(socket: Port, peer: Address | null): void {
+    datagramPeer(socket, peer);
+}
+
+export function tryAccept(listener: Port): Port | null {
+    return accept(listener);
+}
+
+export function waitPort(socket: Port, writing: boolean): Task<void> {
+    return ready(socket, writing);
+}
+
+export function receivePacket(socket: Port): Packet | null {
+    return receive(socket);
+}
+
+export function sendPacket(socket: Port, data: Slice<uint8>, destination: Address | null): boolean {
+    return send(socket, data, destination);
+}
+
+export function endWriting(socket: Port): void { halfClose(socket); }
+
+export async function readFrom(socket: Port, count: uint32): Task<uint8[] | null> {
+    if (count === 0) return [];
+    while (true) {
+        const data = read(socket, count, null);
+        if (data !== null) {
+            if (data.count === 0) return null;
+            return move(data);
+        }
+        await ready(socket, false);
+    }
+}
+
+export async function discard(socket: Port): Task<void> {
+    while (true) {
+        await ready(socket, false);
+        const data = read(socket, 16384, null);
+        if (data !== null && data.count === 0) return;
+    }
+}
+
+export async function writeTo(socket: Port, bytes: owned<uint8[]>): Task<void> {
+    let offset: uint32 = 0;
+    while (offset < bytes.count) {
+        const sent = write(socket, bytes.slice(offset), null);
+        if (sent === null) throw new Error("EPIPE: Broken pipe");
+        if (sent > bytes.count - offset) throw new Error("Invalid write count");
+        offset += sent;
+        if (sent === 0) await ready(socket, true);
+    }
+}

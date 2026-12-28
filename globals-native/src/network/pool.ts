@@ -1,5 +1,5 @@
 import { takeIdle, saveIdle } from "platform:network/pool";
-import { Connection } from "./connection";
+import { Connection } from "common:network/connection";
 import type { NativePool } from "./context";
 
 export function checkout(pool: NativePool, key: string): Connection | null {

@@ -3,7 +3,7 @@ import { EventSubscription } from "./events";
 import { ServerHandle, SocketHandle } from "./net/handles";
 import { AddressInfo, ConnectOptions, ServerOptions } from "./net/addresses";
 import { socketValues } from "./net/socket";
-import { defaultFamily, selectFamily, defaultTimeout, setLimit, timeout } from "./net/options";
+import { defaultFamily, selectFamily, defaultTimeout, setLimit, timeout } from "common:network/settings";
 
 export { AddressInfo, SocketAddress, ConnectOptions, ServerOptions } from "./net/addresses";
 export { BlockList } from "./net/blocklist";

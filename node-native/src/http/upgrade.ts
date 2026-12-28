@@ -1,4 +1,4 @@
-import { Connection } from "../network/connection";
+import { Connection } from "common:network/connection";
 import { Socket } from "../net";
 import { SocketHandle, Wire } from "../net/socket";
 import { Duplex } from "../stream";
