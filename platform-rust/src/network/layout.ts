@@ -4,7 +4,7 @@ import {
     AF_INET, AF_INET6, AF_UNIX, AF_UNSPEC, htons, ntohs, htonl, ntohl, memcpy,
     sockaddr_in, sockaddr_in6, sockaddr_un, sockaddr_storage, sa_family_t, c_char
 } from "libc";
-import { OS } from "std::env::consts";
+import { linux } from "../system/host";
 import { Address } from "./types";
 
 export function domain(family: int32, lookup: boolean): int32 {
@@ -25,7 +25,7 @@ function unixName(text: string): NativeAddress {
     if (bytes.count === 0 || (!abstractName && text.contains("\x00"))) {
         throw new Error("EINVAL: Invalid Unix socket name");
     }
-    if (abstractName && OS !== "linux") throw new Error("EAFNOSUPPORT: Abstract socket name");
+    if (abstractName && !linux()) throw new Error("EAFNOSUPPORT: Abstract socket name");
     let value = unsafe(() => zeroed<sockaddr_un>());
     const capacity = value.sun_path.count;
     if (bytes.count > capacity || (!abstractName && bytes.count === capacity)) {
@@ -34,7 +34,7 @@ function unixName(text: string): NativeAddress {
     const header = uint32(size_of<sockaddr_un>()) - capacity;
     const length = header + bytes.count + (abstractName ? 0 : 1);
     value.sun_family = sa_family_t(AF_UNIX);
-    if (OS === "macos") value.sun_len = uint8(length);
+    if (!linux()) value.sun_len = uint8(length);
     for (let i: uint32 = 0; i < bytes.count; i += 1) value.sun_path[i] = c_char(bytes[i]);
     return { value: move(value), length };
 }
@@ -45,7 +45,7 @@ export function nativeAddress(address: Address): NativeAddress {
         let value = unsafe(() => zeroed<sockaddr_in>());
         const length = uint32(size_of<sockaddr_in>());
         value.sin_family = sa_family_t(AF_INET);
-        if (OS === "macos") value.sin_len = uint8(length);
+        if (!linux()) value.sin_len = uint8(length);
         value.sin_port = htons(address.port);
         value.sin_addr.s_addr = htonl(Ipv4Addr.from_str(address.text).to_bits());
         return { value: move(value), length };
@@ -54,7 +54,7 @@ export function nativeAddress(address: Address): NativeAddress {
     let value = unsafe(() => zeroed<sockaddr_in6>());
     const length = uint32(size_of<sockaddr_in6>());
     value.sin6_family = sa_family_t(AF_INET6);
-    if (OS === "macos") value.sin6_len = uint8(length);
+    if (!linux()) value.sin6_len = uint8(length);
     value.sin6_port = htons(address.port);
     value.sin6_addr.s6_addr = Ipv6Addr.from_str(address.text).octets();
     value.sin6_scope_id = address.scope;
@@ -92,7 +92,7 @@ export function addressFrom(storage: sockaddr_storage, length: uint32): Address 
     if (length < header || length > size + 1) return badLength();
     const used = length > size ? size : length;
     unsafe(() => { memcpy(local, storage, uint64(used)); });
-    const abstractName = OS === "linux" && used > header && local.sun_path[0] === 0;
+    const abstractName = linux() && used > header && local.sun_path[0] === 0;
     let bytes: uint8[] = [];
     for (let i: uint32 = 0; i < used - header; i += 1) {
         const byte = uint8(local.sun_path[i]);

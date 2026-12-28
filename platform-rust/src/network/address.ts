@@ -4,7 +4,7 @@ import { zeroed } from "std::mem";
 import {
     if_nametoindex, addrinfo, getaddrinfo, freeaddrinfo, getnameinfo, memcpy, sockaddr_storage,
     SOCK_DGRAM, SOCK_STREAM, AI_NUMERICSERV, AI_V4MAPPED, AI_ALL, AI_ADDRCONFIG,
-    EAI_SYSTEM, EAI_NONAME, EAI_AGAIN, NI_NAMEREQD, NI_MAXHOST, NI_MAXSERV
+    EAI_SYSTEM, EAI_NONAME, EAI_AGAIN, NI_NAMEREQD, NI_MAXHOST
 } from "libc";
 import { Address } from "./types";
 import { addressFrom, domain, nativeAddress, storageSize } from "./layout";
@@ -82,7 +82,7 @@ export function resolveService(address: Address): string[2] {
     let host: uint8[] = [];
     let service: uint8[] = [];
     const hostCount = uint32(NI_MAXHOST);
-    const serviceCount = uint32(NI_MAXSERV);
+    const serviceCount: uint32 = 32;
     host.resize(hostCount, 0);
     service.resize(serviceCount, 0);
     const code = unsafe(() => getnameinfo(

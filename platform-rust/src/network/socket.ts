@@ -1,0 +1,157 @@
+import { Error as IoError } from "std::io";
+import { File } from "std::fs";
+import { size_of, zeroed } from "std::mem";
+import {
+    socket, accept as takeSocket, accept4, bind as bindFd, listen as listenFd, connect as connectFd,
+    getpeername, getsockname, shutdown, recvfrom, sendto, send as sendFd, fcntl, sockaddr, sockaddr_storage,
+    AF_UNSPEC, sa_family_t, SOCK_STREAM, SOCK_DGRAM, SOCK_NONBLOCK, SOCK_CLOEXEC,
+    F_SETFD, FD_CLOEXEC, F_GETFL, F_SETFL, O_NONBLOCK, SO_NOSIGPIPE, SHUT_WR,
+    EAGAIN, EWOULDBLOCK, EINPROGRESS, EALREADY, SOL_SOCKET, SO_ERROR, MSG_NOSIGNAL
+} from "libc";
+import { Endpoint, Lease } from "../io";
+import { linux } from "../system/host";
+import { Address, Packet } from "./types";
+import { nativeAddress, addressFrom, domain, storageSize } from "./layout";
+import { readOption, integerOption } from "./options";
+
+export { setOption, bufferSize } from "./options";
+
+// The descriptor comes exclusively from successful socket or accept here.
+function publish(fd: int32): Endpoint {
+    const file = unsafe(() => File.from_raw_fd(fd));
+    if (!linux()) {
+        if (unsafe(() => fcntl(fd, F_SETFD, FD_CLOEXEC)) < 0) throw IoError.last_os_error();
+        const flags = unsafe(() => fcntl(fd, F_GETFL));
+        if (flags < 0) throw IoError.last_os_error();
+        if (unsafe(() => fcntl(fd, F_SETFL, flags | O_NONBLOCK)) < 0) throw IoError.last_os_error();
+        integerOption(fd, SOL_SOCKET, SO_NOSIGPIPE, 1);
+    }
+    return new Endpoint(move(file));
+}
+
+export function open(family: int32, datagram: boolean): Endpoint {
+    const af = domain(family, false);
+    let kind = datagram ? SOCK_DGRAM : SOCK_STREAM;
+    if (linux()) kind |= SOCK_NONBLOCK | SOCK_CLOEXEC;
+    const fd = unsafe(() => socket(af, kind, 0));
+    if (fd < 0) throw IoError.last_os_error();
+    return publish(fd);
+}
+
+export function bind(port: Endpoint, address: Address): void {
+    const native = nativeAddress(address);
+    const lease = port.acquire();
+    const fd = lease.descriptor();
+    if (unsafe(() => bindFd(fd, native.value, native.length)) < 0) throw IoError.last_os_error();
+}
+
+export function listen(port: Endpoint, backlog: int32): void {
+    const lease = port.acquire();
+    const fd = lease.descriptor();
+    if (unsafe(() => listenFd(fd, backlog)) < 0) throw IoError.last_os_error();
+}
+
+function blocked(error: IoError): boolean {
+    const code = error.raw_os_error();
+    return code === EAGAIN || code === EWOULDBLOCK;
+}
+
+function take(lease: Lease): Endpoint | null {
+    const fd = lease.descriptor();
+    const accepted = linux()
+        ? unsafe(() => accept4(fd, null, null, SOCK_NONBLOCK | SOCK_CLOEXEC))
+        : unsafe(() => takeSocket(fd, null, null));
+    if (accepted >= 0) return publish(accepted);
+    const error = IoError.last_os_error();
+    if (blocked(error)) return null;
+    throw move(error);
+}
+
+export function accept(port: Endpoint): Endpoint | null { return take(port.acquire()); }
+
+export function connect(port: Endpoint, address: Address): boolean {
+    const native = nativeAddress(address);
+    const lease = port.acquire();
+    const fd = lease.descriptor();
+    if (unsafe(() => connectFd(fd, native.value, native.length)) === 0) return true;
+    const error = IoError.last_os_error();
+    const code = error.raw_os_error();
+    if (code === EINPROGRESS || code === EALREADY) return false;
+    throw move(error);
+}
+
+export function finishConnect(port: Endpoint): void {
+    const lease = port.acquire();
+    const error = readOption(lease.descriptor(), SO_ERROR);
+    if (error !== 0) throw IoError.from_raw_os_error(error);
+}
+
+export function datagramPeer(port: Endpoint, address: Address | null): void {
+    const lease = port.acquire();
+    const fd = lease.descriptor();
+    if (address !== null) {
+        const native = nativeAddress(address);
+        if (unsafe(() => connectFd(fd, native.value, native.length)) < 0) throw IoError.last_os_error();
+        return;
+    }
+    let empty = unsafe(() => zeroed<sockaddr>());
+    empty.sa_family = sa_family_t(AF_UNSPEC);
+    const length = uint32(size_of<sockaddr>());
+    if (!linux()) empty.sa_len = uint8(length);
+    if (unsafe(() => connectFd(fd, empty, length)) < 0) throw IoError.last_os_error();
+}
+
+export function name(port: Endpoint, peer: boolean): Address {
+    const lease = port.acquire();
+    const fd = lease.descriptor();
+    let storage = unsafe(() => zeroed<sockaddr_storage>());
+    let length = storageSize();
+    const status = peer
+        ? unsafe(() => getpeername(fd, storage, length))
+        : unsafe(() => getsockname(fd, storage, length));
+    if (status < 0) throw IoError.last_os_error();
+    return addressFrom(storage, length);
+}
+
+export function halfClose(port: Endpoint): void {
+    const lease = port.acquire();
+    const fd = lease.descriptor();
+    if (unsafe(() => shutdown(fd, SHUT_WR)) < 0) throw IoError.last_os_error();
+}
+
+export function receive(port: Endpoint): Packet | null {
+    const lease = port.acquire();
+    const fd = lease.descriptor();
+    let storage = unsafe(() => zeroed<sockaddr_storage>());
+    let length = storageSize();
+    let bytes: uint8[] = [];
+    bytes.resize(65536, 0);
+    const count = unsafe(() => recvfrom(fd, bytes.slice(0), 65536, 0, storage, length));
+    if (count < 0) {
+        const error = IoError.last_os_error();
+        if (blocked(error)) return null;
+        throw move(error);
+    }
+    if (count >= 65536) throw new Error("EMSGSIZE: Datagram exceeds the receive buffer");
+    bytes.resize(uint32(count), 0);
+    return new Packet(addressFrom(storage, length), move(bytes));
+}
+
+export function send(port: Endpoint, data: Slice<uint8>, destination: Address | null): boolean {
+    const lease = port.acquire();
+    const fd = lease.descriptor();
+    const length = uint64(data.count);
+    let count: int64;
+    if (destination === null) count = unsafe(() => sendFd(fd, data, length, MSG_NOSIGNAL));
+    else {
+        const native = nativeAddress(destination);
+        count = unsafe(() => sendto(fd, data, length, MSG_NOSIGNAL, native.value, native.length));
+    }
+    if (count < 0) {
+        const error = IoError.last_os_error();
+        if (blocked(error)) return false;
+        throw move(error);
+    }
+    if (uint64(count) !== length) throw new Error("EMSGSIZE: Incomplete datagram");
+    return true;
+}
