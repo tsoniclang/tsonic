@@ -276,6 +276,7 @@ function checkDeclarations(declarations: Set<string>): void {
         "export const BIT: int16 = 64;",
         "export const MAXIMUM: uint64 = 18446744073709551615;",
         "export declare function wrong(_x: Slice<int32>): void;",
+        "export declare function wrong(_x: Pointer<int32>): void;",
         "export declare function twice(value: int32): int32;",
         "export declare function double(value: int32): int32;",
         "export declare function both(x: Pair, y: Pair): origins<Both, x | y>;",
@@ -371,7 +372,9 @@ export function main(): void {
             let facts = new Set<string>();
             for (const fact of item.facts) facts.add(fact.name + "=" + fact.value);
             if (!item.link.unsafe || !facts.has("requires=text") || !facts.has("escapes=no")) throw new Error("raw premise");
-            if (item.link.conversions[0] !== "raw-read" || facts.has("writes=replace")) throw new Error("raw read");
+            const expected = item.pointer ? "raw-const" : "raw-read";
+            if (item.link.conversions[0] !== expected || facts.has("writes=replace")) throw new Error("raw read");
+            if (item.pointer && !item.id.endsWith("#address.0")) throw new Error("address overload identity");
         }
         if (item.name === "Named") checkClass(reader, item);
         if (item.name === "take") { checkGeneric(lib, item); }

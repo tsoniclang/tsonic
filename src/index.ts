@@ -40,8 +40,8 @@ export function linkLoop(options: mut<RustOptions>, site: uint32): void {
     appendRow(options.loops, site);
 }
 
-export function linkField(options: mut<RustOptions>, id: string, source: string, native: string): void {
-    appendRow(options.fields, new FieldName(id, source, native));
+export function linkField(options: mut<RustOptions>, id: string, source: string, native: string, storage: string): void {
+    appendRow(options.fields, new FieldName(id, source, native, storage));
 }
 
 export function linkClass(options: mut<RustOptions>, id: string, path: string): void {

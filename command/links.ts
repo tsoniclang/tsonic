@@ -320,7 +320,7 @@ export class NativeFiles {
             for (const field of lib.items) {
                 if (field.owner !== item.id || field.field.isEmpty || field.link.receiver) continue;
                 const parts = field.path.split("::");
-                link.fields.add({ source: field.name, native: parts[parts.count - 1], type: field.field });
+                link.fields.add({ source: field.name, native: parts[parts.count - 1], type: field.field, storage: field.fieldForm });
             }
             return move(link);
         }
@@ -346,7 +346,7 @@ export class NativeFiles {
             linkClass(options, site.id, link.path);
             for (const index of link.cloneOn) linkCloneOn(options, site.id, index);
             for (const trait of link.traits) linkTrait(options, site.id, trait);
-            for (const field of link.fields) linkField(options, site.id, field.source, field.native);
+            for (const field of link.fields) linkField(options, site.id, field.source, field.native, field.storage);
             for (const bound of link.bounds) {
                 for (let j: uint32 = 0; j < link.parameters.count; j += 1) {
                     const at = bound.start.after(link.parameters[j] + ":");

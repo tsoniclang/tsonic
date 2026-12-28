@@ -387,11 +387,11 @@ test("native value fields keep their Rust spelling through projection", () => {
     api.selectEntry(options, 0);
     api.linkClass(options, "edge#Pair", "native::Pair");
     api.linkTrait(options, "edge#Pair", "core::marker::Copy");
-    api.linkField(options, "edge#Pair", "type_", "type");
+    api.linkField(options, "edge#Pair", "type_", "type", "direct");
     const { project, diagnostic } = api.emitRust(checked.program, options);
     assert.equal(diagnostic, null);
     assert.ok(project.files.some(file => file.text.includes(".r#type")));
-    api.linkField(options, "edge#Pair", "type_", "other");
+    api.linkField(options, "edge#Pair", "type_", "other", "direct");
     assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
 });
 
@@ -474,7 +474,7 @@ test("native field mappings cannot collapse two source fields", () => {
     api.selectEntry(options, 0);
     api.linkClass(options, "edge#Pair", "native::Pair");
     api.linkTrait(options, "edge#Pair", "core::marker::Copy");
-    api.linkField(options, "edge#Pair", "a", "b");
+    api.linkField(options, "edge#Pair", "a", "b", "direct");
     assert.equal(api.emitRust(checked.program, options).diagnostic.code, "RUST_LINK");
 });
 

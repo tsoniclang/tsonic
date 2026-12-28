@@ -1,4 +1,4 @@
-import { processStart, processEnd, runtimeExpression } from "./runtime.js";
+import { addressEnd, addressStart, processStart, processEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -422,6 +422,7 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
 }
 function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     const name = row.form;
+    addressStart(out, name);
     if (name === "empty-array") out.text("tsonic_runtime::Empty::from");
     if (name === "borrow") out.text("core::ptr::from_ref");
     if (name === "mut") out.text("core::ptr::from_mut");
@@ -432,14 +433,12 @@ function adapt(out: mut<Writer>, tree: Tree, row: Adapt): void {
     out.text("(");
     expression(out, tree, row.value);
     out.text(")");
+    addressEnd(out, name);
     if (name === "optional-copy") out.text(".map(|item| unsafe { core::clone::Clone::clone(item.as_ref()) })");
     else if (name === "option-read") out.text(".as_ref().map(core::ptr::NonNull::from)");
     else if (name === "option(borrow)") out.text(".map(core::ptr::NonNull::from)");
     else if (name === "option-block") out.text(".map(tsonic_runtime::Block::new)");
     else if (name === "option(copy)") out.text(".copied()");
-    else if (name === "raw-read") out.text(".as_ptr().cast()");
-    else if (name === "raw-write") out.text(".as_mut_ptr().cast()");
-    else if (name === "raw-string") out.text(".as_ptr()");
     else if (name === "str") out.text(".as_str()");
     else if (name === "string" || name === "ref-string") out.text(".as_str().to_owned()");
     else if (copy) {

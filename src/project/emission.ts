@@ -145,7 +145,7 @@ function recordLazy(layout: mut<Layout>, types: Tree): void {
 
 function fieldsOf(options: RustOptions, report: Report | null): List<FieldName> {
     let fields = createList<FieldName>();
-    if (report !== null) appendRow(fields, new FieldName(structPath(report.type), "offered", "offered"));
+    if (report !== null) appendRow(fields, new FieldName(structPath(report.type), "offered", "offered", "direct"));
     for (let i: uint32 = 0; i < rowCount(options.fields); i += 1) {
         const field = rowAt(options.fields, i);
         appendRow(fields, field);

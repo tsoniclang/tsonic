@@ -1,9 +1,10 @@
+import { domainInt64, domainUInt64 } from "@names/declarations/standard";
 import { concat } from "../platform/format.js";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Entry } from "@program/rows/boundary";
 import { TextIndex } from "@base/text/text-index";
 import { findUnits } from "@platform/strings";
-import type { FieldName } from "../layout/class.js";
+import { type FieldName, pointerClass } from "../layout/class.js";
 import type { InterfaceLayout, ClassLayout } from "@core/storage/layout";
 import { validPath, type Links, type Providers } from "./links.js";
 import { siteOf, Refusal } from "@program/targets/refusal";
@@ -211,6 +212,15 @@ function members(program: Program, layout: ClassLayout, id: string, fields: List
             const field = rowAt(fields, j);
             if (field.owner !== id || field.source !== source) continue;
             if (mapped) return false;
+            const type = program.field(program.at(layout.fields, i)).type;
+            if (field.storage === "usize" || field.storage === "isize") {
+                const domain = program.types.kind(type).domain();
+                if (domain === null || !domain.same(field.storage === "usize" ? domainUInt64 : domainInt64)) return false;
+            } else if (field.storage !== "direct") {
+                if (field.storage !== "raw-result" && field.storage !== "raw-constant") return false;
+                const payload = optionalPayload(program, type);
+                if (payload === null || !pointerClass(program, payload)) return false;
+            }
             name = field.native;
             mapped = true;
         }

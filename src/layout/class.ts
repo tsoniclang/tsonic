@@ -22,7 +22,9 @@ export class FieldName implements ImplicitlyCopyable {
     readonly owner: string;
     readonly source: string;
     readonly native: string;
-    constructor(owner: string, source: string, native: string) {
+    readonly storage: string;
+    constructor(owner: string, source: string, native: string, storage: string) {
+        this.storage = storage;
         this.owner = owner;
         this.source = source;
         this.native = native;
@@ -30,6 +32,22 @@ export class FieldName implements ImplicitlyCopyable {
 }
 
 export function localField(position: uint32): string { return concat("field", decimal(position)); }
+
+export function pointerClass(program: Program, id: TypeId): boolean {
+    const row: borrow<ClassLayout | null> = program.classLayout(id);
+    return row !== null && (row.form.runtime ?? "") === "pointer.Pointer";
+}
+
+export function nativeField(program: Program, names: List<FieldName>, type: TypeId, position: uint32): FieldName | null {
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
+    if (layout === null || layout.form.external === null) return null;
+    const field = program.field(program.at(layout.fields, position));
+    for (let i: uint32 = 0; i < rowCount(names); i += 1) {
+        const name = rowAt(names, i);
+        if (name.owner === layout.form.external && name.source === field.name) return name;
+    }
+    return null;
+}
 
 export function fieldName(program: Program, names: List<FieldName>, type: TypeId, position: uint32): string {
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
@@ -41,10 +59,6 @@ export function fieldName(program: Program, names: List<FieldName>, type: TypeId
         }
         return localField(position);
     }
-    const field = program.field(program.at(layout.fields, position));
-    for (let i: uint32 = 0; i < rowCount(names); i += 1) {
-        const name = rowAt(names, i);
-        if (name.owner === layout.form.external && name.source === field.name) return concat("r#", name.native);
-    }
-    return concat("r#", field.name);
+    const native = nativeField(program, names, type, position);
+    return concat("r#", native === null ? program.field(program.at(layout.fields, position)).name : native.native);
 }

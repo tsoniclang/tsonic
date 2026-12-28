@@ -1,6 +1,6 @@
 import { optionalPayload } from "@program/types/type-contents";
 import { CallbackInput, invokeCallback } from "./callback.js";
-import { localField } from "../../layout/class.js";
+import { localField, pointerClass } from "../../layout/class.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -166,10 +166,28 @@ function iterator(tree: mut<Tree>, forms: Forms, source: Id<Expression>, text: s
     return tree.expressions.add(new Converted(source, local, fallible ? "iterator-result" : "iterator", body, side.close));
 }
 
+function rawAddress(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: string, side: Side): Id<Expression> | null {
+    if (text === "raw-address" || text === "raw-const") {
+        if (!side.input || !pointerClass(forms.program, side.id)) return null;
+        return tree.expressions.add(new Adapt(value, text));
+    }
+    const item = optionalPayload(forms.program, side.id);
+    if (item === null || !pointerClass(forms.program, item)) return null;
+    if (text === "raw-output") {
+        if (!side.input || side.type.name !== "&mut") return null;
+    } else if (side.input) {
+        return tree.expressions.add(new Adapt(value, text === "raw-result" ? "raw-store" : "raw-store-const"));
+    }
+    return tree.expressions.add(new Adapt(value, text));
+}
+
 export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: string, side: Side): Id<Expression> | null {
     if (side.input && (text === "Fn" || text === "FnOnce" || text === "FnMut")) {
         const direct = createList<string>();
         return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", direct));
+    }
+    if (text === "raw-address" || text === "raw-const" || text === "raw-output" || text === "raw-result" || text === "raw-constant") {
+        return rawAddress(tree, forms, value, text, side);
     }
     if (text === "direct" && ownership(tree, side.type)) return directOwner(tree, forms, value, side);
     const simple = side.input ? incoming(tree, forms, value, text, side) : outgoing(tree, value, text, side.type);
