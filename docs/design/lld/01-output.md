@@ -481,7 +481,7 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `text/text.rs` | Static literals and retained ranges share a backing without copying. Prefer str for transient reads. |
 | `text/unicode.rs` | Generated data pins Unicode properties and case mappings independently of the host version. |
 | `text/words.rs` | Keep exact scalar, conversion and Unicode semantics. Plain searches and lengths use str directly. |
-| `pattern_reader.rs` | This backend compiles the shared pattern reader into the only added file, `pattern_reader.rs`. The build and archive checker use the same pure function `stagedRoot` in `scripts/pattern-reader.mjs` to derive the exact staged `lib.rs` from its source. All other Rust sources and `Cargo.toml` stay byte-identical. |
+| `pattern_reader.rs` | This backend compiles the shared pattern reader into the only added file, `pattern_reader.rs`. The reader uses the native command’s UTF-8 source map from part 7 §6 and has no native bindings. The build and archive checker use the same pure function `stagedRoot` in `scripts/pattern-reader.mjs` to derive the exact staged `lib.rs` from its source. All other Rust sources and `Cargo.toml` stay byte-identical. |
 
 - A file knows no type of a program. Functions that depend on a type get it as a parameter.
 - Not in the runtime: files, output, time as a date, starting a thread for a program. A program gets them from a library.
