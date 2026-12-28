@@ -48,7 +48,7 @@ export function scalar(tree: mut<Tree>, value: Scalar): ExpressionId {
     const subject = value.kind.domain();
     if (subject !== null) return number(tree, subject, value.bits.high, value.bits.low);
     if (value.kind.same(kindBoolean)) return tree.expressions.add(new TruthLiteral(value.bits.low !== 0));
-    // An index.
+    // A character or index uses the low word of the scalar.
     return integer(tree, value.bits.low);
 }
 

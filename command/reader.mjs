@@ -142,9 +142,13 @@ function resolveExport(root, name) {
     return found;
 }
 
+function sourceModule(path, inputs) {
+    return modules(load("typescript"), path, inputs);
+}
+
 export function exported(path) {
     const inputs = new Set();
-    const names = exportedNames(modules(load("typescript"), path, inputs));
+    const names = exportedNames(sourceModule(path, inputs));
     return { names, files: [...inputs] };
 }
 
@@ -223,7 +227,7 @@ export function readLibraries(folder, requests, members, inputs) {
     return { modules, found };
 }
 
-export function libraryLinks(folder, requests, sites, modules) {
+export function libraryLinks(folder, requests, sites, modules, inputs = new Set()) {
     if (modules.length === 0) return [];
     const { loadsFrom } = load("../libraries/find.mjs"), { contentOf } = load("../libraries/homes.mjs");
     const selected = new Set(sites.map(site => site.id)), imports = [], files = new Set();
@@ -232,12 +236,15 @@ export function libraryLinks(folder, requests, sites, modules) {
         if (link.access.source) files.add(link.access.source);
         else imports.push(link.access.module);
     }
-    const installed = loadsFrom(folder, imports);
+    const installed = loadsFrom(folder, imports), sources = new Map();
     const loads = access => {
         if (!access.source) return installed(access);
         const { source, types, files } = access;
         try {
-            return files.size === 1 && files.has(realpathSync(source)) && realpathSync(source.slice(0, -3) + ".d.ts") === types;
+            if (files.size !== 1 || !files.has(realpathSync(source)) || realpathSync(source.slice(0, -3) + ".d.ts") !== types) return false;
+            if (access.how !== "named") return true;
+            if (!sources.has(source)) sources.set(source, sourceModule(source, inputs));
+            return !!resolveExport(sources.get(source), access.name);
         } catch { return false; }
     };
     const dependencies = [...new Set(requests.filter(row => row.instance !== "project" && files.has(row.source)).map(row => row.source))];
@@ -274,7 +281,7 @@ export class Reader {
     site(id, instance, module, name) { this.#sites.push({ id, instance, module, name }); }
 
     link(folder) {
-        this.#start(libraryLinks(folder, this.#uses, this.#sites, this.#modules));
+        this.#start(libraryLinks(folder, this.#uses, this.#sites, this.#modules, this.#inputs));
         if (this.#steps.at(-1)?.[0] === "refuse") return;
         for (const input of this.#inputs) this.#steps.push(["inputFile", input]);
     }

@@ -38,7 +38,6 @@ export class JavaScript implements Target {
     name(): string { return "js"; }
     program(): string { return program(); }
     sourceEnding(): string { return ".js"; }
-    ending(): string { return ".mjs"; }
     input(content: owned<uint8[]>): InputBytes { return input(move(content)); }
     configure(this: mut<JavaScript>, own: mut<Fields>, plan: mut<Plan>): void { this.worker = configure(own, plan); }
 

@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join as at, posix } from "node:path";
 import { join } from "./join.mjs";
-import { accepted, collect, emitted, prepared, providers, position } from "./project.mjs";
+import { accepted, collect, compilerImports, emitted, prepared, providers, position } from "./project.mjs";
 
 // `readFlags` gives the flags or a mistake, which code outside cannot tell apart.
 const mistakes = { path: "patterns/mistakes.ts", bytes: Buffer.from(`import { is } from "../platform/core.js";
@@ -27,7 +27,7 @@ function closure(files, first) {
 async function program(api, { files, spec }) {
     const named = new Map(spec.modules.map(row => [row.source, row]));
     const roots = closure([...files, mistakes], wanted.map(([path]) => path)).map(({ path, bytes }) => ({
-        instance: spec.packageInstance, module: path, bytes, named: named.get(path) ?? null,
+        instance: spec.packageInstance, module: path, bytes, autoImport: compilerImports, named: named.get(path) ?? null,
     }));
     return accepted(api, await collect(api, false, roots, {}));
 }

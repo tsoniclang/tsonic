@@ -50,29 +50,6 @@ function answer(file: string, request: string): ObjectValue {
     return move(result);
 }
 
-function texts(result: ObjectValue, field: string): string[] {
-    let names: string[] = [];
-    for (const row of result.list(field)) {
-        if (!is<TextValue>(row)) throw new Error("Expected text in " + field);
-        names.add(row.text);
-    }
-    return move(names);
-}
-
-export type Exported = { names: string[], files: string[] };
-
-export function exported(path: string): Exported {
-    const result = answer(path, '["exported",' + quoted(path) + ']');
-    return { names: texts(result, "names"), files: texts(result, "files") };
-}
-
-export function named(folder: string, paths: string[]): string[] {
-    if (paths.count === 0) return [];
-    let parts: string[] = [];
-    for (const path of paths) parts.add(quoted(path));
-    return texts(answer(paths[0], '["named",' + quoted(folder) + ',[' + parts.join(",") + ']]'), "names");
-}
-
 export class Reader {
     private pending: string[];
     private first: string;

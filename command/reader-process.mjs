@@ -1,13 +1,11 @@
 // A single build owns the reader, its uses and the descriptions it obtained from TypeScript.
 import { createInterface } from "node:readline";
 import { Socket } from "node:net";
-import { exported, named, Reader } from "./reader.mjs";
+import { Reader } from "./reader.mjs";
 
 const reader = new Reader();
 
 function answer([question, file, rows]) {
-    if (question === "exported") return exported(file);
-    if (question === "named") return { names: named(file, rows) };
     for (const [method, ...args] of rows) {
         if (!["use", "name", "member", "site"].includes(method)) throw new Error("Unknown reader method " + method);
         reader[method](...args);

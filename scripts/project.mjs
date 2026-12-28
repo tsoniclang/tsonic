@@ -36,7 +36,22 @@ function stateRules(api, project, instance, module, { text, rules }) {
     }
 }
 
-// Makes a project from sources { instance, module, bytes, named }. `named` is { text, rules } for a module with functions
+// These are the imports of the compiler package, including its platform declarations.
+export const compilerImports = ["lang:defaults", "lang:classes", "lang:capabilities", "lang:text"];
+
+function importsOf(api, project, instance, list) {
+    const file = "tsonic.json";
+    const text = JSON.stringify(list);
+    api.beginAutoImports(project, instance, file, 0, text.length);
+    let offset = 1;
+    for (const name of list) {
+        const end = offset + JSON.stringify(name).length;
+        api.useAmbient(project, instance, name, file, offset, end);
+        offset = end + 1;
+    }
+}
+
+// Makes a project from sources { instance, module, bytes, named, autoImport? }. `named` is { text, rules } for a module with functions
 // without a body, or null.
 //   source(instance, module)      the source of a path, or null
 //   library(instance, specifier)  the source that a name means, or null
@@ -47,7 +62,12 @@ export async function collect(api, application, roots, { source = () => null, li
     api.limitAnalysis(project, 512, 500_000_000, 100_000);
     api.limitEvaluation(project, 10_000_000, 256, 32 * 1024 * 1024);
     if (others) api.nativeEnding(project, ".js");
-    const add = ({ instance, module, bytes, named }) => {
+    const configured = new Set();
+    const add = ({ instance, module, bytes, named, autoImport }) => {
+        if (!configured.has(instance)) {
+            configured.add(instance);
+            if (autoImport !== undefined) importsOf(api, project, instance, autoImport);
+        }
         const key = instance + " " + module;
         if (added.has(key)) return;
         added.add(key);

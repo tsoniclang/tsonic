@@ -3,9 +3,9 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { libraryLinks, named, pathTo, planned, readLibraries } from "../command/reader.mjs";
+import { libraryLinks, pathTo, planned, readLibraries } from "../command/reader.mjs";
 import { commandExports, commandSources, platform, root } from "./command-package.mjs";
-import { accepted, collect, emitted, prepared, providers, position, write } from "./project.mjs";
+import { accepted, collect, compilerImports, emitted, prepared, providers, position, write } from "./project.mjs";
 
 const { state } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
 
@@ -14,14 +14,14 @@ const program = "project", inside = "src/", node = "@tsonic/node-js", common = "
 
 // The same installed package source is used for the first build and the reference clients.
 export function installedSources(packages, projectSource = () => null) {
-    const files = new Map(), prefixes = new Map();
+    const files = new Map(), settings = new Map();
     function dependency(name, from) {
         const installed = createRequire(join(from, "package.json")).resolve(name + "/tsonic.json");
         packages.set(name, dirname(installed));
     }
-    function prefixOf(name, folder) {
-        if (!prefixes.has(name)) prefixes.set(name, JSON.parse(readFileSync(join(folder, "tsonic.json"), "utf8")).name);
-        return prefixes.get(name);
+    function settingsOf(name, folder) {
+        if (!settings.has(name)) settings.set(name, JSON.parse(readFileSync(join(folder, "tsonic.json"), "utf8")));
+        return settings.get(name);
     }
     function source(instance, module) {
         if (!packages.has(instance)) return projectSource(instance, module);
@@ -32,7 +32,7 @@ export function installedSources(packages, projectSource = () => null) {
         if (!existsSync(selected)) return null;
         const bytes = readFileSync(selected), rules = selected.replace(/\.ts$/, ".rules.json");
         const named = existsSync(rules) ? { text: bytes.toString(), rules: JSON.parse(readFileSync(rules, "utf8")) } : null;
-        files.set(path, { instance, module, bytes, named });
+        files.set(path, { instance, module, bytes, named, autoImport: settingsOf(instance, packages.get(instance)).autoImport });
         return files.get(path);
     }
     function selected(instance, specifier) {
@@ -56,7 +56,7 @@ export function installedSources(packages, projectSource = () => null) {
             dependency("@tsonic/platform-js", packages.get(common) ?? root);
         }
         for (const [name, folder] of packages) {
-            const prefix = prefixOf(name, folder);
+            const prefix = settingsOf(name, folder).name;
             if (specifier === prefix) return source(name, "index.ts");
             if (prefix.endsWith(":") && specifier.startsWith(prefix)) return source(name, specifier.slice(prefix.length) + ".ts");
         }
@@ -119,12 +119,11 @@ main();
 // Writes the program into the new folder `directory` and gives its exports. `place` is where this folder will be, `further` has
 // files that are not in `command`, and `installed` is the folder of `@tsonic/node-js`.
 export async function firstCommand(api, directory, place, { exports, further = [], installed = join(root, "node_modules", node) } = {}) {
-    const library = join(installed, "src"), nativeOf = module => join(library, module.replace(/ts$/, "mjs"));
     const sources = await commandSources(further), selected = Object.entries(exports ?? await commandExports());
     const packages = new Map([[node, installed]]);
     const { source, library: imported, requests } = installedSources(packages, (instance, module) => {
         const row = sources.get(module.slice(inside.length));
-        return row === undefined ? null : { instance, module, bytes: Buffer.from(row.text), named: row.rules === null ? null : row };
+        return row === undefined ? null : { instance, module, bytes: Buffer.from(row.text), autoImport: compilerImports, named: row.rules === null ? null : row };
     });
     let modules = [], uses = [];
     const project = await collect(api, false, selected.map(([path]) => source(program, inside + path)), {
@@ -140,11 +139,10 @@ export async function firstCommand(api, directory, place, { exports, further = [
         if (row[0] === "function") supplied.add(row[1]);
         step(api, options, row);
     }
-    const pending = sites.filter(site => site.runtime == null && !supplied.has(site.id));
-    const used = [...new Set(pending.filter(row => row.instance === node).map(row => row.source))], names = named(place, used.map(nativeOf));
-    for (const site of pending) {
-        if (site.instance === program) linkNative(api, options, site, ownPath(sources.get(site.source.slice(inside.length)).native));
-        else if (site.instance === node) linkNative(api, options, site, names[used.indexOf(site.source)]);
+    for (const site of sites) {
+        if (site.runtime != null || supplied.has(site.id) || site.instance !== program) continue;
+        const host = sources.get(site.source.slice(inside.length))?.native;
+        if (host) linkNative(api, options, site, ownPath(host));
     }
     const made = emitted(api, request, options);
     await write(directory, made);

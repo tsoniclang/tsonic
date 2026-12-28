@@ -9,7 +9,7 @@ import type { ClassForm, Field } from "@core/storage/layout";
 import type { Run } from "@core/storage/run";
 import { categoryValue } from "@source/facts";
 import type { Program } from "@program/rows/program";
-import { type Kind, kindAbsence, kindBoolean, kindEntry, kindFloat16, kindString } from "@types/domains/domains";
+import { type Kind, kindAbsence, kindBoolean, kindChar, kindEntry, kindFloat16, kindString } from "@types/domains/domains";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "@platform/core";
 
@@ -33,7 +33,7 @@ export const formObject = new Form("object");
 // An `Unknown` can be anything, so no test tells it apart.
 const formUnknown = new Form("unknown");
 
-// A truth value, a text, an index or absence, or an object of the runtime that never changes: a position, a pattern, a match.
+// A truth value, a text, a character, an index or absence, or an object of the runtime that never changes: a position, a pattern, a match.
 // An entry of a map is one too.
 export class PlainShape implements ImplicitlyCopyable {
     readonly form: Form;
@@ -169,6 +169,7 @@ function formOf(type: Type): Form {
 function plainForm(kind: Kind): Form {
     const subject = kind.domain();
     if (subject !== null) return wide(subject) ? formBigInt : formNumber;
+    if (kind.same(kindChar)) return formNumber;
     if (kind.same(kindAbsence)) return formNull;
     if (kind.same(kindBoolean)) return formBoolean;
     return kind.same(kindString) ? formString : formObject;
@@ -232,6 +233,7 @@ function libraryShape(types: Types, type: TypeId, library: Library): Shape {
 function plainShape(kind: Kind): Shape | null {
     const subject = kind.domain();
     if (subject !== null) return new NumberShape(subject);
+    if (kind.same(kindChar)) return new PlainShape(formNumber, "Char");
     if (kind.same(kindString)) return new PlainShape(formString, "String");
     if (kind.same(kindEntry)) return new PlainShape(formObject, "Entry");
     return kind.same(kindAbsence) || kind.same(kindBoolean) ? new PlainShape(plainForm(kind), plainForm(kind).label) : null;

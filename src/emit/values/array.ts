@@ -1,6 +1,6 @@
 import { IdList } from "@base/identity/list";
 import { Error, is, type mut } from "@platform/core";
-import { ArrayShape, formBoolean, formNull, ListShape, NumberShape, PlainShape, type Shape, type Shapes, UnionShape, wide } from "../../layout/model/shape.js";
+import { ArrayShape, formBoolean, formNull, formNumber, ListShape, NumberShape, PlainShape, type Shape, type Shapes, UnionShape, wide } from "../../layout/model/shape.js";
 import { runtimeMakeBytes } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Arrow, Assign, Element, type Expression } from "../../tree/expression.js";
@@ -35,6 +35,7 @@ function zero(tree: mut<Tree>, element: Shape): ExpressionId {
         return wide(element.domain) ? tree.expressions.add(new WideLiteral(0, 0, false)) : integer(tree, 0);
     }
     if (is<UnionShape>(element) && element.nullable) return nothing(tree);
+    if (is<PlainShape>(element) && element.form.same(formNumber)) return integer(tree, 0);
     if (is<PlainShape>(element) && element.form.same(formNull)) return nothing(tree);
     if (is<PlainShape>(element) && element.form.same(formBoolean)) return tree.expressions.add(new TruthLiteral(false));
     throw new Error("The type has no zero value");

@@ -1,4 +1,5 @@
 // The reader on Node. The Mojo host uses the same protocol through reader.mojo.ts.
+import type { ImplicitlyCopyable } from "lang:capabilities";
 import type { InputBytes } from "@platform/input";
 
 export declare function input(content: owned<uint8[]>): InputBytes;
@@ -6,13 +7,9 @@ export declare function input(content: owned<uint8[]>): InputBytes;
 export declare function program(): string;
 // The folder with the files that an output can need.
 export declare function runtime(): string;
-// Static names and every file used to resolve them. Point#sum denotes a static method.
-export type Exported = { names: string[], files: string[] };
-export declare function exported(path: string): Exported;
-// How a module in a folder imports a file by its path.
+
+// Resolve the physical source of a source map relative to its output folder.
 export declare function pathTo(folder: string, path: string): string;
-// How it imports native files of libraries: each one by the name of its package if Node finds it so, otherwise by its path.
-export declare function named(folder: string, paths: string[]): string[];
 
 export declare class Reader implements ImplicitlyCopyable {
     constructor();
