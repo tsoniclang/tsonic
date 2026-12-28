@@ -41,7 +41,7 @@ The JS SIMD provider uses typed arrays and separate rounded operations. Memory a
 
 ## 2. Finding
 
-1. A name without `node:` that Node itself has, such as `fs`, is Node's module. Its types come from `@types/node` in the project. If that is missing, the answer says so and names the package. A name with `node:`, such as `node:fs`, is never Node's module: it belongs to the library that declares it, which is ours, `@tsonic/node-js`, on every target. Without an installed library that provides it, the answer is that of rule 2.
+1. A short built-in name such as `fs` denotes Node itself. Read the importing package's [local declarations](#local-node-declarations). The name `node:fs` belongs to the library with the prefix `node:`. Look it up by rule 2.
 2. Any other name is looked up as Node does for an `import`, from the folder of the package that asks: once for the file with the types, and once for the file that Node loads. `exports` can name different types for `import` and `require`, and `typesVersions` other ones for a version of TypeScript. The source that asks is a module, so the types for `import` count. The second file is not run. Its format is that of its ending, else the `type` of its package, else whether it has the syntax of a module.
     If nothing is found, the answer says that no installed package provides the name, and which name a package has to declare for it: the part up to the first `:`, else the name of the package on npm. The text is the same for every name. The reader knows no library in Tsonic, also none of ours, because anybody can provide a name such as `js:globals` ([part 13 of the design of the language](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/13-modules.md), section 6). The handbook says which package to install.
 3. **Identity:** the name, the version, and the place of the package relative to the folder of the application. Resolve both folders to real paths before computing the relative path. So two copies of one version are two libraries, and the ids do not contain a path of the computer.
@@ -85,7 +85,7 @@ An export that the library does not have is not an omission. Neither declared no
 | refers | names in this module for types of another one, for `referTo` |
 | passes | exports that are declared in another module, for `passOn` |
 | facts | one row for each fact: the name of the function of the interface, the id and the inputs, in the order of [part 11](https://github.com/tsoniclang/tsonic/tree/main/spec/current/lld) |
-| absent | the names that a program imports and the package does not have. If the package has no types for the module, as `@types/node` for `sys`, each name is left out with that reason. |
+| absent | the names that a program imports and the package does not have. If the package has no types for the module, for example an empty file for `sys`, each name is left out with that reason. |
 | omitted | what was left out: its id, the id of its class or `null`, its name, what is known about its inputs, its reason. The inputs are `null` for something that is no function. |
 | links | for the backend: one row for each function, and for each class of plain data and its constructor, with the id |
 
@@ -280,7 +280,7 @@ Pass [part 1](01-output.md#8-selection) requests to the reader in application or
 | another state | the files of the library are not those that were described | command |
 | cannot be loaded | the output is in a place from which the name of the import leads to another copy of the package | command |
 
-For the second one the reader gives the folder of each described package and the files that it has read, and `contentOf` computes the state again when the links are made. For Node itself this is the package `@types/node`. The command reports native file validation errors at their declarations before emission. It can report several missing exports. For a failed reader link return one `refuse` step with its reason and provider id, in selected order. Use the first demanding application of that id and its generic instance, just as for an incompatible binding in the backend. Stop at that refusal. All these failures use `JS_PROVIDER` and write no output.
+For the second one the reader gives the folder of each described package and the files that it has read, and `contentOf` computes the state again when the links are made. For Node itself this is the package that supplied the local declarations. The command reports native file validation errors at their declarations before emission. It can report several missing exports. For a failed reader link return one `refuse` step with its reason and provider id, in selected order. Use the first demanding application of that id and its generic instance, just as for an incompatible binding in the backend. Stop at that refusal. All these failures use `JS_PROVIDER` and write no output.
 
 Resolve the exact import, including its subpath, with the isolated Node lookup of section 8. Save the real executable file at description time. Use that file for the format. For each requested name keep the files of all its requesters, even where one declaration is shared. At description time batch distinct imports in one isolated Node query per requesting folder. At link time use one fresh batch for the output directory. Keep neither answer between commands. Require the same real declaration and the same real executable for every requester of that name. A missing file or a different copy is a located JS_PROVIDER refusal. Built-ins keep their canonical Node identity. Do not load package code.
 
@@ -566,3 +566,11 @@ The files are in [part 8](08-tests.md#1-files).
 ## Kernels
 
 Use P24 `kernels`. Host and device bodies keep distinct identities. Read kernel inputs at receiver-inclusive positions. Device-exclusive bodies have no JS function. Preserve ordinary host uses, actual capture evaluations, releases, checks and argument order. As in shared part 25, emit the host even with launches. Pass null for the kernel argument. The JS provider returns null from `await Gpu.first()` and an empty list from `await Gpu.all()`. A device launch needs a device the provider never gives. Never run the kernel on the CPU.
+
+## Local Node declarations
+
+Resolve a bare built-in with the nearest package.json of its requester. Use one external declaration module per short name under that root. For example `fs/promises` reads `node-types/fs/promises.d.ts` and runs `node:fs/promises`. Accept only a built-in name and the corresponding file inside the package. The package can be an application without a published name or version. Keep distinct package roots distinct. If the file is missing, report the name and the relative path the requester can supply. Never borrow private declarations from a sibling, a parent package or the compiler.
+
+Resolve the synthetic import and imports inside declaration files with the same TypeScript host. Resolve a cross-reference such as `import type { Stats } from "./fs.js"` as an ordinary relative import. Keep normal package resolution for non-built-ins. Do not install global module declarations. Use the actual file for symbol identity and the built-in module for its home and live bindings. Keep all the consulted files in the package content check at link time. Type descriptions never replace the runtime lookup of native exports.
+
+Use package-local fixtures in reader tests. Keep tests for overloads, missing types, the same module name from distinct packages, path submodules, member selection, link-time changes and the complete set of declarations shipped with the provider. A test of a larger surface can supply its own declarations.

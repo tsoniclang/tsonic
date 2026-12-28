@@ -58,7 +58,7 @@ Use Node built-ins and our own code for the compiler, runtime, generated project
 
 Use a native Node operation first. Write a missing pure calculation once in ets and compile it for each target. If the target cannot perform the operation, use a single common library written in ets, compiled to Rust by Tsonic and delivered for Linux x64 and Apple silicon. Each fixed entry name and its boundary conditions need individual review by core, including any Node addon. Report any required handwritten Rust as a gap in ets. No C.
 
-Check the manifest and every package and dependency edge in the lock, including local links and transitive packages. List every name. Refuse unknown packages, aliases to outside packages and missing dependency information. Check local project links and the locked Microsoft package separately. List the declaration-only packages `@types/node` and `undici-types` as open entries pending the owner’s decision. Neither grants permission for executable dependencies.
+Check the manifest and every package and dependency edge in the lock, including local links and transitive packages. List every name. Refuse unknown packages, aliases to outside packages and missing dependency information. Check local project links and the locked Microsoft package separately. Reject third-party declaration packages as well. Use [package-local Node declarations](lld/06-libraries.md#local-node-declarations).
 
 ## 17. Positions
 
