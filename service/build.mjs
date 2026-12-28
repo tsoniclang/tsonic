@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stageCommand } from "../host/index.mjs";
 import { createProducer } from "./producer.mjs";
+import { compileCommand } from "./command.mjs";
 import { prepareLocalService } from "./stage.mjs";
 
 const libs = dirname(import.meta.dirname);
@@ -53,12 +54,12 @@ export async function buildService(checkout, destination) {
     const host = resolve(dirname(require.resolve("@tsonic/host/build")), "..");
     const javascript = realpathSync(join(rust, "node_modules/@tsonic/javascript"));
     const { stageBackend } = await import(pathToFileURL(join(host, "launcher/release.mjs")));
-    const { commandPackage } = await import(pathToFileURL(join(rust, "scripts/command-package.mjs")));
+    const { commandPackage, commandSources } = await import(pathToFileURL(join(rust, "scripts/command-package.mjs")));
     mkdirSync(resolve(destination));
     const root = realpathSync(destination);
     const command = join(root, "command");
     await stageCommand(commandPackage, command);
-    compile(join(javascript, json(join(javascript, "package.json")).bin["tsonic-js"]), command);
+    await compileCommand(javascript, command, await commandSources());
 
     const producer = join(root, "producer");
     createProducer(producer);
