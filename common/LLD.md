@@ -1635,20 +1635,18 @@ operations have the same rights as the independent examples. Registration,
 spelling and a privileged version of a public operation play no role.
 
 * ownership.ts re-exports the place exchange by identity. In
-  allocation.ts re-export the raw Allocation<T> from platform:allocation.
-  Construction moves T into stable storage. Copy aliases identity. A raw
-  value loan requires live storage. Exactly one raw release moves T out
-  and frees storage. End the returned owner in ets so no foreign routine
-  needs to call a user's cleanup. ptrEq compares addresses. In
-  ownership/allocation.ts a stable identity holds the counts and one
-  typed Block with its live slot. Alias the control identity, never the
-  Block. ownership/counts.ts owns overflow checks and the last-owner
-  decision. rc.ts uses local interior counts. arc.ts uses atomic counts.
-  Acquire a new count before publishing a handle. The implicit weak
-  count survives the entire last strong end, even on failure. An upgrade
-  races by conditional increment, never by loading a payload first.
-  The counts stay outside the slot's UnsafeCell. Strong readers inspect
-  the slot. The zero transition excludes readers before exclusive access.
+  allocation.ts re-export Allocation<H,T> from platform:allocation.
+  One allocation stores a header and its payload. Creation, header and
+  value loans, take and release are raw. A Copy alias names the same
+  allocation. ptrEq compares identity. Only the last strong claim may
+  take the value. End the value in ets before releasing the implicit
+  weak claim, including on failure. The last weak claim releases the
+  storage and ends the returned header in ets.
+  ownership/allocation.ts holds the two counts. ownership/counts.ts
+  owns overflow and the zero transition. Rc uses local counts. Arc
+  clones from live owners with a relaxed fetch-add, paying back an
+  excessive claim before reporting overflow. Only weak upgrade uses
+  compare-exchange. Do not read the payload before a successful upgrade.
   A private ticket identifies a counted claim within each family.
   Admit transfer and shared reads for Arc only under both payload proofs.
   cell.ts limits raw access to a read of Copy data or one exchange.
@@ -1657,7 +1655,11 @@ spelling and a privileged version of a public operation play no role.
   live insertion order and holes. collections/buckets.ts mixes each
   scalar and each integer limb, selects a bucket and resolves collisions
   by key equality. Reserve before publication. Keep the ordered slots
-  in typed storage. Relocate only live entries and retain their order.
+  in typed storage. collections/rows.ts holds the typed rows, one hash
+  and one chain link per slot. Use one flat power-of-two head array.
+  Compare keys in the rows. A self predecessor identifies a hole. Transfer
+  a dense prefix in one operation, otherwise transfer only live entries.
+  The JavaScript replacement accepts the same rows and ignores them.
   The optional lookup, replace and remove restrict the receiver payload
   to NonNull. All required operations also accept nullable values.
   collections/hash.ts supplies scalar mixing for both index files.
@@ -1683,8 +1685,9 @@ spelling and a privileged version of a public operation play no role.
   arguments. The default is sequentially consistent. The default failure
   order is the read part of the success order. No run-time branch chooses
   an instruction. mutex.ts exposes Mutex, MutexGuard and Condvar.
-  sync/lock.ts keeps ownership of the protected allocation through
-  guard end. sync/wait.ts keeps the stable lock identity with each
+  sync/lock.ts stores the data inline in an UnsafeCell. A guard borrows
+  the mutex until guard end. Lock and unlock do not change any count.
+  sync/wait.ts keeps the stable lock identity with each
   independent wait set. A separate Arc owns the native Lock so a wait
   set never retains T. Lock.enter returns false on owner reentry. Only
   the guard calls raw leave and WaitSet.wait. A fresh WaitSet receives
@@ -1724,6 +1727,8 @@ spelling and a privileged version of a public operation play no role.
   and speed.ts. The independent program imports no distributed package.
   Match each speed body with the same work, live result and iteration
   count in the handwritten target files under test/contracts/classes/speed.
-  Include the operation and result in each pairing. Measure separately
+  Include the operation and result in each pairing. Count allocations
+  per Rc, Arc and mutex and per thousand distinct integer map entries
+  separately from elapsed time. Measure separately
   on the target with the same warmup and alternating order. Timeouts apply
   to the entire run. No timing claim follows from a successful build.
