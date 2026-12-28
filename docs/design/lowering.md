@@ -1632,10 +1632,19 @@ strong owners together. Never cast the origin to force the call.
 Mojo rejects field moves out of a local even when every field moves.
 For a checked complete unpack with ordinary destruction and no
 interior loans, give the declaring struct one consuming method if a
-field needs to move. The method takes `deinit self`. It fills one
-`out` parameter per field in layout order. Each field has exactly
-one destination. Reserve a fresh method name in the same scope as
-the user's methods and fields. The caller consumes the owner once,
-then gives the initialized locals to the checked destinations.
-Plain scalar reads and the separate plan for explicit ends stay as
-in §36. Only a complete unpack may call the consuming method.
+field needs to move. The method takes `deinit self` and returns the field
+or a tuple of the fields in layout order. Mojo permits only one
+`out` parameter. Bind all tuple members in one declaration before
+giving any one of them to the checked destinations. Reserve the method
+name in the same scope as the user's methods and fields. Plain scalar
+reads and the separate plan for explicit ends stay as in §36. Only a
+complete unpack may call the consuming method.
+
+### 36.2. Containers and saved owners
+
+A list literal needs the declared element type before it enters the
+optional cell. Evaluate the literal once in a typed local and move it
+into the cell. At a returned loan call, the owner table grows by the
+number of distinct paths, independent of the number of slots. Save
+the complete mapping or roll back the tentative entries. The tag
+continues to select exactly one owner after suspension.
