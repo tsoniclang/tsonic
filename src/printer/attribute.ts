@@ -97,7 +97,7 @@ function scalar(value: Literal): string {
     const name = value.type.keyword;
     if (name !== "float" && name !== "double") return numberText(value, null);
     const single = name === "float";
-    const top = single ? value.low : value.high;
+    const top = single ? value.bits.word3 : value.bits.word2;
     const sign = top >= 2147483648 ? "-" : "";
     const unit: uint32 = single ? 8388608 : 1048576;
     const limit: uint32 = single ? 255 : 2047;
@@ -105,11 +105,11 @@ function scalar(value: Literal): string {
     const exponent = (top % 2147483648) / unit;
     let fraction = top % unit;
     if (exponent === limit) {
-        if (fraction !== 0 || (!single && value.low !== 0)) return name + ".NaN";
+        if (fraction !== 0 || (!single && value.bits.word3 !== 0)) return name + ".NaN";
         return name + (sign.isEmpty ? ".PositiveInfinity" : ".NegativeInfinity");
     }
     if (exponent !== 0) fraction += unit;
-    const bits = single ? `${fraction}UL` : `((${fraction}UL << 32) | ${value.low}UL)`;
+    const bits = single ? `${fraction}UL` : `((${fraction}UL << 32) | ${value.bits.word3}UL)`;
     const power: uint32 = exponent === 0 ? 1 : exponent;
     let amount = power < bias ? bias - power : power - bias;
     const operation = power < bias ? " / " : " * ";

@@ -3,7 +3,7 @@ import type { Body } from "@core/bodies/body";
 import { zeroArray } from "./constant.js";
 import { type ArrayBuild, ArrayFill } from "@core/operations/build";
 import { sequenceType } from "../../layout/shape.js";
-import { CollectionCall, DefaultValue, Literal, Member, Reference } from "../../tree/expression.js";
+import { CollectionCall, DefaultValue, localLiteral, Member, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
@@ -39,7 +39,7 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
         return true;
     }
     let create = new CollectionCall(null, type.keyword, "Create");
-    create.arguments.add(new Literal(new Type("uint"), 0, count));
+    create.arguments.add(localLiteral(new Type("uint"), 0, count));
     let init = new Assign(row.result.position, move(create));
     init.install = true;
     routine.add(move(init));

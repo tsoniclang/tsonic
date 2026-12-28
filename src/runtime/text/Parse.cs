@@ -10,16 +10,19 @@ internal partial struct Text
         uint at = 0;
         bool negative = Sign(source, ref at);
         if (at == source.units) return null;
-        ulong value = 0;
+        UInt128 limit = negative
+            ? unchecked(UInt128.Zero - UInt128.CreateTruncating(T.MinValue))
+            : UInt128.CreateChecked(T.MaxValue);
+        UInt128 cutoff = limit / 10;
+        uint last = (uint)(limit % 10);
+        UInt128 magnitude = 0;
         while (at < source.units)
         {
             uint digit = unchecked((uint)(source.Data[(int)at++] - '0'));
-            if (digit > 9 || value > (ulong.MaxValue - digit) / 10) return null;
-            value = value * 10 + digit;
+            if (digit > 9 || magnitude > cutoff || magnitude == cutoff && digit > last) return null;
+            magnitude = magnitude * 10 + digit;
         }
-        Int128 signed = negative ? -(Int128)value : value;
-        if (signed < Int128.CreateChecked(T.MinValue) || signed > Int128.CreateChecked(T.MaxValue)) return null;
-        return T.CreateChecked(signed);
+        return T.CreateTruncating(negative ? unchecked(UInt128.Zero - magnitude) : magnitude);
     }
 
     private static bool Sign(Text text, ref uint offset)

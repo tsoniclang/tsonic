@@ -22,8 +22,8 @@ export function transport(program: Program, id: TypeId): Type | null {
 }
 
 export function metadata(type: Type): string {
-    const names: string[] = ["void","bool","sbyte","byte","short","ushort","int","uint","long","ulong","global::System.Half","float","double","global::Tsonic.Runtime.Text"];
-    const clr: string[] = ["Void","Boolean","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64","Half","Single","Double","String"];
+    const names: string[] = ["void","bool","sbyte","byte","short","ushort","int","uint","long","ulong","global::System.Int128","global::System.UInt128","global::System.Half","float","double","global::Tsonic.Runtime.Text"];
+    const clr: string[] = ["Void","Boolean","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64","Int128","UInt128","Half","Single","Double","String"];
     for (let i: uint32 = 0; i < names.count; i += 1) if (names[i] === type.keyword) return "System." + clr[i];
     throw new Error("Unclassified native type");
 }

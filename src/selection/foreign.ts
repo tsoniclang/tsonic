@@ -11,7 +11,7 @@ export function foreignAdapter(program: Program, layout: mut<Layout>, row: Exter
     if (link === null || !images.has(id)) return null;
     const signature = row.signature;
     const output = layout.select(program, signature.result);
-    if (output === null || (!output.scalar && output.keyword !== "void")) return null;
+    if (output === null || output.wideInteger() || (!output.scalar && output.keyword !== "void")) return null;
     const result = new Transport(output, output, 0, output.keyword);
     let adapter = new Adapter(id, link.symbol, result, false, false);
     adapter.access = "foreign";
@@ -22,7 +22,7 @@ export function foreignAdapter(program: Program, layout: mut<Layout>, row: Exter
         if (slot === null) return null;
         const count = row.rules.parameter(i).byteCount;
         if (count === null) {
-            if (!slot.type.scalar) return null;
+            if (!slot.type.scalar || slot.type.wideInteger()) return null;
         } else {
             if (!slot.type.view || slot.scalar.keyword !== "byte") return null;
             slot.extent = count;

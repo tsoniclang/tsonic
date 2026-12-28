@@ -228,3 +228,43 @@ class Probe {
     }
 }`);
 });
+
+test("128-bit integer boundaries survive conversion, extraction and text", () => {
+    run(["Fault.cs", "text/Message.cs", "storage/Managed.cs", "storage/Root.cs", "collections/Items.cs",
+        "numbers/SmallFloat.cs", "numbers/Number.cs", "text/Format.cs", "numbers/NumberText.cs", "text/Parse.cs"],
+    `using System;
+namespace Tsonic.Runtime;
+static class Messages { internal const string ZeroDivisor = "zero", Overflow = "overflow", ShiftRange = "shift"; }
+static class Probe {
+    static int Main() {
+        const string lo = "-170141183460469231731687303715884105728";
+        const string hi = "340282366920938463463374607431768211455";
+        var low = Int128.MinValue;
+        var high = UInt128.MaxValue;
+        if (Text.ParseInteger<Int128>(Text.Import(lo)) != low ||
+            Text.ParseInteger<UInt128>(Text.Import(hi)) != high) return 1;
+        if (Text.ParseInteger<Int128>(Text.Import("-170141183460469231731687303715884105729")) != null ||
+            Text.ParseInteger<UInt128>(Text.Import("340282366920938463463374607431768211456")) != null ||
+            Text.ParseInteger<UInt128>(Text.Import("-1")) != null) return 2;
+        var mixed = Text.Concat([Text.Part.Of(low), Text.Part.Of(Text.Import("/")), Text.Part.Of(high)]);
+        if (Text.Export(mixed) != lo + "/" + hi || Text.Export(Text.Integer([], high, [])) != hi) return 3;
+        if (Managed.AsNumber<Int128>(Managed.Wrap(low)) != low ||
+            Managed.AsNumber<UInt128>(Managed.Wrap(high)) != high ||
+            Managed.AsNumber<double>(Managed.Wrap(high)) != null) return 4;
+        var top = UInt128.One << 100;
+        var midpoint = top + (UInt128.One << 76);
+        if (SmallFloat.ToSingle(midpoint) != MathF.ScaleB(1, 100) ||
+            SmallFloat.ToSingle(midpoint + 1) != MathF.BitIncrement(MathF.ScaleB(1, 100))) return 5;
+        if (SmallFloat.ToDouble(top + (UInt128.One << 47) + 1) != Math.BitIncrement(Math.ScaleB(1, 100)) ||
+            SmallFloat.ToDouble(low) != -Math.ScaleB(1, 127)) return 6;
+        if (SmallFloat.ToBFloat(top + (UInt128.One << 92) + 1).Bits != 0x7181 ||
+            !Half.IsNegativeInfinity(SmallFloat.ToHalf(low))) return 7;
+        if (Number.Divide(low, (Int128)(-1), false, false, 7) != low ||
+            Number.Divide(low, (Int128)(-1), true, true, 7) != 0) return 8;
+        try { Number.Divide(low, (Int128)(-1), true, false, 7); return 9; } catch (Fault) {}
+        if (Number.Right(low, 127, true, 7) != 1 || Number.Left(UInt128.One, 127, true, 7) != high / 2 + 1) return 10;
+        try { Number.Left(low, 128, false, 7); return 11; } catch (Fault) {}
+        return 0;
+    }
+}`);
+});

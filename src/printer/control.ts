@@ -200,7 +200,10 @@ function cases(cx: Context, lines: mut<string[]>, map: mut<Mapping>, item: Switc
     map.write(lines, item);
     lines.add(at + `switch (${subject}) {`);
     for (const arm of item.arms) {
-        lines.add(at + `    case ${operand(cx.symbols, arm.key)}: {`);
+        const key = operand(cx.symbols, arm.key);
+        // CLR integer structs do not have C# constant patterns.
+        const pattern = arm.key.type.wideInteger() ? `var ${cx.symbols.patternLocal} when ${cx.symbols.patternLocal} == ${key}` : key;
+        lines.add(at + `    case ${pattern}: {`);
         block(cx, lines, map, arm.body, at + "        ");
         if (!cx.row.blocks[arm.body].terminal) lines.add(at + "        break;");
         lines.add(at + "    }");

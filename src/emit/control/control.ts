@@ -9,12 +9,12 @@ import { LoopStep } from "@core/bodies/release";
 import { Choose, Scope } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
 import { guard } from "@program/reads/guard";
-import { ArmTest, Literal, type Expression } from "../../tree/expression.js";
+import { ArmTest, Literal, localLiteral, type Expression } from "../../tree/expression.js";
 import { predicate } from "../slots/placement.js";
 import type { Plan } from "../slots/plan.js";
 
 export function known(value: Expression): boolean | null {
-    if (is<Literal>(value) && value.type.keyword === "bool") return value.low !== 0;
+    if (is<Literal>(value) && value.type.keyword === "bool") return value.bits.word3 !== 0;
     if (is<ArmTest>(value) && value.tags.count === 0) return false;
     return null;
 }
@@ -64,7 +64,7 @@ export function cases(plan: Plan, id: OperationId): Chain | null {
 
 export function caseValue(plan: Plan, item: Branch): Literal {
     const key = item.key;
-    if (is<Id<TypeRow>>(key)) return new Literal(new Type("uint"), 0, armTag(plan.program, key));
+    if (is<Id<TypeRow>>(key)) return localLiteral(new Type("uint"), 0, armTag(plan.program, key));
     const value = constantOperand(plan.shapes, key);
     if (!is<Literal>(value)) throw new Error("Expected scalar switch key");
     return value;

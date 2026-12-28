@@ -45,7 +45,7 @@ export function inlineCount(program: Program, type: TypeId): uint32 | null {
     const width = program.types.argument(type, 1);
     if (!program.types.kind(width).same(kindStaticValue)) return null;
     const value = program.types.staticValue(width);
-    return value.kind.same(kindUInt32) ? value.bits.low : null;
+    return value.kind.same(kindUInt32) ? value.bits.word3 : null;
 }
 
 // A provider value with no public shape is still the complete CLR

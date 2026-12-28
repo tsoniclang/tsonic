@@ -13,7 +13,7 @@ import type { Program } from "@program/rows/program";
 import { plainType, storage } from "../../layout/shape.js";
 import { tagged } from "../../layout/union.js";
 import { Type } from "../../tree/type.js";
-import { kindBFloat16, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindInt64, kindUInt64, kindString } from "@types/domains/domains";
+import { kindBFloat16, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindInt64, kindUInt64, kindInt128, kindUInt128, kindString } from "@types/domains/domains";
 import { type BuiltIn, builtJoin, builtSplit, builtUpper, builtLower, builtParse, builtTrim, builtReplaceAll, builtFromCode, builtFromBytes, builtToBytes, builtStart, builtEnd, builtFind, builtFindLast, builtAfter, builtSlice, builtAt16, builtOffset16, builtAt8, builtOffset8,
     builtNext, builtPrevious, builtCode, builtCharCode, builtCode8, builtCode16, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains,
     builtStartsWith, builtEndsWith } from "@types/builtins/operations";
@@ -24,7 +24,8 @@ import { whole } from "../slots/operand.js";
 function decimal(program: Program, rows: Body, slot: Id<Slot>): boolean {
     const kind = program.types.kind(rows.slot(slot).type);
     return kind.same(kindInt8) || kind.same(kindUInt8) || kind.same(kindInt16) || kind.same(kindUInt16)
-        || kind.same(kindInt32) || kind.same(kindUInt32) || kind.same(kindInt64) || kind.same(kindUInt64);
+        || kind.same(kindInt32) || kind.same(kindUInt32) || kind.same(kindInt64) || kind.same(kindUInt64)
+        || kind.same(kindInt128) || kind.same(kindUInt128);
 }
 
 // Index the two whole, single-use grants in reverse. The producer keeps

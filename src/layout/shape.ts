@@ -16,16 +16,16 @@ import { identity, clrHandle, opaqueValue, fieldAt, fieldRun, ownStruct, inlineC
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { type Kind, kindUnknown, produces, steps, kindNever, kindInterface, kindCallable, kindShared, kindWeak, kindAtomic, kindGuard, kindMutex, kindMap, kindSet, kindEntry, kindIndex, kindRegExp, kindMatch, kindPosition, kindUnion, kindString, kindArray, kindList, kindSlice, kindAbsence, kindError, kindVoid, kindBoolean, kindInt8, kindUInt8, kindInt16, kindUInt16, kindInt32, kindUInt32, kindChar,
-    kindInt64, kindUInt64, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
+    kindInt64, kindUInt64, kindInt128, kindUInt128, kindFloat16, kindBFloat16, kindFloat32, kindFloat64 } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 
 export function scalarLiteral(value: Scalar): Literal | null {
     const type = plainType(value.kind);
     if (type === null) return null;
-    let literal = new Literal(type, value.bits.high, value.bits.low);
+    let literal = new Literal(type, value.bits);
     const domain = numeric(value.kind);
-    if (value.kind.same(kindChar)) literal.digits = `${value.bits.low}`;
-    else if (domain !== null && !floating(domain)) literal.digits = whole(value.bits, domain);
+    if (value.kind.same(kindChar)) literal.digits = `${value.bits.word3}`;
+    else if (domain !== null && !floating(domain) && !type.wideInteger()) literal.digits = whole(value.bits, domain);
     return literal;
 }
 
@@ -61,6 +61,8 @@ export function scalarName(kind: Kind): string | null {
     if (kind.same(kindUInt32) || kind.same(kindChar)) return "uint";
     if (kind.same(kindInt64)) return "long";
     if (kind.same(kindUInt64)) return "ulong";
+    if (kind.same(kindInt128)) return "global::System.Int128";
+    if (kind.same(kindUInt128)) return "global::System.UInt128";
     if (kind.same(kindFloat16)) return "global::System.Half";
     if (kind.same(kindBFloat16)) return "global::Tsonic.Runtime.BFloat";
     if (kind.same(kindFloat32)) return "float";

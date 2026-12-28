@@ -12,7 +12,7 @@ import { type BuiltIn, builtAppend, builtAppendOwned, builtPop, builtAdd, builtC
     builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
 import { sequenceType, storage, movableOnly } from "../../layout/shape.js";
 import { armTag, absence } from "../../layout/union.js";
-import { DefaultValue, CollectionCall, Literal, OptionalElement, Reference } from "../../tree/expression.js";
+import { DefaultValue, CollectionCall, localLiteral, OptionalElement, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
@@ -95,7 +95,7 @@ export function split(plan: Plan, id: OperationId, row: Split, routine: mut<Rout
     const right = operand(plan.shapes, plan.code.body, row.at);
     if (left === null || right === null) return false;
     let first = new CollectionCall(row.source.position, "", row.fails ? "Part" : "Window");
-    first.arguments.add(new Literal(new Type("uint"), 0, 0));
+    first.arguments.add(localLiteral(new Type("uint"), 0, 0));
     first.arguments.add(move(left));
     let second = new CollectionCall(row.source.position, "", "Window");
     second.arguments.add(move(right));

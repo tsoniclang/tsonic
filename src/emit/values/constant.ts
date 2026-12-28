@@ -17,7 +17,7 @@ import type { Layout } from "../../layout/layout.js";
 import { identity, ownStruct } from "../../layout/class.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { scalarLiteral, sequenceType } from "../../layout/shape.js";
-import { PatternLiteral, TextLiteral, Aggregate, Literal, type Operand } from "../../tree/expression.js";
+import { PatternLiteral, TextLiteral, Aggregate, localLiteral, type Operand } from "../../tree/expression.js";
 import { Data, type Tree } from "../../tree/tree.js";
 import { Type } from "../../tree/type.js";
 
@@ -126,14 +126,14 @@ export function constantOperand(shapes: Shapes, id: ConstantId): Operand | null 
     const row = program.value(id);
     if (is<CallableConstant>(row)) {
         const target = row.target;
-        return new Literal(new Type("global::Tsonic.Runtime.Binding"), is<Id<InstanceKey>>(target) ? 0 : 1, target.position);
+        return localLiteral(new Type("global::Tsonic.Runtime.Binding"), is<Id<InstanceKey>>(target) ? 0 : 1, target.position);
     }
     if (is<PatternConstant>(row)) {
         const flags = row.value.flags;
         return new PatternLiteral(id.position, row.value.text, flags.ignoresCase, flags.everyLine, flags.dotAll);
     }
     if (is<TextConstant>(row)) return new TextLiteral(id.position, row.value);
-    if (is<AbsentConstant>(row)) return new Literal(new Type("byte"), 0, 0);
+    if (is<AbsentConstant>(row)) return localLiteral(new Type("byte"), 0, 0);
     if (is<ScalarConstant>(row)) return scalarLiteral(row.value);
     if (is<FilledConstant>(row)) return array(shapes, row);
     if (!is<AggregateConstant>(row) || identity(program, row.type)) return null;

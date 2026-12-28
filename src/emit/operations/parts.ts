@@ -10,7 +10,7 @@ import { Type } from "../../tree/type.js";
 import { sequenceType } from "../../layout/shape.js";
 import { armTag } from "../../layout/union.js";
 import type { UnpackList, Unpack } from "@core/operations/parts";
-import { OptionalElement, CollectionCall, Literal, Member, Reference } from "../../tree/expression.js";
+import { OptionalElement, CollectionCall, localLiteral, Member, Reference } from "../../tree/expression.js";
 import { Assign, ReleaseValue } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 
@@ -37,8 +37,8 @@ function range(destination: uint32, source: uint32, start: uint32, end: uint32, 
     if (start >= end) return;
     let append = new CollectionCall(destination, "", "Range");
     append.arguments.add(new Reference(source));
-    append.arguments.add(new Literal(new Type("uint"), 0, start));
-    append.arguments.add(new Literal(new Type("uint"), 0, end));
+    append.arguments.add(localLiteral(new Type("uint"), 0, start));
+    append.arguments.add(localLiteral(new Type("uint"), 0, end));
     routine.add(new Assign(null, move(append)));
 }
 
@@ -70,7 +70,7 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, id: Oper
         const target = named.slot.position;
         if (count === null && rows.slot(named.slot).type.same(element)) {
             let at = new CollectionCall(slot, "", "TakeAt");
-            at.arguments.add(new Literal(new Type("uint"), 0, named.position));
+            at.arguments.add(localLiteral(new Type("uint"), 0, named.position));
             let take = new Assign(target, move(at));
             take.install = form.ownsElements();
             routine.add(move(take));
@@ -89,8 +89,8 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, id: Oper
             const after: uint32 = part.after ?? 4294967295;
             if (part.destination !== null || part.first >= after) continue;
             let call = new CollectionCall(slot, "", "EndRange");
-            call.arguments.add(new Literal(new Type("uint"), 0, part.first));
-            call.arguments.add(new Literal(new Type("uint"), 0, after));
+            call.arguments.add(localLiteral(new Type("uint"), 0, part.first));
+            call.arguments.add(localLiteral(new Type("uint"), 0, after));
             routine.add(new Assign(null, move(call)));
         }
     }

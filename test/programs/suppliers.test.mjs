@@ -78,3 +78,39 @@ export function main(): void {
     if (lines() !== "" || lines("a", "b") !== "a/b") throw new Error("join");
 }`);
 });
+
+test("wide constants and System.Int128 signatures retain both halves", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "csharp wide "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({main: "src/main.ts", targets: ["csharp"]}));
+    writeFileSync(join(cwd, "src/Wide.cs"), `namespace Sample;
+public static class Wide {
+    public static System.UInt128 Bits(System.Int128 n) => unchecked((System.UInt128)n);
+    public static System.Int128 Signed(System.UInt128 n) => unchecked((System.Int128)n);
+}`);
+    writeFileSync(join(cwd, "src/main.ts"), `import { Wide } from "./Wide.cs";
+import { int128, uint128 } from "lang:numbers";
+function classify(x: uint128): int32 {
+    switch (x) {
+        case 0: return 1;
+        case 18446744073709551616: return 2;
+        default: return 3;
+    }
+}
+function overflow(n: uint128): boolean {
+    try { return checked(n + 1) !== 0; }
+    catch { return true; }
+}
+export function main(): void {
+    const low: int128 = -170141183460469231731687303715884105728;
+    const high: uint128 = 340282366920938463463374607431768211455;
+    const top = Wide.Bits(low);
+    if (top !== (high >> 1) + 1 || Wide.Signed(high) !== -1) throw new Error("sign");
+    if (top / 18446744073709551616 !== 9223372036854775808 || top % 18446744073709551616 !== 0) throw new Error("divide");
+    if (classify(top >> 63) !== 2 || classify(high) !== 3) throw new Error("case");
+    if (!overflow(high) || Wide.Bits(-1) + 1 !== 0) throw new Error("add");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 30000});
+});

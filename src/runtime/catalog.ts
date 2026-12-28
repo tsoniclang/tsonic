@@ -213,6 +213,7 @@ export class Runtime {
             this.operand(value.right);
         }
         if (is<Cast>(value)) {
+            if (value.via === "global::System.Int128" || value.via === "global::System.UInt128") this.small = true;
             if (value.exact) this.numbers = true;
             this.operand(value.value);
         }

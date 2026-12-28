@@ -93,7 +93,7 @@ function element(program: Program, step: ElementStep): Member | null {
     else {
         const constant = program.value(index);
         if (!is<ScalarConstant>(constant)) return null;
-        member.index = constant.value.bits.low;
+        member.index = constant.value.bits.word3;
     }
     return member;
 }

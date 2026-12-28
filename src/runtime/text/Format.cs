@@ -16,7 +16,7 @@ internal partial struct Text
         internal uint Size;
         private Characters formatted;
         private bool integer, negative;
-        private ulong bits;
+        private UInt128 bits;
 
         internal static Part Of(Text text) => new() { Source = text, Size = text.units };
 
@@ -34,7 +34,7 @@ internal partial struct Text
             Part part = default;
             part.integer = true;
             part.negative = T.IsNegative(value);
-            part.bits = ulong.CreateTruncating(value);
+            part.bits = UInt128.CreateTruncating(value);
             part.Size = DecimalWidth(value);
             return part;
         }
@@ -55,7 +55,7 @@ internal partial struct Text
         {
             if (integer)
             {
-                if (negative) WriteInteger(address, unchecked((long)bits), Size);
+                if (negative) WriteInteger(address, unchecked((Int128)bits), Size);
                 else WriteInteger(address, bits, Size);
                 return;
             }
@@ -71,10 +71,11 @@ internal partial struct Text
     internal static uint DecimalWidth<T>(T value) where T : IBinaryInteger<T>
     {
         bool negative = T.IsNegative(value);
-        ulong bits = ulong.CreateTruncating(value);
-        ulong magnitude = negative ? unchecked(0UL - bits) : bits;
+        UInt128 bits = UInt128.CreateTruncating(value);
+        UInt128 magnitude = negative ? unchecked(UInt128.Zero - bits) : bits;
         uint digits = negative ? 2U : 1U;
-        for (; magnitude >= 10; magnitude /= 10) ++digits;
+        for (; magnitude > ulong.MaxValue; magnitude /= 10) ++digits;
+        for (ulong tail = (ulong)magnitude; tail >= 10; tail /= 10) ++digits;
         return digits;
     }
 

@@ -1,5 +1,5 @@
 import type { Shapes } from "../../layout/size.js";
-import { domainBFloat16, domainFloat16 } from "@names/declarations/standard";
+import { domainBFloat16, domainFloat16, domainInt128, domainUInt128 } from "@names/declarations/standard";
 import { signedInteger } from "@types/domains/numbers";
 import type { Body } from "@core/bodies/body";
 import { Arithmetic, Convert, Unary } from "@core/operations/compute";
@@ -46,12 +46,15 @@ function numericMethod(row: Arithmetic): NumericMethod | null {
 function ordinaryDivision(row: Arithmetic, divisor: Operand): boolean {
     if (!row.operator.same(opDivide) && !row.operator.same(opRemainder)) return false;
     if (floating(row.domain) || !is<Literal>(divisor)) return false;
-    if (divisor.low === 0 && divisor.high === 0) return false;
+    const bits = divisor.bits;
+    if ((bits.word0 | bits.word1 | bits.word2 | bits.word3) === 0) return false;
     if (!signedInteger(row.domain)) return true;
     const name = divisor.type.keyword;
-    if (name === "sbyte") return (divisor.low & 255) !== 255;
-    if (name === "short") return (divisor.low & 65535) !== 65535;
-    return divisor.low !== 4294967295 || (name === "long" && divisor.high !== 4294967295);
+    if (name === "sbyte") return (bits.word3 & 255) !== 255;
+    if (name === "short") return (bits.word3 & 65535) !== 65535;
+    if (bits.word3 !== 4294967295) return true;
+    if (name === "long") return bits.word2 !== 4294967295;
+    return divisor.type.wideInteger() && (bits.word0 & bits.word1 & bits.word2) !== 4294967295;
 }
 
 export function binaryNumber(shapes: Shapes, rows: Body, row: Arithmetic): Assign | null {
@@ -91,7 +94,10 @@ export function conversion(shapes: Shapes, rows: Body, row: Convert): Assign | n
     const truncate = row.rule.same(convertTruncateOrFault);
     const exact = truncate || row.policy.same(modeChecked);
     let cast = new Cast(type, "", move(value), exact, truncate);
-    if (type.small()) cast.via = floating(row.from) ? "double" : signedInteger(row.from) ? "long" : "ulong";
+    if ((type.small() || type.keyword === "float" || type.keyword === "double") &&
+        (row.from.same(domainInt128) || row.from.same(domainUInt128))) {
+        cast.via = row.from.same(domainInt128) ? "global::System.Int128" : "global::System.UInt128";
+    } else if (type.small()) cast.via = floating(row.from) ? "double" : signedInteger(row.from) ? "long" : "ulong";
     else if (row.from.same(domainBFloat16) || row.from.same(domainFloat16)) cast.via = "double";
     return new Assign(row.result.position, move(cast));
 }

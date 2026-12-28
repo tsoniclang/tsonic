@@ -57,6 +57,45 @@ internal static class SmallFloat
         return (ushort)((value < 0 ? 0x8000 : 0) | Pack(magnitude, 0, width, bias));
     }
 
+    // Keep the leading 64 bits and jam the remainder below all rounding
+    // positions. Round once at the requested precision, even at a tie.
+    private static ulong Head(UInt128 value, out int scale)
+    {
+        scale = Math.Max(0, 64 - (int)UInt128.LeadingZeroCount(value));
+        ulong high = (ulong)(value >> scale);
+        return ((UInt128)high << scale) == value ? high : high | 1UL;
+    }
+
+    private static UInt128 Magnitude(Int128 value) =>
+        value < 0 ? unchecked(UInt128.Zero - (UInt128)value) : (UInt128)value;
+
+    private static ushort Narrow(UInt128 value, int width, int bias)
+    {
+        ulong head = Head(value, out int scale);
+        return Pack(head, scale, width, bias);
+    }
+
+    private static ushort Narrow(Int128 value, int width, int bias) =>
+        (ushort)((value < 0 ? 0x8000 : 0) | Narrow(Magnitude(value), width, bias));
+
+    private static double Wide(UInt128 value, int width)
+    {
+        ulong head = Head(value, out int scale);
+        int shift = Math.Max(0, BitOperations.Log2(head) - width);
+        return Math.ScaleB(Round(head, shift), scale + shift);
+    }
+
+    internal static float ToSingle(UInt128 value) => (float)Wide(value, 23);
+    internal static float ToSingle(Int128 value) =>
+        value < 0 ? -ToSingle(Magnitude(value)) : ToSingle((UInt128)value);
+    internal static double ToDouble(UInt128 value) => Wide(value, 52);
+    internal static double ToDouble(Int128 value) =>
+        value < 0 ? -ToDouble(Magnitude(value)) : ToDouble((UInt128)value);
+    internal static Half ToHalf(Int128 value) => BitConverter.UInt16BitsToHalf(Narrow(value, 10, 15));
+    internal static Half ToHalf(UInt128 value) => BitConverter.UInt16BitsToHalf(Narrow(value, 10, 15));
+    internal static BFloat ToBFloat(Int128 value) => new(Narrow(value, 7, 127));
+    internal static BFloat ToBFloat(UInt128 value) => new(Narrow(value, 7, 127));
+
     internal static Half ToHalf(double value) => BitConverter.UInt16BitsToHalf(Bits(value, 10, 15));
     internal static Half ToHalf(long value) => BitConverter.UInt16BitsToHalf(Signed(value, 10, 15));
     internal static Half ToHalf(ulong value) => BitConverter.UInt16BitsToHalf(Pack(value, 0, 10, 15));

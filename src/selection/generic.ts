@@ -37,7 +37,7 @@ export function argumentsOf(program: Program, layout: mut<Layout>, row: External
         if (program.types.kind(id).same(kindStaticValue)) {
             const value = program.types.staticValue(id);
             if (!value.kind.same(kindUInt32)) return null;
-            args.values.add(value.bits.low);
+            args.values.add(value.bits.word3);
         } else {
             if (program.types.kind(id).same(kindCallable)) {
                 const name = delegateName(program, id);

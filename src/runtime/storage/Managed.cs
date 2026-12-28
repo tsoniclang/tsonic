@@ -20,7 +20,7 @@ internal readonly struct Managed
     internal static Managed Wrap(object? item) => item switch
     {
         string text => WrapText(Text.Import(text)),
-        null or bool or sbyte or byte or short or ushort or int or uint or long or ulong
+        null or bool or sbyte or byte or short or ushort or int or uint or long or ulong or Int128 or UInt128
             or Half or BFloat or float or double => new(item),
         _ => new(item, true)
     };
@@ -41,6 +41,7 @@ internal readonly struct Managed
         int n => Exact<long,T>(n), long n => Exact<long,T>(n),
         byte n => Exact<ulong,T>(n), ushort n => Exact<ulong,T>(n),
         uint n => Exact<ulong,T>(n), ulong n => Exact<ulong,T>(n),
+        Int128 n => Exact<Int128,T>(n), UInt128 n => Exact<UInt128,T>(n),
         Half n => Floating<T>((double)n), BFloat n => Floating<T>(n),
         float n => Floating<T>(n), double n => Floating<T>(n),
         _ => null

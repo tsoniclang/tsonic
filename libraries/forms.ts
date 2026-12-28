@@ -3,9 +3,9 @@ import { Type } from "./packages/signatures";
 import { Spellings } from "./packages/identity";
 
 export function scalar(name: string): string {
-    const native: string[] = ["Void","Boolean","Char","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64",
+    const native: string[] = ["Void","Boolean","Char","SByte","Byte","Int16","UInt16","Int32","UInt32","Int64","UInt64","Int128","UInt128",
         "Half","Single","Double","IntPtr","UIntPtr","String","Object"];
-    const forms: string[] = ["void","boolean","uint16","int8","uint8","int16","uint16","int32","uint32","int64","uint64",
+    const forms: string[] = ["void","boolean","uint16","int8","uint8","int16","uint16","int32","uint32","int64","uint64","int128","uint128",
         "float16","float32","float64","int64","uint64","string","Unknown"];
     for (let i: uint32 = 0; i < native.count; i += 1) {
         if ("System." + native[i] === name) { return forms[i]; }

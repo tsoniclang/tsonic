@@ -310,8 +310,13 @@ function castExpression(symbols: Symbols, value: Cast): string {
         const argument = via === "" ? `${value.symbol}(double)(${inner})` : source;
         return rounded(symbols, value.type, argument);
     }
+    if (via === "global::System.Int128" || via === "global::System.UInt128") {
+        const method = name === "float" ? "ToSingle" : "ToDouble";
+        return `${symbols.support("SmallFloat")}.${method}(${source})`;
+    }
     let input = value.exact ? symbols.support("Number") + ".Read(" + source + ")" : source;
     if (value.symbol === "-" && name === "ulong") input = "0UL - " + input;
+    else if (value.symbol === "-" && name === "global::System.UInt128") input = "(global::System.UInt128)0 - " + input;
     else input = value.symbol + input;
     const mode = value.exact ? "checked" : "unchecked";
     return `${mode}((${name})(${input}))`;

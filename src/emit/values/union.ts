@@ -10,7 +10,7 @@ import { descriptorConversion } from "../../layout/view.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { armType, storage } from "../../layout/shape.js";
 import { projection } from "./place.js";
-import { Member, Reference, Aggregate, ArmTest, Literal, Widening } from "../../tree/expression.js";
+import { Member, Reference, Aggregate, ArmTest, localLiteral, Widening } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import { operand, argumentValue } from "../slots/operand.js";
@@ -37,7 +37,7 @@ export function test(shapes: Shapes, rows: Body, operation: Test): Assign | null
         check.tags.add(armTag(program, type));
         if (type.same(place.type)) matches = true;
     }
-    if (!tagged(program, place.type)) return new Assign(operation.result.position, new Literal(new Type("bool"), 0, matches ? 1 : 0));
+    if (!tagged(program, place.type)) return new Assign(operation.result.position, localLiteral(new Type("bool"), 0, matches ? 1 : 0));
     return new Assign(operation.result.position, move(check));
 }
 

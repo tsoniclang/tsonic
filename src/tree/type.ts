@@ -45,6 +45,7 @@ export class Type implements ImplicitlyCopyable {
     indirect: boolean;
     separate: boolean;
     address: boolean;
+    wideInteger(): boolean { return this.keyword === "global::System.Int128" || this.keyword === "global::System.UInt128"; }
     small(): boolean { return this.keyword === "global::Tsonic.Runtime.BFloat" || this.keyword === "global::System.Half"; }
     // Carry the dependencies of the entire argument even when the only
     // occurrence is in a field of another closed type.

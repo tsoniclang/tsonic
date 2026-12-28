@@ -8,7 +8,7 @@ import type { Program } from "@program/rows/program";
 import { type BuiltIn, builtClear, builtCount, builtExclude, builtFound, builtGet,
     builtInclude, builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
 import { tableType, storage, movableOnly } from "../../layout/shape.js";
-import { Binary, DefaultValue, Literal, MemberCall, Reference } from "../../tree/expression.js";
+import { Binary, DefaultValue, localLiteral, MemberCall, Reference } from "../../tree/expression.js";
 import { Type } from "../../tree/type.js";
 import { Assign } from "../../tree/statement.js";
 import { operand, whole } from "../slots/operand.js";
@@ -42,7 +42,7 @@ export function mapCall(shapes: Shapes, rows: Body, row: Call, target: BuiltInTa
     if (!is<Reference>(receiver)) return null;
     if (built.same(builtFound)) {
         if (slot === null) return null;
-        const zero = new Literal(new Type("uint"), 0, 0);
+        const zero = localLiteral(new Type("uint"), 0, 0);
         return new Assign(slot.position, new Binary(move(receiver), "!=", zero, null));
     }
     const type = tableType(shapes, target.type);
