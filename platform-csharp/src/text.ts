@@ -1,4 +1,4 @@
-import { Text } from "./Text.cs";
+import { Text } from "./native/Text.cs";
 import { attr, native } from "lang:attributes";
 
 // Offsets count native units. An interior offset or the end has no scalar.

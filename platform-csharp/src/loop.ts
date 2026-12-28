@@ -1,5 +1,5 @@
 import { Loop, Executor as NativeExecutor, Reservation as NativeReservation,
-    ProcessReservation as NativeProcessReservation } from "./Loop.cs";
+    ProcessReservation as NativeProcessReservation } from "./native/Loop.cs";
 import { unsafe } from "lang:unsafe";
 import { attr, native } from "lang:attributes";
 import { mut, once, owned } from "lang:ownership";

@@ -1,4 +1,4 @@
-import { Pointers } from "./Pointers.cs";
+import { Pointers } from "./native/Pointers.cs";
 import { attr, native } from "lang:attributes";
 import { ThreadBound } from "lang:capabilities";
 import { Copy, Plain } from "lang:capabilities";

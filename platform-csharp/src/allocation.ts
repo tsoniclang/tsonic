@@ -1,4 +1,4 @@
-import { Allocation as Storage } from "./Allocation.cs";
+import { Allocation as Storage } from "./native/Allocation.cs";
 import { attr, native } from "lang:attributes";
 import { Copy, Send, Sync } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";

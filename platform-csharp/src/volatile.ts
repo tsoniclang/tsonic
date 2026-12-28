@@ -2,7 +2,7 @@ import { attr, native } from "lang:attributes";
 import { Copy } from "lang:capabilities";
 import { unsafe } from "lang:unsafe";
 import { type Pointer } from "./pointers";
-import { PointerWords } from "./Pointers.cs";
+import { PointerWords } from "./native/Pointers.cs";
 
 attr(native({ binds: PointerWords.FromAddress, thread: "any", fails: false, reenters: false,
     requires: { text: "Supply a nonzero mapped address with permission to recover the pointer. Keep its storage live and stationary through every use." } }),

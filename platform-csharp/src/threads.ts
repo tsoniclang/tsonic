@@ -1,4 +1,4 @@
-import { Group as NativeGroup, Threads, ThreadHandle, Lock as NativeLock, WaitSet as NativeWaitSet } from "./Threads.cs";
+import { Group as NativeGroup, Threads, ThreadHandle, Lock as NativeLock, WaitSet as NativeWaitSet } from "./native/Threads.cs";
 import { attr, native } from "lang:attributes";
 import { Send, Sync } from "lang:capabilities";
 import { mut, once, owned } from "lang:ownership";

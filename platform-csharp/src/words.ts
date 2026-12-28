@@ -1,6 +1,6 @@
 import { attr, native } from "lang:attributes";
 import { Plain } from "lang:capabilities";
-import { WordAccess } from "./WordAccess.cs";
+import { WordAccess } from "./native/WordAccess.cs";
 
 attr(native({ binds: WordAccess.ByteSize, thread: "any", fails: false, reenters: false,
     requires: "nothing", types: [{ takes: "any" }] }));

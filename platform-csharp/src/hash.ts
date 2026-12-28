@@ -4,7 +4,7 @@ export function equal(a: Slice<uint8>, b: Slice<uint8>): boolean {
     return CryptographicOperations.FixedTimeEquals(a, b);
 }
 
-import { Hash } from "./Hash.cs";
+import { Hash } from "./native/Hash.cs";
 import { attr, native } from "lang:attributes";
 
 // One random key per process, fixed before publication to any thread.

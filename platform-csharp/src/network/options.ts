@@ -1,5 +1,5 @@
 import { unsafe } from "lang:unsafe";
-import { SocketCalls } from "./SocketCalls.cs";
+import { SocketCalls } from "../native/SocketCalls.cs";
 import { BitConverter, OperatingSystem } from "System";
 import { IPAddress } from "System.Net";
 import { NetworkInterface } from "System.Net.NetworkInformation";

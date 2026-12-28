@@ -1,4 +1,4 @@
-import { Handle as NativeHandle } from "./Interop.cs";
+import { Handle as NativeHandle } from "./native/Interop.cs";
 import { attr, native } from "lang:attributes";
 import { ThreadBound } from "lang:capabilities";
 

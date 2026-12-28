@@ -1,4 +1,4 @@
-import { Io, Endpoint as NativeEndpoint, Lease as NativeLease } from "./Io.cs";
+import { Io, Endpoint as NativeEndpoint, Lease as NativeLease } from "./native/Io.cs";
 import { attr, native } from "lang:attributes";
 import { Unsafe } from "lang:unsafe";
 import { Send, Sync } from "lang:capabilities";

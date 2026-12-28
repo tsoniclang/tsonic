@@ -1,4 +1,4 @@
-import { Diagnostics, Fault as NativeFault } from "./Diagnostics.cs";
+import { Diagnostics, Fault as NativeFault } from "./native/Diagnostics.cs";
 import { attr, native } from "lang:attributes";
 
 attr(native({ binds: NativeFault, category: "owner", release: "platform" }), {
