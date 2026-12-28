@@ -66,6 +66,15 @@ export class TextValue implements ImplicitlyCopyable {
     }
 }
 
+export class AtomicMethod implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly inputs: Run<Expression>;
+    constructor(name: string, inputs: Run<Expression>) {
+        this.name = name;
+        this.inputs = inputs;
+    }
+}
+
 export class Builtin implements ImplicitlyCopyable {
     readonly path: string;
     readonly inputs: Run<Expression>;
@@ -269,7 +278,7 @@ export class VerifiedAccess implements ImplicitlyCopyable {
     constructor(value: Id<Expression>) { this.value = value; }
 }
 
-export type Expression = VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

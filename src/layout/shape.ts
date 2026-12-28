@@ -33,3 +33,20 @@ export function numericType(domain: NumericDomain): Type | null {
     if (domain.same(domainFloat64)) return new Type("f64", null, null, null);
     return null;
 }
+
+// Atomic cells have no Rust type parameter. Select the concrete width
+// here for both declarations and constructor paths.
+export function atomicName(kind: Kind): string | null {
+    if (kind.same(kindBoolean)) return "std::sync::atomic::AtomicBool";
+    const domain = kind.domain();
+    if (domain === null) return null;
+    if (domain.same(domainInt8)) return "std::sync::atomic::AtomicI8";
+    if (domain.same(domainInt16)) return "std::sync::atomic::AtomicI16";
+    if (domain.same(domainInt32)) return "std::sync::atomic::AtomicI32";
+    if (domain.same(domainInt64)) return "std::sync::atomic::AtomicI64";
+    if (domain.same(domainUInt8)) return "std::sync::atomic::AtomicU8";
+    if (domain.same(domainUInt16)) return "std::sync::atomic::AtomicU16";
+    if (domain.same(domainUInt32)) return "std::sync::atomic::AtomicU32";
+    if (domain.same(domainUInt64)) return "std::sync::atomic::AtomicU64";
+    return null;
+}

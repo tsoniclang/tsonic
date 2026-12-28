@@ -13,7 +13,7 @@ import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { nativeOwner, structPath } from "../../layout/class.js";
 import { pointer } from "../../layout/loan.js";
 import { loanPath, nullable, tagged, unionPath } from "../../layout/union.js";
-import { scalarType } from "../../layout/shape.js";
+import { atomicName, scalarType } from "../../layout/shape.js";
 import { Type } from "../../tree/type.js";
 
 export class Forms {
@@ -31,7 +31,6 @@ function resource(forms: Forms, id: TypeId): string | null {
     if (kind.same(kindTask)) return "tsonic_runtime::task::Task";
     if (kind.same(kindSequence)) return "tsonic_runtime::sequence::Sequence";
     if (kind.same(kindAsyncSequence)) return "tsonic_runtime::sequence::AsyncSequence";
-    if (kind.same(kindAtomic)) return "tsonic_runtime::atomic::Atomic";
     if (kind.same(kindMutex)) return "tsonic_runtime::mutex::Mutex";
     if (kind.same(kindGuard)) return "tsonic_runtime::mutex::Guard";
     if (!kind.same(kindShared) && !kind.same(kindWeak)) return null;
@@ -92,6 +91,10 @@ function buildValue(tree: mut<Tree>, forms: Forms, id: TypeId): Type | null {
         const payload = armType(tree, forms, arm);
         if (payload === null) return null;
         return new Type("Option", tree.types.add(payload), null, null);
+    }
+    if (kind.same(kindAtomic)) {
+        const name = atomicName(program.types.kind(program.types.argument(id, 0)));
+        return name === null ? null : new Type(name, null, null, null);
     }
     const wrapper = resource(forms, id);
     if (wrapper !== null) {

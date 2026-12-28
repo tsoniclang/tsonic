@@ -11,7 +11,7 @@ import { concat } from "../../platform/format.js";
 import { callerLoan, pointer } from "../../layout/loan.js";
 import { argument, Position, returnsInput } from "./argument.js";
 import type { Slot } from "@core/storage/slot";
-import { sharedFunction } from "../values/shared.js";
+import { atomicCall, sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
 import { builtByteCount, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
@@ -190,6 +190,8 @@ function libraryCall(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
     if (!is<Call>(row) || !is<BuiltInTarget>(row.target)) return null;
     const target = row.target;
     const policy = ending.inputs.at(id.position);
+    const atomic = atomicCall(tree, program, target, args);
+    if (atomic !== null) return atomic;
     const direct = listMethod(tree, program, target, args, policy);
     if (direct !== null) return direct;
     const method = textMethod(tree, target.operation, args);

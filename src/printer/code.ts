@@ -3,10 +3,10 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { forwarded, rawPlace, scope } from "./access.js";
-import { type VariantPath, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
+import { AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
-import { binding } from "./names.js";
+import { binding, globalName, pattern } from "./names.js";
 import { character, quote } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
@@ -35,12 +35,9 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     else if (is<Callback>(row)) callback(out, tree, row);
     else if (is<Converted | NativeField | Tuple>(row)) conversion(out, tree, row);
     else if (is<Lent>(row)) plain(out, tree, row.value, true);
-    else if (is<Global>(row)) {
-        if (row.lazy || row.fixed) out.text("(*");
-        out.text(row.local ? "self::VALUE_" : "crate::tsonic_types::VALUE_");
-        out.text(decimal(row.index));
-        if (row.lazy || row.fixed) out.text(row.fixed ? ".get())" : ")");
-    } else if (is<Adapt>(row)) adapt(out, tree, row);
+    else if (is<Global>(row)) globalName(out, row);
+    else if (is<AtomicMethod>(row)) atomic(out, tree, row);
+    else if (is<Adapt>(row)) adapt(out, tree, row);
     else if (is<Rewrite>(row)) rewrite(out, tree, row, propagate);
     else if (is<PatternValue>(row)) {
         out.text("crate::PATTERN_");
@@ -571,17 +568,6 @@ function callback(out: mut<Writer>, tree: Tree, row: Callback): void {
     out.text(") } }");
 }
 
-function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {
-    if (tag.path === "") {
-        out.text("None");
-        return;
-    }
-    if (tag.optional) out.text("Some(");
-    out.text(tag.path);
-    out.text(bind ? "(payload)" : "(_)");
-    if (tag.optional) out.text(")");
-}
-
 function detached(out: mut<Writer>, tree: Tree, row: Detached): void {
     out.text("{ fields");
     out.text(binding(tree, row.owner));
@@ -594,4 +580,20 @@ function detached(out: mut<Writer>, tree: Tree, row: Detached): void {
     }
     expression(out, tree, row.value);
     out.text(" }");
+}
+
+function atomic(out: mut<Writer>, tree: Tree, row: AtomicMethod): void {
+    const exchange = row.name === "compare_exchange";
+    out.text("(");
+    expression(out, tree, tree.expressions.item(row.inputs, 0));
+    out.text(").");
+    out.text(row.name);
+    out.text("(");
+    for (let i: uint32 = 1; i < row.inputs.count; i += 1) {
+        expression(out, tree, tree.expressions.item(row.inputs, i));
+        out.text(", ");
+    }
+    out.text("std::sync::atomic::Ordering::SeqCst");
+    if (exchange) out.text(", std::sync::atomic::Ordering::SeqCst");
+    out.text(exchange ? ").unwrap_or_else(core::convert::identity)" : ")");
 }

@@ -372,3 +372,38 @@ test("a scoped loop tail falls through to its step and an outer continue keeps i
     assert.doesNotMatch(body, /continue;/);
     checkClient(project, "assert_eq!(library::direct(4), 6); assert_eq!(library::outer(4), 6);");
 });
+
+test("atomic exchange returns the observed value on either outcome and prepares both operands before the write", () => {
+    const { project, body } = example(`
+        function digit(log: Atomic<int32>, n: int32): int32 {
+            log.store(log.load() * 10 + n);
+            return n;
+        }
+        function fail(): int32 { throw new Error("stop"); }
+        export function update(): int32 {
+            const log = new Atomic<int32>(0);
+            const cell = new Atomic<int32>(1);
+            if (cell.compareExchange(digit(log, 1), digit(log, 2)) !== 1) return -1;
+            if (cell.compareExchange(1, digit(log, 3)) !== 2) return -2;
+            try { cell.compareExchange(2, fail()); } catch (e) { return log.load() * 10 + cell.load(); }
+            return -3;
+        }`);
+    assert.match(body, /\.compare_exchange\([^)]+Ordering::SeqCst, std::sync::atomic::Ordering::SeqCst\)/);
+    assert.doesNotMatch(body, /compare_exchange_weak|tsonic_runtime::atomic/);
+    checkClient(project, "assert_eq!(library::update(), 1232);");
+});
+
+test("atomic cells use std booleans and the exact signed and unsigned widths", () => {
+    const types = ["boolean", ...[8, 16, 32, 64].flatMap(n => ["int" + n, "uint" + n])];
+    const { project, body } = example(types.map((type, i) => `
+        export function change${i}(before: ${type}, after: ${type}): ${type} {
+            const cell = new Atomic<${type}>(before);
+            cell.compareExchange(before, after);
+            return cell.load();
+        }`).join("\n"));
+    for (const width of ["Bool", "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64"]) {
+        assert.ok(body.includes("std::sync::atomic::Atomic" + width + "::new("), body);
+    }
+    checkClient(project, types.map((type, i) => type === "boolean" ? "assert!(library::change0(false, true));" :
+        `assert_eq!(library::change${i}(0, 1), 1);`).join("\n"));
+});

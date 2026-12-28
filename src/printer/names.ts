@@ -1,3 +1,6 @@
+import type { mut } from "@platform/core";
+import type { Global, VariantPath } from "../tree/expression.js";
+import type { Writer } from "./writer.js";
 import type { Id } from "@base/identity/id";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
@@ -13,4 +16,22 @@ export function binding(tree: Tree, id: Id<Binding>): string {
     }
     const wanted = tree.bindings.at(id).wanted;
     return concat(wanted === null ? "_v" : wanted, decimal(id.position));
+}
+
+export function pattern(out: mut<Writer>, tag: VariantPath, bind: boolean): void {
+    if (tag.path === "") {
+        out.text("None");
+        return;
+    }
+    if (tag.optional) out.text("Some(");
+    out.text(tag.path);
+    out.text(bind ? "(payload)" : "(_)");
+    if (tag.optional) out.text(")");
+}
+
+export function globalName(out: mut<Writer>, row: Global): void {
+    if (row.lazy || row.fixed) out.text("(*");
+    out.text(row.local ? "self::VALUE_" : "crate::tsonic_types::VALUE_");
+    out.text(decimal(row.index));
+    if (row.lazy || row.fixed) out.text(row.fixed ? ".get())" : ")");
 }
