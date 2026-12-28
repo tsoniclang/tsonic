@@ -272,10 +272,9 @@ own. The common source bundle includes the RFC 7932 notice for its data.
 A missing license or notice is an installation error. Remove the superseded declarations and JavaScript
 unavailability shims. No second set of callable device APIs remains.
 
-Keep the frozen MAX files unchanged pending checked projections.
-Their imports of the missing native shape module remain open.
-Keep the exact inventory and import checks active until that link is
-retired with the device binding. No frozen file is cleared for release.
+Keep the exact inventory and import checks active. The MAX operations
+in §3.4 require checked target projection and independent review before
+release.
 
 | Files | Owner | Imports within the package |
 | --- | --- | --- |
@@ -284,9 +283,9 @@ retired with the device binding. No frozen file is cleared for release.
 | `algorithms/linear.ts` | Mapping, zipping, reduction and scan | core, math |
 | `algorithms/matrix.ts` | Dense and tiled matrix operations | core, algorithms/linear |
 | `algorithms/order.ts` | Filtering and sorting | core, algorithms/linear |
-| `memory.mojo` | Frozen MAX context, allocation and event bindings | shape |
-| `transfer.mojo` | Frozen MAX pinned storage and device copy bindings | memory |
-| `schedule.mojo` | Frozen MAX event clock and graph bindings | memory |
+| `memory.mojo` | MAX context, allocation and device layout | none |
+| `transfer.mojo` | MAX pinned storage and device copy operations | memory |
+| `schedule.mojo` | MAX event, clock, fault and graph operations | memory |
 
 ### 3.3 Opaque handle observations
 
@@ -304,6 +303,50 @@ Mark.until starts both observations before it moves each task to await.
 The pool owns both pending events even if the first observation fails.
 Check with opaque declarations and both same-stream and cross-stream
 code reachable. Do not relax the external class or ownership checks.
+
+### 3.4 MAX operations behind the shared host
+
+Supply the 34 functions of common/contracts/gpu.json once. Remove the
+old native public entry points, loop jobs, staging class, feature names,
+copy route selection, interval arithmetic, replay policy and formatted
+device errors. Keep ordinary MAX functions for review until the target
+can project each binding. Do not add a runtime key. Use typed fields
+for the physical results. The writer must check their shapes.
+
+* memory.mojo supplies deviceCount, openQueue, properties, canReach,
+  capacity, room, subview, allocate, zero and viewRange. Cache physical
+  attributes at open. Keep the real stream and allocation identities
+  through a part. The count is in elements. Do no pointer arithmetic
+  on an empty part. Guard the byte product at the layout boundary.
+  Retain foreign submitting contexts until storage retirement. A
+  recorded operand stays with its graph. Device Note, View and Room
+  carry only kernel arguments.
+* transfer.mojo supplies pin, clonePin, snapshot, pinnedLoad, pinnedStore,
+  materialize, materializeInto, sendPin, readPin, enablePeer, order,
+  blit and repeat. Keep one typed length with pinned bytes. Access an
+  element only inside the pin. Copy back only after observation. Use
+  the selected context for an upload and retain submitted pins even
+  when a later checkpoint fails. Freeze a recorded upload once into
+  device storage. Use a byte kernel for a recorded copy or repeated
+  element. Use device memset for a single byte where possible.
+* schedule.mojo supplies recording, checkpoint, pointInfo, depend,
+  claim, synchronize, capture, graphHome, replayGraph, transferFaults
+  and clearFaults. At checkpoint record a device event after the
+  optional hardware timestamp and pending fault transfer. Keep the
+  ordered snapshots and submitted pins in the stream until claim.
+  Detach only the prefix through this point. The worker owns the
+  event, completed bytes and source names. Never send a program handle.
+  Synchronize an abandoned claim before freeing storage. Return the
+  raw first code, text of its place and optional timestamp. The scoped
+  builder calls the closure once and clears its context on either
+  exit. Propagate the original closure failure. Keep captured storage
+  and the graph through replay. Transfer the raw fault slot and source
+  places only when requested by the shared replay sequence.
+
+Check all names, argument counts, owned results, library imports and
+a concrete specialization against MAX 26.8 and Mojo 1.3. Check the
+host cases with the shared compiler. A host-only compile cannot prove
+device execution, the writer link or correct ordering on real streams.
 
 ### Memory, ordering and errors
 
