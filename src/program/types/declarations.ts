@@ -1,3 +1,4 @@
+import type { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { Call, EvaluationTarget, openTarget } from "../../core/operations/call.js";
@@ -130,7 +131,16 @@ export function declaredSignature(headers: Headers, type: TypeId, owner: TypeId 
 }
 
 // Publication does not reserve an executable instance or select a target.
-export function publishRequests(bindings: Bindings, headers: Headers, rows: mut<ProgramRows>): void {
+function entryModules(providers: Uint32Vector, rows: ProgramRows, file: uint32): boolean {
+    if (rows.libraryRoot(new Id<ModuleKey>(file))) return true;
+    for (let i: uint32 = 0; i < providers.count(); i += 1) {
+        if (providers.at(i) === file) return true;
+    }
+    return false;
+}
+
+export function publishRequests(bindings: Bindings, headers: Headers, providers: Uint32Vector, rows: mut<ProgramRows>): void {
+    const uses = bindings.systemUses();
     const syntax = bindings.syntax();
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const id = new Id<Declaration>(i);
@@ -138,6 +148,8 @@ export function publishRequests(bindings: Bindings, headers: Headers, rows: mut<
         if (!is<CallableHeader>(header) || header.external === null) continue;
         const rules = headers.rules(header.external);
         if (rules.effects.foreignModule === null) continue;
+        if (bindings.removedOnly(id, uses) && !(bindings.exportsFunction(id) &&
+            entryModules(providers, rows, syntax.fileOf(bindings.definition(id)).position))) continue;
         const arity = typeParameterCount(syntax, bindings.definition(id));
         rows.requests.add(new ModuleRequest(definition(bindings, id), id, arity, header.signature, rules.copied()));
     }

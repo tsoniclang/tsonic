@@ -48,15 +48,17 @@ export class ModuleValues {
 
     // Preorder visits a region before any of its uses. A nested declaration can never
     // outlast an outer one, so keeping the furthest end per word suffices.
-    uses(file: ParsedFile, known: TextIndex): Uint32Vector {
+    uses(file: ParsedFile, known: TextIndex | null): Uint32Vector {
         let result = zeros(file.count());
         let until = zeros(file.rows.words.count());
         for (let at: uint32 = 0; at < file.count(); at += 1) {
             const row = file.rows.production(at);
             if (is<Identifier>(row) && row.role.same(valueNameRole)) {
                 const word = row.name.position;
-                if (until.at(word) <= at && this.counts.at(word) === 1 &&
-                    known.lookup(file.rows.words.key(word)) !== null) result.replace(at, 1);
+                // A system test must be unique. For removed references the ordinary
+                // binding pass will resolve the whole family, including overloads.
+                if (until.at(word) <= at && (known === null || (this.counts.at(word) === 1 &&
+                    known.lookup(file.rows.words.key(word)) !== null))) result.replace(at, 1);
             }
             const end = at + file.rows.width(at);
             for (let slot: uint32 = 0; slot < file.rows.childCount(at); slot += 1) {

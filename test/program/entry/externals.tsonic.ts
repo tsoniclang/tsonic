@@ -42,10 +42,10 @@ export function moduleRequest(program: Program, index: uint32, field: uint32): s
     const row = program.moduleRequest(index);
     const link = row.rules.effects.foreignModule;
     if (link === null || row.rules.effects.foreign !== null) return "";
+    if (field === 0) return row.rules.id;
     const input = program.types.parameterType(row.signature, 0);
     const position = row.parameter(program.types, input);
     const kind = position === null ? "fixed" : row.plain(program.types, position) ? "plain" : "type";
-    if (field === 0) return row.rules.id;
     if (field === 1) return link.module;
     if (field === 2) return link.name;
     return field === 3 ? row.name : kind;

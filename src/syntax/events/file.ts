@@ -12,11 +12,14 @@ import type { NameId, Node, NodeId } from "../nodes/node.js";
 
 export class ParsedFile {
     rows: FileTree;
+    // Pairs of local word and optional member (one-based) discarded by a fixed system choice.
+    removedNames: Uint32Vector;
     private readonly cursor: SourceCursor;
 
     constructor(rows: owned<FileTree>, cursor: owned<SourceCursor>) {
         if (cursor.position() !== rows.source.text().length) throw new Error("Unfinished syntax");
         this.rows = move(rows);
+        this.removedNames = new Uint32Vector(0xffff_ffff);
         this.cursor = move(cursor);
     }
 

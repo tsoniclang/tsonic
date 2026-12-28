@@ -371,6 +371,24 @@ export function second(): void { if (!os()) absent(); }`);
     assert.ok(checked.program, JSON.stringify([checked.issue, codes(checked)]));
 });
 
+test("native type uses follow the chosen arm, including a renamed type-only import", () => {
+    const body = `import type { kevent as Event } from "libc";
+        export function run(): void { if (!os()) { const event: Event | null = null; } }`;
+    for (const linux of [false, true]) {
+        const project = withSystem(body);
+        assert.deepEqual(open(project), ["app libc: kevent"]);
+        const active = api.activeModules(project, linux);
+        assert.deepEqual(active.rows.map(row => row.names), linux ? [] : [["kevent"]]);
+        if (linux) {
+            const result = api.checkSource(project);
+            assert.ok(result.program, JSON.stringify([result.issue, codes(result)]));
+        }
+    }
+    const signature = withSystem(body + "export function keep(e: Event): void {}");
+    open(signature);
+    assert.deepEqual(api.activeModules(signature, true).rows.map(row => row.names), [["kevent"]]);
+});
+
 test("system selection respects nested and sibling scopes and the whole declaration region", () => {
     for (const inner of [
         "{ const os = f; if (!os()) dynamic(); }",

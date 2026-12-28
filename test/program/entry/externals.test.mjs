@@ -10,7 +10,7 @@ before(async () => { api = await compileClient("test/program/entry/externals.tso
 const range = count => Array.from({ length: count }, (_, i) => i);
 const whole = { fails: false, thread: "any", requires: "nothing" };
 
-function compile(entry, { native, named, refused = [] }) {
+function compile(entry, { native, named, refused = [], linux = null, extra = null, publicNative = false }) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
@@ -19,6 +19,12 @@ function compile(entry, { native, named, refused = [] }) {
     api.addModule(project, "app", "native.ts", Buffer.from(native));
     nameAll(api, project, { instance: "app", module: "native.ts" }, native, named);
     api.addRoot(project, "app", "entry.ts");
+    if (publicNative) api.addRoot(project, "app", "native.ts");
+    if (extra !== null) api.addModule(project, "app", "other.ts", Buffer.from(extra));
+    if (linux !== null) {
+        api.wantedModules(project);
+        api.activeModules(project, linux);
+    }
     const result = api.checkSource(project);
     if (refused.length) {
         if (refused[0] === "IN10") {
@@ -592,6 +598,48 @@ test("a program-thread archive entry cannot be reached by a Sendable method", ()
         const local = { name: "local", id: "lib#2", facts: { ...facts, thread } };
         compile(entry, { native, named: [use, local], refused: thread === "any" ? [] : ["SEND01"] });
     }
+});
+
+test("only a fixed system choice can remove the last use of a platform request", () => {
+    const native = `export declare function linux(): boolean;
+        export declare function watch(): int32;
+        export declare function spare(): int32;`;
+    const named = [
+        { name: "linux", id: "os", facts: { ...whole, runtime: "target.linux", reenters: false } },
+        ...["watch", "spare"].map(name => ({ name, id: name, facts: { ...whole, foreign: { module: "libc", name } } }))
+    ];
+    const check = (entry, linux, expected, options = {}) => {
+        const program = compile(entry, { native, named, linux, ...options });
+        assert.deepEqual(range(api.requestCount(program)).map(i => api.moduleRequest(program, i, 0)), expected, entry);
+    };
+    const imports = 'import { linux as os, watch as get, spare } from "./native.ts";';
+    const branch = imports + 'export function run(): void { if (os()) get(); }';
+    const all = ["watch", "spare"];
+    check(branch, null, all);
+    check(branch, true, all);
+    check(branch, false, ["spare"]);
+    check(imports + "export function run(): void {}", false, all);
+    check(branch + "export { get };", false, all);
+    check(branch + "export function read(): int32 { return get(); }", false, all);
+    check(branch + "export function pass(): () => int32 { return get; }", false, all);
+    check(branch, false, all, { publicNative: true });
+    check(imports + "export function run(get: () => int32): void { if (os()) get(); }", false, all);
+    check(imports + "export function run(os: () => boolean): void { if (os()) get(); }", false, all);
+    check(imports + "export function run(): void { if (!os()) return; get(); }", false, ["spare"]);
+    check('import { linux } from "./native.ts"; import * as n from "./native.ts";' +
+        'export function run(): void { if (linux()) n.watch(); }', false, ["spare"]);
+    check(branch + 'import * as n from "./native.ts"; export function keep(): int32 { return n.watch(); }', false, all);
+    check(branch + 'import { other } from "./other.ts";', false, all, {
+        extra: 'import { watch as see } from "./native.ts"; export function other(): int32 { return see(); }'
+    });
+    check(branch + 'import { other } from "./other.ts";', false, all, {
+        extra: 'export { watch as other } from "./native.ts";'
+    });
+    check(imports + 'export function run(): void {}', false, ["spare"], {
+        native: native + 'export function local(): void { if (linux()) watch(); }'
+    });
+    const wrong = named.map(row => row.id === "watch" ? { ...row, facts: { ...row.facts, runtime: "failure.host" } } : row);
+    compile(branch, { native, named: wrong, linux: false, refused: ["EXTERNAL02"] });
 });
 
 test("module links expose checked declarations before demand and preserve identity on each application", () => {

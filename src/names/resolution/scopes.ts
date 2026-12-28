@@ -9,7 +9,7 @@ import { chargeBinding } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { Error, invalidRange, is, move, type borrow, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { constructorNameRole, decoratorNameRole, operatorBaseName, valueNameRole } from "../../syntax/tokens/leaves.js";
-import type { ParsedFile } from "../../syntax/events/file.js";
+import type { ParsedFile, SyntaxFile } from "../../syntax/events/file.js";
 import type { NameId, Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
 import { ComputedFunction, Contract, ModuleConstant, Routine } from "../../syntax/nodes/declaration.js";
 import type { SlotOperator } from "../../syntax/tokens/operators.js";
@@ -209,11 +209,51 @@ export class Bindings {
     attributeValue(site: NodeId): ValueBinding | null {
         const data = this.tree.production(site);
         if (!is<Member>(data)) return this.atModule(site);
-        const space = this.atModule(data.receiver.of(site));
+        return this.through(this.atModule(data.receiver.of(site)), spelling(this.tree, data.name.of(site)));
+    }
+
+    private through(space: ValueBinding | null, name: string): ValueBinding | null {
         if (!is<NamespaceValue>(space) || space.typeOnly) return null;
-        const name = spelling(this.tree, data.name.of(site));
         const found = this.symbols.member(this.tree, this.declared.heads, space.module, name);
         return found === null || is<MissingMember>(found) ? null : found.value;
+    }
+
+    private removed(file: SyntaxFile, uses: mut<PairIndex>): void {
+        const names: borrow<Uint32Vector> = file.parsed.removedNames;
+        for (let i: uint32 = 0; i < names.count(); i += 2) {
+            const local = file.nameOf(names.at(i));
+            const base = this.symbols.value(this.declared.heads, local, false);
+            const field = names.at(i + 1);
+            const value = field === 0 ? base : this.through(base, file.parsed.rows.words.key(field - 1));
+            if (!is<Family>(value)) continue;
+            const key = nameId(this.tree, this.nameNode(value.first));
+            uses.insert(key.position, 0, 0);
+            if (this.symbols.exportsFamily(value.first)) uses.insert(key.position, 1, 0);
+        }
+    }
+
+    // Index by the defining name, shared by the local and exported overload sets.
+    // Column zero proves a removed reference. Column one records a surviving use.
+    systemUses(): PairIndex {
+        let uses = new PairIndex();
+        for (let i: uint32 = 0; i < this.tree.fileCount(); i += 1) {
+            const file = this.tree.file(i);
+            if (file.parsed.removedNames.count() !== 0) this.removed(file, uses);
+        }
+        if (uses.count() === 0) return move(uses);
+        for (let i: uint32 = 0; i < this.rows.values.count(); i += 1) {
+            const value = this.rows.values.at(new Id<Node>(i));
+            if (!is<Family>(value)) continue;
+            const key = nameId(this.tree, this.nameNode(value.first));
+            if (uses.lookup(key.position, 0) !== null) uses.insert(key.position, 1, 0);
+        }
+        return move(uses);
+    }
+
+    removedOnly(id: DeclarationId, uses: PairIndex): boolean {
+        if (uses.count() === 0 || this.parent(id) !== null || this.symbols.exportsFamily(id)) return false;
+        const key = nameId(this.tree, this.nameNode(id));
+        return uses.lookup(key.position, 0) !== null && uses.lookup(key.position, 1) === null;
     }
 
     family(name: NameId): Family | null {
