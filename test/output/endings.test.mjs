@@ -127,3 +127,21 @@ fn main() {
     assert_eq!(library::run(50000), 8);
 }`);
 });
+
+test("a conditionally moved plain owner needs only Rust's native drop flag", () => {
+    const { project, diagnostic } = emit(`
+        class Row {
+            values: int32[];
+            constructor() { this.values = [1]; }
+        }
+        function take(x: owned<Row>): void {}
+        export function use(b: boolean): void {
+            const a = new Row();
+            if (b) take(move(a));
+        }
+    `);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /if _v\d+ \{/);
+    assert.doesNotMatch(body, /Space::|live\d+|_released|Release::release|\.read\(\)/);
+});
