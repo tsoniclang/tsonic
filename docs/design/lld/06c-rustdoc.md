@@ -161,3 +161,30 @@ Keep the declaration's argument and return types and the chosen receiver.
 Exercise both directions between File and OwnedFd and the conversion
 from a UnixStream. An implementation on a different type must supply no
 method or capability on the argument type.
+
+## 9. Public aliases, blanket conversions and omitted numbers
+
+A public use of a core primitive alias can have a definition id and
+no local definition. In libraries/homes.ts keep its canonical target.
+In libraries/shapes.ts expose the local spelling as an alias of the
+target primitive from §3, using the ordinary primitive form. No guess
+from the public name. An unresolved or unsupported type is an omission.
+
+Rust supplies ToString to every Display type. On a closed nominal type
+with a proven unconditional core::fmt::Display implementation, include
+the safe shared method to_string returning an owned String. Check the
+owner as in §8 and leave an existing method of that name to normal
+method selection. In libraries/standard.ts provide the qualified
+std::string::ToString call with the ordinary receiver and string
+conversions. Keep the loan during the call only. The method can
+invoke user code. No inference from the receiver's name.
+
+In libraries/overloads.ts and libraries/links.ts keep an omitted input's
+known value kind even when it has no source spelling. In particular a
+128-bit integer competes with numbers, never an array. In
+command/describe.ts pass that evidence to the shared omission check.
+An unknown shape stays unknown. Never select the nearest width for a
+missing type. Check a public target character alias, Display with and
+without a colliding method and a conversion with both a fixed array
+and a missing wide integer overload. A numeric use still diagnoses
+the omission. Exercise the normal reader and the resulting Rust calls.
