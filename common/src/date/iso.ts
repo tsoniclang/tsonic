@@ -147,7 +147,7 @@ export function parse(text: string): int64 | null {
     return finish({ year, month, day, hours, minutes, seconds, milliseconds }, zone);
 }
 
-function padded(value: int32, width: uint32): string {
+export function padded(value: int32, width: uint32): string {
     let text = `${value}`;
     while (text.characterCount < width) text = "0" + text;
     return text;
