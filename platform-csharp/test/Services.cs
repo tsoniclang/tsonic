@@ -144,6 +144,17 @@ internal static class Services
         if (!OperatingSystem.IsWindows()) Check(folder?.kind() == 2 && folder.code() == 20);
     }
 
+    private static void TextWords()
+    {
+        const string units = "A\uD83D\uDE00";
+        Check(Hash.unitWord(units, 0) == 0xD83D0041U);
+        Check(Hash.unitWord(units, 1) == 0xDE00D83DU);
+        Check(Hash.unitWord(units, 2) == 0xDE00U);
+        Check(Hash.unitWord(units, 3) == 0);
+        Check(Hash.unitWord(units, uint.MaxValue) == 0);
+        Check(Hash.unitWord("", 0) == 0);
+    }
+
     internal static void Run()
     {
         ProcessRoot();
@@ -152,5 +163,6 @@ internal static class Services
         SubmittedJob();
         BoundedJoins();
         Faults();
+        TextWords();
     }
 }
