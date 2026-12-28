@@ -59,9 +59,9 @@ operand directly to zero, never negate a signed minimum.
 Under part 16 §5 and part 29 the public index re-exports Vector and
 Mask from `common:simd`. The same definitions serve the whole-number
 functions. The six obligations follow the methods to
-`common/src/simd.rules.json`. Only this common implementation imports
-`platform:simd`. Each supplier declares one value and five functions.
-Record the calls in `common/contracts/simd.json`. The compiler checks the
+`common/src/simd.rules.json`. Declare the packed type and the five
+operations once in `common/src/simd.ts` alongside the consumers. They
+have no separate platform contract or system implementation. The compiler checks the
 same declaration facts and closed signature for any library. No writer
 may infer a layout or an operation from the package, module, path or
 spelling. A matching name alone confers no binding.
