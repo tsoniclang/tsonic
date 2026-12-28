@@ -7,7 +7,7 @@ export {
     parseUint8, parseUint16, parseUint32, parseUint64, parseUint128,
     parseFloat16, parseBfloat16, parseFloat32, parseFloat64
 } from "./text";
-export { RegExp, Match, literal } from "./pattern";
+export { RegExp, Match, Matches, MatchCursor, literal } from "./pattern";
 export { Map, Set, hash } from "./collections";
 export { Index } from "./index";
 export { message } from "./failure";

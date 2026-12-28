@@ -13,6 +13,8 @@ export class Span implements Copy {
     }
 }
 
+export type Capture = { span: Span | null, name: string | null };
+
 export class Enter implements Copy {
     readonly choice: uint32;
     readonly back: boolean;
@@ -118,7 +120,7 @@ class Change implements Copy {
 
 export class Work {
     at: Position;
-    captures: (Span | null)[];
+    captures: Capture[];
     private top: uint32;
     private pending: Frame[];
     private retries: Retry[];
@@ -127,7 +129,7 @@ export class Work {
     constructor(at: Position, groups: uint32) {
         this.at = at;
         this.captures = [];
-        for (let i: uint32 = 0; i <= groups; i += 1) this.captures.push(null);
+        for (let i: uint32 = 0; i <= groups; i += 1) this.captures.push({ span: null, name: null });
         this.top = 0;
         this.pending = [];
         this.retries = [];
@@ -135,8 +137,8 @@ export class Work {
     }
 
     put(this: mut<Work>, index: uint32, span: Span | null): void {
-        if (this.retries.len() !== 0) this.changes.push(new Change(index, this.captures[index]));
-        this.captures[index] = span;
+        if (this.retries.len() !== 0) this.changes.push(new Change(index, this.captures[index].span));
+        this.captures[index].span = span;
     }
 
     push(this: mut<Work>, action: Action): void {
@@ -176,7 +178,7 @@ export class Work {
         while (this.changes.len() > point.mark) {
             const index = this.changes.len() - 1;
             const change = this.changes.remove(index);
-            this.captures[change.capture] = change.old;
+            this.captures[change.capture].span = change.old;
         }
         return true;
     }

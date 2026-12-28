@@ -132,10 +132,10 @@ export class Cursor {
         return new Range(low, low);
     }
 
-    set(this: mut<Cursor>): CharacterClass {
+    set(this: mut<Cursor>, members: mut<Member[]>): CharacterClass {
         const negative = this.take(char("^").code);
-        let members: Member[] = [];
+        const first = members.len();
         while (!this.take(char("]").code)) members.push(this.member(true));
-        return new CharacterClass(negative, move(members));
+        return new CharacterClass(negative, first, members.len());
     }
 }

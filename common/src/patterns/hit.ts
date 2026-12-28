@@ -1,27 +1,32 @@
-import { Map } from "../collections";
 import { Position, slice } from "../text/positions";
-import { groupIndex } from "./program";
-import { Span } from "./work";
+import type { Name } from "./program";
+import { Span, type Capture } from "./work";
 
 export class Hit {
     readonly text: string;
     readonly start: Position;
     readonly end: Position;
-    private readonly names: Map<string, uint32>;
-    private readonly captures: (Span | null)[];
+    private readonly captures: Capture[];
 
-    constructor(labels: Map<string, uint32>, text: string, start: Position, end: Position, captures: owned<(Span | null)[]>) {
+    constructor(labels: Slice<Name>, text: string, captures: owned<Capture[]>) {
+        const whole = captures[0].span;
+        if (whole === null) throw new Error("Missing whole match");
+        for (const label of labels) captures[label.index].name = label.key;
         this.text = text;
-        this.start = start;
-        this.end = end;
+        this.start = whole.start;
+        this.end = whole.end;
         this.captures = move(captures);
-        let names = new Map<string, uint32>();
-        for (const entry of labels) names.set(entry.key, entry.value);
-        this.names = move(names);
     }
 
     range(index: string | uint32): Span | null {
-        return this.captures[groupIndex(this.names, this.captures.len() - 1, index)];
+        if (is<uint32>(index)) {
+            if (index < this.captures.len()) return this.captures[index].span;
+        } else {
+            for (const capture of this.captures) {
+                if (capture.name === index) return capture.span;
+            }
+        }
+        throw new Error("The pattern has no such group");
     }
 
     group(index: string | uint32): string | null {

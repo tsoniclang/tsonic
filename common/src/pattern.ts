@@ -1,71 +1,103 @@
-import { Copy } from "lang:capabilities";
-import type { Sequence } from "lang:sequences";
+import { Clone } from "lang:capabilities";
+import { operators } from "lang:arithmetic";
 import { Position, start, slice } from "./text/positions";
 import { readPattern } from "./patterns/reader";
 import { readFlags } from "./patterns/flags";
-import { Search, test as accepts } from "./patterns/search";
+import { Pattern } from "./patterns/program";
+import { translate } from "./patterns/translate";
+import { type Prepared, shared, find, test as accepts } from "./patterns/search";
 import type { Hit } from "./patterns/hit";
 
 export type Problem = { flags: boolean, offset: uint32, reason: string };
 export type Parsed = { value: RegExp, error: null } | { value: null, error: Problem };
 
-type Checked = { source: string, flags: string };
-
 export function literal(pattern: string, flags: string): Parsed {
     return RegExp.compile(pattern, flags);
 }
 
-export class RegExp implements Copy {
-    private readonly checked: Checked;
+function prepare(pattern: string, flags: string): Pattern | Problem {
+    const syntax = readPattern(pattern);
+    if (syntax !== null) return { flags: false, offset: syntax.start, reason: syntax.reason };
+    const flag = readFlags(flags);
+    if (flag !== null) return { flags: true, offset: flag.start, reason: flag.reason };
+    return translate(pattern, flags);
+}
 
-    private constructor(checked: Checked) { this.checked = checked; }
+function dynamic(pattern: string, flags: string): Prepared {
+    const program = prepare(pattern, flags);
+    if (is<Pattern>(program)) return shared(move(program));
+    throw new Error(program.reason);
+}
+
+export class RegExp implements Clone {
+    private readonly program: Prepared;
+
+    private constructor(program: owned<Prepared>) { this.program = move(program); }
 
     static compile(pattern: string, flags: string): Parsed {
-        const syntax = readPattern(pattern);
-        if (syntax !== null) {
-            return { value: null, error: { flags: false, offset: syntax.start, reason: syntax.reason } };
-        }
-        const flag = readFlags(flags);
-        if (flag !== null) {
-            return { value: null, error: { flags: true, offset: flag.start, reason: flag.reason } };
-        }
-        return { value: new RegExp({ source: pattern, flags: flags }), error: null };
+        const program = prepare(pattern, flags);
+        if (is<Pattern>(program)) return { value: new RegExp(move(program)), error: null };
+        return { value: null, error: program };
     }
 
-    private static validate(pattern: string, flags: string): Checked {
-        const result = RegExp.compile(pattern, flags);
-        switch (result) {
-            case is<{ value: null, error: Problem }>: throw new Error(result.error.reason);
-            default: return result.value.checked;
-        }
+    constructor(pattern: string) { this.program = dynamic(pattern, ""); }
+
+    constructor(pattern: string, flags: string) { this.program = dynamic(pattern, flags); }
+
+    [operators.clone](this: RegExp): RegExp {
+        if (is<Pattern>(this.program)) return new RegExp(shared(this.program.duplicate()));
+        return new RegExp(this.program.clone());
     }
 
-    constructor(pattern: string) { this.checked = RegExp.validate(pattern, ""); }
-
-    constructor(pattern: string, flags: string) { this.checked = RegExp.validate(pattern, flags); }
-
-    test(text: string): boolean { return accepts(this.checked.source, this.checked.flags, text); }
+    test(text: string): boolean { return accepts(this.program, text); }
 
     find(text: string): Match | null { return this.find(text, start(text)); }
 
     find(text: string, from: Position): Match | null {
-        const search = new Search(this.checked.source, this.checked.flags);
-        return Match.read(search, text, from);
+        return Match.read(this.program, text, from);
     }
 
-    findAll(text: string): Sequence<Match> { return scan(this.checked, text); }
+    findAll(this: RegExp, text: string): origins<Matches, this> {
+        return new Matches(this, text);
+    }
 }
 
-// The sequence takes both values. No call can change a suspended cursor.
-function* scan(checked: owned<Checked>, text: owned<string>): Sequence<Match> {
-    const search = new Search(checked.source, checked.flags);
-    let from: Position | null = start(text);
-    while (from !== null) {
-        const hit = Match.read(search, text, from);
-        if (hit === null) return;
+export class Matches {
+    private readonly pattern: borrow<RegExp, pattern>;
+    private readonly text: string;
+
+    constructor(pattern: RegExp, text: string) {
+        this.pattern = pattern;
+        this.text = text;
+    }
+
+    [operators.iterate](this: Matches): origins<MatchCursor, this> {
+        return new MatchCursor(this.pattern, this.text);
+    }
+}
+
+export class MatchCursor {
+    private readonly pattern: borrow<RegExp, pattern>;
+    private readonly text: string;
+    private from: Position | null;
+
+    constructor(pattern: RegExp, text: string) {
+        this.pattern = pattern;
+        this.text = text;
+        this.from = start(text);
+    }
+
+    [operators.next](this: mut<MatchCursor>): Match | null {
+        const from = this.from;
+        if (from === null) return null;
+        const hit = this.pattern.find(this.text, from);
+        if (hit === null) {
+            this.from = null;
+            return null;
+        }
         const after = hit.end();
-        from = after.compare(hit.start()) === 0 ? after.next() : after;
-        yield move(hit);
+        this.from = after.compare(hit.start()) === 0 ? after.next() : after;
+        return move(hit);
     }
 }
 
@@ -74,8 +106,8 @@ export class Match {
 
     private constructor(hit: owned<Hit>) { this.hit = move(hit); }
 
-    static read(search: Search, text: string, from: Position): Match | null {
-        const hit = search.find(text, from);
+    static read(program: Prepared, text: string, from: Position): Match | null {
+        const hit = find(program, text, from);
         return hit === null ? null : new Match(move(hit));
     }
 

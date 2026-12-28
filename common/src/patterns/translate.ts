@@ -26,7 +26,7 @@ function group(source: mut<Cursor>, pattern: mut<Pattern>): Atom {
     if (!special || named) {
         pattern.captures += 1;
         capture = pattern.captures;
-        if (named) pattern.names.set(source.name(), capture);
+        if (named) pattern.names.push({ key: source.name(), index: capture });
     } else {
         source.read(); // :
     }
@@ -37,7 +37,7 @@ function group(source: mut<Cursor>, pattern: mut<Pattern>): Atom {
 
 function atom(source: mut<Cursor>, pattern: mut<Pattern>): Atom {
     if (source.take(char("(").code)) return group(source, pattern);
-    if (source.take(char("[").code)) return source.set();
+    if (source.take(char("[").code)) return source.set(pattern.members);
     if (source.take(char(".").code)) return new Dot();
     if (source.peek() === char("^").code || source.peek() === char("$").code) return new Boundary(source.read());
     if (source.peek() === char("\\").code) {
@@ -84,7 +84,7 @@ function alternatives(source: mut<Cursor>, pattern: mut<Pattern>): uint32 {
 // The pattern reader has checked both arguments before this operation.
 export function translate(text: string, flags: string): Pattern {
     let source = new Cursor(text);
-    let pattern = new Pattern(flags);
+    let pattern = new Pattern(text, flags);
     alternatives(source, pattern);
     return move(pattern);
 }

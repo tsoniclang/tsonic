@@ -1,9 +1,9 @@
 import { required } from "./properties";
-import { Map } from "../collections";
+import { Copy } from "lang:capabilities";
 import { find } from "../text/search";
 
 // Translation owns no search position. Every link is an alternative index.
-export class Range {
+export class Range implements Copy {
     readonly low: uint32;
     readonly high: uint32;
 
@@ -13,7 +13,7 @@ export class Range {
     }
 }
 
-export class Predicate {
+export class Predicate implements Copy {
     // d, s, w or the spelling between the braces of a Unicode property.
     readonly name: string;
     readonly offset: uint32;
@@ -28,17 +28,19 @@ export class Predicate {
 
 export type Member = Range | Predicate;
 
-export class CharacterClass {
+export class CharacterClass implements Copy {
     readonly negative: boolean;
-    readonly members: Member[];
+    readonly first: uint32;
+    readonly limit: uint32;
 
-    constructor(negative: boolean, members: owned<Member[]>) {
+    constructor(negative: boolean, first: uint32, limit: uint32) {
         this.negative = negative;
-        this.members = move(members);
+        this.first = first;
+        this.limit = limit;
     }
 }
 
-export class Boundary {
+export class Boundary implements Copy {
     readonly kind: uint32; // ^, $, b or B
 
     constructor(kind: uint32) {
@@ -46,9 +48,9 @@ export class Boundary {
     }
 }
 
-export class Dot {}
+export class Dot implements Copy {}
 
-export class Reference {
+export class Reference implements Copy {
     readonly key: string | uint32;
 
     constructor(key: string | uint32) {
@@ -56,7 +58,7 @@ export class Reference {
     }
 }
 
-export class Group {
+export class Group implements Copy {
     readonly first: uint32;
     readonly capture: uint32;
 
@@ -66,7 +68,7 @@ export class Group {
     }
 }
 
-export class Assertion {
+export class Assertion implements Copy {
     readonly first: uint32;
     readonly behind: boolean;
     readonly negative: boolean;
@@ -80,7 +82,7 @@ export class Assertion {
 
 export type Atom = Range | Predicate | CharacterClass | Boundary | Dot | Reference | Group | Assertion;
 
-export class Repeat {
+export class Repeat implements Copy {
     readonly low: string;
     readonly high: string | null;
     readonly lazy: boolean;
@@ -92,7 +94,7 @@ export class Repeat {
     }
 }
 
-export class Term {
+export class Term implements Copy {
     readonly atom: Atom;
     readonly repeat: Repeat | null;
     readonly first: uint32;
@@ -116,21 +118,44 @@ export class Alternative {
     }
 }
 
+export type Name = { key: string, index: uint32 };
+export type Description = { source: string, flags: string };
+
 export class Pattern {
+    readonly description: Description;
     readonly ignoreCase: boolean;
     readonly multiline: boolean;
     readonly dotAll: boolean;
     captures: uint32;
-    names: Map<string, uint32>;
+    names: Name[];
     choices: Alternative[];
+    members: Member[];
 
-    constructor(flags: string) {
+    constructor(source: string, flags: string) {
+        this.description = { source: source, flags: flags };
         this.ignoreCase = flags.find("i") !== null;
         this.multiline = flags.find("m") !== null;
         this.dotAll = flags.find("s") !== null;
         this.captures = 0;
-        this.names = new Map<string, uint32>();
+        this.names = [];
         this.choices = [];
+        this.members = [];
+    }
+
+    // Only an explicit new owner of literal data needs separate lists.
+    duplicate(): Pattern {
+        let other = new Pattern(this.description.source, this.description.flags);
+        other.names = [...this.names];
+        other.members = [...this.members];
+        other.captures = this.captures;
+        other.choices.reserve(this.choices.len());
+        for (const choice of this.choices) {
+            let copy = new Alternative();
+            copy.terms = [...choice.terms];
+            copy.next = choice.next;
+            other.choices.push(move(copy));
+        }
+        return move(other);
     }
 
     // The name table is complete before this lookup, including forward references.
@@ -139,13 +164,14 @@ export class Pattern {
     }
 }
 
-export function groupIndex(names: Map<string, uint32>, count: uint32, key: string | uint32): uint32 {
+export function groupIndex(names: Slice<Name>, count: uint32, key: string | uint32): uint32 {
     switch (key) {
         case is<uint32>:
             if (key <= count) return key;
         case is<string>:
-            const index = names.get(key);
-            if (index !== null) return index;
+            for (const entry of names) {
+                if (entry.key === key) return entry.index;
+            }
     }
     throw new Error("The pattern has no such group");
 }

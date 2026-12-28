@@ -6,7 +6,7 @@ import { Unicode } from "./unicode";
 import { accepts, boundary, inClass, line } from "./sets";
 
 function reference(data: Unicode, work: mut<Work>, index: uint32, back: boolean, fold: boolean): boolean {
-    const span = work.captures[index];
+    const span = work.captures[index].span;
     if (span === null) return true;
     let cursor = back ? span.end : span.start;
     const stop = back ? span.start : span.end;
@@ -51,7 +51,7 @@ function consume(data: Unicode, pattern: Pattern, atom: Atom, work: mut<Work>, b
             work.at = back ? at : at.next() ?? at;
             switch (atom) {
                 case is<Dot>: return pattern.dotAll || !line(c);
-                case is<CharacterClass>: return inClass(data, atom, c, pattern.ignoreCase);
+                case is<CharacterClass>: return inClass(data, atom, pattern.members, c, pattern.ignoreCase);
                 case is<Range>: return accepts(data, atom, c, pattern.ignoreCase);
                 case is<Predicate>: return accepts(data, atom, c, pattern.ignoreCase);
             }

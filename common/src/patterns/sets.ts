@@ -49,9 +49,9 @@ export function accepts(data: Unicode, item: Member, code: uint32, fold: boolean
     return false;
 }
 
-export function inClass(data: Unicode, set: CharacterClass, c: uint32, fold: boolean): boolean {
-    for (const part of set.members) {
-        if (accepts(data, part, c, fold)) return !set.negative;
+export function inClass(data: Unicode, set: CharacterClass, members: Slice<Member>, c: uint32, fold: boolean): boolean {
+    for (let i = set.first; i < set.limit; i += 1) {
+        if (accepts(data, members[i], c, fold)) return !set.negative;
     }
     return set.negative;
 }
