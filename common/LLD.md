@@ -1637,8 +1637,9 @@ spelling and a privileged version of a public operation play no role.
 * ownership.ts re-exports the place exchange by identity. In
   allocation.ts re-export the raw Allocation<T> from platform:allocation.
   Construction moves T into stable storage. Copy aliases identity. A raw
-  value loan requires live storage. Exactly one raw dispose ends T and
-  frees the allocation, even on failure. ptrEq compares addresses. In
+  value loan requires live storage. Exactly one raw release moves T out
+  and frees storage. End the returned owner in ets so no foreign routine
+  needs to call a user's cleanup. ptrEq compares addresses. In
   ownership/allocation.ts a stable identity holds the counts and one
   typed Block with its live slot. Alias the control identity, never the
   Block. ownership/counts.ts owns overflow checks and the last-owner
