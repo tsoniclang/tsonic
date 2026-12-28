@@ -191,6 +191,8 @@ Once materialized, a `Slice<T>` is one object `{ data, start, count }` in every 
 
 Use well-formed JS strings throughout. Follow P0 text calls and supplied trim set. Native trim differs on U+0085 and U+FEFF. Store immutable `{text, at}` with a UTF-16 index. Check text equality before offsets. Use part 5 for foreign failures.
 
+A direct host call can supply a malformed string despite the well-formed input requirement. Keep cursor movement within the string even then. A boundary is inside a pair only between an actual high surrogate and its following low surrogate. Advance and retreat by two units across such a pair and by one across an isolated unit. The end position always has a null code and no successor. This limit applies to next, previous and lookup by offset. Check both directions, a genuine pair, either isolated half, a high half before an ordinary character and the JSON scanner on truncated host input.
+
 Both profiles run on Node. For `byteCount`, count UTF-8 bytes in a loop for fewer than 16 UTF-16 units.
 For longer strings use `Buffer.byteLength` from `node:buffer`, which needs no intermediate byte array.
 On Node 26.13.1 the loop took 22 ns against 36 ns for five ASCII units and 49 ns against 40 ns for
