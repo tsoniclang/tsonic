@@ -35,6 +35,16 @@ function inputContract(row, arg) {
     return input;
 }
 
+function attribute(value) {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return "[" + value.map(attribute).join(", ") + "]";
+    const fields = Object.entries(value).map(([key, item]) => {
+        const name = /^[$_\p{ID_Start}][$\u200C\u200D\p{ID_Continue}]*$/u.test(key) ? key : JSON.stringify(key);
+        return name + ": " + attribute(item);
+    });
+    return "{ " + fields.join(", ") + " }";
+}
+
 function declaration(row, archive) {
     const params = row.inputs.map(arg => arg.name + ": " + arg.type);
     const facts = { fails: row.fails, reenters: row.reenters, thread: row.thread };
@@ -49,10 +59,10 @@ function declaration(row, archive) {
     const inputs = [];
     for (const arg of row.inputs) {
         const input = inputContract(row, arg);
-        if (input) inputs.push("    " + arg.name + ": native(" + JSON.stringify(input) + ")");
+        if (input) inputs.push("    " + arg.name + ": native(" + attribute(input) + ")");
     }
     const named = inputs.length ? ", {\n" + inputs.join(",\n") + "\n}" : "";
-    return "attr(native(" + JSON.stringify(facts) + ")" + named + ");\n" +
+    return "attr(native(" + attribute(facts) + ")" + named + ");\n" +
         "export declare function " + row.name + "(" + params.join(", ") + "): " + row.result + ";";
 }
 

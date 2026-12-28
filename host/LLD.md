@@ -43,6 +43,11 @@ Service-owned values have typed slot and turn. Claim a live lease under the tabl
 Cover scalar limits, negative zero and NaN payloads, noncanonical booleans, embedded NUL and invalid UTF-8, byte counts, empty spans, trailing bytes, omitted and unexpected fields, null alternatives and nested arrays. Check close during an outstanding lease, stale turns, competing takes, abandoned failures, cancellation before publication and refusal without executing the supplier. Compare all three generated signatures with the single checked plan.
 ## Failure projection and binding
 
+Emit native attributes as ETS records on the declaration and on each
+parameter. At every depth spell an identifier key as a name. Keep a
+non-name selector quoted. Preserve order, array elements and escaped
+string values, including the archive and symbol supplied by the producer.
+
 Take the compiler’s FailurePlan from the same checked writer build. Use its selected factory, report, optional detail and ordered kind ids and names. Carry that same data in the detached graph. The combined projection requests the plan by installed package instance, module and factory. Never derive the order from field spelling or a new enumeration. Use the reachable nativeCode alternatives for the code tags and check that every referenced shape belongs to the graph. A corrupt failure payload must stop as a damaged installation. Keep restoration of a correctly decoded failure outside the decoder’s catch. The optional absence of any system detail uses UInt32.MaxValue in place of the kind and the null code case. An actual Other kind remains distinct. Readers reject unknown cases and a native code without a kind. In development a build against a runtime lacking native detail must report that limitation. Refuse a release without native detail support.
 
 The selected package instance, module and export identify the checked operation. The emitted Rust symbol already contains every module prefix needed to call it. Prefix it once with crate::. The service takes a ticket by slot and turn with an exclusive output range of exactly its length. Both service operations return the same UInt32 boundary status.
