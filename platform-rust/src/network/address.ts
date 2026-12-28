@@ -2,12 +2,13 @@ import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import {
-    if_nametoindex, addrinfo, getaddrinfo, freeaddrinfo, getnameinfo, memcpy, sockaddr_storage,
+    if_nametoindex, addrinfo, getaddrinfo, freeaddrinfo, getnameinfo, memcpy,
     SOCK_DGRAM, SOCK_STREAM, AI_NUMERICSERV, AI_V4MAPPED, AI_ALL, AI_ADDRCONFIG,
     EAI_SYSTEM, EAI_NONAME, EAI_AGAIN, NI_NAMEREQD, NI_MAXHOST
 } from "libc";
 import { Address } from "./types";
-import { addressFrom, domain, nativeAddress, storageSize } from "./layout";
+import { Pointer } from "../pointers";
+import { addressFrom, domain, nativeAddress, storageSize, socketAddress, emptyStorage } from "./layout";
 
 export function scopeIndex(zone: string): uint32 {
     const name = new CString(zone.toBytes());
@@ -41,23 +42,27 @@ export function resolveHost(
     query.ai_family = domain(family, true);
     query.ai_socktype = datagram ? SOCK_DGRAM : SOCK_STREAM;
     query.ai_flags = hints(flags);
-    let first: addrinfo | null = null;
+    let first: Pointer<addrinfo> | null = null;
     const code = unsafe(() => getaddrinfo(name, service, query, first));
     if (code !== 0) return resolverError(code);
     if (first === null) return [];
     try {
         let results: Address[] = [];
-        let current: addrinfo | null = first;
+        let current: Pointer<addrinfo> | null = first;
         while (current !== null) {
-            const source = current.ai_addr;
-            const count = current.ai_addrlen;
+            const cursor = current;
+            const row = unsafe(() => cursor.read());
+            const source = row.ai_addr;
+            const count = row.ai_addrlen;
             if (source === null || count < 2 || count > storageSize()) {
                 throw new Error("EINVAL: Invalid name service address");
             }
-            let storage = unsafe(() => zeroed<sockaddr_storage>());
-            unsafe(() => memcpy(storage, source, uint64(count)));
+            let storage = emptyStorage(count);
+            const output = socketAddress(storage).cast<uint8>();
+            const input = source.cast<uint8>();
+            unsafe(() => memcpy(output, input, uint64(count)));
             results.add(addressFrom(storage, count));
-            current = current.ai_next;
+            current = row.ai_next;
         }
         return move(results);
     } finally {
@@ -76,15 +81,16 @@ function decoded(bytes: uint8[]): string {
 
 export function resolveService(address: Address): string[2] {
     if (address.family === 0) throw new Error("EAFNOSUPPORT: Expected IP address");
-    const source = nativeAddress(address);
+    let source = nativeAddress(address);
     let host: uint8[] = [];
     let service: uint8[] = [];
     const hostCount = uint32(NI_MAXHOST);
     const serviceCount: uint32 = 32;
     host.resize(hostCount, 0);
     service.resize(serviceCount, 0);
+    const input = socketAddress(source.storage);
     const code = unsafe(() => getnameinfo(
-        source.storage, source.length, host.slice(0), hostCount, service.slice(0), serviceCount, NI_NAMEREQD
+        input, source.length, host.slice(0), hostCount, service.slice(0), serviceCount, NI_NAMEREQD
     ));
     if (code !== 0) return resolverError(code);
     return [decoded(host), decoded(service)];

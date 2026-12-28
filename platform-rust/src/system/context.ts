@@ -2,8 +2,9 @@ import { File } from "std::fs";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import { parent_id } from "std::os::unix::process";
-import { fcntl, F_GETFD, F_SETFD, FD_CLOEXEC, getsockopt, SOL_SOCKET, SO_TYPE, SOCK_STREAM, SO_PEERCRED, ucred, SOL_LOCAL, LOCAL_PEERPID, sockaddr_storage, getpeername, AF_UNIX } from "libc";
+import { fcntl, F_GETFD, F_SETFD, FD_CLOEXEC, getsockopt, SOL_SOCKET, SO_TYPE, SOCK_STREAM, SO_PEERCRED, ucred, SOL_LOCAL, LOCAL_PEERPID, getpeername, AF_UNIX } from "libc";
 import { Endpoint } from "../io";
+import { emptyStorage, socketAddress, storageSize } from "../network/layout";
 import { linux } from "./host";
 import { current_dir, vars_os } from "std::env";
 
@@ -27,9 +28,11 @@ export function environment(): string[] {
 }
 
 function peer(fd: int32): int32 | null {
-    let address = unsafe(() => zeroed<sockaddr_storage>());
-    let size = uint32(size_of<sockaddr_storage>());
-    if (unsafe(() => getpeername(fd, address, size)) < 0 || size < 2 || int32(address.ss_family) !== AF_UNIX) return null;
+    let size = storageSize();
+    let storage = emptyStorage(size);
+    const output = socketAddress(storage);
+    if (unsafe(() => getpeername(fd, output, size)) < 0 || size < 2 || size > storageSize()) return null;
+    if (int32(unsafe(() => output.read()).sa_family) !== AF_UNIX) return null;
     let kind: int32 = 0;
     let length = uint32(size_of<int32>());
     if (unsafe(() => getsockopt(fd, SOL_SOCKET, SO_TYPE, kind, length)) < 0) return null;

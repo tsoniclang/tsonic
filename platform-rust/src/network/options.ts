@@ -2,7 +2,7 @@ import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import { Ipv4Addr, Ipv6Addr } from "std::net";
 import {
-    getsockopt, setsockopt, getsockname, sockaddr_storage, sockaddr_in6,
+    getsockopt, setsockopt, getsockname, sockaddr, sockaddr_in6,
     SOL_SOCKET, SO_REUSEADDR, SO_REUSEPORT, SO_BROADCAST, SO_KEEPALIVE,
     SO_SNDBUF, SO_RCVBUF, SO_LINGER, linger, AF_INET, AF_INET6,
     IPPROTO_TCP, TCP_NODELAY, TCP_KEEPIDLE, TCP_KEEPALIVE, TCP_KEEPINTVL, TCP_KEEPCNT,
@@ -12,7 +12,8 @@ import {
     ifaddrs, getifaddrs, freeifaddrs, if_nametoindex, memcpy, htonl, ip_mreq, ipv6_mreq
 } from "libc";
 import { linux } from "../system/host";
-import { storageSize } from "./layout";
+import { Pointer } from "../pointers";
+import { storageSize, emptyStorage, socketAddress } from "./layout";
 import {
     Address, Option, Reuse, IPv6Only, ResetOnClose, KeepAlive, BufferSize,
     TimeToLive, Broadcast, NoDelay, MulticastLoopback, Membership
@@ -39,14 +40,26 @@ export function integerOption(fd: int32, level: int32, key: int32, value: int32)
 }
 
 function ipv6(fd: int32): boolean {
-    let value = unsafe(() => zeroed<sockaddr_storage>());
+    let value = emptyStorage(storageSize());
+    const output = socketAddress(value);
     let length = storageSize();
-    if (unsafe(() => getsockname(fd, value, length)) < 0) throw IoError.last_os_error();
+    if (unsafe(() => getsockname(fd, output, length)) < 0) throw IoError.last_os_error();
     if (length < 2 || length > storageSize()) throw new Error("EINVAL: Invalid socket address length");
-    const family = int32(value.ss_family);
+    const family = int32(unsafe(() => output.read()).sa_family);
     if (family === AF_INET6) return true;
     if (family === AF_INET) return false;
     throw new Error("EAFNOSUPPORT: Expected IP socket");
+}
+
+// The family is available before we know the extent of the address.
+function familyOf(source: Pointer<sockaddr>): int32 {
+    if (linux()) {
+        const field = source.cast<uint16>();
+        return int32(unsafe(() => field.read()));
+    }
+    const bytes = source.cast<uint8>();
+    const field = unsafe(() => bytes.offset(1));
+    return int32(unsafe(() => field.read()));
 }
 
 function interfaceIndex(local: Address | null): uint32 {
@@ -55,25 +68,28 @@ function interfaceIndex(local: Address | null): uint32 {
     const target = Ipv6Addr.from_str(local.text);
     if (target.is_unspecified()) return 0;
     const bits = target.to_bits();
-    let first: ifaddrs | null = null;
+    let first: Pointer<ifaddrs> | null = null;
     if (unsafe(() => getifaddrs(first)) < 0) throw IoError.last_os_error();
     if (first === null) throw new Error("ENODEV: No local interfaces");
     try {
-        let current: ifaddrs | null = first;
+        let current: Pointer<ifaddrs> | null = first;
         while (current !== null) {
-            const source = current.ifa_addr;
-            if (source !== null && int32(source.sa_family) === AF_INET6) {
+            const cursor = current;
+            const row = unsafe(() => cursor.read());
+            const source = row.ifa_addr;
+            if (source !== null && familyOf(source) === AF_INET6) {
                 let value = unsafe(() => zeroed<sockaddr_in6>());
-                unsafe(() => memcpy(value, source, size_of<sockaddr_in6>()));
+                const input = source.cast<uint8>();
+                unsafe(() => memcpy(value, input, size_of<sockaddr_in6>()));
                 if (Ipv6Addr.from(value.sin6_addr.s6_addr).to_bits() === bits) {
-                    const name = current.ifa_name;
+                    const name = row.ifa_name;
                     if (name === null) throw new Error("ENODEV: Missing interface name");
                     const index = unsafe(() => if_nametoindex(name));
                     if (index === 0) throw IoError.last_os_error();
                     return index;
                 }
             }
-            current = current.ifa_next;
+            current = row.ifa_next;
         }
         throw new Error("ENODEV: Unknown local IPv6 interface");
     } finally {
