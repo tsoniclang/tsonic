@@ -1052,3 +1052,42 @@ export function main(): void { listen(run); }
     assert.notEqual(denied.code, 0);
     assert.match(denied.errors, /SEND01/);
 });
+
+test("the compiler uses ordinary text positions and equal-width casts in Mojo", () => {
+    const at = placed("compiler-operations", "test/command/hello", []);
+    const src = join(at, "src");
+    for (const file of ["strings", "ieee", "backend/format"]) {
+        cpSync("platform/" + file + ".ts", join(src, file.split("/").at(-1) + ".ts"));
+    }
+    const bits = new URL("../src/platform/bits.ts", import.meta.resolve("@tsonic/host/build"));
+    writeFileSync(join(src, "bits.ts"), readFileSync(bits, "utf8").replace(/^import type .*;$/m, ""));
+    writeFileSync(join(src, "main.ts"), `
+import { validLabel, unitLength, scalarAt, sliceUnits, findUnits, lastUnits, startsAt } from "./strings";
+import { packFloat, unpackFloat, createFloatCodec } from "./ieee";
+import { concat, decimal, binaryDigits, integerDigits } from "./format";
+export function main(): void {
+    const s = "a😀b😀";
+    if (!validLabel(s) || validLabel("") || unitLength(s) !== 10) throw new Error("units");
+    if (scalarAt(s, 2) !== null || scalarAt(s, 10) !== null || (scalarAt(s, 1) ?? 0) !== 128512) throw new Error("scalar");
+    if (sliceUnits(s, 2, 5) !== null || sliceUnits(s, 1, 4) !== null || sliceUnits(s, 6, 5) !== null) throw new Error("range");
+    if ((sliceUnits(s, 5, 10) ?? "") !== "b😀") throw new Error("slice");
+    if (!startsAt(s, 2, "") || startsAt(s, 2, "b") || !startsAt(s, 5, "b")) throw new Error("prefix");
+    if ((findUnits(s, "b", 3) ?? 0) !== 5 || (lastUnits(s, "😀") ?? 0) !== 6) throw new Error("search");
+    if (findUnits(s, "", 0) !== null || lastUnits(s, "") !== null || findUnits(s, "b", 6) !== null) throw new Error("absent");
+    let codec = createFloatCodec();
+    const single = packFloat(codec, -0.0, true);
+    const negative = unpackFloat(codec, single, true);
+    const both = packFloat(codec, negative, false);
+    if (single.low !== 2147483648 || both.high !== 2147483648 || both.low !== 0) throw new Error("sign");
+    const fraction = packFloat(codec, 0.1, false);
+    if (fraction.high !== 1069128089 || fraction.low !== 2576980378) throw new Error("words");
+    if (binaryDigits(0, 1036831949, true) !== "0.10000000149011612") throw new Error("widen");
+    if (binaryDigits(fraction.high, fraction.low, false) !== "0.1") throw new Error("double");
+    if (concat("-", decimal(4294967295)) !== "-4294967295") throw new Error("decimal");
+    if (integerDigits(4294967295, 4294967295, true) !== "-1") throw new Error("signed");
+    if (integerDigits(4294967295, 4294967295, false) !== "18446744073709551615") throw new Error("unsigned");
+}
+`);
+    const result = builtBy(at);
+    assert.equal(result.code, 0, result.errors);
+});

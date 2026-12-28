@@ -1,9 +1,0 @@
-{
-    "validLabel": {"fails": false, "requires": "nothing", "inputs": [{}], "thread": "any"},
-    "unitLength": {"fails": false, "requires": "nothing", "inputs": [{}], "thread": "any"},
-    "scalarAt": {"fails": false, "requires": "nothing", "inputs": [{}, {}], "thread": "any"},
-    "sliceUnits": {"fails": false, "requires": "nothing", "inputs": [{}, {}, {}], "thread": "any"},
-    "startsAt": {"fails": false, "requires": "nothing", "inputs": [{}, {}, {}], "thread": "any"},
-    "findUnits": {"fails": false, "requires": "nothing", "inputs": [{}, {}, {}], "thread": "any"},
-    "lastUnits": {"fails": false, "requires": "nothing", "inputs": [{}, {}], "thread": "any"}
-}
