@@ -143,3 +143,67 @@ The Tsonic displacement rule stays in force. Only raw reads, writes,
 allocation, release and converting a caller-proved range to a borrowed
 slice require unsafe Rust. A write first reads the value, because the
 source can be the element that it replaces.
+
+## 8. Mapped addresses and register access
+
+The caller owns the device or driver, the mapping and its permissions.
+The pointers library can turn a supplied virtual address into a typed
+pointer. It can also lend access to a bounded region of that mapping.
+Neither operation establishes a mapping, changes page permissions or
+unmaps memory. Use the word operations in the [common design](../../common/LLD.md#volatile-words-and-thread-fences)
+only for devices that accept native byte order and those access widths.
+
+### Address construction
+
+Expose `pointerAt<T extends Plain>(address: uint64): Pointer<T>` once
+through common and re-export it from `@tsonic/pointers`. It has a caller
+condition. The address must designate live stationary mapped storage
+suitable for T, naturally aligned and accessible as intended. The caller
+must have the right to recover that address and keep the mapping valid
+through the final use of every derived pointer. Preserve narrower rights
+such as read-only access. Never turn an arbitrary integer into permission.
+
+Reject zero before calling any provider. On the supported 64-bit hosts,
+bind one ordinary imported conversion per platform. Return a raw byte
+pointer and use its existing `cast<T>()` to set the element type. Neither
+step reads or writes the pointee. No provider needs T's representation.
+
+| Provider | Conversion |
+| --- | --- |
+| Rust | `std::ptr::with_exposed_provenance_mut::<u8>(address as usize)`. Honor the provenance requirement for an exposed Rust allocation or a permitted external address. |
+| C# | Convert `ulong` to `nuint` and then to `byte*`. Bind the imported class's public static operation. |
+| Mojo 1.3 | Construct `Pointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(address))` after the zero check. |
+| JavaScript | No raw address provider. |
+
+### One bounded view
+
+A `MappedRegion` in common holds the original `Pointer<uint8>` and a
+`uint64` byte length. Its constructor requires a live stationary range
+of that length and a mapping owner that outlives all uses. A region
+borrows no managed object and takes no release responsibility. Its
+pointer keeps the region thread-bound.
+
+For `at<T extends Plain>(offset: uint64): Pointer<T>`, use the selected
+storage layout of T. Check offset against length first, then check size
+against `length - offset`. A nonempty T can end at the last byte but
+cannot start one past it. Reject an address calculation that would wrap
+or exceed the displacement allowed by the pointer operation. Check the
+natural alignment of the resulting address, including the original base.
+For example, a base two bytes past an aligned word plus two more bytes
+can be aligned. An offset divisible by four alone proves nothing.
+Throw before any invalid pointer calculation. Derive the result from
+the original byte pointer and cast it, keeping provenance. An accepted
+range grants no permission to read or write until the caller also meets
+the condition of the selected access.
+
+These checks require source queries for the actual pointer address and
+the size and natural alignment of T. Do not guess them from primitive
+names, manufacture a reference, probe memory or add platform helpers
+for the region. Until those queries exist the region cannot be exposed
+with this contract.
+
+Cover the null address, one live external mapping, first and last valid
+words, a short tail, a one-past offset, an offset near the uint64 limit
+and both cases of alignment with a displaced base. Use a byte list for
+the bounded example. It needs no driver or hardware. Check device code
+only with a real mapping owner.
