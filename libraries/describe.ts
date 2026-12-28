@@ -231,12 +231,12 @@ export class Reader {
         }
         if (lib.error.isEmpty) this.forwards(folder, lib);
         for (const item of lib.items) {
+            if (this.ids.has(item.id)) continue;
             if (!item.field.isEmpty && !item.link.receiver && item.reason.isEmpty) {
                 const owner = this.ids.get(item.owner);
                 const parts = item.path.split("::");
                 if (owner !== null) this.links[owner].fields.add({ source: item.name, native: parts[parts.count - 1], type: item.field, storage: item.fieldForm });
             }
-            if (this.ids.has(item.id)) { continue; }
             this.ids.set(item.id, this.links.count);
             this.links.add(this.linked(item));
         }
@@ -249,6 +249,18 @@ export class Reader {
         const link: borrow<Link> = this.links[index];
         if (link.result !== "derive" && link.result !== "attribute") { return null; }
         return new Marker(id.split("::attribute::")[0], link.path, link.result === "derive");
+    }
+
+    identifies(id: string, dependency: string, item: Item): boolean {
+        if (!this.ids.has(id)) return false;
+        const root = dependency.split("::")[0];
+        if (item.link.path.startsWith(root + "::")) {
+            const suffix = "::" + item.path;
+            const end = item.id.findLast(suffix);
+            return end !== null && id === item.id.slice(item.id.start, end) + "::" + dependency;
+        }
+        const canonical = this.definitions.get(dependency) ?? dependency;
+        return id.endsWith("::" + canonical) && !canonical.isEmpty;
     }
 
     find(id: string): Link | null {

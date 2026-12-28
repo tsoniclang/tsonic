@@ -1,3 +1,4 @@
+import { packageFolder, Requests } from "./requests";
 import { attrCname } from "@program/rows/attributes";
 import type { ClassLayout } from "@core/storage/layout";
 import { dependency, feature } from "../libraries/tool";
@@ -14,7 +15,7 @@ import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindBoolean, kindCallable, kindTask } from "@types/domains/domains";
 import { existsSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { Reader, applicationModules, installedModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
 import { closeLink, closeMember, compareAt, compareClass, CallbackShape, Declaration, Match } from "../libraries/native";
@@ -114,16 +115,6 @@ function declaration(program: Program, row: External, module: string): Declarati
     return move(wanted);
 }
 
-function packageFolder(path: string): string {
-    let folder = dirname(path);
-    while (!existsSync(join(folder, "tsonic.json"))) {
-        const parent = dirname(folder);
-        if (parent === folder) break;
-        folder = parent;
-    }
-    return folder;
-}
-
 // Collect the reached modules before reading any one of them. A file can
 // refer to its siblings through crate:: even during documentation discovery.
 export class NativeFiles {
@@ -148,6 +139,9 @@ export class NativeFiles {
     }
 
     prepare(this: mut<NativeFiles>, reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): Selected | null {
+        let requests = new Requests();
+        requests.read(reader, program, plan, output);
+        if (output.refusals.count > 0) return null;
         const selected = selectExports(program, options);
         if (is<Refusal>(selected)) {
             reportEmission(output, selected);
@@ -184,6 +178,11 @@ export class NativeFiles {
             const key = selected.providers.externals.at(i);
             const row = program.external(key);
             if (row.rules.effects.runtime !== null) continue;
+            if (row.rules.effects.foreignModule !== null) {
+                const checked = requests.resolve(program, row, actuals(program, row));
+                supply(options, program, key, checked, output);
+                continue;
+            }
             const link = reader.find(row.rules.id);
             if (link === null) this.resolve(plan, program, key, options, output);
             else {
@@ -228,7 +227,7 @@ export class NativeFiles {
     collect(this: mut<NativeFiles>, plan: Plan, program: Program, selection: Selected, output: mut<Output>): void {
         for (let i: uint32 = 0; i < selection.providers.externals.count(); i += 1) {
             const row = program.external(selection.providers.externals.at(i));
-            if (row.rules.effects.runtime !== null) continue;
+            if (row.rules.effects.runtime !== null || row.rules.effects.foreignModule !== null) continue;
             const site = siteOf(program, row.origin);
             this.include(plan, site, output);
         }

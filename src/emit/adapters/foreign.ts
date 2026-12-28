@@ -96,7 +96,8 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
     const actuals = forms.program.external(id).application.actuals;
     let types = new IdList<Type>();
     // A variadic address closes the storage type of the argument alone.
-    if (address && (!link.unsafe() || actuals.count !== 1)) return null;
+    const concrete = actuals.count === 0 && forms.program.external(id).rules.effects.foreignModule !== null;
+    if (address && (!link.unsafe() || (actuals.count !== 1 && !concrete))) return null;
     for (let i: uint32 = 0; !address && i < actuals.count; i += 1) {
         const actual = forms.program.at(actuals, i);
         const type = nativeArgument(tree, forms, actual);
