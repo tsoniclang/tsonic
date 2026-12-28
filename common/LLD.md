@@ -283,3 +283,9 @@ The loop supplies one pair of common:stream.Marks per program, initially 65536 b
 Use common:streams/input.CodecInput for the input cursor above a codec. The caller owns the byte storage. Never retain a borrowed view. Refuse a new input until the previous one drains. Admit an empty final flush. Reject bytes after end. Keep the first error. The codec and its output policy belong to the compression supplier.
 
 Open platform work includes source and program slots, descriptor and file calls, signal delivery to waiters, final release and codec binding. Exercise independent adoptions, short reads, inclusive ranges, pause, pending close, late completion, short writes, backpressure, counts and timers, watermarks and codec tails.
+
+### Exact file times
+
+Use platform:fs.changeTimes(path: string, times: int64[4], follow: boolean) with access seconds, access nanoseconds, modification seconds and modification nanoseconds in that order. The synchronous supplier reads this fixed range and retains nothing. The task accepts owned<int64[4]>. Copy passes CopyEntry.times directly. Preserve signed seconds, including times before 1970. A measured fraction lies in 0 through 999999999. The only request for the present is the pair [0, -1]. If either pair requests it, the platform takes one real-time sample at millisecond resolution for both requests. Never interpret a negative whole second from stat as a request for the present.
+
+Only the public utimes and lutimes callers accept floating-point seconds. Check both for finiteness before conversion. Convert a negative value to the present request. Reject a positive value at or above 2 to the power 63 with ERR_OUT_OF_RANGE. Split into whole seconds and a truncated fractional nanosecond count. A provider must honor final link policy and signal an unsupported operation if a capability is unavailable. Reject malformed pairs before any change.
