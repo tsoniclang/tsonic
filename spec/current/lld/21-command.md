@@ -509,22 +509,21 @@ the editor paths of a new project. Include bindings for both hosts.
 Pack JSON, SIMD, GPU, memory and pointers separately. GPU imports SIMD. A package can
 supply different targets, as in [part 30](target-access/30-memory.md).
 
-Keep `@tsonic/common` free of package dependencies. Ship its Tsonic source and
-settings. The contract tables stay in the repository. Each of
-`@tsonic/platform-js`, `@tsonic/platform-csharp`, `@tsonic/platform-rust` and
-`@tsonic/platform-mojo` depends on common and supplies `platform:` for one
-target. Each backend wrapper depends directly on common and its own platform.
-Both native public providers depend directly on common and the three native
-suppliers for their `platform:` imports. Common requests platform operations
-by [typed provision](24-native-targets.md#runtime-providers) only.
+Ship the source and settings of `@tsonic/common`. Keep its contract tables
+in the repository. Common pins `@tsonic/platform-js`, `@tsonic/platform-csharp`,
+`@tsonic/platform-rust` and `@tsonic/platform-mojo`. Each supplies `platform:`
+for exactly one target and has no package dependencies. Neither these packages
+nor the host service may import common. Each backend wrapper and both native
+public providers depend directly on common. In common, import the required
+system operations from `platform:` under part 13. Generated compiler calls
+use [typed provisions](24-native-targets.md#runtime-providers).
 
-Pin each edge to the exact release. Install the private packages transitively.
-The application neither names nor imports them. A single-target installation
-includes the suppliers required by its wrapper and its public provider family.
+Pin each edge to the exact release. Install private packages transitively.
+The application neither names nor imports them. Even for one target, install
+all four platform packages through common and select just one for that target.
 Share one real path per package under part 13. Refuse mismatched versions
-or split instances before emission. Check each importer's resolution in the
-installation trial, including common through the wrappers, platforms and
-native libraries, and the platforms through both direct paths.
+or split instances before emission. In the installation trial check common
+through every wrapper and native provider and each platform through common.
 
 The [build toolchain](10-self-build.md#native-commands) determines the native
 dependencies of a compiler. Both the JavaScript and Mojo commands are built
@@ -533,7 +532,7 @@ command uses Cargo. Neither links the Mojo runtime.
 
 Follow the [installed dependencies](13-modules.md#6-finding-a-library-name) when ordering
 the release. Prepare both native packages before their wrapper. The Rust
-libraries use the runtime crate in that wrapper. Release SIMD before GPU, common before the platform bindings, and those bindings before the backend wrappers and native providers.
+libraries use the runtime crate in that wrapper. Release SIMD before GPU, all four platform bindings before common, and common before the backend wrappers and native providers.
 Use the selected target's links and assets. No compiler package, test installation
 or new project depends on external Node type declarations.
 Release the launcher last so every documented target can be installed.
