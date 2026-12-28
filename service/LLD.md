@@ -17,9 +17,10 @@ Keep the platform selection in this directory. In `selection.mjs` select
 `removeFile`, `removeFolder`, `removeTree`, `rename`, `createLink` and
 `createDirectory`, `changeOwner`, `accessPath`, `changeTimes` and
 `fileSystemNumbers`. Add `process/native.terminal` with a fixed optional
-result. Keep the nineteen-operation file and descriptor trial available
-without the terminal. The source paths are relative to
-the Rust producer.
+result. Also select file open, statFile, truncateOpen and syncFile.
+Use the two checked branches of changeMode described below. Select read,
+write and waitReady from io and standard, close and detach from bridge/io.
+The source paths are relative to the Rust producer.
 Use the same roots for checking the emitted export list. The separate
 [network selection](../platform-rust/network-service.md) in `network.mjs`
 serves the network trials until its suppliers pass together.
@@ -81,27 +82,31 @@ On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NE
 from the repository root with the service and independently built
 outside library. A failure in either form blocks release.
 
-## Portable file open
+## Portable endpoints
 
-Follow [the file transfer contract](../host/LLD.md#transfer-of-file-ownership)
-and [the Rust supplier](../platform-rust/LLD.md#11f-opening-files-and-observing-paths).
-Keep one path for the seven flag bits, creation mode and native error
-in `platform-rust/src/fs/file.ts`. The platform's `src/fs.ts` moves the
-new File into its own Endpoint. The private producer `src/bridge/file.ts`
-instead hands off that fresh File with
-[IntoRawFd](https://doc.rust-lang.org/std/os/fd/trait.IntoRawFd.html).
-The method consumes the File. Do not duplicate or reopen it. The
-descriptor belongs to the consumer once the checked fixed reply arrives.
-No resource ticket, heap allocation or further fallible conversion is
-needed between relinquishing the File and returning that reply.
+Follow [typed resource leases](../host/LLD.md#typed-resource-leases)
+and [the file transfer contract](../host/LLD.md#transfer-of-file-ownership).
+The Rust supplier opens each file once and keeps its File in Endpoint.
+Use the same service Endpoint on every module boundary. Each consumer
+sees a portable slot and turn. No native class crosses the boundary.
+Keep the supplier's file lease alive throughout each operation.
 
-Select this producer as the source of `service:fs.open`. Keep `fs`'s
-ordinary generated readers and the descriptor-producing reader in
-separate private modules. Re-export their public operations in
-`platform-rust/consumer/fs.ts`. Expose the fresh descriptor only as a
-same-process ownership transfer. Adopt exactly once in each target.
-Keep borrowed observations under a lease. Use `descriptor.statFile` for
-an existing descriptor. Keep native Endpoint out of shared signatures.
-Check an exclusive create with a mode, write and close at the consumer,
-a second exclusive create, a missing path and a short output area.
-Do not exercise an unverified producer through an installed package.
+In `selection.mjs` declare the ordinary retirement `bridge.io.close` and
+the transfer `bridge.io.detach` for this one resource. A stale token
+gives EBADF. Both retirements wait for earlier operations. Only detach
+hands the descriptor over through a fixed int32 reply. C# adopts once
+and closes on failed wrapping. Mojo keeps the service token. Never
+detach to borrow a descriptor. Keep descriptor operations independent.
+
+Install private readers under bridge for the selected file and endpoint
+operations. Re-export their public names in `platform-rust/consumer/fs.ts`
+and `platform-rust/consumer/io.ts`. Dispatch changeMode on the text or
+Endpoint alternative in the consumer. Use two private checked roots in
+`platform-rust/src/bridge/mode.ts` to call the same Rust operation.
+Keep the public parameter names, union and mode unchanged.
+
+Exercise exclusive creation with a mode, missing paths, repeated creation,
+both mode alternatives, file status, truncation, sync and I/O. Verify
+short replies preserve ownership, successful detach yields a usable file,
+and both forms of retirement reject the previous generation. Exercise
+both forms of the library before admitting the package.
