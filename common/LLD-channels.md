@@ -67,15 +67,15 @@ leaving scope on either exit. Never let the group escape. For example,
 proved split. Two writes to left are invalid. A provider without thread
 launch must refuse a reached scope launch.
 
-Bind `condition(mutex)` to the stable identity of that mutex. It holds no
-loan into the payload. For example, use `using g = state.lock()` and
-`while (!g.value.ready) changed.wait(g)`. Only wait takes the restricted
-`mut<Guard<T>>` with exclusive access. Reject a surviving payload loan
-and a different mutex. Register and release in one step. Reacquire
-that same guard before success or failure. Invalidate all facts about
-the old payload. `signal()` wakes one present waiter and `signalAll()`
-wakes all. Neither saves a signal. No public guard constructor or
-general-purpose guard parameter is introduced.
+Construct `new Condvar()` from `common:mutex`. Its first wait binds
+the set to one mutex identity. It keeps no loan into the payload.
+Use `let g = state.lock()` and `while (!g.value.ready) changed.wait(g)`.
+The parameter of `wait<T>` is `mut<MutexGuard<T>>`. Reject a surviving
+payload loan. A different mutex fails before unlocking. On an admitted
+wait invalidate old payload facts and restore the grant before returning
+or failing. `notifyOne()` wakes one present waiter and `notifyAll()`
+wakes all. Neither saves a signal. See Common LLD, Public value,
+ownership and service libraries, for the native identity rule.
 
 ## Channel
 

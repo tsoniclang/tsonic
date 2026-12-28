@@ -1696,14 +1696,18 @@ spelling and a privileged version of a public operation play no role.
   arguments. The default is sequentially consistent. The default failure
   order is the read part of the success order. No run-time branch chooses
   an instruction. mutex.ts exposes Mutex, MutexGuard and Condvar.
-  sync/lock.ts stores the data inline in an UnsafeCell. A guard borrows
-  the mutex until guard end. Lock and unlock do not change any count.
-  sync/wait.ts keeps the stable lock identity with each
-  independent wait set. A separate Arc owns the native Lock so a wait
-  set never retains T. Lock.enter returns false on owner reentry. Only
-  the guard calls raw leave and WaitSet.wait. A fresh WaitSet receives
-  no stored signal. Check identity before relinquishing exclusion.
-  A condition always returns or fails with the guard held.
+  sync/lock.ts keeps the native Lock and UnsafeCell inline. The guard
+  borrows that pair. Lock.enter returns false on owner reentry. Only the
+  guard calls leave and WaitSet.wait. A Lock has a zero identity word.
+  Its first wait installs a nonzero identity by compare and exchange
+  from a process-wide 64-bit sequence. Never recycle a number. On
+  exhaustion fail while holding the grant. A new Condvar in sync/wait.ts
+  owns an empty native WaitSet. It remembers the first lock number.
+  WaitSet.wait(lock) returns false on mismatch before enrollment or
+  release. The guard then throws "The condition belongs to another mutex".
+  Otherwise enroll and unlock atomically and reacquire on every exit.
+  Keep each channel condition inline. JS reaches the native wait only
+  through blocking operations. See LLD-channels for the public contract.
 * threads.ts, threads/channel.ts, threads/inbox.ts, threads/notice.ts,
   threads/notice.js.ts and collections/queue.ts keep the channel contract
   in LLD-channels. A send owns T up to admission. Release only after
