@@ -263,3 +263,59 @@ A new form in the reader is independent of proof that a call needs no
 acknowledgement. Preserve the existing condition and thread defaults
 until §6 establishes the relevant facts. A type, name or successful
 compilation cannot establish them.
+
+## 22. Checked runtime bindings
+
+Use part 14 §4 and part 16 §5. The shared checker publishes the
+operation key in `rules.effects.runtime` and the type role in
+`classLayout(type).form.runtime`. The declaration still has its own
+identity. A spelling, module prefix, path or package never selects the
+operation. Keep the order of first use for every kind of provider.
+
+1. The command asks the native package reader only about declarations
+   without a runtime role. Never look up a companion file for a role.
+2. Selection binds each reached operation once, directly to a checked
+   runtime operation or to the ordinary provided link. Refuse a second
+   provider, unknown role or missing implementation at the source use.
+   A runtime operation has no fictitious provider module, conversion
+   offset or callback trait. Use the same selection for calls through
+   values and for direct calls.
+3. Use the selected operation's requirements when computing whether
+   the caller needs a loop and whether the native call can raise.
+   Supply arguments in the evaluated order. A runtime operation and
+   an ordinary native call cannot both convert or consume an input.
+   Keep closed nominal types distinct in the program even if two
+   declarations have the same machine layout.
+4. Build typed expressions and types. Use the existing import manager.
+   Resolve `target.linux` as `CompilationTarget.is_linux()` on the
+   selected CPU target. No library state, hidden argument or failure
+   belongs to this query. The shared selector owns inactive uses.
+
+### 22.1. Raw addresses
+
+Use the immutable role `pointer.Pointer` for an implicitly copied
+`Pointer[T, MutUntrackedOrigin]`. Keep each pointer's actual closed
+element type. Do not substitute a host integer or a pointer to a
+temporary. The caller holds the part 30 obligations in every mode.
+
+- `pointer.read` reads p[] once. Copy the whole representation while
+  the address is live. `pointer.write` passes an independent complete
+  value to p.write. Use this projection only for a Plain value with
+  the required copy and trivial destruction. No prior element is read.
+- `pointer.offset` applies unsafe_offset once using the signed element
+  displacement represented as Mojo Int. Width and provenance are
+  caller obligations. An empty or one-past location remains unread.
+- `pointer.heapAllocate` validates the count times the closed stride
+  before storage is acquired. Use the aligned empty sentinel for zero
+  bytes. A positive allocation uses unsafe_alloc. That allocator aborts
+  on exhaustion. A size error must precede it. `pointer.freeBlock` uses
+  the paired unsafe_free once only on a positive allocation.
+- `pointer.copyPrefix` uses unsafe_memcpy once on the live disjoint
+  initialized prefix. Zero count touches no memory. Do not scale an
+  element count twice. Keep these four bounded forms within A-2327.
+
+Check independent names for a role, identical names without a role,
+duplicate provision, unavailable roles, function values, the inactive
+OS branch, signed offsets, empty storage, aliased write input, fixed
+aggregates and unsupported layouts. Check resulting Mojo and the
+shared command together. A successful source read is insufficient.
