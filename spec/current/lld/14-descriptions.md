@@ -181,6 +181,18 @@ native signature. The author supplies a contract for a distinct source
 declaration. The original import remains unchanged. Never fill a hole
 in a reader contract or combine claims of the two declarations.
 
+An omitted reader fact is unknown. In particular, absence of `thread`
+or `requires` on an ordinary described function leaves its direct use
+unavailable (LINK10), even after a source declaration binds to it.
+The source declaration supplies its own call contract. Compare that
+contract with the facts actually stated by the reader. Conservative
+defaults for a direct call are not evidence against the binding.
+For example, a reader that proves only `size(): uint32` permits a
+binding for any thread. A reader that states the program thread rules
+out that binding. The ABI, native identity, bounded input modes and
+other required signature evidence must still match. A missing fact
+cannot justify a runtime role or a foreign link.
+
 Check declaration kind, generic parameters, modes, argument order, result,
 origin obligations, native type identities and any mandatory provider
 conditions. A claim cannot waive a reader requirement or override a
