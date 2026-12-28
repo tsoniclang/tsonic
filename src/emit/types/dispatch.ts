@@ -27,7 +27,7 @@ import { applied, applied2 } from "../adapters/apply.js";
 import { ending, structForm } from "../releases/ending.js";
 import { callbackAction, callbackReceiver, type CallbackTable, nativeCode, nativeEnd, nativeReceiver, nativeRecord } from "./callbacks.js";
 import { endObject, environmentType, objectName } from "./environment.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, load, member, reference, take, text,
+import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, invoke3, load, member, reference, take, text, truth,
     typeValue } from "../frame/expression.js";
 import { caught, foreignCall } from "../adapters/foreign.js";
 import { heldRead, holding } from "../frame/frame.js";
@@ -129,7 +129,7 @@ class Dispatch {
         this.branch(row.number, !last, inside);
     }
 
-    // The entry's three suppliers have no captured object. They share the type with
+    // The entry suppliers have no captured object. They share the type with
     // program suppliers and may also share it with ordinary native callbacks.
     driver(this: mut<Dispatch>, type: TypeId): void {
         const entry = this.link.names.driver;
@@ -140,14 +140,16 @@ class Dispatch {
         const loop = this.loop;
         if (loop === null) throw new Error("The executor callback requires its owning loop");
         let body = new IdList<Statement>();
-        if (type.same(plan.resumeType)) {
+        const end = type.same(plan.endType);
+        if (!end || entry.waiting) {
             const binding = this.link.entryResume(entry.main, entry.resume);
             const callee = reference(this.link.tree, binding);
-            const step = invoke1(this.link.tree, callee, loop);
-            body.append(this.link.tree.addStatement(new Return(step)));
-        } else {
-            body.append(this.link.tree.addStatement(new Return(null)));
+            const closing = truth(this.link.tree, end);
+            const step = entry.waiting ? invoke2(this.link.tree, callee, loop, closing) : invoke1(this.link.tree, callee, loop);
+            if (end) body.append(this.link.tree.addStatement(new Evaluate(step, false)));
+            else body.append(this.link.tree.addStatement(new Return(step)));
         }
+        if (end) body.append(this.link.tree.addStatement(new Return(null)));
         this.branch(number, true, body);
     }
 

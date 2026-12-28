@@ -458,6 +458,9 @@ export class FunctionLinks {
         return position;
     }
 
+    // The owner moves a single concrete entry frame in and out at resume and close.
+    reserveEntry(this: mut<FunctionLinks>): void { this.states.intern("@entry.frame"); }
+
     // The callback table follows all states of native libraries.
     afterStates(): uint32 { return this.states.count(); }
 

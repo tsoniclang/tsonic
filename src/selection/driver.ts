@@ -11,26 +11,33 @@ export class Driver implements ImplicitlyCopyable {
     readonly main: InstanceId;
     readonly resume: string;
     readonly start: string;
+    readonly waiting: boolean;
 
-    constructor(main: InstanceId, resume: string, start: string) {
+    constructor(main: InstanceId, resume: string, start: string, waiting: boolean) {
         this.main = main;
         this.resume = resume;
         this.start = start;
+        this.waiting = waiting;
     }
 }
 
-export function entryDriver(program: Program, names: mut<TakenNames>): Driver | null {
+export function entryDriver(program: Program, names: mut<TakenNames>, subscriptions: boolean): Driver | null {
     const main = program.main;
     if (main === null) return null;
     const row: borrow<Instance> = program.instance(main);
     if (!row.form.waits || row.form.yields || row.signature.inputs.count !== 0) return null;
     const result = program.types.argument(row.signature.result, 0);
     if (!program.types.kind(result).same(kindVoid)) return null;
+    let waiting = false;
     for (let id = row.code.nextReached(0); id !== null; id = row.code.nextReached(id.position + 1)) {
         const op = row.code.body.row(id).operation;
-        if (is<Await | Advance | Background>(op)) return null;
+        if (is<Advance | Background>(op)) return null;
+        if (is<Await>(op)) {
+            if (!subscriptions) return null;
+            waiting = true;
+        }
     }
     const resume = names.free(row.module.position, "resume_main");
     const start = names.free(row.module.position, "drive_main");
-    return new Driver(main, resume, start);
+    return new Driver(main, resume, start, waiting);
 }

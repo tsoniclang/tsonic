@@ -57,7 +57,6 @@ export class OutputNames {
             if (layout.sharedCell(program, program.types.argument(owner, 0))) retiring.append(owner);
         }
         this.retiring = move(retiring);
-        this.functions = move(functions);
         this.instances = createList<string | null>();
         this.constants = createList<string | null>();
         let names = new TakenNames();
@@ -88,7 +87,12 @@ export class OutputNames {
         this.callables = new Callables(program, order, layout.bodies);
         this.variants = new HostInstances(program, order.selection.kernels);
         this.frames = new FrameNames(program, order, layout, names, this.variants);
-        this.driver = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.run)) ? entryDriver(program, names) : null;
+        const subscriptions = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.subscribe));
+        const driving = executor !== null && order.selection.index.body(order.selection.bodies.instance(executor.run));
+        const driver = driving ? entryDriver(program, names, subscriptions) : null;
+        if (driver !== null && driver.waiting) functions.reserveEntry();
+        this.driver = driver;
+        this.functions = move(functions);
         this.structs = move(structs);
         this.hosts = createList<string>();
         for (let i: uint32 = 0; i < rowCount(program.kernels.hosts); i += 1) {
