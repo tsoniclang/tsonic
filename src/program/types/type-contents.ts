@@ -1,4 +1,3 @@
-import { End, MachineTarget, Storage } from "../../core/operations/machine.js";
 import { Circles } from "../../base/order/circles.js";
 import { Graph } from "../../base/order/graph.js";
 import { Id } from "../../base/identity/id.js";
@@ -12,7 +11,7 @@ import { type ClassLayout, type InterfaceLayout, type Requirement } from "../../
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
-import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak,
+import { kindBlock, kindUnsafeCell, kindWord, kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak,
     kindAbsence, kindSlice, kindString, kindVoid, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -207,8 +206,9 @@ class Parts {
                 this.add(type, new TypeEdge(hidden, part, ownedPassing, false, false));
                 continue;
             }
-            const inline = i === 0 && (kind.same(kindArray) || kind.same(kindAtomic) || kind.same(kindMutex));
-            const owns = inline || grows(kind) || (i === 0 && kind.same(kindShared));
+            const inline = i === 0 && (kind.same(kindArray) || kind.same(kindAtomic) || kind.same(kindMutex)
+                || kind.same(kindUnsafeCell) || kind.same(kindWord));
+            const owns = inline || grows(kind) || kind.same(kindBlock) || (i === 0 && kind.same(kindShared));
             const borrows = i === 0 && (kind.same(kindSlice) || kind.same(kindGuard));
             const path: PartPath = kind.same(kindWeak) ? new WeakPart(i) : produces(kind) ? new DeliveryPart(i) : new ArgumentPart(i);
             const mode = owns ? ownedPassing : borrows ? readPassing : null;
@@ -266,6 +266,7 @@ class Duties {
         this.visible = zeros(count);
         this.hooks = zeros(count);
         this.failures = zeros(count);
+        let empty = zeros(count);
         let weak = zeros(count);
         for (let i: uint32 = 0; i < count; i += 1) {
             const type = new Id<TypeRow>(i);
@@ -277,6 +278,7 @@ class Duties {
             const layout: borrow<ClassLayout | null> = program.classLayout(type);
             if (layout !== null && layout.requiresFinish) this.finish.replace(i, 1);
             const kind = program.types.kind(type);
+            if (kind.same(kindBlock)) empty.replace(i, 1);
             if (kind.same(kindShared) && weak.at(program.types.argument(type, 0).position) !== 0) this.visible.replace(i, 1);
             if (fallibleEnd(kind)) {
                 this.failures.replace(i, 1);
@@ -298,9 +300,11 @@ class Duties {
             else if (this.visible.at(i) !== 0) this.direct.replace(i, visibleEnd);
             else if (this.finish.at(i) !== 0) this.direct.replace(i, finishOnly);
         }
-        parts.owned.spread(this.finish);
-        parts.owned.spread(this.visible);
-        parts.owned.spread(this.failures);
+        // A block owns its storage, but its implicit release has no live slots.
+        // The explicit End call selects the element release at the point of removal.
+        parts.owned.spreadExcept(this.finish, empty);
+        parts.owned.spreadExcept(this.visible, empty);
+        parts.owned.spreadExcept(this.failures, empty);
     }
 }
 
@@ -395,12 +399,7 @@ export function bindingType(program: Program, type: TypeId, path: List<uint32>):
 
 // The call itself releases these values, even when it only borrows the collection.
 export function releasedElement(types: Types, call: Call): TypeId | null {
-    const machine = call.target;
-    if (is<MachineTarget>(machine)) {
-        const operation = machine.operation;
-        if (is<Storage>(operation) && is<End>(operation.action)) return types.argument(machine.type, 0);
-    }
-    const target = elementUse(machine);
+    const target = elementUse(call.target);
     if (target === null || !target.use.releases) return null;
     const at = insideAt(types.kind(target.type));
     return at === null ? null : types.argument(target.type, at);

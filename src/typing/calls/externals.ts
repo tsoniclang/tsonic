@@ -1,3 +1,4 @@
+import { CoreDeclaration } from "../../names/declarations/core.js";
 import { type Condition, Residual } from "../../source/conditions.js";
 import type { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
@@ -59,6 +60,10 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
     if (context.bindings.named(name)) {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
+        if (is<CoreDeclaration>(value)) {
+            const primitive = value.primitive();
+            if (primitive !== null && primitive.raw) return inner;
+        }
         if (!is<Family>(value)) {
             reports.report(refused(syntax, call, site));
             return null;
@@ -67,7 +72,7 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
     return inner;
 }
 
-// Only a declared function, method or constructor can be an external operation.
+// The acknowledgement must select a raw declaration directly.
 export function refused(syntax: Syntax, call: NodeId, whole: Span): Finding {
     return Finding.plain(issueUNSAFE02, syntax.span(call), whole);
 }

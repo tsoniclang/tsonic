@@ -3,7 +3,7 @@
 import { Id } from "../../../base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { move, type mut, type uint32 } from "../../../platform/core.js";
-import { kindCallable } from "../../../types/domains/domains.js";
+import { kindBlock, kindCallable } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
@@ -25,6 +25,8 @@ function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside:
     let empty = zeros(program.types.count());
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
+        // A block has no remaining live slots when its own release runs.
+        if (program.types.kind(type).same(kindBlock)) empty.replace(i, 1);
         if (program.types.open(type) || !program.types.kind(type).same(kindCallable) || outside.gives(type)) continue;
         if (suppliers.at(dispatch.nodes.value(type)) === 1) empty.replace(i, 1);
     }

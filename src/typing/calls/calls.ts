@@ -241,10 +241,10 @@ export class Invocation implements ImplicitlyCopyable {
         return this.runtimeArity(syntax, site, expected, reports) && this.noTypeArguments(syntax, site, reports);
     }
 
-    replacing(syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
-        if (!this.runtimeArity(syntax, site, 2, reports)) return false;
+    primitiveArity(syntax: Syntax, site: NodeId, count: uint32, parameters: uint32, reports: mut<Reports>): boolean {
+        if (!this.runtimeArity(syntax, site, count, reports)) return false;
         const list = this.supplied === null ? null : this.supplied.of(this.call);
-        return typeCount(syntax, site, list, 1, reports);
+        return typeCount(syntax, site, list, parameters, reports);
     }
 
     typeArgument(syntax: Syntax): NodeId | null { return this.supplied === null ? null : syntax.child(this.supplied.of(this.call), 0); }

@@ -92,6 +92,45 @@ export const libraryUnknown = new Library(32);
 export const libraryBlock = new Library(33);
 export const libraryUnsafeCell = new Library(34);
 export const libraryWord = new Library(35);
+
+// Carrier operations have one declaration each, shared by aliases and re-exports.
+export class Primitive implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly carrier: Library;
+    readonly count: uint32;
+    readonly raw: boolean;
+
+    constructor(name: string, carrier: Library, count: uint32, raw: boolean) {
+        this.name = name;
+        this.carrier = carrier;
+        this.count = count;
+        this.raw = raw;
+    }
+
+    same(other: Primitive): boolean { return this.name === other.name; }
+}
+
+export const primAllocate = new Primitive("allocate", libraryBlock, 1, false);
+export const primCapacity = new Primitive("capacity", libraryBlock, 1, false);
+export const primPut = new Primitive("put", libraryBlock, 3, true);
+export const primRead = new Primitive("read", libraryBlock, 2, true);
+export const primEdit = new Primitive("edit", libraryBlock, 2, true);
+export const primTake = new Primitive("take", libraryBlock, 2, true);
+export const primEnd = new Primitive("end", libraryBlock, 2, true);
+export const primTransfer = new Primitive("transfer", libraryBlock, 5, true);
+export const primSlide = new Primitive("slide", libraryBlock, 4, true);
+export const primFree = new Primitive("free", libraryBlock, 1, true);
+export const primEnclose = new Primitive("enclose", libraryUnsafeCell, 1, false);
+export const primOpen = new Primitive("open", libraryUnsafeCell, 1, false);
+export const primExclusive = new Primitive("exclusive", libraryUnsafeCell, 1, false);
+export const primAccess = new Primitive("access", libraryUnsafeCell, 1, true);
+export const primInspect = new Primitive("inspect", libraryUnsafeCell, 1, true);
+export const primInit = new Primitive("init", libraryWord, 1, false);
+export const primLoad = new Primitive("load", libraryWord, 1, false);
+export const primStore = new Primitive("store", libraryWord, 2, false);
+export const primExchange = new Primitive("exchange", libraryWord, 2, false);
+export const primCompareExchange = new Primitive("compareExchange", libraryWord, 3, false);
+export const primFetchAdd = new Primitive("fetchAdd", libraryWord, 2, false);
 export const standardTypes: uint32 = 36;
 
 export function libraryAt(position: uint32): Library {

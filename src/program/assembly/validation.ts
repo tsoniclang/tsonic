@@ -1,4 +1,5 @@
-import { Code8, Code16, ErrorAction, FromCode, Len, ListAction, machineFails, MachineTarget, NativeError, PartToChange, Pop,
+import { Allocate, Capacity, Enclose, Exclusive, Free, Interior, Open, projection, Put, Read, Storage as BlockOperation,
+    Take, Transfer, Code8, Code16, ErrorAction, FromCode, Len, ListAction, machineFails, MachineTarget, NativeError, PartToChange, Pop,
     Remove, ReplaceValue, ScalarUnit, SliceAction, Swap, validMachineShape } from "../../core/operations/machine.js";
 import { validDriverIds } from "../rows/driver.js";
 import { zeroBits } from "../../types/domains/value.js";
@@ -32,7 +33,7 @@ import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey } fr
 import { type InterfaceLayout, NoEnd, Storage } from "../../core/storage/layout.js";
 import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, is, type uint32 } from "../../platform/core.js";
-import { ownedPassing, sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
+import { mutablePassing, ownedPassing, readPassing, sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
 import { type ClosedOperations, validateBody, validateDuties } from "../../verify/checks/coverage.js";
 import type { Program, ProgramRows } from "../rows/program.js";
 
@@ -228,6 +229,37 @@ function validCollection(program: Program, body: Body, op: Call, target: Machine
     return result === null;
 }
 
+// Check the exact closed operand and result grants before publication. The type on the
+// target denotes the carrier even for allocation, projection and extraction.
+function validCarrier(program: Program, body: Body, op: Call, target: MachineTarget): boolean {
+    const operation = target.operation;
+    if (!is<BlockOperation | Interior>(operation)) return false;
+    const storage = is<BlockOperation>(operation) ? operation.action : null;
+    const cell = is<Interior>(operation) ? operation.action : null;
+    const element = program.types.argument(target.type, 0);
+    const making = is<Allocate>(storage) || is<Enclose>(cell);
+    for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
+        const input = body.taken(body.at(op.inputs, i));
+        const carrier = (i === 0 && !making) || (i === 2 && is<Transfer>(storage));
+        const value = (i === 0 && is<Enclose>(cell)) || (i === 2 && is<Put>(storage));
+        const consumes = !carrier || is<Free>(storage) || is<Open>(cell);
+        const changes = storage !== null ? !is<Read | Capacity>(storage) : is<Exclusive>(cell);
+        const mode = consumes ? ownedPassing : changes ? mutablePassing : readPassing;
+        if (is<Id<Slot>>(input) ? !body.slot(input).content.same(mode) : !mode.owned()) return false;
+        const type = is<Id<Slot>>(input) ? body.slot(input).type : storedType(program.value(input));
+        if (type === null) {
+            if (!value) return false;
+        } else if (carrier ? !type.same(target.type) : value ? !type.same(element) : !program.types.kind(type).same(kindUInt32)) return false;
+    }
+    const result = op.result;
+    const loan = projection(target);
+    if (!making && loan === null && !is<Capacity | Take>(storage) && !is<Open>(cell)) return result === null;
+    if (result === null || !body.slot(result).content.same(loan ?? ownedPassing)) return false;
+    const type = body.slot(result).type;
+    if (is<Capacity>(storage)) return program.types.kind(type).same(kindUInt32);
+    return type.same(making ? target.type : element);
+}
+
 function validMachineCall(program: Program, body: Body, op: Call, target: MachineTarget): boolean {
     const types: borrow<Types> = program.types;
     const type = target.type;
@@ -235,6 +267,7 @@ function validMachineCall(program: Program, body: Body, op: Call, target: Machin
     if (!validMachineShape(target, types.carrier(type), op.inputs.count)) return false;
     const action = target.operation;
     if (is<ListAction | SliceAction>(action)) return validCollection(program, body, op, target);
+    if (is<BlockOperation | Interior>(action)) return validCarrier(program, body, op, target);
     if (is<ReplaceValue>(action)) {
         const destination = body.taken(body.at(op.inputs, 0));
         const slot = op.result;

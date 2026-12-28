@@ -1,4 +1,4 @@
-import { MachineTarget } from "../../core/operations/machine.js";
+import { Enclose, Interior, MachineTarget, Open } from "../../core/operations/machine.js";
 import type { IdList } from "../../base/identity/list.js";
 import { Id } from "../../base/identity/id.js";
 import { noMembers } from "../../base/identity/sets.js";
@@ -60,10 +60,12 @@ export function pooled(ledger: mut<Ledger>, held: Lending, inputs: InputRun, row
     for (let position: uint32 = 0; position < count; position += 1) join(ledger, loans, position, all);
 }
 
-// Loans handed to a group on launch, or to the result through origin promises.
+// Ownership of a cell payload or job transfers its stored loans. Other calls use origin promises.
 export function callLoans(ledger: mut<Ledger>, held: Lending, row: Call, loans: mut<List<SupportId>>): void {
-    if (ledger.evidence.launches(row.target)) {
-        const job = inputOf(ledger.body, row, 1);
+    const target = row.target;
+    const cell = is<MachineTarget>(target) && is<Interior>(target.operation) && is<Enclose | Open>(target.operation.action);
+    if (cell || ledger.evidence.launches(target)) {
+        const job = inputOf(ledger.body, row, cell ? 0 : 1);
         if (is<Id<Slot>>(job)) {
             const cells = ledger.storage.ofSlot(job);
             collect(ledger, held, cells, loans);

@@ -1,3 +1,4 @@
+import type { Primitive } from "../../names/declarations/standard.js";
 import type { Apply } from "../calls/application.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
@@ -133,14 +134,16 @@ export class Through implements ImplicitlyCopyable {
     }
 }
 
-// `replace(place, value)` whose place comes first. `type` is the written type argument, or null.
-export class Replacing implements ImplicitlyCopyable {
+// Infer the element from the first input. A null primitive denotes whole-place replacement.
+export class FirstInput implements ImplicitlyCopyable {
     readonly invocation: Invocation;
     readonly type: TypeId | null;
+    readonly primitive: Primitive | null;
 
-    constructor(invocation: Invocation, type: TypeId | null) {
+    constructor(invocation: Invocation, type: TypeId | null, primitive: Primitive | null) {
         this.invocation = invocation;
         this.type = type;
+        this.primitive = primitive;
     }
 }
 
@@ -298,4 +301,4 @@ export class Gathered implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Contest | Sources | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Replacing | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+export type Task = Ready | Contest | Sources | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | FirstInput | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
