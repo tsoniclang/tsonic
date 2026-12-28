@@ -15,10 +15,11 @@ export class Signal {
     }
 
     async next(): Task<boolean> {
+        let data: uint8[1] = [0];
         while (this.live.load()) {
             try {
-                const bytes = read(this.port, 1, null);
-                if (bytes !== null) return bytes.count !== 0 && this.live.load();
+                const bytes = read(this.port, data, null);
+                if (bytes !== null) return bytes !== 0 && this.live.load();
                 await ready(this.port, false);
             } catch (error) {
                 if (!this.live.load()) return false;

@@ -23,14 +23,16 @@ async function datagram(
         if (local !== null) bindSocket(socket, local);
         selectPeer(socket, server);
         while (!sendPacket(socket, question.value.bytes, null)) await waitPort(socket, true);
+        let data: uint8[] = [];
+        data.resize(65535, 0);
         while (true) {
-            let packet = receivePacket(socket);
+            const packet = receivePacket(socket, data);
             if (packet === null) {
                 await waitPort(socket, false);
                 continue;
             }
             if (!samePeer(packet.source, server)) continue;
-            const reply = decode(replace(packet.bytes, []), question.value);
+            const reply = decode(data.slice(0, packet.count), question.value);
             if (reply !== null) return move(reply);
         }
     } finally {
@@ -63,7 +65,7 @@ async function stream(
         const prefix = await exact(socket, 2);
         const length = (uint32(prefix[0]) << 8) | uint32(prefix[1]);
         const body = await exact(socket, length);
-        const reply = decode(move(body), question.value);
+        const reply = decode(body, question.value);
         if (reply === null || reply.truncated) throw malformed();
         return move(reply);
     } finally {

@@ -40,6 +40,7 @@ export class Child {
     private readonly started: boolean;
     private readonly signal: int32;
     private channels: uint8;
+    private scratch: uint8[];
     private output: Output;
     private errors: Output;
     private failure: string | null;
@@ -53,6 +54,7 @@ export class Child {
         this.started = problem === null;
         this.signal = signal;
         this.channels = channels;
+        this.scratch = [];
         this.output = new Output();
         this.errors = new Output();
         this.failure = problem;
@@ -114,13 +116,14 @@ export class Child {
         if (index !== 1 && index !== 2) throw new Error("Invalid child output");
         if (!this.owns(index)) return true;
         const room = index === 1 ? this.output.room(this.limit) : this.errors.room(this.limit);
-        const bytes = io.read(index, room);
-        if (bytes === null) return false;
-        if (bytes.count === 0) {
+        if (this.scratch.count < room) this.scratch.resize(room, 0);
+        const count = io.read(index, this.scratch.slice(0, room));
+        if (count === null) return false;
+        if (count === 0) {
             this.close(io, index);
             return true;
         }
-        if (bytes.count > room) throw new Error("Child read exceeded requested range");
+        const bytes = this.scratch.slice(0, count);
         const fits = index === 1 ? this.output.append(bytes, this.limit) : this.errors.append(bytes, this.limit);
         if (fits) return false;
         this.failure = "ENOBUFS";

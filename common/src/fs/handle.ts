@@ -37,10 +37,17 @@ function runOpen(request: owned<Open>): Lease {
     return new Lease(port);
 }
 
+function readPart(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 {
+    const count = read(port, data, position);
+    if (count === null) throw new Error("EAGAIN: File read would block");
+    return count;
+}
+
 function runRead(request: owned<Read>): uint8[] {
-    const data = read(request.port, request.length, request.position);
-    if (data === null) throw new Error("EAGAIN: File read would block");
-    if (data.count > request.length) throw new Error("File read exceeded request");
+    let data: uint8[] = [];
+    data.resize(request.length, 0);
+    const count = readPart(request.port, data, request.position);
+    data.resize(count, 0);
     return move(data);
 }
 
@@ -111,9 +118,7 @@ export class FileHandleHandle {
     isClosed(): boolean { return this.lease.isClosed(); }
 
     read(position: int64 | null, buffer: mut<Slice<uint8>>): uint32 {
-        const data = runRead({ port: this.lease.endpoint(), position, length: buffer.count });
-        for (let i: uint32 = 0; i < data.count; i += 1) buffer[i] = data[i];
-        return data.count;
+        return readPart(this.lease.endpoint(), buffer, position);
     }
 
     async readAsync(position: int64 | null, length: uint32): Task<uint8[]> {

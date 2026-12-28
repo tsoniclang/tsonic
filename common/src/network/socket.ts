@@ -101,8 +101,13 @@ export function waitPort(socket: Port, writing: boolean): Task<void> {
     return ready(socket.endpoint, writing);
 }
 
-export function receivePacket(socket: Port): Packet | null {
-    try { return receive(socket.endpoint); }
+export function receivePacket(socket: Port, data: mut<Slice<uint8>>): Packet | null {
+    if (data.count === 0) throw new Error("EINVAL: No datagram space");
+    try {
+        const packet = receive(socket.endpoint, data);
+        if (packet !== null && packet.count > data.count) throw new Error("Datagram exceeded destination");
+        return move(packet);
+    }
     catch (error) {
         if (wouldBlock(error)) return null;
         throw move(error);
@@ -121,10 +126,13 @@ export function endWriting(socket: Port): void { halfClose(socket.endpoint); }
 
 export async function readFrom(socket: Port, count: uint32): Task<uint8[] | null> {
     if (count === 0) return [];
+    let data: uint8[] = [];
+    data.resize(count, 0);
     while (true) {
-        const data = read(socket.endpoint, count, null);
-        if (data !== null) {
-            if (data.count === 0) return null;
+        const used = read(socket.endpoint, data, null);
+        if (used !== null) {
+            if (used === 0) return null;
+            data.resize(used, 0);
             return move(data);
         }
         await ready(socket.endpoint, false);
@@ -132,10 +140,12 @@ export async function readFrom(socket: Port, count: uint32): Task<uint8[] | null
 }
 
 export async function discard(socket: Port): Task<void> {
+    let data: uint8[] = [];
+    data.resize(16384, 0);
     while (true) {
         await ready(socket.endpoint, false);
-        const data = read(socket.endpoint, 16384, null);
-        if (data !== null && data.count === 0) return;
+        const used = read(socket.endpoint, data, null);
+        if (used === 0) return;
     }
 }
 

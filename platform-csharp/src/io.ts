@@ -35,18 +35,13 @@ export function service(lease: Lease): boolean {
     return is<Token>(lease.file());
 }
 
-export function read(port: Endpoint, count: uint32, position: int64 | null): uint8[] | null {
+export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {
+    if (data.count === 0) return 0;
     const lease = port.acquire();
-    if (service(lease)) return hostRead(port, count, position);
-    let bytes: uint8[] = [];
-    if (count === 0) return move(bytes);
-    const size: uint32 = count > 2147483647 ? 2147483647 : count;
-    bytes.resize(size, 0);
-    const length = position === null
-        ? socket(lease).Receive(bytes, SocketFlags.None())
-        : RandomAccess.Read(file(lease), bytes, position);
-    bytes.resize(uint32(length), 0);
-    return move(bytes);
+    if (service(lease)) return hostRead(port, data, position);
+    const size: uint32 = data.count > 2147483647 ? 2147483647 : data.count;
+    if (position === null) return uint32(socket(lease).Receive(data.slice(0, size), SocketFlags.None()));
+    return uint32(RandomAccess.Read(file(lease), data.slice(0, size), position));
 }
 
 export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 | null {

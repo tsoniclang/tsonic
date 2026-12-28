@@ -78,9 +78,12 @@ class ReadJob {
 
 function readJob(job: owned<ReadJob>): uint8[] {
     if (job.range.count === 0) return [];
-    const result = read(job.endpoint, job.range.count, job.range.position);
+    let data: uint8[] = [];
+    data.resize(job.range.count, 0);
+    const result = read(job.endpoint, data, job.range.position);
     if (result === null) throw new Error("File read returned no completion");
-    return move(result);
+    data.resize(result, 0);
+    return move(data);
 }
 
 async function reading(stream: owned<NativeStream>, port: owned<Port>): Task<void> {
@@ -148,9 +151,14 @@ export function hostTake(port: NativePort): uint8[] | null {
         return move(bytes);
     }
     if (!port.state.readReady() || port.state.ended()) return null;
-    const bytes = read(port.stream.endpoint(), 65536, null);
-    if (bytes === null) return null;
-    if (bytes.count !== 0) return move(bytes);
+    let bytes: uint8[] = [];
+    bytes.resize(65536, 0);
+    const count = read(port.stream.endpoint(), bytes, null);
+    if (count === null) return null;
+    if (count !== 0) {
+        bytes.resize(count, 0);
+        return move(bytes);
+    }
     if (port.state.startRead(false) && port.state.deliver([], null)) port.stream.release();
     port.stream.changed.wake();
     return null;

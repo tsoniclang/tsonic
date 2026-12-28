@@ -7,8 +7,13 @@ export function wouldBlock(error: Error): boolean {
     return detail !== null && is<WouldBlock>(detail.kind);
 }
 
-export function read(port: Endpoint, count: uint32, position: int64 | null): uint8[] | null {
-    try { return readPort(port, count, position); }
+export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {
+    if (data.count === 0) return 0;
+    try {
+        const count = readPort(port, data, position);
+        if (count !== null && count > data.count) throw new Error("Read exceeded destination");
+        return count;
+    }
     catch (error) {
         if (wouldBlock(error)) return null;
         throw move(error);

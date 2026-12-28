@@ -14,11 +14,11 @@ export class Address implements ImplicitlyCopyable {
 
 export class Packet {
     readonly source: Address;
-    bytes: uint8[];
+    readonly count: uint32;
 
-    constructor(source: Address, bytes: owned<uint8[]>) {
+    constructor(source: Address, count: uint32) {
         this.source = source;
-        this.bytes = move(bytes);
+        this.count = count;
     }
 }
 

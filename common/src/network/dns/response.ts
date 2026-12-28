@@ -139,9 +139,9 @@ export class Response {
     }
 }
 
-export function decode(bytes: owned<uint8[]>, question: Question): Response | null {
+export function decode(bytes: Slice<uint8>, question: Question): Response | null {
     if (bytes.count < 12) return null;
-    let input = new Reader(move(bytes));
+    let input = new Reader(bytes);
     if (input.word() !== question.id) return null;
     const flags = input.word();
     if ((flags & 0xf800) !== 0x8000 || input.word() !== 1) return null;

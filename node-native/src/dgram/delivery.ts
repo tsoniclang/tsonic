@@ -14,14 +14,15 @@ export function notify(list: Listeners<() => void>): void {
     }
 }
 
-function deliverPacket(owner: Weak<Endpoint>, packet: owned<Packet>): void {
+function deliverPacket(owner: Weak<Endpoint>, packet: Packet, data: mut<uint8[]>): void {
     const endpoint = owner.upgrade();
     if (endpoint === null || endpoint.value.closed.load()) return;
     const entries = endpoint.value.messages.snapshot();
     if (entries.count === 0) return;
     const source = info(packet.source);
-    let received = replace(packet.bytes, []);
-    const size = received.count;
+    const size = packet.count;
+    data.resize(size, 0);
+    let received = replace(data, []);
     for (let i: uint32 = 0; i < entries.count; i += 1) {
         if (endpoint.value.closed.load()) return;
         if (entries[i].value.id.load() === 0) continue;
@@ -49,15 +50,17 @@ function active(owner: Weak<Endpoint>, socket: Port): boolean {
 
 async function receive(owner: owned<Weak<Endpoint>>, socket: Port): Task<void> {
     let count: uint32 = 0;
+    let data: uint8[] = [];
     while (active(owner, socket)) {
         try {
-            const packet = receivePacket(socket);
+            if (data.count === 0) data.resize(65535, 0);
+            const packet = receivePacket(socket, data);
             if (packet === null) {
                 count = 0;
                 await waitPort(socket, false);
                 continue;
             }
-            deliverPacket(owner, move(packet));
+            deliverPacket(owner, packet, data);
         } catch (error) {
             if (!active(owner, socket)) return;
             const detail = hostFailure(error);

@@ -11,16 +11,13 @@ export function fillRandom(bytes: mut<Slice<uint8>>): void {
         while (offset < bytes.count) {
             const left = bytes.count - offset;
             const count = left > 65536 ? 65536 : left;
-            const part = read(port, count, null);
+            const part = read(port, bytes.slice(offset, offset + count), null);
             if (part === null) {
                 waitReady([port], [false], -1);
                 continue;
             }
-            if (part.count === 0 || part.count > count) throw new Error("Incomplete system random read");
-            for (const byte of part) {
-                bytes[offset] = byte;
-                offset += 1;
-            }
+            if (part === 0) throw new Error("Incomplete system random read");
+            offset += part;
         }
     } finally {
         close(port);

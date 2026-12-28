@@ -90,18 +90,16 @@ export function accept(port: Endpoint): Endpoint | null {
     return publish(socket(lease).Accept());
 }
 
-export function receive(port: Endpoint): Packet | null {
+export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null {
     const lease = port.acquire();
     const value = socket(lease);
     const family = value.AddressFamily();
     const from = new SocketAddress(family);
     const host = family === AddressFamily.InterNetworkV6() ? IPAddress.IPv6Any() : IPAddress.Any();
-    let bytes: uint8[] = [];
-    bytes.resize(65535, 0);
-    const length = value.ReceiveFrom(bytes, SocketFlags.None(), from);
-    bytes.resize(uint32(length), 0);
+    const capacity: uint32 = data.count > 65535 ? 65535 : data.count;
+    const length = value.ReceiveFrom(data.slice(0, capacity), SocketFlags.None(), from);
     const sender = new IPEndPoint(host, 0).Create(from);
-    return new Packet(addressOf(sender), move(bytes));
+    return new Packet(addressOf(sender), uint32(length));
 }
 
 export function send(port: Endpoint, data: Slice<uint8>, destination: Address | null): boolean {

@@ -4,14 +4,14 @@ import { labelText } from "./question";
 export function malformed(): Error { return new Error("EBADRESP: Malformed DNS response"); }
 
 export class Reader {
-    private readonly bytes: uint8[];
+    private readonly bytes: borrow<Slice<uint8>, bytes>;
     private at: uint32;
     private end: uint32;
 
-    constructor(bytes: owned<uint8[]>) {
+    constructor(bytes: Slice<uint8>) {
         this.at = 0;
         this.end = bytes.count;
-        this.bytes = move(bytes);
+        this.bytes = bytes;
     }
 
     remaining(): uint32 { return this.end - this.at; }

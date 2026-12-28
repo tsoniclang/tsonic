@@ -63,8 +63,8 @@ export class ChildIO {
         return mask;
     }
 
-    read(index: int32, maximum: uint32): uint8[] | null {
-        return read(this.endpoint(index), maximum, null);
+    read(index: int32, data: mut<Slice<uint8>>): uint32 | null {
+        return read(this.endpoint(index), data, null);
     }
 
     write(bytes: Slice<uint8>): uint32 | null { return write(this.endpoint(0), bytes, null); }

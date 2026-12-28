@@ -1,4 +1,4 @@
-import { Endpoint } from "platform:io";
+import { Endpoint, close } from "platform:io";
 import { write } from "../io";
 import { receiveHandles, sendHandles } from "platform:worker_threads/native";
 
@@ -131,21 +131,38 @@ export class Wire {
         for (const offset of offsets) number(out.bytes, offset);
     }
 
+    private receivePart(this: mut<Wire>, count: uint32): int32 {
+        const at = this.input.bytes.count;
+        this.input.bytes.resize(add(at, count), 0);
+        let size = at;
+        try {
+            const packet = receiveHandles(this.port, this.input.bytes.slice(at));
+            if (packet === null) return 0;
+            if (packet.count > count || (packet.handles.count !== 0 && (at !== 0 || packet.count === 0))) {
+                for (const right of packet.handles) {
+                    try { close(right); } catch (error) { /* Preserve the invalid frame error. */ }
+                }
+                invalid();
+            }
+            if (packet.count === 0) {
+                if (at !== 0) invalid();
+                return -1;
+            }
+            for (const right of packet.handles) this.input.rights.add(right);
+            size += packet.count;
+            return 1;
+        } finally {
+            this.input.bytes.resize(size, 0);
+        }
+    }
+
     receive(this: mut<Wire>): int32 {
         while (true) {
             const need = missing(this.input);
             if (need === 0) return 1;
             const count = need > 65536 ? 65536 : need;
-            const packet = receiveHandles(this.port, count);
-            if (packet === null) return 0;
-            if (packet.data.count === 0) {
-                if (this.input.bytes.count !== 0 || packet.handles.count !== 0) invalid();
-                return -1;
-            }
-            if (packet.data.count > count) invalid();
-            if (packet.handles.count !== 0 && this.input.bytes.count !== 0) invalid();
-            for (const right of packet.handles) this.input.rights.add(right);
-            append(this.input.bytes, packet.data);
+            const status = this.receivePart(count);
+            if (status !== 1) return status;
         }
     }
 }
