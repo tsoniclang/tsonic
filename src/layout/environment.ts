@@ -197,14 +197,14 @@ export class Environments {
     }
 
     bounded(body: uint32): boolean { return this.workers.lookup(body, 0) !== null; }
-    exclusive(body: uint32): boolean { return this.workers.lookup(body, 0) === 1; }
+    exclusive(body: uint32): boolean { return (this.workers.lookup(body, 0) ?? 0) === 1; }
 
     scope(this: mut<Environments>, body: uint32, capture: boolean): void {
         this.scopes.insert(body, capture ? 1 : 0, 1);
     }
     lifetime(body: uint32, capture: boolean): boolean { return this.scopes.lookup(body, capture ? 1 : 0) !== null; }
 
-    job(body: uint32, slot: uint32): boolean { return this.transfers.lookup(body, slot) === 2; }
+    job(body: uint32, slot: uint32): boolean { return (this.transfers.lookup(body, slot) ?? 0) === 2; }
     token(this: mut<Environments>, type: TypeId): void { this.tokens.replace(type.position, 1); }
     group(type: TypeId): boolean { return this.tokens.at(type.position) !== 0; }
 

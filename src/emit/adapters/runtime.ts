@@ -88,6 +88,7 @@ function ownerSlot(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Pa
     const factory = tree.parameters.at(tree.parameters.item(inputs, 0)).name;
     const input = tree.expressions.add(new Variable(factory));
     const role = row.rules.effects.runtime;
+    if (role === null) return null;
     const scope: uint32 = role === "loop.slot" ? 1 : role === "thread.slot" ? 2 : 0;
     const previous = tree.ownerSlots.lookup(payload.position, scope);
     if (previous !== null) {
@@ -99,7 +100,8 @@ function ownerSlot(tree: mut<Tree>, forms: Forms, id: ExternalId, inputs: Run<Pa
     tree.ownerSlots.insert(payload.position, scope, id.position);
     const release = forms.layout.releasePolicy(payload);
     const allocate = sharedFunction(builtShared, release !== 0, release === 2);
-    if (allocate === null || (result.name !== "tsonic_runtime::shared::Concurrent" && (scope === 0 || result.name !== "tsonic_runtime::shared::Local"))) return null;
+    if (allocate === null) return null;
+    if (result.name !== "tsonic_runtime::shared::Concurrent" && (scope === 0 || result.name !== "tsonic_runtime::shared::Local")) return null;
     const call = tree.expressions.add(new Indirect(input, new Run<Expression>(0, 0), true));
     const place = placeText(forms.program, row.origin);
     let slot = new OwnerSlot(result, factory, call, allocate, place);
