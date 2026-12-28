@@ -7,8 +7,8 @@ export function targetArchitecture(): string {
 export {
     systemQuery, vmPages, processors, kernelSnapshot, priority, accountDetails, nativeCpus,
     networkSnapshot, ReadCapacity, ReadBootTime, ReadLoad
-} from "./host/os";
+} from "service:os";
 export type {
     MachineQuery, Capacity, BootTime, Load, VmPages, Account, CpuSample, InterfaceAddress,
     Interfaces
-} from "./host/os";
+} from "service:os";

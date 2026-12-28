@@ -1,7 +1,7 @@
 import { abort, chdir, getuid } from "std.os";
 import { argv } from "std.sys.arg";
 import { exit } from "std.sys.terminate";
-import { identityNumber as hostIdentity } from "./host/process";
+import { identityNumber as hostIdentity } from "service:process";
 
 export function programArguments(): string[] {
     let result: string[] = [];
@@ -22,5 +22,5 @@ export {
     processNumber, groupNumbers, executablePath, signalProcess, fileMask, accountNumber,
     setNumber, setSupplementary, initializeGroups, resourceNumbers, addressLimit, signalSource,
     taskSnapshot
-} from "./host/process";
-export type { Resources, TaskInfo } from "./host/process";
+} from "service:process";
+export type { Resources, TaskInfo } from "service:process";

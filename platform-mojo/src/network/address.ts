@@ -1,1 +1,1 @@
-export { scopeIndex, resolveHost, resolveService } from "../host/network/address";
+export { scopeIndex, resolveHost, resolveService } from "service:network/address";

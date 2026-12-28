@@ -1,1 +1,1 @@
-export { workingFolder, adoptParent, environment } from "../host/system/context";
+export { workingFolder, adoptParent, environment } from "service:system/context";

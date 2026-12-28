@@ -1,1 +1,1 @@
-export { now } from "./host/clock";
+export { now } from "service:clock";

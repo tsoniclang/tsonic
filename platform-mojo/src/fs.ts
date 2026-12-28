@@ -23,5 +23,5 @@ export function createLink(target: string, path: string, symbolic: boolean): voi
 export {
     readLink, accessPath, changeMode, changeOwner, changeTimes, fileSystemNumbers,
     directoryEntries, rename, removeTree, open, statFile, truncateOpen, syncFile
-} from "./host/fs";
-export type { Entries } from "./host/fs";
+} from "service:fs";
+export type { Entries } from "service:fs";
