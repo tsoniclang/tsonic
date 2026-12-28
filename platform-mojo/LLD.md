@@ -99,7 +99,7 @@ removal of a missing file and terminal and nonterminal descriptors.
 
 ### 3.2. Query the compilation target
 
-The installed `CompilationTarget` supplies the build host as the
+The installed `CompilationTarget` supplies the current target as the
 default for each parameter. Its `is_x86()` query reads only the
 target architecture at compile time. It takes no input, touches no
 storage and cannot raise. The platform owns one explicit acknowledgement
