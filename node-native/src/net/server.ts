@@ -68,7 +68,7 @@ class Service {
 
     private remove(expected: Port | null): Port | null {
         using guard = this.socket.lock();
-        if (expected !== null && guard.value !== expected) return null;
+        if (expected !== null && !expected.matches(guard.value)) return null;
         return replace(guard.value, null);
     }
 
@@ -163,7 +163,7 @@ function listeningOn(owner: Weak<Service>, listener: Port): boolean {
     const server = owner.upgrade();
     if (server === null || server.value.phase.load() !== listening) return false;
     using guard = server.value.socket.lock();
-    return guard.value === listener;
+    return listener.matches(guard.value);
 }
 
 async function receive(owner: owned<Weak<Service>>, listener: Port): Task<void> {

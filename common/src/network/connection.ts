@@ -88,7 +88,7 @@ class Channel {
 
     forget(socket: Port): boolean {
         using guard = this.state.lock();
-        if (guard.value.socket !== socket) return false;
+        if (!socket.matches(guard.value.socket)) return false;
         guard.value.socket = null;
         return true;
     }
