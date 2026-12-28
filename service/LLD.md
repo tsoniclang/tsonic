@@ -287,10 +287,13 @@ including the service state. Never detach a service endpoint.
 
 ### Watch and parent readers
 
-Select the two watch opens and the single poll on the same WatchState
-table. The private reader for bridge/watch supplies WatchPorts, the state
-and a service Endpoint. The installed fs/watch constructs Watch from
-those two owners and lends its state on each poll. Expose the same
+Select one watch open and one poll on the same WatchState table.
+Open returns the registration directly under its release guard. Borrow
+that registration for watchPort to obtain the service Endpoint or for
+the transfer operation to obtain a fresh descriptor. Both operations
+inherit the thread of watchOpen. A failed second step drops the new state
+and never exposes a partial watch. The installed fs/watch constructs
+Watch from the two owners and lends its state on each poll. Expose the same
 WatchState and watchNext through transfer, together with watchOpen
 returning WatchTransfer. The generated drop is the sole way to retire
 a registration. Derive its thread from watchOpen. Both polls return

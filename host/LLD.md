@@ -138,7 +138,21 @@ Verify that a public reader cannot call the private retirement, that
 copying an owned token is refused and that normal and failing exits end
 the loan and retire its owner. Keep the original author spelling.
 
-An explicit author build input identifies each retirement entry among the selected roots. This is a parameter until the settings are settled. Check that the entry has one read parameter of a nominal resource type, a void result, a synchronous public binding and no receiver. Key the resource by that parameter’s checked type id. Match the writer’s public class binding. Do not traverse or encode the owner’s private fields. All operations on the same type, including operations in other modules, use one table and one nominal ETS token. The token has no runtime role and contains no descriptor. Do not derive a resource or a handoff from a class spelling.
+An explicit author build input identifies each retirement entry among the selected roots. This is a parameter until the settings are settled. Check that the entry has one nominal resource parameter, a void result, a synchronous public binding and no receiver. Key the resource by that parameter’s checked type id. Match the writer’s public class binding. Do not traverse or encode the owner’s private fields. All operations on the same type, including operations in other modules, use one table and one nominal ETS token. The token has no runtime role and contains no descriptor. Do not derive a resource or a handoff from a class spelling.
+
+### Consuming retirement
+
+For a read retirement keep the owner during the call, then release it.
+For a class with its own release plan an owned retirement can consume the
+entire guard. Require the writer's exact owned input binding, Owned of
+the public class, a noncopyable token and a non-failing operation. Never
+infer a guard from the class name or copy permission. Keep that guard
+intact in the table. Other calls take only a read loan through get.
+The private token reader borrows the token in its hook. The supplier
+moves the removed guard into its one retirement call, also on rollback.
+No other operation can consume a table entry. Transfer the guarded
+resource as a direct result. Reject embedding it in a reply that would
+clone it. Test a class with a release hook and an ordinary read operation.
 
 Require the writer's checked nativeOwner boolean for class storage and its public read binding for calls. Keep a native owner result intact inside its release guard in the table, including during failed publication and retirement. A call borrows the payload through the guard's safe accessor. The guard stays alive until after the retirement call, then runs the original release exactly once. Never transfer out of it, clone it, or guess the representation from a public name. Refuse an unsupported representation or passing mode before staging.
 
