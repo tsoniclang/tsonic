@@ -2,7 +2,7 @@ import { Unknown, Required } from "@source/conditions";
 import { base } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
 import { Type } from "./packages/signatures";
-import { Fact, Item, type Link } from "./links";
+import { Item, type Link } from "./links";
 
 function ordinary(type: Type): boolean {
     const name = type.name;
@@ -54,16 +54,12 @@ export function operation(item: mut<Item>, source: Assembly, result: Type, input
         item.whole("reenters", "yes");
     }
     const parent = item.link.field === 0 ? item.link.method * 32 : item.link.field * 32 + 1;
-    if (source.raw || source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) item.condition = new Required();
-    if (source.raw) {
-        item.link.raw = true;
-        return;
-    }
-    if (noCondition(source, item.link.owner, parent, result, inputs)) {
+    if (source.raw) item.link.raw = true;
+    if (source.raw || source.attrs.has(parent, "System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute")) {
+        item.condition = new Required();
+    } else if (noCondition(source, item.link.owner, parent, result, inputs)) {
         item.whole("requires", "nothing");
     } else {
-        if (item.condition === null) item.condition = new Unknown();
-        const message = item.id + " requires safe memory access during the call, for retained inputs and on later uses of returned objects.";
-        item.facts.add(new Fact("whole", 0, "requires", "text", message));
+        item.condition = new Unknown();
     }
 }

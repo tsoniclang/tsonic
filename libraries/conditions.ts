@@ -1,13 +1,13 @@
 // Part 11 §4. Do not pass synthesized direct-call warning text as evidence.
-import { type ConditionEvidence, Unknown, None, Stated, validEvidence } from "@source/conditions";
-import { AboveMinimum, Residual } from "@source/facts";
+import { type ConditionEvidence, Unknown, None, Stated, AboveMinimum, Residual, validEvidence } from "@source/conditions";
 import type { Item } from "./links";
 
 export function statedCondition(value: string, text: string): ConditionEvidence {
     if (value === "nothing" && text.isEmpty) return new None();
     if (value === "minimum" && text.isEmpty) return new Stated(new AboveMinimum());
-    if (value !== "text" || text.trim().isEmpty) throw new Error("Invalid evidence for a native condition");
-    return new Stated(new Residual(text));
+    const stated = new Stated(new Residual(text));
+    if (value !== "text" || !validEvidence(stated)) throw new Error("Invalid evidence for a native condition");
+    return stated;
 }
 
 export function readerCondition(item: Item, subject: string, position: uint32): ConditionEvidence {

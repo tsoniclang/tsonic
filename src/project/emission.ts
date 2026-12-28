@@ -123,7 +123,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     let used = new Runtime();
     used.bounded = options.nativeSources;
     used.include(tree, types);
-    if (selection.main !== null || layout.hosted.count !== 0) used.tasks = true;
+    if ((selection.main !== null && selected.driver.start === null) || layout.hosted.count !== 0) used.tasks = true;
     if (layout.widths.has(0)) used.collections = true;
     publicRuntime(exports, used);
     if (selection.main === null && used.text) used.boundary = true;
@@ -142,7 +142,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     if (!storage(project, layout, types, tree, used.pointerIdentity)) return refused(new Refusal("CSHARP_LINK", "No concrete C# Plain layout for this pointer element.", null));
     const support = providers(project, symbols, tree, used, options);
     if (support !== null) return refused(support);
-    if (selection.main !== null) project.files.add(startModule(symbols.method(selection.main), selection.waits));
+    if (selection.main !== null) project.files.add(startModule(symbols.method(selection.main), selection.waits, selected.driver.start !== null));
     bridges(project, symbols, tree);
     const parts = printModule(symbols, tree, needsFault(used), used.reader);
     writeParts(program, options, project, parts);
