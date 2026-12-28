@@ -282,6 +282,22 @@ A generated layout includes all declared fields even when this program
 only reads their zero values. Scope CS0649 suppression to generated type
 files. Keep diagnostics for user and supplier fields enabled.
 
+### Choosing CLR branches
+
+`emit/control/branches.ts` uses the completed statement tree, including
+edge work. It can combine adjacent integral equality tests on one
+unchanged slot into a switch. Require distinct constants, no evaluation
+between tests and one transfer out of every selected arm. Preserve the
+default path and every assignment to the common result. Keep an if when
+a branch changes its subject before another comparison. A known predicate
+selects only its feasible arm. Keep all operations that made the predicate.
+
+A certified loop guard can absorb scalar temporary reads and the final
+comparison at the original test, without changing operand order. Only
+elide the temporary if no other code observes it. Preserve the initial
+entry, step and exit of every other jump. If a branch crosses a protected
+region, preserve the checked cleanup before reaching its destination.
+
 ## 9. Loops over values
 
 Use `guard(code, nesting, loop)` from part 24 §5 for an ordinary loop.

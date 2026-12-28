@@ -10,6 +10,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       emit/
         body.ts
         control/
+          branches.ts
           finalizer.ts
           jump.ts
           iteration.ts
