@@ -1020,3 +1020,35 @@ export function main(): void {
     assert.notEqual(broken.code, 0);
     assert.match(broken.errors, /Mojo cannot read .*b\/unit\.mojo/);
 });
+
+test("the reviewed scalar math overloads work on another thread and retain their preconditions", () => {
+    const at = placed("math-worker", "test/command/callbacks", []);
+    const entry = join(at, "src/main.ts");
+    const rules = join(at, "src/listener.rules.json");
+    const contract = JSON.parse(readFileSync(rules, "utf8"));
+    contract.listen.inputs[0].calls = ["during", "foreign"];
+    writeFileSync(rules, JSON.stringify(contract));
+    const functions = ["sqrt", "cbrt", "exp", "log", "log2", "log10", "sin", "cos", "tan", "asin",
+        "acos", "atan", "atan2", "sinh", "cosh", "tanh", "acosh", "asinh", "atanh", "expm1", "log1p"];
+    const check = (module, names, body) => {
+        writeFileSync(entry, `
+import { listen } from "./listener";
+import { ${names.join(", ")} } from "${module}";
+function run(): void {
+    ${body}
+}
+export function main(): void { listen(run); }
+`);
+        return run(at, "check");
+    };
+    const calls = functions.map(name => `const value_${name} = unsafe(() => ${name}(${name === "atan2" ? "0.5, 1.0" : "1.0"}));`).join("\n");
+    for (const module of ["std.math", "std.math.math"]) {
+        const accepted = check(module, functions, calls);
+        assert.equal(accepted.code, 0, accepted.errors);
+    }
+    const unacknowledged = check("std.math", ["sqrt"], "const value = sqrt(1.0);");
+    assert.match(unacknowledged.errors, /UNSAFE01/);
+    const denied = check("std.os", ["isatty"], "const value = unsafe(() => isatty(1));");
+    assert.notEqual(denied.code, 0);
+    assert.match(denied.errors, /SEND01/);
+});

@@ -8,7 +8,7 @@ import { Omission } from "./forms";
 import { freeName, functionId, modulePath } from "./homes";
 import { Before, NativeLink, Requirement } from "./links";
 import { CallForm, Overload, overloadsOf, scalarCasts } from "./overloads";
-import { needsNothing, pinned, scalarCast } from "./standard";
+import { independent, needsNothing, pinned, scalarCast } from "./standard";
 import { contentOf, runtime, searched } from "./tool";
 
 // A function: its text in Tsonic, whether it can fail, which inputs it changes, and what a program has to acknowledge, or `null`.
@@ -20,6 +20,7 @@ export class DescribedFunction {
     readonly fails: boolean;
     readonly changes: boolean[];
     readonly condition: string | null;
+    readonly anyThread: boolean;
     readonly resultKind: boolean;
 
     constructor(home: string, row: DocFunction, overload: Overload, version: string, method: boolean) {
@@ -33,6 +34,7 @@ export class DescribedFunction {
         let changes: boolean[] = [];
         for (const change of overload.changes) changes.add(change);
         this.changes = move(changes);
+        this.anyThread = !method && independent(home, row.signature, version);
         this.condition = overload.resultKind || needsNothing(home, row.signature, version) ? null : condition(home, row, version);
     }
 }

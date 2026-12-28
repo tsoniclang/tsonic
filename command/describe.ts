@@ -88,7 +88,7 @@ function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): 
     if (method) answer.member(row.id, row.native, row.text);
     else answer.item(row.id, row.name, row.native, row.text);
     answer.fact(row.id, "whole", 0, "fails", row.fails ? "yes" : "no");
-    answer.thread(row.id, "program", 0);
+    answer.thread(row.id, row.anyThread ? "any" : "program", 0);
     if (row.resultKind) answer.fact(row.id, "type", 0, "takes", "plain");
     if (row.condition === null) answer.requires(row.id, "whole", 0, "nothing", null);
     else answer.requires(row.id, "whole", 0, "text", row.condition);
