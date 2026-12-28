@@ -123,3 +123,15 @@ copy independence, padding boundaries, long keys, embedded zeros,
 multiple derived blocks and invalid lengths. Check the public
 surfaces, omitted operations, finalization and the random output
 shape separately. Never use a source of random bytes as a test oracle.
+
+## 6. Selecting the host engine
+
+The core decision in letter 251 of 28 December authorizes two host
+files. Each of `common/src/hash/engine.js.ts` and
+`common/src/hash/engine.csharp.ts` contains a single re-export of
+the operations supplied by `platform:hash`. Neither file implements
+a hash. The ordinary `engine.ts` supplies the ets engine to Rust and
+Mojo. `common:hash/digest` owns the one-shot operation above that
+selection. Keep the selected engine type private. Exercise state
+copy, chunked updates and finalization with the same byte vectors
+through each selection.
