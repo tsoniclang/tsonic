@@ -87,9 +87,9 @@ test("checked keys survive renaming, executor detach and borrowed failure altern
 const endpointProgram = `import { Socket, SocketType, ProtocolType, AddressFamily } from "System.Net.Sockets";
 import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { File, FileMode, FileAccess, FileShare, FileOptions, RandomAccess } from "System.IO";
-import { Endpoint, Lease, standard, close } from "support:io";
+import { Endpoint, Lease, standard, close, adopt, file as resourceOf } from "support:io";
 function inspect(lease: Lease): int64 {
-    const resource: borrow<SafeFileHandle | Socket> = lease.file();
+    const resource: borrow<SafeFileHandle | Socket> = resourceOf(lease);
     if (is<SafeFileHandle>(resource)) return RandomAccess.GetLength(resource);
     return -1;
 }
@@ -107,10 +107,10 @@ export function main(): void {
     if (lease.descriptor() !== 1) throw new Error("wrong descriptor");
     close(output);
     const socket = new Socket(AddressFamily.InterNetwork(), SocketType.Dgram(), ProtocolType.Udp());
-    const ownedSocket = new Endpoint(socket);
+    const ownedSocket = adopt(socket);
     hold(ownedSocket);
     const h = File.OpenHandle("src/main.ts", FileMode.Open(), FileAccess.Read(), FileShare.Read(), FileOptions.None());
-    const file = new Endpoint(h);
+    const file = adopt(h);
     hold(file);
     close(file);
     if (!h.IsClosed()) throw new Error("lost close");
@@ -131,7 +131,7 @@ test("a live endpoint lease delays retirement and projects only its exact closed
     assert.match(moduleSource(cwd), /LocalEndpoint\.Adopt/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {cwd, timeout: 60000});
     endpointApplication(cwd, true);
-    writeFileSync(join(cwd, "src/main.ts"), endpointProgram.replace(/    const resource:[^}]+/, "    lease.file(); return 1;\n"));
+    writeFileSync(join(cwd, "src/main.ts"), endpointProgram.replace(/    const resource:[^}]+/, "    resourceOf(lease); return 1;\n"));
     const bad = spawnSync(process.execPath, [entry, "build"], {cwd, timeout: 60000, encoding: "utf8"});
     assert.equal(bad.status, 1);
     assert.match(bad.stderr + bad.stdout, /CSHARP_LINK.*leased resource differs/);

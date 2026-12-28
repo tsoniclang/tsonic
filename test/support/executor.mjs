@@ -75,22 +75,22 @@ import { Socket } from "System.Net.Sockets";
 export declare function standard(fd: int32): Endpoint;
 type Resource = Socket | SafeFileHandle;
 export declare class Endpoint implements ImplicitlyCopyable {
-    constructor(resource: owned<Resource>);
     acquire(): Lease;
 }
 export declare class Lease {
-    file(): borrow<Resource, this>;
     descriptor(): int32;
 }
+export declare function adopt(resource: owned<Resource>): Endpoint;
+export declare function file(lease: Lease): borrow<Resource, lease>;
 export declare function close(port: Endpoint): void;
 `;
 
 const endpointRules = {
     Endpoint: {runtime: "io.endpoint", category: "handle", identity: true, sendable: true, shareable: true},
-    "Endpoint.constructor": {...local, runtime: "io.adopt", fails: false, thread: "any", inputs: [{}]},
+    adopt: {...local, runtime: "io.adopt", fails: false, thread: "any", inputs: [{}]},
     "Endpoint.acquire": {...local, runtime: "io.acquire", thread: "any", receiver: {}, inputs: []},
     Lease: {runtime: "io.lease", category: "owner", release: "platform", sendable: true, shareable: true},
-    "Lease.file": {...local, runtime: "io.file", thread: "any", receiver: {escapes: "result"}, inputs: []},
+    file: {...local, runtime: "io.file", thread: "any", inputs: [{escapes: "result"}]},
     "Lease.descriptor": {...local, runtime: "io.descriptor", fails: false, thread: "any", receiver: {escapes: "no"}, inputs: []},
     standard: {...local, runtime: "io.standard", thread: "any", inputs: [{}]},
     close: {...local, runtime: "io.close", thread: "any", inputs: [{}]}

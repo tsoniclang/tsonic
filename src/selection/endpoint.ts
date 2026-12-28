@@ -10,7 +10,7 @@ import { armTag, tagged } from "../layout/union.js";
 import { assemblyInstance } from "../layout/platform.js";
 import type { Adapter } from "../tree/binding.js";
 
-function adopted(program: Program, row: External): TypeId {
+function firstInput(program: Program, row: External): TypeId {
     return program.input(program.at(row.signature.inputs, 0)).type;
 }
 
@@ -27,7 +27,7 @@ const fileType = "Microsoft.Win32.SafeHandles.SafeFileHandle";
 const socketType = "System.Net.Sockets.Socket";
 
 export function endpointPayload(program: Program, layout: Layout, row: External, adapter: mut<Adapter>): boolean {
-    const type = adapter.name === "io.file" ? row.signature.result : adopted(program, row);
+    const type = adapter.name === "io.file" ? row.signature.result : firstInput(program, row);
     if (!tagged(program, type)) {
         const name = nativeType(program, layout, type);
         return name === fileType || name === socketType;
@@ -55,7 +55,7 @@ function samePayload(table: mut<Map<uint32, TypeId>>, owner: TypeId, type: TypeI
 }
 
 // Match typed loans before reducing all endpoints to the CLR handle carrier.
-// A single lease class can be returned by more than one checked constructor.
+// Adoption and projection are free functions, linked through io.acquire.
 export function endpointLinks(program: Program, layout: Layout, bindings: Link[]): Refusal | null {
     let inputs = new Map<uint32, TypeId>();
     let outputs = new Map<uint32, TypeId>();
@@ -63,13 +63,11 @@ export function endpointLinks(program: Program, layout: Layout, bindings: Link[]
     for (const binding of bindings) {
         const row = program.external(binding.key);
         const key = row.rules.effects.runtime ?? "";
-        const owner = row.application.owner;
         if (key === "io.standard") standards.add(row.signature.result.position);
-        if (owner === null) continue;
-        if (key === "io.adopt" && !samePayload(inputs, owner, adopted(program, row))) {
-            return new Refusal("CSHARP_LINK", "Endpoint constructors need one closed resource type.", binding.site);
+        if (key === "io.adopt" && !samePayload(inputs, row.signature.result, firstInput(program, row))) {
+            return new Refusal("CSHARP_LINK", "Endpoint adoption needs one closed resource type.", binding.site);
         }
-        if (key === "io.file" && !samePayload(outputs, owner, row.signature.result)) {
+        if (key === "io.file" && !samePayload(outputs, firstInput(program, row), row.signature.result)) {
             return new Refusal("CSHARP_LINK", "A lease must project one closed resource type.", binding.site);
         }
     }
