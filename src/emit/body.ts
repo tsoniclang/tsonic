@@ -1,3 +1,4 @@
+import { keywordThis } from "../tree/literal.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Block } from "@core/storage/block";
@@ -87,6 +88,11 @@ class Writer {
         const count = this.needed();
         for (let position: uint32 = 0; position < count; position += 1) {
             const slot = this.source.code.body.at(rows, position);
+            if (position === 0 && this.source.layout.classes.method(this.source.body)) {
+                const receiver = this.frame.link.tree.expressions.add(keywordThis);
+                hold(this.frame, this.source, slot, receiver);
+                continue;
+            }
             const name = this.source.name(slot);
             const binding = this.frame.link.tree.bindings.add(new Binding(name));
             inputNote(this.frame.link.tree, this.source, position, binding);
@@ -547,6 +553,12 @@ class Writer {
             const zero = integer(this.frame.link.tree, 0);
             const target = this.frame.link.tree.expressions.add(new Element(array, zero));
             assign(this.frame, target, key);
+        }
+        // Normal completion of a native constructor already delivers this.
+        const receiver = this.source.form.receiver;
+        if (receiver !== null && receiver.same(result) && this.source.layout.classes.maker(this.source.slot(receiver).type) !== null) {
+            const root = this.source.code.body.root;
+            if (this.source.code.body.operation(root, root.count - 1).same(id)) return;
         }
         this.frame.statement(new Return(value));
     }

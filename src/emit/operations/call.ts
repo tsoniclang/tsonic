@@ -120,8 +120,16 @@ function kernel(source: Source, target: Target, position: uint32): boolean {
 function invocation(frame: mut<Frame>, source: Source, operation: Call): ExpressionId {
     const target = operation.target;
     let inputs = new IdList<Expression>();
-    const start: uint32 = is<SlotTarget>(target) ? 1 : 0;
-    const called = is<SlotTarget>(target) ? method(frame, source, operation, target, inputs) : callee(frame, source, target);
+    let start: uint32 = 0;
+    let called: ExpressionId;
+    if (is<SlotTarget>(target)) {
+        called = method(frame, source, operation, target, inputs);
+        start = 1;
+    } else if (is<Id<InstanceKey>>(target) && source.layout.classes.method(target.position)) {
+        const object = behind(frame, source, inputAt(source, operation, 0));
+        called = member(frame.link.tree, object, source.layout.classes.name(source.program, target));
+        start = 1;
+    } else called = callee(frame, source, target);
     for (let position = start; position < operation.inputs.count; position += 1) {
         const value = incoming(frame, source, inputAt(source, operation, position), locationInput(source, operation, position));
         if (kernel(source, target, position)) {
@@ -133,6 +141,9 @@ function invocation(frame: mut<Frame>, source: Source, operation: Call): Express
         } else add(inputs, value);
     }
     if (locationResult(source, operation)) inputs.append(frame.keys());
+    if (is<Id<InstanceKey>>(target) && source.layout.classes.constructs(source.program, target)) {
+        return create(frame.link.tree, called, inputs);
+    }
     return invoke(frame.link.tree, called, inputs);
 }
 

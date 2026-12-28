@@ -200,7 +200,7 @@ export function array(builder: mut<Builder>): uint32 {
 export function object(builder: mut<Builder>): uint32 {
     const items = builder.tree.fields.run(builder.fields);
     builder.fields.clear();
-    return builder.tree.expressions.add(new ObjectBuild(items)).position;
+    return builder.tree.expressions.add(new ObjectBuild(items, null)).position;
 }
 export function arrow(builder: mut<Builder>, body: uint32): uint32 {
     const routine = takeRoutine(builder, body);

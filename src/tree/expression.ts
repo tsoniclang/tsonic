@@ -123,7 +123,12 @@ export class FieldValue implements ImplicitlyCopyable {
 export class ObjectBuild implements ImplicitlyCopyable {
     readonly fields: Run<FieldValue>;
 
-    constructor(fields: Run<FieldValue>) { this.fields = fields; }
+    readonly prototypeOf: Id<Expression> | null;
+
+    constructor(fields: Run<FieldValue>, prototypeOf: Id<Expression> | null) {
+        this.fields = fields;
+        this.prototypeOf = prototypeOf;
+    }
 }
 
 export class Arrow implements ImplicitlyCopyable {

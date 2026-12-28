@@ -35,7 +35,7 @@ export class Literals {
         this.fields = new Uint32Vector(allOperations);
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const open = code.body.row(id).operation;
-            if (!is<Begin>(open)) continue;
+            if (!is<Begin>(open) || source.layout.classes.maker(open.type) !== null) continue;
             const group = construction(source.program, code, outline, id);
             if (group === null || levels.guardedAt(group.complete)) continue;
             const block = levels.operation(group.complete).block;

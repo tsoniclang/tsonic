@@ -1,6 +1,6 @@
 import type { List } from "@platform/list";
 import { move, type owned, is, type mut, type uint32 } from "@platform/core";
-import { ConstantItem, Export, FunctionItem, Import, NamedDeprecation, Reexport, type ModuleItem } from "../tree/module.js";
+import { ClassItem, ConstantItem, Export, FunctionItem, Import, NamedDeprecation, Reexport, type ModuleItem } from "../tree/module.js";
 import type { Tree } from "../tree/tree.js";
 import { Code } from "./code.js";
 import { deprecation, memberName, quote } from "./words.js";
@@ -41,6 +41,7 @@ export class PrintedModule {
 function printItem(code: mut<Code>, item: ModuleItem): void {
     code.out.mark(0, null);
     if (is<NamedDeprecation>(item)) return deprecation(code.out, item.name, item.message);
+    if (is<ClassItem>(item)) return code.classItem(item);
     if (is<FunctionItem>(item)) {
         code.note(item.binding, true);
         if (item.form.waits) code.out.text("async ");
@@ -68,7 +69,8 @@ function printItem(code: mut<Code>, item: ModuleItem): void {
 }
 
 function declareItem(code: mut<Code>, item: ModuleItem): void {
-    if (is<FunctionItem>(item)) code.declare(item.binding);
+    if (is<ClassItem>(item)) code.declare(item.maker.binding);
+    else if (is<FunctionItem>(item)) code.declare(item.binding);
     else if (is<ConstantItem>(item)) code.declare(item.binding);
     else if (is<Import>(item)) code.declare(item.binding);
 }
@@ -79,7 +81,7 @@ export function printModule(tree: Tree): PrintedModule {
     for (let position: uint32 = 0; position < count; position += 1) declareItem(code, tree.items.row(position));
     for (let position: uint32 = 0; position < count; position += 1) {
         const item = tree.items.row(position);
-        if (position !== 0 && is<FunctionItem>(item)) code.out.line();
+        if (position !== 0 && is<FunctionItem | ClassItem>(item)) code.out.line();
         printItem(code, item);
         code.out.line();
     }

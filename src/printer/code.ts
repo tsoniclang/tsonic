@@ -12,6 +12,7 @@ import { FloatLiteral, IntegerLiteral, type Keyword, PatternLiteral, TextLiteral
 import { operatorNegate } from "../tree/operator.js";
 import { accessStrength, assignmentStrength, coalesceStrength, sequenceStrength, unaryStrength,
     primaryStrength } from "../tree/precedence.js";
+import type { ClassItem } from "../tree/module.js";
 import type { Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
 import { Break, Caught, Constant, Continue, DoWhile, Evaluate, type Finalized, ForOf, Group, If, Protect, Raise, Repeat,
@@ -255,10 +256,16 @@ export class Code {
     }
 
     private object(this: mut<Code>, row: ObjectBuild): void {
-        if (row.fields.count === 0) return this.out.text("{}");
+        const prototype = row.prototypeOf;
+        if (row.fields.count === 0 && prototype === null) return this.out.text("{}");
         this.out.text("{ ");
+        if (prototype !== null) {
+            this.out.text("__proto__: Object.getPrototypeOf(");
+            this.expression(prototype, assignmentStrength);
+            this.out.text(")");
+        }
         for (let position: uint32 = 0; position < row.fields.count; position += 1) {
-            if (position !== 0) this.out.text(", ");
+            if (position !== 0 || prototype !== null) this.out.text(", ");
             const field = this.tree.fields.at(this.tree.fields.item(row.fields, position));
             this.key(field.name);
             this.out.text(": ");
@@ -285,6 +292,33 @@ export class Code {
             this.name(binding);
         }
         this.out.text(")");
+    }
+
+    classItem(this: mut<Code>, item: ClassItem): void {
+        this.note(item.maker.binding, true);
+        this.out.text("class ");
+        this.name(item.maker.binding);
+        this.out.text(" ");
+        this.out.open();
+        for (let i: uint32 = 0; i < item.fields.count; i += 1) {
+            this.out.line();
+            const name = this.tree.properties.at(this.tree.properties.item(item.fields, i));
+            this.key(name);
+            this.out.text(";");
+        }
+        this.out.line();
+        this.out.text("constructor");
+        this.routine(item.maker.routine);
+        for (let i: uint32 = 0; i < item.methods.count; i += 1) {
+            const method = this.tree.methods.at(this.tree.methods.item(item.methods, i));
+            this.out.line();
+            this.note(method.body.binding, true);
+            if (method.body.form.waits) this.out.text("async ");
+            if (method.body.form.star) this.out.text("*");
+            this.key(method.name);
+            this.routine(method.body.routine);
+        }
+        this.out.close();
     }
 
     routine(this: mut<Code>, routine: Routine): void {

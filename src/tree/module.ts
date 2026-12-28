@@ -1,5 +1,6 @@
 import type { Id } from "@base/identity/id";
 import type { ImplicitlyCopyable } from "@platform/core";
+import type { Run } from "./run.js";
 import type { Binding } from "./binding.js";
 import type { Expression } from "./expression.js";
 import type { Routine, RoutineForm } from "./routine.js";
@@ -51,6 +52,28 @@ export class FunctionItem implements ImplicitlyCopyable {
     }
 }
 
+export class Method implements ImplicitlyCopyable {
+    readonly name: string;
+    readonly body: FunctionItem;
+
+    constructor(name: string, body: FunctionItem) {
+        this.name = name;
+        this.body = body;
+    }
+}
+
+export class ClassItem implements ImplicitlyCopyable {
+    readonly maker: FunctionItem;
+    readonly fields: Run<string>;
+    readonly methods: Run<Method>;
+
+    constructor(maker: FunctionItem, fields: Run<string>, methods: Run<Method>) {
+        this.maker = maker;
+        this.fields = fields;
+        this.methods = methods;
+    }
+}
+
 export class ConstantItem implements ImplicitlyCopyable {
     readonly binding: Id<Binding>;
     readonly value: Id<Expression>;
@@ -79,4 +102,4 @@ export class NamedDeprecation implements ImplicitlyCopyable {
     }
 }
 
-export type ModuleItem = NamedDeprecation | Import | Export | Reexport | FunctionItem | ConstantItem | StartItem;
+export type ModuleItem = NamedDeprecation | Import | Export | Reexport | FunctionItem | ClassItem | ConstantItem | StartItem;

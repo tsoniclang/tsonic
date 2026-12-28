@@ -1,6 +1,7 @@
+import { IdList } from "@base/identity/list";
+import { fieldKeyed, fieldRow, keyField } from "./values/place.js";
 import { Id } from "@base/identity/id";
 import type { InstanceId, InstanceKey, ModuleConstantId } from "@core/storage/key";
-import type { Verified } from "@core/bodies/verified";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
@@ -13,7 +14,7 @@ import type { RuntimeFiles } from "../runtime/files.js";
 import { codeAttribute, codeInternal, codeLimit, inInstance, InternalError } from "../selection/diagnostic.js";
 import { constantName, type ExportLink, type Links } from "../selection/links.js";
 import type { OutputModule } from "../selection/modules.js";
-import { ConstantItem, Export, FunctionItem, Reexport } from "../tree/module.js";
+import { ClassItem, Method, ConstantItem, Export, FunctionItem, Reexport } from "../tree/module.js";
 import { Tree } from "../tree/tree.js";
 import { functionNote, typeNotes } from "./attributes.js";
 import { writeBody } from "./body.js";
@@ -45,18 +46,41 @@ function limited(program: Program, layout: Layout, module: OutputModule): Refusa
     return null;
 }
 
-function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
-    const body = layout.bodies.instance(id);
-    const code: borrow<Verified> = layout.bodies.code(program, body);
+function routineOf(link: mut<Link>, program: Program, source: Source, id: InstanceId): FunctionItem {
     link.begin(program, id);
-    const source = new Source(program, layout, code, body, layout.bodies.form(program, body));
     const plan = new Plan(source);
-    let frame = new Frame(link, code.body.slotCount());
+    let frame = new Frame(link, source.code.body.slotCount());
     const written = writeBody(frame, source, plan);
     const binding = link.instance(program, id);
     functionNote(link.tree, program, id, binding);
     const routine = link.links.published(id) ? atEntry(link, source, written.routine) : written.routine;
-    link.item(new FunctionItem(binding, written.form, routine));
+    return new FunctionItem(binding, written.form, routine);
+}
+
+function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: InstanceId): void {
+    if (layout.classes.method(id.position)) return;
+    const row = program.instance(id);
+    const source = new Source(program, layout, row.code, id.position, row.form);
+    const maker = routineOf(link, program, source, id);
+    if (!layout.classes.constructs(program, id)) return link.item(maker);
+    const type = row.signature.result;
+    const count = layout.shapes.object(type).fields.count;
+    let fields = new IdList<string>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        fields.append(link.tree.properties.add(fieldRow(source, type, i).name));
+        if (fieldKeyed(source, type, i)) fields.append(link.tree.properties.add(keyField(source, type, i)));
+    }
+    let methods = new IdList<Method>();
+    for (let cursor = layout.classes.first(type); cursor !== 0; cursor = layout.classes.after(cursor)) {
+        const method = new Id<InstanceKey>(cursor - 1);
+        const member = program.instance(method);
+        const inside = new Source(program, layout, member.code, method.position, member.form);
+        const body = routineOf(link, program, inside, method);
+        methods.append(link.tree.methods.add(new Method(layout.classes.name(program, method), body)));
+    }
+    const properties = link.tree.properties.run(fields);
+    const members = link.tree.methods.run(methods);
+    link.item(new ClassItem(maker, properties, members));
 }
 
 function writeGlobal(link: mut<Link>, program: Program, layout: Layout, id: ModuleConstantId): void {

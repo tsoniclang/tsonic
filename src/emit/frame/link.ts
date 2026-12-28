@@ -248,7 +248,7 @@ export class Link {
         const source = this.tree.expressions.add(new TextLiteral(this.module.path));
         fields.append(this.tree.fields.add(new FieldValue("source", source)));
         const run = this.tree.fields.run(fields);
-        const value: Id<Expression> = this.tree.expressions.add(new ObjectBuild(run));
+        const value: Id<Expression> = this.tree.expressions.add(new ObjectBuild(run, null));
         this.item(new ConstantItem(binding, value));
         return binding;
     }
@@ -272,7 +272,9 @@ export class Link {
         const known = this.instances.at(id.position);
         if (known !== null) return known;
         const link = this.links.instance(this.id, id);
-        const binding = this.use(program.instance(id).name, link);
+        const row = program.instance(id);
+        const type = row.form.receiver === null ? null : program.classLayout(row.signature.result);
+        const binding = this.use(type === null ? row.name : type.name, link);
         this.instances.add(id.position, binding);
         return binding;
     }

@@ -7,7 +7,7 @@ import type { Binding, Label } from "./binding.js";
 import { Block } from "./block.js";
 import type { Expression, FieldValue } from "./expression.js";
 import { type Mark, RowMarks } from "./mark.js";
-import type { ModuleItem } from "./module.js";
+import type { Method, ModuleItem } from "./module.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
 import type { Statement } from "./statement.js";
@@ -22,6 +22,8 @@ export class Tree {
     expressions: Rows<Expression>;
     fields: Rows<FieldValue>;
     private statements: Rows<Statement>;
+    properties: Rows<string>;
+    methods: Rows<Method>;
     items: Rows<ModuleItem>;
     // A mark has a number: one more than its position here. Zero stands for no mark.
     private marks: Arena<Mark>;
@@ -39,6 +41,8 @@ export class Tree {
         this.expressions = new Rows<Expression>();
         this.fields = new Rows<FieldValue>();
         this.statements = new Rows<Statement>();
+        this.properties = new Rows<string>();
+        this.methods = new Rows<Method>();
         this.items = new Rows<ModuleItem>();
         this.marks = new Arena<Mark>();
         this.current = 0;

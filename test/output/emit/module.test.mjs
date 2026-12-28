@@ -150,3 +150,55 @@ test("long expressions around closures in closures do not add up", async () => {
     assert.equal(api.all3(same, 6), 6);
     assert.equal(calls, 383 * 90);
 });
+
+test("private construction, independent copies and a method named then", async () => {
+    const { text, api } = await run(`
+        class Ticket implements ImplicitlyCopyable {
+            n:int32
+            constructor(n:int32) { this.n=n }
+            read():int32 { return this.n }
+            then():int32 { return this.n+1 }
+        }
+        export function cost(n:int32):int32 {
+            const a=new Ticket(n)
+            let b=copy(a)
+            b.n+=2
+            return b.read()+a.then()
+        }
+    `);
+    assert.equal(api.cost(3), 9);
+    assert.match(text, /class Ticket \{/);
+    assert.match(text, /new Ticket\(n\)/);
+    assert.match(text, /\.read\(\)/);
+    assert.doesNotMatch(text, /\.then\(|\n    then\(/);
+});
+
+test("an exposed class accepts plain and cloned data in a worker profile", async () => {
+    const { text, api } = await run(`
+        class Point {
+            x:int32
+            constructor(n:int32) { this.x=n }
+            read():int32 { return this.x }
+        }
+        export function make(n:int32):Point { return new Point(n) }
+        export function read(p:Point):int32 { return p.read() }
+    `, { worker: true });
+    assert.doesNotMatch(text, /class Point\b/);
+    assert.equal(api.read({ x: 7 }), 7);
+    assert.equal(api.read(structuredClone(api.make(5))), 5);
+});
+
+test("a closed generic class has a distinct receiver for each specialization", async () => {
+    const { text, api } = await run(`
+        class Cell<T> {
+            n:int32
+            constructor(n:int32) { this.n=n }
+            read():int32 { return this.n }
+        }
+        export function two(n:int32):int32 {
+            return new Cell<int32>(n).read() + new Cell<string>(n+1).read()
+        }
+    `);
+    assert.equal(api.two(5), 11);
+    assert.equal(text.match(/class Cell\w* \{/g)?.length, 2);
+});

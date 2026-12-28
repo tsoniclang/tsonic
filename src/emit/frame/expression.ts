@@ -26,7 +26,7 @@ export function list(tree: mut<Tree>, items: IdList<Expression>): ExpressionId {
 
 export function object(tree: mut<Tree>, fields: IdList<FieldValue>): ExpressionId {
     const run = tree.fields.run(fields);
-    return tree.expressions.add(new ObjectBuild(run));
+    return tree.expressions.add(new ObjectBuild(run, null));
 }
 
 export function create(tree: mut<Tree>, callee: ExpressionId, inputs: IdList<Expression>): ExpressionId {
