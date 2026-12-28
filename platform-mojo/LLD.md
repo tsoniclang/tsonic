@@ -99,8 +99,8 @@ the message, read process error state later or invent an integer.
 * Use `realpath` for canonical names, `symlink(target, path)` and
   `link(path, destination)` for links, `unlink` for files and `rmdir`
   for empty directories. Preserve a relative link target verbatim.
-  Keep a name-only enumeration separate from the single-pass enumeration
-  of names with file kinds. Neither includes the two dot entries.
+  Use the same checked enumeration for names alone and names with kinds.
+  Neither includes the two dot entries.
 
 Check empty files, binary zero, append, Unicode, identity by hard and
 symbolic link, a missing parent, repeated creation, a file in the chain,
@@ -147,3 +147,18 @@ In `test/file-results.ts` exercise two entries in order, a multibyte
 name, an empty page, a short header, a name longer than the payload,
 a length that does not fit a list, an unknown kind byte and malformed
 text. Perform the status check before selecting either result reader.
+
+## 7. Exact observations and transfers
+
+The file name used in another operation must be the one the directory
+returned. A native list of already converted strings does not establish
+that invalid input bytes were rejected. Use `directoryPage` once for
+`listFolder`. Transfer the names via `takeNames`. The page releases the
+unused kinds. Do not decode a name with replacement characters, issue a
+second listing or silently skip an unrepresentable entry.
+
+In the floor cases distinguish absence from every expected value. Read
+a position code or map entry once. Fail on absence before comparing the
+present number. Check absence at the end position separately. Rethrow
+an unexpected failure by transferring the same error, including any
+detail and place. Neither a second lookup nor a copied error is needed.
