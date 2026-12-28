@@ -73,8 +73,8 @@ host generator. Supply each authored fact once with `attr(native(...))`
 on the declaration. Select a class member by name and signature where
 needed. Put input facts under the parameter name and keep the position
 of every byte count. State transfer capabilities on the class.
-For example, `idle` has the role `loop.idle`, runs on the program thread,
-can fail and cannot reenter.
+For example, `task.uncaught` runs on the caller's executor on the
+program thread. It may reenter and returns without failure.
 
 A bodyless operation needs a checked role, a resolved binding, an archive
 symbol or a reader that knows the native item. Shared signatures replaced
@@ -114,3 +114,29 @@ result for absence before comparing its payload. For example, for
 `const n = parseInt32("+0010")`, reject `n === null || n !== 10`.
 Check inputs expected to fail directly against null. Preserve the
 rounding, signed zero, boundary, malformed input and context cases.
+
+### Target dependencies of shared imports
+
+The performance clock alone imports idle from the executor broker.
+Keep idle accounting there. The tasks module exports suspension,
+background work, microtasks and failure reporting. It must load on
+JavaScript without the native readiness broker. Check detach in the
+task client and idle accounting in the performance clients.
+
+Use the signatures of common/contracts/gpu.json for the JavaScript
+platform module. Keep queue and allocation identity opaque. Keep
+queue, buffer, room, graph, point and pinned storage on the program
+thread. A claimed completion moves to its observer. Return the
+metadata records read by common/src/gpu. No JavaScript call constructs
+one of these handles. deviceCount returns zero. All other operations
+throw "There is no GPU device" immediately. No native implementation
+or CPU execution of a kernel is involved.
+
+The two Rust WaitSet notification methods use their declared names
+notifyOne and notifyAll. Allow non_snake_case at each method alone.
+Their bodies still invoke the corresponding standard condition variable
+methods. Part 14 permits no instance member alias.
+
+For SIMD and JSON, import TypeAst, TypeReference and FunctionAst
+together from the common graph module. These three declarations
+identify one graph for ast and code requests under part 22.

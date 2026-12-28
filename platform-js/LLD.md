@@ -11,7 +11,9 @@ Test the platform comparison in `test/hash.ts` and the state in
 
 ## GPU discovery
 
-The JavaScript target has no device execution backend. Report zero devices.
+Follow common/LLD-language-inputs.md §Target dependencies of shared imports.
+Report zero devices. Every other GPU operation throws before inspecting
+a handle, writing storage or entering a callback. Keep scalar math available.
 
 ## Equal-length byte comparison
 

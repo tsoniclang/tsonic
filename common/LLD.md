@@ -711,8 +711,7 @@ Keep clear session, settings, callback, teardown and error cases.
 Validate an HTTP/2 authority before Node can select its transport.
 Reject https: and wss: with ERR_TLS_UNAVAILABLE before connecting. Apply
 the same refusal in fetch on each hop and in WebSocket construction.
-Ordinary URLs and DNS TLSA records remain data. Leave platform-js
-limited to current demand, the GPU device count. Check inventories,
+Ordinary URLs and DNS TLSA records remain data. Use the JavaScript GPU discovery and failure rules in platform-js/LLD.md. Check inventories,
 signatures and both JavaScript providers together on Node 26.
 
 #### Portable URL and copy contracts
@@ -927,7 +926,7 @@ Arm only for the shared owner loop. Leave .NET unarmed when there are
 no descriptor or channel registrations. Take the interest table out for the duration of sleep.
 Keep the writer available during sleep. Time only the blocking call to
 descriptor.waitReady with clock.now(false), before draining or dispatch.
-Keep the accumulated nanoseconds for loop.idle. Never charge a zero
+Keep accumulated idle nanoseconds in the executor broker. Never charge a zero
 poll. A failed armed wait must reach the executor even without tickets.
 No second pair, polling loop or timer service. Compare all suspension
 and shutdown traces. Exercise a post in the sleep gap, stale and repeat

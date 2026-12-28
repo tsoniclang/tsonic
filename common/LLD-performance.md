@@ -1,6 +1,6 @@
 # Performance observations
 
-Use `slot(executor, make)` for a timeline with its initial monotonic reading, epoch time and cumulative idle reading. Use clock.now for both clocks. A new loop.idle returns cumulative executor wait nanoseconds. No wall clock, CPU time or sum of independently awaited timers can determine that value. Calculate elapsed and idle differences against the same origin, clamp the idle part to elapsed, and return active and idle milliseconds. The public delta takes differences of these totals before division. Use zero utilization for a zero interval.
+Use `slot(executor, make)` for a timeline with its initial monotonic reading, epoch time and cumulative idle reading. Use clock.now for both clocks. The performance clock imports idle directly from ../executor/broker to read cumulative executor wait nanoseconds. No wall clock, CPU time or sum of independently awaited timers can determine that value. Calculate elapsed and idle differences against the same origin, clamp the idle part to elapsed, and return active and idle milliseconds. The public delta takes differences of these totals before division. Use zero utilization for a zero interval.
 
 Keep immutable entries in insertion order. Resolve a named mark backwards in that order. Preserve detail across providers where exposed. Clearing by type and optional name affects future timeline queries but leaves already queued observer entries intact. Snapshot a filtered copy in stable start-time order. Keep the different public option and timestamp errors in their providers.
 
