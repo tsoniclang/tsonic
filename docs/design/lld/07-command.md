@@ -180,3 +180,16 @@ node-types can describe that import. Use the same rule for common and
 for the project. Preserve the reader's reason when a lookup fails.
 The first build must require no copy of another package's declarations
 in the command root.
+
+### 8.3. Build receipt and installed command checks
+
+Fingerprint the common sources and Node declarations read by the
+bootstrap, beside the Node sources and wrapper metadata. Keep the
+same receipt for building and packing. Exercise a real installation
+with the wrapper and its exact common dependency. Keep a missing
+or mismatched provider visible to the command. In an isolated fixture
+use a separate package directory for a deliberately broken wrapper.
+Check an ordinary Node failure by observing the checked detail twice
+and rethrowing the same error. A pure application needs no factory
+in its emitted modules. A foreign call fails at demand before any
+archive lookup in the JavaScript writer.
