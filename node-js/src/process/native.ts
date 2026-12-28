@@ -11,7 +11,7 @@ import {
 } from "process";
 export { availableMemory as availableMemoryBytes, constrainedMemory as constrainedMemoryBytes, umask as readUmask } from "process";
 
-export function processReleaseName(): string { return nodeRelease.name(); }
+export function processReleaseName(): string { return nodeRelease().name(); }
 
 import { int64From, uint32From } from "common:numbers/exact";
 import {

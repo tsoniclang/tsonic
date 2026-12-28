@@ -28,7 +28,7 @@ function nativePerformanceMark(name: string, hasStartTime: boolean, startTime: f
     return readNativePerformanceEntry(jsNativePerformanceMark(name, hasStartTime, startTime, hasDetail, detail));
 }
 function nativePerformanceMeasure(name: string): NativePerformanceEntry {
-    return readNativePerformanceEntry(timeline.measure(name));
+    return readNativePerformanceEntry(timeline().measure(name));
 }
 function nativePerformanceMeasureByMarks(name: string, start: string, end: string): NativePerformanceEntry {
     return readNativePerformanceEntry(jsNativePerformanceMeasureByMarks(name, start, end));
@@ -41,13 +41,13 @@ function nativePerformanceMeasureWithOptions(name: string, options: NativeMeasur
 }
 
 function nativePerformanceGetEntries(): NativePerformanceEntry[] {
-    return readNativePerformanceEntryList(timeline.getEntries());
+    return readNativePerformanceEntryList(timeline().getEntries());
 }
 function nativePerformanceGetEntriesByType(type: string): NativePerformanceEntry[] {
-    return readNativePerformanceEntryList(timeline.getEntriesByType(type));
+    return readNativePerformanceEntryList(timeline().getEntriesByType(type));
 }
 function nativePerformanceGetEntriesByName(name: string, type: string | null): NativePerformanceEntry[] {
-    return readNativePerformanceEntryList(type === null ? timeline.getEntriesByName(name) : timeline.getEntriesByName(name, type));
+    return readNativePerformanceEntryList(type === null ? timeline().getEntriesByName(name) : timeline().getEntriesByName(name, type));
 }
 function nativePerformanceObserverCreate(callback: owned<(entries: NativePerformanceEntry[]) => void>): NativePerformanceObserver {
     const stored = move(callback);
@@ -240,11 +240,11 @@ export class performance {
     private constructor() {}
 
     static now(): float64 {
-        return timeline.now();
+        return timeline().now();
     }
 
     static timeOrigin(): float64 {
-        return timeline.timeOrigin();
+        return timeline().timeOrigin();
     }
 
     static mark(name: string): PerformanceEntry {
@@ -278,19 +278,19 @@ export class performance {
     }
 
     static clearMarks(): void {
-        timeline.clearMarks();
+        timeline().clearMarks();
     }
 
     static clearMarks(name: string): void {
-        timeline.clearMarks(name);
+        timeline().clearMarks(name);
     }
 
     static clearMeasures(): void {
-        timeline.clearMeasures();
+        timeline().clearMeasures();
     }
 
     static clearMeasures(name: string): void {
-        timeline.clearMeasures(name);
+        timeline().clearMeasures(name);
     }
 
     static getEntries(): PerformanceEntry[] {

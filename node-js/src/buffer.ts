@@ -14,7 +14,7 @@ function maxLengthNative(): uint64 {
     return uint64From(jsMaxLengthNative());
 }
 function stringMaxLengthNative(): uint32 {
-    return uint32From(limits.MAX_STRING_LENGTH());
+    return uint32From(limits().MAX_STRING_LENGTH());
 }
 
 export class Buffer {

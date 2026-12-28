@@ -81,10 +81,10 @@ export function workerResourceLimits(handle: WorkerHandle): WorkerLimits {
     return readWorkerLimits(jsWorkerResourceLimits(handle));
 }
 
-export function mainThread(): boolean { return main; }
+export function mainThread(): boolean { return main(); }
 
 export function currentThreadId(): int32 {
-    return int32From(current);
+    return int32From(current());
 }
 
 export function createMessageChannel(): PortPair {

@@ -9,7 +9,7 @@ import { guardConnections } from "../../src/net/host.js";
 import { guardServer as guardH2, connectNode } from "../../src/http2/server-host.js";
 import { remoteSettings, onSessionGoaway, sendPing } from "../../src/http2/session-host.js";
 import {
-    additionalHeaders, closeStreamWithCode, respond, streamId, onStreamResponse
+    additionalHeaders, respond, streamId, onStreamResponse
 } from "../../src/http2/channel-host.js";
 import { bindNative as bindDatagram, onMessageNative, disconnectNative, peerFields, boundFields,
     closeSocket } from "../../src/dgram/platform-host.js";
@@ -252,7 +252,7 @@ for (const create of [createServer, createHttpServer, createH2Server]) {
         pending.resume();
         await once(pending, "close");
         assert(pending.closed);
-        closeStreamWithCode(pending, 0);
+        assert.equal(pending.destroyed, true);
         target.once("stream", stream => {
             respond(stream, [":status", "set-cookie"], [["200"], ["a=1", "b=2"]], false, null);
             assert.throws(() => respond(stream, [], [], true, null), /^Error: ERR_HTTP2_HEADERS_SENT:/);
