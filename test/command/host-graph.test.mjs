@@ -26,13 +26,26 @@ function supplier(dir) {
     mkdirSync(join(packages, "rust"), { recursive: true });
     cpSync("dist/runtime", join(packages, "rust/runtime"), { recursive: true });
     cpSync(join(libs, "common"), join(packages, "common"), { recursive: true });
-    write("package.json", JSON.stringify({ name: "probe", dependencies: { "@tsonic/rust": "0.3.0" } }));
+    cpSync(join(libs, "platform-rust"), join(packages, "platform-rust"), { recursive: true });
+    write("package.json", JSON.stringify({ name: "probe", dependencies: {
+        "@tsonic/rust": "0.3.0", "@tsonic/platform-rust": "0.3.0"
+    } }));
     write("node_modules/@tsonic/rust/package.json", JSON.stringify({
         name: "@tsonic/rust", version: "0.3.0",
-        tsonic: { target: "rust", runtime: { package: "@tsonic/common", failure: { module: "common:failure", factory: "makeReport" } } },
+        tsonic: { target: "rust", runtime: {
+            package: "@tsonic/common", platform: "@tsonic/platform-rust",
+            failure: { module: "common:failure", factory: "makeReport" },
+            broker: {
+                module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle",
+                wake: "wake", wait: "wait", cancel: "cancel", shutdown: "shutdown"
+            },
+            executor: {
+                module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run"
+            }
+        } },
         dependencies: { "@tsonic/common": "0.3.0" }
     }));
-    const exports = { "src/main.ts": ["pair", "guard", "architecture"] };
+    const exports = { "src/main.ts": ["pair", "guard", "architecture", "stamp"] };
     if (process.platform === "linux" && process.arch === "x64") {
         exports["src/priority.ts"] = ["priority"];
         write("src/priority.ts", `import { SYS_getpriority, syscall } from "libc";
@@ -51,11 +64,17 @@ path="out/rust/lib.rs"
 [dependencies]
 tsonic_runtime={path="node_modules/@tsonic/rust/runtime"}
 libc="0.2"
+platform_rust={path="node_modules/@tsonic/platform-rust"}
 `);
     write("src/main.ts", `import { getuid } from "libc";
 import { id } from "std::process";
 import { ARCH } from "std::env::consts";
 export function architecture(): string { return ARCH(); }
+export class Stamp implements ImplicitlyCopyable {
+    readonly id: uint32;
+    constructor(id: uint32) { this.id = id; }
+}
+export function stamp(): Stamp { return new Stamp(7); }
 export type Pair = { owner: uint32, pid: uint32 };
 export function pair(): Pair { return { owner: unsafe(() => getuid()), pid: id() }; }
 export function guard(n: uint32): uint32 { if (n === 0) throw new Error("zero"); return n; }
@@ -95,6 +114,8 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     assert.equal(new Set(shapes.map(shape => shape.id)).size, shapes.length);
     assert.ok(Number.isInteger(failurePlan.factory));
     const byId = id => shapes.find(shape => shape.id === id);
+    assert.equal(byId(guard.result.type).implicit, false);
+    assert.equal(byId(operations.find(row => row.name === "stamp").result.type).implicit, true);
     assert.equal(byId(failurePlan.report).parts[3].type, failurePlan.detail);
     const detail = byId(failurePlan.detail).parts.map(p => byId(p.type)).find(item => item.parts.length === 2);
     assert.deepEqual(failurePlan.kinds.map(k => k.id), byId(detail.parts[0].type).parts.map(p => p.type));

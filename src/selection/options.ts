@@ -1,3 +1,4 @@
+import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { Report, ReportSource } from "./report.js";
 import type { FieldName } from "../layout/class.js";
 import { appendRow, createList, type List } from "@platform/list";
@@ -20,12 +21,14 @@ export class RustOptions {
     links: Links;
     markers: Markers;
     test: boolean;
+    executor: ExecutorPlan | null;
     report: ReportSource | Report | null;
 
     constructor() {
         this.bounds = new Bounds();
         this.test = false;
         this.report = null;
+        this.executor = null;
         this.markers = new Markers();
         this.loops = createList<uint32>();
         this.fields = createList<FieldName>();

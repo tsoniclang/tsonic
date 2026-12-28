@@ -78,7 +78,7 @@ export class Rust implements Target {
     configure(this: mut<Rust>, own: mut<Fields>, plan: mut<Plan>): void {
         readExports(own, plan);
         plan.system(outputSystem(plan.folder));
-        plan.runtime("@tsonic/rust");
+        plan.requestExecutor("@tsonic/rust");
         plan.provider("@tsonic/rust", "common:pointers");
     }
 
@@ -89,6 +89,7 @@ export class Rust implements Target {
     emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         options.test = plan.test;
+        options.executor = plan.executor;
         const failure: borrow<FailurePlan | null> = plan.failure;
         if (failure !== null) {
             const report = reportOf(program, failure);
