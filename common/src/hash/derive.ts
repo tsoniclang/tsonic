@@ -1,6 +1,6 @@
 // LLD-crypto §3. Each derivation owns its counter and all intermediate bytes.
-import { Mac } from "./mac";
-import { size } from "./names";
+import { Mac, mac as authenticate } from "./mac";
+import { checkHkdf, checkPbkdf2 } from "./limits";
 import { append } from "./words";
 
 function collect(output: mut<uint8[]>, block: Slice<uint8>, length: uint32): void {
@@ -11,9 +11,8 @@ function collect(output: mut<uint8[]>, block: Slice<uint8>, length: uint32): voi
 
 // RFC 5869 §2.
 export function hkdf(name: string, key: Slice<uint8>, salt: Slice<uint8>, info: Slice<uint8>, length: uint32): uint8[] {
-    if (info.count > 1024 || length > 255 * size(name)) throw new Error("ERR_OUT_OF_RANGE: HKDF length");
-    const extract = new Mac(name, salt);
-    const expand = new Mac(name, extract.sign(key));
+    checkHkdf(name, info, length);
+    const expand = new Mac(name, authenticate(name, salt, key));
     let result: uint8[] = [];
     result.reserve(length);
     let previous: uint8[] = [];
@@ -48,7 +47,7 @@ function block(mac: Mac, salt: Slice<uint8>, iterations: uint32, index: uint32):
 
 // RFC 8018 §5.2.
 export function pbkdf2(name: string, password: Slice<uint8>, salt: Slice<uint8>, iterations: uint32, length: uint32): uint8[] {
-    if (iterations === 0 || iterations > 2147483647 || length > 2147483647) throw new Error("ERR_OUT_OF_RANGE: PBKDF2");
+    checkPbkdf2(name, iterations, length);
     const mac = new Mac(name, password);
     let result: uint8[] = [];
     result.reserve(length);
