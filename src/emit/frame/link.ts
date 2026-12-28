@@ -61,6 +61,8 @@ export class Link {
     localAdapters: PairIndex;
     // Per module. None of the three text operations needs a helper in an unused module.
     decodeBytes: Id<Binding> | null;
+    byteIndex: Id<Binding> | null;
+    bytePlace: Id<Binding> | null;
     textSuffix: Id<Binding> | null;
     textRange: Id<Binding> | null;
     private runtimeNames: TextIndex;
@@ -105,6 +107,8 @@ export class Link {
         this.items = createList<Item>();
         this.localAdapters = new PairIndex();
         this.decodeBytes = null;
+        this.byteIndex = null;
+        this.bytePlace = null;
         this.textSuffix = null;
         this.textRange = null;
         this.runtimeNames = new TextIndex(0xffff_fff0);

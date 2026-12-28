@@ -7,14 +7,14 @@ import type { mut } from "@platform/core";
 import { runtimeFailure, runtimeOwnplace, runtimePosition, runtimeWrongorder } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { ByteRange, type Expression } from "../../tree/expression.js";
-import { intrinsicAny, intrinsicOptional, intrinsicSpan, intrinsicStaticString, intrinsicString, intrinsicUInt8 } from "../../tree/intrinsic.js";
+import { intrinsicAny, intrinsicInt, intrinsicOptional, intrinsicSpan, intrinsicStaticString, intrinsicString, intrinsicStringSpan, intrinsicUInt8, intrinsicUInt32 } from "../../tree/intrinsic.js";
 import { FunctionItem } from "../../tree/item.js";
 import { absent } from "../../tree/literal.js";
 import { operatorLess } from "../../tree/operator.js";
 import { Routine } from "../../tree/routine.js";
 import { Evaluate, Handler, If, Protect, Raise, Return, type Statement } from "../../tree/statement.js";
 import { conventionRead, Outcome, Parameter, type Type } from "../../tree/type.js";
-import { binary, type ExpressionId, invoke, invoke1, invoke3, member, method0, named, reference, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, invoke, invoke1, invoke2, invoke3, member, method0, method1, named, reference, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
@@ -128,4 +128,75 @@ export function range(frame: mut<Frame>, source: Source, operation: Call, id: Op
     if (!suffix) inputs.append(input(frame, source, operation, 2));
     inputs.append(frame.link.place(source.code.body.row(id).origin));
     return invoke(frame.link.tree, callee, inputs);
+}
+
+// LLD 2. A Position already has its byte index. Validate its text before
+// reading the index, even if the result is discarded.
+function indexOfByte(link: mut<Link>): Id<Binding> {
+    const string = link.plain(intrinsicString);
+    const position = link.runtimeType(runtimePosition);
+    const location = link.plain(intrinsicStaticString);
+    const number = link.plain(intrinsicUInt32);
+    let parameters = new IdList<Parameter>();
+    const text = argument(link, parameters, string, "text");
+    const at = argument(link, parameters, position, "position");
+    const place = argument(link, parameters, location, "place");
+    let statements = new IdList<Statement>();
+    check(link, statements, text, at, place);
+    const index = member(link.tree, at, "at");
+    const cast = typeValue(link.tree, number);
+    const result = invoke1(link.tree, cast, index);
+    statements.append(link.tree.addStatement(new Return(result)));
+    const form = link.tree.parameters.run(parameters);
+    const body = link.tree.block(statements);
+    const name = link.tree.bindings.add(new Binding("byteIndex"));
+    const failure = link.runtimeType(runtimeFailure);
+    link.item(new FunctionItem(name, new Routine(form, new Outcome(number, failure), body, true, null)));
+    return name;
+}
+
+function atByte(link: mut<Link>): Id<Binding> {
+    const string = link.plain(intrinsicString);
+    const number = link.plain(intrinsicUInt32);
+    const position = link.runtimeType(runtimePosition);
+    const optional = typeOf1(link, intrinsicOptional, position);
+    let parameters = new IdList<Parameter>();
+    const text = argument(link, parameters, string, "text");
+    const offset = argument(link, parameters, number, "offset");
+    const integer = link.plain(intrinsicInt);
+    const cast = typeValue(link.tree, integer);
+    const index = invoke1(link.tree, cast, offset);
+    const span = link.plain(intrinsicStringSpan);
+    const view = typeValue(link.tree, span);
+    const bytes = invoke1(link.tree, view, text);
+    const valid = method1(link.tree, bytes, "is_codepoint_boundary", index);
+    const maker = typeValue(link.tree, position);
+    const result = invoke2(link.tree, maker, text, index);
+    let found = new IdList<Statement>();
+    found.append(link.tree.addStatement(new Return(result)));
+    const success = link.tree.block(found);
+    let statements = new IdList<Statement>();
+    statements.append(link.tree.addStatement(new If(valid, success, null)));
+    const none = link.tree.expressions.add(absent);
+    statements.append(link.tree.addStatement(new Return(none)));
+    const form = link.tree.parameters.run(parameters);
+    const body = link.tree.block(statements);
+    const name = link.tree.bindings.add(new Binding("bytePlace"));
+    link.item(new FunctionItem(name, new Routine(form, new Outcome(optional, null), body, true, null)));
+    return name;
+}
+
+export function bytePosition(frame: mut<Frame>, source: Source, operation: Call, id: OperationId, offset: boolean): ExpressionId {
+    let binding = offset ? frame.link.byteIndex : frame.link.bytePlace;
+    if (binding === null) {
+        binding = offset ? indexOfByte(frame.link) : atByte(frame.link);
+        if (offset) frame.link.byteIndex = binding;
+        else frame.link.bytePlace = binding;
+    }
+    const callee = reference(frame.link.tree, binding);
+    const text = input(frame, source, operation, 0);
+    const other = input(frame, source, operation, 1);
+    if (!offset) return invoke2(frame.link.tree, callee, text, other);
+    const place = frame.link.place(source.code.body.row(id).origin);
+    return invoke3(frame.link.tree, callee, text, other, place);
 }

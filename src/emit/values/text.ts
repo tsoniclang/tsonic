@@ -9,9 +9,9 @@ import type { PlaceId, Taken } from "@core/storage/place";
 import { domainBFloat16, domainFloat16, domainFloat32 } from "@names/declarations/standard";
 import { type borrow, Error, is, type mut, type uint32 } from "@platform/core";
 import { floating, kindBoolean, kindString, numeric } from "@types/domains/domains";
-import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains, builtEnd,
+import { builtAfter, builtAt8, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCompare, builtContains, builtEnd,
     builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, type BuiltIn, builtIsEmpty, builtJoin, builtLower, builtNext,
-    builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
+    builtOffset8, builtOffset16, builtParse, builtPrevious, builtReplaceAll, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim,
     builtUpper } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
@@ -31,7 +31,7 @@ import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { binary, type ExpressionId, integer, invoke, invoke1, text, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { viewed } from "../adapters/view.js";
-import { decode, range } from "./text-range.js";
+import { bytePosition, decode, range } from "./text-range.js";
 import { numberKind } from "../../layout/shape.js";
 import { typed } from "./number.js";
 import { input, inputType, plainCall, seen, variableOf } from "../slots/operand.js";
@@ -168,6 +168,7 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
 // The operations of a text: positions, parts, searches, replacements, numbers and back.
 export function textCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget): ExpressionId {
     const built = target.operation;
+    if (built.same(builtAt8) || built.same(builtOffset8)) return bytePosition(frame, source, operation, id, built.same(builtOffset8));
     if (built.same(builtParse)) return parse(frame, source, operation);
     const name = runtimeOf(built);
     if (name !== null) return plainCall(frame, source, id, operation, name);

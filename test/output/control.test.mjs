@@ -1196,3 +1196,28 @@ export function main(): void {
     assert.match(entry, /\.append\(\w+\^\)/);
     assert.equal(runOutput(files, "indirect-strings"), "");
 });
+
+test("UTF-8 positions accept the end and enforce byte boundaries and text ownership", () => {
+    const source = `
+function check(s: string, equal: string, different: string): void {
+    const b = s.at8(5);
+    const end = s.at8(6);
+    if (b === null || end === null) throw new Error("boundaries");
+    if (s.offset8(b) !== 5 || s.offset16(b) !== 3 || s.slice(b) !== "b") throw new Error("b");
+    if (s.offset8(end) !== 6 || end !== s.end || equal.offset8(b) !== 5) throw new Error("end");
+    const first = s.at8(0);
+    if (first === null || first !== s.start || s.at8(1) === null) throw new Error("start");
+    if (s.at8(2) !== null || s.at8(3) !== null || s.at8(4) !== null) throw new Error("continuation");
+    if (s.at8(7) !== null || s.at8(4294967295) !== null) throw new Error("outside");
+    try { const value = different.offset8(end); }
+    catch (e) { return; }
+    throw new Error("foreign");
+}
+export function main(): void { check("a😀b", "a😀" + "b", "a😀c"); }
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.match(entry, /\.is_codepoint_boundary\(/);
+    assert.doesNotMatch(entry, /textbytes\(/);
+    assert.equal(runOutput(files, "byte-positions"), "");
+});
