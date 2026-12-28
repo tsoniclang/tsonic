@@ -280,3 +280,18 @@ Check both orders of text and integer in a generic owner, two
 applications of one cached member, missing arguments, and a built
 application using a concrete member. Keep the temporary loan
 restrictions of part 6.
+
+## 14. Read a constant before converting its value
+
+In libraries/shapes.ts preserve the result conversion when a Rust
+constant or immutable static has a zero-input getter. A direct constant
+needs only the constant marker. Otherwise the marker wraps the ordinary
+value conversion. A source literal keeps its existing declaration.
+
+In selection/links.ts require the same safe zero-input nonwaiting
+constant contract for both forms. In emit/adapters/foreign.ts read the
+path as a value once, then apply the contained conversion by the normal
+result rules. A static str reference therefore produces Text. Never
+call the path or copy the target's value from the reading machine.
+Check a native integer and std::env::consts::ARCH through the reader,
+including Rust compilation of the platform getter.
