@@ -82,8 +82,10 @@ before(() => {
     write(join(sources, "count"), {
         "package.json": { name: "acme-count", version: "1.0.0", type: "module", files: ["src", "tsonic.json"] }, "tsonic.json": { name: "count", targets: ["js"] },
         "src/index.ts": 'import { show } from "./native";\nexport function twice(value: int32): void { show(value * 2); }\n',
-        "src/native.ts": "export declare function show(value: int32): void;\n",
-        "src/native.rules.json": { show: { fails: false, thread: "any", requires: "nothing", inputs: [{}] } },
+        "src/native.ts": `import { attr, native as platform } from "lang:attributes";
+attr(platform({ fails: false, thread: "any", requires: "nothing" }), { value: platform({ escapes: "no" }) });
+export declare function show(value: int32): void;
+`,
         "src/native.mjs": "export function show(value) { console.log(value); }\n",
     });
     counting = pack(join(sources, "count"));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { foreign, lent, quiet } from "../../../support/foreign.mjs";
+import { foreign, lent, marker, quiet } from "../../../support/foreign.mjs";
 import { exercise, text } from "../../../support/project.mjs";
 
 const fails = { fails: true }, keeps = { keeps: true };
@@ -17,10 +17,10 @@ test("a task is a promise on the side of a native file, in both directions", () 
         export async function called(): Task<string> { return await use(value => twice(value)) + "/" + await use(value => broken(value)); }
         export async function named(): Task<string | null> { return await name(); }
     `, ["sum", "refused", "called", "named"], [
-        { declaration: "load(value: int32): Task<int32>", rules: { ...fails, inputs: [lent] } },
+        { declaration: "load(value: int32): Task<int32>", rules: fails, parameters: { value: lent } },
         { declaration: "refuse(): Task<int32>", rules: fails },
         { declaration: "plain(): Task<int32>", rules: fails },
-        { declaration: "use(run: owned<(value: owned<int32>) => Task<int32>>): Task<string>", rules: { ...fails, reenters: true, inputs: [{ ...lent, ...keeps, calls: ["later", "repeated"], accepts: "native" }] } },
+        { declaration: "use(run: owned<(value: owned<int32>) => Task<int32>>): Task<string>", rules: { ...fails, reenters: true }, parameters: { run: { ...lent, ...keeps, calls: ["later", "repeated"], accepts: "native" } } },
         { declaration: "name(): Task<string | null>", rules: fails },
     ], { native: `
         export const load = async value => value + 1;
@@ -64,14 +64,14 @@ test("bytes are a Uint8Array that nobody copies", () => {
         export function paged(): int32 { const next = page({ path: "a", content: [7, 8] }); return int32(next.content.count); }
     `, ["length", "stored", "listed", "absent", "joined", "filled", "paged"], [
         { declaration: "read(): uint8[]" },
-        { declaration: "store(bytes: owned<uint8[]>): void", rules: { inputs: [keeps] } },
-        { declaration: "view(bytes: Slice<uint8>): void", rules: { inputs: [lent] } },
-        { declaration: "parts(list: uint8[][]): uint8[][]", rules: { inputs: [lent] } },
-        { declaration: "maybe(there: boolean): uint8[] | null", rules: { inputs: [lent] } },
-        { declaration: "join(list: Slice<uint8[]>): uint8[]", rules: { inputs: [lent] } },
-        { declaration: "fill(part: mut<Slice<uint8>>): void", rules: { inputs: [{ ...lent, writes: ["contents", "none"] }] } },
-        { declaration: "count(part: mut<Slice<int32>>): void", rules: { inputs: [{ ...lent, writes: ["contents", "none"] }] } },
-        { declaration: "page(value: Page): Page", rules: { inputs: [lent] } },
+        { declaration: "store(bytes: owned<uint8[]>): void", parameters: { bytes: keeps } },
+        { declaration: "view(bytes: Slice<uint8>): void", parameters: { bytes: lent } },
+        { declaration: "parts(list: uint8[][]): uint8[][]", parameters: { list: lent } },
+        { declaration: "maybe(there: boolean): uint8[] | null", parameters: { there: lent } },
+        { declaration: "join(list: Slice<uint8[]>): uint8[]", parameters: { list: lent } },
+        { declaration: "fill(part: mut<Slice<uint8>>): void", parameters: { part: { ...lent, writes: ["contents", "none"] } } },
+        { declaration: "count(part: mut<Slice<int32>>): void", parameters: { part: { ...lent, writes: ["contents", "none"] } } },
+        { declaration: "page(value: Page): Page", parameters: { value: lent } },
     ], { header: "export type Page = { path: string; content: uint8[] };\n", native: `
         export const seen = [], source = Buffer.from("abc");
         export const read = () => source;
@@ -113,7 +113,7 @@ test("an async sequence is an async iterable, and leaving the loop ends it", () 
         { declaration: "pieces(): AsyncSequence<uint8[]>", rules: fails },
         { declaration: "stream(): AsyncSequence<uint8[]>", rules: fails },
         { declaration: "failing(): AsyncSequence<int32>", rules: fails },
-        { declaration: "total(source: owned<AsyncSequence<uint8[]>>): Task<int32>", rules: { ...fails, reenters: true, inputs: [keeps] } },
+        { declaration: "total(source: owned<AsyncSequence<uint8[]>>): Task<int32>", rules: { ...fails, reenters: true }, parameters: { source: keeps } },
     ], { native: `
         import { Readable } from "node:stream";
         export const seen = [];
@@ -176,7 +176,7 @@ test("release of an unread async iterable awaits only a return method that exist
             for await (const n of move(all)) sum += n;
             return sum;
         }
-    `, ["run"], [{ declaration: "counts(kind: int32): AsyncSequence<int32>", rules: { ...fails, inputs: [{}] } }], { native: `
+    `, ["run"], [{ declaration: "counts(kind: int32): AsyncSequence<int32>", rules: fails }], { native: `
         import { Readable } from "node:stream";
         export const log = [];
         export function counts(kind) {
@@ -240,13 +240,16 @@ test("a task releases its stop handle after the last piece of the answer", () =>
             return { async *[Symbol.asyncIterator]() { for (let i = 0; i < 3; i++) { await wait(delay, stop.signal); seen.push("piece"); yield new Uint8Array(2); } } };
         }
         export const pieces = head => head;
-    `, header: `export declare class Stop implements ImplicitlyCopyable { constructor(); now(): void; }
+    `, header: `attr(native({ category: "handle", identity: true }), {
+            constructor: ${marker(quiet)}, now: ${marker({ ...quiet, receiver: lent })}
+        });
+        export declare class Stop implements ImplicitlyCopyable { constructor(); now(): void; }
+        attr(native({ category: "handle", identity: true }));
         export declare class Head implements ImplicitlyCopyable {}
+        attr(${marker({ ...quiet, ...fails })}, { delay: ${marker(lent)}, stop: ${marker(lent)} });
         export declare function get(delay: int32, stop: Stop): Task<Head>;
-        export declare function pieces(head: Head): AsyncSequence<uint8[]>;\n`, types: {
-        Stop: { category: "handle", identity: true }, Head: { category: "handle", identity: true },
-        "Stop.constructor": {}, "Stop.now": { receiver: lent }, get: { ...fails, inputs: [lent, lent] }, pieces: { ...fails, inputs: [lent] },
-    } });
+        attr(${marker({ ...quiet, ...fails })}, { head: ${marker(lent)} });
+        export declare function pieces(head: Head): AsyncSequence<uint8[]>;` });
     exercise(output, `import { seen } from "./foreign.mjs"; ${outcome}
         const later = time => new Promise(done => setTimeout(done, time));
         assert.equal(await outcome(api.read(1)), 6);
@@ -265,8 +268,8 @@ test("a function without such a type is used directly, and one that owns somethi
         export function sum(): int32 { return add(2); }
         export function hold(): void { const held = new Held(); keep(move(() => { const own: borrow<Held> = held; return [1, 2]; })); }
     `, ["sum", "hold"], [
-        { declaration: "add(value: int32): int32", rules: { inputs: [lent] } },
-        { declaration: "keep(make: owned<() => uint8[]>): void", rules: { inputs: [{ ...lent, ...keeps, calls: ["later", "repeated"], accepts: "native" }] } },
+        { declaration: "add(value: int32): int32", parameters: { value: lent } },
+        { declaration: "keep(make: owned<() => uint8[]>): void", parameters: { make: { ...lent, ...keeps, calls: ["later", "repeated"], accepts: "native" } } },
     ], { native: "export let sum = 0, kept; export const add = value => sum += value; export const keep = make => { kept = make; };" });
     assert.doesNotMatch(text(output, output.manifest.exports[0].module), /function add/);
     exercise(output, `
@@ -293,8 +296,8 @@ test("a closure that a native file keeps is released with everything that its no
             keep(closure(move(node)));
         }
     `, ["sum", "hold"], [
-        { declaration: "add(value: int32): int32", rules: { inputs: [lent] } },
-        { declaration: "keep(make: owned<() => int32>): void", rules: { inputs: [{ ...lent, ...keeps, calls: ["later", "repeated"], accepts: "native" }] } },
+        { declaration: "add(value: int32): int32", parameters: { value: lent } },
+        { declaration: "keep(make: owned<() => int32>): void", parameters: { make: { ...lent, ...keeps, calls: ["later", "repeated"], accepts: "native" } } },
     ], { native: "export let sum = 0, kept; export const add = value => sum += value; export const keep = make => { kept = make; };" });
     exercise(output, `
         import { sum, kept } from "./foreign.mjs";
@@ -308,11 +311,11 @@ test("a closure that a native file keeps is released with everything that its no
 test("a native file cannot get a task that somebody else owns", () => {
     foreign(`import { watch } from "./foreign.js"; async function one(): Task<int32> { return 1; }
         export async function run(): Task<int32> { const task = one(); watch(task); return await move(task); }`, ["run"],
-    [{ declaration: "watch(task: Task<int32>): void", rules: { inputs: [lent] } }], { native: "export const watch = () => {};", reject: /JS_PROVIDER watch gets a task that it does not own/ });
+    [{ declaration: "watch(task: Task<int32>): void", parameters: { task: lent } }], { native: "export const watch = () => {};", reject: /JS_PROVIDER watch gets a task that it does not own/ });
 });
 
 test("the methods of a class get bytes in the same way, also for a part from the middle of a list", () => {
-    const rules = { ...quiet, ...fails, receiver: {} }, handle = { category: "handle", identity: true };
+    const rules = { ...quiet, ...fails, receiver: lent }, handle = { category: "handle", identity: true };
     const output = foreign(`
         import { Encoder, Decoder } from "./foreign.js";
         export function written(): string {
@@ -332,12 +335,11 @@ test("the methods of a class get bytes in the same way, also for a part from the
             return decoder.decode(bytes.slice(1, 3), true) + "|" + decoder.decode(bytes.slice(3, 5), false);
         }
     `, ["written", "read"], [], {
-        header: `export declare class Encoder implements ImplicitlyCopyable { constructor(); encodeInto(text: string, bytes: mut<Slice<uint8>>): void; }
-            export declare class Decoder implements ImplicitlyCopyable { constructor(); decode(bytes: Slice<uint8>, more: boolean): string; }\n`,
-        types: {
-            Encoder: handle, "Encoder.constructor": { ...quiet }, Decoder: handle, "Decoder.constructor": { ...quiet },
-            "Encoder.encodeInto": { ...rules, inputs: [{}, { ...lent, writes: ["contents", "none"] }] }, "Decoder.decode": { ...rules, inputs: [lent, {}] },
-        },
+        header: `attr(${marker(handle)}, { constructor: ${marker(quiet)},
+                encodeInto: [${marker(rules)}, { bytes: native({ escapes: "no", writes: ["contents", "none"] }) }] });
+            export declare class Encoder implements ImplicitlyCopyable { constructor(); encodeInto(text: string, bytes: mut<Slice<uint8>>): void; }
+            attr(${marker(handle)}, { constructor: ${marker(quiet)}, decode: [${marker(rules)}, { bytes: ${marker(lent)} }] });
+            export declare class Decoder implements ImplicitlyCopyable { constructor(); decode(bytes: Slice<uint8>, more: boolean): string; }`,
         native: `
             export class Encoder { #own = new TextEncoder(); encodeInto(text, bytes) { this.#own.encodeInto(text, bytes); } }
             export class Decoder { #own = new TextDecoder(); decode(bytes, more) { return this.#own.decode(bytes, { stream: more }); } }
@@ -382,7 +384,7 @@ test("a native file calls a program function with a place and a second input for
         export function run(): int32 { return visit(edit); }
     `, ["run"], [{
         declaration: "visit(f: (x: mut<int32>, bytes: uint8[]) => mut<int32, x>): int32",
-        rules: { ...fails, reenters: true, inputs: [{ ...lent, calls: ["during", "repeated"], accepts: "passes" }] },
+        rules: { ...fails, reenters: true }, parameters: { f: { ...lent, calls: ["during", "repeated"], accepts: "passes" } },
     }], { native: `
         import assert from "node:assert/strict";
         export function visit(f) {
@@ -448,7 +450,7 @@ test("a native sequence supplies byte lists that a slice passes back to a native
         }
     `, ["run"], [
         { declaration: "rows(): Sequence<uint8[]>" },
-        { declaration: "sum(x: Slice<uint8[]>): int32", rules: { inputs: [lent] } },
+        { declaration: "sum(x: Slice<uint8[]>): int32", parameters: { x: lent } },
     ], { native: `
         import assert from "node:assert/strict";
         export function* rows() { yield Uint8Array.of(1, 2); yield Uint8Array.of(3, 4); }
@@ -470,7 +472,7 @@ test("a callback reads a byte slice, an offset slice of byte lists and a fixed b
         export function total(): int32 { return run(count); }
     `, ["total"], [{
         declaration: "run(f: (a: Slice<uint8>, b: Slice<uint8[]>, c: uint8[2]) => int32): int32",
-        rules: { ...fails, reenters: true, inputs: [{ ...lent, calls: ["during", "repeated"], accepts: "passes" }] },
+        rules: { ...fails, reenters: true }, parameters: { f: { ...lent, calls: ["during", "repeated"], accepts: "passes" } },
     }], { native: `
         export function run(f) {
             const part = { data: [Uint8Array.of(7), Uint8Array.of(33, 44)], start: 1, count: 1 };
@@ -493,10 +495,10 @@ test("native unions carry bytes as a fixed array, a function result and a record
             return \`\${text} \${called} \${item} \${kind("end")}\`;
         }
     `, ["run"], [
-        { declaration: "fixed(flag: boolean): uint8[2] | string", rules: { inputs: [lent] } },
+        { declaration: "fixed(flag: boolean): uint8[2] | string", parameters: { flag: lent } },
         { declaration: "make(): (() => uint8[]) | string" },
-        { declaration: "data(flag: boolean): { bytes: uint8[] } | string", rules: { inputs: [lent] } },
-        { declaration: "kind(value: uint8[] | string): string", rules: { inputs: [lent] } },
+        { declaration: "data(flag: boolean): { bytes: uint8[] } | string", parameters: { flag: lent } },
+        { declaration: "kind(value: uint8[] | string): string", parameters: { value: lent } },
     ], { native: `
         export const fixed = ok => ok ? Uint8Array.of(3, 5) : "none";
         export const make = () => () => Uint8Array.of(11, 12);
@@ -520,7 +522,7 @@ test("a native declaration converts bytes between the input key and returned key
         }
     `, ["edit"], [{
         declaration: "adjust(x: mut<int32>, bytes: uint8[]): mut<int32, x>",
-        rules: { inputs: [{ escapes: "result", writes: ["replace", "none"] }, lent] },
+        parameters: { x: { escapes: "result", writes: ["replace", "none"] }, bytes: lent },
     }], { native: `
         import assert from "node:assert/strict";
         export function adjust(base, key, bytes, out) {
@@ -543,7 +545,7 @@ test("a native file passes a union of two object types back for the program to i
             const length = is<Packet>(first) ? 0 : int32(first.count);
             return length * 10 + (is<Packet>(second) ? second.label : 0);
         }
-    `, ["run"], [{ declaration: "relay(input: owned<uint8[] | Packet>): uint8[] | Packet", rules: { inputs: [{ keeps: false }] } }], {
+    `, ["run"], [{ declaration: "relay(input: owned<uint8[] | Packet>): uint8[] | Packet", parameters: { input: { keeps: false } } }], {
         header: "export class Packet { label: int32; constructor() { this.label = 4; } }\n",
         native: "export const relay = value => value;",
     });
@@ -560,7 +562,7 @@ test("a native result keeps the bounds of a borrowed slice of converted elements
         }
     `, ["run"], [{
         declaration: "middle(data: Slice<uint8[]>): borrow<Slice<uint8[]>, data>",
-        rules: { inputs: [{ escapes: "result" }] },
+        parameters: { data: { escapes: "result" } },
     }], { native: `
         let called = false;
         export function middle({ data, start, count }) {
@@ -583,7 +585,7 @@ test("mutable access boxes a local after either branch gives it a value", () => 
         }
     `, ["run"], [{
         declaration: "step(value: mut<int32>): void",
-        rules: { inputs: [{ ...lent, writes: ["replace", "none"] }] },
+        parameters: { value: { ...lent, writes: ["replace", "none"] } },
     }], { native: "export function step(base, key) { base[key] += 1; }" });
     exercise(output, "assert.deepEqual([api.run(true), api.run(false)], [2, 5]);");
 });

@@ -5,7 +5,7 @@ import { compile, execute, sandbox, write } from "./project.mjs";
 // The native file only appends to a log of its own. No output or callbacks are needed to observe interleaved cleanup.
 export function traced(definitions, names, body, options = {}) {
     const files = {
-        ...moduleOf("events", [{ declaration: "note(code: int32): void", rules: { inputs: [lent] } }]),
+        ...moduleOf("events", [{ declaration: "note(code: int32): void", parameters: { code: lent } }]),
         "main.ts": 'import { note } from "./events.js";\n' + definitions,
     };
     const cwd = sandbox(files);

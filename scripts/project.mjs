@@ -5,6 +5,9 @@ import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// The generated platform source and the compiler interface files export one function per line.
+export const declaredFunctions = text => Array.from(text.matchAll(/^export (?:declare )?function (\w+)/gm), ([, name]) => name);
+
 const word = value => typeof value === "boolean" ? value ? "yes" : "no" : value;
 
 function condition(api, project, place, value) {
@@ -20,7 +23,7 @@ function stateInput(api, project, place, row) {
     for (const how of row.calls?.length === 0 ? ["never"] : row.calls ?? []) api.stateCalls(project, ...place, how);
 }
 
-// The functions of a module without a body: its text, and the content of its `<name>.rules.json`.
+// Only a programmatic reader supplies these facts. Authored facts travel in the source.
 function stateRules(api, project, instance, module, { text, rules }) {
     const idOf = name => instance + "/" + module + "#" + name;
     api.nameItems(project, instance, module, text);
@@ -51,8 +54,8 @@ function importsOf(api, project, instance, list) {
     }
 }
 
-// Makes a project from sources { instance, module, bytes, named, autoImport? }. `named` is { text, rules } for a module with functions
-// without a body, or null.
+// Makes a project from sources { instance, module, bytes, named, autoImport? }.
+// Use named: null for authored sources or { text, rules } for a programmatic reader.
 //   source(instance, module)      the source of a path, or null
 //   library(instance, specifier)  the source that a name means, or null
 //   others(project, rows)         answers the names that are left

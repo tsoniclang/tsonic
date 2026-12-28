@@ -148,7 +148,7 @@ export function main(): void {
 });
 
 test("an error of a native file and a throw have the lines of the source", () => {
-    const declared = moduleOf("events", [{ declaration: "fail(): void", rules: { fails: true, inputs: [] } }]);
+    const declared = moduleOf("events", [{ declaration: "fail(): void", rules: { fails: true } }]);
     const files = { ...declared, "main.ts": `import { fail } from "./events.js";
 function first(): void { const 𝒳𝒳 = "𝒳𝒳𝒳"; fail(); }
 

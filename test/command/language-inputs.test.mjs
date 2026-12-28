@@ -85,8 +85,10 @@ test("only an explicit JavaScript input can supply an operation", () => {
     };
     exercise(compile(files, { names: ["run"] }), "assert.equal(api.run(), 42);");
     compile({
-        "main.ts": "declare function value(): int32; export function run(): int32 { return value(); }",
-        "main.rules.json": JSON.stringify({ value: { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] } }),
+        "main.ts": `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
+declare function value(): int32;
+export function run(): int32 { return value(); }`,
         "main.mjs": "export function value() { return 42; }",
     }, { names: ["run"], reject: /JS_PROVIDER.*no link/ });
 });

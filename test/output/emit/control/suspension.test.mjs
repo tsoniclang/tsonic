@@ -331,7 +331,7 @@ test("a native callback transfers a rejected promise before the callback waits o
         export async function run(): Task<int32> { return await use(both); }
     `, ["run"], [{
         declaration: "use(run: owned<(a: owned<Task<int32>>, b: owned<Task<int32>>) => Task<int32>>): Task<int32>",
-        rules: { fails: true, reenters: true, inputs: [{ ...lent, keeps: true, calls: ["later", "repeated"], accepts: "native" }] },
+        rules: { fails: true, reenters: true }, parameters: { run: { ...lent, keeps: true, calls: ["later", "repeated"], accepts: "native" } },
     }], { native: `
         export function use(call) {
             const first = Promise.reject(new Error("first"));

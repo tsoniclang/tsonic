@@ -14,7 +14,7 @@ test("a converted record can hold a class that carries a loan", () => {
             request.cell.n += count;
             return number;
         }
-    `, ["run"], [{ declaration: "size(options: Options): int32", rules: { inputs: [lent] } }], {
+    `, ["run"], [{ declaration: "size(options: Options): int32", parameters: { options: lent } }], {
         header: `export class Cell { n: mut<int32>; constructor(n: mut<int32>) { this.n = n; } }
             export type Options = { bytes: uint8[]; cell: Cell };\n`,
         native: "export const size = options => options.bytes instanceof Uint8Array && options.cell ? options.bytes.length : -1;",

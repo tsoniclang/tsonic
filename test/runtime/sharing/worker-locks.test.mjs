@@ -125,7 +125,7 @@ test("the main thread waits for a lock that a worker keeps while it starts and w
             say(guard.value);
         }
         export function take(m: Mutex<int32>): int32 { using guard = m.lock(); return guard.value; }
-    `, ...moduleOf("events", [{ declaration: "say(n: int32): void", rules: { inputs: [{ escapes: "no" }] } }]),
+    `, ...moduleOf("events", [{ declaration: "say(n: int32): void", parameters: { n: { escapes: "no" } } }]),
     "events.mjs": "export function say(n) { console.log(n); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }\n" },
     { names: ["create", "flag", "observe", "speak", "take"], worker: true });
     const api = "./out/" + manifest.exports[0].module;

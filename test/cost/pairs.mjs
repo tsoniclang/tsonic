@@ -45,7 +45,7 @@ export async function prepare(group) {
     const names = Object.keys(groups[group]);
     const sources = { "main.ts": source };
     if (group === "waits") {
-        for (const name of ["clock.ts", "clock.rules.json"]) sources[name] = readFileSync(new URL(name, input), "utf8");
+        sources["clock.ts"] = readFileSync(new URL("clock.ts", input), "utf8");
         sources["clock.mjs"] = readFileSync(new URL("./waits/clock.mjs", import.meta.url), "utf8");
     }
     const output = compile(sources, { names });

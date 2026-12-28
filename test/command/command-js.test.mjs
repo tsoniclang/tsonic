@@ -95,10 +95,9 @@ if (native) test("the native host needs Node only for JavaScript and identifies 
     assert.deepEqual(await run("check"), diagnostic);
 
     await writeFile(source, 'import { show } from "./native";\nexport function main(): void { show(1); }');
-    await writeFile(join(at, "src/native.ts"), "export declare function show(value: int32): void;");
-    await writeFile(join(at, "src/native.rules.json"), JSON.stringify({
-        show: { fails: false, thread: "any", requires: "nothing", inputs: [{}] },
-    }));
+    await writeFile(join(at, "src/native.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
+export declare function show(value: int32): void;`);
     await writeFile(join(at, "src/native.mjs"), "export function show(value) { console.log(value); }");
     const missing = await run("build");
     assert.notEqual(missing.code, 0);
@@ -124,9 +123,11 @@ test("the shared two-arrows case emits host calls without a device or kernel fun
         'import { run } from "./entry";',
         'export function main(): void { run(); }',
     ]);
-    for (const row of [entry, host]) await writeFile(join(at, "src", row.module), row.text);
-    const facts = Object.fromEntries(host.named.map(row => [row.name, row.facts]));
-    await writeFile(join(at, "src/native.rules.json"), JSON.stringify(facts));
+    await writeFile(join(at, "src", entry.module), entry.text);
+    await writeFile(join(at, "src", host.module), `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }),
+    { f: native({ escapes: "no", accepts: "kernel", calls: ["during", "repeated"] }) });
+${host.text}`);
     await writeFile(join(at, "src/native.mjs"), [
         "export function each(kernel) {",
         "    if (kernel !== null) throw new Error('Unexpected host function');",
@@ -142,18 +143,14 @@ test("a checked kernel supplies no JavaScript callable, while a shared helper st
     const at = join(folder, "kernels");
     await mkdir(join(at, "src"), { recursive: true });
     await writeFile(join(at, "tsonic.json"), '{ "main": "src/main.ts", "targets": ["js"] }');
-    await writeFile(join(at, "src/kernel.ts"), [
-        "export declare class At implements ImplicitlyCopyable { readonly index: uint32; }",
-        "export declare function launch(n: uint32, fn: (at: At) => void): void;",
-        "export declare function deviceOnly(value: uint32): void;",
-    ].join("\n"));
-    await writeFile(join(at, "src/kernel.rules.json"), JSON.stringify({
-        At: { category: "value", device: true },
-        launch: { thread: "program", requires: "nothing", fails: true, reenters: false, inputs: [
-            {}, { escapes: "no", calls: ["during", "repeated"], accepts: "kernel" },
-        ] },
-        deviceOnly: { thread: "any", requires: "nothing", fails: false, reenters: false, inputs: [{}], device: true },
-    }));
+    await writeFile(join(at, "src/kernel.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ category: "value", device: true }));
+export declare class At implements ImplicitlyCopyable { readonly index: uint32; }
+attr(native({ thread: "program", requires: "nothing", fails: true, reenters: false }),
+    { fn: native({ escapes: "no", calls: ["during", "repeated"], accepts: "kernel" }) });
+export declare function launch(n: uint32, fn: (at: At) => void): void;
+attr(native({ thread: "any", requires: "nothing", fails: false, reenters: false, device: true }));
+export declare function deviceOnly(value: uint32): void;`);
     // There is deliberately no host implementation of deviceOnly.
     await writeFile(join(at, "src/kernel.mjs"), [
         "export function launch(n, fn) {",
@@ -287,10 +284,9 @@ for (const kind of ["direct", "link into output", "link in output"]) test("check
     await writeFile(join(output, ".tsonic"), "js\ntsonic-js 0.3.0\n");
     await writeFile(join(at, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"], native: "{target}/{path}" }));
     await writeFile(join(at, "src/main.ts"), 'import { now } from "./bell"; export function main(): void { now(); }');
-    await writeFile(join(at, "src/bell.ts"), "export declare function now(): float64;");
-    await writeFile(join(at, "src/bell.rules.json"), JSON.stringify({
-        now: { fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] },
-    }));
+    await writeFile(join(at, "src/bell.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }));
+export declare function now(): float64;`);
     const inside = join(output, "essential.mjs"), outside = join(src, "part.mjs");
     const body = "export const now = () => 1;";
     await writeFile(kind === "link in output" ? outside : inside, body);

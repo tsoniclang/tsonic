@@ -115,15 +115,15 @@ api.box().read();
 `;
 
 test("selected library declarations agree with direct and package imports", () => {
-    const handle = { category: "handle", identity: true };
-    const ctor = { fails: true, reenters: false, thread: "any", requires: "nothing", inputs: [] };
+    const classes = ["Bag", "File"].map(name => `attr(native({ category: "handle", identity: true }),
+    { constructor: native({ fails: true, reenters: false, thread: "any", requires: "nothing" }) });
+export declare class ${name} implements ImplicitlyCopyable { constructor(); }`);
     const names = ["double", "grams", "bits", "fixed", "list", "bytes", "maps", "consume", "choose", "update", "later",
         "values", "lines", "box", "reader", "release", "lower", "maybe", "returned", "shifted", "record", "slice", "bag", "file", "useBag", "force"];
     const output = compile({
         "main.ts": main,
         "other.ts": "export function twice(a: int64): int64 { return a * 2; }",
-        "native.ts": "export declare class Bag implements ImplicitlyCopyable { constructor(); } export declare class File implements ImplicitlyCopyable { constructor(); }",
-        "native.rules.json": JSON.stringify({ Bag: handle, "Bag.constructor": ctor, File: handle, "File.constructor": ctor }),
+        "native.ts": ['import { attr, native } from "lang:attributes";', ...classes].join("\n"),
         "native.mjs": "export class Bag {} export class File {}",
     }, { names });
     const { cwd, manifest } = output;

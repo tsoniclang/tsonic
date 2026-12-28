@@ -93,9 +93,9 @@ $ build
 import { show } from "./native";
 export function twice(value: int32): void { show(value * 2); }
 -- node_modules/acme-count/src/native.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function show(value: int32): void;
--- node_modules/acme-count/src/native.rules.json
-{ "show": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
 -- node_modules/acme-count/src/native.mjs
 export function show(value) { console.log(value); }
 -- src/main.ts
@@ -188,9 +188,9 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 -- node_modules/acme-count/tsonic.json
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/acme-count/src/index.rules.json
-{ "count": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
 -- node_modules/acme-count/src/index.mjs
 export function count() { console.log("one"); return 1; }
 -- node_modules/user/node_modules/acme-count/package.json
@@ -198,9 +198,9 @@ export function count() { console.log("one"); return 1; }
 -- node_modules/user/node_modules/acme-count/tsonic.json
 { "name": "count", "targets": ["js"] }
 -- node_modules/user/node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/user/node_modules/acme-count/src/index.rules.json
-{ "count": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
 -- node_modules/user/node_modules/acme-count/src/index.mjs
 export function count() { console.log("two"); return 1; }
 -- node_modules/user/package.json
@@ -240,9 +240,9 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 -- node_modules/acme-count/tsonic.json
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/acme-count/src/index.rules.json
-{ "count": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
 -- node_modules/acme-count/src/index.mjs
 export function count() { console.log("one"); return 1; }
 -- src/main.ts
@@ -282,9 +282,9 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 -- node_modules/acme-count/tsonic.json
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/acme-count/src/index.rules.json
-{ "count": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
 -- node_modules/acme-count/src/index.mjs
 export function count() { console.log("one"); return 1; }
 -- node_modules/acme-count/src/other.mjs
@@ -366,9 +366,9 @@ for (const { specifier } of JSON.parse(readFileSync("out/js/manifest.json", "utf
 -- node_modules/acme-count/tsonic.json
 { "name": "count", "targets": ["js"] }
 -- node_modules/acme-count/src/index.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function count(): int32;
--- node_modules/acme-count/src/index.rules.json
-{ "count": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
 -- node_modules/acme-count/src/index.mjs
 export function count() { console.log("one"); return 1; }
 -- node_modules/acme-count/src/other.mjs
@@ -445,9 +445,9 @@ import { watch } from "./watch";
 async function wait(): Task<void> {}
 export function make(): void { watch(wait()); }
 -- node_modules/acme/src/watch.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }), { task: native({ escapes: "no" }) });
 export declare function watch(task: Task<void>): void;
--- node_modules/acme/src/watch.rules.json
-{ "watch": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] } }
 -- node_modules/acme/src/watch.mjs
 export const watch = () => {};
 -- src/index.ts

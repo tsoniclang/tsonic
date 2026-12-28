@@ -147,7 +147,7 @@ const made = `
     export function both(n: int32): Point[2] { const p = make(n); return [p, p]; }
     export function next(n: int32): int32 { const p = make(n); const q = p; const after = make(n + 1); return q.y * 10 + after.y; }
 `;
-const returned = readonly => foreign(point(readonly) + made, ["both", "next"], [{ declaration: "make(n: int32): Point", rules: { inputs: [lent] } }],
+const returned = readonly => foreign(point(readonly) + made, ["both", "next"], [{ declaration: "make(n: int32): Point", parameters: { n: lent } }],
     { native, header: 'import type { Point } from "./main.js";\n' });
 
 test("an object that an external function returns is shared if nobody may change it", () => {

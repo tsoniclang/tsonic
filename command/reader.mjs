@@ -269,8 +269,8 @@ export function libraryLinks(folder, requests, sites, modules, inputs = new Set(
 }
 
 // Only the installed compiler can supply the operations of its own source package.
-export function hostFingerprint(source, rules) {
-    return createHash("sha256").update(source).update("\0").update(rules).digest("hex");
+export function hostFingerprint(source) {
+    return createHash("sha256").update(source).digest("hex");
 }
 
 export function* hostSteps(row, from) {
@@ -295,11 +295,9 @@ function compilerAssignments(folder, inputs) {
 }
 
 function verifiedHost(folder, module, host, inputs) {
-    const source = join(folder, "src", module), rules = source.replace(/\.ts$/, ".rules.json");
+    const source = join(folder, "src", module);
     inputs.add(source);
-    inputs.add(rules);
-    if (!existsSync(source) || !existsSync(rules)) return false;
-    return hostFingerprint(readFileSync(source), readFileSync(rules)) === host.fingerprint;
+    return existsSync(source) && hostFingerprint(readFileSync(source)) === host.fingerprint;
 }
 
 function* compilerLinks(folder, output, sites, inputs) {

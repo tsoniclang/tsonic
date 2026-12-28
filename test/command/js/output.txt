@@ -11,29 +11,28 @@ export function main(): void {
     Bell.all(now());
 }
 -- src/clock/bell.ts
+import { attr, native } from "lang:attributes";
+attr(native({ category: "handle", identity: true }), {
+    constructor: [native({ fails: false, thread: "any", requires: "nothing" }), { sound: native({ escapes: "no" }) }],
+    ring: native({ fails: false, thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+    all: native({ fails: false, thread: "any", requires: "nothing" })
+});
 export declare class Bell implements ImplicitlyCopyable {
     constructor(sound: string);
     ring(): void;
     static all(count: float64): void;
 }
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function now(): float64;
--- src/clock/bell.rules.json
-{
-    "Bell": { "category": "handle", "identity": true, "sendable": false, "shareable": false },
-    "Bell.constructor": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "no" }] },
-    "Bell.ring": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] },
-    "Bell.all": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] },
-    "now": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] }
-}
 $ check
-! src/clock/bell.ts:2:5 JS_PROVIDER There is no native file src/js/clock/bell.mjs for Bell.
-! src/clock/bell.ts:6:1 JS_PROVIDER There is no native file src/js/clock/bell.mjs for now.
+! src/clock/bell.ts:8:5 JS_PROVIDER There is no native file src/js/clock/bell.mjs for Bell.
+! src/clock/bell.ts:13:1 JS_PROVIDER There is no native file src/js/clock/bell.mjs for now.
 = 1
 -- src/js/clock/bell.mjs
 export const other = 1;
 $ check
-! src/clock/bell.ts:2:5 JS_PROVIDER The native file src/js/clock/bell.mjs does not export Bell.
-! src/clock/bell.ts:6:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
+! src/clock/bell.ts:8:5 JS_PROVIDER The native file src/js/clock/bell.mjs does not export Bell.
+! src/clock/bell.ts:13:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
 = 1
 -- src/js/clock/bell.mjs
 export * from "./names.mjs";
@@ -42,7 +41,7 @@ export class Bell {}
 export default function now() { return 42; }
 throw new Error("must not run");
 $ check
-! src/clock/bell.ts:6:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
+! src/clock/bell.ts:13:1 JS_PROVIDER The native file src/js/clock/bell.mjs does not export now.
 = 1
 -- src/js/clock/bell.mjs
 export class Bell {
@@ -133,9 +132,9 @@ export function main(): void {}
 import { say } from "./say";
 export function main(): void { say(2); }
 -- src/say.ts
+import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "any", requires: "nothing" }));
 export declare function say(n: int32): void;
--- src/say.rules.json
-{ "say": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }
 -- src/say.mjs
 export function say(n) { console.log(n); }
 $ build

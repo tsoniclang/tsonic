@@ -57,7 +57,7 @@ for (const worker of [false, true]) {
 
 // Only a program that the frontend has accepted is linked.
 test("the source is accepted without the native file", () => {
-    for (const worker of [false, true]) application(sources(), { worker, missing: true, reject: /^events\.ts:1:1 JS_PROVIDER There is no native file events\.mjs for observe\.\n/ });
+    for (const worker of [false, true]) application(sources(), { worker, missing: true, reject: /^events\.ts:7:1 JS_PROVIDER There is no native file events\.mjs for observe\.\n/ });
 });
 
 test("a local conversion shadows the intrinsic", () => {

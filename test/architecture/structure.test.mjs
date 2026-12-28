@@ -112,7 +112,7 @@ test("no written file has more than 600 lines and each folder has one subject", 
         assert.throws(() => checkLength("a.ts", lines(601)), /601 lines/);
     }
     const twenty = Array.from({ length: 20 }, (_, i) => "src/a/value" + i + ".ts");
-    checkFolders([...twenty, "src/a/value0.mjs", "src/a/value0.rules.json", "src/a/value0.out"]);
+    checkFolders([...twenty, "src/a/value0.mjs", "src/a/value0.out"]);
     assert.throws(() => checkFolders([...twenty, "src/a/extra.ts"]), /src\/a has 21 units, limit 20/);
     assert.throws(() => checkFolders(["test/a.test.mjs"]), /test subject/);
     assert.throws(() => checkFolders(["src/helpers/a.ts"]), /Missing subject/);

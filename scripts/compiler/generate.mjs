@@ -1,5 +1,5 @@
 import { identity, platformFiles } from "../platform/files.mjs";
-import { emitted, prepared, providers, position, write } from "../project.mjs";
+import { declaredFunctions, emitted, prepared, providers, position, write } from "../project.mjs";
 import { formats } from "@tsonic/host/build";
 
 function verify(evidence, reviewed) {
@@ -34,7 +34,7 @@ export async function generate(api, program, { declarations, interfaces }, { dir
     const request = prepared(api, program, choices);
     const unused = linkPlatform(api, options, request, evidence);
     // The frontend alone does not use the functions on text.
-    if (interfaces.length === 1) for (const name of Object.keys(formats().rules)) unused.delete(name);
+    if (interfaces.length === 1) for (const name of declaredFunctions(formats().text)) unused.delete(name);
     if (unused.size !== 0) throw new Error("Unexpected platform exports " + [...unused].join(", "));
     const project = emitted(api, request, options);
     await write(destination, project, { extra: files });

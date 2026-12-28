@@ -74,10 +74,9 @@ export function main(): void {
     }
     throw new Error("missing failure");
 }`);
-    writeFileSync(join(cwd, "src/native.ts"), "export declare function fail(): void;");
-    writeFileSync(join(cwd, "src/native.rules.json"), JSON.stringify({
-        fail: { fails: true, thread: "program", reenters: false, requires: "nothing", inputs: [] }
-    }));
+    writeFileSync(join(cwd, "src/native.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ fails: true, thread: "program", reenters: false, requires: "nothing" }));
+export declare function fail(): void;`);
     writeFileSync(join(cwd, "src/native.mjs"), `import { readFileSync } from "node:fs";
 export function fail() { readFileSync(new URL("missing", import.meta.url)); }`);
     run(cwd, [command, "build"]);
@@ -106,11 +105,10 @@ export function main(): void {
 test("a reached foreign symbol has no JavaScript ABI", () => {
     const cwd = project(`import { value } from "./native";
 export function main(): void { unsafe(() => value()); }`);
-    writeFileSync(join(cwd, "src/native.ts"), "export declare function value(): void;");
-    writeFileSync(join(cwd, "src/native.rules.json"), JSON.stringify({
-        value: { foreign: { archive: "math", symbol: "value" }, fails: false, thread: "any", reenters: false,
-            requires: { text: "Run with the process ready." }, inputs: [] }
-    }));
+    writeFileSync(join(cwd, "src/native.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ foreign: { archive: "math", symbol: "value" }, fails: false, thread: "any",
+    reenters: false, requires: { text: "Run with the process ready." } }));
+export declare function value(): void;`);
     const settings = { main: "src/main.ts", targets: ["js"], archives: { math: { linux: "lib/libmath.a" } } };
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify(settings));
     assert.match(run(cwd, [command, "build"], { status: 1 }).stderr, /JS_PROVIDER.*foreign archive/s);

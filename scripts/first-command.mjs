@@ -5,7 +5,7 @@ import { writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { hostFingerprint, hostSteps, libraryLinks, pathTo, planned, readLibraries } from "../command/reader.mjs";
-import { commandExports, commandSources, hostRole, root, rulesText } from "./command-package.mjs";
+import { commandExports, commandSources, hostRole, root } from "./command-package.mjs";
 import { accepted, collect, compilerImports, emitted, prepared, providers, position, write } from "./project.mjs";
 
 const { state } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
@@ -31,9 +31,7 @@ export function installedSources(packages, projectSource = () => null) {
         const variant = path.replace(/\.ts$/, ".js.ts");
         const selected = existsSync(variant) ? variant : path;
         if (!existsSync(selected)) return null;
-        const bytes = readFileSync(selected), rules = selected.replace(/\.ts$/, ".rules.json");
-        const named = existsSync(rules) ? { text: bytes.toString(), rules: JSON.parse(readFileSync(rules, "utf8")) } : null;
-        files.set(path, { instance, module, bytes, named, autoImport: settingsOf(instance, packages.get(instance)).autoImport });
+        files.set(path, { instance, module, bytes: readFileSync(selected), named: null, autoImport: settingsOf(instance, packages.get(instance)).autoImport });
         return files.get(path);
     }
     function selected(instance, specifier) {
@@ -106,10 +104,10 @@ function linkHosts(api, options, project, sites, supplied) {
     for (const site of sites) {
         if (site.runtime !== null || supplied.has(site.id) || site.instance !== program) continue;
         const row = sources.get(site.source);
-        if (!row?.native || row.rules === null) continue;
+        if (!row?.native) continue;
         const role = hostRole(row);
         if (!hosts.has(site.source)) {
-            const fingerprint = hostFingerprint(row.text, rulesText(row.rules));
+            const fingerprint = hostFingerprint(row.text);
             hosts.set(site.source, { role, fingerprint, operations: [] });
         }
         const { id, name, declaringClass, constructs, method, plain } = site;
@@ -136,7 +134,7 @@ export async function firstCommand(api, directory, place, { exports, further = [
     const packages = new Map([[node, installed]]);
     const { source, library: imported, requests } = installedSources(packages, (instance, module) => {
         const row = sources.get(module);
-        return row === undefined ? null : { instance, module, bytes: Buffer.from(row.text), autoImport: compilerImports, named: row.rules === null ? null : row };
+        return row === undefined ? null : { instance, module, bytes: Buffer.from(row.text), autoImport: compilerImports, named: null };
     });
     let modules = [], uses = [];
     const project = await collect(api, false, selected.map(([path]) => source(program, path)), {

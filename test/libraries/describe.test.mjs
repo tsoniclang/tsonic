@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { Reader } from "../../command/reader.mjs";
+import { commandSources } from "../../scripts/command-package.mjs";
 import { answerSteps, linkSteps } from "../../command/steps.mjs";
 import { support, supported } from "../../command/support.mjs";
 import { describe, find } from "../../libraries/describe.mjs";
@@ -199,18 +200,26 @@ test("reader refusals keep the first selected provider even when a declaration h
     assert.deepEqual(rows, [["refuse", sites[0].name + " of " + instance + " is in a copy of sample that the output cannot load.", sites[0].id]]);
 });
 
-test("a compiler host assignment cannot authorize a changed source or changed rules", () => {
-    const folder = installed(), path = "frontend/platform/list.ts";
-    const base = join(folder, "src/frontend/platform");
-    mkdirSync(base, { recursive: true });
+test("a private compiler host requires the original source including its native claims", async () => {
+    const folder = installed(), path = "backend/command/reader.ts";
+    const source = join(folder, "src", path);
+    mkdirSync(join(folder, "src/backend/command"), { recursive: true });
     writeFileSync(join(folder, "package.json"), JSON.stringify({
-        name: "tsonic-js", private: true, type: "module", tsonicCompilerHosts: { [path]: "platform" },
+        name: "tsonic-js", private: true, type: "module", tsonicCompilerHosts: { [path]: "reader" },
     }));
-    writeFileSync(join(base, "list.ts"), "export declare function appendRow(): void;");
-    writeFileSync(join(base, "list.rules.json"), "{}");
-    const reader = new Reader();
-    reader.read(folder);
-    reader.site("project/" + path + "#appendRow", "project", path, "appendRow");
-    reader.link(folder);
-    assert.ok(!reader.steps().some(([action]) => action === "function"));
+    const hosts = new Map(JSON.parse(readFileSync(new URL("../../dist/compiler/hosts.json", import.meta.url), "utf8")));
+    const { id, name } = hosts.get(path).operations[0];
+    const { text } = (await commandSources()).get(path);
+    function bound(contents) {
+        writeFileSync(source, contents);
+        const reader = new Reader();
+        reader.read(folder);
+        reader.site(id, "project", path, name);
+        reader.link(folder);
+        assert.ok(reader.steps().some(([action, file]) => action === "inputFile" && file === source));
+        return reader.steps().some(([action, key]) => action === "function" && key === id);
+    }
+    assert.equal(bound(text), true);
+    assert.equal(bound(text.replace('"program"', '"any"')), false);
+    assert.equal(bound("export declare function appendRow(): void;"), false);
 });

@@ -12,8 +12,8 @@ const native = `
     export function later(n) { return new Promise(done => setTimeout(done, 5, n)); }
     export function never() { return new Promise(() => {}); }
 `;
-const declared = moduleOf("events", [{ declaration: "note(code: int32): void", rules: { inputs: [{ escapes: "no" }] } },
-    { declaration: "later(n: int32): Task<int32>", rules: { inputs: [{ escapes: "no" }] } }, { declaration: "never(): Task<int32>", rules: { inputs: [] } }]);
+const declared = moduleOf("events", [{ declaration: "note(code: int32): void", parameters: { code: { escapes: "no" } } },
+    { declaration: "later(n: int32): Task<int32>", parameters: { n: { escapes: "no" } } }, { declaration: "never(): Task<int32>" }]);
 const common = `import { note, later, never } from "./events.js";
 class Token { id: int32; constructor(n: int32) { this.id = n; } @drop dispose(this: mut<Token>): void { note(this.id); } }
 `;

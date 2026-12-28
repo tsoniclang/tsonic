@@ -5,8 +5,7 @@ import { targetSources } from "@tsonic/host/build";
 
 const instance = "@tsonic/javascript";
 
-// The exported frontend: { sources, roots, modules }. The modules are those of its functions without a body, with their
-// text and rules.
+// The portable inventory includes the exact text of the platform modules reviewed for this build.
 async function inventory(input) {
     const spec = JSON.parse(await readFile(join(input, "project.json"), "utf8"));
     if (JSON.stringify(spec.sources) !== JSON.stringify(spec.roots) || spec.packageInstance !== "@tsonic/host") {
@@ -18,18 +17,20 @@ async function inventory(input) {
 // The compiler as a project. Every file is a root, so all bodies are checked. `combined` adds the files of this repository.
 export async function compilerProject(api, input, combined) {
     const spec = await inventory(input), host = spec.packageInstance;
-    const declared = new Map(spec.modules.map(row => [row.source, row]));
+    const declared = new Map(spec.modules.map(row => [row.source, row.text]));
     if (declared.size !== spec.modules.length) throw new Error("Duplicate platform declaration");
     const roots = [], mappings = new Map();
-    const add = (owner, path, bytes, named) => roots.push({ instance: owner, module: path, bytes, named });
+    const add = (owner, path, bytes) => roots.push({ instance: owner, module: path, bytes, named: null });
     for (const path of spec.sources) {
         if (!/^(?:[a-z0-9-]+\/)*[a-z0-9-]+\.ts$/.test(path)) throw new Error("Invalid portable root " + path);
-        add(host, path, await readFile(join(input, "src", path)), declared.get(path) ?? null);
+        const bytes = await readFile(join(input, "src", path));
+        if (declared.has(path) && !bytes.equals(Buffer.from(declared.get(path)))) throw new Error("Changed platform declaration " + path);
+        add(host, path, bytes);
         declared.delete(path);
     }
     if (declared.size !== 0) throw new Error("Incomplete platform declarations");
     if (combined) {
-        await targetSources(new URL("../..", import.meta.url), (path, bytes, named) => add(instance, path, bytes, named),
+        await targetSources(new URL("../..", import.meta.url), (path, bytes) => add(instance, path, bytes),
             (specifier, path) => mappings.set(specifier, { instance: host, module: path }));
     }
     // Every file is a root, so the only questions are the names `@folder/name` of the frontend.

@@ -25,9 +25,8 @@ function closure(files, first) {
 }
 
 async function program(api, { files, spec }) {
-    const named = new Map(spec.modules.map(row => [row.source, row]));
     const roots = closure([...files, mistakes], wanted.map(([path]) => path)).map(({ path, bytes }) => ({
-        instance: spec.packageInstance, module: path, bytes, autoImport: compilerImports, named: named.get(path) ?? null,
+        instance: spec.packageInstance, module: path, bytes, autoImport: compilerImports, named: null,
     }));
     return accepted(api, await collect(api, false, roots, {}));
 }
