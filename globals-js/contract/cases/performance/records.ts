@@ -2,6 +2,8 @@ import { performance, PerformanceEntry, PerformanceMarkOptions, PerformanceMeasu
 import { console } from "js:console";
 
 function checkEntryAndMark(markName: string, sampleName: string, sampleType: string): PerformanceMarkOptions {
+    const detail = new PerformanceEntry(sampleName, sampleType, 3.5, 2.25, "detail");
+    if (detail.detail !== "detail") throw new Error("entry detail");
     const sample = new PerformanceEntry(sampleName, sampleType, 3.5, 2.25);
     if (sample.name !== sampleName || sample.entryType !== sampleType || sample.startTime !== 3.5 || sample.duration !== 2.25) throw new Error("unexpected PerformanceEntry");
 

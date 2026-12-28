@@ -9,6 +9,16 @@ function intervals(): void {
     performance.mark("start", mark);
     mark.startTime = 20.0;
     performance.mark("finish", mark);
+    let measured = new PerformanceMeasureOptions();
+    measured.startMark = "start";
+    measured.endMark = "finish";
+    measured.detail = "sample";
+    const result = performance.measure("named", measured);
+    const saved = performance.getEntriesByName("named");
+    if (result.duration !== 10.0 || result.detail !== "sample" || saved[0].detail !== "sample") {
+        throw new Error("named endpoints");
+    }
+    performance.clearMeasures("named");
     const marks = performance.getEntriesByName("start", "mark");
     if (marks[0].startTime !== 10.0 || marks[1].startTime !== 30.0) throw new Error("order");
     if (performance.measure("span", "start", "finish").duration !== 10.0) throw new Error("latest");

@@ -207,7 +207,7 @@ function touch(owner: Weak<Endpoint>, wire: Shared<Wire>, replaceTimer: boolean)
             guard.value.refresh();
             return;
         }
-        guard.value.close();
+        guard.value.cancel();
         guard.value = null;
     }
     if (delay === 0 || wire.value.destroyed.load()) return;

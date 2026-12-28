@@ -153,6 +153,7 @@ Result 3 records a distinct capability. Result 4 records the separate call forms
 | `common:gpu/shape` | `Grid (groups, threads, constructor)`, `Triple (x, y, z, constructor)`, `line`, `plane`, `space` | 3 | The device implementation carries access rights, geometry or completion through the backend boundary. |
 | `common:gpu/transfer` | `Staging (constructor, count, load, store, issue, receive)`, `copyTo`, `download`, `downloadInto`, `empty`, `fill`, `upload`, `writeTo` | 3 | The device implementation carries access rights, geometry or completion through the backend boundary. |
 | `common:hash/compare` | `timingSafeEqual` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
+| `common:hash/compress` | `compress` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
 | `common:hash/derive` | `hkdf`, `pbkdf2` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
 | `common:hash/digest` | `digest` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
 | `common:hash/engine` | `Engine (constructor, copy, update, digest)` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
@@ -167,6 +168,7 @@ Result 3 records a distinct capability. Result 4 records the separate call forms
 | `common:hash/sha1` | `sha1` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
 | `common:hash/sha2` | `initial`, `shaLarge`, `shaSmall` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
 | `common:hash/sha256` | `Sha256 (constructor, update, digest)`, `sha256` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
+| `common:hash/wide` | `largeBlocks` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
 | `common:hash/words` | `append`, `bigWord`, `littleWord` | 3 | The hash implementation separates incremental state, single-message selection and portable fallback rounds. |
 | `common:host-failure` | `claim`, `damaged`, `hostFailure` | 3 | The runtime supplies report inspection and once-only failure handling. |
 | `common:http2/engine` | `NativeEvent (kind, id, code, constructor, bytes, fields)`, `NativeSession (state, constructor)`, `eventBytes`, `eventCode`, `eventFields`, `eventKind`, `eventStream`, `nativeConsume`, `nativeData`, `nativeFeed`, `nativeGoaway`, `nativeHeaders`, `nativeNext`, `nativeOutput`, `nativePing`, `nativeReset`, `nativeSession`, `nativeSettings`, `nativeSubmit` | 3 | Wire state and header compression implement a multiplexed session. |

@@ -93,7 +93,7 @@ portable wrapper here: `fetch`, `Headers`, `Request`, `Response`, `Blob`,
 `AbortSignal`, `Event`, `EventTarget`, `WebSocket`, `ReadableStream`,
 `WritableStream`, `TransformStream`, `CompressionStream`,
 `DecompressionStream`, `setTimeout`, `setInterval`, `setImmediate`,
-`clearTimeout`, `clearInterval`, `clearImmediate`, `queueMicrotask`,
+`queueMicrotask`,
 `performance`, `PerformanceObserver`, `crypto`, `TextEncoder`, `TextDecoder`,
 `Date`, `Math`, `console`, URI/base64 and numeric globals.
 

@@ -1,6 +1,5 @@
 export const EOL: string;
 export const devNull: string;
-export function arch(): string;
 export function availableParallelism(): number;
 export function cpus(): {
     model: string;
@@ -14,7 +13,6 @@ export function homedir(): string;
 export function hostname(): string;
 export function loadavg(): number[];
 export function machine(): string;
-export function platform(): string;
 export function release(): string;
 export function setPriority(pidOrPriority: number, priority?: number): void;
 export function tmpdir(): string;

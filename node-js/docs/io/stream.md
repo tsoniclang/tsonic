@@ -185,6 +185,8 @@ Host callbacks never implement pipeline policy or program transformations.
 
 ## Waiting, termination and platform callbacks
 
+Call `await endpoint.finished()` on a retained endpoint. Use `finished(move(endpoint))` when the task itself must keep the endpoint alive until it settles.
+
 The first end request reserves its turn in the same queue as writes.
 Further end calls wait for the result of that request. Explicit close fails
 the outstanding operations with `ERR_STREAM_PREMATURE_CLOSE`. A promise
