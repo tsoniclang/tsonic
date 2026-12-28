@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+export const heap = `#[path = ${JSON.stringify(fileURLToPath(new URL("./heap.rs", import.meta.url)))}] pub mod heap;
+use std::sync::atomic::Ordering::Relaxed;`;
+
 export const runtime = process.env.TSONIC_RUST_TEST_RUNTIME ?? fileURLToPath(new URL("../../dist/runtime", import.meta.url));
 
 // This manifest belongs to the test client. The backend emits only source.

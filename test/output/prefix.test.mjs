@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { runClient } from "../support/build.mjs";
+import { heap, runClient } from "../support/build.mjs";
 import { emit } from "./source.mjs";
 
 const marker = `
@@ -44,13 +44,12 @@ test("granted text and list prefixes grow linearly and end every owner on either
         exercise("text", ' = ""', 's = s + (last || i % 2 === 0 ? part(fail) : ".");', "s.byteCount") +
         exercise("list", ": int32[] = []", "s = [...s, item(fail)];", "s.count"));
     assert.equal(diagnostic, null);
-    const heap = readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8");
     runClient(project, `
 ${heap}
 fn run(grow: fn(u32, i32) -> u32, n: u32, when: i32) -> usize {
-    let before = REQUESTED.load(Relaxed);
+    let before = heap::REQUESTED.load(Relaxed);
     let observed = grow(n, when);
-    let allocated = REQUESTED.load(Relaxed) - before;
+    let allocated = heap::REQUESTED.load(Relaxed) - before;
     let installed = if when == 1 { n - 1 } else { n };
     assert_eq!(observed / 10000, installed);
     assert_eq!(observed % 10000, n);
@@ -80,11 +79,11 @@ export function grow(n: int32, fail: boolean): int32[] {
 }`);
     assert.equal(diagnostic, null);
     runClient(project, `
-${readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8")}
+${heap}
 fn main() {
-    let before = ALLOCATIONS.load(Relaxed);
+    let before = heap::ALLOCATIONS.load(Relaxed);
     let xs = library::grow(1024, false);
-    let allocations = ALLOCATIONS.load(Relaxed) - before;
+    let allocations = heap::ALLOCATIONS.load(Relaxed) - before;
     assert_eq!(xs.len(), 2048);
     for i in 0..1024 { assert_eq!(&xs[2*i..2*i+2], &[i as i32, 42]); }
     assert!(allocations <= 12, "{allocations} allocations");
@@ -117,13 +116,13 @@ test("joining a single text suffix allocates only the geometric destination buff
     const { project, diagnostic } = emit(growth);
     assert.equal(diagnostic, null);
     runClient(project, `
-${readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8")}
+${heap}
 fn main() {
     let piece = tsonic_runtime::Text::from("x");
     for grow in [library::localText, library::fieldText] {
-        let before = REQUESTED.load(Relaxed);
+        let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(grow(4096, &piece), 4096);
-        let size = REQUESTED.load(Relaxed) - before;
+        let size = heap::REQUESTED.load(Relaxed) - before;
         assert!(size > 0 && size < 3 * 4096, "allocated {size} bytes");
         assert_eq!(piece.as_str(), "x");
     }

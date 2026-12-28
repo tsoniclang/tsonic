@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import * as api from "@tsonic/rust";
 import { shared } from "../support/adapter.mjs";
-import { runClient } from "../support/build.mjs";
+import { heap, runClient } from "../support/build.mjs";
 
 const { build } = await shared("current.mjs");
 const { limits } = await shared("read.mjs");
@@ -74,7 +73,7 @@ mod native {
     }
 }`;
     runClient(project, `
-${readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8")}
+${heap}
 fn main() {
     tsonic_runtime::start::enter(|| {
         check();
@@ -83,9 +82,9 @@ fn main() {
 }
 fn check() {
     for pass in [false, true] {
-        let before = REQUESTED.load(Relaxed);
+        let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(library::networkInterfaces(pass).unwrap(), 4096);
-        assert_eq!(REQUESTED.load(Relaxed) - before, 4096 * size_of::<std::sync::Once>());
+        assert_eq!(heap::REQUESTED.load(Relaxed) - before, 4096 * size_of::<std::sync::Once>());
     }
 }`);
 });

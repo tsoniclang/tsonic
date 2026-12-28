@@ -397,17 +397,3 @@ test/support/boundary/native.rs	recorded	fn recorded(at: *mut (), n: i32, action
 test/support/boundary/native.rs	run	unsafe { (action.call())(action.environment()) }
 test/support/emission.mjs	input	return "unsafe { tsonic_runtime::Borrowed::bind(" + inner + ") }";
 test/support/emission.mjs	invocation	const handle = entry.task ? "unsafe { " + task + ".transfer() }" : task;
-test/support/heap.rs	GlobalAlloc	unsafe impl GlobalAlloc for Checked {
-test/support/heap.rs	alloc	let value = unsafe { System.alloc(layout) };
-test/support/heap.rs	alloc	let value = unsafe { allocate(layout) };
-test/support/heap.rs	alloc	unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-test/support/heap.rs	allocate	let base = unsafe { System.alloc(full) };
-test/support/heap.rs	allocate	let value = unsafe { base.add(offset) };
-test/support/heap.rs	allocate	unsafe fn allocate(layout: Layout) -> *mut u8 {
-test/support/heap.rs	allocate	unsafe {
-test/support/heap.rs	dealloc	unsafe fn dealloc(&self, value: *mut u8, layout: Layout) {
-test/support/heap.rs	dealloc	unsafe {
-test/support/heap.rs	dealloc	unsafe {
-test/support/heap.rs	release	let header = unsafe { value.cast::<Header>().sub(1).read() };
-test/support/heap.rs	release	unsafe fn release(value: *mut u8, layout: Layout) {
-test/support/heap.rs	release	unsafe {

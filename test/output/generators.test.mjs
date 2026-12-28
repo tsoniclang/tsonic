@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
-import { runClient } from "../support/build.mjs";
+import { heap, runClient } from "../support/build.mjs";
 import { emit } from "./source.mjs";
 
-const heap = readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8");
 
 for (const exposed of [false, true]) {
     test("recursive delegation runs without nested frames, public maker = " + exposed, () => {
@@ -29,10 +27,10 @@ for (const exposed of [false, true]) {
 ${heap}
 fn main() {
     tsonic_runtime::start::enter(|| {
-        let before = REQUESTED.load(Relaxed);
+        let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(library::read(4, false)?, 4321);
         assert_eq!(library::read(4, true)?, 4);
-        assert_eq!(REQUESTED.load(Relaxed), before);
+        assert_eq!(heap::REQUESTED.load(Relaxed), before);
         ${exposed ? `
         use tsonic_runtime::sequence::Advance;
         let mut xs = unsafe { library::outer(4)?.transfer() };
@@ -207,9 +205,9 @@ test("a conditional yield uses the same producer from inside and outside the mod
 ${heap}
 fn main() {
     tsonic_runtime::start::enter(|| {
-        let before = REQUESTED.load(Relaxed);
+        let before = heap::REQUESTED.load(Relaxed);
         assert_eq!(library::sum(1000)?, 332667);
-        assert_eq!(REQUESTED.load(Relaxed), before);
+        assert_eq!(heap::REQUESTED.load(Relaxed), before);
         let mut stream = unsafe { library::values(1000).transfer() };
         let mut answer = 0;
         loop {

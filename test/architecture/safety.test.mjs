@@ -3,17 +3,34 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, matchesGlob } from "node:path";
 import { emit } from "../output/source.mjs";
 
 const register = "test/architecture/remaining.tsv";
 const shared = process.env.TSONIC_UNSAFE_EXCEPTIONS ?? "/shared/tsonic-reports/12-lowering/unsafe-exceptions.md";
 
-// Each entry needs an exact decision, its own isolated site and a proof test.
-// None of the outstanding sites qualifies by virtue of its spelling.
-const approved = new Map();
+async function approvals(decisions) {
+    const entries = [];
+    let active;
+    for (const row of lines(await readFile("test/architecture/approved.tsv", "utf8"))) {
+        if (row.startsWith("|")) {
+            assert.ok(decisions.includes(row), row);
+            active = row;
+        } else {
+            assert.ok(active, row);
+            if (active.startsWith("| Rust, tests only |")) assert.ok(row.startsWith("test/support/heap.rs\t"));
+            entries.push([row, active]);
+        }
+    }
+    const result = new Map(entries);
+    assert.equal(result.size, entries.length);
+    return result;
+}
 
 function cases(text) {
-    return text.split("\n").filter(line => line.startsWith("| Rust |"));
+    return text.split("\n").filter(line => /^\| Rust(?:, tests only)? \|/.test(line));
 }
 
 function inventory(file, text) {
@@ -42,6 +59,7 @@ async function sources() {
             if (!/\.(?:rs|ts|mjs)$/.test(file) || path.startsWith("target/")) continue;
             if (file.startsWith("test/architecture/") && !path.endsWith(".rs")) continue;
             const text = await readFile(file, "utf8");
+            if (folder !== "test") assert.doesNotMatch(text, /heap\.rs|#\[global_allocator\]/, file);
             const found = inventory(file, text);
             if (folder === "runtime" && !found.length && path !== "lib.rs" && path.endsWith(".rs")) {
                 assert.match(text, /^#!\[forbid\(unsafe_code\)\]$/m, file);
@@ -101,6 +119,7 @@ test("remaining Rust sites and the exact approved cases", async t => {
     if (existsSync(shared) || process.env.TSONIC_UNSAFE_EXCEPTIONS) {
         assert.deepEqual(decisions, cases(await readFile(shared, "utf8")));
     }
+    const approved = await approvals(decisions);
     const remaining = lines(await readFile(register, "utf8"));
     for (const [key, decision] of approved) {
         assert.ok(decisions.includes(decision), key);
@@ -132,4 +151,24 @@ mod child {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /E0453/);
     assert.match(result.stderr, /usage of an .unsafe. block/);
+});
+
+test("the test allocator rejects layout mismatches and stays out of products", async () => {
+    const { files } = JSON.parse(await readFile("package.json", "utf8"));
+    for (const pattern of files) {
+        for (const path of ["test", "test/support", "test/support/heap.rs"]) {
+            assert.ok(!matchesGlob(path, pattern), pattern);
+        }
+    }
+    const dir = await mkdtemp(join(tmpdir(), "rust-heap-"));
+    const bin = join(dir, "heap");
+    const limits = { encoding: "utf8", timeout: 30000, maxBuffer: 1024 * 1024 };
+    const build = spawnSync("rustc", ["--edition=2024", "--test", "test/support/heap.rs", "-o", bin], limits);
+    assert.ifError(build.error);
+    assert.equal(build.status, 0, build.stderr);
+    const check = spawnSync(bin, ["--test-threads=1"], limits);
+    assert.ifError(check.error);
+    assert.equal(check.status, 0, check.stderr);
+    assert.match(check.stdout, /rejects_incorrect_size_and_alignment_without_deallocating .* ok/);
+    assert.match(check.stdout, /system_block_keeps_the_requested_alignment .* ok/);
 });

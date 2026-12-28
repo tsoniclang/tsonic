@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as api from "@tsonic/rust";
 import { sourceProject } from "../support/adapter.mjs";
 import { emit, checkClient } from "./source.mjs";
-import { runClient } from "../support/build.mjs";
+import { heap, runClient } from "../support/build.mjs";
 
 for (const conditional of [false, true]) {
     test("a moved capture is refilled before the next call, conditional = " + conditional, () => {
@@ -509,13 +508,13 @@ test("a single integer and the byte count of a temporary slice use direct runtim
     assert.match(code, /Text::integer\(/);
     assert.match(code, /position::slice_byte_count\(.*"main.ts:6:50"/);
     assert.match(code, /position::slice\(.*"main.ts:12:50"/);
-    runClient(project, `${readFileSync(new URL("../support/heap.rs", import.meta.url), "utf8")}
+    runClient(project, `${heap}
 fn main() {
     use tsonic_runtime::Text;
     let value = Text::from(format!("{{{}}}", "λ".repeat(4096)).as_str());
-    let baseline = ALLOCATIONS.load(Relaxed);
+    let baseline = heap::ALLOCATIONS.load(Relaxed);
     let count = library::cut(&value, &value).unwrap();
-    assert_eq!(baseline, ALLOCATIONS.load(Relaxed));
+    assert_eq!(baseline, heap::ALLOCATIONS.load(Relaxed));
     assert_eq!(count, 8193);
     assert_eq!(library::keep(&value, &value).unwrap().as_str().len(), count as usize);
     for (text, other) in [("{}", "{x}"), ("}{", "}{")] {
