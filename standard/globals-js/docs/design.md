@@ -310,8 +310,8 @@ operations. Do not split a host-backed class solely to share a declaration.
 ### Native source checks
 
 Run `npm run check:native` with the shared compiler checkout beside this
-repository or set `TSONIC_ROOT` to that checkout. The test in
-`test/architecture/native-files.test.mjs` calls `checkNativeFiles` from
+repository or set `TSONIC_ROOT` to that checkout. The repository check in
+`../../test/architecture/native-files.test.mjs` calls `checkNativeFiles` from
 the compiler's `test/architecture/native-files.mjs` under LLD 12.
 It holds two literal lists covering the entire repository, including
 tests. Approved rows require the decision of all three core reviewers.
@@ -319,6 +319,13 @@ The list starts empty. Remaining rows freeze unapproved files by path,
 physical line count and SHA-256. Remove a row with its file or move it
 to approved after a decision. Never add a remaining row. Reject C.
 Before publication reject any remaining file in the package payload.
+
+The package check in `test/architecture/native-files.test.mjs` accepts
+only ets, rules and JavaScript files in src. Keep the payload limited
+to that directory and the Tsonic manifest. The provider uses Node alone.
+Reject external packages in every dependency section and in the lock,
+including declarations and test dependencies. Run both checks before
+publication. Resolve the compiler and test reader beside libs.
 
 ### Files of architecture
 
