@@ -24,6 +24,7 @@ export class Forms {
     readonly bounds: Bounds;
     readonly loans: Loans;
     readonly owner: string;
+    readonly scalarOwner: boolean;
     private readonly parent: uint32;
     readonly implicit: Set<string>;
     choice: AddressChoice;
@@ -36,6 +37,7 @@ export class Forms {
         this.doc = doc;
         this.homes = homes;
         this.owner = owner;
+        this.scalarOwner = doc.json.key(parent) === "primitive";
         this.parent = parent;
         this.loans = new Loans(doc.json, doc.json.get(doc.json.get(fn, "sig"), "inputs"), parent);
         this.bounds = new Bounds(doc, homes, doc.json.get(fn, "generics"), fn === parent);
@@ -132,6 +134,7 @@ export class Forms {
             }
             return move(form);
         }
+        if (name === "Self" && this.scalarOwner) return primitive(this.owner, side);
         if (name === "Self") return this.owner.isEmpty ? missing("unbound Self") : direct(this.owner, false);
         const text = spelling(name);
         for (const variable of this.bounds.names) if (variable === text) return direct(text, false);

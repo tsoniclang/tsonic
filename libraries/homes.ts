@@ -74,6 +74,7 @@ export class Homes {
         let seen = new Set<uint32>();
         seen.add(doc.root);
         this.visit(doc, doc.root, alias, seen);
+        this.primitives(doc, alias);
         let modules = new Map<string, uint32>();
         let at: uint32 = 0;
         while (at < this.entries.count) {
@@ -94,6 +95,28 @@ export class Homes {
             let active = new Set<uint32>();
             active.add(item);
             this.visit(doc, item, path, active);
+        }
+    }
+
+    // Primitive items share a name with a module of constants. Retain
+    // the root primitive item, including std's own inherent impls.
+    private primitives(this: mut<Homes>, doc: Document, root: string): void {
+        const module = root + "::primitive";
+        const core = root === "core" && doc.json.field(doc.root, "name") === "core";
+        if (!core && !(this.standard && (this.redirects.get(module) ?? "") === "core::primitive")) return;
+        let items = new Map<string, uint32>();
+        for (const entry of this.entries) {
+            if (entry.module === root && doc.json.key(doc.inner(entry.item)) === "primitive") {
+                items.set(entry.name, entry.item);
+            }
+        }
+        if (items.count === 0) return;
+        this.modules.add(module);
+        for (const item of items) {
+            const path = module + "::" + item.key;
+            this.paths.set(item.value, path);
+            this.owners.set(item.value, module);
+            this.entries.add(new Home(item.value, module, item.key));
         }
     }
 
@@ -133,6 +156,7 @@ export class Homes {
                 const id = j.field(inner, "id");
                 item = doc.item(id);
                 const kind = doc.kind(id);
+                if (item === 0 && module === "core::primitive" && id.isEmpty && j.field(inner, "source") === name) continue;
                 if (kind === "proc_derive") { this.derives.add(module + "::" + name); }
                 if (item === 0 && (kind === "module" || kind === "struct" || kind === "enum" || kind === "trait")) {
                     const path = doc.canonical(id);
