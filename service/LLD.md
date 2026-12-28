@@ -1,0 +1,52 @@
+# Platform service
+
+## Package boundary
+
+Follow shared part 21 section 12 and the [author tool](../host/HLD.md).
+C# and Mojo pin one installation of `@tsonic/service` at 0.3.0. It supplies
+`service:`. Rust and JavaScript do not depend on it. This package never
+imports common. One checked Rust project supplies the public operations.
+Keep the generator independent of the platform. Its checked export and
+failure plans govern the readers, signatures, lifetimes and errors.
+
+## Selection
+
+Keep the platform selection in this directory. In `selection.mjs` select
+`clock.now`, descriptor `readAt`, `writeAt`, `readSome`, `writeSome`,
+`statFile` and `waitReady`, and file operations `statNumbers`, `readLink`,
+`removeFile`, `removeFolder`, `removeTree`, `rename`, `createLink` and
+`createDirectory`. The source paths are relative to the Rust producer.
+Use the same roots for checking the emitted export list. The separate
+[network selection](../platform-rust/network-service.md) in `network.mjs`
+serves the network trials until its suppliers pass together.
+
+## Staging
+
+Track the selection, staging code, package manifest and documentation.
+The package file list in order is `src`, `tsonic.json`, `lib/linux` and
+`lib/macos`. Ignore generated sources and adjacent rules, platform settings
+and native artifacts. A development trial can stage one system outside the
+repository. It cannot supply a release.
+
+In `stage.mjs` prepare a checked build with the two systems, the two
+consumers and the selected platform package identity. Check the roots
+against the emitted module and export names. Use the author tool to stage
+one system and combine both. Require byte-identical readers, rules and
+settings and both native pairs. Check the generated package identity and
+version against the tracked manifest. Stage only those generated trees
+in a fresh service checkout and write the settings last. Refuse an
+existing output. Leave the tracked manifest, producer and generator alone.
+Never include selection, staging code, object files or the Rust project
+in the installed package.
+
+## Checks
+
+Use the [pair test](../test/contracts/platform/together.mjs) for the clock,
+descriptor operations and coexistence with an unrelated library. In
+`test/contracts/platform/files.mjs` call all eight filesystem operations
+in a fresh directory. Check link argument order, UTF-8, file identity,
+metadata with and without following a link, rename, directory mode and
+the original error for absent names. Exercise both the archive and its
+companion. Check the tracked selection, rejection of missing or extra
+exports, wrong package, incomplete systems and pre-existing outputs before
+accepting a release.

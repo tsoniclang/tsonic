@@ -16,7 +16,7 @@ Use ordinary producer modules in `src/bridge` and consumer modules in
 without class conversions from their original modules. Place those readers at
 private paths and re-export the unchanged operations from the consumer modules.
 Keep the conversion readers private too. The package selection in
-`service/network.mjs` gives the producer roots and the author settings for
+[`../service/network.mjs`](../service/LLD.md#selection) gives the producer roots and the author settings for
 resolution and sockets separately. Both use the same source classes. Sockets
 also require the installed `io` reader with its one checked Endpoint resource.
 
