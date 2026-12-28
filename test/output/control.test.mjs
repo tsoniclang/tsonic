@@ -5,6 +5,20 @@ import test from "node:test";
 import { runMojo, scratch } from "../support/build.mjs";
 import { projectsOf } from "../support/emission.mjs";
 
+function runOutput(files, label, program) {
+    const dir = scratch(label);
+    for (const file of files) {
+        const path = join(dir, file.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, file.text);
+    }
+    const main = join(dir, program === undefined ? "start.mojo" : "main.mojo");
+    if (program !== undefined) writeFileSync(main, program);
+    const result = runMojo(main, ["-I", resolve("dist/mojo")]);
+    assert.equal(result.code, 0, result.errors);
+    return result.out;
+}
+
 const source = `
 export function add(a: int32, b: int32, c: int32): int32 { return a + b * c; }
 function bump(n: mut<int32>): int32 { n += 10; return 1; }
@@ -43,14 +57,7 @@ test("the shared guard and the ordered reads give native expressions", () => {
 });
 
 test("the first operand and pending result keep their old values through later changes", () => {
-    const dir = scratch("control");
-    for (const file of files) {
-        const path = join(dir, file.path);
-        mkdirSync(dirname(path), { recursive: true });
-        writeFileSync(path, file.text);
-    }
-    const main = join(dir, "main.mojo");
-    writeFileSync(main, `from tsonic_program.app.entry import add, order, count, choose, last, both
+    const out = runOutput(files, "control", `from tsonic_program.app.entry import add, order, count, choose, last, both
 
 def main():
     print(add(2, 3, 4), count(0), count(3))
@@ -64,9 +71,7 @@ def main():
     var second = both(False, n)
     print(first, second, n)
 `);
-    const result = runMojo(main, ["-I", resolve("dist/mojo")]);
-    assert.equal(result.code, 0, result.errors);
-    assert.equal(result.out, "14 1 4\n42 7 0\n2 11\n11 12\n1 2 14\n");
+    assert.equal(out, "14 1 4\n42 7 0\n2 11\n11 12\n1 2 14\n");
 });
 
 test("only stored fields supply origins to the running frame and the unopened inputs", () => {
@@ -98,14 +103,7 @@ export function collect(n: int32): int32 {
     assert.match(entry, /struct generate_inputs\(Unopened\):/);
     assert.match(entry, /struct generate_frame\[origin_r: ImmOrigin\]\(Stepped\):/);
     assert.match(entry, /Keep\[Pointer\[List\[Int32\], Self.origin_r\]\]/);
-    const dir = scratch("frame-fields");
-    for (const file of files) {
-        const path = join(dir, file.path);
-        mkdirSync(dirname(path), { recursive: true });
-        writeFileSync(path, file.text);
-    }
-    const main = join(dir, "main.mojo");
-    writeFileSync(main, `from tsonic_program.app.entry import score, collect
+    const out = runOutput(files, "frame-fields", `from tsonic_program.app.entry import score, collect
 from tsonic_runtime.frame import finish
 from tsonic_frames import newloop
 
@@ -122,7 +120,34 @@ def main():
     except failure:
         print("failed to end")
 `);
-    const result = runMojo(main, ["-I", resolve("dist/mojo")]);
-    assert.equal(result.code, 0, result.errors);
-    assert.equal(result.out, "38\n19\n");
+    assert.equal(out, "38\n19\n");
+});
+
+test("an index runs once and a failed bound stops the right hand side", () => {
+    const source = `
+function next(n: mut<uint32>): uint32 { const i = n; n += 1; return i; }
+function changed(n: mut<int32>): int32 { n += 1; return 33; }
+export function readAt(xs: int32[], n: mut<uint32>): int32 {
+    try { return xs[next(n)]; } catch (e) { return -1; }
+}
+export function store(xs: mut<int32[]>, i: uint32, n: mut<int32>): void {
+    try { xs[i] = changed(n); } catch (e) { }
+}
+export function main(): void {
+    let xs: int32[] = [7];
+    let i: uint32 = 0;
+    let count: int32 = 0;
+    if (readAt(xs, i) !== 7 || i !== 1) throw new Error("first read");
+    if (readAt(xs, i) !== -1 || i !== 2) throw new Error("second read");
+    store(xs, 1, count);
+    if (xs[0] !== 7 || count !== 0) throw new Error("failed store");
+    store(xs, 0, count);
+    if (xs[0] !== 33 || count !== 1) throw new Error("store");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.match(entry, /checkindex/);
+    assert.doesNotMatch(entry, /Pointer\[|UnsafeAnyOrigin|checkedelement/);
+    assert.equal(runOutput(files, "index"), "");
 });

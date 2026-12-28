@@ -18,7 +18,7 @@ import { negated } from "../control/control.js";
 import { binary, type ExpressionId, integer, invoke1 } from "../frame/expression.js";
 import { type Frame, literal, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
-import { bound } from "./list.js";
+import { bound } from "./element.js";
 import { find } from "./map.js";
 import { arithmetic, convert, operands, relation, single } from "../values/number.js";
 import { give, operand } from "../slots/operand.js";

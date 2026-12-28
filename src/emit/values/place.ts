@@ -17,7 +17,7 @@ import { runtimeAcknowledgedindex, runtimeLendmaybe, runtimeLendmaybebox, runtim
     runtimeUnionarm } from "../../runtime/catalog.js";
 import { Choice } from "../../tree/expression.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
-import { type Expression, Subscript } from "../../tree/expression.js";
+import { Subscript } from "../../tree/expression.js";
 import { absent, IntegerLiteral } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
 import { viewed } from "../adapters/view.js";
@@ -118,10 +118,6 @@ export function field(link: mut<Link>, source: Source, spot: Spot, position: uin
 
 // The index of an element: `Int(i)` for a list and a slice.
 function element(frame: mut<Frame>, source: Source, spot: Spot, step: ElementStep): ExpressionId {
-    if (step.bound !== null) {
-        const selected = frame.selections.lookup(step.bound, 0);
-        if (selected !== null) return new Id<Expression>(selected);
-    }
     const index = step.index;
     if (step.bound === null && is<Id<Slot>>(index)) {
         const item = frame.itemAt(index);

@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import type { Block } from "@core/storage/block";
 import { Build, ClosureBuild, Complete, Join } from "@core/operations/build";
 import { Call } from "@core/operations/call";
-import { Bound, Compute } from "@core/operations/compute";
+import { Compute } from "@core/operations/compute";
 import { Advance, Await, Background, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "@core/operations/control";
 import { type EdgeWay, wayClosed, wayEnded, wayNo, wayYes } from "@core/bodies/edge";
 import { appendRow, createList, popRow, rowCount } from "@platform/list";
@@ -25,7 +25,6 @@ import { build, complete, fieldValue, grow, prepare } from "./operations/build.j
 import { deviceChoice } from "./adapters/device.js";
 import { call } from "./operations/call.js";
 import { closure } from "./operations/closure.js";
-import { following } from "./operations/element.js";
 import { compute } from "./operations/compute.js";
 import { branch, discardTest, negated, repeat } from "./control/control.js";
 import { binary, type ExpressionId, integer, reference, take, truth } from "./frame/expression.js";
@@ -104,7 +103,6 @@ export class Writer {
             if (this.plan.points.within(id).any() && !is<Scope>(operation)) this.suspended(id, operation);
             else {
                 this.declarations.write(this.frame, this.source, this.plan.homes, id);
-                if (is<Bound>(operation)) this.frame.following = following(this.source, this.plan, id);
                 if (chain && position + 1 === block.count && is<Choose>(operation)) return id;
                 this.operation(id);
             }

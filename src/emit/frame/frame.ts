@@ -191,11 +191,9 @@ export class Frame {
     // The open expressions, in the order of their operations, and how many are inside each other in each of them.
     private open: List<Open>;
     private heights: Uint32Vector;
-    // The access that the bound in hand joins, and the checked elements by their bounds.
-    following: OperationId | null;
     private items: List<RoundItem>;
-    // Bound to element (0), saved pointer to base (1), input binding to place (2).
-    selections: PairIndex;
+    // Follow a named local reference back to its original place when ordering assignments.
+    private aliases: PairIndex;
     // What the current operation took, how much of it was read, its height, and whether all of it can be read late.
     private taken: List<Open>;
     private position: uint32;
@@ -204,9 +202,8 @@ export class Frame {
 
     constructor(link: mut<Link>, slots: uint32) {
         this.link = link;
-        this.following = null;
         this.items = createList<RoundItem>();
-        this.selections = new PairIndex();
+        this.aliases = new PairIndex();
         this.loop = null;
         this.visitor = null;
         this.stop = null;
@@ -270,6 +267,15 @@ export class Frame {
     isItem(value: ExpressionId): boolean {
         const count = rowCount(this.items);
         return count !== 0 && rowAt(this.items, count - 1).value.same(value);
+    }
+
+    alias(this: mut<Frame>, binding: Id<Binding>, value: ExpressionId): void {
+        this.aliases.insert(binding.position, 0, value.position);
+    }
+
+    original(binding: Id<Binding>): ExpressionId | null {
+        const index = this.aliases.lookup(binding.position, 0);
+        return index === null ? null : new Id<Expression>(index);
     }
 
     settle(this: mut<Frame>, slot: SlotId, value: ExpressionId): void { this.variables.replace(slot.position, value.position + 1); }

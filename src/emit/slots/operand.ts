@@ -90,23 +90,17 @@ export function passed(frame: mut<Frame>, source: Source, value: Taken, type: Ty
     return load(frame.link.tree, pointer, false);
 }
 
-// A checked element has a saved pointer. Its base remains the place used at the bound.
-function loadBase(frame: Frame, row: Load): ExpressionId {
-    const base = frame.selections.lookup(row.pointer.position, 1);
-    return base === null ? row.pointer : new Id<Expression>(base);
-}
-
 // The variable that a place is a part of, or null.
 export function variableOf(frame: Frame, value: ExpressionId): Id<Binding> | null {
     let row: Expression = frame.link.tree.expressions.at(value);
     while (true) {
         if (is<Reference>(row)) {
-            const base = frame.selections.lookup(row.binding.position, 2);
+            const base = frame.original(row.binding);
             if (base === null) return row.binding;
-            row = frame.link.tree.expressions.at(new Id<Expression>(base));
+            row = frame.link.tree.expressions.at(base);
         } else if (is<Member>(row)) row = frame.link.tree.expressions.at(row.value);
         else if (is<Subscript>(row)) row = frame.link.tree.expressions.at(row.value);
-        else if (is<Load>(row)) row = frame.link.tree.expressions.at(loadBase(frame, row));
+        else if (is<Load>(row)) row = frame.link.tree.expressions.at(row.pointer);
         else if (is<Invoke>(row) && is<Member>(frame.link.tree.expressions.at(row.callee))) {
             row = frame.link.tree.expressions.at(row.callee);
         } else return null;
@@ -117,7 +111,7 @@ export function variableOf(frame: Frame, value: ExpressionId): Id<Binding> | nul
 function reads(frame: Frame, value: ExpressionId, variable: Id<Binding>): boolean {
     const row = frame.link.tree.expressions.at(value);
     if (is<Member>(row)) return reads(frame, row.value, variable);
-    if (is<Load>(row)) return reads(frame, loadBase(frame, row), variable);
+    if (is<Load>(row)) return reads(frame, row.pointer, variable);
     if (is<Subscript>(row)) return reads(frame, row.value, variable) || reads(frame, row.index, variable);
     if (is<Reference>(row)) {
         const base = variableOf(frame, value);
@@ -138,10 +132,9 @@ function reads(frame: Frame, value: ExpressionId, variable: Id<Binding>): boolea
 function apart(frame: mut<Frame>, target: ExpressionId, value: ExpressionId, type: Id<Type>, moves: boolean): ExpressionId {
     const name = frame.link.tree.types.at(type).name;
     if (is<Intrinsic>(name) && frame.link.tree.types.at(type).inputs.count === 0 && name.name !== intrinsicString.name) return value;
-    // An ordinary pointer has its own origin. Only a checked element retains the collection as its base.
+    // A pointer has its own origin. A subscript retains the original collection as its base.
     const destination = frame.link.tree.expressions.at(target);
-    const pointer = is<Load>(destination) && frame.selections.lookup(destination.pointer.position, 1) === null;
-    const variable = pointer ? null : variableOf(frame, target);
+    const variable = is<Load>(destination) ? null : variableOf(frame, target);
     const inside = variable !== null && is<Invoke>(frame.link.tree.expressions.at(value)) && reads(frame, value, variable);
     // A list that is written out gets its type only from a variable.
     const list = !is<Reference>(destination) && is<ListLiteral>(frame.link.tree.expressions.at(value));
@@ -191,7 +184,7 @@ export function lendInput(frame: mut<Frame>, source: Source, slot: SlotId, value
         frame.statement(new Variable(binding, type, address));
     } else frame.statement(new Inferred(binding, value, true));
     // The immutable native name still reads the original destination.
-    frame.selections.insert(binding.position, 2, value.position);
+    frame.alias(binding, value);
     const held = checked ? heldRead : heldValue;
     if (source.nested(slot)) {
         const name = reference(frame.link.tree, binding);

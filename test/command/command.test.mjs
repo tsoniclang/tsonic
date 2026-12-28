@@ -559,11 +559,11 @@ test("only the acknowledged index loses its check, including in an instance", ()
     assert.equal(existsSync(join(at, "out")), false);
     const ordinary = builtBy(at);
     assert.equal(ordinary.code, 0, ordinary.errors);
-    assert.deepEqual(guards(), ["checkedelement(", "checkedelement("]);
-    assert.match(readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8"), /checkedelement\(viewlist\(xs\), \w+, "[^"]*main.ts:6:31"/);
+    assert.deepEqual(guards(), ["checkindex(", "checkindex("]);
+    assert.match(readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8"), /checkindex\(\w+, UInt32\(len\(xs\)\), "[^"]*main.ts:6:31"/);
     const checked = run(at, "build", "--diagnostics", "2", "--test");
     assert.equal(checked.code, 0, checked.errors);
-    assert.deepEqual(guards(), ["checkindex(", ...Array(5).fill("checkedelement(")]);
+    assert.deepEqual(guards(), Array(6).fill("checkindex("));
 });
 
 test("an acknowledged invalid store fails before its right side under --test", () => {

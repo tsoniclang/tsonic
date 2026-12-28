@@ -1,7 +1,5 @@
-import { selectElement } from "./element.js";
 import { IdList } from "@base/identity/list";
 import type { Call } from "@core/operations/call";
-import { type Bound, through } from "@core/operations/compute";
 import type { OperationId } from "@core/operations/operation";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindMap, kindSet } from "@types/domains/domains";
@@ -9,7 +7,7 @@ import { builtAdd, builtAppend, builtAppendOwned, builtClear, builtCount, builtE
     builtPartToChange, builtPop, builtRemove, builtReserve, builtResize } from "@types/builtins/operations";
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
-import { runtimeAppendarray, runtimeBeginsuffix, runtimeAppendone, runtimeInsertone, runtimeAppendcopied, runtimeAppendlist, runtimeCheckindex, runtimeSplitcheck, runtimeClearentries, runtimeClearmap,
+import { runtimeAppendarray, runtimeBeginsuffix, runtimeAppendone, runtimeInsertone, runtimeAppendcopied, runtimeAppendlist, runtimeClearentries, runtimeClearmap,
     runtimeClearplanned, runtimeDrainlist, runtimeDrainmap, runtimeExchangeat, type RuntimeName, runtimePartfrom, runtimePartof, runtimePoplast,
     runtimeRemoveat, runtimeResizecut, runtimeResizelist, runtimeResizeplanned } from "../../runtime/catalog.js";
 import type { Expression } from "../../tree/expression.js";
@@ -17,14 +15,13 @@ import { intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
 import { operatorNotEqual } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
 import { runtimeCall, runtimeCall2, runtimeCall3, runtimeCalls } from "../adapters/apply.js";
-import { deviceBound } from "../adapters/checks.js";
 import { maybeValue } from "../values/arm.js";
 import { planned, released } from "../releases/ending.js";
 import { binary, type ExpressionId, integer, method0, method1 } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { counted, plainInvoke, viewed } from "../adapters/view.js";
 import { devicePart } from "../adapters/slice.js";
-import { input, inputType, operand, plainCall } from "../slots/operand.js";
+import { input, inputType, plainCall } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
 
 // Int(n) of the input at this position.
@@ -156,20 +153,4 @@ export function beginSuffix(frame: mut<Frame>, source: Source, operation: Call):
 function addItem(frame: mut<Frame>, source: Source, operation: Call, list: ExpressionId): ExpressionId {
     const value = input(frame, source, operation, 1);
     return runtimeCall2(frame.link, runtimeAppendone, list, value);
-}
-
-// checkindex(i, UInt32(len(xs)), place), before the element is used.
-export function bound(frame: mut<Frame>, source: Source, id: OperationId, operation: Bound): void {
-    const index = operand(frame, source, operation.index);
-    const length = operand(frame, source, operation.length);
-    if (!operation.check(frame.link.test)) return;
-    if (frame.link.gpu.device !== null) return deviceBound(frame, source, id, index, length);
-    const inclusive = operation.comparison.same(through);
-    if (!inclusive && selectElement(frame, source, id, operation, index)) return;
-    let inputs = new IdList<Expression>();
-    inputs.append(index);
-    inputs.append(length);
-    inputs.append(frame.link.place(source.code.body.row(id).origin));
-    const check = runtimeCalls(frame.link, inclusive ? runtimeSplitcheck : runtimeCheckindex, inputs);
-    frame.statement(new Evaluate(check, true));
 }

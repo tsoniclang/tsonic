@@ -3,7 +3,7 @@ import { IdList } from "@base/identity/list";
 import { Error, is, move, type mut, type owned, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { emptyField } from "../../layout/class.js";
-import { runtimeAcknowledgedindex, runtimeAddressof, runtimeCheckedelement, runtimeLend, runtimeLendmaybe, runtimeLendmaybebox, runtimeLendmut, runtimeLendstate,
+import { runtimeAcknowledgedindex, runtimeAddressof, runtimeLend, runtimeLendmaybe, runtimeLendmaybebox, runtimeLendmut, runtimeLendstate,
     type RuntimeName, runtimeObjectof, runtimePlaceas, runtimePlaceat, runtimeSharedvalue, runtimeUnionarm, runtimeViewarray, runtimeViewlist } from "../../runtime/catalog.js";
 import { type Expression, Invoke, Load, Member, Subscript, Receiver, Reference, Specialize } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
@@ -55,7 +55,7 @@ export function requirePlace(link: Link, input: ExpressionId): void {
             continue;
         }
         if (!is<Invoke>(row)) break;
-        if (row.byReference || link.calls(at, runtimePlaceat) || link.calls(at, runtimeCheckedelement) || link.calls(at, runtimeAcknowledgedindex)) return;
+        if (row.byReference || link.calls(at, runtimePlaceat) || link.calls(at, runtimeAcknowledgedindex)) return;
         const callee = link.tree.expressions.at(row.callee);
         if (is<Specialize>(callee) && link.staticPlace(callee.callee)) return;
         if (link.calls(at, runtimeUnionarm) || link.calls(at, runtimePlaceas)) {

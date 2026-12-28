@@ -45,8 +45,8 @@ test("an embedded build selects bounds checks on the same verified program", () 
         options.test = mode;
         const code = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
         assert.equal(code.match(/acknowledgedindex\(/g)?.length ?? 0, mode ? 0 : 1);
-        assert.equal(code.match(/checkedelement\(viewlist\(xs\)/g)?.length ?? 0, mode ? 2 : 1);
-        assert.doesNotMatch(code, /\.unsafe_get\(/);
+        assert.equal(code.match(/checkindex\(/g)?.length ?? 0, mode ? 2 : 1);
+        assert.doesNotMatch(code, /\.unsafe_get\(|checkedelement\(|UnsafeAnyOrigin|\bPointer\[/);
     }
 });
 
