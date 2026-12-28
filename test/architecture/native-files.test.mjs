@@ -50,6 +50,12 @@ const remaining = [
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
+    {
+        path: "common/src/hash/engine.csharp.ts",
+        decision: "Core 2026-12-28 A-2498 and Claude 304. Private transferable IncrementalHash state behind Mutex.",
+        measurements: "LLD-crypto §6. SHA-256 on 64,000,000 bytes took 952.059 ms through common Engine and 38.199 ms directly.",
+        tests: "test/contracts/common/hash.ts including independent suffixes, repeated snapshots and an invalid name"
+    },
     ...["digest", "mac", "derive"].map(operation => ({
         path: `common/src/hash/${operation}.csharp.ts`,
         decision: "Core 2026-12-28 A-2493 and Claude 287. Static CLR operations for complete inputs only.",
