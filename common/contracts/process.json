@@ -39,16 +39,6 @@
         "reason": "Read the actual supplementary group vector in host order.",
         "demand": "common/src/process/current.ts#groupNumbers"
     },
-    "initialThread": {
-        "inputs": [],
-        "result": "boolean",
-        "fails": false,
-        "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "reason": "Only the runtime can distinguish the original thread from other executors in the same process.",
-        "demand": "common/src/process/current.ts#initialThread"
-    },
     "executablePath": {
         "inputs": [],
         "result": "string",
