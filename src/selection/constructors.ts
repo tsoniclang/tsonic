@@ -1,7 +1,7 @@
 import type { Verified } from "@core/bodies/verified";
 import { Always, type Release } from "@core/bodies/release";
 import type { Program } from "@program/rows/program";
-import { Choose, Loop, Protect } from "@core/operations/control";
+import { Loop, Protect } from "@core/operations/control";
 import { Borrow, Copy, Move, Write } from "@core/operations/transfer";
 import type { Slot } from "@core/storage/slot";
 import type { borrow, ImplicitlyCopyable } from "@platform/core";
@@ -40,7 +40,9 @@ function separate(code: Verified, program: Program, object: SlotId): uint32 | nu
     const allOperations = body.operationCount();
     for (let i: uint32 = 0; i < allOperations; i += 1) {
         const op = body.row(new Id<OperationRow>(i)).operation;
-        if (is<Choose | Loop | Protect>(op)) return null;
+        // Branches can initialize the same field locals on separate arms.
+        // The release test above excludes conditional field obligations.
+        if (is<Loop | Protect>(op)) return null;
         if (!is<Borrow>(op) && !is<Copy>(op) && !is<Move>(op) && !is<Write>(op)) continue;
         const id = is<Borrow>(op) ? op.place : is<Copy>(op) ? op.place : is<Move>(op) ? op.place : op.place;
         const path = body.place(id);

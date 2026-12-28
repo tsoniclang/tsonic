@@ -115,10 +115,10 @@ export class Address implements ImplicitlyCopyable {
 
 export class Load implements ImplicitlyCopyable {
     readonly pointer: Id<Expression>;
-    readonly boxed: boolean;
-    constructor(pointer: Id<Expression>, boxed: boolean) {
+    readonly safe: boolean;
+    constructor(pointer: Id<Expression>, safe: boolean) {
         this.pointer = pointer;
-        this.boxed = boxed;
+        this.safe = safe;
     }
 }
 

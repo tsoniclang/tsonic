@@ -1,3 +1,4 @@
+import { readEntry } from "../operations/map.js";
 import { fieldWidth } from "./number.js";
 import { Bound, below } from "@core/operations/compute";
 import type { OperationRow } from "@core/operations/operation";
@@ -64,7 +65,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             else if (pointer(program, type, content, frame.layout)) value = tree.dereference(value);
         } else if (is<PayloadStep>(step)) {
             const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
-            value = tree.expressions.add(new Load(address, false));
+            value = tree.expressions.add(new Load(address, true));
         } else if (is<ArmStep>(step)) {
             const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)), access.write);
             const arm = selectArm(tree, new Forms(program, frame.layout), owner, step.type);
@@ -119,14 +120,17 @@ function unbox(tree: mut<Tree>, frame: Frame, type: TypeId, value: Id<Expression
 
 function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Expression>, write: boolean): Id<Expression> | null {
     if (step.key && write) return null;
+    const index = tree.expressions.add(new Variable(frame.name(step.entry)));
+    if (!write) {
+        const selected = readEntry(tree, value, index, step.key);
+        return tree.expressions.add(new Load(selected, true));
+    }
     let args = new IdList<Expression>();
-    args.append(tree.expressions.add(new Address(value, write, false)));
-    args.append(tree.expressions.add(new Variable(frame.name(step.entry))));
-    const item = write ? "tsonic_runtime::map::value_mut" : "tsonic_runtime::map::value";
-    const name = step.key ? "tsonic_runtime::map::key" : item;
+    args.append(tree.expressions.add(new Address(value, true, false)));
+    args.append(index);
     const run = tree.expressions.run(args);
-    const pointerToEntry = tree.verified(new Builtin(name, run, false));
-    return tree.expressions.add(new Load(pointerToEntry, false));
+    const selected = tree.verified(new Builtin("tsonic_runtime::map::value_mut", run, false));
+    return tree.expressions.add(new Load(selected, false));
 }
 
 class Subscript implements ImplicitlyCopyable {

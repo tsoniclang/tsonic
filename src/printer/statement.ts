@@ -11,7 +11,7 @@ import { parameter } from "./types.js";
 import { expression, printExpression } from "./code.js";
 import { binding, bindingAttributes, keyPattern } from "./names.js";
 import type { Writer } from "./writer.js";
-
+import { RuntimeOperation } from "../tree/expression.js";
 function single(out: mut<Writer>, tree: Tree, row: Statement): void {
     let part = out.statement();
     statement(part, tree, row);
@@ -91,10 +91,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
 }
 
 export function sequence(out: mut<Writer>, tree: Tree, rows: Block): void {
-    for (let i: uint32 = 0; i < rows.count; i += 1) {
-        single(out, tree, tree.statement(rows, i));
-        out.line();
-    }
+    for (let i: uint32 = 0; i < rows.count; i += 1) { single(out, tree, tree.statement(rows, i)); out.line(); }
 }
 
 function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
@@ -186,7 +183,7 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     out.text("{");
     out.depth += 1;
     out.line();
-    const unused = unreadStore(out, tree, row.error);
+    const unused = unreadStore(out, tree, row.error, null);
     out.text(binding(tree, row.error));
     out.text(" = 'catch");
     out.text(label);
@@ -208,12 +205,15 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     out.line();
     out.text("}");
 }
-
 function returned(out: mut<Writer>, tree: Tree, row: Return): void {
+    const value = row.value;
+    if (value !== null) {
+        const action = tree.expressions.at(value);
+        if (is<RuntimeOperation>(action) && action.key === "failure.damaged") return expression(out, tree, value);
+    }
     out.text("return");
     if (row.failure) out.text(" Err(");
     else if (row.success) out.text(" Ok(");
-    const value = row.value;
     if (value === null && row.failure) out.text("ts0_error");
     else if (value !== null) {
         if (!row.success && !row.failure) out.text(" ");

@@ -1,20 +1,13 @@
+import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
-import type { Verified } from "@core/bodies/verified";
 import type { BuiltInTarget } from "@core/operations/call";
-import { Find } from "@core/operations/compute";
-import type { OperationId } from "@core/operations/operation";
-import { is, type uint32, type mut } from "@platform/core";
+import type { uint32, mut } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { builtClear, builtCount, builtExclude, builtFound, builtGet, builtInclude,
     builtMap, builtPut, builtReplace, builtReserve, builtSet, builtTake } from "@types/builtins/operations";
 import { hasEntries } from "@types/domains/domains";
 import { Address, Builtin, type Expression, TextValue } from "../../tree/expression.js";
-import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Frame } from "../frame/frame.js";
-import { placeText } from "../frame/link.js";
-import { operand } from "../slots/operand.js";
-import { Access, place } from "../values/place.js";
 
 export function mapFunction(program: Program, target: BuiltInTarget, policy: uint32): string | null {
     const op = target.operation;
@@ -37,19 +30,22 @@ export function mapFunction(program: Program, target: BuiltInTarget, policy: uin
     return null;
 }
 
-export function find(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, id: OperationId): Assign | null {
-    const operation = code.body.row(id);
-    const row = operation.operation;
-    if (!is<Find>(row)) return null;
-    const map = place(tree, frame, program, code, new Access(row.map, false, false));
-    if (map === null) return null;
-    const key = operand(tree, frame, program, code, row.key);
-    if (key === null) return null;
+export function find(tree: mut<Tree>, map: Id<Expression>, key: Id<Expression>, presence: boolean, site: string | null): Id<Expression> {
     let args = new IdList<Expression>();
     args.append(tree.expressions.add(new Address(map, false, true)));
     args.append(tree.expressions.add(new Address(key, false, true)));
-    if (row.fails) args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
-    const path = row.fails ? "tsonic_runtime::map::require" : "tsonic_runtime::map::find";
+    if (site !== null) args.append(tree.expressions.add(new TextValue(site, false)));
+    const path = site !== null ? "tsonic_runtime::map::require"
+        : presence ? "tsonic_runtime::map::contains_key" : "tsonic_runtime::map::find";
     const run = tree.expressions.run(args);
-    return new Assign(frame.name(row.result), tree.expressions.add(new Builtin(path, run, row.fails)));
+    return tree.expressions.add(new Builtin(path, run, site !== null));
+}
+
+export function readEntry(tree: mut<Tree>, map: Id<Expression>, index: Id<Expression>, key: boolean): Id<Expression> {
+    let args = new IdList<Expression>();
+    args.append(tree.expressions.add(new Address(map, false, true)));
+    args.append(index);
+    const name = key ? "tsonic_runtime::map::key" : "tsonic_runtime::map::value";
+    const run = tree.expressions.run(args);
+    return tree.expressions.add(new Builtin(name, run, false));
 }

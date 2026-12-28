@@ -30,6 +30,9 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (!is<Widen>(row)) return null;
     const change = code.conversion(id);
     const result = frame.name(row.result);
+    if (change.absent && !change.from.same(change.to) && !program.types.kind(change.from).same(kindUnion)) {
+        return new Assign(result, tree.expressions.add(new Optional(null)));
+    }
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
     if (change.from.same(change.to)) return new Assign(result, value);
@@ -50,7 +53,6 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         const mapping = remap(tree, forms, code, change, read);
         return new Assign(result, tree.expressions.add(new Remap(value, mapping, false, change.possible.count < program.types.memberCount(change.from))));
     }
-    if (change.absent) return new Assign(result, tree.expressions.add(new Optional(null)));
     const arm = change.payload;
     if (arm === null) return null;
     if (!read) return new Assign(result, pack(tree, forms, change.to, arm, value));

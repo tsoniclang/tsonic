@@ -192,15 +192,16 @@ export function install(out: mut<Writer>, tree: Tree, row: Installed | FilledObj
     out.text(") }");
 }
 
-export function unreadStore(out: mut<Writer>, tree: Tree, name: Id<Binding>): boolean {
-    if (tree.localName(name) === null || tree.observedName(name)) return false;
+export function unreadStore(out: mut<Writer>, tree: Tree, name: Id<Binding>, place: Id<Expression> | null): boolean {
+    if (tree.localName(name) === null) return false;
+    if (tree.observedName(name) && (place === null || !tree.overwritten(place))) return false;
     out.text("#[allow(unused_assignments)] { ");
     return true;
 }
 
 export function store(out: mut<Writer>, tree: Tree, row: Store): void {
     const place = tree.expressions.at(row.place);
-    const unused = is<Variable>(place) && unreadStore(out, tree, place.name);
+    const unused = is<Variable>(place) && unreadStore(out, tree, place.name, row.place);
     const raw = rawPlace(tree, row.place);
     const enclosing = out.access;
     if (raw) out.access = true;

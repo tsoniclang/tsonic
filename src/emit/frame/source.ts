@@ -17,7 +17,7 @@ import { type Action, Caller, Possible } from "@core/bodies/release";
 import { Value } from "@core/bodies/ways";
 import { ScalarConstant } from "@core/storage/constant";
 import type { OperationId, Operation, OperationRow } from "@core/operations/operation";
-import { Bound, below, Arithmetic, Compare, Unary, Not, Convert, Test } from "@core/operations/compute";
+import { Bound, below, Arithmetic, Compare, Unary, Not, Convert, Test, Find } from "@core/operations/compute";
 import { Advance, Await, Choose, Leave, Produce, ReturnExit } from "@core/operations/control";
 import { Begin, Widen } from "@core/operations/build";
 import type { Releasing } from "@program/targets/releasing";
@@ -29,7 +29,7 @@ import type { Program } from "@program/rows/program";
 import { Callee, usePut, type Use, type Verified } from "@core/bodies/verified";
 import type { CallSignature } from "@core/storage/signature";
 import { InputSlot, isLocal, isResult, isTemporary, type Slot } from "@core/storage/slot";
-import { ElementStep, FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
+import { ElementStep, FieldStep, TargetStep, type Place, type PlaceId, type PlaceRoot } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
 import { wholeSlot, type Fillers } from "@core/bodies/fillers";
 import { Error, is, move, type borrow, type origins, type mut, type uint32 } from "@platform/core";
@@ -101,8 +101,8 @@ function lend(code: Verified, answers: Nesting, ends: Releasing, source: Origina
 
 // Presence is granted by shared. Walk the existing filler links backwards
 // only to assign the same Rust representation to all intervening bindings.
-function presenceSlots(code: Verified, fillers: Fillers, search: Id<Slot>, test: Test, slots: mut<Uint32Vector>): void {
-    let current = code.body.place(test.place).root;
+function presenceSlots(code: Verified, fillers: Fillers, search: Id<Slot>, root: PlaceRoot, slots: mut<Uint32Vector>): void {
+    let current = root;
     let chain = new IdList<Slot>();
     while (is<Id<Slot>>(current)) {
         chain.append(current);
@@ -316,12 +316,16 @@ export class Uses {
         let runs = new PairIndex();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
-            if (is<Call>(op) && is<BuiltInTarget>(op.target)) {
+            if (is<Find>(op) || (is<Call>(op) && is<BuiltInTarget>(op.target))) {
                 const observer = placement.presence(program, code, id);
-                const result = op.result;
+                const result = is<Find>(op) ? op.result : is<Call>(op) ? op.result : null;
                 if (observer !== null && result !== null) {
                     const test = code.body.row(observer).operation;
-                    if (is<Test>(test)) presenceSlots(code, fillers, result, test, presence);
+                    if (is<Test>(test)) presenceSlots(code, fillers, result, code.body.place(test.place).root, presence);
+                    else if (is<Call>(test)) {
+                        const input = code.body.taken(code.body.at(test.inputs, 0));
+                        if (is<Id<Slot>>(input)) presenceSlots(code, fillers, result, input, presence);
+                    }
                 }
             }
             if (!is<Begin>(op) || (receiver !== null && receiver.same(op.result))) continue;
@@ -403,7 +407,7 @@ export class Uses {
         const consumer = code.body.row(new Id<OperationRow>(this.consumers.at(id.position) - 1)).operation;
         if (!is<Call>(consumer) || !is<ValueTarget>(consumer.target)) return false;
         const slot = consumer.target.callee;
-        return is<Id<Slot>>(slot) && slot.same(row.result) && this.plainRoot(code, row.place, false) !== null;
+        return is<Id<Slot>>(slot) && slot.same(row.result) && this.plainRoot(code, row.place, false, false) !== null;
     }
 
     // A fixed place is either the complete local or a field path from
@@ -422,7 +426,7 @@ export class Uses {
             const form = program.instance(call.target).form;
             if (form.waits || form.yields) return null;
         } else return null;
-        const root = this.plainRoot(code, is<Borrow>(row) ? row.place : row.place, is<Borrow>(row));
+        const root = this.plainRoot(code, is<Borrow>(row) ? row.place : row.place, is<Borrow>(row), false);
         if (root !== null && is<InputSlot>(code.body.slot(root).role) && !this.fillers.original(root)) return null;
         return root;
     }
@@ -445,7 +449,7 @@ export class Uses {
         return isTemporary(slot) && source !== null && !this.nested(source);
     }
 
-    private plainRoot(code: Verified, id: PlaceId, saved: boolean): Id<Slot> | null {
+    private plainRoot(code: Verified, id: PlaceId, saved: boolean, fixedRead: boolean): Id<Slot> | null {
         const path = code.body.place(id);
         const root = path.root;
         if (!is<Id<Slot>>(root)) return null;
@@ -461,7 +465,9 @@ export class Uses {
         for (let i = first; i < path.steps.count; i += 1) {
             const step = code.body.step(code.body.at(path.steps, i));
             if (is<FieldStep>(step)) continue;
-            if (!saved || i + 1 !== path.steps.count || !is<ElementStep>(step) || !this.savedIndex(code, step)) return null;
+            if (!saved || i + 1 !== path.steps.count || !is<ElementStep>(step)) return null;
+            if (fixedRead && !is<Id<Slot>>(step.index) && step.bound === null) continue;
+            if (!this.savedIndex(code, step)) return null;
         }
         return root;
     }
@@ -495,7 +501,7 @@ export class Uses {
             const loan = this.fillers.lent(slot);
             const id = origin !== 0 ? new Id<Place>(origin - 1) : loan === null ? null : loan.place;
             if (id === null) continue;
-            const root = this.plainRoot(code, id, loan !== null && isLocal(target));
+            const root = this.plainRoot(code, id, loan !== null && isLocal(target), loan !== null && loan.access.read());
             if (root === null || manual.at(root.position) !== 0) continue;
             const parent = code.body.slot(root);
             const role = parent.role;

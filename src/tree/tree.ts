@@ -13,7 +13,7 @@ import type { Expression, Mapping, Initializer, Projection, VariantPath } from "
 import type { PublicName, Item, TraitMethod, Variant } from "./item.js";
 import { Rows } from "./rows.js";
 import { Run } from "./run.js";
-import { Assign, CatchError, Decompose, Handled, Jump, Pair, ReadNext, localJump, type Pause, repeatLoop, Visit, Depart, Resume, forwardRound, walkRound, type MatchArm, type Offer, Delivery, Request, type Repeat, type Destination, type Statement } from "./statement.js";
+import { Store, Return, Guarded, Evaluate, Destroy, End, Cases, Assign, CatchError, Decompose, Handled, Jump, Pair, ReadNext, localJump, type Pause, repeatLoop, Visit, Depart, Resume, forwardRound, walkRound, type MatchArm, type Offer, Delivery, Request, type Repeat, type Destination, type Statement } from "./statement.js";
 import type { Parameter, Type } from "./type.js";
 
 // One output module. Its items are printed in the order in which they were added.
@@ -163,6 +163,64 @@ export class Tree {
 
     private placeWrites: Uint32Vector;
     private observed: PairIndex;
+    private initialStores: Uint32Vector;
+    private overwrittenStores: PairIndex;
+
+    overwritten(place: Id<Expression>): boolean { return this.overwrittenStores.lookup(place.position, 0) !== null; }
+
+    private storeName(row: Statement): Id<Binding> | null {
+        if (!is<Store>(row)) return null;
+        const place = this.expressions.at(row.place);
+        if (!is<Variable>(place) || this.bindings.at(place.name).local === null) return null;
+        return place.name;
+    }
+
+    // Retain the initializer and its effects even when a later store precedes
+    // the first use of that binding. The attribute belongs to that store.
+    private remember(this: mut<Tree>, row: Store): void {
+        const name = this.storeName(row);
+        if (name === null || this.observedName(name)) return;
+        this.initialStores.extend(name.position + 1);
+        const previous = this.initialStores.at(name.position);
+        if (previous !== 0) this.overwrittenStores.insert(previous - 1, 0, 1);
+        this.initialStores.replace(name.position, row.place.position + 1);
+    }
+
+    // Repeated copies of the same leading store in finalizer routes are a
+    // single initialization when they are the only writes to the binding.
+    private routes(this: mut<Tree>, row: Cases): void {
+        let target: Id<Binding> | null = null;
+        for (let i: uint32 = 0; i < row.arms.count; i += 1) {
+            const arm = this.statement(row.arms, i);
+            if (!is<Resume>(arm) || arm.body.count === 0) return;
+            const name = this.storeName(this.statement(arm.body, 0));
+            if (name === null || target !== null && name.position !== target.position) return;
+            target = name;
+        }
+        if (target !== null && this.placeWrites.at(target.position) === row.arms.count) {
+            this.placeWrites.replace(target.position, 1);
+        }
+    }
+
+    returns(body: Block): boolean {
+        return body.count !== 0 && is<Return>(this.statement(body, body.count - 1));
+    }
+
+    // The trailing straight-line statements before a return cannot repeat.
+    // A loop store contributes two writes, one of which is the possible repeat.
+    private terminal(this: mut<Tree>, body: Block): void {
+        if (!this.returns(body)) return;
+        for (let i = body.count - 1; i > 0; i -= 1) {
+            const row = this.statement(body, i - 1);
+            if (is<Guarded>(row)) {
+                const failed = row.failed;
+                if (failed !== null && !this.returns(failed)) return;
+            } else if (is<Store>(row)) {
+                const name = this.storeName(row);
+                if (name !== null && this.placeWrites.at(name.position) === 2) this.placeWrites.replace(name.position, 1);
+            } else if (!is<Assign | Evaluate | Destroy | End>(row)) return;
+        }
+    }
 
     observedName(id: Id<Binding>): boolean { return this.observed.lookup(id.position, 0) !== null; }
 
@@ -191,7 +249,9 @@ export class Tree {
     // Destinations printed without going through a place expression.
     private destinationsOf(this: mut<Tree>, row: Statement): void {
         const loop = this.repeating;
-        if (is<Handled>(row)) this.assigned(row.error, loop);
+        if (is<Store>(row)) this.remember(row);
+        else if (!loop && is<Cases>(row)) this.routes(row);
+        else if (is<Handled>(row)) this.assigned(row.error, loop);
         else if (is<Assign>(row)) this.assigned(row.target, loop);
         else if (is<ReadNext>(row)) this.assigned(row.target, loop);
         else if (is<Delivery>(row)) this.assigned(row.target, loop);
@@ -308,6 +368,8 @@ export class Tree {
         this.nested = new Uint32Vector(0xffff_ffff);
         this.placeWrites = new Uint32Vector(0xffff_ffff);
         this.observed = new PairIndex();
+        this.initialStores = new Uint32Vector(0xffff_ffff);
+        this.overwrittenStores = new PairIndex();
         this.references = new Uint32Vector(0xffff_ffff);
         this.receivers = new Uint32Vector(0xffff_ffff);
         this.elements = new Uint32Vector(0xffff_ffff);
@@ -377,7 +439,9 @@ export class Tree {
 
     block(this: mut<Tree>, statements: IdList<Statement>): Block {
         const run = this.statements.run(statements);
-        return new Block(run.first, run.count);
+        const body = new Block(run.first, run.count);
+        if (this.repeating) this.terminal(body);
+        return body;
     }
 
     statement(block: Block, position: uint32): Statement {

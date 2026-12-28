@@ -15,7 +15,7 @@ import type { Tree } from "../tree/tree.js";
 export function rawPlace(tree: Tree, id: Id<Expression>): boolean {
     const row = tree.expressions.at(id);
     if (is<Load>(row)) {
-        if (row.boxed) return rawPlace(tree, row.pointer);
+        if (row.safe) return scope(tree, row.pointer);
         const base = tree.expressions.at(row.pointer);
         return !is<Variable>(base) || !tree.reference(base.name);
     }
@@ -35,7 +35,7 @@ export function scope(tree: Tree, id: Id<Expression>): boolean {
     const row = tree.expressions.at(id);
     if (is<Address>(row)) {
         const place = tree.expressions.at(row.place);
-        if (!row.reference && is<Load>(place) && !place.boxed) return scope(tree, place.pointer);
+        if (!row.reference && is<Load>(place) && !place.safe) return scope(tree, place.pointer);
         return rawPlace(tree, row.place);
     }
     if (is<Cloned>(row)) return rawPlace(tree, row.value);
@@ -51,7 +51,7 @@ export function forwarded(tree: Tree, id: Id<Expression>): Id<Expression> | null
     const address = tree.expressions.at(id);
     if (!is<Address>(address) || address.reference) return null;
     const place = tree.expressions.at(address.place);
-    if (!is<Load>(place) || place.boxed) return null;
+    if (!is<Load>(place) || place.safe) return null;
     const pointer = tree.expressions.at(place.pointer);
     if (!is<Variable>(pointer) || tree.reference(pointer.name)) return null;
     const binding = tree.bindings.at(pointer.name);
@@ -63,7 +63,7 @@ export function forwarded(tree: Tree, id: Id<Expression>): Id<Expression> | null
 // projection still uses the parenthesized dereference in plain.
 export function readReference(out: mut<Writer>, tree: Tree, id: Id<Expression>): boolean {
     const row = tree.expressions.at(id);
-    if (!is<Load>(row) || row.boxed) return false;
+    if (!is<Load>(row) || row.safe) return false;
     const base = tree.expressions.at(row.pointer);
     if (!is<Variable>(base) || (!out.access && !tree.reference(base.name))) return false;
     out.text("*");
@@ -83,7 +83,7 @@ function fixedRoot(tree: Tree, run: Run<Expression>, i: uint32): Id<Binding> | n
     const item = fixedElement(tree, run, i);
     if (item === null) return null;
     const owner = tree.expressions.at(item.list);
-    if (is<Load>(owner) && !owner.boxed) {
+    if (is<Load>(owner) && !owner.safe) {
         const input = tree.expressions.at(owner.pointer);
         if (is<Variable>(input) && tree.reference(input.name)) return input.name;
     }

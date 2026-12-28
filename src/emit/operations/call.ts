@@ -14,7 +14,7 @@ import type { Slot } from "@core/storage/slot";
 import { atomicCall, sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { builtByteCount, builtIsEmpty, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
+import { builtFound, builtStart, builtByteCount, builtIsEmpty, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction, textMethod, walkMethod } from "../values/text.js";
@@ -36,23 +36,41 @@ import type { Ending } from "../releases/ending.js";
 import { placeText } from "../frame/link.js";
 import { taken } from "../slots/operand.js";
 
+// Use the established physical representation before registering any
+// reads. The start of a byte walk has no operand in the generated code.
+function observer(tree: mut<Tree>, ending: Ending, code: Verified, row: Call, target: BuiltInTarget): Assign | null {
+    const frame = ending.frame;
+    const result = row.result;
+    if (result === null) return null;
+    if (target.operation.same(builtStart) && frame.uses.walks.source(result) !== null) {
+        const zero = tree.expressions.add(new Literal(new Type("usize", null, null, null), 0, 0));
+        return new Assign(frame.name(result), zero);
+    }
+    if (!target.operation.same(builtFound) && !target.operation.same(builtByteCount) && !target.operation.same(builtIsEmpty)) return null;
+    const input = code.body.taken(code.body.at(row.inputs, 0));
+    if (!is<Id<Slot>>(input)) return null;
+    if (target.operation.same(builtFound)) {
+        if (!frame.uses.presenceOnly(input.position)) return null;
+        return new Assign(frame.name(result), tree.read(frame.name(input)));
+    }
+    if (!frame.uses.measured(input.position)) return null;
+    const length = tree.read(frame.name(input));
+    if (target.operation.same(builtByteCount)) return new Assign(frame.name(result), length);
+    const zero = tree.expressions.add(new Literal(new Type("u32", null, null, null), 0, 0));
+    return new Assign(frame.name(result), tree.expressions.add(new Binary(length, rustEqual, zero)));
+}
+
 export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, id: OperationId): Statement | null {
     const frame = ending.frame;
     const operation = code.body.row(id);
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
-    if (is<BuiltInTarget>(target) && (target.operation.same(builtByteCount) || target.operation.same(builtIsEmpty))) {
-        const text = code.body.taken(code.body.at(row.inputs, 0));
-        const slot = row.result;
-        if (slot !== null && is<Id<Slot>>(text) && frame.uses.measured(text.position)) {
-            const length = tree.read(frame.name(text));
-            if (target.operation.same(builtByteCount)) return new Assign(frame.name(slot), length);
-            const zero = tree.expressions.add(new Literal(new Type("u32", null, null, null), 0, 0));
-            return new Assign(frame.name(slot), tree.expressions.add(new Binary(length, rustEqual, zero)));
-        }
+    if (is<BuiltInTarget>(target)) {
+        const observed = observer(tree, ending, code, row, target);
+        if (observed !== null) return observed;
+        return builtin(tree, ending, program, code, id);
     }
-    if (is<BuiltInTarget>(target)) return builtin(tree, ending, program, code, id);
     let args = argumentsOf(tree, ending, program, code, row);
     if (args === null) return null;
     const fails = plainTable(program, frame.layout, code, row)

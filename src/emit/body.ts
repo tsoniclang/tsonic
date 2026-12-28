@@ -1,3 +1,7 @@
+import { Access, place } from "./values/place.js";
+import { placeText } from "./frame/link.js";
+import type { ExternalKey } from "@core/storage/key";
+import { kindNever } from "@types/domains/domains";
 import { exhaustive } from "./frame/choices.js";
 import type { Branch as OrderedArm, Chain } from "@program/reads/chain";
 import { Forms } from "./types/typing.js";
@@ -29,7 +33,7 @@ import { LoopBody } from "@core/bodies/release";
 import { is, move, type origins, type owned, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { Assign, FilledObject, Match, MatchArm, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, LoopHead, type Statement } from "../tree/statement.js";
+import { Evaluate, Assign, FilledObject, Match, MatchArm, Branch, Choice, exitChoice, Group, ErrorValue, Finalized, Guarded, Handled, ReadNext, Repeat, LoopHead, type Statement } from "../tree/statement.js";
 import { Address, type Expression, Lent, TextValue, type VariantPath } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Frame } from "./frame/frame.js";
@@ -230,6 +234,14 @@ export class Writer {
                 return;
             }
         }
+        if (is<Call>(op) && is<Evaluate>(action) && starts(code, id, wayCompleted).count() === 0) {
+            const target = op.target;
+            if (is<Id<ExternalKey>>(target) && program.types.kind(program.external(target).signature.result).same(kindNever)) {
+                const arms = new IdList<MatchArm>();
+                out.append(tree.addStatement(new Match(action.value, tree.arms.run(arms), null)));
+                return;
+            }
+        }
         out.append(tree.addStatement(action));
         if (is<Call | Copy | Borrow | Move>(op) && starts(code, id, wayCompleted).count() === 0) this.ending.stop(tree, out);
     }
@@ -248,7 +260,15 @@ export class Writer {
         if (is<ClosureBuild>(op)) return this.closures.make(tree, program, code, id);
         if (is<Unpack>(op) || is<UnpackList>(op)) return parts(tree, this.frame, program, code, id);
         if (is<Split>(op)) return split(tree, this.frame, program, code, id);
-        if (is<Find>(op)) return find(tree, this.frame, program, code, id);
+        if (is<Find>(op)) {
+            const map = place(tree, this.frame, program, code, new Access(op.map, false, false));
+            if (map === null) return null;
+            const key = operand(tree, this.frame, program, code, op.key);
+            if (key === null) return null;
+            const site = op.fails ? placeText(program, code.body.row(id).origin) : null;
+            const found = find(tree, map, key, this.frame.uses.presenceOnly(op.result.position), site);
+            return new Assign(this.frame.name(op.result), found);
+        }
         if (is<Bound>(op)) return bound(tree, this.frame, program, code, id);
         if (is<ArrayBuild>(op) || is<ArrayFill>(op)) return array(tree, this.frame, program, code, op);
         if (is<Test>(op)) return test(tree, this.frame, program, code, op);
@@ -306,9 +326,9 @@ export class Writer {
         const right = this.write(tree, op.step, this.sibling(number), second);
         if (right !== null) return right;
         tree.directLoop = enclosing;
-        tree.repeating = repeating;
         const a = tree.block(first);
         const b = tree.block(second);
+        tree.repeating = repeating;
         const head = new LoopHead(tree.block(prepare), condition, tree.outer(label), tree.step(label));
         const loop = new Repeat(label, a, b, traversal(tree, this.frame, program, code, id), head);
         return source === 0 ? loop : tree.visit(this.frame.first + source - 1, loop);
@@ -447,7 +467,7 @@ export class Writer {
             if (caught !== null) return caught;
             const body = tree.block(rows);
             const actions = tree.block(handlerRows);
-            const handled = new Handled(this.frame.name(handler.error), body, actions, finalizer === null && code.completes(id));
+            const handled = new Handled(this.frame.name(handler.error), body, actions, finalizer === null && code.completes(id) && !tree.returns(body));
             if (finalizer === null) return handled;
             rows = new IdList<Statement>();
             rows.append(tree.addStatement(handled));

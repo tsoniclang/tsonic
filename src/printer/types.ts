@@ -120,6 +120,7 @@ function bindingSignature(out: mut<Writer>, tree: Tree, row: Arrow): void {
 
 function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
     const name = concat("Bound_", row.name);
+    typeSpelling(out, name);
     out.text(concat("pub trait ", name));
     out.text(" { fn call(&self");
     inputs(out, tree, row, true);
@@ -154,6 +155,7 @@ function endArrow(out: mut<Writer>, row: Arrow): void {
 
 function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.bound) bindingTrait(out, tree, row);
+    typeSpelling(out, row.name);
     out.text("pub enum ");
     out.text(row.name);
     out.text(" { #[allow(dead_code)] Plain(fn(");
@@ -195,8 +197,8 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
 }
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
-    typeSpelling(out, row.name);
     if (row.form.typed && !row.form.pointer) return storedArrow(out, tree, row);
+    typeSpelling(out, row.name);
     out.text("pub type ");
     out.text(row.name);
     if (row.form.pointer) {
@@ -254,7 +256,7 @@ export function adapterEnd(out: mut<Writer>, row: FunctionValue, capture: Captur
         out.text(capture.name);
         out.text(">");
     }
-    out.text(" }) }");
+    out.text(out.access ? " })" : " }) }");
 }
 
 // The API describes a type by its public alias, even when the internal

@@ -1,5 +1,3 @@
-import { Type } from "../../tree/type.js";
-import { Literal } from "../../tree/literal.js";
 import type { Slot } from "@core/storage/slot";
 import { BuiltInTarget, type Call } from "@core/operations/call";
 import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
@@ -85,10 +83,9 @@ export function walkMethod(tree: mut<Tree>, frame: Frame, code: Verified, row: C
     if (!is<BuiltInTarget>(target) || row.inputs.count !== 1) return null;
     const op = target.operation;
     const result = row.result;
-    if (op.same(builtStart) || op.same(builtEnd)) {
+    if (op.same(builtEnd)) {
         if (result === null || frame.uses.walks.source(result) === null) return null;
-        if (op.same(builtEnd)) return tree.expressions.add(new Method(args.at(0), "len"));
-        return tree.expressions.add(new Literal(new Type("usize", null, null, null), 0, 0));
+        return tree.expressions.add(new Method(args.at(0), "len"));
     }
     if (!op.same(builtNext) && !op.same(builtPrevious) && !op.same(builtCode)) return null;
     const input = code.body.taken(code.body.at(row.inputs, 0));

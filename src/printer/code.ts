@@ -13,10 +13,7 @@ import { byteStep, character, quote, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
 
-export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
-    printExpression(out, tree, id, true);
-}
-
+export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void { printExpression(out, tree, id, true); }
 export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const source = forwarded(tree, id);
     if (source !== null) return plain(out, tree, source, propagate);
@@ -342,7 +339,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         return out.text(capture === null ? "()" : "(&environment) }");
     }
     const typed = row.form.typed;
-    if (!typed) {
+    if (!typed && !out.access) {
         out.text("unsafe { ");
     }
     out.text(row.alias);
@@ -374,6 +371,7 @@ function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean)
     else if (propagate) out.text("?");
 }
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propagate: boolean): void {
+    const enclosing = out.access;
     const form = is<Rewrite>(row) ? row.form : row.form;
     const typed = form !== null && form.typed;
     if (is<Rewrite>(row)) out.text("{ let function = by");
@@ -387,12 +385,14 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect | Rewrite, propaga
     else {
         out.text("; unsafe { (function.call())(function.environment()");
     }
+    if (!typed) out.access = true;
     if (is<Rewrite>(row)) out.text(typed ? "found" : ", found");
     else for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         if (!typed || i !== 0) out.text(", ");
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
     out.text(typed ? ") }" : ") } }");
+    out.access = enclosing;
     if (is<Indirect>(row)) callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {

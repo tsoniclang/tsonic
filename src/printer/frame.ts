@@ -306,7 +306,7 @@ function beginTask(out: mut<Writer>): void {
     out.text("        let ticket = enter(future, release, move |answer| target.publish(answer), false, false)?;\n");
     out.text("        Ok(Task { reply, ticket: Some((ticket, stop)) })\n");
     out.text("    }\n");
-    out.text("    pub(super) fn begin_with<T: 'static, U: 'static>(\n");
+    out.text("    #[allow(dead_code)]\n    pub(super) fn begin_with<T: 'static, U: 'static>(\n");
     out.text("        future: impl Future<Output = Delivery<U>> + 'static,\n");
     out.text("        convert: impl FnOnce(U) -> Delivery<T> + 'static,\n");
     out.text("        release: fn(T) -> Result<(), Failure>,\n");

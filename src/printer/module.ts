@@ -315,7 +315,7 @@ function boundary(out: mut<Writer>, tree: Tree, row: Routine, native: boolean): 
 
 function nativeAlias(out: mut<Writer>, tree: Tree, item: NativeAlias): void {
     typeSpelling(out, item.name);
-    out.text("pub type ");
+    out.text("#[allow(dead_code)] pub type ");
     out.text(item.name);
     out.text(" = ");
     out.text(item.path);
@@ -439,7 +439,9 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
     if (row.fixed) out.text(">");
     out.text(row.lazy ? "> = std::sync::LazyLock::new(|| " : " = ");
     if (row.fixed) out.text("unsafe { tsonic_runtime::Fixed::new(");
+    out.access = row.fixed;
     expression(out, tree, row.value);
+    out.access = false;
     if (row.fixed) out.text(") }");
     out.text(row.lazy ? ");" : ";");
 }
