@@ -1,5 +1,5 @@
 import { adapterInputs, adapterEnd } from "./types.js";
-import { addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
+import { releaseArgument, addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
@@ -504,8 +504,7 @@ export function closeCall(out: mut<Writer>, effect: boolean | TaskStart): void {
     else if (!effect) out.text(")");
 }
 export function taskResult(out: mut<Writer>, release: uint32, place: string | null): void {
-    if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release");
-    else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
+    releaseArgument(out, release);
     if (place === null) return out.text(").await");
     out.text(", ");
     quote(out, place);

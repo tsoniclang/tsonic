@@ -148,19 +148,24 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     signature(out, tree, row);
     out.text("), Stored(Box<dyn Fn(");
     signature(out, tree, row);
-    out.text(">)");
-    if (row.form.bound) out.text(concat(", Bound(Box<dyn Bound_", concat(row.name, ">)")));
+    const close = row.form.sent ? " + Send>)" : ">)";
+    out.text(close);
+    if (row.form.bound) out.text(concat(", Bound(Box<dyn Bound_", concat(row.name, close)));
     out.text(" }");
     out.line();
     out.text("impl ");
     out.text(row.name);
     out.text(" { pub fn new(call: impl Fn(");
     signature(out, tree, row);
+    if (row.form.sent) out.text(" + Send");
     out.text(" + 'static) -> Self { Self::Stored(Box::new(call)) }");
     out.line();
     if (row.form.bound) {
-        out.text("pub fn bind<E: tsonic_runtime::TryRelease + 'static>(owner: E, call: impl ");
+        out.text("pub fn bind<E: tsonic_runtime::TryRelease");
+        if (row.form.sent) out.text(" + Send");
+        out.text(" + 'static>(owner: E, call: impl ");
         bindingSignature(out, tree, row);
+        if (row.form.sent) out.text(" + Send");
         out.text(" + 'static) -> Self { Self::Bound(Box::new((owner, call))) }");
         out.line();
     }

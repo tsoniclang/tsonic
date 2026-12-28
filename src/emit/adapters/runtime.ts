@@ -13,7 +13,7 @@ import { type Effects, Routine } from "../../tree/routine.js";
 import { Run } from "../../tree/run.js";
 import { Return, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Parameter, Type } from "../../tree/type.js";
+import { WorkerCall, type Parameter, type Type } from "../../tree/type.js";
 import { placeText } from "../frame/link.js";
 import { contentType, type Forms, valueType } from "../types/typing.js";
 
@@ -34,12 +34,22 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const site = siteOf(forms.program, row.origin);
     if (role === null) return internal("missing runtime role", site);
     const raw = addresses(role);
-    const task = tree.application && (role === "task.suspend" || role === "task.background");
+    const task = tree.application && (role === "task.suspend" || role === "task.background" || role === "task.spawn");
     const slot = role === "loop.slot" || role === "process.slot";
     if (!task && !raw && !slot && !endpoint(role) && role !== "loop.idle" && role !== "pointer.cast" &&
         role !== "target.linux" && role !== "diagnostics.stack" && role !== "failure.damaged"
         && role !== "failure.detail" && role !== "failure.claim") {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role), site);
+    }
+    let worker: WorkerCall | null = null;
+    if (role === "task.spawn") {
+        const operation = forms.program.input(forms.program.at(row.signature.inputs, 1)).type;
+        if (!forms.layout.environments.sent(operation) || !forms.layout.environments.typed(operation)) {
+            return new Refusal("RUST_LINK", "A worker needs an independently owned operation", site);
+        }
+        const input = forms.program.input(forms.program.at(row.signature.inputs, 0)).type;
+        const output = forms.program.types.argument(row.signature.result, 0);
+        worker = new WorkerCall(forms.layout.plainArrow(forms.program, operation), forms.layout.releasePolicy(input), forms.layout.releasePolicy(output));
     }
     let element: Type | null = null;
     if (role === "pointer.cast") {
@@ -58,7 +68,7 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const value = role === "loop.idle" && idle !== null
         ? tree.expressions.add(new Builtin(idle.path, new Run<Expression>(0, 0), idle.fails))
         : slot ? ownerSlot(tree, forms, id, inputs, result) :
-        tree.expressions.add(new RuntimeOperation(role, inputs, element, place));
+        tree.expressions.add(new RuntimeOperation(role, inputs, element, place, worker));
     if (value === null) return internal("shared slot owner", site);
     let rows = new IdList<Statement>();
     rows.append(tree.addStatement(new Return(value, effects.fails, false)));

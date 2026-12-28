@@ -160,8 +160,23 @@ export function damaged(out: mut<Writer>, message: string): void {
     out.text("); std::process::abort() }");
 }
 
+export function releaseArgument(out: mut<Writer>, release: uint32): void {
+    if (release === 2) out.text(", tsonic_runtime::TryRelease::try_release");
+    else out.text(release === 1 ? ", |value| { tsonic_runtime::Release::release(value); Ok(()) }" : ", |_| Ok(())");
+}
+
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
-    if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
+    const worker = row.worker;
+    if (worker !== null) {
+        out.text("crate::tsonic_driver::spawn(");
+        out.text(argument(tree, row, 0));
+        out.text(", ");
+        out.text(argument(tree, row, 1));
+        out.text(worker.plain ? ", |f, input| Ok(f.call(input))" : ", |f, input| f.call(input)");
+        releaseArgument(out, worker.input);
+        releaseArgument(out, worker.result);
+        out.text(")?");
+    } else if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
     else if (row.key === "task.background") {
         out.text("crate::tsonic_driver::background(");
         out.text(argument(tree, row, 0));

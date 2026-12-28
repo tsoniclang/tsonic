@@ -1,4 +1,4 @@
-import type { ArrowForm, Parameter, Type } from "./type.js";
+import type { ArrowForm, Parameter, Type, WorkerCall } from "./type.js";
 import type { RoutineName } from "./routine.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
@@ -286,8 +286,9 @@ export class RuntimeOperation implements ImplicitlyCopyable {
     readonly inputs: Run<Parameter>;
     readonly element: Type | null;
     readonly site: string;
-
-    constructor(key: string, inputs: Run<Parameter>, element: Type | null, site: string) {
+    readonly worker: WorkerCall | null;
+    constructor(key: string, inputs: Run<Parameter>, element: Type | null, site: string, worker: WorkerCall | null) {
+        this.worker = worker;
         this.key = key;
         this.inputs = inputs;
         this.element = element;

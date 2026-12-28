@@ -61,9 +61,11 @@ export class Environments {
     private stored: Uint32Vector;
     private shared: Uint32Vector;
     private transfers: PairIndex;
+    private workers: PairIndex;
 
     constructor(program: Program, selected: Selection) {
         this.transfers = new PairIndex();
+        this.workers = new PairIndex();
         this.stored = zeros(program.types.count());
         this.shared = zeros(selected.bodies.count);
         for (let i: uint32 = 0; i < program.values(); i += 1) {
@@ -99,6 +101,13 @@ export class Environments {
             this.include(program, selected, plan.deliverType, owner);
         }
     }
+
+    worker(this: mut<Environments>, program: Program, selected: Selection, type: TypeId, owner: Releasing): void {
+        this.workers.insert(type.position, 0, 1);
+        this.include(program, selected, type, owner);
+    }
+
+    sent(type: TypeId): boolean { return this.workers.lookup(type.position, 0) !== null; }
 
     private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId, owner: Releasing | null): void {
         if (this.stored.at(type.position) !== 0) return;

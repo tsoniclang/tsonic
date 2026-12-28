@@ -366,7 +366,18 @@ export class Subscription implements ImplicitlyCopyable {
     }
 }
 
+export class WorkerEntries implements ImplicitlyCopyable {
+    readonly current: DriverCall;
+    readonly worker: DriverCall;
+
+    constructor(current: DriverCall, worker: DriverCall) {
+        this.current = current;
+        this.worker = worker;
+    }
+}
+
 export class Driver implements ImplicitlyCopyable {
+    blocking: WorkerEntries | null;
     readonly entries: DriverEntries;
     readonly port: string;
     readonly resume: string;
@@ -379,5 +390,6 @@ export class Driver implements ImplicitlyCopyable {
         this.resume = resume;
         this.end = end;
         this.subscription = subscription;
+        this.blocking = null;
     }
 }

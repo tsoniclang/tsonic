@@ -32,7 +32,7 @@ import { filePath, moduleName, modules } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
 import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
-import { Driver, DriverCall, DriverEntries, Module, Notice, Subscription } from "../tree/item.js";
+import { WorkerEntries, Driver, DriverCall, DriverEntries, Module, Notice, Subscription } from "../tree/item.js";
 import { Tree } from "../tree/tree.js";
 import { RustFile } from "./files.js";
 import { RustExport, RustManifest } from "./manifest.js";
@@ -85,7 +85,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const names = routineNames(program, selection, output.report);
     const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options, output.report));
-    const executor = selectedExecutor(program, layout, options.executor);
+    const executor = selectedExecutor(program, layout, options.executor, providers);
     const bound = callbacks(program, layout, providers, links, options.links) ??
         checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);
@@ -161,10 +161,18 @@ function detailIssue(program: Program, providers: Providers, report: Report | nu
     return null;
 }
 
-function selectedExecutor(program: Program, layout: mut<Layout>, plan: ExecutorPlan | null): ExecutorPlan | null {
+function selectedExecutor(program: Program, layout: mut<Layout>, plan: ExecutorPlan | null, providers: Providers): ExecutorPlan | null {
     if (plan === null || !layout.selection.index.body(layout.selection.bodies.instance(plan.run))) return null;
     layout.application = program.main !== null;
     layout.environments.driver(program, layout.selection, plan, layout.releasing);
+    if (layout.application && layout.selection.index.body(layout.selection.bodies.instance(plan.worker))) {
+        for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
+            const row = program.external(providers.externals.at(i));
+            if ((row.rules.effects.runtime ?? "") !== "task.spawn") continue;
+            const operation = program.input(program.at(row.signature.inputs, 1));
+            layout.environments.worker(program, layout.selection, operation.type, layout.releasing);
+        }
+    }
     return plan;
 }
 
@@ -188,7 +196,11 @@ function driverOf(layout: Layout, plan: ExecutorPlan): Driver | null {
         wait = new Subscription(driverCall(layout, plan.current), driverCall(layout, plan.subscribe),
             driverCall(layout, plan.cancel), arrowPath(plan.registerType), arrowPath(plan.deliverType));
     }
-    return new Driver(entries, structPath(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType), wait);
+    let driver = new Driver(entries, structPath(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType), wait);
+    if (layout.selection.index.body(layout.selection.bodies.instance(plan.worker))) {
+        driver.blocking = new WorkerEntries(driverCall(layout, plan.current), driverCall(layout, plan.worker));
+    }
+    return driver;
 }
 
 function notices(root: mut<Tree>, program: Program, layout: Layout): void {

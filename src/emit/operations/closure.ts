@@ -51,7 +51,7 @@ export class Closures {
         const id = code.body.slot(row.result).type;
         const effect = invocationEffect(new Forms(program, frame.layout), body, frame.layout.selection.bodies.closure(row.body));
         const native = frame.layout.environments.transferred(frame.uses.body, row.result.position);
-        const form = native ? new ArrowForm(true, true, true, false) : frame.layout.arrow(program, id);
+        const form = native ? new ArrowForm(true, true, true, false, false) : frame.layout.arrow(program, id);
         const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect, form);
         if (row.captures.count === 0) return new Assign(frame.name(row.result), tree.expressions.add(value));
         let fields = new IdList<Initializer>();
