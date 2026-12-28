@@ -89,6 +89,7 @@ export class Rust implements Target {
     emit(this: mut<Rust>, program: Program, plan: Plan, output: mut<Output>): void {
         let options = createOptions();
         options.test = plan.test;
+        options.executor = plan.executor;
         const failure: borrow<FailurePlan | null> = plan.failure;
         if (failure !== null) {
             const report = reportOf(program, failure);
@@ -102,7 +103,7 @@ export class Rust implements Target {
         let selected = files.prepare(this.reader, program, options, plan, output);
         if (selected === null || output.failure !== null || output.refusals.count > 0) return;
         for (const file of this.reader.files) output.uses(file);
-        const emission = emitSelected(program, options, selected, plan.executor);
+        const emission = emitSelected(program, options, selected);
         const refused = emission.diagnostic;
         if (refused !== null) return reportEmission(output, refused);
         const project: borrow<RustProject | null> = emission.project;

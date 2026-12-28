@@ -28,7 +28,6 @@ import type { Selection } from "@program/targets/selection/selection";
 import { iteratorSites, type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
 import { filePath, moduleName, modules } from "../selection/modules.js";
-import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { RustOptions } from "../selection/options.js";
 import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
@@ -63,12 +62,12 @@ export class RustEmission {
 function refused(diagnostic: Refusal): RustEmission { return new RustEmission(null, diagnostic); }
 
 export function emitProject(program: Program, options: RustOptions): RustEmission {
-    let output = selectExports(program, options, null);
+    let output = selectExports(program, options);
     if (is<Refusal>(output)) return refused(output);
-    return emitSelected(program, options, output, null);
+    return emitSelected(program, options, output);
 }
 
-export function emitSelected(program: Program, options: RustOptions, output: mut<Selected>, executor: ExecutorPlan | null): RustEmission {
+export function emitSelected(program: Program, options: RustOptions, output: mut<Selected>): RustEmission {
     const selection: borrow<Selection> = output.selection;
     const providers: borrow<Providers> = output.providers;
     const links = resolveLinks(program, providers, options.links);
@@ -81,6 +80,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const names = routineNames(program, selection, output.report);
     const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options, output.report));
+    const executor = options.executor;
     if (executor !== null) layout.environments.driver(program, selection, executor);
     const bound = checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);
