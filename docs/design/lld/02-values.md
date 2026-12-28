@@ -306,3 +306,9 @@ Named cases: `-0` in all four floating formats, in a template and as a constant;
 4. Each table above again as a cost test, and a program written by hand beside it.
 5. **Unions.** `test/output/layout/model/unions.test.mjs`: from every union of two classes, a text, a number and absence into every other one that has an arm of it, as an argument, a local, a field, an element, a capture, the result of a branch and the result of a function, and each of them as the type of a parameter `T` in `T | B`.
 6. **Sharing.** `test/runtime/sharing/sharing.test.mjs`: values that outside code sees, stored twice: with `readonly` fields only, with another field, with a changeable value in a `readonly` field, of a generic class in both forms, and returned by an external function that keeps them. `test/output/layout/layout.test.mjs` has the rule for each form of a type.
+
+### Atomic compare and exchange
+
+`cell.compareExchange(expected, desired)` returns the old value. Evaluate the receiver, expected and desired once, in that order, even for a mismatch. Use the same validated storage as load and store. For a crossing cell emit a single strong `Atomics.compareExchange(cell, 0, expected, desired)`. Use the byte view for booleans and compare the returned byte with zero. Bigint views use bigint arguments and return bigint.
+
+For a confined cell, materialize the arguments before reading the old value. Use one read, one strict equality test and a conditional write. There is no suspension, user code or coercion between the read and the write. A discarded result still performs the exchange. Test match and miss, argument effects and previous values for local cells and across every supported shared view.

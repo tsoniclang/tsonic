@@ -135,3 +135,7 @@ The compiler as a project selects the functions of `index.ts` of the frontend an
 Every test of a whole program starts the command of `dist`. `faults.mjs`, which makes the calls that change files fail, refuses every path outside of the temporary folder of the case.
 
 The proof that the command builds itself is in [section 6](#6-how-the-command-is-built): the output is the same as that of the build after it. The files of the tests are in [part 8](08-tests.md#1-files).
+
+### Provider package names
+
+The JavaScript target returns `js` from both `name()` and `providerSuffix()`. The shared command chooses the target by name. For new projects it constructs the provider package names with the suffix. The JavaScript packages are `@tsonic/node-js` and `@tsonic/globals-js`. Repository locations do not affect these names.
