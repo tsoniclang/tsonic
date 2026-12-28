@@ -1842,3 +1842,23 @@ registration and release on a mutable signal slot under the common lock.
 A directory sequence supplies its entries lazily, with errors during
 iteration. Use the generator's declared name as the supplier. Each
 operation needs a real call, including constructors and aliased imports.
+
+### Package callers and supplier declarations
+
+Follow part 26 and the library surface and results tables at every call
+site, including the host and contract examples. Resolve names against
+the declared receiver. Keep native JavaScript names on host objects and
+keep data fields on records. Select the package operation for an ets
+receiver, including in a generated body. Preserve evaluation order, null
+results, failure and the lifetime of every transferred value. The JS
+loop and lock declarations bind the exports of the approved providers
+in platform-js as specified in its scoped work section.
+
+Resolve a demanded platform export to the value declaration which
+supplies it. For a named re-export, follow the source name, including
+aliases, in the selected target. Follow relative files inside that
+package and service imports through the consumer source or the selected
+producer export. Use the installed service header when present. Require
+the actual class and method for a method demand. A type-only edge, an
+unresolved or ambiguous name and a cycle without a declaration supply
+nothing. A list of requested names alone proves no implementation.
