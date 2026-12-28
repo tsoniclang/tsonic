@@ -875,3 +875,21 @@ export function main(): void { if (count() !== 73) throw new Error("counter"); }
     assert.match(main, /elapsed\(/);
     assert.doesNotMatch(main, /measureidle|idletime|drive_main/);
 });
+
+test("a static query accepts defaulted struct parameters and keeps the method premise", () => {
+    const at = placed("static-query", "test/command/hello", []);
+    const entry = join(at, "src/main.ts");
+    writeFileSync(entry, `import { CompilationTarget } from "std.sys.info";
+export function main(): void { const intel = CompilationTarget.is_x86(); }
+`);
+    const found = run(at, "check");
+    assert.notEqual(found.code, 0);
+    assert.match(found.errors, /UNSAFE01.*CompilationTarget\.is_x86/);
+    assert.doesNotMatch(found.errors, /LINK10/);
+    writeFileSync(entry, `import { Array as Fixed } from "std.collections.array";
+export function main(): void { const name = Fixed.get_type_name(); }
+`);
+    const missing = run(at, "check");
+    assert.notEqual(missing.code, 0);
+    assert.match(missing.errors, /LINK10.*Array/);
+});

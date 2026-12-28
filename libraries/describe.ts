@@ -45,7 +45,7 @@ export class DescribedFunction {
         this.ambiguous = false;
         this.name = freeName(row.name);
         this.native = `${home}.${row.name}`;
-        const prefix = method ? "" : "export declare function ";
+        const prefix = !method ? "export declare function " : row.fixed ? "static " : "";
         this.text = `${prefix}${this.name}${overload.text};`;
         this.fails = row.raises;
         let changes: boolean[] = [];
@@ -155,7 +155,7 @@ class Library {
         for (let position: uint32 = 0; position < this.modules.count; position += 1) {
             const path = this.modules[position].path;
             if (path !== specifier && !inside(path, specifier)) continue;
-            if (handleOf(this.modules[position], name) !== null) {
+            if (handleOf(this.modules[position], name, true) !== null) {
                 if (path === specifier) return [position];
                 result.add(position);
                 continue;
@@ -304,7 +304,7 @@ function describe(library: Library, specifier: string, name: string, modules: mu
         modules.set(home.path, new DescribedModule(instance, home.path, library.identity));
     }
     const forward = home.path !== specifier;
-    const handle: borrow<DocStruct | null> = handleOf(home, name);
+    const handle: borrow<DocStruct | null> = handleOf(home, name, true);
     if (handle !== null) describeHandle(library.identity, home.path, handle, modules[home.path], reader);
     else describeFunctions(specifier, home, name, modules, reader);
     if (forward && modules[home.path].first.has(name)) {
@@ -314,14 +314,29 @@ function describe(library: Library, specifier: string, name: string, modules: mu
 }
 
 // Only a unique documented type can establish the identity of a result.
-function handleOf(home: DocModule, name: string): borrow<DocStruct | null, home> {
+function valueHandle(row: DocStruct): boolean {
+    return row.fields.count === 0 && row.parameters.count === 0 && row.movable && row.deinitable;
+}
+
+// §18. Static use neither creates an instance nor makes its fields public.
+function query(method: DocFunction): boolean {
+    return method.fixed && method.inputs.count === 0 && method.parameters.count === 0 && !method.name.startsWith("_");
+}
+
+function staticOwner(row: DocStruct): boolean {
+    for (const parameter of row.parameters) if (!parameter.given) return false;
+    for (const method of row.functions) if (query(method)) return true;
+    return false;
+}
+
+function handleOf(home: DocModule, name: string, methods: boolean): borrow<DocStruct | null, home> {
     if (name.isEmpty || name.startsWith("_")) return null;
     for (const row of home.functions) if (row.name === name) return null;
     let found: uint32 | null = null;
     for (let i: uint32 = 0; i < home.structs.count; i += 1) {
         const row: borrow<DocStruct> = home.structs[i];
         if (row.name !== name) continue;
-        if (found !== null || row.fields.count !== 0 || row.parameters.count !== 0 || !row.movable || !row.deinitable) return null;
+        if (found !== null || (!valueHandle(row) && !(methods && staticOwner(row)))) return null;
         found = i;
     }
     if (found === null) return null;
@@ -340,13 +355,26 @@ function describeHandle(identity: PackageIdentity, home: string, row: DocStruct,
     const path = `${home}.${row.name}`;
     let item = new DescribedHandle(link);
     let known = new Set<string>();
+    let repeated = new Set<string>();
+    let queries = new Set<string>();
     for (const method of row.functions) {
-        if (method.name.startsWith("_") || method.fixed || method.inputs.count === 0 || method.inputs[0].name !== "self") continue;
+        if (query(method) && !queries.add(method.name)) repeated.add(method.name);
+    }
+    for (const method of row.functions) {
+        if (method.name.startsWith("_")) continue;
+        if (method.fixed) {
+            if (!query(method)) continue;
+            if (repeated.has(method.name)) {
+                const id = functionId(path, method.signature, `omitted${item.omissions.count}`);
+                item.omissions.add(new DescribedOmission(id, freeName(method.name), "several static methods have these inputs", null));
+                continue;
+            }
+        } else if (!valueHandle(row) || method.inputs.count === 0 || method.inputs[0].name !== "self") continue;
         const call = new CallForm(row.name, "", identity.name === "std");
         const overloads = overloadsOf(method, call);
         if (is<Omission>(overloads)) {
             const id = functionId(path, method.signature, `omitted${item.omissions.count}`);
-            item.omissions.add(new DescribedOmission(id, freeName(method.name), overloads.reason, overloads.apart ? method.inputs.count - 1 : null));
+            item.omissions.add(new DescribedOmission(id, freeName(method.name), overloads.reason, overloads.apart && !method.fixed ? method.inputs.count - 1 : null));
             continue;
         }
         for (const overload of overloads) {
@@ -371,7 +399,7 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
         for (const row of home.functions) {
             if (row.name !== name) continue;
             const local = row.resultPath === `/${home.path.split(".").join("/")}/${row.result}`;
-            const handle: borrow<DocStruct | null> = local ? handleOf(home, row.result) : null;
+            const handle: borrow<DocStruct | null> = local ? handleOf(home, row.result, false) : null;
             const call = new CallForm("", handle === null ? "" : handle.name, identity.name === "std");
             const overloads = overloadsOf(row, call);
             if (is<Omission>(overloads)) {
