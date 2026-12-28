@@ -15,7 +15,9 @@ Keep the platform selection in this directory. In `selection.mjs` select
 `clock.now`, descriptor `readAt`, `writeAt`, `readSome`, `writeSome`,
 `statFile` and `waitReady`, and file operations `statNumbers`, `readLink`,
 `removeFile`, `removeFolder`, `removeTree`, `rename`, `createLink` and
-`createDirectory`. The source paths are relative to the Rust producer.
+`createDirectory`, `changeOwner`, `directoryEntries`, `accessPath`,
+`changeTimes` and `fileSystemNumbers`. The source paths are relative to
+the Rust producer.
 Use the same roots for checking the emitted export list. The separate
 [network selection](../platform-rust/network-service.md) in `network.mjs`
 serves the network trials until its suppliers pass together.
@@ -43,10 +45,13 @@ in the installed package.
 
 Use the [pair test](../test/contracts/platform/together.mjs) for the clock,
 descriptor operations and coexistence with an unrelated library. In
-`test/contracts/platform/files.mjs` call all eight filesystem operations
+`test/contracts/platform/files.mjs` call all thirteen filesystem operations
 in a fresh directory. Check link argument order, UTF-8, file identity,
 metadata with and without following a link, rename, directory mode and
-the original error for absent names. Exercise both the archive and its
+the original error for absent names. On the same private fixture check
+unchanged user and group, access, both timestamps, filesystem values
+and the complete pairing of entry names with their kinds independent
+of enumeration order. Exercise both the archive and its
 companion. Check the tracked selection, rejection of missing or extra
 exports, wrong package, incomplete systems and pre-existing outputs before
 accepting a release.
