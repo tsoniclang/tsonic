@@ -191,3 +191,7 @@ A loan used only as a place stays a place. For a local or temporary initialized 
 The variable plan knows the number of defining operations. It does not decide whether a loan is permitted. Use the shared choice for a copy whose caller only reads the original place. Close a preceding operation's private failure handler before binding a local reference. No `ref` may escape a generated `try`. Preserve the enclosing source handler and the first operation's failure route. Keep the reference's original base for assignment order. An ordinary reference needs no wildcard and does not force a loop to capture an address.
 
 This rule does not bind a reference for a value representation, a result handed back to a caller, a slot needing storage across a join, or a field that survives suspension. Follow the storage rule for that location. Verify a changing index, a change through a named alias, a failing bound with cleanup and a read through a list owner by compiling and running ets applications.
+
+## 13. One package set for both inventories
+
+The dependency and unchecked-operation tests use the same roots. Require the two target packages and examine every immediate library directory. A package manifest or a source tree requires both. Report a missing half. A directory for repository checks with neither is outside the package set. Keep the two checks independent after discovery. A new package must be scanned before the dependency rule can accept it.
