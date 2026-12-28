@@ -238,6 +238,7 @@ the native identity and emits no runtime call.
 
 ## 6. Facts
 Substantiate synchronous use, nonretention, nonreplacement, infallibility and thread independence. Omit missing lifetime facts.
+A static literal of its own enum type is a constant usable on any thread. Check both metadata flags, declared type and System.Enum base. This excludes static readonly fields.
 Apply shared part 14 to every member. Read System.Runtime.CompilerServices.MemorySafetyRulesAttribute on the module.
 Version 2 supplies memory safety unless System.Diagnostics.CodeAnalysis.RequiresUnsafeAttribute marks the method or field.
 Without version 2 only the pinned framework supplies that evidence, excluding the same marker, byrefs, Span, ReadOnlySpan,

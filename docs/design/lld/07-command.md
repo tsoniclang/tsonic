@@ -293,6 +293,10 @@ Run `node scripts/native-command.mjs BOOTSTRAP NODE_CSHARP FRESH_DIRECTORY`
 with an absolute bootstrap entry and the real node provider. This maintainer
 script prepares the pattern reader and SDK inspector once. It emits into three fresh projects, compares
 the full output trees and invokes the SDK separately for each generation.
+Prepare the reader with the installed target wrapper and restore its SDK project before checking it.
+Its single synchronous validate export can use descriptions from the pinned .NET reference pack.
+Check both module identities and image origins. Reject an external package, provider, host, recursive reader
+or any reference from outside that pack. A namespace description such as net11.0/System alone adds no package.
 At preparation, scripts/target.mjs compiles inspection/Fields.cs with
 the pinned SDK and reference pack to portable inspection/Fields.dll.
 Ship that file in the runtime. Both command hosts run it with the SDK's
