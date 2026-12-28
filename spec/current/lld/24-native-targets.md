@@ -15,6 +15,8 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/targets/selection/selection | Resolve entry requests and construct one selection | Choosing the public platform facade |
 | program/targets/selection/storage | Group whole list positions and propagate their storage needs | Choosing a native representation |
 | program/targets/selection/demand | Close selected uses and keep their reasons, homes and first sites | Loading native providers |
+| program/targets/selection/providers | Resolve requested support against closed contracts of this program | Inferring effects from target code |
+| program/targets/selection/cycles | Follow runtime requests through ordinary demand and return the first cycle | Forbidding ordinary recursion |
 | program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |
 | program/types/outside | Propagate the directions in which callable values cross external and entry boundaries | Native calls |
@@ -155,9 +157,15 @@ Select one provision for each reached runtime operation at its closed arguments 
 
 During construction resolve private declarations with other imports. Reserve needed specializations through the existing application demand before publication. Check their bodies and ends under the ordinary limits. When a choice depends on the output, reserve the finite candidates and select only the needed one here. No new public entry, replacement main or amendment of a published program.
 
+Use `selectWithProviders(program, choices, providers)` when there are generated requests. The entry rules and ordinary demand are those of `select`. Build `Providers` before selection. A closed contract uses the checked external identity of its signature and delivery mode. Register a single `provide(contract, source)` per used contract. A null source selects the external itself under section 12. Otherwise name its reserved instance, checking receiver, input and result types and modes, loan origins and failure permission. A source provision does not replace a user call to the external.
+
+Register each required contract at `operation(body, operation, contract)`, `action(body, action, contract)`, `storage(type, ending, contract)` or `adapter(external, contract)`. Use the action for implicit work, ending for release rather than layout and the external for the generated bridge. Each registration returns its request number. A writer reads the immutable `Selection.providers` by request number. Absence grants no use. Reject a missing, repeated or invalid provision only on demand. Return `ProviderIssue` with the reason and ordered uses, including the closing request for a cycle. Report this under section 13.
+
 Close the selected uses and provider requests together. Include dependencies introduced by layout, conversion, generated protocol parts, failures, implicit ends of captures and elements, delivery, cancellation and abandoned results. A direct leaf needs no generated support. Bind a host summary to its exact build. An emitter uses only resolved requests. A missing, ambiguous, incompatible or late request fails the build before output.
 
 Keep every dependency even when two requests have the same first-use row. Follow a private ordinary body once per closed provider using it, including reached indirect callees. An implementation asking for a runtime operation gives an edge with the requesting site and reason, even for a request for itself. Ordinary recursive calls alone give no such edge. A user callback starts a separate use. Its generated adapter and cleanup remain dependencies of the implementation. Recursive layout and release groups retain the rules of section 4.
+
+Record ordinary demand edges by row number even when the destination is already in the queue. Mark a runtime edge with the resolved use. For each selected implementation, walk ordinary edges once per pair of implementation and demand row. Enter a new implementation only on a marked edge. This represents private helper sharing without copying bodies or making an ordinary call a runtime dependency in its own right.
 
 Walk the selected graph in discovery order with an explicit stack. Mark unseen, active and complete. An edge back to an active node refuses the first closed chain with its operations, types, sites and reasons under section 13. The walk takes linear work and storage. Check a timer that needs itself through a generated timeout, a map that calls itself, a cycle through the second use of a helper and a release, two entries sharing an acyclic helper, descending closed types, user recursion, an unused alternative and an unselected export.
 
