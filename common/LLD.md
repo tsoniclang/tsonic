@@ -1635,6 +1635,10 @@ operations have the same rights as the independent examples. Registration,
 spelling and a privileged version of a public operation play no role.
 
 * ownership.ts re-exports the place exchange by identity. In
+  allocation.ts re-export the raw Allocation<T> from platform:allocation.
+  Construction moves T into stable storage. Copy aliases identity. A raw
+  value loan requires live storage. Exactly one raw dispose ends T and
+  frees the allocation, even on failure. ptrEq compares addresses. In
   ownership/allocation.ts a stable identity holds the counts and one
   typed Block with its live slot. Alias the control identity, never the
   Block. ownership/counts.ts owns overflow checks and the last-owner
@@ -1655,16 +1659,20 @@ spelling and a privileged version of a public operation play no role.
   live values then their respective keys, newest entry first. Keep the
   last failure. collections/cursor.ts advances a read loan of the source,
   lending its fields independently of cursor state. The JavaScript
-  collection file uses the platform's own Map for key lookup. No platform
+  file collections/buckets.js.ts uses platform:buckets for key lookup.
+  collections/seed.ts supplies the evaluation seed. The three native
+  target files select the process seed from platform:hash. Each index
+  keeps its initial seed. No platform
   owns the lifetime or order of a library payload.
 * checked.ts exports one overload per integer input width for each
-  operation and destination. numbers/integer.ts owns input limits and
+  operation and destination. numbers/checked.ts owns input limits and
   range proofs. Use subtraction and division before a possible overflow.
   A checked shift compares against shifted bounds. A power squares
   only if further bits remain. index.ts checks the extent on construction
   and lends a single element of an array with that extent.
 * atomic.ts exposes the five nominal orders, Atomic and fence. In
-  sync/orders.ts each overload fixes the public instruction's order
+  sync/orders.ts each tag has a private constructor and one named
+  constant with its own type alias. Each overload fixes the public instruction's order
   arguments. The default is sequentially consistent. The default failure
   order is the read part of the success order. No run-time branch chooses
   an instruction. mutex.ts exposes Mutex, MutexGuard and Condvar.
