@@ -1057,3 +1057,18 @@ the signed flags argument to fcntl. Give waitpid an initialized one-cell
 status slice. Interpret it only when waitpid returns this child. Keep
 the original direct child callback, reaper and pidfd requirements of
 §P1. Check interruption, a running child, normal exit and signal exit.
+
+### P1.1. Abandoned child collection
+
+Use the same waitpid loop as ordinary collection. Only abandonment
+waits with flags zero. Retry EINTR. In this mode ECHILD means the
+kernel has no remaining child to reap. A different pid, a zero
+blocking result or another error breaks the collection guarantee.
+The detached closure owns only the pid and cannot return a failure.
+Catch at the abandoned collection boundary and terminate with an
+explanation through failure.damaged in system/host. Use the same
+boundary synchronously if the thread cannot start. Leave ordinary
+nonblocking errors, including ECHILD, visible to the live owner.
+
+Check interruption before completion, ECHILD in both modes, an
+unexpected result, a failed thread start and an unrelated wait error.
