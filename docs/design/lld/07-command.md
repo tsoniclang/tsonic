@@ -193,3 +193,21 @@ Check an ordinary Node failure by observing the checked detail twice
 and rethrowing the same error. A pure application needs no factory
 in its emitted modules. A foreign call fails at demand before any
 archive lookup in the JavaScript writer.
+
+### 8.4. Checkout and command fixtures
+
+Follow part 21 §12 for the checkout. Pin the direct JavaScript Node
+provider and common. Link their sources from the sibling libs checkout
+in the lock, including the four platform packages reached through
+common. Keep the inventory closed over all declared dependencies.
+Pack the actual packages in the installation trial. Never supply a
+replacement runtime or omit a required transitive dependency.
+
+A command project needs the wrapper installed above or in its source
+folder. Give each independent test root an installation of the real
+wrapper. Keep its modules separate from the application's own library
+fixtures. Give the self-build a private module directory with the
+wrapper and its dependencies. Do not write a circular link into the
+checkout's node_modules. Keep the missing-provider tests isolated.
+Cover the new runtime exports separately from the fault constructors
+and include both new source roots in relocation and stale-file checks.
