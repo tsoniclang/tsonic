@@ -24,7 +24,6 @@ provider use at its site.
 | libraries/origins.mjs | Give origins and ownership to callable values. |
 | libraries/describe.mjs | Produce the requested declarations, facts, omissions and links. |
 
-| libraries/describe.mjs | the answer: modules, declarations, facts, links, omissions | the rules of the checker |
 
 | File | Owns | Excludes |
 | --- | --- | --- |
@@ -205,10 +204,10 @@ A link has the native module, how the export is reached, the kind (`function`, `
 
 ### Values
 
-- A handle of a known object is the object itself. Give `identity: yes` with category `handle` for a TypeScript object or an intersection of object types. A copy names the same object. Compare two handles with `===`. Do not grant identity to plain data, a scalar brand or an uncertain type. A handle never goes to another thread. In `layout/model/shape` it has a form of its own because the program sees no field in it.
+- A declared handle has category handle and identity. A copy names the same object.
 - Options and other plain data are a class of the category `value`. In the program such a value is an object with all fields of the class, like any other class. For the library it is a new object with the fields that are not `null` and with the fixed ones. A result of this kind is a handle, and its fields are read when the program asks.
 - An array that a library returns is copied into a list, because the library may keep it. The other direction is copied too ([section 5](#5-forms)). For bytes, the visible part is copied into a new plain `Uint8Array`. The `slice` of a `Buffer` would share the memory, and that of `Uint8Array` would give a `Buffer` again, so the list would have two kinds of storage.
-- A task uses a native promise on both sides. An identity conversion adds no turn. For an input described as a value or promise use `Promise.resolve` at that boundary only. Keep the original rejection available for delivery. Apply part 5 to known thenable conflicts.
+- A task uses a native promise on both sides. An identity conversion adds no turn.
 
 **Conversions and types.** A conversion is applied together with the type that the program has at this place. The type says what the conversion does not say again: whether the value is a list or a slice of one, whether a union has tags and which number each of its types has, and which class plain data has. So a link has no second description of these forms that could differ from the first.
 
@@ -258,7 +257,7 @@ It is used for every call and wherever the program uses the function as a value.
 - **A function of the program** that a library gets is passed itself if nothing has to be converted, for example `(index: float64) => void`. Else it is an arrow that converts, a new one each time it is passed. So a library cannot find it again by its identity then. If the last input is `...args`, the arrow takes the rest in the same way, and the program gets one list.
 - **A function of a library** that the program gets is an arrow in every case, because what it throws has to be converted.
 - For an ordinary nullable result map both null and undefined to null. For Unknown use the distinct absent tag and outer absence above. For the other direction use the declared empty value.
-- **A union** from a library is converted by the part whose test fits: `typeof` tells a text, a number, a truth value and a function apart. `Array.isArray` tells a list, and `instanceof` bytes and an error. An object of the library is what is left. If the union of the program has no tags, only parts with a conversion are tested. If it has tags, because two of its types are objects for JavaScript, the value gets its tag here and loses it on the way out. A type that has a constructor signature is not in a union: `typeof` calls such an object a function.
+- The backend still checks conversion descriptions supplied directly through its public interface. The declaration reader only supplies nullable choices.
 
 ## 8. Native files
 
