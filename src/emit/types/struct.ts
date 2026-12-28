@@ -10,7 +10,7 @@ import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { siteOf, Refusal } from "@program/targets/refusal";
-import { identity, localField, structName } from "../../layout/class.js";
+import { fieldName, identity, structName } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { descendingField, schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
@@ -75,6 +75,7 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
             !forms.releasing.has(type) && !forms.carriesLoan(type) ? tree.getters.count() : null;
         for (let j: uint32 = 0; j < fields.count; j += 1) {
             const field = program.field(program.at(fields, j));
+            tree.fields.add(fieldName(program, forms.fields, type, j));
             if (access !== null) tree.getters.add(publicWord(field.name));
             const form = contentType(tree, typesOf, field.type, field.content, false);
             if (form === null) return internal("field type", site);
@@ -83,12 +84,11 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
         const run = tree.types.run(types);
         const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
         const copies = new CopyForm(program.copies(type), forms.bitwise(type));
-        const form = new StructForm(copies, identity(program, type), access, forms.selection.contents.finish(type));
+        const form = new StructForm(copies, identity(program, type), access, forms.selection.contents.finish(type), tree.fields.count() - fields.count);
         tree.items.add(new Struct(structName(type), run, form, method, attributes));
     }
     const reason = globals(tree, typesOf);
-    if (reason !== null) return reason;
-    return move(tree);
+    return reason === null ? move(tree) : reason;
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.
@@ -116,7 +116,7 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
         if (fields === null) return internal("recursive field", site);
         const field = program.field(program.at(fields, descend));
         const children = program.types.kind(field.type).same(kindList);
-        return new Descent(localField(descend), children, tree.block(body), layout.releasing.throws(type));
+        return new Descent(fieldName(program, layout.fields, type, descend), children, tree.block(body), layout.releasing.throws(type));
     }
     if (!schedule(tree, program, layout, type, body)) return internal("struct field release", site);
     return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null);

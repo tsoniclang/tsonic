@@ -34,8 +34,8 @@ test("a field update keeps the two accesses on the selected field", () => {
             add(p, n);
             return p.x + p.y;
         }`);
-    assert.match(body, /(\(\*\w+\)\.field0) = \(\1\)\.wrapping_add\(\w+\)/);
-    assert.doesNotMatch(body, /&raw mut \(\*\w+\)\.field0;/);
+    assert.match(body, /(\(\*\w+\)\.x) = \(\1\)\.wrapping_add\(\w+\)/);
+    assert.doesNotMatch(body, /&raw mut \(\*\w+\)\.x;/);
     checkClient(project, "assert_eq!(library::result(4), 14);");
 });
 
@@ -47,7 +47,7 @@ test("the two implicit copies reach the synchronous reader as exact sibling refe
             let p: Pair = { x, y };
             return same(p.x, p.y);
         }`);
-    assert.match(body, /\(&(\w+)\.field0, &\1\.field1\)/);
+    assert.match(body, /\(&(\w+)\.x, &\1\.y\)/);
     assert.doesNotMatch(body, /&raw const/);
     checkClient(project, `
         let a = Text::literal("a");
@@ -216,8 +216,8 @@ test("a checked record of two texts is built and lent without raw storage", () =
             const a: Pair = { x, y };
             return same(a.x, a.y);
         }`);
-    assert.match(body, /= crate::tsonic_types::T\d+ \{ field0: \w+, field1: \w+ \}/);
-    assert.match(body, /&(\w+)\.field0, &\1\.field1/);
+    assert.match(body, /= crate::tsonic_types::T\d+ \{ x: \w+, y: \w+ \}/);
+    assert.match(body, /&(\w+)\.x, &\1\.y/);
     assert.doesNotMatch(body, /Space::|unsafe|&raw|\.write\(|\.read\(/);
     checkClient(project, `let a = Text::literal("a"); let b = Text::literal("b");
         assert!(library::run(&a, &a)); assert!(!library::run(&a, &b));`);
@@ -238,8 +238,8 @@ test("record stores keep source order through failure of the second argument", (
                 return log * 100 + p.x * 10 + p.y;
             } catch (e) { return log; }
         }`);
-    assert.match(body, /= crate::tsonic_types::T\d+ \{ field\d: \w+, field\d: \w+ \}/);
-    assert.doesNotMatch(body, /Space::|\.write\(|\.read\(|\.field\d+ = /);
+    assert.match(body, /= crate::tsonic_types::T\d+ \{ y: \w+, x: \w+ \}/);
+    assert.doesNotMatch(body, /Space::|\.write\(|\.read\(|\.(?:x|y) = /);
     checkClient(project, "assert_eq!(library::run(false), 2112); assert_eq!(library::run(true), 21);");
 });
 
@@ -279,7 +279,7 @@ test("a fully consumed record moves both layout fields in one pattern", () => {
             const { x, y } = move(pair);
             return x * 10 + y;
         }`);
-    assert.match(body, /let crate::tsonic_types::T\d+ \{ field0: (?:mut )?\w+, field1: (?:mut )?\w+/);
+    assert.match(body, /let crate::tsonic_types::T\d+ \{ x: (?:mut )?\w+, y: (?:mut )?\w+/);
     assert.doesNotMatch(body, /source\.field/);
     checkClient(project, "assert_eq!(library::run(4), 42);");
 });
@@ -311,7 +311,7 @@ test("checked fixed and empty arrays preserve ordinary subscript places through 
             return xs[1].first;
         }
         export function empty(xs: int32[0], i: uint32): int32 { return xs[i]; }`);
-    assert.match(body, / as usize\]\.field0/);
+    assert.match(body, / as usize\]\.first/);
     assert.match(body, /slice::check/);
     assert.doesNotMatch(body, /get_unchecked|\.cast::<|\.add\(/);
 });
@@ -435,8 +435,8 @@ test("two retained sibling references update their own fields without borrowing 
             p = 5;
             return n;
         }`);
-    assert.match(body, /&mut .*\.field0/);
-    assert.match(body, /&mut .*\.field1/);
+    assert.match(body, /&mut .*\.x/);
+    assert.match(body, /&mut .*\.y/);
     assert.doesNotMatch(body, /&raw|\*mut |unsafe \{/);
     checkClient(project, "assert_eq!(library::siblings(), 743); assert_eq!(library::local(3), 5);");
 });

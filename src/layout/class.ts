@@ -1,6 +1,7 @@
+import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { ClassLayout } from "@core/storage/layout";
-import { type borrow, type ImplicitlyCopyable, type uint32 } from "@platform/core";
-import { type List, rowAt, rowCount } from "@platform/list";
+import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "@platform/core";
+import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
@@ -38,7 +39,31 @@ export function pointerClass(program: Program, id: TypeId): boolean {
     return row !== null && (row.form.runtime ?? "") === "pointer.Pointer";
 }
 
-export function nativeField(program: Program, names: List<FieldName>, type: TypeId, position: uint32): FieldName | null {
+// A type's storage is fixed before its first declaration or use.
+export class FieldNames {
+    readonly native: List<FieldName>;
+    private first: Uint32Vector;
+    private words: List<string>;
+
+    constructor(count: uint32, native: owned<List<FieldName>>) {
+        this.native = move(native);
+        this.first = zeros(count);
+        this.words = createList<string>();
+    }
+
+    append(this: mut<FieldNames>, type: TypeId, word: string): void {
+        if (this.first.at(type.position) === 0) this.first.replace(type.position, rowCount(this.words) + 1);
+        appendRow(this.words, word);
+    }
+
+    word(type: TypeId, position: uint32): string {
+        const start = this.first.at(type.position);
+        return start === 0 ? localField(position) : rowAt(this.words, start - 1 + position);
+    }
+}
+
+export function nativeField(program: Program, paths: FieldNames, type: TypeId, position: uint32): FieldName | null {
+    const names: borrow<List<FieldName>> = paths.native;
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
     if (layout === null || layout.form.external === null) return null;
     const field = program.field(program.at(layout.fields, position));
@@ -49,16 +74,9 @@ export function nativeField(program: Program, names: List<FieldName>, type: Type
     return null;
 }
 
-export function fieldName(program: Program, names: List<FieldName>, type: TypeId, position: uint32): string {
+export function fieldName(program: Program, names: FieldNames, type: TypeId, position: uint32): string {
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout === null) return localField(position);
-    if (layout.form.external === null) {
-        if (position === 2 && rowCount(names) !== 0) {
-            const first = rowAt(names, 0);
-            if (first.source === "offered" && first.owner === structPath(type)) return first.native;
-        }
-        return localField(position);
-    }
+    if (layout === null || layout.form.external === null) return names.word(type, position);
     const native = nativeField(program, names, type, position);
     return concat("r#", native === null ? program.field(program.at(layout.fields, position)).name : native.native);
 }

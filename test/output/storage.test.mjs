@@ -154,7 +154,7 @@ test("zero-length fields preserve a reference class's address stride", () => {
         }
     `);
     assert.equal(diagnostic, null);
-    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /stride: .*size_of::<\(tsonic_runtime::Empty<i32>,\)>/);
+    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /ts0_stride: .*size_of::<\(tsonic_runtime::Empty<i32>,\)>/);
 });
 
 for (const [operation, body, call] of [
@@ -249,7 +249,7 @@ test("Rust callers retain the release obligation until transfer or drop", () => 
     const root = project.files.find(file => file.path === "lib.rs").text;
     assert.match(root, /tsonic_runtime::Owned::new\(result,/);
     assert.match(root, /unsafe \{ a0\.transfer\(\) \}/);
-    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /pub\(crate\) field0:/);
+    assert.match(project.files.find(file => file.path === "tsonic_types.rs").text, /pub\(crate\) id:/);
 });
 
 test("a public nullable loan uses an optional reference", () => {
@@ -372,7 +372,7 @@ export function read(x: Score | null): int32 { return points<Score | null>(x); }
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
     assert.match(text, /if let Some\(_\) = \w+ \{/);
-    assert.match(text, /\.field0/);
+    assert.match(text, /\.score/);
 });
 
 test("a partially built record keeps the first field across a failing second call", () => {

@@ -193,7 +193,9 @@ export function read(row: Row): int32 { return row.𐐀; }`);
     runClient(project, "fn main() { assert_eq!(library::read(&library::types::Row::new(42)), 42); }");
     const hidden = emit(`
 export function read(n: int32): int32 { const row = { 𐐀: n }; return row.𐐀; }`).project;
-    assert.doesNotMatch(hidden.files.find(row => row.path === "lib.rs").text, /uncommon_codepoints/);
+    assert.match(hidden.files.find(row => row.path === "lib.rs").text, /#!\[allow\(uncommon_codepoints\)\]/);
+    const ascii = emit("export function read(n: int32): int32 { const row = { x: n }; return row.x; }").project;
+    assert.doesNotMatch(ascii.files.find(row => row.path === "lib.rs").text, /uncommon_codepoints/);
 });
 
 test("name a part before the hundredth nested operation", () => {
@@ -281,4 +283,25 @@ test("the loop index leaves an input named at visible", () => {
     assert.match(code, /fn total\(at: i32,/);
     assert.match(code, /let Some\(\(ts0_at, /);
     assert.match(code, /\.wrapping_add\(at\)/);
+});
+
+test("a field named stride coexists with the identity byte and a Rust keyword", () => {
+    const { project, diagnostic } = emit(`
+        @reference class Row {
+            stride: int32;
+            match: int32;
+            constructor(n: int32) { this.stride = n; this.match = n + 1; }
+        }
+        export function run(n: int32): int32 {
+            const row = new Row(n);
+            return row.stride + row.match;
+        }`);
+    assert.equal(diagnostic, null);
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(types, /pub\(crate\) ts0_stride: \[/);
+    assert.match(types, /pub\(crate\) stride: i32/);
+    assert.match(types, /pub\(crate\) r#match: i32/);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /stride: part\d+, r#match: part\d+/);
+    assert.match(body, /\.r#match/);
 });

@@ -4,7 +4,7 @@ import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { testedPattern, setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
+import { unreadStore, testedPattern, setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
 import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Match, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { parameter } from "./types.js";
@@ -186,6 +186,7 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     out.text("{");
     out.depth += 1;
     out.line();
+    const unused = unreadStore(out, tree, row.error);
     out.text(binding(tree, row.error));
     out.text(" = 'catch");
     out.text(label);
@@ -200,7 +201,7 @@ function handled(out: mut<Writer>, tree: Tree, row: Handled): void {
     }
     out.depth -= 1;
     out.line();
-    out.text("};");
+    out.text(unused ? "}; }" : "};");
     out.line();
     sequence(out, tree, row.handler);
     out.depth -= 1;

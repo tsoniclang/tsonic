@@ -13,7 +13,7 @@ import { attributes, exportName } from "./attributes.js";
 import { quote } from "./words.js";
 import { expression } from "./code.js";
 import { type Item, type Boundary, SliceView, NativeAlias, LoanEnum, StaticValue, Notice, Pattern, Trait, Arrow, Enumeration, Export, Module, Start, Struct } from "../tree/item.js";
-import { type Routine, walkOnly, bothEntries, localRequests, localBoth } from "../tree/routine.js";
+import { Routine, walkOnly, bothEntries, localRequests, localBoth } from "../tree/routine.js";
 import type { Tree } from "../tree/tree.js";
 import { sliceView, structure, trait } from "./struct.js";
 import { arrowType, parameter, printType, taskResult } from "./types.js";
@@ -523,10 +523,25 @@ function nonAscii(name: string): boolean {
     return false;
 }
 
-function unicodeExports(tree: Tree, types: Tree): boolean {
-    for (let i: uint32 = 0; i < types.getters.count(); i += 1) {
-        if (nonAscii(types.getters.row(i))) return true;
+export function unicodeModule(tree: Tree): boolean {
+    for (let i: uint32 = 0; i < tree.fields.count(); i += 1) {
+        if (nonAscii(tree.fields.row(i))) return true;
     }
+    for (let i: uint32 = 0; i < tree.bindings.count(); i += 1) {
+        const name = tree.bindings.row(i).source;
+        if (name !== null && nonAscii(name.word)) return true;
+    }
+    for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
+        const item = tree.items.row(i);
+        if (is<Routine>(item) && nonAscii(item.item.name)) return true;
+        if (is<Struct>(item) && nonAscii(item.name)) return true;
+        if (is<NativeAlias>(item) && nonAscii(item.name)) return true;
+    }
+    return false;
+}
+
+function unicodeExports(tree: Tree, types: Tree): boolean {
+    if (tree.unicodeModule || unicodeModule(types)) return true;
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (is<Export>(item) && nonAscii(item.alias)) return true;

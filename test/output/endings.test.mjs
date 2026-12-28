@@ -23,7 +23,7 @@ export function run(count: int32, fail: boolean): int32 {
 }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
-    assert.match(types, /pending\.push\(self\.field0\.into_iter\(\)\)/);
+    assert.match(types, /pending\.push\(self\.items\.into_iter\(\)\)/);
     assert.match(types, /items\.next_back\(\)/);
     assert.doesNotMatch(types, /unsafe impl tsonic_runtime::Step|release_steps/);
     const module = project.files.find(file => /tsonic_program\/m\d+\.rs$/.test(file.path));

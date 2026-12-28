@@ -5,7 +5,7 @@ import type { DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
-import { type FieldName, nativeOwner } from "./class.js";
+import { type FieldName, FieldNames, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
@@ -68,7 +68,7 @@ export class Layout {
     private readonly slices: Uint32Vector;
     sliced(type: TypeId): boolean { return this.slices.at(type.position) !== 0; }
 
-    readonly fields: List<FieldName>;
+    fields: FieldNames;
     readonly attributes: List<Mark>;
     readonly boxes: Boxes;
     readonly test: boolean;
@@ -134,7 +134,7 @@ export class Layout {
 
     constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
         this.routines = context.routines;
-        this.fields = move(fields);
+        this.fields = new FieldNames(program.types.count(), move(fields));
         let slices = zeros(program.types.count());
         for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
             const demand = rowAt(selection.demand, i);

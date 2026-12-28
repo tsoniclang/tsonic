@@ -3,7 +3,7 @@ import type { IdList } from "@base/identity/list";
 import { Cleanup, FieldPart } from "@core/storage/layout";
 import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import { localField } from "../../layout/class.js";
+import { fieldName } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
 import type { TypeId, TypeRow } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
@@ -47,7 +47,7 @@ export function schedule(tree: mut<Tree>, program: Program, layout: Layout, type
             const method = !end ? "native" : visit ? "visit" : fails ? "attempt" : "release";
             out.append(tree.addStatement(new Defer(at, method)));
         } else if (end) {
-            const value = tree.expressions.add(new Field(receiver, localField(at)));
+            const value = tree.expressions.add(new Field(receiver, fieldName(program, layout.fields, type, at)));
             out.append(tree.addStatement(fails ? new Attempt(value, false) : new Destroy(value, false)));
         }
     }

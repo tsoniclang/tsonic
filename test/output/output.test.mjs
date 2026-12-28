@@ -68,7 +68,7 @@ test("constructors initialize storage before moving the result", () => {
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /pub struct T\d+/);
-    assert.match(code, /part(\d+) = x;[\s\S]*field0: part\1\b/);
+    assert.match(code, /part(\d+) = x;[\s\S]*x: part\1\b/);
     assert.doesNotMatch(code, /Space::</);
 });
 
@@ -139,7 +139,7 @@ test("failed construction releases only initialized fields", () => {
         }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /part(\d+) = [^;]+;[\s\S]*divide[\s\S]*field0: part\1\b/);
+    assert.match(code, /part(\d+) = [^;]+;[\s\S]*divide[\s\S]*name: part\1\b/);
     assert.doesNotMatch(code, /Space::</);
     checkClient(project, `assert_eq!(library::read(2)?, 5);
         assert_eq!(library::read(0).unwrap_err().place(), "main.ts:7:30");`);
@@ -344,9 +344,7 @@ type B = { active: boolean, count: int32 };
 export function size(row: A | B): int32 { return row.count; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
-    for (const field of ["field0", "field1"]) {
-        assert.ok(code.includes("=> &raw const (*payload.as_ptr())." + field));
-    }
+    assert.equal(code.match(/=> &raw const \(\*payload\.as_ptr\(\)\)\.count\b/g)?.length, 2);
 });
 
 test("an immediate wait uses the caller frame and propagates the result", () => {
@@ -532,7 +530,7 @@ test("a recursive optional field uses stable arm storage and iterative release",
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<tsonic_runtime::Block</);
     assert.doesNotMatch(code, /unsafe impl tsonic_runtime::Step|release_steps|steps\.visit/);
-    assert.match(code, /self = match self\.field0 \{ Some\(next\) => next\.into_inner\(\), None => break/);
+    assert.match(code, /self = match self\.next \{ Some\(next\) => next\.into_inner\(\), None => break/);
 });
 
 test("position equality checks that both texts are equal", () => {
@@ -577,7 +575,7 @@ function use(x: Holder): int32 { return x.value.number(); }
 export function run(): int32 { return use(new Holder(new Value())); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /\(&\(\*\(\*x\)\.field0\)\)\.call_0\(/);
+    assert.match(text, /\(&\(\*\(\*x\)\.value\)\)\.call_0\(/);
     checkClient(project, `assert_eq!(library::run()?, 7);`);
 });
 

@@ -22,9 +22,11 @@ export class Tree {
     idle: DriverCall | null;
     driver: Driver | null;
     application: boolean;
+    unicodeModule: boolean;
     endpoints: boolean;
     publicNames: Rows<PublicName>;
     getters: Rows<string>;
+    fields: Rows<string>;
     attributes: Rows<Mark>;
     bindings: Rows<Binding>;
     expressions: Rows<Expression>;
@@ -274,6 +276,7 @@ export class Tree {
         this.idle = null;
         this.driver = null;
         this.application = false;
+        this.unicodeModule = false;
         this.endpoints = false;
         this.requests = new Rows<Request>();
         this.relay = null;
@@ -297,6 +300,7 @@ export class Tree {
         this.elements = new Uint32Vector(0xffff_ffff);
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();
+        this.fields = new Rows<string>();
         this.attributes = new Rows<Mark>();
         this.bindings = new Rows<Binding>();
         this.initializers = new Rows<Initializer>();

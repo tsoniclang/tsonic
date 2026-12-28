@@ -6,7 +6,7 @@ import type { Entry } from "@program/rows/boundary";
 import { StaticValue, type Export } from "../tree/item.js";
 import { printType } from "../printer/types.js";
 import { Writer } from "../printer/writer.js";
-import { FieldName, structPath } from "../layout/class.js";
+import { type FieldName, localField, structPath } from "../layout/class.js";
 import type { Report } from "../selection/report.js";
 import { faultOf } from "./report.js";
 import { printFault } from "../printer/report.js";
@@ -18,13 +18,14 @@ import type { Program } from "@program/rows/program";
 import { patterns } from "../emit/values/pattern.js";
 import { foreign } from "../emit/adapters/foreign.js";
 import { Refusal } from "@program/targets/refusal";
+import { descendingField } from "../emit/releases/step.js";
 import { emitTypes } from "../emit/types/struct.js";
 import type { Mark } from "../tree/attribute.js";
 import { resolved } from "../layout/attributes.js";
 import { EntryContext, Layout } from "../layout/layout.js";
 import { emitModule } from "../emit/module.js";
 import { concat } from "../platform/format.js";
-import { printModule } from "../printer/module.js";
+import { printModule, unicodeModule } from "../printer/module.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { iteratorSites, type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
@@ -40,7 +41,7 @@ import { startModule } from "./start.js";
 import type { InstanceId } from "@core/storage/key";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { optionalPayload } from "@program/types/type-contents";
-import { arrowPath } from "../selection/names.js";
+import { arrowPath, publicIdentifier } from "../selection/names.js";
 import { routinePath, routineNames } from "../selection/members.js";
 
 export class RustProject {
@@ -84,10 +85,10 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     if (is<Refusal>(attributes)) return refused(attributes);
     const names = routineNames(program, selection, output.report);
     const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), move(names));
-    let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options, output.report));
+    let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
+    selectFields(program, layout, structs, output.report);
     const executor = selectedExecutor(program, layout, options.executor);
-    const bound = callbacks(program, layout, providers, links, options.links) ??
-        checkArguments(program, layout, providers, structs, options.bounds);
+    const bound = callbacks(program, layout, providers, links, options.links) ?? checkArguments(program, layout, providers, structs, options.bounds);
     if (bound !== null) return refused(bound);
     let types = emitTypes(program, layout, structs);
     if (is<Refusal>(types)) return refused(types);
@@ -140,6 +141,7 @@ function addModules(program: Program, layout: Layout, root: mut<Tree>, manifest:
         const file = rowAt(selected, i);
         const tree = emitModule(program, file, layout);
         if (is<Refusal>(tree)) return tree;
+        if (unicodeModule(tree)) root.unicodeModule = true;
         patterns(root, tree, program);
         const path = filePath(file.id);
         root.items.add(new Module(moduleName(file.id), path));
@@ -198,9 +200,24 @@ function recordLazy(layout: mut<Layout>, types: Tree): void {
     }
 }
 
-function fieldsOf(options: RustOptions, report: Report | null): List<FieldName> {
+function selectFields(program: Program, layout: mut<Layout>, structs: OutputStructs, report: Report | null): void {
+    for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
+        const type = structs.types.at(i);
+        const fields = program.fieldsOf(type);
+        if (fields === null || structs.path(i) !== "") continue;
+        const fault = report !== null && report.supplies(program, type);
+        const step = layout.releasing.group(type) !== null && descendingField(program, layout, type) === null;
+        for (let j: uint32 = 0; j < fields.count; j += 1) {
+            const name = program.field(program.at(fields, j)).name;
+            const offered = report !== null && report.type.same(type) && j === 2;
+            const word = offered ? "offered" : fault || step ? localField(j) : publicIdentifier(name);
+            layout.fields.append(type, word);
+        }
+    }
+}
+
+function fieldsOf(options: RustOptions): List<FieldName> {
     let fields = createList<FieldName>();
-    if (report !== null) appendRow(fields, new FieldName(structPath(report.type), "offered", "offered", "direct"));
     for (let i: uint32 = 0; i < rowCount(options.fields); i += 1) {
         const field = rowAt(options.fields, i);
         appendRow(fields, field);

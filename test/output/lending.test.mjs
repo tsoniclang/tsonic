@@ -52,7 +52,7 @@ type Part = { name: string };
 type Container = { part: Part };
 function length(a: Part): uint32 { return a.name.byteCount; }
 export function run(x: Container): uint32 { return length(x.part); }`);
-    assert.match(text, /field0/);
+    assert.match(text, /\.part\b/);
     assert.doesNotMatch(text, /Clone::clone/);
 });
 
@@ -228,8 +228,8 @@ test("text field claims agree with the spare copy decision", async () => {
         const text = project.files.map(file => file.text).join("\n");
         const stable = name === group + "unchanged-fields";
         // The shared case has four readers, two for each storage form.
-        assert.ok([...text.matchAll(/\.field0\b/g)].length >= (stable ? 4 : 1));
-        const claims = [...text.matchAll(/Clone::clone\([^;\n]*\.field0\b/g)].length;
+        assert.ok([...text.matchAll(/\.source\b/g)].length >= (stable ? 4 : 1));
+        const claims = [...text.matchAll(/Clone::clone\([^;\n]*\.source\b/g)].length;
         assert.equal(claims, stable ? 0 : 1, name);
     }
 });
@@ -283,8 +283,8 @@ export function run(s: string): uint32 { const o = new Reader(s); return o.read(
         // Do not turn that loan into one of an intermediate owned copy.
         if (result.startsWith("borrow")) assert.match(text, /-> \*const tsonic_runtime::Text/);
         const direct = !expression.startsWith("copy(");
-        assert.equal(/(?: = &\(\*self\)\.field0;|external_\d+\(&\(\*self\)\.field0,)/.test(text), direct, expression);
-        assert.equal(/Clone::clone\(.*\.field0\)/.test(text), !direct, expression);
+        assert.equal(/(?: = &\(\*self\)\.source;|external_\d+\(&\(\*self\)\.source,)/.test(text), direct, expression);
+        assert.equal(/Clone::clone\(.*\.source\)/.test(text), !direct, expression);
     }
 });
 
@@ -309,8 +309,8 @@ test("eight reading calls use owned and borrowed fields without a claim", () => 
     rows.push("export function run(s: string): uint32 { let vKept = new Kept(s); let vView = new View(s);");
     rows.push("return " + calls.join(" + ") + "; }");
     const text = nativeReader("uint32", rows.join("\n"));
-    assert.ok([...text.matchAll(/\.field0\b/g)].length >= 8);
-    assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.field0\b/);
+    assert.ok([...text.matchAll(/\.source\b/g)].length >= 8);
+    assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.source\b/);
 });
 
 test("a local text lends through widening only for an implicit stable copy", () => {
@@ -333,8 +333,8 @@ function measure(text: string | null): uint32 { return text === null ? 0 : text.
 export function run(field: Field): uint32 { return measure(field.text); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /\.field0\b/);
-    assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.field0\b/);
+    assert.match(text, /\.text\b/);
+    assert.doesNotMatch(text, /Clone::clone\([^;\n]*\.text\b/);
 });
 
 test("both self appends must snapshot both inputs and use the ordinary join", () => {
@@ -383,8 +383,8 @@ function same(a: string, b: string): boolean { return a === b; }
 export function run(p: Pair): boolean { return same(p.first, p.second); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
-    assert.match(text, /\.field0/);
-    assert.match(text, /\.field1/);
+    assert.match(text, /\.first/);
+    assert.match(text, /\.second/);
     assert.doesNotMatch(text, /unsafe \{ &\(\*_v/);
 });
 
@@ -395,7 +395,7 @@ function add(a: mut<int32>, b: mut<int32>): void { a = a + b; }
 export function run(p: mut<Pair>): void { add(p.a, p.b); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
-    assert.match(text, /&mut .*\.field0, &mut .*\.field1/);
+    assert.match(text, /&mut .*\.a, &mut .*\.b/);
     assert.doesNotMatch(text, /&raw mut/);
 });
 

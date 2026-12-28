@@ -47,7 +47,7 @@ export function boundary(program, options) {
             continue;
         }
         if (site.id === "boundary#reset" && !used.has(site.id)) {
-            source += "\npub fn reset(tx: &mut " + site.inputs[0].type + ") { tx.field0 += 1; }\n";
+            source += "\npub fn reset(tx: &mut " + site.inputs[0].type + ") { tx.id += 1; }\n";
         }
         let target = site.id.startsWith("boundary#") ? operations.get(site.id.slice("boundary#".length)) : declared.get(site.id);
         if (target === undefined) continue;

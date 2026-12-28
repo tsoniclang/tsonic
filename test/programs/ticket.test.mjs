@@ -88,7 +88,7 @@ use tsonic_runtime::{Native, Owned, TryRelease};
 use crate::types::HeldTicket;
 
 pub fn ticket() -> Owned<HeldTicket> {
-    Owned::new(HeldTicket { field0: Native(Ticket) }, TryRelease::try_release)
+    Owned::new(HeldTicket { ticket: Native(Ticket) }, TryRelease::try_release)
 }
 `;
 

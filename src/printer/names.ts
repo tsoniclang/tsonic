@@ -72,15 +72,18 @@ export function typeSpelling(out: mut<Writer>, name: string): void {
     out.line();
 }
 
-export function functionSpelling(out: mut<Writer>, name: string): void {
+export function mixedCase(name: string): boolean {
     for (let i: uint32 = 0; i < unitLength(name); i += 1) {
         const ch = scalarAt(name, i);
-        if (ch !== null && ch >= 65 && ch <= 90) {
-            out.text("#[allow(non_snake_case)]");
-            out.line();
-            return;
-        }
+        if (ch !== null && (ch >= 128 || ch >= 65 && ch <= 90)) return true;
     }
+    return false;
+}
+
+export function functionSpelling(out: mut<Writer>, name: string): void {
+    if (!mixedCase(name)) return;
+    out.text("#[allow(non_snake_case)]");
+    out.line();
 }
 
 export function routinePath(out: mut<Writer>, item: RoutineName): void {

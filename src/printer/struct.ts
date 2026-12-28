@@ -5,7 +5,7 @@ import { type Cleanup, Descent, NativeDrop, type SliceView, type Struct, type Tr
 import type { Tree } from "../tree/tree.js";
 import { attributes } from "./attributes.js";
 import { sequence } from "./statement.js";
-import { typeSpelling } from "./names.js";
+import { functionSpelling, mixedCase, typeSpelling } from "./names.js";
 import { closeCall, openCall, printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
@@ -19,6 +19,12 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text(row.form.copies.bits ? "#[derive(Clone, Copy)]" : "#[derive(Clone)]");
         out.line();
     }
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const word = fieldWord(tree, row, i);
+        if (!mixedCase(word)) continue;
+        functionSpelling(out, word);
+        break;
+    }
     typeSpelling(out, row.name);
     out.text("pub struct ");
     out.text(row.name);
@@ -29,6 +35,11 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     releaseImpl(out, tree, row.name, row.release);
 }
 
+function fieldWord(tree: Tree, row: Struct, index: uint32): string {
+    const first = row.form.words;
+    return first === null ? concat("field", decimal(index)) : tree.fields.row(first + index);
+}
+
 function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     out.text(" {");
     out.depth += 1;
@@ -37,7 +48,7 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
         out.text("#[allow(dead_code)] pub(crate) empty: u8,");
     } else if (row.form.identity) {
         out.line();
-        out.text("#[allow(dead_code)] pub(crate) stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
+        out.text("#[allow(dead_code)] pub(crate) ts0_stride: [core::mem::MaybeUninit<u8>; (core::mem::size_of::<(");
         for (let i: uint32 = 0; i < row.fields.count; i += 1) {
             printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
             out.text(",");
@@ -47,8 +58,9 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
         attributes(out, tree, row.attributes, i);
-        out.text("#[allow(dead_code)] pub(crate) field");
-        out.text(decimal(i));
+        const word = fieldWord(tree, row, i);
+        out.text("#[allow(dead_code)] pub(crate) ");
+        out.text(word);
         out.text(": ");
         printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
         out.text(",");
@@ -223,8 +235,9 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
     out.line();
     out.text("pub fn new(");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        out.text("field");
-        out.text(decimal(i));
+        const word = fieldWord(tree, row, i);
+        functionSpelling(out, word);
+        out.text(word);
         out.text(": ");
         printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
         out.text(",");
@@ -232,19 +245,19 @@ function record(out: mut<Writer>, tree: Tree, row: Struct, first: uint32): void 
     out.text(") -> Self { Self");
     if (row.fields.count !== 0) out.text(" { ");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
-        out.text("field");
-        out.text(decimal(i));
+        out.text(fieldWord(tree, row, i));
         out.text(",");
     }
     out.text(row.fields.count === 0 ? " }" : " } }");
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
+        functionSpelling(out, tree.getters.row(first + i));
         out.text("pub fn get_");
         out.text(tree.getters.row(first + i));
         out.text("(&self) -> &");
         printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
-        out.text(" { &self.field");
-        out.text(decimal(i));
+        out.text(" { &self.");
+        out.text(fieldWord(tree, row, i));
         out.text(" }");
     }
     out.depth -= 1;
