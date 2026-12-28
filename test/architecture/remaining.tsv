@@ -301,22 +301,6 @@ runtime/storage/space.rs	take	pub unsafe fn take(&mut self) -> T { unsafe { self
 runtime/storage/space.rs	transfer	pub unsafe fn transfer(self) -> T { self.value }
 runtime/storage/space.rs	write	pub unsafe fn write<T>(&mut self, index: usize, at: *mut T, value: T) {
 runtime/text/pattern_matches.rs	matches	unsafe {
-runtime/text/text.rs	Send	unsafe impl Send for Text {}
-runtime/text/text.rs	Sync	unsafe impl Sync for Text {}
-runtime/text/text.rs	allocate	unsafe {
-runtime/text/text.rs	append	unsafe fn append(&mut self, part: &str) {
-runtime/text/text.rs	append	unsafe { ptr::copy_nonoverlapping(part.as_ptr(), self.bytes.as_ptr().add(self.len), part.len()) };
-runtime/text/text.rs	as_str	unsafe { str::from_utf8_unchecked(std::slice::from_raw_parts(self.bytes.as_ptr(), self.len)) }
-runtime/text/text.rs	clone	if unsafe { head.as_ref() }.owners.fetch_add(1, Relaxed) >= isize::MAX as usize {
-runtime/text/text.rs	drop	unsafe {
-runtime/text/text.rs	extend	unsafe { self.append(part) };
-runtime/text/text.rs	grow	unsafe {
-runtime/text/text.rs	grow	unsafe { next.append(self.as_str()) };
-runtime/text/text.rs	integer	unsafe {
-runtime/text/text.rs	join	unsafe { result.append(part) };
-runtime/text/text.rs	separated	unsafe {
-runtime/text/text.rs	writable	let head = unsafe { head.as_ref() };
-runtime/text/text.rs	write_str	unsafe { self.0.append(value) };
 src/emit/adapters/conversion.ts	outgoing	if (form === "borrow" && type.name === "*const") return tree.expressions.add(new Adapt(value, form));
 src/emit/adapters/conversion.ts	outgoing	if (form === "mut" && type.name === "*mut") return tree.expressions.add(new Adapt(value, form));
 src/emit/routine.ts	environmentInput	inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));

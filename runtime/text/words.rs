@@ -48,8 +48,9 @@ fn blank(c: char) -> bool {
 }
 
 pub fn trim(text: &Text) -> Text {
-    let part = text.trim_matches(blank);
-    if part.len() == text.len() { text.clone() } else { Text::from(part) }
+    let tail = text.trim_start_matches(blank);
+    let first = text.len() - tail.len();
+    text.part(first..first + tail.trim_end_matches(blank).len())
 }
 
 fn contains_scalar(rows: &[(u32, u32)], code: u32) -> bool {
@@ -59,12 +60,11 @@ fn contains_scalar(rows: &[(u32, u32)], code: u32) -> bool {
     code - start < count
 }
 
-fn append_code(out: &mut Text, code: u32) {
-    let mut bytes = [0; 4];
-    out.extend(char::from_u32(code).unwrap().encode_utf8(&mut bytes));
+fn append_code(out: &mut String, code: u32) {
+    out.push(char::from_u32(code).unwrap());
 }
 
-fn change(out: &mut Text, code: u32, rows: &[(u32, u32, u32, i32)], groups: &[(u32, [u32; 3])]) {
+fn change(out: &mut String, code: u32, rows: &[(u32, u32, u32, i32)], groups: &[(u32, [u32; 3])]) {
     if let Ok(i) = groups.binary_search_by_key(&code, |row| row.0) {
         for part in groups[i].1 {
             if part != 0 { append_code(out, part); }
@@ -84,25 +84,25 @@ fn change(out: &mut Text, code: u32, rows: &[(u32, u32, u32, i32)], groups: &[(u
 }
 
 pub fn upper(text: &Text) -> Text {
-    let mut out = Text::literal("");
+    let mut out = String::with_capacity(text.len());
     for c in text.chars() { change(&mut out, c as u32, UPPER, UPPER_GROUPS); }
-    out
+    Text::from(out)
 }
 
 pub fn lower(text: &Text) -> Text {
-    let mut out = Text::literal("");
+    let mut out = String::with_capacity(text.len());
     let mut after_cased = false;
     let mut chars = text.chars();
     while let Some(c) = chars.next() {
         if c == 'Σ' && after_cased {
             let next = chars.clone().find(|&letter| !contains_scalar(IGNORED, letter as u32));
-            out.extend(if next.is_some_and(|x| contains_scalar(CASED, x as u32)) { "σ" } else { "ς" });
+            out.push_str(if next.is_some_and(|x| contains_scalar(CASED, x as u32)) { "σ" } else { "ς" });
         } else {
             change(&mut out, c as u32, LOWER, LOWER_GROUPS);
         }
         if !contains_scalar(IGNORED, c as u32) { after_cased = contains_scalar(CASED, c as u32); }
     }
-    out
+    Text::from(out)
 }
 
 #[test]

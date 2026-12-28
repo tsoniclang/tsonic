@@ -80,25 +80,25 @@ pub fn at16(text: &Text, offset: u32) -> Option<Position> {
 #[inline]
 pub fn tail(text: &Text, from: &Position, site: &'static str) -> Result<Text, Failure> {
     let first = checked(text, from, site)?;
-    Ok(Text::from(&text[first..]))
+    Ok(text.part(first..text.len()))
 }
 
 #[inline]
 pub fn slice(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<Text, Failure> {
-    slice_view(text, from, to, site).map(Text::from)
+    bounds(text, from, to, site).map(|bytes| text.part(bytes))
 }
 
 #[inline]
 pub fn slice_byte_count(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<u32, Failure> {
-    slice_view(text, from, to, site).map(|part| list::count(part.len()))
+    bounds(text, from, to, site).map(|bytes| list::count(bytes.len()))
 }
 
 #[inline]
-fn slice_view<'a>(text: &'a Text, from: &Position, to: &Position, site: &'static str) -> Result<&'a str, Failure> {
+fn bounds(text: &Text, from: &Position, to: &Position, site: &'static str) -> Result<std::ops::Range<usize>, Failure> {
     let first = checked(text, from, site)?;
     let last = checked(text, to, site)?;
     if first > last { return Err(fault::wrongorder(site)); }
-    Ok(&text[first..last])
+    Ok(first..last)
 }
 
 #[cfg(test)]

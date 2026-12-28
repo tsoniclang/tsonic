@@ -9,7 +9,6 @@ pub trait Needle: Copy {
     fn prefix_of(self, text: &str) -> bool;
     fn first_in(text: &str, needle: Self) -> Option<usize>;
     fn last_in(self, text: &str) -> Option<usize>;
-    fn parts(self, text: &str) -> impl Iterator<Item = &str>;
     fn occurrences(self, text: &str) -> impl Iterator<Item = (usize, &str)>;
 }
 
@@ -22,8 +21,6 @@ impl Needle for char {
     fn first_in(text: &str, needle: Self) -> Option<usize> { text.find(needle) }
     #[inline]
     fn last_in(self, text: &str) -> Option<usize> { text.rfind(self) }
-    #[inline]
-    fn parts(self, text: &str) -> impl Iterator<Item = &str> { text.split(self) }
     #[inline]
     fn occurrences(self, text: &str) -> impl Iterator<Item = (usize, &str)> { text.match_indices(self) }
 }
@@ -43,8 +40,6 @@ impl Needle for &Text {
         if let [byte] = self.as_bytes() { text.rfind(char::from(*byte)) }
         else { text.rfind(self.as_str()) }
     }
-    #[inline]
-    fn parts(self, text: &str) -> impl Iterator<Item = &str> { text.split(self.as_str()) }
     #[inline]
     fn occurrences(self, text: &str) -> impl Iterator<Item = (usize, &str)> { text.match_indices(self.as_str()) }
 }

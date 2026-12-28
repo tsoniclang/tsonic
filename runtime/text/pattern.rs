@@ -89,7 +89,7 @@ pub fn search_from(
     Ok(pattern.find(text, position::checked(text, from, site)?))
 }
 pub fn text(found: &Match) -> Text {
-    Text::from(&found.source[found.span()])
+    found.source.part(found.span())
 }
 pub fn start(found: &Match) -> Position {
     position::position(&found.source, found.span().start)
@@ -121,9 +121,7 @@ macro_rules! accessor {
         }
     };
 }
-accessor!(group, named, Text, |s: &Text, r: Range<usize>| Text::from(
-    &s[r]
-));
+accessor!(group, named, Text, |s: &Text, r: Range<usize>| s.part(r));
 accessor!(
     group_start,
     named_start,
@@ -151,13 +149,13 @@ pub fn rewrite(
     all: bool,
     mut by: impl FnMut(&Match) -> Result<Text, Failure>,
 ) -> Result<Text, Failure> {
-    let mut output = Text::literal("");
+    let mut output = String::new();
     let mut tail = 0;
     let mut cursor = 0;
     while let Some(found) = pattern.find(text, cursor) {
         let range = found.span();
-        output.extend(&text[tail..range.start]);
-        output.extend(&by(&found)?);
+        output.push_str(&text[tail..range.start]);
+        output.push_str(&by(&found)?);
         tail = range.end;
         if !all {
             break;
@@ -167,8 +165,8 @@ pub fn rewrite(
         };
         cursor = next;
     }
-    output.extend(&text[tail..]);
-    Ok(output)
+    output.push_str(&text[tail..]);
+    Ok(Text::from(output))
 }
 
 pub fn replace(text: &Text, pattern: &RegExp, by: &Text) -> Text {
@@ -194,12 +192,12 @@ pub fn split(text: &Text, pattern: &RegExp) -> Vec<Text> {
             break;
         }
         if range.end != tail {
-            list::add(&mut output, Text::from(&text[tail..range.start]));
+            list::add(&mut output, text.part(tail..range.start));
             tail = range.end;
         }
         cursor = after(text, &range).unwrap();
     }
-    list::add(&mut output, Text::from(&text[tail..]));
+    list::add(&mut output, text.part(tail..text.len()));
     output
 }
 
