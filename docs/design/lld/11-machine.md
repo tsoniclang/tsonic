@@ -125,11 +125,13 @@ condition for every non-whole subject, even when the whole operation
 has a different condition.
 
 Publish hidden storage by type argument position under shared part 14.
-The CLR array wrapper stores its elements, so its sole position is
-stored. Keep authored storage facts for bound generic owners. Do not
-infer absent, stored or pending from CLR arity, identity, disposal,
-or a lack of visible fields. A missing proof stays missing for the
-shared declaration check.
+The CLR array wrapper stores its elements. For an opaque CLR definition
+without a more precise contract, conservatively include every generic
+position as stored. This keeps the content obligations of each argument
+even when the reader sees no fields. Keep the more specific authored
+storage rules for described classes. Use absent only with proof that the
+representation holds no such content. Method parameters have no class
+storage edge.
 
 The S1 selection supplies the driver and executor demand. Use the
 selected instance's BodyList position for body demand and the checked
