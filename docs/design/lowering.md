@@ -648,3 +648,22 @@ live branch may call the value accessor at run time. When there is only
 one supplied backing origin, all inactive fields can use it too. A
 pointer already in the view passes on unchanged. Neither an origin
 cast nor a second backing copy is part of the conversion.
+
+### 30.2. Explicit cleanup of an alternative
+
+Use the fields of §30.1 also when a nonrecursive owner has a release
+plan. Keep its explicit end, failure type and loop input. It cannot
+be destroyed implicitly. A transfer consumes the chosen optional,
+takes its value once, and ends the empty shell. Each other optional
+which needs explicit destruction must be empty. End it as empty.
+A transfer of absence consumes the shell too. It gives the destination
+its absence, with no payload to end.
+
+For release, test the tag before taking anything. End the unselected
+explicit fields before invoking the checked end of the chosen value.
+An exception from that end must propagate once, after all the shells
+have ended. Use the existing ordered release for the value. Never
+replace it with a native copy, implicit destruction or a cleanup on
+the success path alone. Keep the separate work list for recursive
+owners. Test two different destructors, a transfer, absence, a throw
+during a call and a failing end.

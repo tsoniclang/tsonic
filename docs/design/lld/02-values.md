@@ -87,7 +87,9 @@ For like word layouts copy only the occupied representation, through equal-lengt
 
 **Host alternatives with native destruction.** [Lowering §30.1](../lowering.md#301-host-storage-with-native-destruction) defines the typed fields. There is one optional per nonempty arm, including arms of equal native type. Move a present field out once. Ordinary destruction ends the shell. A loan uses the same tag with read forms, as in part 3.
 
-**Other unions with a release plan, recursive storage or device layout.**
+**Explicit nonrecursive ends.** [Lowering §30.2](../lowering.md#302-explicit-cleanup-of-an-alternative) uses the same typed fields. Preserve the planned release of the active alternative and consume every explicit empty field.
+
+**Other unions with recursive storage or device layout.**
 
     struct Union_1(Movable):
         var words: Array[UInt64, unionwords[Rect, String]()]
