@@ -87,7 +87,7 @@ class Child {
         if (this.status !== null) return;
         const pid = this.pid;
         try {
-            new Builder().spawn(() => { reapAbandoned(pid); });
+            new Builder().spawn((): int32 => { reapAbandoned(pid); return pid; });
         } catch {
             reapAbandoned(pid);
         }
