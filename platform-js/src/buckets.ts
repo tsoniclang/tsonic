@@ -3,7 +3,7 @@ import { KeyIndex as EngineIndex } from "./buckets.js";
 
 // Empty on construction. The JS provider uses Map<K, number>. A missing
 // lookup returns null. No iterator, payload release or table order here.
-attr(native({ binds: EngineIndex, category: "owner", release: "platform", types: [{ takes: "any" }] }), {
+attr(native({ binds: EngineIndex, category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     len: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
     find: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),

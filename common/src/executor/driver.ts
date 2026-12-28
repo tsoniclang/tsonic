@@ -6,20 +6,12 @@ import { beginMain, endMain, run } from "./loop";
 type Action = once<() => void>;
 type AsyncAction = once<() => Task<void>>;
 
-// The same thread may run another job. Only the thread exit path
-// retires its slots. Executor cleanup cannot hide a main failure.
+// Only thread exit retires thread slots. A failing close takes
+// precedence over a pending exception from enter.
 function drive(body: owned<Action>): void {
     let executor = unsafe(() => new Executor());
-    let first: Error | null = null;
-    try {
-        unsafe(() => executor.enter(move(body)));
-    } catch (error) {
-        first = move(error);
-    } finally {
-        try { unsafe(() => executor.close()); }
-        catch (error) { if (first === null) first = move(error); }
-    }
-    if (first !== null) throw move(first);
+    try { unsafe(() => executor.enter(move(body))); }
+    finally { unsafe(() => executor.close()); }
 }
 
 function synchronous(main: owned<Action>): void {

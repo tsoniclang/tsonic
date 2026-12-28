@@ -37,7 +37,7 @@ class Loop {
         try { offer(move(error), task); }
         catch (failure) {
             let guard = this.state.lock();
-            if (guard.value.failure === null) guard.value.failure = move(failure);
+            guard.value.failure = move(failure);
         }
     }
 
@@ -239,9 +239,7 @@ class Loop {
         }
         try { shutdown(); }
         catch (error) { this.report(move(error), true); }
-        let code: int32 = 1;
-        try { code = notifyEnding(eventOwner(), false, this.failed() ? 1 : 0); }
-        catch (error) { if (!this.failed()) throw move(error); }
+        const code = notifyEnding(eventOwner(), false, this.failed() ? 1 : 0);
         let finalError: Error | null = null;
         {
             let guard = this.state.lock();
@@ -380,7 +378,7 @@ export function endMain(failure: owned<Error | null>): void {
     const owner = slot<Loop>(executor, create);
     let guard = owner.value.state.lock();
     guard.value.releaseMain();
-    if (guard.value.failure === null) guard.value.failure = move(failure);
+    if (failure !== null) guard.value.failure = move(failure);
 }
 
 export function run(): int32 {

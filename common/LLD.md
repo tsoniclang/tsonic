@@ -1746,8 +1746,8 @@ spelling and a privileged version of a public operation play no role.
   The project entry calls launch with the selected main. Construct one
   platform:loop Executor. Its enter callback receives this executor as
   the implicit receiver-bound argument. Invoke main once and drain the
-  caller's loop. Keep a pending async main live until delivery. Preserve
-  the first main error through shutdown. Close executor slots on both
+  caller's loop. Keep a pending async main live until delivery. Use
+  the last escaping error from main and shutdown. Close executor slots on both
   exits. Only actual thread exit retires thread slots, after the last
   executor on that thread. A pool worker can run several launches.
   A detached process root survives both. The job inputs of start and
