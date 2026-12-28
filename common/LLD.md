@@ -499,7 +499,7 @@ The two transform callbacks own copies of one shared codec reference. Submit own
 
 #### Listener errors and background sources
 
-Use common:tasks.uncaught(error) for an uncaught listener error on the executor. Keep the actual error. Continue delivery after reporting. The Node transport borrows an error. The global reportError receives ownership and ends the value after reporting. No platform listener, error text conversion or separate NativeTurn. Source watchers that end on close use a plain async call. Owners that must stop pending work use the revocable stop function from common:tasks.background. The dispatch helper still assigns a failed operation to its own error callback before any unhandled path.
+Move the owned error to common:tasks.uncaught on its executor. Continue delivery after reporting. Node emitUncaught takes ownership, lends to emitError and moves to uncaught if no listener ran. Transfer the watch error into fail and then emitUncaught. The global reportError transfers its input directly. For Rust and Mojo bind the role to loop.uncaught(error: owned<Error>). Offer it as an ordinary error. End an accepted report after dispatch or keep a refused report whole through the failure exit of run. No platform listener, error text conversion or separate NativeTurn. Source watchers that end on close use a plain async call. Owners that must stop pending work use the revocable stop function from common:tasks.background. The dispatch helper still assigns a failed operation to its own error callback before any unhandled path.
 
 ### Public URL and form parameters
 
