@@ -11,11 +11,13 @@ import { RoutineNames } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import { RoutineName } from "../tree/routine.js";
 import { moduleName } from "./modules.js";
+import type { Report } from "./report.js";
 import { functionName, publicIdentifier, publicWord } from "./names.js";
 
-function owner(program: Program, instance: Instance): string | null {
+function owner(program: Program, instance: Instance, report: Report | null): string | null {
     const type = instance.application.owner;
     if (type === null) return null;
+    if (report !== null && report.supplies(program, type)) return null;
     const layout = program.classLayout(type);
     if (layout === null || layout.form.external !== null) return null;
     return concat("tsonic_types::", structName(type));
@@ -25,7 +27,7 @@ function spelling(instance: Instance): string {
     return instance.form.receiver !== null ? "new" : instance.name;
 }
 
-export function routineNames(program: Program, selection: Selection): RoutineNames {
+export function routineNames(program: Program, selection: Selection, report: Report | null): RoutineNames {
     let seen = new TextIndex(0xffff_fff0);
     let repeated = new TextIndex(0xffff_fff0);
     let names = new RoutineNames(selection.bodies.instances);
@@ -34,7 +36,7 @@ export function routineNames(program: Program, selection: Selection): RoutineNam
         const id = row.subject;
         if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) continue;
         const instance: borrow<Instance> = program.instance(id);
-        const home = owner(program, instance);
+        const home = owner(program, instance, report);
         if (home === null) continue;
         const key = concat(home, concat("::", spelling(instance)));
         if (seen.lookup(key) !== null) repeated.intern(key);
@@ -45,7 +47,7 @@ export function routineNames(program: Program, selection: Selection): RoutineNam
         const id = row.subject;
         if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) continue;
         const instance: borrow<Instance> = program.instance(id);
-        const home = owner(program, instance);
+        const home = owner(program, instance, report);
         const worker = functionName(id);
         let name = worker;
         if (home !== null) {
