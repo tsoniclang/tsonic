@@ -171,7 +171,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         count.rs              the two counts of a block with several owners
         mutex.rs              lock, guard and bound condition
         releases.rs           planned release of owners and collections
-        shared.rs             Shared and Weak
+        scope.rs              join scoped jobs before returning to a provider caller
+        shared.rs             Shared, Weak and thread retirement
         steps.rs              the stack of pending releases
       storage/              addresses and representation
         function.rs           function values
@@ -468,7 +469,8 @@ Call the platform directly first. Write missing pure calculations once in ets. F
 | `sharing/count.rs` | No independent count implementation is needed once Rc and Arc own all counts. |
 | `sharing/mutex.rs` | The private native guard and ownership marker must change together on lock, predicate wait and final unlock. Only the mutex owner can perform that transfer. See part 2 §9. |
 | `sharing/releases.rs` | A Rust destructor cannot return a failure. Keep explicit end order and precedence for these duties. |
-| `sharing/shared.rs` | The last strong owner must run the checked hook after upgrades cease and report its error. |
+| `sharing/scope.rs` | The worker handoff must recover an unstarted environment and join the accepted jobs before the region closes. |
+| `sharing/shared.rs` | The thread retains its installation shares through executor changes and retires them in reverse order. The last strong owner must run the checked hook after upgrades cease and report its error. |
 | `sharing/steps.rs` | Deep recursive ends need bounded native stack use and the last failure. Use typed owned work. |
 | `storage/function.rs` | A stored heterogeneous callable can owe an explicit capture end. Direct function items and closures need no handle. |
 | `storage/guard.rs` | Native panic containment covers entry, suspension and destruction at the host boundary. |

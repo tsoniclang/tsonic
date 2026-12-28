@@ -306,7 +306,7 @@ Use std HashMap or HashSet when shared facts exclude observing order, including 
 
 Use `SharedOwners(program, selection).cross(payload)` once per closed payload. Confined Shared and Weak use `Rc` and its Weak. Crossing ones use `Arc` and its Weak. Require Rust Send and Sync independently. Each planned strong end consumes its handle through `into_inner`. Only the returned payload owes the final end. Every competing planned release participates. A plain drop cannot deliver an end error.
 
-Use the std atomic of the selected integer width and sign or AtomicBool for truth. Use its constructor and methods directly. Load and store use SeqCst. For compareExchange evaluate the receiver, expected and desired in that order, once each, including on a mismatch. If preparation fails do no atomic operation. Use one strong `compare_exchange(expected, desired, SeqCst, SeqCst)`. Return the observed scalar from either Result arm without a second load or a retry. Refuse a missing native atomic capability with RUST_LINK at the use unless an equivalent implementation is available.
+Use the ordered operations and representations in §14.
 
 **`Mutex`.** Pair the native mutex with a thread owner token. Test reentry before acquisition unless excluded by a shared proof. A guard carries the token and `MutexGuard`. Follow part 0, Results, on release and reentry.
 Its planned release clears that number before the native guard unlocks.
@@ -498,3 +498,68 @@ application or the other capability. Rust's automatic field checks
 cannot establish an author's invariant over the fields and methods.
 The native boundary still requires shared crossing evidence and the
 Rust bounds on the concrete value.
+
+
+## 14. Native representations for bounded calls, slots and scalars
+
+Read the native item from the checked link of the declared binding
+(shared part 14 §4). The provider imports the exact exported function
+or type. Retain the existing class identity and match members there.
+In command/links and emit/adapters, consume the checked external id
+and input bound. Source names cannot select an operation.
+
+For §9 the fresh bound introduces a scoped callback. The receiver
+bound consumes a job whose loans live through that invocation's join.
+Use std::thread::scope in runtime/sharing/scope.rs. Group borrows its
+scope and records scoped join handles in registration order. Reserve a
+place before handoff. A job owns the capture environment with separate
+invocation and end operations. A rejected launch runs its end without
+calling the body. A successful launch consumes it on the worker. The
+first failed worker in registration order replaces any body failure
+after all joins. A caught launch error leaves earlier jobs registered.
+An exclusive guard input borrows the same runtime guard mutably for
+the duration of wait. Part 9 of the shared design defines both exits.
+
+In emit/adapters/runtime and printer/runtime keep process, executor
+and thread keys separate even at the same closed type. For thread.slot
+use one typed thread-local weak reference per closed state type.
+Route every generated function for the same key to its first body.
+Keep the strong shares in one thread-local retirement list in
+runtime/sharing/shared.rs. Admit a call only while the list is open.
+Reject recursion on the active key. Run the factory outside a registry
+borrow. Failure leaves the slot empty. Publish after successful return,
+so nested installations retire after the outer one. End every supplied
+factory on its calling thread. Close admission before retiring strong
+shares in reverse publication order. Surviving shares keep their own
+claims. Shared selection excludes a state with a fallible or
+executor-dependent end.
+
+Map the signed and unsigned 128-bit domains to i128 and u128 in
+layout/shape and the reader. In tree/literal and printer/numbers
+preserve the four published words from high to low. Construct the exact
+pattern and interpret its sign once. Reuse the integer operations and
+their existing fault sites in numbers/number.rs. Extend decimal parsing
+in numbers/number_text.rs and preserve the full magnitude for the one
+ties-to-even rounding in numbers/small.rs. In storage/unknown.rs check
+the integer range before any saturating float cast. Recover a float
+only when the round trip preserves the exact integer.
+
+For Atomic use AtomicBool, the corresponding std integer or AtomicPtr.
+Pass the actual raw address to AtomicPtr and recover NonNull from the
+observed pointer. Never convert through an integer. Use the checked
+success and failure orders of BuiltInTarget directly. Emit load, store,
+swap, compare_exchange and fetch_add in emit/values/shared and the
+printer. Strong comparison returns the old value from either outcome.
+Keep evaluation of receiver and operands in the existing preparation
+order. Shared admission refuses 128-bit atomic payloads at compile
+time and suggests an explicit Mutex for a wide value.
+
+Read the packed placement and access facts from shared part 1. Use
+repr(C, packed(n)) on directly representable layouts. Use the approved
+physical order, including for structural records. A separate outer
+alignment must respect the agreed stride. Copy a value at an unaligned
+offset without forming a reference. A loan requires the alignment proof
+for the real storage. Never replace a loan by a temporary reference.
+Report an unsupported reached ABI or placement at its checked site
+before writing output. Exercise nested packed values, both extremes of
+each wide integer, distinct comparison orders and thread-slot disposal.
