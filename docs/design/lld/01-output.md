@@ -45,7 +45,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         struct.ts             structs, traits and their impl blocks
         types.ts              types
         words.ts              character and text literal escapes
-        walk.ts               direct synchronous producer and consumer blocks
+        walk.ts               synchronous producers, consumers and native iterator steps
         writer.ts             the growing text with its indentation
       layout/                 how values and loans are represented
         attributes.ts         resolve requested markers by identity
@@ -172,7 +172,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         steps.rs              the stack of pending releases
       storage/              addresses and representation
         function.rs           function values
-        guard.rs              guard native calls, future polls, iterator steps and destruction
+        guard.rs              guard native calls, future polls and destruction
         place.rs              checked element and optional payload projection
         space.rs              a variable that Rust does not follow
         unknown.rs            values of a library without a type

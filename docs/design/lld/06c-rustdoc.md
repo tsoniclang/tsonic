@@ -109,3 +109,23 @@ unresolved conditions subject to the usual ambiguity rule. Never
 infer support from the spelling of a method. Apply this rule only
 to the standard document. Check Unix extensions of Metadata, FileType
 and OpenOptions and the absence of competing WASI and Windows methods.
+
+## 6. Native iterator items
+
+Read the associated Item once for an owned implementing type and for a
+returned impl Iterator. On an implementing type the consuming sequence
+method selects `core::iter::IntoIterator::into_iter` on the owned receiver.
+An opaque result already is the iterator. Neither path constructs a value
+by calling the name of its type.
+
+Use the result rules for Item, including dependencies and the conversion
+of an owned resource. An ordinary item contributes its conversion inside
+`iterator(...)`. For `Result<T, E>` put `item-<error mode>(...)` around the
+conversion of T inside that iterator and publish failure during execution.
+Keep the call's own error and the close result independent. Bind the item
+error to the selected call site. Do not deliver a loan without an origin or
+flatten a wait into the synchronous step.
+
+Check a plain iterator, an iterator of directory entry results, failure
+when opening the directory and failure on a request. Check both the
+consuming method and a returned iterator, with and without a close action.

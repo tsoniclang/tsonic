@@ -192,7 +192,22 @@ Exercise a moved parameter, destructured field, delegated and recursive producer
 
 The ordinary representation of a synchronous source with its own position is a cursor. Its step takes a mutable borrow and returns a result with an optional item. Close consumes the cursor and returns the close result. Store a heterogeneous cursor once as a boxed trait object in the sequence. Keep ownership through a move, advance once per request, and take the obligation before close. Exhaustion or failed completion consumes the cursor without closing a second time. A dropped live handle enters close once and reports an unhandled close failure.
 
-For `findAll` keep the compiled pattern, the retained source and the next byte position. Match on demand. After an empty match advance by one Unicode scalar or stop at the end. A native iterator owns the iterator and its declared close adapter. Convert the item on a successful next, with immediate transfer. Neither source needs a future, item slot or callback per result.
+For `findAll` keep the compiled pattern, the retained source and the next byte position. Match on demand. After an empty match advance by one Unicode scalar or stop at the end. Neither source needs a future or an item slot.
+
+The writer emits the native iterator at the selected conversion (part 6C
+§6). With a traversal grant, use a Rust for loop. Otherwise give the
+stored cursor one iterator, one step and the declared close action. Both
+forms advance only on demand. Under the native guard, convert a successful
+item in place. For an item result, propagate its converted error at that
+step before transferring the item. A plain item goes directly to its
+consumer without an intermediate Result. In a cursor only the step itself
+has the required result of an optional item. No separate iterator helper
+lives in the runtime.
+
+Guard native destruction on every exit. Close a live iterator once on
+abandonment, even unopened. A failed step or exhaustion consumes the
+iterator without a second close. Keep the consumer outside the native
+guard and apply §6 when the body and close both fail.
 
 A generated producer with distinct suspension points carries its current state and the live data required by that state. For a synchronous stored body use typed state and saved selections. Reconstruct a reference from its saved field, tag or position only where the checked lifetime permits. For a real suspension that needs a Rust future use the request protocol below. Prefer the direct traversal above whenever granted. Never store an address into the producer.
 
