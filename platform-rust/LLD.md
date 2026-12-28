@@ -24,7 +24,7 @@ At the first failing I/O call capture the Rust kind and optional signed OS code 
 
 ## 3. Files
 
-Use [the blocking operations](../common/contracts/fs.json) in src/fs.ts. Supporting modules under src/fs implement only private operations.
+Use [the blocking operations](../common/contracts/fs.json) in src/fs.ts. In src/fs/metadata.ts own the single metadata observation and identity comparison. In src/fs/directories.ts own parent creation, temporary names and paired enumeration. In src/fs/copy.ts keep native paths throughout descent, including the names of entries and the contents of links. Inspect the opened file identities before truncating. Finish directory times on ascent. Check both the source ancestry and the destination root before entering each directory.
 
 * Read metadata with metadata or symlink_metadata according to follow. Read mode, byte size, modification seconds and nanoseconds from that observation. The optional operation handles only NotFound when absence is allowed. Existence uses the standard path query.
 * Read bytes once. Decode using the selected encoding. Encode text as UTF-8 without a prefix. Open with write and create, then append or truncate. Write the complete range and let the handle end on all exits.
@@ -36,6 +36,6 @@ Use [the blocking operations](../common/contracts/fs.json) in src/fs.ts. Support
 
 ## 4. Tasks and watches
 
-[Task entries](../common/contracts/fs/promises.json) in src/fs/promises.ts submit the corresponding blocking operation with its owned arguments. Copy read text before submission. Transfer owned bytes and policy exactly once. Preserve submission, close and worker failure separately. Closing invalidates the delivery immediately. The worker still owns its outstanding values and disposes a late outcome on the proper executor.
+[Task entries](../common/contracts/fs/promises.json) in src/fs/promises.ts submit the corresponding blocking operation with its owned arguments to common:tasks/blocking. Group the parameters into a typed request for the worker. Copy read text before submission. Transfer owned bytes and policy exactly once. Preserve submission, close and worker failure separately. Closing invalidates the delivery immediately. The worker still owns its outstanding values and disposes a late outcome on the proper executor.
 
 [Watches](../common/contracts/fs/watch.json) in src/fs/watch.ts retain a program-local registration. Pair each name with its event. Reading the last name does not advance. A ready wait observes close, failure or queued work without consuming an event. On close retire once before releasing any resource. Do not replace an unavailable event source with a directory snapshot.
