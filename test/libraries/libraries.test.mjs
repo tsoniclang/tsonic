@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import ts from "typescript";
@@ -16,7 +17,21 @@ test("a name that is not installed, or has no types, says so", context => {
         assert.deepEqual(find(name, at), { found: false, reason: `No installed package provides the name ${name}. ` +
             `A package does with the name ${own} in its package.json, or in its tsonic.json if it is written in Tsonic.` });
     }
-    assert.match(find("fs", at).reason, /@types\/node/);
+    assert.match(find("fs", at).reason, /node-types\/fs\.d\.ts/);
+});
+
+test("a Node description is local to each importing package", context => {
+    const parent = host(context), child = join(parent, "nested");
+    mkdirSync(join(child, "node-types"), { recursive: true });
+    writeFileSync(join(child, "package.json"), '{"type":"module","private":true}');
+    assert.equal(find("fs", child).found, false);
+    writeFileSync(join(child, "node-types/fs.d.ts"), "export function existsSync(path: string): true;");
+    const uses = [parent, child].map(folder => ({ library: find("fs", folder), names: ["existsSync"] }));
+    const rows = describe(parent, uses, []);
+    assert.equal(rows.length, 2);
+    assert.notEqual(rows[0].instance, rows[1].instance);
+    assert.notEqual(rows[0].content, rows[1].content);
+    for (const row of rows) assert.equal(row.module, "node:fs");
 });
 
 test("two packages with one name are two libraries, also with one version", context => {
@@ -298,8 +313,8 @@ test("options are plain data, and only the fields that are set are passed", cont
         ["mode", true, undefined], ["count", false, undefined], ["kind", false, "fixed"], ["done", true, undefined], ["name", true, undefined]]);
 });
 
-test("Node's modules offer every function of node-js", () => {
-    const answer = wanted(host, Object.entries(needed).map(([name, calls]) => [name, Object.keys(calls)]), members);
+test("Node descriptions offer every fixture signature", context => {
+    const answer = wanted(host(context), Object.entries(needed).map(([name, calls]) => [name, Object.keys(calls)]), members);
     for (const [name, calls] of Object.entries(needed)) {
         const row = answer.find(row => row.module === "node:" + name);
         for (const [called, all] of Object.entries(calls)) for (const inputs of all) {
@@ -335,7 +350,7 @@ function taken(at, uses, members) {
             expected.push([item.text + " with " + values, link.signature]);
         }
     }
-    const file = join(at, "taken.mts"), node = libraries.find(row => row.library.native.startsWith("node:")), options = { ...settings, types: node === undefined ? [] : [node.library.types] };
+    const file = join(at, "taken.mts"), options = { ...settings, paths: { "node:*": [join(at, "node-types", "*.d.ts")] } };
     const base = ts.createCompilerHost(options), source = `type T = string;\n` + lines.join("\n") + "\nexport {};\n";
     const program = ts.createProgram([file], options, { ...base, fileExists: path => path === file || base.fileExists(path),
         getSourceFile: (path, ...rest) => path === file ? ts.createSourceFile(path, source, options.target, true) : base.getSourceFile(path, ...rest) });
@@ -349,11 +364,11 @@ function taken(at, uses, members) {
     return calls.length;
 }
 
-test("TypeScript takes the same signatures of Node's modules", () => {
+test("TypeScript takes the same signatures of Node's modules", context => {
     const more = { fs: ["openSync", "closeSync", "accessSync", "chmodSync", "readlinkSync", "truncateSync", "watch", "readFile", "stat"], crypto: ["getHashes", "createHmac", "scryptSync"],
         child_process: ["execFileSync", "spawn"] };
     const uses = Object.entries(needed).filter(([name]) => name !== "process").map(([name, calls]) => [name, [...Object.keys(calls), ...more[name] ?? []]]);
-    assert.ok(taken(host, uses, members) > 150);
+    assert.ok(taken(host(context), uses, members) > 150);
 });
 
 test("TypeScript takes the same signatures of packages", context => {

@@ -75,7 +75,7 @@ test("the links of packages do on Node what a direct call does", async context =
 });
 
 test("the links of Node's modules work on Node", async context => {
-    const at = folder(context), answer = wanted(host, Object.entries(needed).map(([name, calls]) => [name, Object.keys(calls)]), members), carrier = new Carrier(answer, name => import(name));
+    const at = folder(context), answer = wanted(host(context), Object.entries(needed).map(([name, calls]) => [name, Object.keys(calls)]), members), carrier = new Carrier(answer, name => import(name));
     const call = (module, text, ...inputs) => carrier.call("node:" + module, "export declare function " + text, inputs), file = join(at, "a.txt"), data = { data: new Uint8Array([104, 105, 0]), count: 2 };
     await call("fs", "writeFileSync(file: string, data: Slice<uint8>): void;", file, data);
     assert.equal(await call("fs", "readFileSync(path: string, options: string): string;", file, "utf8"), "hi");

@@ -3,8 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 const internal = new Map([["../tsonic", "@tsonic/host"], ["../node-js", "@tsonic/node-js"]]);
-const open = new Set(["@types/node", "undici-types"]);
-const registry = new Set(["typescript", ...open]);
+const registry = new Set(["typescript"]);
 const fields = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 const read = async name => JSON.parse(await readFile(new URL("../../" + name, import.meta.url), "utf8"));
 
@@ -45,7 +44,6 @@ function inventory(manifest, lock) {
 test("all direct and transitive packages meet the JavaScript dependency rules", async t => {
     const { names, errors } = inventory(await read("package.json"), await read("package-lock.json"));
     t.diagnostic(names.join(", "));
-    t.diagnostic("Open declaration entries — " + names.filter(name => open.has(name)).join(", "));
     assert.deepEqual(errors, []);
 });
 

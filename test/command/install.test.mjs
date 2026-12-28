@@ -64,7 +64,7 @@ before(() => {
         npm(fresh, "run", "prepack");
     } else npm(fresh, "run", "build");
     command = packCommand(fresh);
-    needed = ["@tsonic/node-js", "typescript", "@types/node", "undici-types"].map(name => pack(join(modules, name)));
+    needed = ["@tsonic/node-js", "typescript"].map(name => pack(join(modules, name)));
     write(join(sources, "count"), {
         "package.json": { name: "acme-count", version: "1.0.0", type: "module", files: ["src", "tsonic.json"] }, "tsonic.json": { name: "count", targets: ["js"] },
         "src/index.ts": 'import { show } from "./native";\nexport function twice(value: int32): void { show(value * 2); }\n',

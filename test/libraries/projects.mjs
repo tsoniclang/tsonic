@@ -6,7 +6,12 @@ import { fileURLToPath } from "node:url";
 import { describe, find } from "../../libraries/describe.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-export const host = join(root, "node_modules/@tsonic/host");
+export function host(context) {
+    const made = folder(context);
+    writeFileSync(join(made, "package.json"), '{"private":true,"type":"module"}');
+    cpSync(new URL("./node-types/", import.meta.url), join(made, "node-types"), { recursive: true });
+    return made;
+}
 mkdirSync(join(root, ".temp"), { recursive: true });
 
 export function folder(context) {
@@ -15,7 +20,7 @@ export function folder(context) {
     return made;
 }
 
-// A folder without packages, also in the folders around it. The types of Node are installed for this repository.
+// A folder without packages, also in the folders around it.
 export function outside(context) {
     const made = mkdtempSync(join(tmpdir(), "tsonic-js-libraries-"));
     context.after(() => rmSync(made, { recursive: true }));
@@ -44,7 +49,7 @@ export const one = (types, version = "1.0.0") => ({ "node_modules/sample": { nam
 export const wanted = (from, uses, members = []) => describe(from, uses.map(([name, names]) => ({ library: find(name, from), names })), members);
 export const sample = (context, types, names, members) => wanted(project(context, one(types)), [["sample", names]], members)[0];
 
-// The functions of node-js, with the calls that its programs make. Node's own modules have to offer all of them.
+// Calls in the reader fixtures. Test declarations include uses beyond the provider itself.
 const text = "string", bytes = "Slice<uint8>";
 export const needed = {
     path: { basename: ["path: string", "path: string, suffix: string"], dirname: ["path: string"], extname: ["path: string"], isAbsolute: ["path: string"],

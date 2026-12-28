@@ -1,0 +1,12 @@
+import type { Stats, RmOptions } from "../fs.js";
+export function copyFile(src: string, dest: string, mode?: number): Promise<void>;
+export function mkdir(path: string): Promise<void>;
+export function mkdtemp(prefix: string): Promise<string>;
+export function readFile(path: string): Promise<Uint8Array>;
+export function readFile(path: string, options: string): Promise<string>;
+export function readdir(path: string): Promise<string[]>;
+export function rename(oldPath: string, newPath: string): Promise<void>;
+export function rm(path: string, options?: RmOptions): Promise<void>;
+export function stat(path: string): Promise<Stats>;
+export function writeFile(file: string, data: string | Uint8Array): Promise<void>;
+export function unlink(path: string): Promise<void>;

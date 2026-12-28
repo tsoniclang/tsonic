@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 // The package that a file belongs to.
 export function packageOf(file) {
@@ -9,6 +9,9 @@ export function packageOf(file) {
         const path = join(folder, "package.json");
         if (existsSync(path)) {
             const { name, version } = JSON.parse(readFileSync(path));
+            if (relative(folder, file).startsWith("node-types" + sep)) {
+                return { folder, name: name ?? "application", version: version ?? "0.0.0" };
+            }
             if (name !== undefined && version !== undefined) return { folder, name, version };
         }
         if (folder === dirname(folder)) return null;

@@ -19,7 +19,8 @@ const everything = { ...support, data: true };
 function installed(types = "export {};") {
     const made = mkdtempSync(resolve(".temp/describe-")), sample = join(made, "node_modules/sample");
     cpSync(new URL("./packages/", import.meta.url), join(made, "node_modules"), { recursive: true });
-    symlinkSync(resolve("node_modules/@tsonic/host/node_modules/@types"), join(made, "node_modules/@types"));
+    writeFileSync(join(made, "package.json"), '{"private":true,"type":"module"}');
+    cpSync(new URL("./node-types/", import.meta.url), join(made, "node-types"), { recursive: true });
     mkdirSync(sample);
     writeFileSync(join(sample, "package.json"), JSON.stringify({ name: "sample", version: "1.0.0", type: "module", exports: { types: "./index.d.ts", default: "./index.js" } }));
     writeFileSync(join(sample, "index.d.ts"), types);

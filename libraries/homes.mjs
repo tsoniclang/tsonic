@@ -1,9 +1,16 @@
+import { isBuiltin } from "node:module";
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { instanceOf, packageOf, placeOf } from "./package.mjs";
 import { nameOf, plainSymbol } from "./program.mjs";
+
+function moduleName(folder, file) {
+    const name = relative(folder, file).replaceAll("\\", "/");
+    const builtin = /^node-types\/(.+)\.d\.ts$/.exec(name);
+    return builtin && isBuiltin(builtin[1]) ? "node:" + builtin[1] : name;
+}
 
 export const digest = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32);
 
@@ -40,9 +47,11 @@ export class Homes {
         if (this.#program.isSourceFileDefaultLibrary(file)) return { name: "javascript", version: ts.version, place: "", folder: null };
         const path = realpathSync(file.fileName), owner = packageOf(path);
         if (owner === null) throw new Error("The types in " + path + " belong to no package.");
-        const place = placeOf(owner.folder, this.#folder);
-        const known = this.#packages.get(owner.folder) ?? { name: owner.name, version: owner.version, place, folder: owner.folder };
-        this.#packages.set(owner.folder, known);
+        const directory = relative(owner.folder, path).replaceAll("\\", "/").startsWith("node-types/")
+            ? join(owner.folder, "node-types") : owner.folder;
+        const place = placeOf(directory, this.#folder);
+        const known = this.#packages.get(directory) ?? { name: owner.name, version: owner.version, place, folder: owner.folder };
+        this.#packages.set(directory, known);
         return known;
     }
 
@@ -78,7 +87,7 @@ export class Homes {
         for (let node = start.parent; ; node = node.parent) {
             if (ts.isSourceFile(node)) {
                 const owner = this.#package(node), own = ts.isExternalModule(node);
-                return { home: this.module(owner, own ? relative(owner.folder, realpathSync(node.fileName)).replaceAll("\\", "/") : "global"), name: names.join("_"), native: names.join(".") };
+                return { home: this.module(owner, own ? moduleName(owner.folder, realpathSync(node.fileName)) : "global"), name: names.join("_"), native: names.join(".") };
             }
             if (!ts.isModuleDeclaration(node)) continue;
             const owner = this.#package(node.getSourceFile());

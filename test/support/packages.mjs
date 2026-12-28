@@ -1,5 +1,5 @@
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { compile, sandbox } from "./project.mjs";
 
 // A package that is a module with one file, or one with its own files. `manifest` is what its package.json has besides the name.
@@ -12,7 +12,7 @@ function filesOf({ types, code, manifest, files }) {
 export function project(packages = {}) {
     const cwd = sandbox();
     mkdirSync(join(cwd, "node_modules"));
-    symlinkSync(resolve("node_modules/@tsonic/host/node_modules/@types"), join(cwd, "node_modules/@types"));
+    cpSync(new URL("../libraries/node-types/", import.meta.url), join(cwd, "node-types"), { recursive: true });
     for (const [name, row] of Object.entries(packages)) {
         const { manifest, files } = filesOf(row), at = join(cwd, "node_modules", name);
         for (const [path, text] of Object.entries({ "package.json": JSON.stringify({ name, version: "1.0.0", ...manifest }), ...files })) {

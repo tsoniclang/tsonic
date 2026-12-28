@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { builtinModules } from "node:module";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import * as api from "@tsonic/host";
@@ -11,9 +12,9 @@ import { open } from "../../libraries/program.mjs";
 const { state } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
 
 // The compiler refuses a described module as a whole if one text or one statement in it does not fit. So everything that
-// the reader says about Node is given to the frontend at once: every export of every module, with every member.
+// the reader says about the provider declarations goes to the frontend at once, with every member.
 
-const root = fileURLToPath(new URL("../../", import.meta.url)), own = "test", mostChoices = 16;
+const root = fileURLToPath(new URL(".", import.meta.resolve("@tsonic/node-js/package.json"))), own = "test", mostChoices = 16;
 
 function membersOf(program) {
     const names = new Set();
@@ -73,8 +74,10 @@ function checked(modules, imports) {
     return { accepted: program !== null, issue, limit, diagnostics };
 }
 
-test("the frontend takes the description of everything in Node", () => {
-    const names = builtinModules.filter(name => !/^(_|node:)/.test(name));
+test("the frontend takes every Node description used by the provider", () => {
+    const names = readdirSync(join(root, "node-types"), { recursive: true })
+        .filter(name => name.endsWith(".d.ts")).map(name => name.slice(0, -5).replaceAll("\\", "/")).sort();
+    assert(names.includes("fs/promises") && names.includes("path/posix"));
     const libraries = names.map(name => find(name, root)), program = open(libraries);
     const uses = libraries.map(library => ({ library, names: [...program.exportsOf(library)?.keys() ?? ["anything"]] }));
     const modules = supported(describe(root, uses, membersOf(program.program)), support);
@@ -83,8 +86,8 @@ test("the frontend takes the description of everything in Node", () => {
         const name = names.find(name => there.has(name));
         return name === undefined ? [] : [{ specifier: library.name, name, home }];
     });
-    assert.ok(imports.length > 45);
-    assert.ok(modules.flatMap(row => row.items).length > 2000);
+    assert.deepEqual(imports.map(row => row.specifier), names);
+    assert.deepEqual(modules.flatMap(row => row.absent ?? []), []);
     const { accepted, issue, limit, diagnostics } = checked(modules, imports);
     const item = modules.flatMap(row => row.items.flatMap(item => [item, ...item.members ?? []])).find(item => item.id === issue?.item);
     assert.deepEqual([issue, limit, diagnostics.length, item?.text], [null, null, 0, undefined]);

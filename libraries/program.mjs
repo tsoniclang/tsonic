@@ -1,6 +1,7 @@
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import ts from "typescript";
-import { find, settings } from "./find.mjs";
+import { isBuiltin } from "node:module";
+import { nodeDeclaration, settings } from "./find.mjs";
 import { isName } from "./inputs.mjs";
 
 const S = ts.SymbolFlags;
@@ -11,12 +12,12 @@ const probes = { bytes: "Uint8Array<ArrayBuffer>", anyBytes: "Uint8Array", promi
 
 // One TypeScript program for all libraries, with one source for each folder that asks.
 export function open(libraries) {
-    const folders = Map.groupBy(libraries, row => row.from), sources = new Map(), node = nodeTypes(libraries);
+    const folders = Map.groupBy(libraries, row => row.from), sources = new Map();
     for (const [folder, rows] of folders) {
         sources.set(join(folder, "tsonic.mts"), rows.map(row => `import ${JSON.stringify(row.native)};\n`).join("")
             + Object.entries(probes).map(([name, type]) => `declare const probe_${name}: ${type};\n`).join(""));
     }
-    const options = node === undefined ? settings : { ...settings, types: [node.types] };
+    const options = settings;
     const host = ts.createCompilerHost(options), read = host.getSourceFile, exists = host.fileExists, text = host.readFile;
     // The options for the file have its format, and with it the types for `import` count.
     host.getSourceFile = (path, format, ...rest) => sources.has(path) ? ts.createSourceFile(path, sources.get(path), format, true) : read(path, format, ...rest);
@@ -24,6 +25,11 @@ export function open(libraries) {
     host.readFile = path => sources.get(path) ?? text(path);
     // TypeScript would take two copies of the same version for one. They are two libraries.
     host.resolveModuleNameLiterals = (names, from, redirected, all, file) => names.map(name => {
+        if (isBuiltin(name.text)) {
+            const path = nodeDeclaration(name.text.replace(/^node:/, ""), dirname(from));
+            if (!path) return { resolvedModule: undefined };
+            return { resolvedModule: { resolvedFileName: path, extension: ts.Extension.Dts, isExternalLibraryImport: true } };
+        }
         const found = ts.resolveModuleName(name.text, from, all, host, undefined, redirected, ts.getModeForUsageLocation(file, name, all));
         return found.resolvedModule === undefined ? found : { ...found, resolvedModule: { ...found.resolvedModule, packageId: undefined } };
     });
@@ -34,15 +40,8 @@ export function open(libraries) {
     }
     const first = program.getSourceFile(sources.keys().next().value).statements.filter(ts.isVariableStatement);
     const types = Object.fromEntries(first.map(row => row.declarationList.declarations[0]).map(row => [row.name.text.slice(6), checker.getTypeAtLocation(row)]));
-    const lost = "a type that was not found" + (node === undefined ? ". The types of Node, in the package @types/node, are not installed" : "");
+    const lost = "a type that was not found";
     return { program, checker, lost, probes: types, exportsOf: row => exportsOf(checker, row, modules.get(row)) };
-}
-
-// The types of Node, which a package can use without a reference to them. They are those of a used module of Node, else those
-// that a package finds, else those of the project.
-function nodeTypes(libraries) {
-    const used = libraries.find(row => row.native.startsWith("node:"));
-    return used ?? [...libraries.map(row => row.folder), ...libraries.map(row => row.from)].map(folder => find("fs", folder)).find(row => row.found);
 }
 
 export const plainSymbol = (checker, symbol) => symbol.flags & S.Alias ? checker.getAliasedSymbol(symbol) : symbol;
@@ -77,7 +76,7 @@ function giveNames(found, unnamed, place) {
 }
 
 // The exports of a library: for each name its symbol and how the output reaches it, or the name that it has instead. Null if
-// the types do not describe the module: `@types/node` has no module `node:sys`, and a file of a package can be no module.
+// the file does not describe a module.
 function exportsOf(checker, row, symbol) {
     if (symbol === undefined) return null;
     const builtin = row.native.startsWith("node:"), found = new Map(), unnamed = [], common = row.format === "commonjs";

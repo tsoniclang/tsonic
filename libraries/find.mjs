@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isBuiltin } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, isAbsolute, sep } from "node:path";
 import ts from "typescript";
 import { executable, lookedUp, packageOf, typeOf } from "./package.mjs";
 
@@ -68,14 +68,23 @@ function library(name, native, types, from) {
     return { found: true, name, native, types: file, from, folder: owner.folder, package: owner.name, version: owner.version };
 }
 
+// Only the importing package supplies declarations for a short Node name.
+export function nodeDeclaration(name, folder) {
+    const root = [folder, ...parents(folder)].find(at => existsSync(join(at, "package.json")));
+    if (root === undefined) return;
+    const path = join(root, "node-types", name + ".d.ts");
+    if (!existsSync(path)) return;
+    const file = realpathSync(path), local = relative(realpathSync(root), file);
+    if (!isAbsolute(local) && local.startsWith("node-types" + sep)) return file;
+}
+
 // Finds the package that `import … from name` means in a module of `folder`. Nothing of the package is run.
 function declared(name, folder) {
     // A name with `node:` belongs to the library that declares it.
     if (!name.startsWith("node:") && isBuiltin(name)) {
-        const types = resolve("@types/node/package.json", folder)?.resolvedFileName
-            ?? [folder, ...parents(folder)].map(at => join(at, "node_modules/@types/node/package.json")).find(existsSync);
-        if (types === undefined) return missing("The types of Node are not installed. They are in the package @types/node.");
-        return library(name, "node:" + name, join(dirname(types), "index.d.ts"), folder);
+        const types = nodeDeclaration(name, folder);
+        if (types === undefined) return missing(`Missing declarations for Node module ${name}. Supply node-types/${name}.d.ts in the importing package.`);
+        return library(name, "node:" + name, types, folder);
     }
     const found = resolve(name, folder);
     if (found === undefined) {
