@@ -1,7 +1,7 @@
 import { Graph } from "../../../base/order/graph.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
-import { type ImplicitlyCopyable, is, move, type owned, type uint32 } from "../../../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import { LoanFlow, LoanScope } from "../../loans/flow.js";
@@ -14,7 +14,9 @@ import { Outside } from "../../types/outside.js";
 import { CapturePart, DeliveryPart, ImplementationPart, TypeContents } from "../../types/type-contents.js";
 import { TypeNames } from "../../types/public-names.js";
 import { type Demand, DemandIndex } from "../../rows/demand.js";
-import { collectDemand, Context, SelectedKernels } from "./demand.js";
+import { Context, Discovery, SelectedKernels } from "./demand.js";
+import { Paths, type ProviderIssue } from "./cycles.js";
+import { ProviderPlan, type Providers } from "./providers.js";
 
 export type { Entry } from "../../rows/boundary.js";
 export type { Demand, Subject, Source } from "../../rows/demand.js";
@@ -84,12 +86,21 @@ export class Selection {
     readonly attributes: List<uint32>;
     private readonly obligations: Uint32Vector;
 
-    constructor(program: Program, entries: owned<List<Entry>>) {
+    readonly providers: ProviderPlan;
+
+    constructor(program: Program, entries: owned<List<Entry>>, providers: Providers | null, paths: mut<Paths>) {
         const bodies = new BodyList(program);
         const contents = new TypeContents(program);
         let kernels = new SelectedKernels();
         let attributes = createList<uint32>();
-        const demand = collectDemand(new Context(program, bodies, contents), entries, kernels, attributes);
+        let plan = new ProviderPlan();
+        const context = new Context(program, bodies, contents, providers);
+        let demand = createList<Demand>();
+        let discovery = new Discovery(demand, context, paths, plan);
+        discovery.roots(context, entries);
+        discovery.kernels(context, kernels);
+        discovery.attributes(program, attributes);
+        this.providers = move(plan);
         this.attributes = move(attributes);
         const index = new DemandIndex(program, bodies, entries, demand);
         this.demand = move(demand);
@@ -126,7 +137,7 @@ function resolve(program: Program, choice: Choice, position: uint32): Entry | Se
     return new SelectionIssue(position, "Missing");
 }
 
-export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
+function entriesOf(program: Program, choices: List<Choice>): List<Entry> | SelectionIssue {
     let entries = createList<Entry>();
     const main = program.main;
     if (main !== null) {
@@ -145,5 +156,22 @@ export function select(program: Program, choices: List<Choice>): Selection | Sel
             appendRow(entries, entry);
         }
     }
-    return new Selection(program, move(entries));
+    return move(entries);
+}
+
+export function select(program: Program, choices: List<Choice>): Selection | SelectionIssue {
+    const entries = entriesOf(program, choices);
+    if (is<SelectionIssue>(entries)) return entries;
+    let paths = new Paths();
+    return new Selection(program, move(entries), null, paths);
+}
+
+export function selectWithProviders(program: Program, choices: List<Choice>, providers: Providers): Selection | SelectionIssue | ProviderIssue {
+    const entries = entriesOf(program, choices);
+    if (is<SelectionIssue>(entries)) return entries;
+    let paths = new Paths();
+    const result = new Selection(program, move(entries), providers, paths);
+    const issue = paths.issue(result.providers, rowCount(result.demand), program.externals());
+    if (issue !== null) return move(issue);
+    return move(result);
 }

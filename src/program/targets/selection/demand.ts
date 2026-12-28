@@ -3,7 +3,7 @@ import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
 import type { Application } from "../../../core/bodies/function.js";
-import type { Action } from "../../../core/bodies/release.js";
+import type { Action, ActionId } from "../../../core/bodies/release.js";
 import { endType } from "../../../core/bodies/uses.js";
 import { ClosureBuild, InterfaceBuild } from "../../../core/operations/build.js";
 import { bodyOfTarget, BuiltInTarget, Call, externalOfTarget, openTarget } from "../../../core/operations/call.js";
@@ -11,14 +11,14 @@ import { Yield } from "../../../core/operations/control.js";
 import type { Operation } from "../../../core/operations/operation.js";
 import { Write } from "../../../core/operations/transfer.js";
 import { AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, storedType } from "../../../core/storage/constant.js";
-import type { ClosureId, ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
+import type { ClosureId, ClosureKey, DeliveryKey, ExternalId, ExternalKey, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../../core/storage/key.js";
 import { Cleanup } from "../../../core/storage/layout.js";
 import type { Origin } from "../../../core/storage/origin.js";
 import type { Place } from "../../../core/storage/place.js";
 import type { CallSignature } from "../../../core/storage/signature.js";
 import type { Slot } from "../../../core/storage/slot.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../../platform/core.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../../../platform/list.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../../platform/core.js";
+import { appendRow, type List, rowAt, rowCount } from "../../../platform/list.js";
 import type { ModuleId } from "../../../source/project.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
 import type { BodyList } from "../../rows/body-list.js";
@@ -29,6 +29,8 @@ import { Operands } from "../../rows/operands.js";
 import { written } from "../../rows/order.js";
 import type { Program } from "../../rows/program.js";
 import { CapturePart, ImplementationPart, releasedElement, type TypeContents } from "../../types/type-contents.js";
+import type { Paths } from "./cycles.js";
+import type { ProviderPlan, Providers } from "./providers.js";
 
 // Indices in the original plan. A device instance and a host never share an index space.
 export class SelectedKernels {
@@ -104,11 +106,12 @@ class Index {
         this.devices = new PairIndex();
     }
 
-    first(this: mut<Index>, id: Subject, role: Role, at: UseSite): boolean {
+    position(this: mut<Index>, id: Subject, role: Role, at: UseSite): uint32 {
         const module: uint32 = role.local ? at.home.position : 0;
         const next = this.keys.count();
         const key = this.keys.insert(role.key, module, next) ?? next;
-        return this.seen.insert(key, positionOf(id), 0) === null;
+        const position = this.seen.count();
+        return this.seen.insert(key, positionOf(id), position) ?? position;
     }
 
     select(this: mut<Index>, body: uint32): void { this.byBody.insert(body, 0, 0); }
@@ -123,20 +126,31 @@ export class Context {
     readonly bodies: borrow<BodyList, bodies>;
     readonly contents: borrow<TypeContents, contents>;
 
-    constructor(program: Program, bodies: BodyList, contents: TypeContents) {
+    readonly providers: borrow<Providers | null, providers>;
+
+    constructor(program: Program, bodies: BodyList, contents: TypeContents, providers: Providers | null) {
+        this.providers = providers;
         this.program = program;
         this.bodies = bodies;
         this.contents = contents;
     }
 }
 
-class Discovery {
+export class Discovery {
     private rows: mut<List<Demand>, rows>;
     private index: Index;
     private operands: Operands;
     private subjects: PairIndex | null;
 
-    constructor(rows: mut<List<Demand>>, program: Program) {
+    private paths: mut<Paths, paths>;
+    private plan: mut<ProviderPlan, plan>;
+    private readonly tracking: boolean;
+
+    constructor(rows: mut<List<Demand>>, context: Context, paths: mut<Paths>, plan: mut<ProviderPlan>) {
+        this.tracking = context.providers !== null;
+        this.paths = paths;
+        this.plan = plan;
+        const program: borrow<Program> = context.program;
         this.subjects = program.attributes.count() === 0 ? null : new PairIndex();
         this.rows = rows;
         this.index = new Index();
@@ -151,14 +165,45 @@ class Discovery {
         if (this.subjects !== null) program.attributes.selected(this.subjects, result);
     }
 
+    private enter(this: mut<Discovery>, id: Subject, role: Role, at: UseSite): uint32 {
+        const position = this.index.position(id, role, at);
+        if (position === rowCount(this.rows)) appendRow(this.rows, new Demand(id, role.name, at));
+        return position;
+    }
+
     private put(this: mut<Discovery>, id: Subject, role: Role, at: UseSite): void {
-        if (this.index.first(id, role, at)) appendRow(this.rows, new Demand(id, role.name, at));
+        const to = this.enter(id, role, at);
+        if (this.tracking) this.paths.add(to, null);
+    }
+
+    private requests(this: mut<Discovery>, context: Context, first: uint32 | null, at: UseSite,
+        reason: string, subject: ActionId | TypeId | ExternalId | null): void {
+        const providers: borrow<Providers | null> = context.providers;
+        if (providers === null) return;
+        for (let index = first; index !== null; index = providers.next(index)) {
+            const use = providers.use(index, at, reason, subject);
+            const error = providers.problem(context.program, use);
+            if (error !== null) {
+                this.paths.reject(error, use);
+                return;
+            }
+            const marked = this.plan.record(use);
+            const source = use.source;
+            if (source === null) {
+                const to = this.enter(use.contract, host, at);
+                this.paths.add(to, marked);
+            } else this.provision(context, source, at, marked);
+        }
     }
 
     private instance(this: mut<Discovery>, context: Context, id: InstanceId, at: UseSite): void {
-        if (context.program.kernels.deviceOnly(id.position)) return;
+        if (!context.program.kernels.deviceOnly(id.position)) this.provision(context, id, at, null);
+    }
+
+    private provision(this: mut<Discovery>, context: Context, id: InstanceId, at: UseSite, use: uint32 | null): void {
         const module = context.program.instance(id).module;
-        this.put(id, code, home(at, module));
+        const to = this.enter(id, code, home(at, module));
+        if (this.tracking) this.paths.add(to, use);
         if (!module.same(at.home)) this.put(id, link, at);
     }
 
@@ -265,6 +310,7 @@ class Discovery {
         if (onDevice) return;
         this.index.select(number);
         const form = context.bodies.form(context.program, number);
+        const providers: borrow<Providers | null> = context.providers;
         const order = written(body, body.root);
         for (let i: uint32 = 0; i < order.count(); i += 1) {
             const id = order.at(i);
@@ -273,9 +319,12 @@ class Discovery {
             const use = new UseSite(row.origin, at.home, new Source(row.origin, i), number, id);
             this.subject(row.origin);
             this.operation(context, body, row.operation, use, form.waits && form.yields);
+            if (providers !== null) this.requests(context, providers.atOperation(number, id), use, "Operation", null);
         }
         for (let i: uint32 = 0; i < verified.actionCount(); i += 1) {
-            const work = verified.action(new Id<Action>(i)).work;
+            const action = new Id<Action>(i);
+            if (providers !== null) this.requests(context, providers.atAction(number, action), at, "Action", action);
+            const work = verified.action(action).work;
             const type = endType(body, verified.facts, work);
             if (type !== null) this.put(type, end, at);
         }
@@ -310,6 +359,7 @@ class Discovery {
         const id = row.subject;
         if (row.reason === "Link") return;
         const use = new UseSite(row.origin, row.home, row.source, row.body, row.operation);
+        const providers: borrow<Providers | null> = context.providers;
         if (is<Id<InstanceKey>>(id)) {
             const origin = context.program.instance(id).origin;
             this.subject(origin);
@@ -327,8 +377,14 @@ class Discovery {
             this.subject(context.program.external(id).origin);
             this.signature(context, context.program.external(id).signature, use);
             this.application(context, context.program.external(id).application, use);
-        } else if (is<Id<TypeRow>>(id)) this.type(context, id, use, row.reason === "End");
-        else if (is<Id<Constant>>(id)) this.constant(context, id, use);
+            if (providers !== null && row.reason === "External") {
+                this.requests(context, providers.atAdapter(id), use, "Adapter", id);
+            }
+        } else if (is<Id<TypeRow>>(id)) {
+            const ending = row.reason === "End";
+            this.type(context, id, use, ending);
+            if (providers !== null) this.requests(context, providers.atType(id, ending), use, row.reason, id);
+        } else if (is<Id<Constant>>(id)) this.constant(context, id, use);
         else if (is<Id<ModuleConstantKey>>(id)) {
             const constant = context.program.constant(id);
             this.subject(constant.origin);
@@ -377,8 +433,10 @@ class Discovery {
     private expandFrom(this: mut<Discovery>, context: Context, first: uint32): void {
         for (let i = first; i < rowCount(this.rows); i += 1) {
             const row: Demand = rowAt(this.rows, i);
+            if (this.tracking) this.paths.current = i;
             this.expand(context, row);
         }
+        this.paths.current = null;
     }
 
     private host(this: mut<Discovery>, selected: mut<SelectedKernels>, i: uint32): void {
@@ -436,14 +494,4 @@ class Discovery {
         }
         this.expandFrom(context, first);
     }
-}
-
-export function collectDemand(context: Context, entries: List<Entry>, kernels: mut<SelectedKernels>,
-    attributes: mut<List<uint32>>): List<Demand> {
-    let rows = createList<Demand>();
-    let discovery = new Discovery(rows, context.program);
-    discovery.roots(context, entries);
-    discovery.kernels(context, kernels);
-    discovery.attributes(context.program, attributes);
-    return move(rows);
 }

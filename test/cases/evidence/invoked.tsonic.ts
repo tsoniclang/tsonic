@@ -21,6 +21,7 @@ import type { Entry } from "../../../src/program/rows/boundary.js";
 import { written } from "../../../src/program/rows/order.js";
 import type { Program } from "../../../src/program/rows/program.js";
 import { Nodes } from "../../../src/program/targets/callers.js";
+import { Paths } from "../../../src/program/targets/selection/cycles.js";
 import { Selection } from "../../../src/program/targets/selection/selection.js";
 import type { TypeId } from "../../../src/types/rows/type-rows.js";
 
@@ -147,7 +148,8 @@ class Calls {
 export function invoked(program: Program, bodies: BodyList, entry: Entry): Uint32Vector {
     let entries = createList<Entry>();
     appendRow(entries, entry);
-    const available = new Selection(program, move(entries));
+    let paths = new Paths();
+    const available = new Selection(program, move(entries), null, paths);
     let calls = new Calls(program, bodies);
     calls.suppliers(program, available);
     for (let i: uint32 = 0; i < bodies.count; i += 1) {

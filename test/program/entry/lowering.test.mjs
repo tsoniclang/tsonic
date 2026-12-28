@@ -121,6 +121,24 @@ test("a read-only forwarding cycle propagates an escaping projection", () => {
     assert.equal(needs(program, "run", "xs"), null);
 });
 
+test("source provisions add checked recursive code without publishing another entry", () => {
+    const program = compile(`
+        import { leaf } from "./native.js";
+        export function run(): int32 { return 42; }
+        export function helper(x: int32): int32 { if (x === 1) return helper(0); return x; }
+        export function other(x: int32): int32 { return leaf(x); }
+    `, {
+        text: "export declare function leaf(x: int32): int32;",
+        named: [{ id: "native#leaf", name: "leaf", facts: {
+            fails: false, thread: "any", requires: "nothing", inputs: [{}],
+        } }],
+    });
+    const run = body(program, "run"), helper = body(program, "helper");
+    assert.equal(api.sourceProvider(program, run, helper, false), "Selected");
+    assert.equal(api.sourceProvider(program, run, helper, true), "Cycle");
+    assert.equal(api.sourceProvider(program, run, run, false), "Incompatible");
+});
+
 test("ordered choices keep one observation, distinct values and the original default", () => {
     const program = compile(`
         function side(x: int32): int32 { return x; }

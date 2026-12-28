@@ -1,3 +1,6 @@
+import { ProviderIssue } from "../../../src/program/targets/selection/cycles.js";
+import { Providers } from "../../../src/program/targets/selection/providers.js";
+import { selectWithProviders } from "../../../src/program/targets/selection/selection.js";
 import { chain } from "../../../src/program/reads/chain.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
@@ -301,6 +304,31 @@ export function listGroup(program: Program, selected: Selection, uses: StorageUs
 
 export function groupNeeds(uses: StorageUses, group: uint32): StorageNeeds | null {
     return uses.needs(group);
+}
+
+export function sourceProvider(program: Program, run: uint32, helper: uint32, cycle: boolean): string {
+    let choices = createList<Choice>();
+    for (let i: uint32 = 0; i < program.entries(); i += 1) {
+        if (program.entry(i).instance.position === run) appendRow<Choice>(choices, new ById(new Id<Entry>(i)));
+    }
+    const contract = new Id<ExternalKey>(0);
+    const source = new Id<InstanceKey>(helper);
+    let providers = new Providers();
+    providers.provide(contract, source);
+    const first = program.instance(new Id<InstanceKey>(run)).code.nextReached(0);
+    const nested = program.instance(source).code.nextReached(0);
+    if (first === null || nested === null) throw new Error("Missing body");
+    const ask = providers.operation(run, first, contract);
+    if (cycle) providers.operation(helper, nested, contract);
+    const result = selectWithProviders(program, choices, providers);
+    if (is<SelectionIssue>(result)) return result.reason;
+    if (is<ProviderIssue>(result)) return result.reason;
+    if (result.index.external(contract) || !result.index.body(helper) || result.index.entry(source)) return "Wrong demand";
+    const use = result.providers.get(ask);
+    if (use === null) return "Missing use";
+    const selected = use.source;
+    if (selected === null || !selected.same(source)) return "Wrong source";
+    return "Selected";
 }
 
 export function chainLength(program: Program, body: uint32, delayed: boolean): uint32 {

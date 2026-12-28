@@ -184,7 +184,9 @@ allow("program/loans/flow", "LoanFlow");
 allow("program/loans/nodes", "inputCount");
 allow("program/loans/sources", "LoanSources");
 allow("program/loans/table", "LentPlace LoanEdge");
-allow("program/targets/selection/selection", "select Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
+allow("program/targets/selection/providers", "Providers ProviderPlan ProviderUse");
+allow("program/targets/selection/cycles", "ProviderIssue");
+allow("program/targets/selection/selection", "select selectWithProviders Selection SelectionIssue Choice ById ByName Demand Entry SelectedKernels");
 allow("program/targets/selection/storage", "storage StorageUses StorageNeeds");
 allow("program/rows/demand", "DemandIndex");
 allow("program/targets/callers", "startsTask uses Reached Callers");
@@ -206,15 +208,18 @@ export function targetSources() {
     return [...modules.keys()].map(path => path + ".ts").filter(path => existsSync(resolve(shared, path)));
 }
 
-const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
+const constructible = words("ById ByName Providers Supply Refusal SourceSite SlotAccess Releasing SharedOwners LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.
 const fieldTypes = new Map([
+    ["program/rows/demand.UseSite", words("origin home source body operation")],
     ["program/targets/selection/demand.SelectedKernels", words("hosts launches devices")],
     ["program/loans/nodes.LoanNodes", words("slots outside count slot constant field functionInput functionResult member view guard released")],
 ]);
 
 const fields = new Map([
+    ["Providers", words("provide operation action storage adapter")],
+    ["ProviderPlan", words("count at get")],
     ["Chain", words("count at otherwise")],
     ["Nesting", words("at via spares")],
     ["Stays", words("body inside holders outline")],

@@ -1,3 +1,8 @@
+import type { OperationRow } from "../../../src/core/operations/operation.js";
+import type { Action } from "../../../src/core/bodies/release.js";
+import { Providers } from "../../../src/program/targets/selection/providers.js";
+import { ProviderIssue } from "../../../src/program/targets/selection/cycles.js";
+import { selectWithProviders } from "../../../src/program/targets/selection/selection.js";
 import { ElementUses } from "../../../src/core/bodies/element-uses.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Outline } from "../../../src/program/rows/outline.js";
@@ -49,6 +54,70 @@ export function selectionIssues(): boolean {
     return rejects(new ByName(root, "other"), "Missing")
         && rejects(new ByName(new Id<ModuleKey>(1), "run"), "InvalidRoot")
         && rejects(new ById(new Id<Entry>(1)), "InvalidId");
+}
+
+export function supportRequests(): boolean {
+    const program = ticketProgram();
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const a = new Id<ExternalKey>(0);
+    const b = new Id<ExternalKey>(1);
+    const c = new Id<ExternalKey>(2);
+    let providers = new Providers();
+    const skipped = providers.operation(1, new Id<OperationRow>(4), c);
+    providers.provide(c, null);
+    providers.provide(c, null);
+    providers.provide(a, null);
+    const first = providers.operation(0, new Id<OperationRow>(4), a);
+    providers.action(0, new Id<Action>(0), a);
+    providers.operation(0, new Id<OperationRow>(4), b);
+    const missing = selectWithProviders(program, choices, providers);
+    if (!is<ProviderIssue>(missing) || missing.reason !== "Missing") return false;
+    if (!rowAt(missing.uses, 0).contract.same(b)) return false;
+    providers.provide(b, null);
+    const ticket = program.input(program.at(program.instance(program.entry(0).instance).signature.inputs, 0)).type;
+    providers.storage(ticket, true, b);
+    const chosen = selectWithProviders(program, choices, providers);
+    if (is<ProviderIssue | SelectionIssue>(chosen)) return false;
+    if (chosen.providers.get(skipped) !== null || chosen.providers.count() !== 4) return false;
+    const found = chosen.providers.get(first);
+    if (found === null || !found.contract.same(a) || found.reason !== "Operation") return false;
+    if (chosen.providers.at(2).reason !== "Action" || chosen.providers.at(3).reason !== "End") return false;
+    providers.adapter(a, c);
+    const bad = selectWithProviders(program, choices, providers);
+    return is<ProviderIssue>(bad) && bad.reason === "Ambiguous";
+}
+
+export function supportCycles(): boolean {
+    const program = ticketProgram();
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    let providers = new Providers();
+    const a = new Id<ExternalKey>(0);
+    const b = new Id<ExternalKey>(1);
+    const helper = new Id<ExternalKey>(2);
+    providers.provide(a, null);
+    providers.provide(b, null);
+    providers.provide(helper, null);
+    providers.adapter(a, helper);
+    providers.adapter(b, helper);
+    const shared = selectWithProviders(program, choices, providers);
+    if (is<SelectionIssue | ProviderIssue>(shared) || shared.providers.count() !== 2) return false;
+    providers.adapter(helper, b);
+    const cycle = selectWithProviders(program, choices, providers);
+    if (!is<ProviderIssue>(cycle) || cycle.reason !== "Cycle" || rowCount(cycle.uses) !== 3) return false;
+    const start = rowAt(cycle.uses, 0).contract;
+    if (!start.same(rowAt(cycle.uses, 2).contract) || start.same(rowAt(cycle.uses, 1).contract)) return false;
+    let direct = new Providers();
+    direct.provide(a, null);
+    direct.adapter(a, a);
+    const self = selectWithProviders(program, choices, direct);
+    if (!is<ProviderIssue>(self) || self.reason !== "Cycle" || rowCount(self.uses) !== 2) return false;
+    let mismatch = new Providers();
+    mismatch.provide(b, new Id<InstanceKey>(0));
+    mismatch.adapter(a, b);
+    const wrong = selectWithProviders(program, choices, mismatch);
+    return is<ProviderIssue>(wrong) && wrong.reason === "Incompatible";
 }
 
 export function chosenTicket(): boolean {
