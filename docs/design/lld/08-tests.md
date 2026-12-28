@@ -519,7 +519,7 @@ operation is already a target runtime primitive, call it directly.
 | `core.ts`, `choice.ts`, `list.ts` | Core values, discriminated choices and compiler storage. |
 | `names.ts`, `words.ts` | Compiler name tables, numbered words and their sanctioned operations. |
 | `input.ts`, `utf8.ts`, `strings.ts` | Input bytes, strict decoding under limits and UTF-16 offsets. |
-| `unicode.ts`, `ieee.ts`, `wide.cs` | Unicode and exact floating and wide operations in the catalog. |
+| `unicode.ts`, `bitcast.ts`, shared IEEE and Wide | Unicode and exact floating and wide operations in the catalog. |
 
 Build compiler sources, emitter, command, platform and reader from one
 recorded set of inputs. The shared command also imports `node:fs`, `node:path` and `node:process`.

@@ -348,25 +348,23 @@ diagnostics and fragments. The language checker owns all semantic judgments.
 
 The two command source sets use the same shared inventory and logical
 module names. The bootstrap set uses the shared declarations and JavaScript
-provider. The native set selects the modules in platform/ and
-platform/backend/ before imports are made relative. Import assets.cs
-by path. Keep the private wide module unchanged until the shared
-whole-number implementation replaces it. Use BitConverter directly
-to pack and unpack both widths.
+provider. For a native host, place every source from selfBuildSources("utf16")
+once at the shared path. Use its text, units, IEEE, formatting and Wide
+bodies. Supply frontend/platform/bitcast.ts with four ordinary calls
+to BitConverter. Select packages/assets.csharp.ts for the source beside
+assets.cs. Preserve numeric bits and reject any duplicate path.
 Use AppContext.BaseDirectory and System.IO for assets and the version.
 The JavaScript bootstrap retains its own distinct host sources.
 
 Use the existing SDK image and process reader through checked public
 methods. Convert CLR arrays at its boundary. Pass only complete inputs,
 preserve order and do not convert a borrowed buffer to a writable alias.
-Use BigInteger through the existing wide operations. An operator such
-as left shift has no directly callable op_LeftShift method in C#.
 Check signed and unsigned extension, negative zero, a single subnormal,
 and a byte array on both sides of the reader.
 
 Use language lists, maps, Unicode positions, UTF-8 decoding and checked
 width conversion for the portable operations. Position offsets are UTF-16
-units. BigInteger supplies whole-number operations. BitConverter supplies
+units. Shared Wide supplies whole-number operations. BitConverter supplies
 the IEEE payloads. Numbers in the generated program still use the target
 rules in part 2. The native reader uses System.Text.Json only for package
 metadata and SDK restore files. Runtime assets and version live beside the

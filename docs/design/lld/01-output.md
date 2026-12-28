@@ -270,6 +270,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         assets.mjs
         assets.rules.json
         assets.cs
+        assets.csharp.ts
         assets.ts
         digest.ts
         record.ts
@@ -278,22 +279,16 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
       signatures.ts
     platform/
       backend/
-        assets.ts
         bytes.ts
-        format.ts
         tool.ts
       choice.ts
       core.ts
-      ieee.ts
+      bitcast.ts
       input.ts
       list.ts
       names.ts
-      strings.ts
       unicode.ts
       utf8.ts
-      wide.cs
-      wide.rules.json
-      wide.ts
       words.ts
     scripts/
       binaries.mjs
