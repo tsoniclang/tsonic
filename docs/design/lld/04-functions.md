@@ -42,7 +42,7 @@ Cover all 36 operation tags of shared part 0, Operations. Apply `reached` before
 | --- | --- | --- | --- |
 | `Move` | `x^`, `x` for a plain value, or `takefrom(place)` | transfer | [3.6](03-loans-and-releases.md#6-moves-stores-and-exchange) |
 | `Copy` | `x` if the bits are enough, else the copy of the type | transfer | [2.10](02-values.md#10-copies) |
-| `Borrow` | the place, `lend(place)`, `lendmut(place)`, a view or a value, or the loan of a union | transfer | [3.3](03-loans-and-releases.md#3-which-form-a-loan-gets) |
+| `Borrow` | the place, a native reference, a view or a value, or the loan of a union | transfer | [3.3](03-loans-and-releases.md#3-which-form-a-loan-gets) |
 | `Write` | assignment or a fill, after any required release | transfer | [3.6](03-loans-and-releases.md#6-moves-stores-and-exchange) |
 | `Pin`, `Unpin` | no runtime operation. Hold the checked address dependencies across intervening reads, calls and failures. In `a[i]+=f()` evaluate the index once and preserve the granted destination until the write | transfer | 4 |
 | `Arithmetic`, `Unary` | the operator, or a function of the runtime | number | 12 |
@@ -471,3 +471,8 @@ has this shape, with generated names shortened
             sum += quotient(row, 2)
             i += 1
         return sum
+
+
+### Two mutable elements
+
+For [lowering §14](../lowering.md#14-two-distinct-elements-at-a-known-call-8), `selection/elements` owns the selected shapes and uses. A private shape lives in the callee module and has a distinct local name when the ordinary shape also has users. `emit/operations/call` passes the common owner and indices. `emit/slots/incoming` and `emit/routine` give the two places to the ordinary body. The writer never rechecks or relaxes a loan.

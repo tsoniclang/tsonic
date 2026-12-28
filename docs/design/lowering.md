@@ -195,3 +195,11 @@ This rule does not bind a reference for a value representation, a result handed 
 ## 13. One package set for both inventories
 
 The dependency and unchecked-operation tests use the same roots. Require the two target packages and examine every immediate library directory. A package manifest or a source tree requires both. Report a missing half. A directory for repository checks with neither is outside the package set. Keep the two checks independent after discovery. A new package must be scanned before the dependency rule can accept it.
+
+## 14. Two distinct elements at a known call (8)
+
+Pass one mutable collection and two saved indices for two directly borrowed mutable elements of the same list or fixed array. Shared access checking refuses overlapping loans, including two arbitrary dynamic indices without proof. Require two different constant indices in this form. No movement is necessary. Do not turn a declared unchecked subscript into a checked access. The indirect call and a loan returned through a result have their own rules.
+
+Select the form from the two temporary borrows in the verified body. Use the shared producers and steps, including a leading dereference of a borrowed collection. Preserve the two checks and their failure routes in input order. Keep each index where the source computed it. Neither temporary needs an address. At the call supply the owner once before the first index. The indices take the positions of the original element parameters. Preserve other inputs, including the loop if present.
+
+In the owning module, write one form for the target, the two argument positions and the collection type. Bind its two original inputs to native subscripts of the mutable parameter. Use the same body writer, outcomes, release plan and calling module import rules. A second ordinary use or public entry keeps its ordinary declaration. A private free function reached only through that pair needs no ordinary copy. Do not duplicate an exported symbol on a specialized declaration. Verify in-place updates in both index orders, a failure before the call, a failure inside it, an ordinary use beside a pair and a second module.

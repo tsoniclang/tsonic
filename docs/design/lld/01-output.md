@@ -101,6 +101,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
         links.ts              external operations and what implements them
         modules.ts            which module becomes which file
         qualification.ts      native module paths and qualification of public names
+        elements.ts           selected calls on disjoint elements (not written yet)
         callables.ts          native dispatch numbers for selected alternatives
         closures.ts           the names of the arrows and of their environments
         names.ts              the name of each function and constant in its module
