@@ -27,3 +27,27 @@ Use selected LoanFlow. Seed whole replacements, outside nodes and mandatory addr
 Use the concrete receiver directly when every selected delivery of the closed interface agrees on each slot's property, signature, passing convention, identity and end. Dispatch through the actual implementation on the prototype. For a unique compatible implementation the selected free function may take the concrete object directly. Drop the view allocation only when the same receiver can flow through every use. Keep borrowed and owned duties distinct.
 
 Otherwise use part 4 §7 for the entire interface. Retain the table for exposed slots, adapters, address requirements, incompatible methods and dynamic cleanup. A free function installed in a delivery receives the explicit receiver. Never turn a member into an unbound JS function. Neither a shared spelling nor one observed call site proves agreement.
+
+## 5. Loops
+
+Ask P0 for the request of a loop. For an ordinary loop ask P24 `guard(code, nesting, loop)` with the placement used for that body. Move the supplied test into a JS header only at its indicated phase and only if its emitted statements reduce to one expression and the indicated exit. A body guard runs before the first iteration. A step guard in a do loop runs after each body, including a continue. Keep explicit control on null or when any additional work prevents the move.
+
+For an element request, use the evaluated backing, offset and logical limit. Emit an indexed loop, for example `for (let i = 0; i < xs.length; i++)`. Do not consult a user-modifiable iterator. Use the index directly while stable. A loan, closure or action retaining an earlier position needs its original index. A continue reaches the checked step. Use the strict upper bound for the nonnegative traversal index. For an ordinary step, `i++` requires the same binding, a discarded result and proof that the increment fits. Preserve checked or wrapping arithmetic elsewhere. Do not invert a comparison that admits NaN.
+
+## 6. Expressions and names
+
+Use the source name for each surviving binding, subject to part 1 §6. Reuse a stable binding for an unchanged temporary. Use the actual expression at the granted P24 site. Keep the original mark, exact receiver and order of operands. Save an input if the callee, another read, a fault, a pending transfer or a live owner needs it. Give a return its expression directly where delivery has no intervening action. A native transfer needs no route or waiting variable whose value no handler reads.
+
+## 7. Choices
+
+Use `switch (x)` for a chain of strict equalities against literals on one stable discriminant when each miss goes directly to the next comparison. Preserve the order of cases, including duplicates. Give each arm a block, break after normal completion and preserve default. A break aimed at an enclosing loop cannot become a switch break. Keep the conditional chain if the arm could redirect such a transfer, a comparison has preparation, or the discriminant can change. Visit a flat chain iteratively.
+
+Keep only the reached arm on a constant condition. Preserve a scope around its declarations. A discarded strict comparison of pure operands has no action. Preserve evaluation of any effectful operands, calls, reads that can fail and checked faults at their original points.
+
+## 8. Callable ends
+
+Use an ordinary arrow for an environment with no physical end. Elide a probe only when every possible value at that end is known to have no release work. An unknown or exposed callable retains its probe. Snapshot moved captures on construction and release owned captures exactly once in checked order, including on abandonment without invocation. Keep the cell of a mutable capture. Share identical probe code where the calling convention and failure path agree.
+
+## 10. Protected work
+
+Use the projected actions from part 3. If no end remains, emit the body. If there is no body, emit the selected end once. With a single normal fallthrough and no possible failure, suspension, early exit or replacement, the same end can follow the body directly if bindings keep their scope. Retain the protected region on every other path that needs it. Evaluate the returned value before cleanup. Preserve loss, installation, close before delivery, last failure and the exact handler of a failed end.

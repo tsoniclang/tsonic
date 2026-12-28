@@ -211,7 +211,7 @@ Before writing, walk the checked blocks iteratively. Count the root as one and a
 
 Follow that same chain iteratively when writing. Save the test, completed yes arm and origin of each choice. Enter its no edge once and write the preceding operations there before the next test. Finish choices from the last back to the first. Restore each origin and join the arms exactly as for one Choose, including values, transfers and changes on completion. Keep the parent's mark and cleanup context across each child. Part 1 covers printing.
 
-Scope uses a lexical block with flags initialized on entry. Choose uses `if` with the supplied arms. An ordinary Loop uses a labelled loop with a step block. Protect uses `try` and its actual handler or finalizer or both. Leave prepares ReturnExit, ThrowExit, BreakExit or ContinueExit and follows left. Use [part 3](03-loans-and-releases.md#7-releases) before dispatching to any destination.
+Scope uses a lexical block with flags initialized on entry. Use [lowering §§5–8](../lowering.md#5-loops) for headers, placement, choices and callable ends. A remaining Choose uses `if` and a remaining Loop uses a labelled loop with a step block. Protect uses `try` and its actual handler or finalizer or both. Leave prepares ReturnExit, ThrowExit, BreakExit or ContinueExit and follows left. Use [part 3](03-loans-and-releases.md#7-releases) before dispatching to any destination.
 
 Use `arrival(route)` and P0 “The complete way out”. `continuations(protect)` bounds the possible finalizer entries. Dispatch only the actual Waiting. Bind actual parent and outer links per activation. Keep distinct cases for Normal, Returning, Raising, Breaking, Continuing and ClosingBody with or without an error. A native transfer carries the case for free if it already executes the supplied work. Otherwise keep a local selector and the live payload. Use block labels and branches over those cases only. No scan of surrounding handlers.
 
@@ -236,7 +236,7 @@ Read `request(loop)`. Null keeps the ordinary body and step, including calls on 
 
 | Item | Native loop with prepared source s | Current binding |
 | --- | --- | --- |
-| Element | `for (let i=0, n=s.length; i<n; ++i) { const at=i; use(s[at]) }` | array or ordinary list. For bytes use count and data. For a slice use count and `s.data[s.start+at]`. A value read alone can use `for (const x of s)` on whole packed data. |
+| Element | `for (let i=0, n=s.length; i<n; ++i) { const at=i; use(s[at]) }` | array or ordinary list. For bytes use count and data. For a slice use count and `s.data[s.start+at]`. |
 | Entry | `for (const e of s.values()) { use(e.key, e.value) }` for a map, `for (const k of s) { use(k) }` for a set | e is the saved map cell. Keep it through `finally`, including on continue or break. A set's present position yields only the key. |
 | Scalar | `for (const ch of s) { const cp=ch.codePointAt(0); use(cp) }` | a supplementary character gives one uint32 |
 | Produce, waits false | `for (const x of s) { use(x) }` | owned item, subject to the close rule below |

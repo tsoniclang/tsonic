@@ -77,6 +77,8 @@ For `x = fresh()` a throw before Replace cannot change x by this assignment. A f
 
 ## 7. Releases
 
+Apply [lowering §10](../lowering.md#10-protected-work) to the projected work before choosing a native protected region.
+
 Dispatch on P0 `cleanup(type)` using the P24 projection.
 
 | EndKind | JS |

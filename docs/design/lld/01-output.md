@@ -202,7 +202,8 @@ One `Tree` per output module. It owns all rows of that module and is dropped aft
 | `Raise` | value |
 | `If` | test, yes, no or null |
 | `ForOf` | label or null, item, sequence, body, whether to await |
-| `Repeat` | label or null, test or null, step or null, body |
+| `Repeat` | label or null, test or null, step or null, body. The index can be declared in the header. |
+| `Switch` | ordered strict cases and blocks, with an optional default ([lowering §7](../lowering.md#7-choices)) |
 | `DoWhile` | label or null, body, test |
 | `Break`, `Continue` | label or null |
 | `Protect` | body, exit: `Caught { binding or null, handler, finalizer or null }` or `Finalized { finalizer }` |
