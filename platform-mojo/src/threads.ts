@@ -1,6 +1,6 @@
 import { attr, native } from "lang:attributes";
 import { Sendable, Shareable } from "lang:capabilities";
-import { once } from "lang:ownership";
+import { mut, once, owned } from "lang:ownership";
 import { Unsafe } from "lang:unsafe";
 import { Guard, Mutex } from "lang:threads";
 import { condition as create, Condition as NativeCondition, Group as NativeGroup, scope as run } from "./threads.mojo";
@@ -18,8 +18,8 @@ export declare function spawn<T extends Sendable>(job: owned<once<() => T> & Sen
 attr(native({ binds: NativeCondition, category: "owner", release: "platform", types: [{ takes: "any" }] }), {
     wait: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
         { g: native({ guard: "exclusive", escapes: "no" }) }],
-    signal: native({ thread: "any", requires: "nothing", fails: false, reenters: false, receiver: { escapes: "no" } }),
-    signalAll: native({ thread: "any", requires: "nothing", fails: false, reenters: false, receiver: { escapes: "no" } })
+    signal: native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+    signalAll: native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } })
 });
 export declare class Condition<T> implements Unsafe<Sendable>, Unsafe<Shareable> {
     wait(g: mut<Guard<T>>): void;
