@@ -79,3 +79,49 @@ any unbound call open. For each complete group compile the reached modules
 together. Later exercise fragmented framing, strict literals, named scopes,
 address order, timeout and close races, partial writes, zero-length packets,
 malformed and truncated DNS records and the release of losing operations.
+
+## 6. Address, state and socket boundaries
+
+The network types are common values. Address carries text, family (0 for a
+Unix path, 4 or 6), port and IPv6 interface index. Packet owns an Address
+and an independent list of bytes, transferred to delivery once. Parse
+strict literals before any scope or resolver request. Name service is
+limited to an interface index for a nonnumeric zone, host addresses with
+system hints in system order and reverse host and service names. Give an
+asynchronous request its own inputs. Check the family before dispatch and
+reject embedded zeros. Preserve the leading zero of an abstract Unix name.
+Only the receiving OS can enforce its exact path capacity.
+
+Use platform:loop.slot with one nominal settings type for net defaults.
+Select automatic family by default and share the connection attempt
+interval until set explicitly. Store the validated value. Each executor
+owns one set of defaults. Aliases share a setting, never a global string key.
+
+Use platform:io.Endpoint for both stream and datagram sockets. Opening,
+binding, listening, accepting, connecting (including a null datagram peer
+for disconnect), endpoint query, idle probing, half close, socket options
+and single packet operations need socket-specific calls. Keep the request
+for a connection alive until completion. Closing its task must retire its
+own wait. An accept that cannot proceed returns null. A sender that cannot
+enqueue the entire packet returns false. A receive without a packet returns
+null. Host errors are failures on all three paths. Each operation retains
+only its own outstanding request. Accept and receive transfer the result to
+one caller. Release a losing handle on cancellation and on failed setup.
+
+Use a closed option type, including address and port reuse, IPv6 only,
+no delay, keepalive interval, reset on close, buffer size, time to live,
+broadcast, multicast loopback and group membership. Use a direction for
+buffer size queries and local or peer endpoint selection. Preserve unknown
+or unavailable option errors. Only hand validated settings to the OS.
+Connection and datagram owners track closure and check that the live
+endpoint is the one that started an outstanding operation. Never hold a
+guard across a wait, callback or close. A retired listener must not deliver
+to a later listen on the same server.
+
+Send and receive stream bytes through platform:io.write and read with no
+position. Interpret only a null write as a broken pipe. Retry a zero
+write or null read after platform:io.ready with the same endpoint and
+direction. No borrowed buffer crosses that wait. A short write advances the
+offset once. Use platform:io.close for retirement. Use platform:timer.start
+for delays. There is no socket-specific stream, delay, readiness, packet
+accessor or close operation.
