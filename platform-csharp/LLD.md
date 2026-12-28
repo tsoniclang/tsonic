@@ -389,6 +389,16 @@ The caller receives a local endpoint in both this and the watch case.
 Test the wrong parent before a valid handoff on the same inherited
 socket, and a real change of a watched file.
 
+For a child keep the platform Plan and Launch in §9. Lend a local
+channel under one lease while service:transfer.startChild reads the
+request with its descriptor. No channel means no lease. Retain the
+child Handle for signal and reap. Reserve room for four files and
+four endpoints before launch. Protect exit, then each present input,
+output and error pipe in that order. Use the same batch adoption as
+for incoming worker rights. Preserve absent pipes. On failure close
+each already adopted port and dispose each unadopted file. Let the
+service retire the unpublished child handle.
+
 For worker messages, acquire the channel and all outgoing rights and
 retain these leases through the service call. Only their descriptor numbers
 cross as borrowed inputs. Receive the bounded, fixed record of fresh rights
