@@ -412,20 +412,25 @@ The ordinary dedicated handle, start and consuming join use the
 [shared contract](../common/LLD-tasks.md#writer-contract). A pooled
 job runs on the executor worker pool.
 
-Shared LLD 14 §4 binds the following two contracts. Mojo LLD 5 §14
-owns their implementation. The operations can run on any thread.
+Shared LLD 14 §4 binds the following contracts by ordinary module
+and export. Use `src/threads.mojo` for the provider and `src/__init__.mojo`
+for its package. Mojo LLD 5 §14 defines the calling conventions.
+The operations can run on any thread.
 
-* `scope.run` borrows a synchronous body for one fresh group. Its only
-  receiver operation `scope.spawn` transfers one owned job until join.
-  The `scope.group` token cannot leave this invocation. Join every
-  accepted job on either exit, preserving the first worker failure
-  in registration order ahead of a body failure.
-* `condition.create` borrows a mutex and returns a fresh, sendable and
-  shareable `condition.handle` wait set. It keeps no payload. Only
-  `condition.wait` can use the exclusive guard input. Return the same
-  locked guard even on failure. `condition.signal` and
-  `condition.signalAll` wake current waiters without transferring
-  the mutex. A condition has no public constructor.
+* `scope` borrows a synchronous body for one fresh `Group`. Only the
+  invoking thread registers jobs. `Group.spawn` takes the owned job
+  with its loans intact. Reserve the join slot before starting the
+  existing dedicated worker. On refusal there is nothing to join in
+  that slot. On success store its one join right. On both exits of
+  the body join every accepted job in order before releasing the
+  environment. The first worker failure in registration order takes
+  precedence over a body failure.
+* `condition` borrows a mutex and returns a fresh, sendable and
+  shareable `Condition`. It delegates to the runtime wait set beside
+  the mutex and keeps no payload. Only `wait` gets the exclusive guard
+  grant. Return the same locked guard even on failure. `signal` and
+  `signalAll` wake current waiters without transferring the mutex.
+  The declaration has no public constructor.
 
 Check a payload reached only through a loan, independent predicates
 on one lock, wrong-guard failure and both exits of a scoped body.
