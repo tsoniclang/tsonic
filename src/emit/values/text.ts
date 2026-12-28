@@ -78,7 +78,7 @@ export function scalarNeedle(op: BuiltIn, text: string): Character | null {
 
 export function textMethod(tree: mut<Tree>, op: BuiltIn, args: IdList<Expression>): Id<Expression> | null {
     if (op.same(builtIsEmpty) || op.same(builtByteCount) || op.same(builtCharacterCount)) {
-        const text = tree.dereference(args.at(0));
+        const text = args.at(0);
         if (op.same(builtIsEmpty)) return tree.expressions.add(new Method(text, "is_empty"));
         const bytes = op.same(builtByteCount);
         const source = bytes ? text : tree.expressions.add(new Method(text, "chars"));

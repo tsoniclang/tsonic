@@ -31,13 +31,13 @@ export function listMethod(tree: mut<Tree>, program: Program, target: BuiltInTar
     const op = target.operation;
     const kind = program.types.kind(target.type);
     if (op.same(builtCount) && (kind.same(kindList) || kind.same(kindSlice))) {
-        const value = tree.dereference(args.at(0));
+        const value = args.at(0);
         const length = tree.expressions.add(new Method(value, "len"));
         return countOf(tree, length);
     }
     if (!kind.same(kindList)) return null;
     if (!op.same(builtPop) && !(policy === 0 && op.same(builtClear))) return null;
-    const items = tree.dereference(args.at(0));
+    const items = args.at(0);
     return tree.expressions.add(new Method(items, op.same(builtPop) ? "pop" : "clear"));
 }
 
