@@ -1,5 +1,5 @@
 import { optionalPayload } from "@program/types/type-contents";
-import { fieldName } from "../../layout/class.js";
+import { fieldPath } from "../../layout/packed.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
@@ -49,7 +49,7 @@ export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: Arm
         if (at === null) return null;
         const value = selectArm(tree, forms, owner, field.member);
         if (value === null) return null;
-        return tree.expressions.add(new Field(value, fieldName(forms.program, forms.layout.fields, field.member, at)));
+        return tree.expressions.add(new Field(value, fieldPath(forms.program, forms.layout.fields, field.member, at)));
     }
     const optional = nullable(forms.program, type);
     let fields = new IdList<Projection>();
@@ -58,7 +58,7 @@ export function common(tree: mut<Tree>, forms: Forms, code: Verified, owner: Arm
         const at = field.position;
         if (at === null || forms.program.fieldsOf(field.member) === null) return null;
         const tag = new VariantPath(armPath(forms, type, field.member, owner.loan), optional);
-        fields.append(tree.projections.add(new Projection(tag, forms.layout.boxes.has(field.member), fieldName(forms.program, forms.layout.fields, field.member, at))));
+        fields.append(tree.projections.add(new Projection(tag, forms.layout.boxes.has(field.member), fieldPath(forms.program, forms.layout.fields, field.member, at))));
     }
     const run = tree.projections.run(fields);
     return tree.expressions.add(new Common(owner.value, run, owner.write, step.fields.count === forms.program.types.memberCount(type)));

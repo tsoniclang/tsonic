@@ -7,13 +7,60 @@ use std::thread::{self, Scope, ScopedJoinHandle};
 
 type Outcome = Result<(), Failure>;
 
-pub struct Job<'env>(Box<dyn FnOnce(bool) -> Outcome + Send + 'env>);
+trait Work: Send {
+    fn call(&self) -> Outcome;
+    fn end(self: Box<Self>) -> Outcome;
+}
+
+struct Bound<E, I, R> {
+    environment: E,
+    invoke: I,
+    release: R,
+}
+
+impl<E, I, R> Work for Bound<E, I, R>
+where
+    E: Send,
+    I: Fn(&E) -> Outcome + Send,
+    R: FnOnce(E) -> Outcome + Send,
+{
+    fn call(&self) -> Outcome { (self.invoke)(&self.environment) }
+
+    fn end(self: Box<Self>) -> Outcome {
+        let Self { environment, release, .. } = *self;
+        release(environment)
+    }
+}
+
+pub struct Job<'env>(Box<dyn Work + 'env>);
 
 impl<'env> Job<'env> {
-    pub fn new<E: Send + 'env>(environment: E, invoke: fn(E) -> Outcome, release: fn(E) -> Outcome) -> Self {
-        Self(Box::new(move |start| {
-            if start { invoke(environment) } else { release(environment) }
-        }))
+    pub fn new<E: Send + 'env>(
+        environment: E,
+        invoke: impl Fn(&E) -> Outcome + Send + 'env,
+        release: impl FnOnce(E) -> Outcome + Send + 'env,
+    ) -> Self {
+        Self(Box::new(Bound { environment, invoke, release }))
+    }
+
+    pub fn exclusive<E: Send + 'env>(
+        environment: E,
+        invoke: fn(&mut E) -> Outcome,
+        release: fn(E) -> Outcome,
+    ) -> Self {
+        Self::new(
+            RefCell::new(environment),
+            move |cell| invoke(&mut *cell.borrow_mut()),
+            move |cell| release(cell.into_inner()),
+        )
+    }
+
+    pub fn call(&self) -> Outcome { self.0.call() }
+
+    fn run(self) -> Outcome {
+        let result = self.call();
+        crate::TryRelease::try_release(self)?;
+        result
     }
 
     fn refuse(self, failure: Failure) -> Outcome {
@@ -23,7 +70,7 @@ impl<'env> Job<'env> {
 }
 
 impl crate::TryRelease for Job<'_> {
-    fn try_release(self) -> Outcome { (self.0)(false) }
+    fn try_release(self) -> Outcome { self.0.end() }
 }
 
 impl crate::Release for Job<'_> {
@@ -47,7 +94,7 @@ impl<'scope, 'env> Group<'scope, 'env> {
         let worker = Arc::clone(&pending);
         let launched = thread::Builder::new().spawn_scoped(self.scope, move || {
             let work = worker.lock().unwrap().take().expect("unclaimed job");
-            (work.0)(true)
+            work.run()
         });
         match launched {
             Ok(handle) => {

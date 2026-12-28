@@ -9,7 +9,41 @@ import { functionSpelling, mixedCase, typeSpelling } from "./names.js";
 import { closeCall, openCall, printType } from "./types.js";
 import type { Writer } from "./writer.js";
 
+function packed(out: mut<Writer>, tree: Tree, row: Struct): void {
+    const plan = row.packing;
+    if (plan === null) return;
+    for (let i: uint32 = 0; i < row.fields.count; i += 1) {
+        const field = tree.storage.row(plan.first + i);
+        const name = field.wrapper;
+        if (name === null) continue;
+        out.text("#[repr(C, packed(");
+        out.text(decimal(plan.cap));
+        out.text("))]");
+        out.line();
+        if (row.form.copies.allowed) {
+            out.text("#[derive(Clone, Copy)]");
+            out.line();
+        }
+        typeSpelling(out, name);
+        out.text("pub(crate) struct ");
+        out.text(name);
+        out.text("(pub(crate) ");
+        printType(out, tree, tree.types.at(tree.types.item(row.fields, field.logical)));
+        out.text(");");
+        out.line();
+    }
+    out.text("#[repr(C");
+    if (plan.direct || plan.outer !== 0) {
+        out.text(plan.direct ? ", packed(" : ", align(");
+        out.text(decimal(plan.direct ? plan.cap : plan.outer));
+        out.text(")");
+    }
+    out.text(")]");
+    out.line();
+}
+
 export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
+    packed(out, tree, row);
     attributes(out, tree, row.attributes, null);
     if (row.form.finish) {
         out.text("#[must_use = \"Finish this value exactly once by passing it to a consuming operation.\"]");
@@ -28,13 +62,14 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     typeSpelling(out, row.name);
     out.text("pub struct ");
     out.text(row.name);
+    if (row.form.lifetime) out.text("<'a>");
     if (row.fields.count === 0 && !row.form.identity) out.text(";");
     else fields(out, tree, row);
     const access = row.form.access;
     if (access !== null) record(out, tree, row, access);
     marker(out, tree, row, true);
     marker(out, tree, row, false);
-    releaseImpl(out, tree, row.name, row.release);
+    releaseImpl(out, tree, row.form.lifetime ? concat(row.name, "<'_>") : row.name, row.release);
 }
 
 function marker(out: mut<Writer>, tree: Tree, row: Struct, send: boolean): void {
@@ -76,12 +111,17 @@ function fields(out: mut<Writer>, tree: Tree, row: Struct): void {
     }
     for (let i: uint32 = 0; i < row.fields.count; i += 1) {
         out.line();
-        attributes(out, tree, row.attributes, i);
-        const word = fieldWord(tree, row, i);
+        const plan = row.packing;
+        const field = plan === null ? null : tree.storage.row(plan.first + i);
+        const logical = field === null ? i : field.logical;
+        const wrapper = field === null ? null : field.wrapper;
+        attributes(out, tree, row.attributes, logical);
+        const word = fieldWord(tree, row, logical);
         out.text("#[allow(dead_code)] pub(crate) ");
         out.text(word);
         out.text(": ");
-        printType(out, tree, tree.types.at(tree.types.item(row.fields, i)));
+        if (wrapper === null) printType(out, tree, tree.types.at(tree.types.item(row.fields, logical)));
+        else out.text(wrapper);
         out.text(",");
     }
     out.depth -= 1;

@@ -118,12 +118,14 @@ export class CopyForm implements ImplicitlyCopyable {
 }
 
 export class StructForm implements ImplicitlyCopyable {
+    lifetime: boolean;
     readonly copies: CopyForm;
     readonly identity: boolean;
     readonly access: uint32 | null;
     readonly words: uint32 | null;
     readonly finish: boolean;
     constructor(copies: CopyForm, identity: boolean, access: uint32 | null, finish: boolean, words: uint32 | null) {
+        this.lifetime = false;
         this.words = words;
         this.finish = finish;
         this.access = access;
@@ -141,7 +143,30 @@ export class ThreadBound implements ImplicitlyCopyable {
     }
 }
 
+export class StoredField implements ImplicitlyCopyable {
+    readonly logical: uint32;
+    readonly wrapper: string | null;
+    constructor(logical: uint32, wrapper: string | null) {
+        this.logical = logical;
+        this.wrapper = wrapper;
+    }
+}
+
+export class Packing implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly cap: uint32;
+    readonly outer: uint32;
+    readonly direct: boolean;
+    constructor(first: uint32, cap: uint32, outer: uint32, direct: boolean) {
+        this.first = first;
+        this.cap = cap;
+        this.outer = outer;
+        this.direct = direct;
+    }
+}
+
 export class Struct implements ImplicitlyCopyable {
+    packing: Packing | null;
     send: Run<ThreadBound> | null;
     sync: Run<ThreadBound> | null;
     readonly name: string;
@@ -151,6 +176,7 @@ export class Struct implements ImplicitlyCopyable {
     readonly release: Cleanup | NativeDrop | Descent | null;
 
     constructor(name: string, fields: Run<Type>, form: StructForm, release: Cleanup | NativeDrop | Descent | null, attributes: Run<Mark> | null) {
+        this.packing = null;
         this.send = null;
         this.sync = null;
         this.attributes = attributes;

@@ -8,7 +8,7 @@ const shared = new URL("../test/architecture/native-files.mjs", import.meta.reso
 const { checkNativeFiles } = await import(shared.href);
 
 const approved = [
-    ["runtime/sharing/scope.rs", 79, "ff1f4c127f15ecb940eaef3c02f0e0e7b86e5d08a208701336b2bea482951ee5",
+    ["runtime/sharing/scope.rs", 126, "bdc06506ae9bad33d852683b273b9e9a192b079e21e424717c5291fd1658d22e",
         "LLD 2 §14. Core A-2536 approves bounded job handoff, refusal cleanup and ordered joins."],
     ["runtime/numbers/number.rs", 96, "f9fffd7faa10227e79708c6a7b94c4e6733193c151f9223630c2a73894b32254",
         "LLD 2 §14. Core A-2536 approves checked 128-bit arithmetic and float bounds."],

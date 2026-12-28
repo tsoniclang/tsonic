@@ -23,6 +23,7 @@ import { VerifiedAccess, Negated, Adapt, Extract, Lent, Mapping, Builtin, type E
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
+import { jobAt } from "../operations/argument.js";
 import { taken } from "../slots/operand.js";
 import { Access, place } from "./place.js";
 
@@ -35,7 +36,7 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     if (change.absent && !change.from.same(change.to) && !program.types.kind(change.from).same(kindUnion)) {
         return new Assign(result, tree.expressions.add(new Optional(null)));
     }
-    const value = taken(tree, frame, program, row.value);
+    const value = jobAt(tree, frame, program, id, 0) ?? taken(tree, frame, program, row.value);
     if (value === null) return null;
     if (change.from.same(change.to) || frame.layout.environments.job(frame.uses.body, row.result.position)) return new Assign(result, value);
     if (program.types.kind(change.from).same(kindInterface) && program.types.kind(change.to).same(kindInterface)) {

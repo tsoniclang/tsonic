@@ -1,6 +1,8 @@
 import { optionalPayload } from "@program/types/type-contents";
 import { CallbackInput, invokeCallback } from "./callback.js";
-import { fieldName, pointerClass } from "../../layout/class.js";
+import { initializer } from "../types/packing.js";
+import { fieldPath } from "../../layout/packed.js";
+import { pointerClass } from "../../layout/class.js";
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -273,12 +275,15 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
         const id = forms.program.field(forms.program.at(rows, j)).type;
         const type = valueType(tree, forms, id);
         if (type === null) return null;
-        const field = side.input ? tree.expressions.add(new Field(source, fieldName(forms.program, forms.layout.fields, side.id, j)))
+        const field = side.input ? tree.expressions.add(new Field(source, fieldPath(forms.program, forms.layout.fields, side.id, j)))
             : tree.expressions.add(new NativeField(source, i, parts.range));
         const part = convert(tree, forms, field, child, new Side(id, type, side.input, side.temporary, null));
         if (part === null) return null;
         if (side.input) args.append(part);
-        else fields.append(tree.initializers.add(new Initializer(fieldName(forms.program, forms.layout.fields, side.id, j), part)));
+        else {
+            const stored = initializer(tree, forms, side.id, j, part);
+            fields.append(tree.initializers.add(stored));
+        }
     }
     const values = tree.expressions.run(args);
     const initializers = tree.initializers.run(fields);

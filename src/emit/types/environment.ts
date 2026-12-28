@@ -10,7 +10,7 @@ import { Receiver, Field } from "../../tree/expression.js";
 import { CopyForm, Struct, StructForm, Cleanup } from "../../tree/item.js";
 import { Defer, Attempt, Destroy, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
-import type { Type } from "../../tree/type.js";
+import { Type } from "../../tree/type.js";
 import { contentType, type Forms } from "./typing.js";
 
 function capture(forms: Forms, id: ClosureId, index: uint32): Slot {
@@ -18,12 +18,27 @@ function capture(forms: Forms, id: ClosureId, index: uint32): Slot {
     return body.slot(body.at(body.captures, index));
 }
 
+function captureType(tree: mut<Tree>, forms: Forms, id: ClosureId, index: uint32): Type | null {
+    const body: borrow<Body> = forms.program.closure(id).code.body;
+    const position = forms.layout.selection.bodies.closure(id);
+    const key = body.at(body.captures, index);
+    const slot = body.slot(key);
+    if (forms.layout.environments.job(position, key.position)) {
+        const job = new Type("tsonic_runtime::scope::Job<'a>", null, null, null);
+        if (slot.content.owned()) return job;
+        return new Type(slot.content.mutable() ? "&'a mut" : "&'a", tree.types.add(job), null, null);
+    }
+    const scoped = forms.layout.environments.bounded(position);
+    const type = contentType(tree, forms, slot.type, slot.content, scoped);
+    if (!scoped || type === null || (type.name !== "&" && type.name !== "&mut")) return type;
+    return new Type(type.name === "&" ? "&'a" : "&'a mut", type.inner, null, null);
+}
+
 export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boolean {
     const count = forms.program.closure(id).code.body.captures.count;
     let fields = new IdList<Type>();
     for (let i: uint32 = 0; i < count; i += 1) {
-        const slot = capture(forms, id, i);
-        const type = contentType(tree, forms, slot.type, slot.content, false);
+        const type = captureType(tree, forms, id, i);
         if (type === null) return false;
         fields.append(tree.types.add(type));
     }
@@ -47,6 +62,10 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     }
     const run = tree.types.run(fields);
     const block = tree.block(actions);
-    tree.items.add(new Struct(environmentName(id), run, new StructForm(new CopyForm(false, false), false, null, false, null), forms.layout.environments.nativeEnd(forms.layout.selection.bodies.closure(id)) ? null : new Cleanup(block, true, recursive, false), null));
+    const body = forms.layout.selection.bodies.closure(id);
+    let form = new StructForm(new CopyForm(false, false), false, null, false, null);
+    form.lifetime = forms.layout.environments.lifetime(body, true);
+    const end = forms.layout.environments.nativeEnd(body) ? null : new Cleanup(block, true, recursive, false);
+    tree.items.add(new Struct(environmentName(id), run, form, end, null));
     return true;
 }

@@ -1,3 +1,4 @@
+import { packing } from "./packing.js";
 import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
@@ -79,6 +80,7 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
         const site = layout === null ? null : siteOf(program, layout.origin);
         const path = structs.path(i);
         if (path !== "") {
+            if (program.packed(type) !== null) return new Refusal("RUST_ATTRIBUTE", "A native alias needs matching field offsets and array stride for the packed class.", site);
             if (layout !== null && ioType(layout)) tree.endpoints = true;
             const thread = layout !== null && (layout.form.runtime ?? "") === "thread.handle";
             let args = new IdList<Type>();
@@ -93,30 +95,42 @@ function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs:
             tree.items.add(alias);
             continue;
         }
-        const method = releaseMethod(tree, program, forms, type);
-        if (is<Refusal>(method)) return method;
-        const fields = program.fieldsOf(type);
-        if (fields === null) return internal("aggregate layout", site);
-        let types = new IdList<Type>();
-        const access = i < structs.exposed && program.types.kind(type).same(kindRecord) &&
-            !forms.releasing.has(type) && !forms.carriesLoan(type) ? tree.getters.count() : null;
-        for (let j: uint32 = 0; j < fields.count; j += 1) {
-            const field = program.field(program.at(fields, j));
-            tree.fields.add(fieldName(program, forms.fields, type, j));
-            if (access !== null) tree.getters.add(publicWord(field.name));
-            const form = contentType(tree, typesOf, field.type, field.content, false);
-            if (form === null) return internal("field type", site);
-            types.append(tree.types.add(form));
-        }
-        const run = tree.types.run(types);
-        const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
-        const copies = new CopyForm(program.copies(type), forms.bitwise(type));
-        const form = new StructForm(copies, identity(program, type), access, forms.selection.contents.finish(type), tree.fields.count() - fields.count);
-        let row = new Struct(forms.structs.name(type), run, form, method, attributes);
-        if (!promise(tree, typesOf, type, row, sendable) || !promise(tree, typesOf, type, row, shareable)) return internal("thread promise argument", site);
-        tree.items.add(row);
+        const problem = structure(tree, typesOf, type, i < structs.exposed);
+        if (problem !== null) return problem;
     }
     return globals(tree, typesOf);
+}
+
+function structure(tree: mut<Tree>, typesOf: Forms, type: TypeId, exposed: boolean): Refusal | null {
+    const program: borrow<Program> = typesOf.program;
+    const forms: borrow<Layout> = typesOf.layout;
+    const layout: borrow<ClassLayout | null> = program.classLayout(type);
+    const site = layout === null ? null : siteOf(program, layout.origin);
+    const method = releaseMethod(tree, program, forms, type);
+    if (is<Refusal>(method)) return method;
+    const fields = program.fieldsOf(type);
+    if (fields === null) return internal("aggregate layout", site);
+    let types = new IdList<Type>();
+    const access = exposed && program.types.kind(type).same(kindRecord) &&
+        !forms.releasing.has(type) && !forms.carriesLoan(type) ? tree.getters.count() : null;
+    for (let j: uint32 = 0; j < fields.count; j += 1) {
+        const field = program.field(program.at(fields, j));
+        tree.fields.add(fieldName(program, forms.fields, type, j));
+        if (access !== null) tree.getters.add(publicWord(field.name));
+        const form = contentType(tree, typesOf, field.type, field.content, false);
+        if (form === null) return internal("field type", site);
+        types.append(tree.types.add(form));
+    }
+    const run = tree.types.run(types);
+    const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
+    const copies = new CopyForm(program.copies(type), forms.bitwise(type));
+    const form = new StructForm(copies, identity(program, type), access, forms.selection.contents.finish(type), tree.fields.count() - fields.count);
+    let row = new Struct(forms.structs.name(type), run, form, method, attributes);
+    const problem = packing(tree, program, type, row);
+    if (problem !== null) return problem;
+    if (!promise(tree, typesOf, type, row, sendable) || !promise(tree, typesOf, type, row, shareable)) return internal("thread promise argument", site);
+    tree.items.add(row);
+    return null;
 }
 
 function threadResult(tree: mut<Tree>, forms: Forms, parameter: TypeId): Type | null {

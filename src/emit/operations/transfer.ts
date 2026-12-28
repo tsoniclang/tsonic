@@ -3,7 +3,8 @@ import { readPassing, type TypeId } from "@types/rows/type-rows";
 import { FieldStep, type Place, TargetStep } from "@core/storage/place";
 import { detached } from "../slots/space.js";
 import type { Constant } from "@core/storage/constant";
-import { ConstantRead, readConstant } from "./argument.js";
+import type { OperationId } from "@core/operations/operation";
+import { jobAt, ConstantRead, readConstant } from "./argument.js";
 import type { Verified } from "@core/bodies/verified";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
@@ -35,7 +36,13 @@ function writesPlace(tree: Tree, frame: Frame, code: Verified, row: Borrow): boo
     return tree.bindings.at(frame.name(row.result)).manual || !frame.uses.placedCallee(code, row);
 }
 
-export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Installed | Store | null {
+export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, operation: OperationId): Assign | Initialize | Installed | Store | null {
+    const row = code.body.row(operation).operation;
+    if (!is<Borrow>(row) && !is<Copy>(row) && !is<Move>(row) && !is<Write>(row)) return null;
+    if (!is<Write>(row)) {
+        const job = jobAt(tree, frame, program, operation, 0);
+        if (job !== null) return new Assign(frame.name(is<Borrow>(row) ? row.result : is<Move>(row) ? row.result : row.result), job);
+    }
     const write = is<Write>(row) || (is<Borrow>(row) && writesPlace(tree, frame, code, row));
     const id = is<Write>(row) ? row.place : is<Copy>(row) ? row.place : is<Move>(row) ? row.place : row.place;
     const path = code.body.place(id);
@@ -53,7 +60,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const variable = place(tree, frame, program, code, new Access(id, write, view));
     if (variable === null) return null;
     if (is<Write>(row)) {
-        const value = written(tree, frame, program, code, row);
+        const value = written(tree, frame, program, code, operation);
         if (value === null) return null;
         const assignment = initialized(tree, variable, value);
         return store(tree, frame, code, row, assignment);
@@ -126,7 +133,11 @@ function initialized(tree: mut<Tree>, target: Id<Expression>, value: Id<Expressi
     return new Initialize(row.value, tree.expressions.add(new Adapt(value, form)));
 }
 
-export function written(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Write): Id<Expression> | null {
+export function written(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, operation: OperationId): Id<Expression> | null {
+    const row = code.body.row(operation).operation;
+    if (!is<Write>(row)) return null;
+    const job = jobAt(tree, frame, program, operation, 0);
+    if (job !== null) return job;
     const path = code.body.place(row.place);
     const root = path.root;
     const input = row.value;

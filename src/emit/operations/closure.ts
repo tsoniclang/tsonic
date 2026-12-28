@@ -14,7 +14,7 @@ import { arrowPath, closureName } from "../../selection/names.js";
 import { environmentName, walks } from "../../layout/environment.js";
 import { invocationEffect } from "../adapters/plain.js";
 import { Forms } from "../types/typing.js";
-import { Address, type Expression, Tuple, Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
+import { Address, type Expression, Captured, Initializer, FunctionValue, ObjectValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -53,28 +53,31 @@ export class Closures {
         const effect = invocationEffect(new Forms(program, frame.layout), body, frame.layout.selection.bodies.closure(row.body));
         const native = frame.layout.environments.transferred(frame.uses.body, row.result.position);
         const job = frame.layout.environments.job(frame.uses.body, row.result.position);
-        const form = native ? new ArrowForm(!job, job ? "job" : "once", false, false, false) : frame.layout.arrow(program, id);
+        const exclusive = frame.layout.environments.exclusive(frame.layout.selection.bodies.closure(row.body));
+        const carrier = exclusive ? "exclusive-job" : job ? "job" : "once";
+        const form = native ? new ArrowForm(!job, carrier, false, false, false) : frame.layout.arrow(program, id);
         const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect, form);
         if (row.captures.count === 0) return new Assign(frame.name(row.result), tree.expressions.add(value));
         if (!job && form.typed && !form.bound && !form.once) tree.usage.store(value.alias);
         let fields = new IdList<Initializer>();
-        let parts = new IdList<Expression>();
         for (let i: uint32 = 0; i < row.captures.count; i += 1) {
             const field = code.body.capture(code.body.at(row.captures, i));
             const input = taken(tree, frame, program, field.value);
             if (input === null) return null;
             const slot = body.code.body.slot(body.code.body.at(body.code.body.captures, i));
-            const loan = job && pointer(program, slot.type, slot.content, frame.layout);
+            const target = frame.layout.selection.bodies.closure(row.body);
+            const capturedJob = frame.layout.environments.job(target, body.code.body.at(body.code.body.captures, i).position);
+            const loan = (job || capturedJob) && pointer(program, slot.type, slot.content, frame.layout);
+            let stored = input;
             if (loan) {
                 const place = tree.dereference(input);
-                parts.append(tree.expressions.add(new Address(place, slot.content.mutable(), true)));
-            } else if (job) parts.append(input);
-            else fields.append(tree.initializers.add(new Initializer(localField(i), input)));
+                stored = tree.expressions.add(new Address(place, slot.content.mutable(), true));
+            }
+            fields.append(tree.initializers.add(new Initializer(localField(i), stored)));
         }
         const name = environmentName(row.body);
         const run = tree.initializers.run(fields);
-        const payload = tree.expressions.run(parts);
-        const object = job ? tree.expressions.add(new Tuple(payload)) : tree.expressions.add(new ObjectValue(name, run, false));
+        const object = tree.expressions.add(new ObjectValue(name, run, false));
         const number = this.local.at(operation.position);
         const local = number === 0 ? null : new Id<Binding>(number - 1);
         return new Assign(frame.name(row.result), tree.expressions.add(new Captured(value, name, object, local, walks(program, frame.layout.releasing, row.body))));

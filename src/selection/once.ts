@@ -1,3 +1,5 @@
+import { Suppliers, type Supplier } from "@program/targets/suppliers";
+import { pointer } from "../layout/loan.js";
 import { Id } from "@base/identity/id";
 import { PairIndex } from "@base/identity/pair-index";
 import { Fillers } from "@core/bodies/fillers";
@@ -6,10 +8,10 @@ import type { Verified } from "@core/bodies/verified";
 import { ClosureBuild } from "@core/operations/build";
 import { Call } from "@core/operations/call";
 import { boundReceiver, boundExclusiveGuard, boundFresh } from "@source/external";
-import { argument, buildAt, functionSource } from "@program/rows/function-source";
+import { argument, buildAt } from "@program/rows/function-source";
 import type { OperationRow } from "@core/operations/operation";
-import type { ExternalKey, InstanceKey } from "@core/storage/key";
-import { isTemporary, type Slot } from "@core/storage/slot";
+import type { ExternalKey } from "@core/storage/key";
+import { CaptureSlot, InputSlot, isTemporary, type Slot } from "@core/storage/slot";
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import { type List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
@@ -62,16 +64,25 @@ export function callbacks(program: Program, layout: mut<Layout>, providers: Prov
         }
     }
     if (inputs.count() === 0) return null;
+    const suppliers = new Suppliers(program, layout.selection);
     for (let body: uint32 = 0; body < layout.selection.bodies.count; body += 1) {
         if (!layout.selection.index.body(body)) continue;
-        const issue = inspect(program, layout, body, inputs);
+        const issue = inspect(program, layout, body, inputs, suppliers);
         if (issue !== null) return issue;
     }
     return null;
 }
 
-function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: PairIndex): Refusal | null {
+function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: PairIndex, suppliers: Suppliers): Refusal | null {
     const code: borrow<Verified> = layout.selection.bodies.code(program, body);
+    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
+        const slot = new Id<Slot>(i);
+        if (!suppliers.carriesJob(body, slot)) continue;
+        layout.environments.jobSlot(body, i);
+        const role = code.body.slot(slot).role;
+        if (is<CaptureSlot>(role)) layout.environments.scope(body, true);
+        if (is<InputSlot>(role)) layout.environments.scope(body, false);
+    }
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const row = code.body.row(id);
         const op = row.operation;
@@ -83,14 +94,11 @@ function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: Pa
             if (mode === null) continue;
             const value = argument(code.body.rows, op, i);
             if (mode === 2) {
-                const fillers = new Fillers(code.body);
-                const source = functionSource(program.rows, code.body.rows, fillers, value);
-                if (is<Id<OperationRow>>(source)) {
-                    markJob(program, layout, body, source, fillers);
-                    continue;
-                }
-                if (is<Id<InstanceKey>>(source)) {
-                    if (is<Id<Slot>>(value)) layout.environments.namedJobs.insert(body, value.position, source.position);
+                const found = suppliers.resolve(program, layout.selection, body, value);
+                if (found !== null) {
+                    for (let n: uint32 = 0; n < rowCount(found); n += 1) {
+                        register(program, layout, rowAt(found, n), id, i);
+                    }
                     continue;
                 }
                 return new Refusal("RUST_LINK", "A forwarded bounded job needs its checked supplier at the invocation", siteOf(program, row.origin));
@@ -110,20 +118,29 @@ function inspect(program: Program, layout: mut<Layout>, body: uint32, inputs: Pa
     return null;
 }
 
-// Every whole-value transfer of this supplier has the same carrier.
-// Do not reconstruct a producer from the preceding instruction.
-function markJob(program: Program, layout: mut<Layout>, body: uint32, source: Id<OperationRow>, fillers: Fillers): void {
-    const code: borrow<Verified> = layout.selection.bodies.code(program, body);
+// A named constant can supply a job and an ordinary parameter in one call.
+function register(program: Program, layout: mut<Layout>, supplier: Supplier, use: Id<OperationRow>, input: uint32): void {
+    const source = supplier.source;
+    const value = supplier.value;
+    if (!is<Id<OperationRow>>(source)) {
+        if (is<Id<Slot>>(value)) return;
+        const occurrence = supplier.operation;
+        layout.environments.named(supplier.body, (occurrence ?? use).position,
+            occurrence === null ? input : supplier.position, value.position);
+        return;
+    }
+    const code: borrow<Verified> = layout.selection.bodies.code(program, supplier.body);
     const build = buildAt(code.body.rows, source);
     const closure = layout.selection.bodies.closure(build.body);
-    for (let i: uint32 = 0; i < code.body.slotCount(); i += 1) {
-        const slot = new Id<Slot>(i);
-        if (!program.types.kind(code.body.slot(slot).type).same(kindCallable)) continue;
-        const supplier = functionSource(program.rows, code.body.rows, fillers, slot);
-        if (is<Id<OperationRow>>(supplier) && supplier.position === source.position) {
-            layout.environments.scoped(body, i, closure);
-        }
+    const body: borrow<Body> = program.closure(build.body).code.body;
+    let exclusive = false;
+    for (let i: uint32 = 0; i < body.captures.count; i += 1) {
+        const slot = body.slot(body.at(body.captures, i));
+        if (!pointer(program, slot.type, slot.content, layout)) continue;
+        layout.environments.scope(closure, true);
+        if (slot.content.mutable()) exclusive = true;
     }
+    layout.environments.worker(closure, exclusive);
 }
 
 function direct(program: Program, layout: Layout, build: ClosureBuild): boolean {

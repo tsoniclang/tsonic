@@ -17,7 +17,9 @@ import { Error, type ImplicitlyCopyable, type borrow, is, move, type mut, type o
 import type { Program } from "@program/rows/program";
 import { type Projection, wholeEnd } from "@program/targets/control/releases";
 import type { Block } from "../../tree/block.js";
-import { fieldName, identity } from "../../layout/class.js";
+import { Forms } from "../types/typing.js";
+import { initializer } from "../types/packing.js";
+import { identity } from "../../layout/class.js";
 import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
 import { Branch, CatchError, Destroy, End, Endings, Hold, Initialize, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -331,8 +333,8 @@ export class Ending {
         let fields = new IdList<Initializer>();
         for (let i: uint32 = 0; i < this.frame.fields; i += 1) {
             const part = tree.read(this.frame.field(i));
-            const name = fieldName(this.program, this.frame.layout.fields, type, i);
-            fields.append(tree.initializers.add(new Initializer(name, part)));
+            const field = initializer(tree, new Forms(this.program, this.frame.layout), type, i, part);
+            fields.append(tree.initializers.add(field));
         }
         const parts = tree.initializers.run(fields);
         return tree.expressions.add(new ObjectValue(this.frame.layout.structs.path(type), parts, identity(this.program, type)));
@@ -358,13 +360,13 @@ export class Ending {
         if (this.frame.uses.placedStore(this.program, this.code, work.write, write)) {
             const root = this.code.body.place(write.place).root;
             if (is<Id<Slot>>(root) && !this.frame.pending(this.code, root) && !tree.bindings.at(this.frame.name(root)).manual) {
-                const value = written(tree, this.frame, this.program, this.code, write);
+                const value = written(tree, this.frame, this.program, this.code, work.write);
                 if (value === null) throw new Error("Missing placed input");
                 tree.substitute(this.frame.name(root), value);
                 return;
             }
         }
-        const store = transfer(tree, this.frame, this.program, this.code, write);
+        const store = transfer(tree, this.frame, this.program, this.code, work.write);
         if (store === null) throw new Error("Missing Rust installation");
         out.append(tree.addStatement(store));
     }

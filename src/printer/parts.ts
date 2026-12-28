@@ -85,7 +85,7 @@ function pattern(out: mut<Writer>, tree: Tree, row: Decompose, form: BindingPatt
 export function decompose(out: mut<Writer>, tree: Tree, row: Decompose): void {
     const form = row.pattern;
     if (form !== null) return pattern(out, tree, row, form);
-    out.text("{ let mut ts0_source = ");
+    out.text(row.rest === null ? "{ let ts0_source = " : "{ let mut ts0_source = ");
     expression(out, tree, row.owner);
     out.text(";");
     out.depth += 1;

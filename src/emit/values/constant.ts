@@ -19,7 +19,8 @@ import { kindArray, kindChar, kindBoolean, kindList, kindUnion } from "@types/do
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
 import { nullable } from "../../layout/union.js";
-import { fieldName, identity } from "../../layout/class.js";
+import { initializer } from "../types/packing.js";
+import { identity } from "../../layout/class.js";
 import { scalarType } from "../../layout/shape.js";
 import { type Expression, Filled, Initializer, ObjectValue, Optional, TextValue, Vector } from "../../tree/expression.js";
 import { smallLiteral, Literal } from "../../tree/literal.js";
@@ -59,7 +60,10 @@ function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Ex
         const value = constant(tree, forms, program.at(row.components, i));
         if (value === null) return null;
         if (sequence) values.append(value);
-        else fields.append(tree.initializers.add(new Initializer(fieldName(program, forms.layout.fields, row.type, i), value)));
+        else {
+            const field = initializer(tree, forms, row.type, i, value);
+            fields.append(tree.initializers.add(field));
+        }
     }
     if (sequence) {
         const items = tree.expressions.run(values);

@@ -1,7 +1,7 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Supplier, ThreadBound, Driver, DriverCall } from "./item.js";
+import type { StoredField, Supplier, ThreadBound, Driver, DriverCall } from "./item.js";
 import type { Fault } from "./report.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
@@ -30,6 +30,7 @@ export class Tree {
     joint: PairIndex;
     publicNames: Rows<PublicName>;
     getters: Rows<string>;
+    storage: Rows<StoredField>;
     fields: Rows<string>;
     parents: Rows<string>;
     attributes: Rows<Mark>;
@@ -432,6 +433,7 @@ export class Tree {
         this.elements = new Uint32Vector(0xffff_ffff);
         this.publicNames = new Rows<PublicName>();
         this.getters = new Rows<string>();
+        this.storage = new Rows<StoredField>();
         this.fields = new Rows<string>();
         this.parents = new Rows<string>();
         this.attributes = new Rows<Mark>();

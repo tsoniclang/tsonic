@@ -129,6 +129,7 @@ export class Load implements ImplicitlyCopyable {
 }
 
 export class Element implements ImplicitlyCopyable {
+    packed: boolean;
     readonly list: Id<Expression>;
     readonly index: Id<Expression>;
     readonly mutable: boolean;
@@ -137,6 +138,7 @@ export class Element implements ImplicitlyCopyable {
     constructor(list: Id<Expression>, index: Id<Expression>, mutable: boolean, premise: string | null, fixed: boolean) {
         this.fixed = fixed;
         this.premise = premise;
+        this.packed = false;
         this.list = list;
         this.index = index;
         this.mutable = mutable;
@@ -458,7 +460,6 @@ export class FunctionValue implements ImplicitlyCopyable {
     readonly path: string;
     readonly count: uint32;
     readonly effect: boolean | TaskStart;
-
     readonly form: ArrowForm;
     constructor(alias: string, path: string, count: uint32, effect: boolean | TaskStart, form: ArrowForm) {
         this.form = form;
@@ -488,7 +489,6 @@ export class Captured implements ImplicitlyCopyable {
     readonly name: string;
     readonly object: Id<Expression>;
     readonly local: Id<Binding> | null;
-
     readonly recursive: boolean;
 
     constructor(entry: FunctionValue, name: string, object: Id<Expression>, local: Id<Binding> | null, recursive: boolean) {

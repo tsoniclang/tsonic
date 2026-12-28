@@ -120,7 +120,7 @@ function place(out: mut<Writer>, tree: Tree, row: Address | Element | Load | Vec
         out.text(")");
     } else if (is<Element>(row)) {
         const premise = row.premise;
-        const indirect = premise === null && rawPlace(tree, row.list);
+        const indirect = !row.packed && premise === null && rawPlace(tree, row.list);
         if (premise !== null) out.text(row.mutable ? "(*{ let xs = &mut " : "(*{ let xs = &");
         else if (indirect) out.text(row.mutable ? "(&mut " : "(&");
         plain(out, tree, row.list, true);
@@ -332,10 +332,10 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
     if (row.form.pointer) return functionItem(out, row);
     if (row.form.job) {
-        out.text("tsonic_runtime::scope::Job::new(");
+        out.text(row.form.exclusive ? "tsonic_runtime::scope::Job::exclusive(" : "tsonic_runtime::scope::Job::new(");
         if (capture === null) out.text("()");
         else expression(out, tree, capture.object);
-        return jobEnd(out, tree, row, capture);
+        return jobEnd(out, row, capture);
     }
     if (row.form.once) {
         if (capture !== null) { out.text("{ let environment = "); expression(out, tree, capture.object); out.text("; "); }

@@ -8,6 +8,7 @@ export class ArrowForm implements ImplicitlyCopyable {
     readonly pointer: boolean;
     readonly once: boolean;
     readonly job: boolean;
+    readonly exclusive: boolean;
     readonly bound: boolean;
     readonly sent: boolean;
     readonly sync: boolean;
@@ -19,7 +20,8 @@ export class ArrowForm implements ImplicitlyCopyable {
         this.bound = bound;
         this.pointer = form === "pointer";
         this.once = form === "once";
-        this.job = form === "job";
+        this.exclusive = form === "exclusive-job";
+        this.job = form === "job" || this.exclusive;
         this.plain = plain;
         this.typed = form !== "handle";
     }

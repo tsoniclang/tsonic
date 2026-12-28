@@ -1,5 +1,4 @@
 import { viewPath } from "../../layout/view.js";
-import { boundReceiver } from "@source/external";
 import { roleAcknowledged } from "@core/storage/origin";
 import { releasedElement } from "@program/types/type-contents";
 import { callableType, plainTable } from "../../layout/deliveries.js";
@@ -11,7 +10,7 @@ import type { Verified } from "@core/bodies/verified";
 import type { OperationId } from "@core/operations/operation";
 import { concat } from "../../platform/format.js";
 import { callerLoan, pointer } from "../../layout/loan.js";
-import { argument, jobArgument, Position, returnsInput } from "./argument.js";
+import { argument, jobAt, Position, returnsInput } from "./argument.js";
 import type { Slot } from "@core/storage/slot";
 import { atomicCall, sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
@@ -30,7 +29,7 @@ import type { Program } from "@program/rows/program";
 import { arrowPath, externalName, externalWalk } from "../../selection/names.js";
 import { smallLiteral } from "../../tree/literal.js";
 import { rustEqual } from "../../tree/operator.js";
-import { Type } from "../../tree/type.js";
+import { ArrowForm, Type } from "../../tree/type.js";
 import { Cast, NarrowCode, Binary, NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, directSequence, Evaluate, runningIndependent, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -73,7 +72,7 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         if (observed !== null) return observed;
         return builtin(tree, ending, program, code, id);
     }
-    let args = argumentsOf(tree, ending, program, code, row);
+    let args = argumentsOf(tree, ending, program, code, id);
     if (args === null) return null;
     const fails = plainTable(program, frame.layout, code, row)
         ? null : frame.layout.selection.failures.operation(program, frame.uses.body, id);
@@ -95,9 +94,11 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         const run = tree.expressions.run(args);
         const type = callableType(program, code, target.callee);
         if (type === null) return null;
-        let indirect = new Indirect(fn, run, fails);
-        indirect.form = frame.layout.arrow(program, type);
-        tree.usage.invoke(arrowPath(type));
+        const callee = target.callee;
+        const job = is<Id<Slot>>(callee) && frame.layout.environments.job(frame.uses.body, callee.position);
+        let indirect = new Indirect(fn, run, job ? fails ?? false : fails);
+        indirect.form = job ? new ArrowForm(false, "job", false, false, false) : frame.layout.arrow(program, type);
+        if (!job) tree.usage.invoke(arrowPath(type));
         const result = tree.expressions.add(indirect);
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
@@ -133,7 +134,9 @@ function direct(tree: mut<Tree>, ending: Ending, program: Program, row: Call, ar
     return new Assign(frame.name(result), invocation);
 }
 
-function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, row: Call): IdList<Expression> | null {
+function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Verified, id: OperationId): IdList<Expression> | null {
+    const row = code.body.row(id).operation;
+    if (!is<Call>(row)) return null;
     const frame = ending.frame;
     const target = row.target;
     const waits = is<Id<InstanceKey>>(target) && (program.instance(target).form.waits || program.instance(target).form.yields);
@@ -141,14 +144,6 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = code.body.taken(code.body.at(row.inputs, i));
         if (is<Id<Slot>>(input)) {
-            const bound = is<Id<ExternalKey>>(target) ? program.external(target).rules.input(i).bound : null;
-            if (bound !== null && bound.same(boundReceiver)) {
-                const named = jobArgument(tree, frame, program, code, input);
-                if (named !== null) {
-                    args.append(named);
-                    continue;
-                }
-            }
             const value = taken(tree, frame, program, input);
             if (value === null) return null;
             const slot = code.body.slot(input);
@@ -161,7 +156,7 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
                 args.append(address);
             } else args.append(value);
         } else {
-            const value = argument(tree, frame, program, code, new Position(row, i, input, waits || returnsInput(program, code, row, i)));
+            const value = jobAt(tree, frame, program, id, i) ?? argument(tree, frame, program, code, new Position(row, i, input, waits || returnsInput(program, code, row, i)));
             if (value === null) return null;
             args.append(value);
         }
@@ -192,7 +187,7 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
     const row = operation.operation;
     if (!is<Call>(row)) return null;
     const target = row.target;
-    let args = argumentsOf(tree, ending, program, code, row);
+    let args = argumentsOf(tree, ending, program, code, id);
     if (args === null) return null;
     if (is<BuiltInTarget>(target) && target.operation.same(builtNativeError)) {
         const slot = row.result;

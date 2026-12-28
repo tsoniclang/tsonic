@@ -33,7 +33,8 @@ export function marks(tree: mut<Tree>, program: Program, layout: Layout, origin:
     for (let i: uint32 = 0; i < rowCount(layout.attributes); i += 1) {
         const row = program.attributes.at(rowAt(layout.selection.attributes, i));
         const mark = rowAt(layout.attributes, i);
-        if (mark.name === "notice") continue;
+        if (mark.name === "notice" || mark.name === "packed") continue;
+        if (mark.name === "align" && type !== null && program.packed(type) !== null) continue;
         if (row.subject.node.same(origin.node) && !row.place.same(attrField)) {
             if (type !== null && program.copies(type) && mark.name === "derive" &&
                 (mark.text === "core::clone::Clone" || mark.text === "std::clone::Clone")) continue;

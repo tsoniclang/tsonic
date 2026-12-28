@@ -293,7 +293,7 @@ export class Writer {
         if (is<Widen>(op)) return widen(tree, this.frame, program, code, id);
         if (is<Join>(op)) return join(tree, this.frame, program, code, op);
         if (is<Call>(op)) return call(tree, this.ending, program, code, id);
-        if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op)) return transfer(tree, this.frame, program, code, op);
+        if (is<Borrow>(op) || is<Copy>(op) || is<Move>(op)) return transfer(tree, this.frame, program, code, id);
         if (is<Arithmetic>(op) || is<Compare>(op) || is<Not>(op) || is<Unary>(op) || is<Convert>(op)) return compute(tree, this.frame, program, code, id);
         if (is<Choose>(op)) {
             const head = this.frame.uses.choices.head(id);

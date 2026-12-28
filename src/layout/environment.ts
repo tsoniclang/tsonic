@@ -74,7 +74,10 @@ export class Environments {
     private shared: Uint32Vector;
     private transfers: PairIndex;
     private tokens: Uint32Vector;
-    namedJobs: PairIndex;
+    private jobSites: PairIndex;
+    private namedJobs: PairIndex;
+    private workers: PairIndex;
+    private scopes: PairIndex;
     suppliers: PairIndex;
     views: PairIndex;
 
@@ -102,7 +105,10 @@ export class Environments {
     constructor(program: Program, selected: Selection, releasing: Releasing) {
         this.transfers = new PairIndex();
         this.tokens = zeros(program.types.count());
+        this.jobSites = new PairIndex();
         this.namedJobs = new PairIndex();
+        this.workers = new PairIndex();
+        this.scopes = new PairIndex();
         this.suppliers = new PairIndex();
         this.views = new PairIndex();
         this.stored = zeros(program.types.count());
@@ -170,10 +176,33 @@ export class Environments {
         this.shared.replace(closure, 1);
     }
 
-    scoped(this: mut<Environments>, body: uint32, slot: uint32, closure: uint32): void {
+    jobSlot(this: mut<Environments>, body: uint32, slot: uint32): void {
         this.transfers.insert(body, slot, 2);
-        this.shared.replace(closure, checked);
     }
+
+    named(this: mut<Environments>, body: uint32, operation: uint32, input: uint32, constant: uint32): void {
+        const next = this.jobSites.count();
+        const site = this.jobSites.insert(body, operation, next) ?? next;
+        this.namedJobs.insert(site, input, constant);
+    }
+
+    namedJob(body: uint32, operation: uint32, input: uint32): uint32 | null {
+        const site = this.jobSites.lookup(body, operation);
+        return site === null ? null : this.namedJobs.lookup(site, input);
+    }
+
+    worker(this: mut<Environments>, body: uint32, exclusive: boolean): void {
+        this.shared.replace(body, checked);
+        this.workers.insert(body, 0, exclusive ? 1 : 0);
+    }
+
+    bounded(body: uint32): boolean { return this.workers.lookup(body, 0) !== null; }
+    exclusive(body: uint32): boolean { return this.workers.lookup(body, 0) === 1; }
+
+    scope(this: mut<Environments>, body: uint32, capture: boolean): void {
+        this.scopes.insert(body, capture ? 1 : 0, 1);
+    }
+    lifetime(body: uint32, capture: boolean): boolean { return this.scopes.lookup(body, capture ? 1 : 0) !== null; }
 
     job(body: uint32, slot: uint32): boolean { return this.transfers.lookup(body, slot) === 2; }
     token(this: mut<Environments>, type: TypeId): void { this.tokens.replace(type.position, 1); }

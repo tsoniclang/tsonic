@@ -161,7 +161,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const body: borrow<Body> = instance.code.body;
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
-    const receiver = environmentInput(tree, inputs, instance.captures, layout.environments.reference(bodyId), instance.consumes);
+    const receiver = environmentInput(tree, inputs, instance, layout, bodyId);
     const plan = new ConstructionPlan(instance.code, program, form.receiver);
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const fillers = new Fillers(body);
@@ -186,7 +186,8 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         if (is<CaptureSlot>(role) && !instance.consumes) {
             if (receiver === null) return internal("the capture environment", place);
             const manualCapture = slot.content.owned() && !layout.environments.reference(bodyId);
-            tree.bindings.add(new Binding(0, null, manualCapture, new Member(receiver, role.position)));
+            const capture = tree.bindings.add(new Binding(0, null, manualCapture, new Member(receiver, role.position)));
+            if (layout.environments.bounded(bodyId) && pointer(program, slot.type, slot.content, layout)) tree.markReference(capture);
             continue;
         }
         const building = frame.building(new Id<Slot>(i));
@@ -205,7 +206,9 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     if (refused !== null) return refused;
     const effects = routineEffects(tree, program, instance, frame, first);
     const block = tree.block(statements);
-    tree.items.add(new Routine(instance.name, tree.parameters.run(inputs), result, block, effects));
+    let routine = new Routine(instance.name, tree.parameters.run(inputs), result, block, effects);
+    routine.scoped = layout.environments.lifetime(bodyId, false) || layout.environments.lifetime(bodyId, true);
+    tree.items.add(routine);
     return null;
 }
 
@@ -291,8 +294,16 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         const slot = body.at(body.inputs, i);
         const input = body.slot(slot);
-        const type = frame.uses.whole(slot.position)
-            ? wholeReference(tree, forms, input) : contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
+        const scoped = frame.layout.environments.lifetime(frame.uses.body, false);
+        let type: Type | null = null;
+        if (frame.layout.environments.job(frame.uses.body, slot.position)) {
+            const job = new Type("tsonic_runtime::scope::Job<'scope>", null, null, null);
+            type = input.content.owned() ? job : new Type(input.content.mutable() ? "&mut" : "&", tree.types.add(job), null, null);
+        } else if (scoped && frame.layout.environments.group(input.type)) {
+            const token = new Type(concat(frame.layout.structs.path(input.type), "<'scope, '_>"), null, null, null);
+            type = new Type("&", tree.types.add(token), null, null);
+        } else if (frame.uses.whole(slot.position)) type = wholeReference(tree, forms, input);
+        else type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
         if (type === null) return false;
         if (type.name === "&" || type.name === "&mut") tree.markReference(frame.name(slot));
         if (i === 0 && !frame.yields && !tree.bindings.at(frame.name(slot)).manual && receiverOf(tree, instance, type)) {
@@ -303,18 +314,21 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
     return true;
 }
 
-function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, name: string | null, reference: boolean, consume: boolean): Id<Binding> | null {
+function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, instance: Source, layout: Layout, body: uint32): Id<Binding> | null {
+    const name = instance.captures;
     if (name === null) return null;
     const id = tree.bindings.add(new Binding(0, "environment", false, null));
-    const environment = new Type(name, null, null, null);
-    if (consume) {
+    const path = layout.environments.lifetime(body, true) ? concat(name, "<'scope>") : name;
+    const environment = new Type(path, null, null, null);
+    if (instance.consumes) {
         inputs.append(tree.parameters.add(new Parameter(id, environment)));
         return id;
     }
     const record = tree.types.add(environment);
-    if (reference) {
+    if (layout.environments.reference(body)) {
         tree.markReference(id);
-        inputs.append(tree.parameters.add(new Parameter(id, new Type("&", record, null, null))));
+        const mode = layout.environments.exclusive(body) ? "&mut" : "&";
+        inputs.append(tree.parameters.add(new Parameter(id, new Type(mode, record, null, null))));
     } else {
         inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
     }

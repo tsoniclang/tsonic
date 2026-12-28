@@ -4,7 +4,8 @@ import { Bound, below } from "@core/operations/compute";
 import type { OperationRow } from "@core/operations/operation";
 import { placeText } from "../frame/link.js";
 import type { Binding } from "../../tree/binding.js";
-import { fieldName, nativeField } from "../../layout/class.js";
+import { fieldPath } from "../../layout/packed.js";
+import { nativeField } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
@@ -39,27 +40,33 @@ export class Access implements ImplicitlyCopyable {
     }
 }
 
+function baseValue(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, access: Access): Id<Expression> | null {
+    const path = code.body.place(access.id);
+    const root = path.root;
+    if (is<Id<Slot>>(root)) {
+        const through = path.steps.count > 0 && is<TargetStep>(code.body.step(code.body.at(path.steps, 0)));
+        const value = tree.place(frame.name(root), access.write && !through, false);
+        return frame.building(root) || tree.bindings.at(frame.name(root)).manual ? tree.dereference(value) : value;
+    }
+    if (access.write) return null;
+    const type = program.constant(root).type;
+    return tree.expressions.add(new Global(root.position, false, frame.layout.lazyConstants.at(root.position) !== 0, frame.layout.fixed(type)));
+}
+
 export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, access: Access): Id<Expression> | null {
     const path = code.body.place(access.id);
     const root = path.root;
-    let value: Id<Expression>;
-    let type: TypeId;
-    let content: PassingMode = ownedPassing;
-    if (is<Id<Slot>>(root)) {
-        const through = path.steps.count > 0 && is<TargetStep>(code.body.step(code.body.at(path.steps, 0)));
-        value = tree.place(frame.name(root), access.write && !through, false);
-        if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.dereference(value);
-        type = code.body.slot(root).type;
-        content = code.body.slot(root).content;
-    } else {
-        if (access.write) return null;
-        type = program.constant(root).type;
-        value = tree.expressions.add(new Global(root.position, false, frame.layout.lazyConstants.at(root.position) !== 0, frame.layout.fixed(type)));
-    }
+    const initial = baseValue(tree, frame, program, code, access);
+    if (initial === null) return null;
+    let value = initial;
+    let type = is<Id<Slot>>(root) ? code.body.slot(root).type : program.constant(root).type;
+    let content: PassingMode = is<Id<Slot>>(root) ? code.body.slot(root).content : ownedPassing;
     let erased = false;
+    let packed = false;
     for (let i: uint32 = 0; i < path.steps.count; i += 1) {
         const step = code.body.step(code.body.at(path.steps, i));
         if (is<TargetStep>(step)) {
+            packed = false;
             erased = access.view && i + 1 === path.steps.count && content.read();
             const whole = i === 0 && is<Id<Slot>>(root) && frame.uses.whole(root.position);
             if (whole) value = tree.dereference(value);
@@ -80,6 +87,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (selected === null) return null;
             value = selected;
         } else if (is<FieldStep>(step)) {
+            if (program.packed(type) !== null) packed = true;
             const fields = program.fieldsOf(type);
             if (fields === null) return null;
             content = program.field(program.at(fields, step.position)).content;
@@ -91,8 +99,9 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (selected === null) return null;
             value = selected;
         } else if (is<ElementStep>(step)) {
-            const premise = acknowledged(program, code, step, frame.test);
-            const selected = element(tree, new Forms(program, frame.layout), new Address(value, access.write, false), elementIndex(frame, step, program.types.kind(type).same(kindArray)), premise);
+            const premise = packed ? null : acknowledged(program, code, step, frame.test);
+            const index = elementIndex(frame, step, program.types.kind(type).same(kindArray), packed);
+            const selected = element(tree, new Forms(program, frame.layout), new Address(value, access.write, false), index, premise);
             if (selected === null) return null;
             value = selected;
         } else return null;
@@ -104,7 +113,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
 
 function member(tree: mut<Tree>, forms: Forms, value: Id<Expression>, type: TypeId, position: uint32): Id<Expression> {
     const link = nativeField(forms.program, forms.layout.fields, type, position);
-    const name = link === null ? fieldName(forms.program, forms.layout.fields, type, position) : concat("r#", link.native);
+    const name = link === null ? fieldPath(forms.program, forms.layout.fields, type, position) : concat("r#", link.native);
     const field = tree.expressions.add(new Field(value, name));
     if (link === null || link.storage === "direct") return field;
     if (link.storage === "usize" || link.storage === "isize") return fieldWidth(tree, field, link.storage === "isize", false);
@@ -136,18 +145,20 @@ function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Express
 }
 
 class Subscript implements ImplicitlyCopyable {
+    readonly packed: boolean;
     readonly index: Id<Binding> | Id<Constant>;
     readonly fixed: boolean;
-    constructor(index: Id<Binding> | Id<Constant>, fixed: boolean) {
+    constructor(index: Id<Binding> | Id<Constant>, fixed: boolean, packed: boolean) {
+        this.packed = packed;
         this.index = index;
         this.fixed = fixed;
     }
 }
 
-function elementIndex(frame: Frame, step: ElementStep, fixed: boolean): Subscript {
+function elementIndex(frame: Frame, step: ElementStep, fixed: boolean, packed: boolean): Subscript {
     const index = step.index;
-    if (is<Id<Constant>>(index)) return new Subscript(index, fixed && step.bound === null);
-    return new Subscript(frame.name(index), false);
+    if (is<Id<Constant>>(index)) return new Subscript(index, fixed && step.bound === null, packed);
+    return new Subscript(frame.name(index), false, packed);
 }
 
 function acknowledged(program: Program, code: Verified, step: ElementStep, test: boolean): string | null {
@@ -171,5 +182,7 @@ function element(tree: mut<Tree>, forms: Forms, owner: Address,
     }
     const at = is<Id<Constant>>(index) ? constant(tree, forms, index) : tree.read(index);
     if (at === null) return null;
-    return tree.expressions.add(new Element(owner.place, at, owner.mutable, premise, selected.fixed));
+    let access = new Element(owner.place, at, owner.mutable, premise, selected.fixed);
+    access.packed = selected.packed;
+    return tree.expressions.add(access);
 }

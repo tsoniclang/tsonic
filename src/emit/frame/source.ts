@@ -574,6 +574,13 @@ export class Uses {
                 markChain(code, this.fillers, loan.result, slot, references);
             }
         }
+        // A nested leaf can be aligned even when its containing field is not.
+        // Preserve the checked address until the use that needs a reference.
+        for (let i: uint32 = 0; i < program.addressCount(this.body); i += 1) {
+            const demand = program.address(this.body, i);
+            const op = code.body.row(demand.operation).operation;
+            if (is<Borrow>(op) && op.place.position === demand.place.position) references.replace(op.result.position, 0);
+        }
         return move(references);
     }
 }

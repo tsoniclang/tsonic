@@ -4,7 +4,9 @@ import type { Begin } from "@core/operations/build";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import { fieldName, identity } from "../../layout/class.js";
+import { Forms } from "../types/typing.js";
+import { initializer } from "../types/packing.js";
+import { identity } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
 import { Initializer, ObjectValue, type Expression } from "../../tree/expression.js";
 import { Assign, Hold, type Statement } from "../../tree/statement.js";
@@ -61,8 +63,8 @@ export class Fields {
                 out.append(tree.addStatement(new Hold(part, value)));
                 value = tree.read(part);
             }
-            const name = fieldName(program, frame.layout.fields, open.type, input.field);
-            fields.append(tree.initializers.add(new Initializer(name, value)));
+            const part = initializer(tree, new Forms(program, frame.layout), open.type, input.field, value);
+            fields.append(tree.initializers.add(part));
         }
         const object = new ObjectValue(frame.layout.structs.path(open.type), tree.initializers.run(fields), identity(program, open.type));
         const result = tree.expressions.add(object);

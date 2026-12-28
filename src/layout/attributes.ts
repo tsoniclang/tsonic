@@ -1,4 +1,4 @@
-import { attrInline, attrDeprecated, attrCname, attrAlign, attrParameter, attrRecord, attrField } from "@program/rows/attributes";
+import { attrInline, attrDeprecated, attrCname, attrAlign, attrPacked, attrParameter, attrRecord, attrField } from "@program/rows/attributes";
 import { TextIndex } from "@base/text/text-index";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
@@ -54,6 +54,7 @@ export function resolved(program: Program, markers: Markers, index: uint32): Mar
         }
     } else {
         if (core.same(attrInline)) return new Mark("inline", "", 0, null);
+        if (core.same(attrPacked)) return new Mark("packed", "", 0, null);
         if (core.same(attrAlign) && program.attributes.alignment(row) <= 0x2000_0000) return new Mark("align", "", program.attributes.alignment(row), null);
         if (core.same(attrCname) && program.attributes.text(row) !== "main") return new Mark("cname", program.attributes.text(row), 0, null);
     }

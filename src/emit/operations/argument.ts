@@ -1,11 +1,10 @@
-import { taken } from "../slots/operand.js";
+import type { OperationId } from "@core/operations/operation";
 import { callableType } from "../../layout/deliveries.js";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
-import { IdList } from "@base/identity/list";
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
 import { BuiltInTarget, type Call, SlotTarget, ValueTarget } from "@core/operations/call";
-import { CallableConstant, AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
+import { CallableConstant, AbsentConstant, type Constant, type ConstantId, ScalarConstant, TextConstant } from "@core/storage/constant";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { Input } from "@core/storage/signature";
 import type { Slot } from "@core/storage/slot";
@@ -13,11 +12,9 @@ import { is, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/co
 import type { Program } from "@program/rows/program";
 import { kindUnion } from "@types/domains/domains";
 import { pointer, lends, lendsInput } from "../../layout/loan.js";
-import { boundReceiver } from "@source/external";
 import { ArrowForm } from "../../tree/type.js";
 import { plain } from "../adapters/plain.js";
-import { Binding } from "../../tree/binding.js";
-import { Address, Builtin, Converted, FunctionValue, type Expression } from "../../tree/expression.js";
+import { Address, FunctionValue, type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { Forms } from "../types/typing.js";
@@ -54,44 +51,19 @@ function parameter(program: Program, code: Verified, at: Position): Input | null
     return program.input(program.at(signature.inputs, at.index));
 }
 
-function namedJob(tree: mut<Tree>, forms: Forms, row: CallableConstant): Id<Expression> {
-    const item = plain(forms, row);
+export function jobAt(tree: mut<Tree>, frame: Frame, program: Program, operation: OperationId, input: uint32): Id<Expression> | null {
+    const value = frame.layout.environments.namedJob(frame.uses.body, operation.position, input);
+    if (value === null) return null;
+    const row = program.value(new Id<Constant>(value));
+    if (!is<CallableConstant>(row)) return null;
+    const item = plain(new Forms(program, frame.layout), row);
     const form = new ArrowForm(false, "job", false, false, false);
     return tree.expressions.add(new FunctionValue(item.alias, item.path, 0, item.effect, form));
-}
-
-// A named function has no capture environment. Consume its prepared
-// representation here. Only the checked function item crosses the boundary.
-export function jobArgument(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, slot: Id<Slot>): Id<Expression> | null {
-    const supplier = frame.layout.environments.namedJobs.lookup(frame.uses.body, slot.position);
-    if (supplier === null) return null;
-    const source = taken(tree, frame, program, slot);
-    if (source === null) return null;
-    const type = code.body.slot(slot).type;
-    const item = new CallableConstant(type, new Id<InstanceKey>(supplier));
-    const job = namedJob(tree, new Forms(program, frame.layout), item);
-    const policy = frame.layout.releasePolicy(type);
-    let consumed = source;
-    if (policy !== 0) {
-        let inputs = new IdList<Expression>();
-        inputs.append(source);
-        const args = tree.expressions.run(inputs);
-        const path = policy === 2 ? "tsonic_runtime::TryRelease::try_release" : "tsonic_runtime::Release::release";
-        consumed = tree.expressions.add(new Builtin(path, args, policy === 2));
-    }
-    const binding = tree.bindings.add(new Binding(0, "_prepared", false, null));
-    return tree.expressions.add(new Converted(consumed, binding, "product", job, null));
 }
 
 export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, at: Position): Id<Expression> | null {
     const target = at.call.target;
     const row = program.value(at.id);
-    if (is<Id<ExternalKey>>(target) && is<CallableConstant>(row)) {
-        const bound = program.external(target).rules.input(at.index).bound;
-        if (bound !== null && bound.same(boundReceiver)) {
-            return namedJob(tree, new Forms(program, frame.layout), row);
-        }
-    }
     if (is<ScalarConstant | AbsentConstant>(row)) return constant(tree, new Forms(program, frame.layout), at.id);
     if (is<BuiltInTarget>(target)) {
         if (at.index === 1 && is<TextConstant>(row)) {

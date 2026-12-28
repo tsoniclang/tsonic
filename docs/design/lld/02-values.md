@@ -554,53 +554,42 @@ Keep evaluation of receiver and operands in the existing preparation
 order. Shared admission refuses 128-bit atomic payloads at compile
 time and suggests an explicit Mutex for a wide value.
 
-In selection/once use one shared Suppliers table. carriesJob selects
-the carrier at each slot, including a forwarded argument or a capture.
-Resolve every supplier of a receiving call. For a closure, mark the
-body from its own supplier row. For a named function, use the exact
-operation and input position where it enters that flow. A different
-use of the same function keeps its ordinary convention. A missing
-proof prevents emission at the call.
+In selection/once use one shared Suppliers table. carriesJob selects the carrier at each slot,
+including a forwarded argument or a capture. Resolve every supplier of a receiving call. For a
+closure, mark the body from its own supplier row. For a named function, use the exact operation
+and input position where it enters that flow. A different use of the same function keeps its
+ordinary convention. A missing proof prevents emission at the call.
 
-Construct the typed capture record once at its supplier. Store real
-Rust references for loans that cross the worker boundary. The job
-erases the record type behind a Send interface with separate invocation
-and consuming end operations. Invoke through a shared reference for
-ordinary calls. A record with exclusive loans needs exclusive access
-during each call. Only that case needs a RefCell. Handoff consumes the
-job and runs its end after the worker call, including failure. Refusal
-runs just the end. Bind job inputs and the receiving group to the same
-scope lifetime. A containing capture record must carry that lifetime.
+Construct the typed capture record once at its supplier. Store real Rust references for loans
+that cross the worker boundary. The job erases the record type behind a Send interface with
+separate invocation and consuming end operations. Invoke through a shared reference for ordinary
+calls. A record with exclusive loans needs exclusive access during each call. Only that case
+needs a RefCell. Handoff consumes the job and runs its end after the worker call, including
+failure. Refusal runs just the end. Bind job inputs and the receiving group to the same scope
+lifetime. A containing capture record must carry that lifetime.
 
 ### 14.1. Packed value classes
 
-Shared part 1 owns admission and placement. Only a value class may
-request packing. A structural record with the marker is an error in
-shared. In emit/types/struct query program.packed(type) with the closed
-TypeId. A null result leaves the ordinary declaration unchanged.
-Use the supplied physical sequence for storage. Resolve every name
-and field attribute by the logical index. Do not reorder evaluation,
-destructuring or end operations. A nested packed class retains its
-own layout and array elements keep the supplied stride.
+Shared part 1 owns admission and placement. Only a value class may request packing. A structural
+record with the marker is an error in shared. In emit/types/struct query program.packed(type)
+with the closed TypeId. A null result leaves the ordinary declaration unchanged. Use the
+supplied physical sequence for storage. Resolve every name and field attribute by the logical
+index. Do not reorder evaluation, destructuring or end operations. A nested packed class retains
+its own layout and array elements keep the supplied stride.
 
-Use repr(C, packed(n)) for a directly representable class. With an
-explicit outer alignment use repr(C) on the outer class. For each
-field use the shared PackedProjection at its offset. If the field
-has its natural alignment, keep it directly on the class. Its
-natural placement reaches that same offset. Otherwise place the
-field alone at offset zero in a repr(C, packed(n)) tuple struct.
-Construct its storage at initialization and project its only field
-on access, including destructuring. This keeps Rust references to
-aligned fields legal without changing an offset or forming a loan
-of a temporary. Never combine align and packed on one Rust item.
-Do not put a Rust type with explicit alignment inside packed storage.
-A native or device signature needs
-the complete matching placement, including stride. Report an
-unrepresentable layout at the requesting site before writing output.
+Use repr(C, packed(n)) for a directly representable class. With an explicit outer alignment use
+repr(C) on the outer class. For each field use the shared PackedProjection at its offset. If the
+field has its natural alignment, keep it directly on the class. Its natural placement reaches
+that same offset. Otherwise place the field alone at offset zero in a repr(C, packed(n)) tuple
+struct. Construct its storage at initialization and project its only field on access, including
+destructuring. This keeps Rust references to aligned fields legal without changing an offset or
+forming a loan of a temporary. Never combine align and packed on one Rust item. Do not put a
+Rust type with explicit alignment inside packed storage. A native or device signature needs the
+complete matching placement, including stride. Report an unrepresentable layout at the
+requesting site before writing output.
 
-Read the shared access decision at the operation and place. Transfer
-unaligned values by value and never form an unaligned reference.
-A temporary cannot satisfy an address demand. A loan must reach the
-original aligned storage. Keep ordinary evaluation order and evaluate
-each projection once. Cover nested values, an outer alignment above
-the cap and an array stride, as well as the shared refusal on a record.
+Read the shared access decision at the operation and place. Transfer unaligned values by value
+and never form an unaligned reference. A temporary cannot satisfy an address demand. A loan must
+reach the original aligned storage. Keep ordinary evaluation order and evaluate each projection
+once. Cover nested values, an outer alignment above the cap and an array stride, as well as the
+shared refusal on a record.
