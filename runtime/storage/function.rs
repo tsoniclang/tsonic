@@ -136,7 +136,7 @@ pub unsafe fn free_with<T: TryReleaseWith<E>, E>(at: *mut (), _: Option<&mut Ste
 
 /// # Safety
 /// The frame owns this initialized capture until the walk finishes.
-pub unsafe fn end_steps_with<'a, T: Step<&'a E> + TryReleaseWith<E>, E>(at: *mut (), steps: Option<&mut Steps<&'a E>>, executor: &'a E) -> Result<(), Failure> {
+pub unsafe fn end_steps_with<'a, T: for<'b> Step<&'b E> + TryReleaseWith<E>, E>(at: *mut (), steps: Option<&mut Steps<&'a E>>, executor: &'a E) -> Result<(), Failure> {
     if let Some(walk) = steps {
         unsafe { walk.visit(at.cast::<T>()) };
         Ok(())
@@ -147,7 +147,7 @@ pub unsafe fn end_steps_with<'a, T: Step<&'a E> + TryReleaseWith<E>, E>(at: *mut
 
 /// # Safety
 /// The caller transfers the unique allocation made by owned::<T>.
-pub unsafe fn free_steps_with<'a, T: Step<&'a E> + TryReleaseWith<E> + 'static, E>(at: *mut (), steps: Option<&mut Steps<&'a E>>, executor: &'a E) -> Result<(), Failure> {
+pub unsafe fn free_steps_with<'a, T: for<'b> Step<&'b E> + TryReleaseWith<E> + 'static, E>(at: *mut (), steps: Option<&mut Steps<&'a E>>, executor: &'a E) -> Result<(), Failure> {
     if let Some(walk) = steps {
         walk.boxed(unsafe { Box::from_raw(at.cast::<T>()) });
         Ok(())
