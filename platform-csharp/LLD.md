@@ -60,8 +60,8 @@ compiler responsibilities. Preserve the full operating system failure.
 Use one Endpoint class carrying a Socket, a SafeFileHandle or a generated
 service identity. Never retain a Stream. The generator owns the token
 and its turn. Add the service arm when the checked binding is available.
-Standard adoptions and message ports belong to that service. Do not
-manufacture a handle from a numeric descriptor. An endpoint has a single
+Message ports belong to that service. Adopt only standard descriptors
+or a checked one-time transfer under §12. An endpoint has a single
 retirement owner. Preserve the same managed resource across value copies.
 Compare sockets by the number assigned at publication in common.
 
@@ -94,7 +94,7 @@ the scope from numeric text when returning an IPv6 address, preserving
 it in scope. The interface name lookup uses the system interfaces and
 their IPv6 index. System reverse resolution with service names and
 forward resolution with the full hint set need system resolver semantics.
-Do not substitute managed DNS for only a subset of the hints.
+Use managed DNS for the no-hints case in §12.
 
 Publish only a configured nonblocking Socket. Dispose an unreturned
 socket after setup failure. Keep listener and accepted identities
@@ -141,16 +141,13 @@ the same file handle and do not alter its offset. No span escapes a call.
 Resize and flush an open file via its managed handle. Read a symbolic
 link via FileInfo.LinkTarget, preserving relative text. Change permissions
 on the path or on the exact open file via File.SetUnixFileMode. Use
-File.CreateSymbolicLink for symbolic links. The installed .NET 11
-reference assemblies lack a managed hard-link call. That branch of
-createLink needs an approved host operation. For removal never substitute recursive deletion
+File.CreateSymbolicLink and File.CreateHardLink with the new path first. For removal never substitute recursive deletion
 or success on a missing path for an operation that requires the original
 error. No check followed by an unprotected operation can implement
 exclusive directory creation, anchored removal or an atomic rename.
 
-The initial environment is a single ordered sequence of name=value
-entries acquired before user code. An unordered map cannot supply that
-order. Never change the process environment to implement per-executor
+Use one .NET environment snapshot per initial context, enumerated
+as name=value entries. The managed map has no stable OS order. Never change the process environment to implement per-executor
 changes. A worker inherits the parent's current values.
 
 
@@ -197,7 +194,7 @@ Honor their non-returning contracts even though CLR metadata uses Void.
 Use ProcessId for the current process. The parent number, credentials,
 resource counters, signal dispositions and descriptors require service
 operations. Console properties cannot observe a specified arbitrary
-descriptor. Ordered environment acquisition also belongs to the service.
+descriptor. Acquire the environment with the managed map.
 TimeZoneInfo names do not supply the short historical name. Keep zone
 resolution together in the service, including overlap and gap policy.
 
@@ -211,8 +208,8 @@ No guessed addresses or interface lookup by a formatted name.
 
 ## 8. File boundaries and raw storage
 
-Only publish a managed open when every flag, creation permission and
-subsequent operation on that handle is expressible. Other opens use
+Publish a managed open for equivalent flags and creation permissions.
+For subsequent descriptor observations apply §12. Other opens use
 the service. Do not split one open into creation and chmod. Directory
 listing requires lossless names and all file kinds. A .NET directory
 listing alone is insufficient. Deletion that needs link-safe traversal
@@ -270,16 +267,16 @@ No service supplier is linked until the reader and checked shapes exist.
 * For fs/watch keep the registration owner and its signal port together.
   Use the service notification queue, preserving overflow and invalidation.
   A FileSystemWatcher callback alone has no such readiness endpoint.
-* ResolveHost and resolveService need resolver hints and the system
+* Nonzero resolver hints and resolveService need the system
   service database. Keep scopeIndex local. Retain all address fields and
   service shape. Use the generated os query alternatives and observation
   records for systemQuery, vmPages, kernelSnapshot, priority, accountDetails
   and nativeCpus. Keep the remaining three os operations local.
 * Use the same generated modules for process identity and signal operations,
-  Unix resources, credentials, terminal attributes, ordered environment,
+  Unix resources, credentials, terminal attributes,
   zone, metadata and path operations identified in §§4 and 7. Keep the
   local ProcessId branch. Create symbolic links directly with
-  File.CreateSymbolicLink(path, target). Use the service for hard links.
+  File.CreateSymbolicLink(path, target). Use File.CreateHardLink for hard links.
   Bind target.linux by its checked zero-input boolean role. Both portable
   IL branches remain. OperatingSystem.IsLinux supplies the decision.
 
@@ -329,3 +326,33 @@ escape. Limit a transfer to the CLR span size. Return only the actual
 count and, for a datagram, its sender. A zero stream request returns
 before acquiring a lease. Keep service calls under the same slice rules.
 Worker handle reception returns a count and handles without a byte list.
+
+## 12. Native file and environment observations
+
+Open an ordinary file with File.OpenHandle when its flags and creation
+mode agree. Use FileShare.ReadWrite with Delete to avoid introducing a
+sharing restriction. WriteThrough implements the sync flag. Use the
+[default Unix permissions](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs#L29-L35)
+only when no mode is requested or the request is 0666. For append,
+unrepresentable flag combinations and custom creation permissions use
+the generated open. Require one fresh same-process descriptor, checked
+before transfer. Take ownership once with SafeFileHandle(fd,true), keep
+close-on-exec and retire the transferred file exactly once. Until the
+transfer is complete the sender owns cleanup. A service token or a
+borrowed descriptor can never become an owning handle.
+
+Bind io.standard for descriptors 0 through 2 to SafeFileHandle(fd,false).
+Disposing the wrapper must not close the process descriptor. Use the
+same lease protocol as for owned handles. Use RandomAccess with an
+explicit offset only. Sequential I/O on a shared position, partial writes,
+file status and descriptor wait can use a scoped descriptor under the
+lease. Never reset a seekable standard file to offset zero. Keep native
+link calls in the platform. [File.CreateHardLink](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Private.CoreLib/src/System/IO/File.cs#L1453)
+is present in .NET 11 even where the XML index omits it.
+
+For ordinary requests without hints, use Dns.GetHostAddresses with the
+requested family. Return the supplied port and retain every IPv6 scope.
+Pass hints through the host intact. Environment.GetEnvironmentVariables
+returns a unique-key map. Observe the initial map once for the executor
+context and preserve its enumeration order. Duplicate environment keys
+and original OS vector order are not available on this target.
