@@ -10,8 +10,9 @@ import { accepted, collect } from "../../scripts/project.mjs";
 
 export function collectUses(root, clients) {
     const cwd = process.env.TSONIC_ROOT ?? resolve(root, "../tsonic");
+    // The timeout covers all clients. Checking 300 complete node: programs took 499.8 s under load.
     return JSON.parse(execFileSync(process.execPath, [fileURLToPath(import.meta.url), root], {
-        cwd, input: JSON.stringify(clients), encoding: "utf8", timeout: 300000, maxBuffer: 16 * 1024 * 1024,
+        cwd, input: JSON.stringify(clients), encoding: "utf8", timeout: 1_200_000, maxBuffer: 16 * 1024 * 1024,
     }));
 }
 
