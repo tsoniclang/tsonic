@@ -65,7 +65,7 @@ No operation inherits the approval of the rename export.
 
 | Operation in `src/fs.ts` | Contract carried unchanged from `platform:fs` |
 | --- | --- |
-| statNumbers | Preserve the final-link flag and the four signed 64-bit numbers in order. |
+| statNumbers | Preserve the final-link flag and the eight signed 64-bit numbers in order. |
 | directoryPage | Return one owned common page with matching entries and kind bytes. |
 | readLink | Return the stored target verbatim. |
 | removeEntry | Keep force and recursive distinct. Force suppresses missing only. |
@@ -73,8 +73,32 @@ No operation inherits the approval of the rename export.
 | changeMode | Set the supplied permission bits. |
 | changeOwner | Preserve the two signed ids and final-link flag. |
 | changeTimes | Preserve both fractional seconds and the final-link flag. |
+| copyContents | Compare the opened files before truncation. Keep the same target handle through the write. |
 
 On failure publish no result. Do not transfer a native string or vector
 layout as the result of a call. A missing transfer description is a
 missing export. Rust owns the implementation and the error classification.
 A checked service source is distinct from a linked native entry.
+
+## 5. Complete results
+
+Keep the same status convention for each approved export. The caller
+provides an exclusive initialized result range, disjoint from each input.
+An error gives no permission to inspect the range. Check the exact size
+before writing. For a fixed result return the numbers directly there.
+The metadata observation includes device, inode and access time in
+addition to mode, size and modification time.
+
+The operation for a link or directory runs once to completion. Keep the
+finished bytes in Rust under a generation-checked token. Return that
+token and the exact length in the caller's range. A directory entry is
+one little-endian unsigned 64-bit name byte count, one kind byte and
+the name bytes in UTF-8. Concatenate complete entries in observation order.
+A link has only its UTF-8 bytes. There is no padding or trailing zero.
+
+On success the caller owns one retrieval. Take validates the token and
+an exclusive range of exactly that length. Copy once and retire the token.
+Release a token if the caller gives up before transfer. Reject stale
+uses and exhausted generations. Do not keep a pointer after the call,
+expose partial results, run the original operation twice or call a
+consumer through a function pointer. No direct allocation transfer.

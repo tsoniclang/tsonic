@@ -83,13 +83,11 @@ the message, read process error state later or invent an integer.
   bytes or write the whole borrowed span. A finally block consumes the
   handle with one close, including on failure. An open that fails yields
   no handle. Encode a write of text once as UTF-8.
-* For `copyContents` read the source metadata, reject a directory and
-  compare device and inode with the existing target, following the last
-  link. Refuse equality before opening the output for truncation. A
-  missing target is allowed. Complete the source read before writing.
-  These name-based checks cannot guarantee identity across a concurrent
-  replacement. Mojo's public file handle lacks a checked truncate by
-  handle. Do not claim an atomic copy.
+* Read text by passing the single completed byte result and the validated
+  encoding to `common:buffer.decodeBytes`.
+* For `copyContents` call the selected Rust operation. Both files must be
+  open before comparing their identities and truncating the target. No
+  path check before a separate open can establish that they differ.
 * For `makeFolder` without parents call `mkdir` once, even if the name
   exists. With parents, collect missing components using `dirname`,
   then create in ancestor order. Tolerate an intervening creation only
@@ -119,9 +117,32 @@ emitting any native call. Do not project a result from a failed response.
 `statOptional` shares `statNumbers`. Only a non-required lookup with typed
 NotFound detail becomes null. Propagate NotDirectory, an unrelated failure
 and every required failure with the same report. The normal case returns
-the four numbers unchanged. Keep the same host detail on rethrow.
+the metadata unchanged. Keep the same host detail on rethrow.
 
 Use `common:text/builder` for scalar assembly and `std.time.monotonic` for
 `now` in `src/clock.ts`. Convert the nanosecond count to its unsigned
 64-bit representation once. Use the same clock origin for all deadlines.
 Never use a calendar timestamp to measure a wait.
+
+## 6. Shared tree traversal and complete file results
+
+Use `common:fs/copy.copyTree` and its typed `CopyOperations`. In
+`src/fs/copy.ts` implement only the filesystem operations of that
+interface. `src/fs.ts` supplies the blocking calls and passes the
+owned policy to the traversal. A file identity is the ordered pair
+of device and inode. The stored mode supplies kind and permissions.
+Pass access seconds and nanoseconds before modification seconds and
+nanoseconds to `CopyEntry`. Keep the caller's path components when
+forming an absolute spelling. Resolve links only for the operation
+that asks for a canonical name. Reapply requested timestamps and
+permissions to the copied file. No second traversal belongs here.
+
+Use the [service result rules](../host/LLD.md#5-complete-results).
+Reject incomplete bytes, lengths beyond the remaining bytes, invalid
+kind bytes and invalid UTF-8 before handing out a page. In
+`src/file-results.ts` read every little-endian length before moving
+the cursor. Do not narrow until a comparison with the remaining length
+proves it fits. Build names and kinds from the same entry. Transfer
+the two lists once to `common:fs/types.DirectoryPage`. For a stored
+link the entire payload is its text. Never normalize or add a zero.
+Keep task submission above the blocking provider in the shared client.
