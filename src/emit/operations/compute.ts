@@ -10,7 +10,7 @@ import { UnionShape, ViewShape } from "../../layout/model/shape.js";
 import { compareIdentity, PlainSubject, positions } from "@types/domains/operators";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { runtimeBounds, runtimeForeign } from "../../runtime/catalog.js";
-import { Reference } from "../../tree/expression.js";
+import { Reference, Unary as Negation } from "../../tree/expression.js";
 import { TruthLiteral } from "../../tree/literal.js";
 import { operatorGreater, operatorGreaterEqual, operatorNot, operatorNotEqual, operatorOr } from "../../tree/operator.js";
 import { Evaluate } from "../../tree/statement.js";
@@ -122,12 +122,18 @@ function valueOf(frame: mut<Frame>, source: Source, id: OperationId,
     }
     if (is<Not>(operation)) {
         const value = operand(frame, source, operation.operand);
+        const row = frame.link.tree.expressions.at(value);
+        if (is<Negation>(row) && row.operator.same(operatorNot)) return row.operand;
         return unary(frame.link.tree, operatorNot, value);
     }
     if (is<Convert>(operation)) {
         const value = operand(frame, source, operation.operand);
         return convert(frame, operation, value, operation.fails ? faultSite(source, id, "Convert") : null);
     }
-    if (is<Test>(operation)) return test(frame, source, operation);
+    if (is<Test>(operation)) {
+        if (!source.presence(id)) return test(frame, source, operation);
+        const found = placeValue(frame, source, operation.place);
+        return unary(frame.link.tree, operatorNot, found);
+    }
     throw new Error("Expected a closed value operation");
 }

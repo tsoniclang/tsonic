@@ -350,3 +350,52 @@ test("a return through finally evaluates the result before the finalizer", async
     assert.equal(api.choose(-3), -2);
     assert.doesNotMatch(text, /let waiting|return \$\d+/);
 });
+
+test("only the endpoints of the same text can disappear", async () => {
+    const { api, text } = await run(`
+        export function whole(s:string):string { return s.slice(s.start,s.end) }
+        export function foreign(s:string,t:string):string { return s.slice(t.start,s.end) }
+        export function reversed(s:string):string { return s.slice(s.end,s.start) }
+    `);
+    assert.match(text, /function whole\(s\) \{\s+return s;/);
+    assert.equal(api.whole("🗺"), "🗺");
+    assert.equal(api.foreign("ab", "ab"), "ab");
+    assert.throws(() => api.foreign("ab", "ac"));
+    assert.throws(() => api.reversed("ab"));
+});
+
+test("scalar traversal advances on continue and evaluates its input once", async () => {
+    const { api, text } = await run(`
+        function read(s:string, times:mut<uint32>):string { times+=1; return s }
+        export function sum(s:string):uint32 {
+            let n:uint32=0
+            for(const c of read(s,n)) { if(c===0) continue; n+=c }
+            return n
+        }
+    `);
+    assert.equal(api.sum("a\0😀"), 98 + 0x1f600);
+    assert.equal(api.sum(""), 1);
+    assert.match(text, /\.codePointAt\(index\)/);
+});
+
+test("presence of a text match preserves a checked starting place", async () => {
+    const { api, text } = await run(`
+        export function has(s:string,t:string):boolean { return s.find(t)!==null }
+        export function lacks(s:string,t:string):boolean { return s.findLast(t)===null }
+        export function after(s:string,t:string):boolean { return s.find("x",t.end)!==null }
+    `);
+    assert.equal(api.has("abc",""), true);
+    assert.equal(api.lacks("abc","ab"), false);
+    assert.equal(api.after("x","x"), false);
+    assert.throws(() => api.after("x","y"));
+    assert.doesNotMatch(text, /findText|findLast/);
+    assert.match(text, /s\.includes\(t\)/);
+});
+
+test("a native pattern test resets its cursor on every call", async () => {
+    const { api, text } = await run(`
+        export function check(s:string):boolean { return /x/.test(s) }
+    `);
+    assert.deepEqual(["x","x","a","x"].map(api.check), [true,true,false,true]);
+    assert.match(text, /\.lastIndex = 0;\s+return \w+\.test\(s\)/);
+});

@@ -161,6 +161,20 @@ function parse(frame: mut<Frame>, source: Source, type: TypeId, value: Expressio
 // The call of an operation of a text or of a position. The type of `target` is the number type of `parse`.
 export function textCall(frame: mut<Frame>, source: Source, id: OperationId, target: BuiltInTarget, inputs: IdList<Expression>): ExpressionId {
     const operation: BuiltIn = target.operation;
+    if (source.entire(id)) {
+        if (operation.same(builtStart)) return integer(frame.link.tree, 0);
+        if (operation.same(builtEnd)) return member(frame.link.tree, inputs.at(0), "length");
+        return inputs.at(0);
+    }
+    if (source.presence(id)) {
+        if (inputs.count() === 2) return method(frame.link.tree, "includes", inputs);
+        const from = placeIn(frame, inputs.at(0), inputs.at(2), faultSite(source, id, "Find"));
+        let all = new IdList<Expression>();
+        all.append(inputs.at(0));
+        all.append(inputs.at(1));
+        all.append(from);
+        return method(frame.link.tree, "includes", all);
+    }
     const name = sameMethod(operation);
     if (name !== null) return method(frame.link.tree, name, inputs);
     const needed = sameFunction(operation);

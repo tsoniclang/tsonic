@@ -11,7 +11,7 @@ import { BuiltInTarget, type Call, SlotTarget, type Target, ValueTarget } from "
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import type { OperationId } from "@core/operations/operation";
 import type { Taken } from "@core/storage/place";
-import { appends, type BuiltIn, builtAtomic, builtError, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtMutex,
+import { appends, type BuiltIn, builtAtomic, builtError, builtErrorText, builtLoad, builtLock, builtMap, builtMatch, builtTest, builtMutex,
     builtSet, builtShared, builtStore, builtUpgrade, builtWeaken, familyList, familyMap, familyText } from "@types/builtins/operations";
 import type { Types } from "@types/formation/formation";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
@@ -47,6 +47,7 @@ export function reusesInput(source: Source, operation: Call): boolean {
         const loan = replacedBy(source.code.body, operation);
         if (loan !== null) return source.named(loan) === null;
         // A position is looked for in the text that is searched.
+        if (target.operation.same(builtTest)) return true;
         if (target.operation.same(builtMatch)) return operation.inputs.count === 3;
         return reusesList(target.operation) || reusesText(target.operation);
     }

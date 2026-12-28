@@ -7,16 +7,16 @@ import { type BuiltIn, builtDivide, builtGroup, builtGroupEnd, builtGroupStart, 
 import { Error, type mut } from "@platform/core";
 import { type RuntimeFunction, runtimeCreatePattern, runtimeDivide, runtimeGroupEnd, runtimeGroupStart, runtimeGroupText, runtimeMatchEnd,
     runtimeMatches, runtimeMatchStart, runtimeNamedEnd, runtimeNamedStart, runtimeNamedText,
-    runtimeRewrite, runtimeRewriteAll, runtimeSearch, runtimeSwap, runtimeSwapAll, runtimeTest } from "../../runtime/catalog.js";
+    runtimeRewrite, runtimeRewriteAll, runtimeSearch, runtimeSwap, runtimeSwapAll } from "../../runtime/catalog.js";
 import { Element, type Expression } from "../../tree/expression.js";
-import { type ExpressionId, integer, nothing } from "../frame/expression.js";
+import { assign } from "../slots/result.js";
+import { type ExpressionId, integer, invokeMember, member, nothing } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { faultSite, type Source } from "../frame/source.js";
 import { placeIn } from "./text.js";
 
 // The runtime function that takes the same inputs and cannot fail, or null.
 function sameFunction(operation: BuiltIn): RuntimeFunction | null {
-    if (operation.same(builtTest)) return runtimeTest;
     if (operation.same(builtMatches)) return runtimeMatches;
     if (operation.same(builtSwap)) return runtimeSwap;
     if (operation.same(builtSwapAll)) return runtimeSwapAll;
@@ -52,6 +52,16 @@ function match(frame: mut<Frame>, source: Source, id: OperationId, inputs: IdLis
 // The call of an operation of a pattern or of a match.
 export function patternCall(frame: mut<Frame>, source: Source, id: OperationId, target: BuiltInTarget, inputs: mut<IdList<Expression>>): ExpressionId {
     const operation: BuiltIn = target.operation;
+    if (operation.same(builtTest)) {
+        const pattern = frame.keep(inputs.at(0), null);
+        const value = frame.keep(inputs.at(1), null);
+        const index = member(frame.link.tree, pattern, "lastIndex");
+        const zero = integer(frame.link.tree, 0);
+        assign(frame, index, zero);
+        let text = new IdList<Expression>();
+        text.append(value);
+        return invokeMember(frame.link.tree, pattern, "test", text);
+    }
     const same = sameFunction(operation);
     if (same !== null) return frame.link.invoke(same, inputs);
     if (operation.same(builtMatch)) return match(frame, source, id, inputs);

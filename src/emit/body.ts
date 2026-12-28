@@ -21,7 +21,7 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import { runtimeErrorFrom } from "../runtime/catalog.js";
 import { inputNote } from "./attributes.js";
 import { Binding, type Label } from "../tree/binding.js";
-import { Arrow, Element, type FieldValue } from "../tree/expression.js";
+import { Arrow, Choice, Element, type FieldValue } from "../tree/expression.js";
 import { Routine } from "../tree/routine.js";
 import { Caught, Constant, Finalized, ForOf, If, Protect as Guarded, Raise, Return, type Statement, Variable } from "../tree/statement.js";
 import { build, reusesValue } from "./operations/build.js";
@@ -33,7 +33,7 @@ import { type Captured, captured, install, owns, setRelease } from "./operations
 import { compute } from "./operations/compute.js";
 import { afterTest, countedStep, doWhile, headTest, Loops, repeat, separated, stepValue, unitCounter } from "./control/control.js";
 import type { Projection } from "@program/targets/control/releases";
-import { operatorAdd, operatorLess, operatorNot } from "../tree/operator.js";
+import { operatorAdd, operatorGreater, operatorLess, operatorNot } from "../tree/operator.js";
 import type { Expression } from "../tree/expression.js";
 import { ListShape, MapShape, SliceShape } from "../layout/model/shape.js";
 import { unary, binary, invokeMember, type ExpressionId, integer, member, object, reference } from "./frame/expression.js";
@@ -247,7 +247,7 @@ class Writer {
     private advance(this: mut<Writer>, id: OperationId, operation: Advance): void {
         const source = taken(this.frame, this.source, operation.source);
         const item = operation.item;
-        if (is<Position>(item)) {
+        if (is<Position>(item) || is<Scalar>(item)) {
             const binding = this.index;
             if (binding === null) throw new Error("Element without loop counter");
             const index = reference(this.frame.link.tree, binding);
@@ -259,6 +259,21 @@ class Writer {
             const test = unary(this.frame.link.tree, operatorNot, less);
             const block = this.frame.link.tree.block(end.statements);
             this.frame.statement(new If(test, block, null));
+            if (is<Scalar>(item)) {
+                let inputs = new IdList<Expression>();
+                inputs.append(index);
+                const read = invokeMember(this.frame.link.tree, source, "codePointAt", inputs);
+                const code = this.frame.keep(read, "code");
+                const limit = integer(this.frame.link.tree, 65535);
+                const wide = binary(this.frame.link.tree, operatorGreater, code, limit);
+                const two = integer(this.frame.link.tree, 2);
+                const one = integer(this.frame.link.tree, 1);
+                const width = this.frame.link.tree.expressions.add(new Choice(wide, two, one));
+                const next = binary(this.frame.link.tree, operatorAdd, index, width);
+                assign(this.frame, index, next);
+                give(this.frame, this.source, this.homes, item.value, new Stored(code, null));
+                return;
+            }
             const slot = this.homes.receiver(item.at);
             if (!this.source.nested(slot) && !this.source.boxed(slot) && !this.frame.storage.has(slot)
                 && !this.homes.returned(slot) && !this.homes.written(slot)) this.frame.storage.place(slot, index);
@@ -286,14 +301,8 @@ class Writer {
             if (is<MapShape>(shape) && shape.value !== null) iterable = invokeMember(this.frame.link.tree, source, "values", new IdList<Expression>());
         }
         this.iteration = new Constant(binding, iterable);
-        let value = reference(this.frame.link.tree, binding);
-        if (is<Scalar>(item)) {
-            let inputs = new IdList<Expression>();
-            inputs.append(integer(this.frame.link.tree, 0));
-            value = invokeMember(this.frame.link.tree, value, "codePointAt", inputs);
-        }
+        const value = reference(this.frame.link.tree, binding);
         if (is<Entry>(item)) give(this.frame, this.source, this.homes, item.at, new Stored(value, null));
-        else if (is<Scalar>(item)) give(this.frame, this.source, this.homes, item.value, new Stored(value, null));
         else if (is<Produce>(item)) give(this.frame, this.source, this.homes, item.value, new Stored(value, null));
     }
 
@@ -419,11 +428,11 @@ class Writer {
         return this.frame.leave();
     }
 
-    private loopStep(this: mut<Writer>, loop: Loop): IdList<Statement> {
+    private loopStep(this: mut<Writer>, loop: Loop, scalar: boolean): IdList<Statement> {
         // The step comes after any `continue`, and the body after any step.
         this.frame.enter();
         const counter = this.index;
-        if (counter !== null && loop.step.count !== 0) {
+        if (!scalar && counter !== null && loop.step.count !== 0) {
             const index = reference(this.frame.link.tree, counter);
             const one = integer(this.frame.link.tree, 1);
             const next = binary(this.frame.link.tree, operatorAdd, index, one);
@@ -438,26 +447,28 @@ class Writer {
         const outerIndex = this.index;
         this.index = null;
         let waitsForItem = false;
+        let scalar = false;
         const first = this.source.code.request(id);
         if (first !== null) {
             const advance = this.source.code.body.row(first).operation;
             if (!is<Advance>(advance)) throw new Error("Expected a loop request");
             const item = advance.item;
-            if (is<Position>(item)) {
+            scalar = is<Scalar>(item);
+            if (is<Position>(item) || scalar) {
                 const binding = this.frame.link.tree.bindings.add(new Binding("index"));
-                if (loop.step.count !== 0) {
+                if (scalar || loop.step.count !== 0) {
                     const zero = integer(this.frame.link.tree, 0);
                     this.frame.statement(new Variable(binding, zero));
                 }
                 // A let in the header is a separate binding for each iteration.
-                if (loop.step.count === 0) this.frame.settle(binding);
+                if (!scalar && loop.step.count === 0) this.frame.settle(binding);
                 this.index = binding;
             }
             if (is<Produce>(item)) waitsForItem = item.waits;
         }
-        const index = loop.step.count === 0 ? this.index : null;
+        const index = !scalar && loop.step.count === 0 ? this.index : null;
         const header = first === null ? this.source.header(id) : null;
-        const step = this.loopStep(loop);
+        const step = this.loopStep(loop, scalar);
         const value = stepValue(this.frame.link.tree, step);
         // A step that is only the test: `do … while`.
         const late = header !== null && is<LoopStep>(header.phase) && step.count() === 1 ? headTest(this.frame.link.tree, step) : null;

@@ -9,9 +9,13 @@ import { Possible } from "@core/bodies/release";
 import { Advance, Produce } from "@core/operations/control";
 import { filled, wholeSlot } from "@core/bodies/fillers";
 import { ClosureBuild } from "@core/operations/build";
-import { Pin } from "@core/operations/transfer";
+import { Call, BuiltInTarget } from "@core/operations/call";
+import { Test } from "@core/operations/compute";
+import { type BuiltIn, builtEnd, builtFind, builtFindLast, builtSlice, builtStart } from "@types/builtins/operations";
+import { formNull } from "../../layout/model/shape.js";
+import { Borrow, Pin } from "@core/operations/transfer";
 import type { OperationId } from "@core/operations/operation";
-import { type Place, type PlaceId, selector } from "@core/storage/place";
+import { type Place, type PlaceId, selector, TargetStep } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
 import { type Nesting, nesting, ordered, type Original, Site } from "@program/reads/nesting";
@@ -61,6 +65,7 @@ export class Source {
     readonly code: borrow<Verified, code>;
     readonly body: uint32;
     readonly form: BodyForm;
+    private textUses: Uint32Vector;
     private inline: Uint32Vector;
     private originals: Uint32Vector;
     private readonly nesting: Nesting;
@@ -85,6 +90,7 @@ export class Source {
         this.kept = zeros(code.body.slotCount());
         this.pins = zeros(code.body.slotCount());
         this.iterators = zeros(form.waits ? code.body.slotCount() : 0);
+        this.textUses = zeros(code.body.operationCount());
         this.inline = zeros(code.body.slotCount());
         this.originals = zeros(code.body.operationCount());
         for (let position: uint32 = 0; position < code.body.slotCount(); position += 1) {
@@ -99,6 +105,17 @@ export class Source {
                 this.iterators.replace(operation.source.position, explicitRequest(code, id) ? 2 : 1);
             }
             else if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
+            if (is<Test>(operation) && operation.arms.count === 1 && layout.shapes.form(code.body.at(operation.arms, 0)).same(formNull)) {
+                const find = this.textCall(id, 0, builtFind, builtFindLast);
+                if (find !== null) {
+                    this.textUses.replace(find.position, 1);
+                    this.textUses.replace(id.position, 1);
+                }
+            }
+            if (is<Call>(operation)) {
+                const target = operation.target;
+                if (is<BuiltInTarget>(target) && target.operation.same(builtSlice)) this.wholeText(id, operation);
+            }
             const uses = code.uses(id);
             for (let j: uint32 = 0; j < uses.count; j += 1) {
                 const use = code.use(code.at(uses, j));
@@ -112,6 +129,59 @@ export class Source {
             }
         }
     }
+
+    // Read only an operand which shared placed inside this use.
+    producer(id: OperationId, input: uint32): OperationId | null {
+        const uses = this.code.uses(id);
+        if (input >= uses.count) return null;
+        const use = this.code.use(this.code.at(uses, input));
+        const at = this.nesting.at(new Site(id, use.order));
+        return at === null || !at.here ? null : at.producer;
+    }
+
+    private textCall(id: OperationId, input: uint32, first: BuiltIn, other: BuiltIn): OperationId | null {
+        const read = this.producer(id, input);
+        if (read === null) return null;
+        const loan = this.code.body.row(read).operation;
+        if (!is<Borrow>(loan) || wholeSlot(this.code.body, loan.place) === null) return null;
+        const result = this.producer(read, 0);
+        if (result === null) return null;
+        const call = this.code.body.row(result).operation;
+        if (!is<Call>(call)) return null;
+        const target = call.target;
+        if (!is<BuiltInTarget>(target)) return null;
+        return target.operation.same(first) || target.operation.same(other) ? result : null;
+    }
+
+    private textRoot(id: OperationId): SlotId | null {
+        const read = this.producer(id, 0);
+        if (read === null) return null;
+        const loan = this.code.body.row(read).operation;
+        if (!is<Borrow>(loan)) return null;
+        const place = this.place(loan.place);
+        const root = place.root;
+        if (!is<Id<Slot>>(root) || this.slot(root).content.mutable()) return null;
+        if (place.steps.count === 0) return root;
+        if (place.steps.count !== 1 || !is<TargetStep>(this.code.body.step(this.code.body.at(place.steps, 0)))) return null;
+        return root;
+    }
+
+    private wholeText(this: mut<Source>, id: OperationId, slice: Call): void {
+        if (slice.inputs.count !== 3) return;
+        const from = this.textCall(id, 1, builtStart, builtStart);
+        const to = this.textCall(id, 2, builtEnd, builtEnd);
+        if (from === null || to === null) return;
+        const value = this.textRoot(id);
+        const left = this.textRoot(from);
+        const right = this.textRoot(to);
+        if (value === null || left === null || right === null || !value.same(left) || !value.same(right)) return;
+        this.textUses.replace(from.position, 2);
+        this.textUses.replace(to.position, 2);
+        this.textUses.replace(id.position, 2);
+    }
+
+    presence(id: OperationId): boolean { return this.textUses.at(id.position) === 1; }
+    entire(id: OperationId): boolean { return this.textUses.at(id.position) === 2; }
 
     // The original read can omit the storage copy even when it must
     // keep its name. Leave every forwarding step and conversion in place.
