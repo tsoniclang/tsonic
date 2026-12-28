@@ -1,3 +1,4 @@
+import { EntryPoints, noDriver } from "../rows/driver.js";
 import { bindProviders } from "../../signatures/relations/providers.js";
 import { admitNative } from "./native.js";
 import { requestsOf } from "./requests.js";
@@ -217,7 +218,7 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     // Only evaluation reads the arrows of `ast` parameters, and it is over. The program has no AST.
     types.quoted = new QuotedArguments();
     names(bindings, types, rows);
-    let program = new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.main);
+    let program = new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), new EntryPoints(start.main, noDriver));
     program.attributes = move(attributes);
     const placements = packedStorage(program, bindings, reports);
     if (placements === null) return null;

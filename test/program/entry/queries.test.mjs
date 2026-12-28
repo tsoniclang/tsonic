@@ -14,6 +14,8 @@ function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances 
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, instances);
     api.limitEvaluation(project, 10000, 128, 100000);
+    api.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+    api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     for (const [path, text] of Object.entries(files)) {
         api.addModule(project, "app", path, Buffer.from(text));
         api.nameModule(project, path.replace(".t.ts", ".ts"), path, path);

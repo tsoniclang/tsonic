@@ -169,11 +169,13 @@ export class OperationPlatform implements ImplicitlyCopyable {
     readonly device: DeviceOperation | null;
     readonly runtime: string | null;
     readonly noResultCalls: boolean;
+    readonly needsExecutor: boolean;
 
-    constructor(device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean) {
+    constructor(device: DeviceOperation | null, runtime: string | null, noResultCalls: boolean, needsExecutor: boolean) {
         this.device = device;
         this.runtime = runtime;
         this.noResultCalls = noResultCalls;
+        this.needsExecutor = needsExecutor;
     }
 }
 
@@ -196,12 +198,14 @@ export class OperationRule implements ImplicitlyCopyable {
     readonly foreign: ForeignLink | null;
     readonly fixed: boolean;
     readonly noResultCalls: boolean;
+    readonly needsExecutor: boolean;
 
     constructor(failures: Failures, ends: boolean | null, independent: boolean, support: OperationSupport, platform: OperationPlatform) {
         this.runtime = platform.runtime;
         this.foreign = support.foreign;
         this.fixed = support.fixed;
         this.noResultCalls = platform.noResultCalls;
+        this.needsExecutor = platform.needsExecutor;
         this.device = platform.device;
         this.mayFail = failures.entry;
         this.executionMayFail = failures.execution ?? true;
@@ -216,7 +220,7 @@ export class OperationRule implements ImplicitlyCopyable {
     applied(ends: boolean | null, reason: string | null, work: boolean): OperationRule {
         const failure = new Failures(this.mayFail, work && this.executionMayFail, work && this.closeMayFail);
         const support = new OperationSupport(this.condition, reason, this.foreign, this.fixed);
-        const platform = new OperationPlatform(this.device, this.runtime, this.noResultCalls);
+        const platform = new OperationPlatform(this.device, this.runtime, this.noResultCalls, this.needsExecutor);
         return new OperationRule(failure, ends, this.independent, support, platform);
     }
 }

@@ -1,3 +1,4 @@
+import { ListAction, MachineTarget } from "../core/operations/machine.js";
 import { AtomicOrders, MemoryOrder, mismatch, type OrderArgument } from "../types/builtins/orders.js";
 import { builtCompareExchange } from "../types/builtins/operations.js";
 import { Id } from "../base/identity/id.js";
@@ -199,6 +200,12 @@ export class Relocation {
 
     target(types: Types, target: Target): Target {
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) return this.declared(target);
+        if (is<MachineTarget>(target)) {
+            const op = target.operation;
+            const view = target.view;
+            const action = is<ListAction>(op) && op.clone !== null ? new ListAction(op.action, this.instance(op.clone)) : op;
+            return new MachineTarget(action, this.type(target.type), view === null ? null : this.type(view));
+        }
         if (is<BuiltInTarget>(target)) {
             const view = target.view;
             return new BuiltInTarget(target.operation, this.type(target.type), view === null ? null : this.type(view), projectedOrders(types, this, target));

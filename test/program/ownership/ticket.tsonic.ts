@@ -1,3 +1,4 @@
+import { EntryPoints, noDriver } from "../../../src/program/rows/driver.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { resultOf, returnedTo } from "../../../src/core/bodies/inputs.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
@@ -122,7 +123,7 @@ export function tableForms(): boolean {
     display.begin(6);
     appendRow(lines, move(display));
     appendRow(lines, new Lines());
-    const program = new Program(move(types), move(rows), move(sites), move(lines), null);
+    const program = new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, noDriver));
     if (program.rows.modules.at(root).language() || !program.rows.modules.at(language).language()) return false;
     if (program.rows.aliases.at(a).name !== "Names" || program.rows.aliases.at(b).name !== "Labels") return false;
     if (!program.rows.aliases.at(a).type.same(program.rows.aliases.at(b).type)) return false;
@@ -286,12 +287,12 @@ function makeBody(t: TicketTypes, change: string): Body {
 
 function imported(rows: mut<ProgramRows>, types: Types, index: uint32, name: string, result: TypeId): void {
     const source = new Definition(originAt(index + 2), new Id<ModuleKey>(0), name);
-    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null, null, false), new OperationPlatform(null, null, false));
+    const effects = new OperationRule(new Failures(index === 1, index === 2, false), true, false, new OperationSupport(null, null, null, false), new OperationPlatform(null, null, false, false));
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules(name, true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, result, ownedPassing, types.ownedBinding());
     const application = new Application(null, new Run<TypeRow>(0, 0));
-    rows.externals.append(new External(source, new Overload(null, 0), application, signature, move(rules)));
+    rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
 }
 
 export function ticketRows(types: Types, t: TicketTypes, hook: Id<InstanceKey> | null): ProgramRows {
@@ -566,7 +567,7 @@ export function ticketSites(types: owned<Types>, rows: owned<ProgramRows>): Prog
     for (let n: uint32 = 1; n < 10; n += 1) display.begin(n * 64);
     appendRow(lines, move(display));
     appendRow(lines, new Lines());
-    return new Program(move(types), move(rows), move(sites), move(lines), null);
+    return new Program(move(types), move(rows), move(sites), move(lines), new EntryPoints(null, noDriver));
 }
 
 export function ticketProgram(): Program {

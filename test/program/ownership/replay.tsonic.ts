@@ -94,7 +94,7 @@ export function joined(change: string): boolean {
     if (change === "other flag") f.flags.add(new Flag(scope, true, new Run<FlagChange>(0, 0)));
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
-    duties.owner(input, false);
+    duties.owner(input, false, false);
     return duties.replay(null, null);
 }
 
@@ -126,7 +126,7 @@ export function tails(change: string): boolean {
     const body = new Body(move(rows), args, new Run<Slot>(0, 0), null, new Block(0, 0));
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
-    for (let i: uint32 = 0; i < 40; i += 1) duties.owner(new Id<Slot>(i), false);
+    for (let i: uint32 = 0; i < 40; i += 1) duties.owner(new Id<Slot>(i), false, false);
     return duties.replay(null, null);
 }
 
@@ -137,7 +137,7 @@ export function shortening(change: string): boolean {
     const slot = rows.slots.add(new Slot(new InputSlot(0), type, ownedPassing, null, scope));
     const other = rows.slots.add(new Slot(new InputSlot(1), type, ownedPassing, null, scope));
     const value = rows.taken.add(slot);
-    const call = new Call(null, new BuiltInTarget(builtClear, type, null), rows.pool.single(value));
+    const call = new Call(null, new BuiltInTarget(builtClear, type, null, null), rows.pool.single(value));
     const row = new OperationRow(new Origin(new Id<Node>(0), roleWritten), call);
     const id = rows.operations.add(row);
     const second = rows.operations.add(row);
@@ -207,7 +207,7 @@ export function tested(change: string): boolean {
     observe(f, arms);
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
-    duties.owner(x, false);
+    duties.owner(x, false, false);
     const facts = new Alternatives();
     return duties.replay(facts, checkedConditions(code, facts));
 }
@@ -256,8 +256,8 @@ export function partial(change: string): boolean {
     transfer(f, write, held, x, false);
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, constructorForm(self), 2);
-    duties.owner(x, false);
-    duties.owner(self, false);
+    duties.owner(x, false, false);
+    duties.owner(self, false, false);
     duties.field(0, true);
     duties.field(1, true);
     return duties.replay(null, null);
@@ -323,9 +323,9 @@ export function replacement(change: string): boolean {
     transfer(f, second, two, y, false);
     const code = new Verified(move(body), move(f));
     let duties = new ReplayDuties(code, constructorForm(self), 2);
-    duties.owner(x, false);
-    duties.owner(y, false);
-    duties.owner(self, false);
+    duties.owner(x, false, false);
+    duties.owner(y, false, false);
+    duties.owner(self, false, false);
     duties.field(0, true);
     duties.field(1, true);
     return duties.replay(null, null);

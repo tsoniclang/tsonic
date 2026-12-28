@@ -253,7 +253,7 @@ const fields = new Map([
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
     ["DemandIndex", words("body entry external constant delivery release")],
     ["ThreadPromise", words("count parameter capability")],
-    ["Program", words(`main packed addressCount address at entry runtimeFunctions runtimeFunction runtimeSource alias attributes kernels aliases site position name types modules module instances instance closure closures entries
+    ["Program", words(`main driverRoots packed addressCount address at entry runtimeFunctions runtimeFunction runtimeSource alias attributes kernels aliases site position name types modules module instances instance closure closures entries
         constant constants component value values delivery deliveries externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies threadPromise sendable shareable callableOnce threadQualified threadBound`)],
     ["Verified", words(`body at block start route action release remaining replacement flag change exit proof closing waiting support

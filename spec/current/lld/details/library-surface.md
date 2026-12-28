@@ -277,6 +277,11 @@ Use the engine Map for key to slot lookup only. The shared entry array
 owns order, payload, loans and ends. The index stores the exact scalar
 or text key and a slot number. Remove its key before reuse. Compare
 fill, hits, misses, walk and churn against the previous engine path.
+Store bucket heads in a flat uint32 array with power-of-two capacity.
+Select the bucket by masking. Store the hash, chain link and sole key
+in the entry itself. `find(key, rows)` compares against those rows.
+The JavaScript index uses engine lookup. With no holes, reserve moves
+the block with one transfer.
 C#, Rust and Mojo use the ets table after a direct timing pair with
 each previous implementation. A broader native table requires measured
 evidence and review.
@@ -291,18 +296,22 @@ Its Copy handle identifies one stable allocation. A copy aliases the
 same allocation and never copies the stored T or its Block.
 
 ```ts
-class Allocation<T> implements Copy {
-    constructor(value: owned<T>);
+class Allocation<H,T> implements Copy {
+    constructor(header: owned<H>, value: owned<T>);
+    header(): borrow<H, this>;
     value(): borrow<T, this>;
-    ptrEq(other: Allocation<T>): boolean;
-    dispose(): void;
+    take(): T;
+    release(): H;
+    ptrEq(other: Allocation<H,T>): boolean;
 }
 ```
 
-`ptrEq` compares allocation identity. The value loan and disposal are
-raw. Keep the allocation live and unchanged for all outstanding loans.
-Dispose once after all access, ending the stored value and freeing the
-allocation even on a failing end. No handle may access it thereafter.
+`ptrEq` compares allocation identity. All other operations are raw.
+Header and value occupy one allocation. Keep each live and unchanged
+for its loans. Take T exactly once after its last access. Storage stays
+live with its header. Release after take and after the final header loan.
+Free storage and return H. Ordinary ets code ends both returned values.
+No handle may access the allocation after release.
 Strong owners lend shared contents through `inspect` and keep the
 allocation alive until every such loan ends.
 
@@ -320,14 +329,17 @@ class Weak<T> implements Clone {
 }
 ```
 
-A private described handle supplies stable identity and access to one
-control allocation. Its storage edge includes the typed payload.
-The allocation contains strong and weak counts and a single initialized
-slot, with one implicit weak claim while strong owners exist. An alias of
-the identity never duplicates the unique Block. Only a successful count
-transition permits publishing another owner. A failed increment changes
-nothing. Check count overflow before increment. The last strong release
-atomically closes upgrades for Arc, then detaches the slot, ends it once
+One `Allocation<Counts,T>` holds the counters and the payload with
+one implicit weak claim while strong owners exist. A live strong owner
+proves occupancy without a second flag or runtime check. Check Rc overflow
+before increment. For Arc clone use relaxed fetchAdd. If the old count
+is at least 2147483648, roll back one increment immediately and fail
+without publishing an owner. Each thread can have only one unretired
+increment, with no suspension, callback or failure before rollback.
+Wrapping uint32 would require more than 2147483647 simultaneous threads.
+Require this thread bound on each target. Use compare-exchange for upgrade.
+The last strong release
+atomically closes upgrades for Arc, then takes the payload, ends it once
 and releases the implicit weak claim even if the end failed. The final
 weak claim releases the allocation through its original allocator. Empty
 weak observations never touch the retired slot. Construction refuses a
@@ -339,8 +351,10 @@ Upgrade must conditionally increment a nonzero count without a race with
 the last release. No weak observation through a host garbage collector.
 
 `common:cell` wraps the public UnsafeCell. `common:mutex` uses
-`sync/lock.ts` and `sync/wait.ts`. A guard retains the lock allocation
-independently of the calling handle. Both claims on a protected T use
+`sync/lock.ts` and `sync/wait.ts`. A mutex owns its UnsafeCell directly.
+A guard borrows the mutex. Locking and unlocking do not change counts.
+Use `Arc<Lock>` for the identity retained by a condition variable.
+A user shares the whole mutex with `Arc<Mutex<T>>`. Both claims on a protected T use
 the guard as root. A synchronous wait holds its exclusive grant through
 unlock, sleep and reacquisition, including on failure. Check the original
 lock identity before unlock. Same-thread reentry, including an aliased
@@ -357,7 +371,7 @@ class Cell<T> implements ThreadBound {
 }
 class Mutex<T> {
     constructor(value: owned<T>);
-    lock(): MutexGuard<T>;
+    lock(): origins<MutexGuard<T>, this>;
 }
 class MutexGuard<T> implements ThreadBound, MustNotSuspend {
     [operators.deref](this: MutexGuard<T>): borrow<T, this>;
@@ -371,6 +385,12 @@ class Condvar<T> {
 }
 function condition<T>(mutex: Mutex<T>): Condvar<T>;
 ```
+
+`platform:threads` provides Lock and WaitSet for these bodies. Lock
+has `enter(): boolean` for the grant and `leave(): void` to release
+that grant. A WaitSet has `wait(lock: Lock): void`, `notifyOne(): void`
+and `notifyAll(): void`. Waiting enrolls and relinquishes the grant
+atomically and reacquires it before either return.
 
 `Cell.get()` requires Copy on the closed payload. It returns a copy under one short interior access. Cell replacement cannot call out while the raw content is exposed.
 End any displaced value after exclusive access ends. Mutex transfer
@@ -432,10 +452,12 @@ argument evaluation even when an empty tag has no representation.
 and `platform:loop`. Slot scopes have distinct nominal types.
 
 ```ts
+function spawn(job: owned<once<() => void> & Send>): Thread<void>;
 function spawn<T extends Send>(job: owned<once<() => T> & Send>): Thread<T>;
 class Thread<T extends Send> { join(this: owned<Thread<T>>): T; }
 class Group { spawn(job: owned<() => void>): void; }
 function scope(body: (s: Group) => void): void;
+function pooled(job: owned<once<() => void> & Send>): Task<void>;
 function pooled<T extends Send>(job: owned<once<() => T> & Send>): Task<T>;
 function slot<T extends Send & Sync>(scope: ProcessScope, make: owned<() => T>): Arc<T>;
 function slot<T>(scope: ThreadScope, make: owned<() => T>): Rc<T>;
@@ -449,8 +471,32 @@ function sendAsync<T>(sender: Sender<T>, value: owned<T>): Task<void>;
 function receiveAsync<T>(receiver: Receiver<T>): Task<Received<T> | null>;
 ```
 
-The selected platform owns accepted jobs, result retirement and launch
-failure. One accepted job has one completion. No retry on an ambiguous
+An ets slot owns a T with Clone and publishes it only after successful
+initialization. The platform keeps just the Allocation identity and one
+owned cleanup job for each scope and closed type. Return an explicit
+clone in ets to each caller, including the first. Public wrappers use
+Arc or Rc as T. Process slots require Send and Sync as well. At scope
+shutdown run cleanup jobs in reverse publication order, even on a failing
+end. Executor slots belong to the actual caller executor.
+
+The ets driver creates one opaque `platform:loop` Executor with a slot
+table and the native wake. Pass that same Executor as the hidden caller
+argument. Keep idle accounting in an ets slot in `common/executor`.
+End executor slots before thread slots, including on failure. A native
+thread exit hook runs the cleanup jobs for a foreign thread. End process
+slots when start exits, including when it fails.
+
+The platform starts an `owned<once<() => void> & Send>` job and returns
+a handle whose `join(): void` waits. On a rejected start the ets caller
+retains or retires the job exactly once. For both spawn and pooled,
+keep the result in a synchronized, one-use ets handoff owned through Arc.
+Neither side may project a shared T. This keeps `T extends Send` sufficient.
+The last owner retires a detached result. The void overloads
+use the same completion state with failure only. Only the typed form
+allocates a value slot. The platform never ends a T.
+
+The platform reports whether launch succeeded and owns accepted jobs.
+The ets handoff owns result retirement. One accepted job has one completion. No retry on an ambiguous
 handoff. Keep pending T through join or detached retirement and join
 all region jobs before leaving scope. Slot creation keys on the nominal
 closed type and the actual scope identity. Serialize initialization,
@@ -588,6 +634,15 @@ emit a stub returning a plausible value.
 | `pointers.ts` for allocation and slices | unsupported | `Pointers.cs` | `pointers.rs` | `pointers.mojo` |
 | `text.ts` for native encoding units | `text.js` | `Text.cs` | `text.rs` | `text.mojo` |
 | `pattern.ts` for an engine with the package contract | `pattern.js` | — | — | — |
+
+A native service holds only an allocation identity or an owned job made
+in ets. It neither owns nor ends a user payload. Timers and waits needing
+the caller executor state `native({ executor: "caller" })`. Timer ref,
+unref and revocation are ordinary ets operations without a platform timer
+handle. A reserved slot rolls back on failure until publication. A raw
+pointer projection roots the slice at its pointer and cannot outlive it.
+C# requires native storage for this form. Use the managed array root
+for a managed slice, with no raw interior pointer to a movable object.
 
 Use existing ABI files when they already own the operation. Share them
 across callers. Each native method needs a reached ets caller and a

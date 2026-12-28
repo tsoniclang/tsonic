@@ -402,6 +402,10 @@ test("a binding keeps the reader identity and checks the provider before use", (
     check(input(count, {thread:"program", requires:undefined}), "EXTERNAL02");
     check(input(count, {thread:undefined, requires:{text:"Hold the lock"}}), "EXTERNAL02");
     check(input(count.replace("binds:", "reenters:false, binds:"), {...unknown, reenters:true}), "EXTERNAL02");
+    const executor = count.replace("binds:", 'executor:"caller",binds:');
+    check(input(executor, {executor:"caller"}));
+    check(input(executor), "EXTERNAL02");
+    check(input(count, {executor:"caller"}), "EXTERNAL02");
     check(input(count, {}, "int32"), "EXTERNAL02");
     check(input(count, {thread:"program"}), "EXTERNAL02");
     check(input(count.replace("binds:", 'fails:false, binds:'), {fails:true}), "EXTERNAL02");

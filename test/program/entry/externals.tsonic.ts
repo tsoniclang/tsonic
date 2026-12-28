@@ -115,6 +115,14 @@ export function canShare(program: Program, position: uint32): boolean {
     return program.shareable(new Id<TypeRow>(position));
 }
 
+export function needsExecutor(program: Program): boolean {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    return selected.needsExecutor(selected.bodies.instance(program.entry(0).instance));
+}
+
 export function startsTask(program: Program): boolean {
     let choices = createList<Choice>();
     appendRow<Choice>(choices, new ById(new Id<Entry>(0)));

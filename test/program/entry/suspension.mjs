@@ -70,7 +70,25 @@ export function suspensionTests(compile, whole) {
     });
 }
 
-export function jobTests(compile, client) {
+export function jobTests(compile, client, whole) {
+    test("the caller executor follows reached calls independently of task starts", () => {
+        const native = "export declare function wait(): void;";
+        const entry = 'import { wait } from "./native.ts"; function inner():void { wait(); } '
+            + 'export function run():void { inner(); }';
+        function read(source, facts) {
+            return compile(source, {native, named:[{name:"wait", id:"wait", facts}]});
+        }
+        const caller = {...whole, executor:"caller"};
+        const required = read(entry, caller);
+        assert.equal(client().needsExecutor(required), true);
+        assert.equal(client().startsTask(required), false);
+        assert.equal(client().needsExecutor(read(entry, whole)), false);
+        assert.equal(client().needsExecutor(read(entry.replace("inner();", ""), caller)), false);
+        const indirect = entry.replace("inner();", "const f: () => void = inner; f();");
+        assert.equal(client().needsExecutor(read(indirect, caller)), true);
+        compile(entry, {native, named:[{name:"wait", id:"wait", facts:{...whole, executor:"other"}}], refused:["IN10"]});
+    });
+
     test("selected end work counts a source hook and excludes ordinary storage", () => {
         for (const hook of ["", "@drop close(this: mut<Ticket>): void {}"]) {
             const entry = `class Ticket { constructor() {} ${hook} }

@@ -1,3 +1,4 @@
+import { validDriverIds } from "../rows/driver.js";
 import { zeroBits } from "../../types/domains/value.js";
 import { contractConversion } from "../../types/relations/relations.js";
 import { matchesCallable, validClosure, validConstant, validDeclarations, validSignature } from "./references.js";
@@ -384,6 +385,7 @@ function validOwners(closed: ClosedConditions, signature: CallSignature, consumi
 }
 
 export function validateProgram(program: Program): boolean {
+    if (!validDriverIds(program.driverRoots, program.instances(), program.externals())) return false;
     const rows: borrow<ProgramRows> = program.rows;
     if (!validValueGraph(rows) || !validDeclarations(program)) return false;
     for (let i: uint32 = 0; i < program.values(); i += 1) {

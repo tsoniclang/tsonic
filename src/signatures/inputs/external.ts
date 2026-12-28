@@ -9,7 +9,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallRule, CallTiming, OperationPlatform, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, BoundedInput, boundReceiver, boundExclusiveGuard, ByteCount, ForeignFact, calledDuring, calledForeign,
-    calledLater, calledOverlapping, calledRepeated, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, RuntimeRole, type Statement, type Subject,
+    calledLater, calledOverlapping, calledRepeated, CallerExecutor, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, RuntimeRole, type Statement, type Subject,
     subjectInput, subjectReceiver, subjectResult, subjectType,
     slotOperation, subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -59,6 +59,7 @@ class Whole {
     fixed: boolean;
     runtime: string | null;
     noResultCalls: boolean;
+    needsExecutor: boolean;
     reenters: boolean | null;
     device: boolean;
     role: string | null;
@@ -79,6 +80,7 @@ class Whole {
         this.fixed = false;
         this.runtime = null;
         this.noResultCalls = false;
+        this.needsExecutor = false;
         this.reenters = null;
         this.device = false;
         this.role = null;
@@ -112,6 +114,7 @@ class Whole {
             else if (is<RuntimeRole>(fact)) this.runtime = fact.key;
             else if (is<FixedValue>(fact)) this.fixed = true;
             else if (is<NoResultCalls>(fact)) this.noResultCalls = true;
+            else if (is<CallerExecutor>(fact)) this.needsExecutor = true;
             else if (is<Reenters>(fact)) this.reenters = fact.possible;
             else if (is<Fails>(fact)) {
                 if (fact.name === "fails") this.fails = fact.possible;
@@ -489,7 +492,7 @@ function operationEffects(whole: Whole, ends: boolean | null, link: ForeignLink 
     const device = whole.device ? new DeviceOperation(whole.role, whole.feature, whole.place, whole.body) : null;
     const support = new OperationSupport(is<Residual>(condition) ? condition.text : null, unsupported, link, whole.fixed);
     const failures = new Failures(whole.fails, whole.execution, whole.close);
-    const platform = new OperationPlatform(device, whole.runtime, whole.noResultCalls);
+    const platform = new OperationPlatform(device, whole.runtime, whole.noResultCalls, whole.needsExecutor);
     return new OperationRule(failures, ends, whole.independent ?? false, support, platform);
 }
 
@@ -514,6 +517,12 @@ function invalidContract(reports: mut<Reports>, site: Span): ExternalRules | nul
     return null;
 }
 
+function validPlatform(whole: Whole): boolean {
+    if (whole.needsExecutor && (whole.device || whole.link.stated() || whole.fixed)) return false;
+    if (!whole.link.stated() && whole.runtime === null && !whole.device && !whole.fixed) return true;
+    return whole.independent !== null && whole.requires !== null;
+}
+
 function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
     const syntax = bindings.syntax();
     const node = bindings.definition(head.declaration);
@@ -532,8 +541,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const whole = new Whole(item);
     const link = whole.link.checked();
     const requires = whole.requires;
-    if ((whole.independent === null || requires === null)
-        && (whole.link.stated() || whole.runtime !== null || whole.device || whole.fixed)) return invalidContract(reports, site);
+    if (!validPlatform(whole)) return invalidContract(reports, site);
     if (whole.independent === null && item.place.start === null) {
         reports.report(Finding.plain(issueEXTERNAL01, site, null));
         return null;

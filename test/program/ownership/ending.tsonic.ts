@@ -51,13 +51,13 @@ function external(types: mut<Types>, rows: mut<ProgramRows>): TypeId {
     const sequence = types.library(kindSequence, args);
     rows.addEvidence(sequence, false, false);
     rows.addCleanup(new Cleanup(sequence, null, new Run<CleanupPart>(0, 0)));
-    const effects = new OperationRule(new Failures(false, false, true), true, false, new OperationSupport(null, null, null, false), new OperationPlatform(null, null, false));
+    const effects = new OperationRule(new Failures(false, false, true), true, false, new OperationSupport(null, null, null, false), new OperationPlatform(null, null, false, false));
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("endTicket", true, effects, null, move(inputs));
     const signature = new CallSignature(new Run<Input>(0, 0), false, sequence, ownedPassing, types.ownedBinding());
     const application = new Application(null, new Run<TypeRow>(0, 0));
     const source = new Definition(site(18), new Id<ModuleKey>(0), "endTicket");
-    rows.externals.append(new External(source, new Overload(null, 0), application, signature, move(rules)));
+    rows.externals.append(new External(source, new Overload(null, 0, null), application, signature, move(rules)));
     return sequence;
 }
 

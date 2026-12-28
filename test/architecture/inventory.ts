@@ -52,7 +52,7 @@ export const portable = [
     "platform/bits.ts", "platform/text.ts", "platform/vocabulary.ts",
     "program/applications/requirements.ts",
     "program/rows/demand.ts", "program/rows/driver.ts", "program/targets/selection/demand.ts",
-    "program/targets/selection/selection.ts", "program/targets/selection/failures.ts", "program/targets/selection/dispatch.ts",
+    "program/targets/selection/selection.ts", "program/targets/selection/failures.ts", "program/targets/selection/dispatch.ts", "program/targets/selection/invocations.ts",
     "program/targets/selection/providers.ts", "program/targets/selection/cycles.ts",
     "program/targets/selection/failure.ts", "program/targets/selection/wait.ts",
     "program/targets/selection/executor.ts", "program/targets/selection/ends.ts",

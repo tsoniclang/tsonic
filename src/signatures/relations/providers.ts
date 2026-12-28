@@ -108,6 +108,7 @@ function safe(source: ExternalRules, native: ExternalRules, author: Item, reader
     const have = source.effects;
     if (have.runtime !== null || have.foreign !== null || have.device !== null || have.fixed) return false;
     if (!coversCondition(author.safety(subjectWhole, 0), reader.safety(subjectWhole, 0))) return false;
+    if (have.needsExecutor !== need.needsExecutor) return false;
     if (!(have.ends ?? true) && (need.ends ?? true)) return false;
     if (source.parameterCount() !== native.parameterCount()) return false;
     if (!stated(source, author, reader)) return false;

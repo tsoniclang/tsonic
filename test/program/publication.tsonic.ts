@@ -30,7 +30,7 @@ export function externalAllowed(language: boolean): boolean {
     const source = new Definition(prior.origin, language ? new Id<ModuleKey>(1) : prior.module, "ast");
     const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
     const rules = new ExternalRules("ast", true, prior.rules.effects, null, move(inputs));
-    rows.externals.append(new External(source, new Overload(null, 0), prior.application, prior.signature, move(rules)));
+    rows.externals.append(new External(source, new Overload(null, 0, null), prior.application, prior.signature, move(rules)));
     addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
     return validateProgram(ticketSites(move(types), move(rows)));
 }

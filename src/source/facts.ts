@@ -328,6 +328,7 @@ export const boundReceiver = new BoundedInput("receiver");
 export const boundExclusiveGuard = new BoundedInput("exclusive");
 
 export class NoResultCalls implements ImplicitlyCopyable {}
+export class CallerExecutor implements ImplicitlyCopyable {}
 
 // A reader-supplied static value of its declaring type.
 export class FixedValue implements ImplicitlyCopyable {}
@@ -401,7 +402,7 @@ function markerFact(name: string, value: string): MarkerFact | null {
     return null;
 }
 
-export type Fact = BoundedInput | ForeignFact | ByteCount | RuntimeRole | NoResultCalls | FixedValue | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
+export type Fact = BoundedInput | ForeignFact | ByteCount | RuntimeRole | CallerExecutor | NoResultCalls | FixedValue | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
@@ -429,7 +430,7 @@ function truthNamed(value: string): boolean | null {
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
     if (is<BoundedInput>(fact)) return subject.same(subjectInput);
-    if (is<ForeignFact | RuntimeRole | NoResultCalls | FixedValue | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
+    if (is<ForeignFact | RuntimeRole | CallerExecutor | NoResultCalls | FixedValue | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
     if (is<Accepts>(fact) && fact.kernel) return subject.same(subjectInput);
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
     if (is<Takes>(fact) || subject.same(subjectType)) return is<Takes>(fact) && subject.same(subjectType);
@@ -449,6 +450,7 @@ export function factNamed(name: string, value: string): Fact | null {
     if (name === "byteCount") return ByteCount.read(new SourceText(value, 0));
     if (name === "nativeError") return value === "yes" ? new NativeError() : null;
     if (name === "runtime") return RuntimeRole.named(value);
+    if (name === "executor") return value === "caller" ? new CallerExecutor() : null;
     if (name === "fixed") return value === "yes" ? new FixedValue() : null;
     if (name === "callsThroughResult") return value === "none" ? new NoResultCalls() : null;
     if (name === "markerSite" || name === "markerNamed" || name === "markerRepeatable") return markerFact(name, value);
@@ -516,6 +518,7 @@ export function sameKind(first: Fact, second: Fact): boolean {
     if (is<RuntimeRole>(first)) return is<RuntimeRole>(second);
     if (is<FixedValue>(first)) return is<FixedValue>(second);
     if (is<NoResultCalls>(first)) return is<NoResultCalls>(second);
+    if (is<CallerExecutor>(first)) return is<CallerExecutor>(second);
     if (is<MarkerFact>(first)) {
         if (!is<MarkerFact>(second) || first.key !== second.key) return false;
         return first.key === "markerSite" ? first.value === second.value : first.field === second.field;

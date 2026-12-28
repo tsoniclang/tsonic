@@ -420,8 +420,8 @@ export function ticketOwners(change: string): boolean {
     twistRoute(facts, change);
     const code = new Verified(ticketBody(), move(facts));
     let duties = new ReplayDuties(code, ordinaryForm, 0);
-    duties.owner(new Id<Slot>(0), false);
-    duties.owner(new Id<Slot>(4), false);
+    duties.owner(new Id<Slot>(0), false, false);
+    duties.owner(new Id<Slot>(4), false, false);
     return duties.replay(null, null);
 }
 

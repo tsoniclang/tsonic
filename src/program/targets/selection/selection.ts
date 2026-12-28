@@ -1,3 +1,6 @@
+import { CallScope, Invocations, type Reached } from "./invocations.js";
+import type { ExternalId } from "../../../core/storage/key.js";
+import { Driver } from "../../rows/driver.js";
 import { Graph } from "../../../base/order/graph.js";
 import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
@@ -76,6 +79,17 @@ function duties(program: Program, bodies: BodyList, contents: TypeContents, inde
     return move(marks);
 }
 
+function selectedExternal(index: DemandIndex, id: ExternalId | null): ExternalId | null {
+    return id !== null && index.external(id) ? id : null;
+}
+
+function selectedDriver(roots: Driver, index: DemandIndex, bodies: BodyList): Driver {
+    const start = roots.start;
+    return new Driver(start !== null && index.body(bodies.instance(start)) ? start : null,
+        selectedExternal(index, roots.suspend), selectedExternal(index, roots.uncaught),
+        selectedExternal(index, roots.host), selectedExternal(index, roots.claim));
+}
+
 export class Selection {
     readonly entries: List<Entry>;
     readonly demand: List<Demand>;
@@ -93,6 +107,8 @@ export class Selection {
     private readonly obligations: Uint32Vector;
 
     readonly providers: ProviderPlan;
+    readonly driver: Driver;
+    private readonly executor: Reached;
 
     constructor(program: Program, entries: owned<List<Entry>>, providers: Providers | null, paths: mut<Paths>) {
         const bodies = new BodyList(program);
@@ -109,10 +125,14 @@ export class Selection {
         this.providers = move(plan);
         this.attributes = move(attributes);
         const index = new DemandIndex(program, bodies, entries, demand);
+        this.driver = selectedDriver(program.driverRoots, index, bodies);
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
         const outside = new Outside(program, bodies, contents, index, this.providers.driven);
         const dispatch = new Dispatch(program, bodies, index);
+        const scope = new CallScope(bodies, contents, dispatch, outside);
+        const calls = new Invocations(program, scope, index, this.providers, null);
+        this.executor = calls.executorDemand();
         const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
         this.failures = new Failures(program, index, dispatch, outside, ends);
         this.ends = move(ends);
@@ -127,6 +147,7 @@ export class Selection {
         this.entries = move(entries);
     }
 
+    needsExecutor(body: uint32): boolean { return this.executor.body(body); }
     indirectCaller(body: uint32): boolean { return this.dispatch.indirectCaller(body); }
     endWork(type: TypeId): boolean { return this.ends.visible(type); }
     environmentFree(type: TypeId): boolean { return this.ends.environmentFree(type); }

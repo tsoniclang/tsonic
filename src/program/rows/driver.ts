@@ -18,6 +18,18 @@ export class Driver implements ImplicitlyCopyable {
     }
 }
 
+export const noDriver = new Driver(null, null, null, null, null);
+
+export class EntryPoints implements ImplicitlyCopyable {
+    readonly main: InstanceId | null;
+    readonly driver: Driver;
+
+    constructor(main: InstanceId | null, driver: Driver) {
+        this.main = main;
+        this.driver = driver;
+    }
+}
+
 function externalInRange(id: ExternalId | null, count: uint32): boolean {
     return id === null || id.position < count;
 }

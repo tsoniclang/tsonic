@@ -107,6 +107,16 @@ Keep the checked role with the declaration and the closed external use in Progra
 
 ### Foreign calls
 
+**Executor input.** A host operation can declare `executor: "caller"`
+or receive `stateFact(project, id, "whole", 0, "executor", "caller")`.
+The checked external effects carry `needsExecutor`. It adds one hidden
+executor argument after selection, even for an operation with no explicit
+inputs. Match this ABI exactly on an authored binding and its provider.
+Reject other values, repeated declarations, device calls, raw foreign
+symbols and placement on a class, receiver or input. The executor is
+independent of the declared calling thread and of task creation.
+See [the calling convention](program/writers.md#entry-and-executor).
+
 **Same-executor suspension.** For [`task.suspend`](09-concurrency.md#a-completion-on-the-same-executor) admit either exact signature. All inputs are owned. Registration has `keeps: false` and calls only during entry. Detach has `keeps: true` and calls later. The optional third callback has `keeps: true`, calls later and repeatedly, never overlapping or foreign. Each has `accepts: "native"`. Require the program thread, no caller condition, reentry, and the failure channels for entry, later execution and close. Both overloads use the same role. Resolve by the declared signature.
 
 **One contract.** Keep one typed external operation per resolved declaration and application. Source directives and platform readers supply the same typed evidence. Shared signature checking owns the relationship between inputs, count slots, writes, escapes, failures and result loans. It publishes one contract for the checker and writers. Resolve the implementation separately. A writer verifies the actual ABI, layout, availability, symbol and machine-level lifetime proof against that contract. Neither the implementation language nor the source of the evidence affects admission. A runtime role can require a particular checked target capability. It cannot name a third foreign implementation or bypass this check.

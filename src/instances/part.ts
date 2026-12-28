@@ -1,3 +1,4 @@
+import { cloneOf, MachineTarget } from "../core/operations/machine.js";
 import type { Arena } from "../base/identity/arena.js";
 import { Id } from "../base/identity/id.js";
 import { IdList } from "../base/identity/list.js";
@@ -95,7 +96,12 @@ export class References {
             const target = op.target;
             if (is<Id<InstanceKey>>(target)) appendRow(this.calls, new BodyUse(target, row.origin));
             else if (is<Id<ExternalKey>>(target)) appendRow(this.externals, new ExternalUse(target, row.origin));
-            else if (is<BuiltInTarget>(target)) {
+            else if (is<MachineTarget>(target)) {
+                this.type(target.type);
+                if (target.view !== null) this.type(target.view);
+                const clone = cloneOf(target.operation);
+                if (clone !== null) appendRow(this.calls, new BodyUse(clone, row.origin));
+            } else if (is<BuiltInTarget>(target)) {
                 this.type(target.type);
                 const view = target.view;
                 if (view !== null) this.type(view);

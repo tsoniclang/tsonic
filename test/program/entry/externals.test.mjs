@@ -421,7 +421,7 @@ test("a no-call promise conflicts with positive result calls", () => {
 });
 
 suspensionTests(compile, whole);
-jobTests(compile, () => api);
+jobTests(compile, () => api, whole);
 
 test("the target query is a typed imported operation and never a reserved identifier", () => {
     const entry = 'import { choose } from "./native.ts"; export function read(): boolean { return choose(); }';

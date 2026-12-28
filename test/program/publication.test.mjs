@@ -21,6 +21,8 @@ function candidate(source) {
     client.limitSource(project, 10, 1000000, 100000, 100);
     client.limitAnalysis(project, 128, 100000000, 1000);
     client.limitEvaluation(project, 10000, 128, 100000);
+    client.beginAutoImports(project, "app", "tsonic.json", 0, 100);
+    client.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     client.addModule(project, "app", "entry.ts", Buffer.from(source));
     client.addRoot(project, "app", "entry.ts");
     const result = client.checkSource(project);

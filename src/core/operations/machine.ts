@@ -125,6 +125,10 @@ export class ErrorAction implements ImplicitlyCopyable {
 export class ReplaceValue implements ImplicitlyCopyable {}
 export type MachineOp = Storage | Interior | Atomic | ListAction | SliceAction | ScalarUnit | ErrorAction | ReplaceValue;
 
+export function cloneOf(operation: MachineOp): InstanceId | null {
+    return is<ListAction>(operation) ? operation.clone : null;
+}
+
 export class MachineTarget implements ImplicitlyCopyable {
     readonly operation: MachineOp;
     readonly type: TypeId;

@@ -121,6 +121,10 @@ Alternate baseline and candidate order across runs. Retain raw paired
 samples and report median, spread and the ratio for each pair. Establish
 noise by running the baseline against itself on the same host before
 judging a difference. Repeat an inconclusive pair with longer batches.
+Measure allocation counts for one Rc, one Arc, one Mutex and a Map
+with 1000 distinct entries on both sides of each comparison. Count
+allocations in lock and unlock separately from construction.
+
 An unresolved repeatable slowdown, unexplained growth or extra asymptotic work
 blocks the affected change. A missing or incomparable measurement is
 open. Do not average unrelated pairs or let a faster target compensate

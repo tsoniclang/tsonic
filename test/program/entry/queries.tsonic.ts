@@ -149,7 +149,7 @@ export function column(program: Program, module: uint32, offset: uint32): uint32
 // The text of each place of an operation in the source of the language.
 export function languagePlaces(program: Program): List<string> {
     let result = createList<string>();
-    const source = languageModule(new LanguageParts(true, false), 0);
+    const source = languageModule(new LanguageParts(true, true), 0);
     const bodies = new BodyList(program);
     for (let number: uint32 = 0; number < bodies.count; number += 1) {
         const body: borrow<Body> = bodies.code(program, number).body;

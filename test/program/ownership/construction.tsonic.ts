@@ -1,3 +1,4 @@
+import { EntryPoints, noDriver } from "../../../src/program/rows/driver.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { IdList } from "../../../src/base/identity/list.js";
 import { Table } from "../../../src/base/identity/table.js";
@@ -31,7 +32,7 @@ function layout(change: string): Program {
         const count: uint32 = change === "empty" ? 0 : change === "short" ? 3 : 2;
         rows.addRecord(new RecordLayout(new Id<TypeRow>(0), new Run<Field>(0, count)));
     }
-    return new Program(new Types(), move(rows), new Table<Node, Site>(), createList<Lines>(), null);
+    return new Program(new Types(), move(rows), new Table<Node, Site>(), createList<Lines>(), new EntryPoints(null, noDriver));
 }
 
 function write(rows: mut<BodyRows>, field: uint32, change: string): OperationId {

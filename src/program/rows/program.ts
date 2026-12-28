@@ -1,3 +1,4 @@
+import type { Driver, EntryPoints } from "./driver.js";
 import { PackedStorage, type AddressDemand } from "./packed.js";
 import type { PackedPlacement } from "../../core/storage/packed.js";
 import type { ThreadPromise } from "../../types/formation/bounds.js";
@@ -267,9 +268,10 @@ export class Program {
     private readonly lines: List<Lines>;
     // The function that runs, or null for a library.
     readonly main: InstanceId | null;
+    readonly driverRoots: Driver;
 
     constructor(types: owned<Types>, rows: owned<ProgramRows>, sites: owned<Table<Node, Site>>, lines: owned<List<Lines>>,
-        main: InstanceId | null) {
+        entry: EntryPoints) {
         this.kernels = new Kernels();
         this.attributes = new Attributes();
         this.placements = new PackedStorage();
@@ -277,7 +279,8 @@ export class Program {
         this.rows = move(rows);
         this.sites = move(sites);
         this.lines = move(lines);
-        this.main = main;
+        this.main = entry.main;
+        this.driverRoots = entry.driver;
     }
 
     packed(type: TypeId): borrow<PackedPlacement | null, this> {

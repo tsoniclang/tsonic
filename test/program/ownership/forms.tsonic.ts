@@ -178,7 +178,7 @@ export function pathInputs(): boolean {
 }
 
 function builtin(operation: BuiltIn, x: PassingMode | null, y: PassingMode | null, z: PassingMode | null): boolean {
-    const target = new BuiltInTarget(operation, type, null);
+    const target = new BuiltInTarget(operation, type, null, null);
     let rows = new BodyRows();
     let ids = new IdList<Taken>();
     if (x !== null) ids.append(rows.taken.add(left));

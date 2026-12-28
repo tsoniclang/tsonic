@@ -1,3 +1,4 @@
+import { cloneOf, MachineTarget } from "../../../core/operations/machine.js";
 import { Id } from "../../../base/identity/id.js";
 import { IdList } from "../../../base/identity/list.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
@@ -255,7 +256,12 @@ export class Discovery {
         const external = externalOfTarget(op.target);
         if (external !== null) this.put(external, host, at);
         const target = op.target;
-        if (is<BuiltInTarget>(target)) {
+        if (is<MachineTarget>(target)) {
+            this.put(target.type, layout, at);
+            if (target.view !== null) this.put(target.view, layout, at);
+            const clone = cloneOf(target.operation);
+            if (clone !== null) this.instance(context, clone, at);
+        } else if (is<BuiltInTarget>(target)) {
             this.put(target.type, layout, at);
             const view = target.view;
             if (view !== null) this.put(view, layout, at);

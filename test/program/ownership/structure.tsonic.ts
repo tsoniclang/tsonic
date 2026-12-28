@@ -126,7 +126,7 @@ function graph(expose: boolean, storage: boolean): boolean {
         const inputs = new InputRules(createList<ParameterRule>(), createList<PlaceRule>());
         const rules = new ExternalRules("record", true, record.rules.effects, null, move(inputs));
         const app = new Application(null, rows.pool.single(shared));
-        rows.externals.append(new External(definition, new Overload(null, 0), app, record.signature, move(rules)));
+        rows.externals.append(new External(definition, new Overload(null, 0, null), app, record.signature, move(rules)));
     }
     addRun(types, t, rows, new Verified(ticketBody(), ticketFacts()));
     const program = ticketSites(move(types), move(rows));
