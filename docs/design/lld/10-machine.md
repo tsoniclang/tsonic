@@ -23,6 +23,13 @@ address only from retained backing and saved coordinates.
 | UnsafeCell[T] | One T in place. An interior projection borrows the actual field through a mutable address. Do not promise immutable storage to Mojo across that access. | The ordinary end of T unless Open consumed it. |
 | Word[T] | A single aligned atomic of the exact integer width, one byte for Bool, or synchronized pointer storage retaining the original pointer. | Storage only. No plain access after construction. |
 
+Word and UnsafeCell lie inline in their containing struct or array element.
+Neither allocates. One Arc allocation contains a header with both counts and
+the content. The platform supplies Allocation[H, T] with that single layout.
+Take transfers the content once while the header stays live for weak owners.
+Release transfers the header and frees storage without running either end.
+Library code owns the transitions, counts and ends.
+
 Use typed initialization and destructive moves even for elements with no
 data bytes. Logical indices, counts and obligations survive a zero stride.
 No automatic destruction of a moved slot. A live element with an explicit end
