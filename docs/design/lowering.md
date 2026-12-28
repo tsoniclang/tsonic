@@ -979,3 +979,36 @@ Check reordered arguments and a changed index at a forwarding hop,
 an independent synchronous call, the actual element after a wait
 and the failure of the producing bound. No second call or conversion
 from an address can supply the position.
+
+### 33.4. Choosing a backing and a path
+
+A result supported by either of two inputs cannot use the first
+support as its owner. Apply shared part 24 §7 at both ends of the
+call. Give each distinct path from an input a small tag in the
+position form. A path starts at a parameter and names the fields,
+union arms and at most one selected element in order. Two paths
+that differ only in the evaluated index share a tag. One path
+without an element needs no index. A whole input is the empty path.
+
+A return emits its own tag. For paths without indices use UInt32.
+Keep the single path with an index as UInt32 too. Where both a tag
+and an index are needed the UInt64 position holds the tag in the
+high 32 bits and the index in the low 32 bits. The two values fit
+by construction. No address contributes a bit. The position form
+of a forwarder can pass the result unchanged when the same ordered
+paths map through its actual arguments. Parameter numbers are
+translated at each call. A tag does not name a local slot.
+
+In the waiting caller require a single initializing call and match
+each path's actual input to a live support with that grant and
+holder. Require its backing to be a whole owned slot. Keep all
+required backings. At a use, choose the path with the saved tag
+before accessing any element or arm. An unchosen array may be
+empty. A conditional reference uses the current frame's origin
+and is consumed at that use. Never put it in a field. The original
+producer still owns evaluation, failure and cleanup.
+
+Check both choices after a real wait, including an empty unchosen
+input, two fields of one owner, a forwarding call that swaps the
+owners and ordinary calls to the same function. Check the saved
+field and the absence of stored addresses as well as the values.
