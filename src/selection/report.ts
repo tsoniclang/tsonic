@@ -36,6 +36,18 @@ export class Report implements ImplicitlyCopyable {
         this.type = type;
         this.detail = detail;
     }
+
+    // These classes are defined in the selected runtime's fault module.
+    supplies(program: Program, type: TypeId): boolean {
+        if (this.type.position === type.position || this.detail.position === type.position) return true;
+        const fields = program.fieldsOf(this.detail);
+        if (fields === null || fields.count !== 2) return false;
+        const kinds = program.field(program.at(fields, 0)).type;
+        for (let i: uint32 = 0; i < program.types.alternativeCount(kinds); i += 1) {
+            if (program.types.alternative(kinds, i).position === type.position) return true;
+        }
+        return false;
+    }
 }
 
 export function reportOf(program: Program, plan: FailurePlan): Report | null {

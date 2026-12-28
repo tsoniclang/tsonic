@@ -53,6 +53,13 @@ test("host failure borrows the selected report and maps each nominal case by ide
     const { project, diagnostic } = emit(kinds.toReversed());
     assert.equal(diagnostic, null);
     const runtime = project.files.find(f => f.path === "fault.rs").text;
+    const types = project.files.find(f => f.path === "tsonic_types.rs").text;
+    const imports = [...types.matchAll(/pub use tsonic_runtime::fault::(T\d+);/g)];
+    assert.ok(imports.length >= 2);
+    const modules = project.files.filter(f => f.path.endsWith(".rs") && f.path !== "fault.rs");
+    for (const [, name] of imports) {
+        for (const file of modules) assert.ok(!file.text.includes("impl crate::tsonic_types::" + name + " {"), file.path);
+    }
     for (const kind of kinds) assert.ok(runtime.includes('=> "' + kind + '"'));
     assert.match(runtime, /NativeCode::Text\(value\.as_str\(\)\)/);
     assert.match(runtime, /NativeCode::Number\(\*value\)/);
