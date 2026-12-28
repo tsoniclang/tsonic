@@ -1217,11 +1217,13 @@ no imports, the event type alone and the combined system selection.
 
 #### S2.11.7. Darwin system query buffers
 
-For hw.memsize and kern.boottime put one initialized value of the
-requested plain type in fixed storage. Pass its writable byte address
+For hw.memsize, hw.cpufrequency and kern.boottime the caller owns
+one initialized value of the requested plain type in fixed storage. Pass its writable byte address
 and one writable uint64 holding the exact byte count to sysctlbyname.
-Return a copy only after success and an exact size match. Never let
-the pointer escape. Keep the native timeval layout.
+Read the typed value in the caller only after success and an exact size
+match. Plain storage does not imply a generic copy. Keep the native
+timeval layout. Never let the pointer escape. Convert the returned
+frequency from Hz to MHz and check the range before narrowing.
 
 For the CPU brand first query the byte count with null output. Reject
 an empty or oversized answer before allocating. Take the address of
