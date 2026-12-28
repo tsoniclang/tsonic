@@ -446,7 +446,7 @@ special cases in sections 4, 6 and 11 as their users migrate.
 | Module | What crosses the boundary |
 | --- | --- |
 | allocation | Allocation[H,T] is a copyable identity of one aligned block. A header and a value occupy separate fields. Each survives a move of the handle. Loan either in place. Take moves out T once. Release transfers H and frees the block. Neither runs a user end. Preserve a distinct address for empty payloads too. |
-| threads | Reuse the region Group. Dedicated and pooled transfers own one void job. A handle has one join right. Jobs communicate results through ets storage. Preserve the original failure through join or pending delivery. The native lock tracks the actual thread. Reentry returns false. A wait enrolls under the condition lock before releasing the grant. On either exit reacquire the grant. |
+| threads | Reuse the region Group. Dedicated and pooled transfers own one void job. A handle has one join right. Jobs communicate results through ets storage. Preserve the original failure through join or ordinary ets completion. The native lock tracks the actual thread. Reentry returns false. A wait enrolls under the condition lock before releasing the grant. On either exit reacquire the grant. |
 | loop | One slot per nominal closed type and actual scope. A reservation serializes construction and rejects recursive initialization. Abandoning it permits a retry. Publish the allocation identity and one cleanup job together. The scope runs those jobs in reverse publication order. Only ets may construct, clone or end the payload. The broker owns idle accounting. |
 | timer, io | Keep the existing ets timer queue over monotonic waits. Keep service:io as the single owner of endpoint identities and leases. A wait uses the supplied executor. Never retain a descriptor without its live registration. |
 | words, pointers | Use the existing volatile and fence module. Check the allocation product and use a typed aligned sentinel for empty storage. A view is exactly the requested Span backed by the pointer, with the input grant and origin. |
@@ -463,7 +463,7 @@ The caller supplies the UInt32 key to reserve under a raw premise that
 one key denotes one closed H and T in that scope. Keep the addresses of
 entries stable as the registry grows. Reserve cleanup capacity before the
 initializer. Publish in completion order even for nested initializers.
-A driver owns one Executor with wake and slot storage. Close its slots
+A driver owns one Executor with slot storage alone. Close its slots
 before retiring its thread. Foreign threads use the thread exit hook.
 Process roots have no cleanup job or shutdown. Detached threads may still
 clone their values after the driver returns. The caller’s ets broker
@@ -474,6 +474,14 @@ Executor.enter invokes the body once on this thread with the receiver as
 its executor. Close once after all work, including on failure. End the thread
 only in its outermost exit handler, never between jobs or on leaving an entry.
 
-The start job requests a fresh executor. The checked caller supplies the
+Both start and submit request a fresh executor. The checked caller supplies the
 launch wrapper when needed. The native thread runs the supplied job once
 and retires thread slots at exit. It does not wrap or inspect the job.
+
+The process pool only accepts void jobs. Publish a job to the queue
+once a worker is available. On refusal the caller still owns cleanup.
+The ets broker owns result posting and the single shared timer. There
+is no native timer or executor wake. End all detached elements even on
+failure, after committing the smaller length. The last escaping error wins.
+Allocation stores both type arguments. A reservation can receive them at
+publication, so both are pending. A pointer holds no T.
