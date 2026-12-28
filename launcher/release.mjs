@@ -31,7 +31,7 @@ export function stageBackend(folder, target, version) {
     };
     if (target !== "js") {
         runtime.broker = {
-            module: "common:executor/broker", ready: "ready", handle: "handle", wake: "wake",
+            module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle", wake: "wake",
             wait: "wait", cancel: "cancel", shutdown: "shutdown",
         };
     }

@@ -424,7 +424,7 @@ test("one table sets dependency versions, host filters and selection errors", ()
         assert.deepEqual(data.tsonic.runtime.failure, { module: "common:failure", factory: "makeReport" });
         assert.equal(data.tsonic.runtime.wait, undefined);
         assert.deepEqual(data.tsonic.runtime.broker, key === "js" ? undefined : {
-            module: "common:executor/broker", ready: "ready", handle: "handle", wake: "wake",
+            module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle", wake: "wake",
             wait: "wait", cancel: "cancel", shutdown: "shutdown"
         });
     }

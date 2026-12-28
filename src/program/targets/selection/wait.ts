@@ -5,13 +5,14 @@ import { ordinaryForm } from "../../../core/bodies/function.js";
 import type { ExternalKey, InstanceId, InstanceKey } from "../../../core/storage/key.js";
 import type { ClassLayout } from "../../../core/storage/layout.js";
 import { type borrow, move, type uint32 } from "../../../platform/core.js";
+import { liveQuestion } from "../../../signatures/inputs/runtime.js";
 import { kindBoolean, kindInt32, kindNominal, kindTask, kindUInt32, kindVoid } from "../../../types/domains/domains.js";
 import type { TypeId } from "../../../types/rows/type-rows.js";
 import type { Program } from "../../rows/program.js";
 import { runtimeFunction } from "./providers.js";
 
 export class BrokerNames {
-    ready: string;
+    readyWhile: string;
     handle: string;
     wake: string;
     wait: string;
@@ -19,7 +20,7 @@ export class BrokerNames {
     shutdown: string;
 
     constructor() {
-        this.ready = "";
+        this.readyWhile = "";
         this.handle = "";
         this.wake = "";
         this.wait = "";
@@ -28,7 +29,7 @@ export class BrokerNames {
     }
 
     at(index: uint32): string {
-        if (index === 0) return this.ready;
+        if (index === 0) return this.readyWhile;
         if (index === 1) return this.handle;
         if (index === 2) return this.wake;
         if (index === 3) return this.wait;
@@ -39,7 +40,7 @@ export class BrokerNames {
 export class BrokerPlan {
     readonly endpoint: TypeId;
     readonly handleType: TypeId;
-    readonly ready: InstanceId;
+    readonly readyWhile: InstanceId;
     readonly handle: InstanceId;
     readonly wake: InstanceId;
     readonly wait: InstanceId;
@@ -47,13 +48,13 @@ export class BrokerPlan {
     readonly shutdown: InstanceId;
 
     constructor(program: Program, ids: IdList<InstanceKey>) {
-        this.ready = ids.at(0);
+        this.readyWhile = ids.at(0);
         this.handle = ids.at(1);
         this.wake = ids.at(2);
         this.wait = ids.at(3);
         this.cancel = ids.at(4);
         this.shutdown = ids.at(5);
-        this.endpoint = program.input(program.at(program.instance(this.ready).signature.inputs, 0)).type;
+        this.endpoint = program.input(program.at(program.instance(this.readyWhile).signature.inputs, 0)).type;
         this.handleType = program.instance(this.handle).signature.result;
     }
 }
@@ -80,11 +81,16 @@ function accepts(program: Program, id: InstanceId, position: uint32): boolean {
     if (program.kernels.deviceOnly(id.position) || !source.form.same(ordinaryForm)) return false;
     const signature = source.signature;
     if (signature.receiver || !signature.content.owned()) return false;
-    const count: uint32 = position === 0 || position === 3 ? 2 : position === 2 || position === 4 ? 1 : 0;
+    const count: uint32 = position === 0 ? 3 : position === 3 ? 2 : position === 2 || position === 4 ? 1 : 0;
     if (signature.inputs.count !== count) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const input = program.input(program.at(signature.inputs, slot));
-        if (!input.content.read() || program.types.open(input.type)) return false;
+        if (program.types.open(input.type)) return false;
+        if (position === 0 && slot === 2) {
+            if (!input.content.owned() || !liveQuestion(program.types, input.type)) return false;
+            continue;
+        }
+        if (!input.content.read()) return false;
         const kind = program.types.kind(input.type);
         if (position === 0 && slot === 1 && !kind.same(kindBoolean)) return false;
         if (position === 3 && !kind.same(slot === 0 ? kindInt32 : kindUInt32)) return false;

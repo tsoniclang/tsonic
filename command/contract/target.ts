@@ -1,7 +1,8 @@
 // An invented target for the cases. It knows no platform: it takes the bytes of the frontend from the backend that runs it.
 import type { InputBytes } from "@platform/input";
-import { rowAt, rowCount } from "@platform/list";
+import { createList, rowAt, rowCount } from "@platform/list";
 import type { FailurePlan, ModuleRow } from "@public/program";
+import { type Choice, select, Selection } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { programModules } from "@index";
 import { existsSync, readFileSync } from "node:fs";
@@ -102,7 +103,13 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     emit(this: mut<Invented<Backend>>, program: Program, plan: Plan, output: mut<Output>): void {
-        if (plan.broker !== null) output.text("broker.txt", "selected");
+        if (plan.broker !== null) {
+            const chosen = select(program, createList<Choice>());
+            if (is<Selection>(chosen)) {
+                const reached = chosen.index.body(chosen.bodies.instance(plan.broker.readyWhile));
+                output.text("broker.txt", reached ? "reached" : "selected");
+            }
+        }
         const failure: borrow<FailurePlan | null> = plan.failure;
         if (failure !== null) {
             let kinds: string[] = [];

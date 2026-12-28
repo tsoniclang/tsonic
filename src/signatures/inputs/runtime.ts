@@ -59,6 +59,11 @@ function callback(types: Types, type: TypeId, inputs: uint32): boolean {
     return inputs === 0 || types.parameterAccess(type, 0).owned();
 }
 
+// The broker takes exactly the live question that it hands to task.suspend.
+export function liveQuestion(types: Types, type: TypeId): boolean {
+    return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindBoolean);
+}
+
 function action(types: Types, type: TypeId): boolean {
     return callback(types, type, 0) && types.kind(types.resultType(type)).same(kindVoid);
 }
@@ -264,8 +269,7 @@ class Signature implements ImplicitlyCopyable {
                 || !calls(item, 1, calledLater, false)) return false;
             if (count === 2) return true;
             const query = types.parameterType(this.type, 2);
-            return callback(types, query, 0) && types.kind(types.resultType(query)).same(kindBoolean)
-                && calls(item, 2, calledRepeated, false);
+            return liveQuestion(types, query) && calls(item, 2, calledRepeated, false);
         }
         if (key === "io.standard") return count === 1 && this.input(types, 0, kindInt32) && nominal(bindings, types, result, "io.endpoint");
         if (key === "io.close") return count === 1 && nominal(bindings, types, first, "io.endpoint") && types.kind(result).same(kindVoid);

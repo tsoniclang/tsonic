@@ -161,7 +161,7 @@ function failureProvider(command, folder) {
             assert.equal(result.code, 1, result.errors);
             assert.match(result.errors, /FILE05/);
         }
-        const broker = { module: "reports:park", ready: "register", handle: "make", wake: "notify",
+        const broker = { module: "reports:park", readyWhile: "readyWhile", handle: "make", wake: "notify",
             wait: "park", cancel: "retire", shutdown: "end" };
         const reader = {
             runtime: "failure.detail", fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [{ escapes: "no" }]
@@ -174,10 +174,11 @@ function failureProvider(command, folder) {
                 private readonly value: Shared<int32>;
                 constructor() { this.value = new Shared<int32>(0); }
             }
-            export class Port implements ImplicitlyCopyable {}
+            export class Port implements ImplicitlyCopyable { constructor() {} }
             export class Other implements ImplicitlyCopyable {}
             async function turn(): Task<void> {}
-            export function register(p: Port, writing: boolean): Task<void> { return turn(); }
+            export function readyWhile(p: Port, writing: boolean, referenced: owned<() => boolean>): Task<void> { return turn(); }
+            export function ready(p: Port, writing: boolean): Task<void> { return readyWhile(p, writing, (): boolean => true); }
             export function make(): State { return new State(); }
             export function park(ms: int32, depth: uint32): boolean { return true; }
             export function notify(s: State): void {}
@@ -201,7 +202,18 @@ function failureProvider(command, folder) {
         const executor = await command(at, ["build"]);
         assert.equal(executor.code, 0, executor.errors);
         assert.equal(await readFile(join(at, "out/x/broker.txt"), "utf8"), "selected");
-        for (const invalid of [undefined, { ...broker, wake: "end" }, { ...broker, wait: "absent" },
+        // Both importers see the same installed package. The application never calls the shorter wrapper.
+        await write(at, {
+            installed: "diagnostics@1 " + second + "\n",
+            [first + "/installed"]: "diagnostics@1 node_modules/diagnostics\n",
+            "src/main.ts": `import { readyWhile, Port } from "reports:park";
+                export function main(): Task<void> { return readyWhile(new Port(), false, (): boolean => false); }`,
+        });
+        const direct = await command(at, ["build"]);
+        assert.equal(direct.code, 0, direct.errors);
+        assert.equal(await readFile(join(at, "out/x/broker.txt"), "utf8"), "reached");
+        await write(at, { "src/main.ts": "export function main(): void {}" });
+        for (const invalid of [undefined, { ...broker, readyWhile: "ready" }, { ...broker, wake: "end" }, { ...broker, wait: "absent" },
             { ...broker, module: "other:park" }, { ...broker, shutdown: "" }]) {
             await write(at, { [file]: manifest(provider, undefined, invalid) });
             const result = await command(at, ["check"]);
@@ -212,14 +224,19 @@ function failureProvider(command, folder) {
         for (const invalid of [
             operations.replace("ms: int32", "ms: uint32"),
             operations.replace("depth: uint32", "depth: int32"),
-            operations.replace("writing: boolean", "writing: int32"),
+            operations.replaceAll("writing: boolean", "writing: int32"),
+            operations.replace("referenced: owned<() => boolean>", "referenced: () => boolean"),
+            operations.replace("referenced: owned<() => boolean>", "referenced: owned<() => int32>")
+                .replace("(): boolean => true", "(): int32 => 1"),
+            operations.replace("referenced: owned<() => boolean>", "referenced: owned<(n: int32) => boolean>")
+                .replace("(): boolean => true", "(n: int32): boolean => true"),
             operations.replace("notify(s: State)", "notify(s: owned<State>)"),
             operations.replace("notify(s: State)", "notify(s: Other)"),
             operations.replace("retire(p: Port)", "retire(p: Other)"),
             operations.replace("Port implements ImplicitlyCopyable", "Port implements Copyable"),
             operations.replace("Detail | null", "State | null"),
             operations.replace("export function end(): void {}", "export function end(): boolean { return false; }"),
-            operations.replace("export function register", "export async function register").replace("return turn();", "await turn();"),
+            operations.replace("export function readyWhile", "export async function readyWhile").replace("return turn();", "await turn();"),
         ]) {
             await write(at, { [park]: invalid });
             const result = await command(at, ["check"]);

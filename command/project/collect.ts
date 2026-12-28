@@ -129,7 +129,7 @@ export class Collecting {
             request.brokerSpecifier = broker.text("module");
             if (request.brokerSpecifier.isEmpty) throw new Error("Missing broker module.");
             let names = new BrokerNames();
-            names.ready = broker.text("ready");
+            names.readyWhile = broker.text("readyWhile");
             names.handle = broker.text("handle");
             names.wake = broker.text("wake");
             names.wait = broker.text("wait");
