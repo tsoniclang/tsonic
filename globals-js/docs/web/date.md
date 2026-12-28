@@ -63,7 +63,7 @@ transitions and platform-local historical zones; `getTimezoneOffset()` returns
 minutes west of UTC (positive west, negative east). Because the host timezone
 can change between calls, local getters are evaluated when called; the stored
 milliseconds never change. `toISOString` keeps the existing ISO writer.
-`toUTCString` uses the platform UTC text form. `toString`, `toDateString` and
+`toUTCString` uses the shared UTC writer. `toString`, `toDateString` and
 `toTimeString` use the platform local text forms.
 
 **Ownership and errors.** A Date owns only its signed 64-bit millisecond
@@ -104,11 +104,18 @@ returns minutes west of UTC, truncated toward zero. For Paris on
 1874-12-07 at 18:40 UTC the local clock reads 18:49:21 and the minute
 offset is −9.
 
-`date.mjs` also supplies the clock and UTC and local text methods.
-`date.rules.json` marks the scalar offset and instant calls as usable on
-any thread. They construct local platform values, keep no input and
-deliver invalid instants to the range check. Neither can raise. The
-bounded text queries use the program thread. `date/iso.ts` owns strict
+Use `common:date.utcText` for UTC and `./date/clock.js` for the host
+clock, local text, offset and wall-time resolution. The local calendar
+retains the JavaScript range and six-digit signed year. Every outbound
+instant is within ±8,640,000,000,000,000 milliseconds. Even the extra
+boundary days of a wall reading stay below 2^53. Convert those bounded
+integers exactly to host numbers. Reject nonintegral or out-of-range
+clock and instant results before storing them. Validate offset seconds
+as int32 with an exact round trip. Allow host failures and reentry.
+No Date object, loan or BigInt crosses the boundary. Exercise pre-epoch
+seconds and both range boundaries as well as leap days and literal years.
+
+`date/iso.ts` owns strict
 parsing and ISO writing. Calendar and clock fields have at most six digits. Read them directly
 into an integer, with no temporary text or second parse. The optional
 fraction takes one to nine digits. Keep the first three, padding shorter
@@ -141,7 +148,7 @@ negative carries, literal early years and both range boundaries.
 - `contract/cases/date/overloads.out`, `contract/cases/date/overloads.ts`
 - `contract/cases/date/parts.out`, `contract/cases/date/parts.ts`
 - `contract/cases/date/text.out`, `contract/cases/date/text.ts`
-- `src/date.mjs`, `src/date.rules.json`, `src/date.ts`
+- `src/date/clock.js`, `src/date/clock.d.ts`, `src/date.ts`
 - `src/date/calendar.ts`
 - `src/date/iso.ts`
 - `src/date/local.ts`
