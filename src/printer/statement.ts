@@ -9,14 +9,14 @@ import { expression, invocation, operand } from "./code.js";
 
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
-function collect(call: string, enabled: boolean): string {
-    return enabled ? `try { ${call} } catch (Fault failure) { releaseError = failure; }` : call;
+function collect(symbols: Symbols, call: string, enabled: boolean): string {
+    return enabled ? `try { ${call} } catch (Fault ${symbols.cleanupFailure}) { releaseError = ${symbols.cleanupFailure}; }` : call;
 }
 
 function release(symbols: Symbols, value: ReleaseValue): string {
     const place = operand(symbols, value.place);
     const policy = value.policy;
-    if (policy !== null) return collect(`M0.R${policy}.End(ref ${place});`, value.collect);
+    if (policy !== null) return collect(symbols, `M0.R${policy}.End(ref ${place});`, value.collect);
     const group = value.group;
     const hook = value.hook;
     let call = hook === null ? "" : `M0.${symbols.method(hook)}(ref ${place});`;
@@ -26,7 +26,7 @@ function release(symbols: Symbols, value: ReleaseValue): string {
         call = `Work<${action}>.Run(ref ${place});`;
     }
     if (value.free) call += place + ".End();";
-    return collect(call, value.collect);
+    return collect(symbols, call, value.collect);
 }
 
 const enterWait = "{ bool wasInterrupted = Interrupted; try { ";
@@ -38,7 +38,7 @@ function suspension(symbols: Symbols, value: Background | Wait): string {
         const call = `await ${symbols.slots[value.task]}.Wait(this)`;
         const result = value.result;
         if (result === null) return enterWait + call + ";";
-        return enterWait + `var received = ${call}; ` + (value.install ? `${symbols.slots[result]}.Set(received);` : `${symbols.slots[result]} = received;`);
+        return enterWait + `var ${symbols.received} = ${call}; ` + (value.install ? `${symbols.slots[result]}.Set(${symbols.received});` : `${symbols.slots[result]} = ${symbols.received};`);
     }
     return leaveWait;
 }
@@ -189,7 +189,7 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, call
     if (is<Passage>(value)) return `way${value.guard} = ${value.edge}; goto finish${value.guard};`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
     if (is<Line>(value)) return value.hidden ? "#line hidden" : `#line ${value.line} "${value.path}"`;
-    if (is<Assign>(value)) return collect(assignment(symbols, row, value, waits), value.collect);
+    if (is<Assign>(value)) return collect(symbols, assignment(symbols, row, value, waits), value.collect);
     if (is<Return>(value)) {
         const resultType = row.outcome ?? row.result;
         const slot = value.slot;

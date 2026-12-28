@@ -13,6 +13,9 @@ export class Symbols {
     readonly members: Set<uint32>;
     readonly methods: Map<uint32, string>;
     patternLocal: string;
+    cleanupFailure: string;
+    taskFailure: string;
+    received: string;
     lists: Map<uint32, string>;
     slots: string[];
     defaults: string[];
@@ -55,6 +58,9 @@ export class Symbols {
         this.members = move(members);
         this.constructors = move(constructors);
         this.patternLocal = "arm";
+        this.cleanupFailure = "failure";
+        this.taskFailure = "error";
+        this.received = "received";
         this.lists = new Map<uint32, string>();
         this.offsets = new Map<uint32, uint32>();
         let next: uint32 = 0;
@@ -103,9 +109,12 @@ export class Symbols {
             taken.add("flow");
             taken.add("Execute");
             taken.add("Interrupted");
+            taken.add("wasInterrupted");
         }
         if (row.savesFailure) taken.add("lastRelease");
-        if (row.collecting) taken.add("releaseError");
+        if (row.collecting || row.fallible) taken.add("releaseError");
+        for (const flag of row.flags) taken.add(`flag${flag}`);
+        for (const scope of row.selectors) taken.add(`case${scope}`);
         for (const id of row.kept) taken.add(`loan${id}`);
         for (const name of row.sourceNames) this.slots[name.key] = distinct(name.value, taken);
         for (let i: uint32 = 0; i < row.slots.count; i += 1) {
@@ -116,6 +125,9 @@ export class Symbols {
             if (!form.isEmpty && form !== "slice") this.lists.set(i, form);
         }
         this.patternLocal = distinct("arm", taken);
+        this.cleanupFailure = distinct("failure", taken);
+        this.taskFailure = distinct("error", taken);
+        this.received = distinct("received", taken);
     }
 
     site(method: uint32, index: uint32 | null): string {

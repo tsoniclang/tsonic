@@ -25,7 +25,7 @@ function wrapper(symbols: Symbols, lines: mut<string[]>, row: Routine, result: T
     const task = "global::System.Threading.Tasks.Task";
     lines.add(`        var flow = new ${row.result.runner}();`);
     lines.add(`        try { return flow.Attach(${task}.FromResult(Ready${row.method}(${args.join(", ")}))); }`);
-    lines.add(`        catch (Fault error) { return flow.Attach(${task}.FromException<${type}>(error)); }`);
+    lines.add(`        catch (Fault ${symbols.taskFailure}) { return flow.Attach(${task}.FromException<${type}>(${symbols.taskFailure})); }`);
     lines.add("    }");
     lines.add(`    private static ${type} Ready${row.method}(${signature})`);
     lines.add("    {");
