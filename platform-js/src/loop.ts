@@ -3,6 +3,11 @@ import { once } from "lang:ownership";
 import { Send, Sync, ThreadBound } from "lang:capabilities";
 import { Allocation } from "./allocation";
 
+// Passed implicitly at caller-executor declarations. There is no
+// process-global executor and no second event loop.
+attr(native({ category: "handle", identity: true }));
+export declare class Executor implements ThreadBound { private constructor(); }
+
 export class ProcessScope {}
 export class ThreadScope {}
 export class ExecutorScope {}
@@ -26,17 +31,14 @@ export declare class Reservation<H, T> implements ThreadBound {
     publish(this: owned<Reservation<H, T>>, id: Allocation<H, T>, retire: owned<once<() => void>>): void;
 }
 
-// Registration keys use scope identity and both closed type arguments.
+// A key names one closed type. Use it only inside its actual scope.
 // On scope shutdown invoke the jobs in reverse publication order.
 attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false,
     types: [{ takes: "any" }, { takes: "any" }] }));
-export declare function reserve<H extends Send & Sync, T extends Send & Sync>(scope: ProcessScope): Reservation<H, T>;
+export declare function reserve<H extends Send & Sync, T extends Send & Sync>(scope: ProcessScope, key: uint32): Reservation<H, T>;
 attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false,
     types: [{ takes: "any" }, { takes: "any" }] }));
-export declare function reserve<H, T>(scope: ThreadScope): Reservation<H, T>;
+export declare function reserve<H, T>(scope: ThreadScope, key: uint32): Reservation<H, T>;
 attr(native({ thread: "program", executor: "caller", requires: "nothing", fails: true, reenters: false,
     types: [{ takes: "any" }, { takes: "any" }] }));
-export declare function reserve<H, T>(scope: ExecutorScope): Reservation<H, T>;
-
-attr(native({ thread: "program", executor: "caller", requires: "nothing", fails: true, reenters: false }));
-export declare function idle(): int64;
+export declare function reserve<H, T>(scope: ExecutorScope, key: uint32): Reservation<H, T>;

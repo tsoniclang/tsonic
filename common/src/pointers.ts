@@ -3,9 +3,9 @@ import { Plain, ThreadBound } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { unsafe } from "lang:unsafe";
 import { type Pointer, heapAllocate, freeBlock, copyPrefix, view, edit } from "platform:pointers";
-import { byteAlignment, byteSize, mappedAddress } from "platform:words";
+import { byteAlignment, byteSize, mappedAddress } from "platform:volatile";
 export { Pointer, view, edit, heapAllocate, freeBlock } from "platform:pointers";
-export { readVolatile, writeVolatile } from "platform:words";
+export { readVolatile, writeVolatile } from "platform:volatile";
 
 const lastAddress: uint64 = 0xffff_ffff_ffff_ffff;
 
