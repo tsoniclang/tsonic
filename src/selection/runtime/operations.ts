@@ -1,7 +1,7 @@
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
 import type { TypeId } from "@types/rows/type-rows";
-import { kindCallable, kindError, kindInt32, kindString } from "@types/domains/domains";
+import { kindCallable, kindError, kindInt32, kindNever, kindString } from "@types/domains/domains";
 import { optionalPayload } from "@program/types/type-contents";
 import { endpointPayload } from "./endpoint.js";
 import { loan, resultType } from "../../layout/loan.js";
@@ -68,7 +68,13 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
     const output = layout.select(program, signature.result);
     if (output === null || output.address || output.indirect) return null;
     const returned = resultType(output, signature.content.read(), signature.content.owned());
-    const result = new Transport(returned, output, 0, output.keyword);
+    let result = new Transport(returned, output, 0, output.keyword);
+    if (key === "task.spawn") {
+        const payload = program.types.argument(signature.result, 0);
+        const part = program.types.kind(payload).same(kindNever) ? new Type("void") : layout.select(program, payload);
+        if (part === null) return null;
+        result.taskPart = part;
+    }
     let adapter = new Adapter(id, key, result, effects.mayFail, effects.executionMayFail);
     adapter.access = "runtime";
     if (key.startsWith("pointer.")) adapter.managedPointer = layout.shapes.table.addressed.elements.count !== 0;

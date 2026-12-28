@@ -107,8 +107,12 @@ function body(lines: mut<string[]>, row: Adapter): void {
     if (row.name === "task.microtask") return microtask(lines, row);
     if (row.name === "task.suspend") return suspend(lines, row);
     if (row.name === "task.spawn") {
+        const part = row.result.taskPart;
+        if (part === null) throw new Error("Missing worker result type");
+        const call = `${callback(row, 1)}(a1, a0);`;
+        const action = part.keyword === "void" ? call + " return default;" : "return " + call;
         lines.add(`        return ${row.result.type.keyword}.Spawn(() => {`);
-        lines.add(`            try { return ${callback(row, 1)}(a1, a0); }`);
+        lines.add(`            try { ${action} }`);
         lines.add("            finally { a1.End(); }");
         lines.add("        });");
     } else if (row.name === "task.background") lines.add("        return global::Tsonic.Runtime.Binding.Import(a0.StartBackground());");
