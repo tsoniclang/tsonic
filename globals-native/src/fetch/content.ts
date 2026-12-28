@@ -1,18 +1,18 @@
-import { Compression } from "common:compression";
+import { Compression, type Format, Gzip, Deflate, Raw, Brotli } from "common:compression";
 import { integrityDigest } from "common:network/integrity";
 import { encodeBytes } from "common:text/base64";
 import { NativeResponse, Response } from "./response";
 import { BodyHold } from "./body";
 
 async function* decoded(
-    input: owned<AsyncSequence<uint8[]>>, format: owned<string>
+    input: owned<AsyncSequence<uint8[]>>, format: owned<Format>
 ): AsyncSequence<uint8[]> {
     let decoder: Compression | null = null;
     for await (const data of move(input)) {
         if (data.count === 0) continue;
         if (decoder === null) {
-            const raw = format === "deflate" && (data[0] & 15) !== 8;
-            decoder = new Compression(raw ? "deflate-raw" : format, true, format === "gzip");
+            if (is<Deflate>(format) && (data[0] & 15) !== 8) decoder = new Compression(new Raw(), true, false);
+            else decoder = new Compression(format, true, is<Gzip>(format));
         }
         decoder.put(move(data), false);
         while (true) {
@@ -33,12 +33,12 @@ async function* decoded(
 export function decode(input: owned<AsyncSequence<uint8[]>>, header: string | null): AsyncSequence<uint8[]> {
     if (header === null || header === "") return move(input);
     const labels = header.lower().split(",");
-    let formats: string[] = [];
+    let formats: Format[] = [];
     for (const label of labels) {
         const format = label.trim();
-        if (format === "gzip" || format === "x-gzip") formats.add("gzip");
-        else if (format === "deflate" || format === "x-deflate") formats.add("deflate");
-        else if (format === "br") formats.add("br");
+        if (format === "gzip" || format === "x-gzip") formats.add(new Gzip());
+        else if (format === "deflate" || format === "x-deflate") formats.add(new Deflate());
+        else if (format === "br") formats.add(new Brotli());
         else if (format !== "identity") return move(input);
     }
     let result = move(input);
