@@ -121,10 +121,8 @@ module. A partial assignment never counts as a finished module.
 
 | Easy module or limited subtask | Declaration and operation | Cases and finished model |
 | --- | --- | --- |
-| `js:clone` | G `clone.ts`, `structuredClone<T extends Copyable>(value: T): T` uses `copy(value)`. | `clone/host-copy.ts`, G `clone.ts`. Include nested independent fields. |
 | `js:base64` | G `base64.ts`, `atob(data: string): string`, `btoa(data: string): string`. Use reviewed `text/base64` for Latin-1. | `base64/latin1.ts`, G `base64.ts`. Include a rejected non-Latin-1 input. |
 | `js:uri` | G `uri.ts`, all encode/decode, component and legacy string forms. Use `uri/component.ts` and the reviewed scalar and percent helpers. | `uri/{address,encode,decode}.ts`, G `uri.ts`. Check reserved escapes and malformed text. |
-| `js:globals` | G `globals.ts`, named re-exports only. No extra native calls. | `globals/{calc,csv,history,host-conversions,pipeline,repository,scene}.ts` and `core/`. G `globals.ts` after all owners exist. |
 | `node:assert` synchronous subset, `node:assert/strict` forwarding | N `assert.ts`, `assert(value: boolean): void` and overloads. Conditions, language errors and re-exports in `assert/strict.ts`. | `assert/{overloads,synchronous}.ts`, N `assert.ts` and `assert/strict.ts`. Wait for the async owner before forwarding rejection helpers. |
 | `node:path`, `node:path/posix`, `node:path/win32` | N `path.ts`, `path/posix.ts`, `path/win32.ts`, including `join(...parts: Slice<string>): string`. Lexical operations, `path/{parts,lexical,glob}` and reviewed `workingFolder`. | `path/` including `host-variants.ts`, `variadic.ts`, `relative-equal.ts`. N `path.ts` and submodules. Preserve roots and drive letters. |
 | `node:querystring` | N `querystring.ts`, `parse(text: string): QueryString` and option overloads. Reuse the query entry and component operations. | `querystring/{options,percent,values}.ts`, N `querystring.ts`. Check order, malformed escapes and duplicates. |
@@ -155,9 +153,9 @@ The easy subsets above are the only exceptions.
 | `node:assert`, `node:assert/strict` rejection behavior | Failure capture and task ownership. |
 | `node:buffer`, `node:string_decoder`, `node:url`, `node:util` | Shared storage, truncation, fatal or replacement decoding, parsed state and formatting. |
 | `node:console`, `node:events`, `node:perf_hooks`, `node:os`, `node:process` | Output, subscription, machine and process state, signals, descriptors and terminal ownership. |
-| `node:fs`, `node:fs/promises`, `node:child_process`, `node:readline`, `node:readline/promises` | Native resources, races, split reads, pipe close and process exit. |
-| `node:stream`, `node:stream/consumers`, `node:stream/promises`, `node:timers`, `node:timers/promises`, `node:worker_threads` | Pending work, cancellation, lifecycle, cross-thread delivery and messages. |
-| `node:dns`, `node:dns/promises`, `node:dgram`, `node:net`, `node:tls` | Real resolver, datagrams, connection and shutdown behavior, certificate and host differences. |
+| `node:fs`, `node:fs/promises`, `node:child_process`, `node:readline` | Native resources, races, split reads, pipe close and process exit. |
+| `node:stream`, `node:stream/consumers`, `node:timers/promises`, `node:worker_threads` | Pending work, cancellation, lifecycle, cross-thread delivery and messages. |
+| `node:dns`, `node:dgram`, `node:net`, `node:tls` | Real resolver, datagrams, connection and shutdown behavior, certificate and host differences. |
 | `node:http`, `node:https`, `node:http2` | Ordered events, server and client state, abort, stream reuse, multiplexing and sessions. |
 | `node:crypto`, `node:zlib` | Native handles, options, long-lived incremental state, transforms and final checks. |
 | `@tsonic/json` behavior and generated readers | Ownership in generated code, precision, whole-document syntax and type rejection. |

@@ -13,7 +13,7 @@ reserved provider for these modules.
 
 | Source | Proposed npm name | Name in `tsonic.json` | Public imports |
 | --- | --- | --- | --- |
-| `globals-csharp` | `@tsonic/globals-csharp` | `js:` | `js:math`, `js:globals` and section 4 |
+| `globals-csharp` | `@tsonic/globals-csharp` | `js:` | `js:math`, `js:console` and section 4 |
 | `node-csharp` | `@tsonic/node-csharp` | `node:` | `node:fs`, `node:fs/promises` and section 5 |
 | `libs/json` | `@tsonic/json` | `@tsonic/json` | `@tsonic/json` |
 
@@ -28,11 +28,9 @@ needs the reference pack and no Node provider. A missing installed
 ordinary missing-export finding and a recorded reason. An unfinished
 export remains work.
 
-`js:globals` is the re-export module of `js:`. There is no `globals:`
-scheme. Listing `js:globals` under `ambient` makes its names available
-in that package alone. A declaration or import in the file wins, then
-the language, then ambient modules. A collision between ambient modules
-gives LINK02 at use. A library states its own dependencies.
+Import each operation from its public module. For example,
+`import { console } from "js:console";` selects the console provider.
+Each library states its own dependencies.
 
 ## 2. Package layout
 
@@ -125,9 +123,7 @@ checked conversion or the shared rules for interpolation.
 
 | Public modules | Implementation and private files |
 | --- | --- |
-| `globals` | Re-export each public operation from its owner once. Check the same type identity in a direct and an ambient client. |
 | `number`, `math` | C# companions `number.cs` and `math.cs` for floating operations and predicates. Keep lexical prefix and radix handling explicit. Use `System.Math` and `double` operations with shared tie and exceptional-value cases. |
-| `clone` | Use checked `copy` for the permitted generic bound. No serialization or reflected property traversal. |
 | `base64`, `uri` | Common `text/base64` and `uri/component` for Latin-1, URI components, reserved escapes, legacy forms and malformed inputs. Use platform byte conversion only after validating the public grammar. |
 | `text` | `text/{encoder,decoder}` own partial characters, BOM and end-of-input. Map destinations and counts exactly, including write limits at scalar boundaries. |
 | `console` | `console/{format,state}` and `system/output` for formatting, labels, counts, groups, streams and ordered flush. |
@@ -142,7 +138,7 @@ checked conversion or the shared rules for interpolation.
 | `websocket` | `websocket/{frames,lifetime}`. Use the shared Tsonic WebSocket engine over `Socket` and `SslStream`. Preserve framing, text validation, close codes and failure ordering. |
 
 The [excluded globals](https://github.com/tsoniclang/globals-js/blob/main/docs/HLD.md)
-stay excluded. Language types, promises, atomics and collections have
+stay excluded. Language types, tasks, atomics and collections have
 their own owners. Dynamic JavaScript evaluation, object reflection,
 collector-observable APIs, DOM-only classes, typed-array and BigInt APIs,
 browser storage, WebAssembly, Temporal, URLPattern, encoder streams and
@@ -161,12 +157,12 @@ and JSON have their own packages.
 | `events` | `events/{registry,transport,wake,warning}` for listener order, unsubscribe and queue delivery. Preserve the declared uncaught-error behavior. |
 | `console`, `perf_hooks` | `console/{format,state}`, `perf_hooks/{entries,samples}` for streams, labels, clock, measures and observers. |
 | `os`, `process`, `tty` | `os.cs`, `process/{native,account,signals,limits}` for `Environment`, `RuntimeInformation`, process state, users and limits. Use small native calls for terminal descriptors and unsupported Unix details on each host. Explicit exit bypasses the loop. |
-| `timers`, `timers/promises` | `timers/{tokens,wait}` for cancellable time and scheduled work on the caller's dispatcher. |
+| `timers/promises` | `timers/wait` for cancellable time and scheduled work on the caller's dispatcher. |
 | `fs`, `fs/promises` | `fs/{handle,options,stats,streams,copy,watch}`. Use `File`, `Directory`, `RandomAccess`, `FileStream` and suitable watcher APIs. Supply exact descriptor, symlink, metadata and ownership behavior, including errors on partial reads and early close. |
 | `child_process` | `child_process/{options,launch,pump}` over `Process` with explicit arguments, environment, working directory, pipe drainage, exit and signal mapping. A child stream left untouched by the client still closes on exit. |
-| `readline`, `readline/promises` | `readline/{platform,edit}` for terminal state, line delimiters split across chunks, cancellation and cleanup of subscriptions. |
-| `stream`, `stream/consumers`, `stream/promises` | `stream/{native,descriptor,pipeline}` for readable, writable and transform coordination, backpressure, ordered failure and destruction on early exit. |
-| `dns`, `dns/promises` | `dns/{native,records}` for host resolution with `Dns` and c-ares for record-specific queries. Keep system lookup distinct from explicit DNS requests. |
+| `readline` | `readline/{platform,edit}` for terminal state, line delimiters split across chunks, cancellation and cleanup of subscriptions. |
+| `stream`, `stream/consumers` | `stream/{native,descriptor,pipeline}` for readable, writable and transform coordination, backpressure, ordered failure and destruction on early exit. |
+| `dns` | `dns/{native,records}` for host resolution with `Dns` and c-ares for record-specific queries. Keep system lookup distinct from explicit DNS requests. |
 | `net`, `dgram` | `net/options`, `dgram/state` over `Socket`. Respect half-close, cancellation, address families, listener teardown, message boundaries and peer information. |
 | `tls` | `tls/{handles,peer}` over `SslStream` with explicit certificate validation, protocol, server name and close behavior. Record platform-dependent provider limits. |
 | `http`, `https` | `http/{client,server,pool,headers,body}` over the selected transport. Preserve request and response streams, trailers, reuse, abort and server events. Use the shared Tsonic HTTP/1 engine over `Socket` and `SslStream`. |
@@ -204,8 +200,8 @@ C# has no GPU package. The ordinary target selection rule applies.
 
 Compare every public declaration, exported type, overload and fact with
 the reference at a recorded revision. Also compare every use from common
-clients with the reached declaration. Check helper privacy and ambient
-behavior. Run the shared contract clients, Node comparisons where defined,
+clients with the reached declaration. Check helper privacy and module
+visibility. Run the shared contract clients, Node comparisons where defined,
 package examples and a clean restored consumer on each host. Use native
 fixtures for errors, thread identity, late completion, repeated release
 and resource counts. Record selected SDK, dependencies, licenses and

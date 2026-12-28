@@ -242,7 +242,7 @@ test("the installed driver returns the program streams and a repeatable command"
     const {runClient} = await import("./client.mjs");
     const folder = mkdtempSync(join(tmpdir(), "globals client "));
     mkdirSync(join(folder, "src"));
-    writeFileSync(join(folder, "src/main.ts"), `import { console } from "js:globals";
+    writeFileSync(join(folder, "src/main.ts"), `import { console } from "js:console";
 export function main(): void { console.log("client"); }`);
     const result = await runClient(folder, process.env.TSONIC_GLOBALS_CSHARP ?? join(import.meta.dirname,"../../../globals-csharp"));
     assert.equal(result.ok, true, result.errors + result.output);
