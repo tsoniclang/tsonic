@@ -300,7 +300,7 @@ export async function nativeFetch(request, guard) {
 function requestInitFrom(options, body, defaultDuplex) {
     const init = {};
     if (options.method !== null) init.method = options.method;
-    if (options.headerPairs !== null) init.headers = new Headers(options.headerPairs.map(pair => [pair.name, pair.value]));
+    if (options.headerPairs !== null) init.headers = new Headers(options.headerPairs.entries.map(pair => [pair.name, pair.value]));
     if (body !== null) init.body = body;
     if (options.redirect !== null) init.redirect = options.redirect;
     if (options.mode !== null) init.mode = options.mode;

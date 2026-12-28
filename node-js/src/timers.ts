@@ -16,7 +16,7 @@ import {
 import type { TimeoutHandle, ImmediateHandle } from "./timers/tokens";
 
 function setTimeoutNative(callback: owned<() => void>, delay: uint32, repeat: boolean): TimeoutHandle {
-    return jsSetTimeoutNative(callback, float64(delay), repeat);
+    return jsSetTimeoutNative(move(callback), float64(delay), repeat);
 }
 
 export class Timeout {

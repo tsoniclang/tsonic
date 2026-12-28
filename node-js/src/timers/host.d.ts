@@ -1,8 +1,10 @@
 export declare class TimeoutHandle {
     private constructor();
+    private readonly identity: never;
 }
 export declare class ImmediateHandle {
     private constructor();
+    private readonly identity: never;
 }
 export declare function setTimeoutNative(callback: () => void, delay: number, repeat: boolean): TimeoutHandle;
 export declare function setImmediateNative(callback: () => void): ImmediateHandle;

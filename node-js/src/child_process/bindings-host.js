@@ -8,7 +8,7 @@ function optionsFor(options) {
     }
     if (options.env !== null) {
         result.env = Object.create(null);
-        for (const { name, value } of options.env) result.env[name] = value;
+        for (const { name, value } of options.env.entries) result.env[name] = value;
     }
     if (options.stdin !== null) result.stdio = [options.stdin, options.stdout, options.stderr];
     return result;
@@ -96,4 +96,8 @@ export function onChildError(child, listener) {
 
 export function onChildSpawn(child, listener) {
     return subscribe(child, "spawn", listener);
+}
+
+export class HostEnvironment {
+    constructor(entries) { this.entries = entries; }
 }

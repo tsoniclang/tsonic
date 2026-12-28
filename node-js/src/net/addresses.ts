@@ -1,3 +1,5 @@
+import { uint32From } from "common:numbers/exact";
+import { HostAddressFields_Object, HostConnectFields } from "./host.js";
 import { formatIPv6, parseIPv4, parseIPv6 } from "./ip";
 
 export function checkPort(port: uint32): void {
@@ -94,4 +96,49 @@ export class ServerOptions {
         this.keepAlive = null;
         this.keepAliveInitialDelay = null;
     }
+}
+
+export type ConnectFields = {
+    host: string,
+    port: uint32,
+    localAddress: string | null,
+    localPort: uint32 | null,
+    family: int32 | null,
+    autoSelectFamily: boolean | null,
+    autoSelectFamilyAttemptTimeout: uint32 | null
+};
+
+export function sendUint32OrNull(item: uint32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+function sendInt32OrNull(item: int32 | null): float64 | null {
+    if (item === null) return null;
+    return float64(item);
+}
+
+export function sendConnectFields(item: ConnectFields): HostConnectFields {
+    return new HostConnectFields(
+        item.host,
+        float64(item.port),
+        item.localAddress,
+        sendUint32OrNull(item.localPort),
+        sendInt32OrNull(item.family),
+        item.autoSelectFamily,
+        sendUint32OrNull(item.autoSelectFamilyAttemptTimeout)
+    );
+}
+
+export function readAddressFields(item: HostAddressFields_Object): AddressFields {
+    return {
+        address: item.address(),
+        family: item.family(),
+        port: uint32From(item.port())
+    };
+}
+
+export function readAddressFieldsOrNull(item: HostAddressFields_Object | null): AddressFields | null {
+    if (item === null) return null;
+    return readAddressFields(item);
 }

@@ -40,7 +40,7 @@ function onSessionSettings(session: SessionPlatform, sink: owned<(settings: Sett
     return jsOnSessionSettings(session, (settings) => sink(readSettingsSnapshot(settings)));
 }
 function onSessionGoaway(session: SessionPlatform, sink: owned<(errorCode: uint32, lastStreamID: uint32, opaqueData: owned<uint8[]>) => void>): origins<() => void, sink> {
-    return jsOnSessionGoaway(session, (errorCode, lastStreamID, opaqueData) => sink(uint32From(errorCode), uint32From(lastStreamID), opaqueData));
+    return jsOnSessionGoaway(session, (errorCode, lastStreamID, opaqueData) => sink(uint32From(errorCode), uint32From(lastStreamID), move(opaqueData)));
 }
 
 export function subscribeSessionSettings(

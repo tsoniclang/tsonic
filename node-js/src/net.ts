@@ -1,47 +1,15 @@
 import { uint32From } from "common:numbers/exact";
 import {
-    HostAddressFields_Object,
-    HostConnectFields,
-    closeServer,
-    connectNode as jsConnectNode,
-    connectPathNode,
-    connectSocketNode as jsConnectSocketNode,
-    connectSocketPathNode,
-    createServerNode as jsCreateServerNode,
-    destroySocket,
-    emitServerError,
-    emitSocketError,
-    endSocket,
-    finishedSocket,
-    getConnectionsNative as jsGetConnectionsNative,
-    guardConnections,
-    guardServer,
-    observeServer,
-    observeSocket,
-    onConnection,
-    onServerClose,
-    onServerError,
-    onServerListening,
-    onSocketClose,
-    onSocketConnect,
-    onSocketDrain,
-    onSocketError,
-    onSocketTimeout,
-    resetSocket,
-    serverAddressFields as jsServerAddressFields,
-    serverMaxConnections,
-    setServerMaxConnections as jsSetServerMaxConnections,
-    socketBytesRead,
-    socketBytesWritten,
-    socketIsConnected,
-    socketIsDestroyed,
-    socketLocalFields as jsSocketLocalFields,
-    socketRemoteFields as jsSocketRemoteFields,
-    socketStream,
-    waitConnect,
-    waitListening,
-    writeSocketBytes,
-    writeSocketString
+    closeServer, connectNode as jsConnectNode, connectPathNode, connectSocketNode as
+    jsConnectSocketNode, connectSocketPathNode, createServerNode as jsCreateServerNode, destroySocket,
+    emitServerError, emitSocketError, endSocket, finishedSocket, getConnectionsNative as
+    jsGetConnectionsNative, guardConnections, guardServer, observeServer, observeSocket, onConnection,
+    onServerClose, onServerError, onServerListening, onSocketClose, onSocketConnect, onSocketDrain,
+    onSocketError, onSocketTimeout, resetSocket, serverAddressFields as jsServerAddressFields,
+    serverMaxConnections, setServerMaxConnections as jsSetServerMaxConnections, socketBytesRead,
+    socketBytesWritten, socketIsConnected, socketIsDestroyed, socketLocalFields as
+    jsSocketLocalFields, socketRemoteFields as jsSocketRemoteFields, socketStream, waitConnect,
+    waitListening, writeSocketBytes, writeSocketString
 } from "./net/host.js";
 import { CloseWait } from "./net/closed";
 import { ListenerHold } from "./events/transport";
@@ -61,21 +29,14 @@ import type {
     StreamCompletion
 } from "./stream/contracts";
 import { ServerHandle, SocketHandle } from "./net/handles";
-import { AddressInfo, ConnectOptions, ServerOptions, checkPort, AddressFields, addressInfo } from "./net/addresses";
+import {
+    AddressInfo, ConnectOptions, ServerOptions, checkPort, AddressFields, addressInfo,
+    ConnectFields, sendConnectFields, readAddressFieldsOrNull, sendUint32OrNull
+} from "./net/addresses";
 
 export { AddressInfo, SocketAddress, ConnectOptions, ServerOptions } from "./net/addresses";
 export { BlockList } from "./net/blocklist";
 export { isIP, isIPv4, isIPv6 } from "./net/ip";
-
-type ConnectFields = {
-    host: string,
-    port: uint32,
-    localAddress: string | null,
-    localPort: uint32 | null,
-    family: int32 | null,
-    autoSelectFamily: boolean | null,
-    autoSelectFamilyAttemptTimeout: uint32 | null
-};
 
 function createServerNode(allowHalfOpen: boolean | null, pauseOnConnect: boolean | null, keepAlive: boolean | null, keepAliveInitialDelay: uint32 | null): NodeServer {
     return jsCreateServerNode(allowHalfOpen, pauseOnConnect, keepAlive, sendUint32OrNull(keepAliveInitialDelay));
@@ -619,39 +580,4 @@ export function getDefaultAutoSelectFamilyAttemptTimeout(): uint32 {
 export function setDefaultAutoSelectFamilyAttemptTimeout(milliseconds: uint32): void {
     if (milliseconds < 1) throw new Error("ERR_OUT_OF_RANGE: The autoSelectFamilyAttemptTimeout must be at least 1");
     nodeSetDefaultAutoSelectFamilyAttemptTimeout(float64(milliseconds));
-}
-
-function sendUint32OrNull(item: uint32 | null): float64 | null {
-    if (item === null) return null;
-    return float64(item);
-}
-
-function sendInt32OrNull(item: int32 | null): float64 | null {
-    if (item === null) return null;
-    return float64(item);
-}
-
-function sendConnectFields(item: ConnectFields): HostConnectFields {
-    return new HostConnectFields(
-        item.host,
-        float64(item.port),
-        item.localAddress,
-        sendUint32OrNull(item.localPort),
-        sendInt32OrNull(item.family),
-        item.autoSelectFamily,
-        sendUint32OrNull(item.autoSelectFamilyAttemptTimeout)
-    );
-}
-
-function readAddressFields(item: HostAddressFields_Object): AddressFields {
-    return {
-        address: item.address(),
-        family: item.family(),
-        port: uint32From(item.port())
-    };
-}
-
-function readAddressFieldsOrNull(item: HostAddressFields_Object | null): AddressFields | null {
-    if (item === null) return null;
-    return readAddressFields(item);
 }

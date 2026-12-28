@@ -50,7 +50,7 @@ export {
     setServersNative
 } from "./platform-host.js";
 import type {
-    LookupAddress as NodeLookupAddress,
+    LookupAddress_Object as NodeLookupAddress,
     MxRecord as NodeMxRecord,
     NaptrRecord as NodeNaptrRecord,
     SoaRecord as NodeSoaRecord,
@@ -356,13 +356,13 @@ function toCaaRecords(found: CaaFields[]): CaaRecord[] {
 }
 
 function toLookupAddress(found: NodeLookupAddress): LookupAddress {
-    return new LookupAddress(found.address, int32(found.family));
+    return new LookupAddress(found.address(), int32(found.family()));
 }
 
 function toLookupAddresses(found: NodeLookupAddress[]): LookupAddress[] {
     let result: LookupAddress[] = [];
     for (const item of found) {
-        result.add(new LookupAddress(item.address, int32(item.family)));
+        result.add(toLookupAddress(item));
     }
     return move(result);
 }

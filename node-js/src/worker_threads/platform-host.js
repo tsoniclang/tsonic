@@ -69,7 +69,7 @@ function optionsFor(options, execArgv, argv, workerData) {
     if (workerData !== null) result.workerData = cloneInput(workerData);
     if (options.env !== null) {
         result.env = Object.create(null);
-        for (const { name, value } of options.env) result.env[name] = value;
+        for (const { name, value } of options.env.entries) result.env[name] = value;
     }
     for (const name of ["stdin", "stdout", "stderr", "name"]) {
         if (options[name] !== null) result[name] = options[name];
@@ -232,4 +232,17 @@ export function onChannelMessage(handle, listener) {
 export function onChannelMessageError(handle, listener) {
     if (handle.closed) { keep(listener).end(); return () => {}; }
     return subscribe(handle.channel, "messageerror", listener, (call, event) => call(coded(event.error ?? event.data)));
+}
+
+export class HostEnvironment {
+    constructor(entries) { this.entries = entries; }
+}
+
+export class HostWorkerArguments {
+    execArgv = null;
+    argv = null;
+    data = null;
+    setExecArgv(items) { this.execArgv = items; }
+    setArgv(items) { this.argv = items; }
+    setData(data) { this.data = data; }
 }

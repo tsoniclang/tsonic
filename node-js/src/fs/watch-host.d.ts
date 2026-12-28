@@ -1,5 +1,6 @@
 export declare class FSWatcherHandle {
     private constructor();
+    private readonly identity: never;
 }
 export declare function startWatchNative(path: string, persistent: boolean, recursive: boolean): FSWatcherHandle;
 export declare function watchChanges(handle: FSWatcherHandle, listener: (eventType: string, filename: string | null) => void): () => void;

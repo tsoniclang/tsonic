@@ -1,8 +1,10 @@
 export declare class NativeStream {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativePort {
     private constructor();
+    private readonly identity: never;
 }
 export declare function hostAdopt(native: NativeStream, owns: boolean): NativePort;
 export declare function hostTake(port: NativePort): Uint8Array | null;

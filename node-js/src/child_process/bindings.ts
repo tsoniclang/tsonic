@@ -3,6 +3,7 @@ import type { EnvironmentEntry } from "../process/environment";
 import {
     ChildCompletion,
     HostChildProcessHandle_Object,
+    HostEnvironment,
     HostEnvironmentEntry,
     HostNativeExecFileOutcome_Object,
     HostNativeOptions,
@@ -66,9 +67,9 @@ function sendEnvironmentEntryList(items: EnvironmentEntry[]): HostEnvironmentEnt
     return move(result);
 }
 
-function sendEnvironmentEntryListOrNull(item: EnvironmentEntry[] | null): HostEnvironmentEntry[] | null {
+function sendEnvironmentEntryListOrNull(item: EnvironmentEntry[] | null): HostEnvironment | null {
     if (item === null) return null;
-    return sendEnvironmentEntryList(item);
+    return new HostEnvironment(sendEnvironmentEntryList(item));
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {

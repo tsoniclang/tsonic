@@ -1,8 +1,10 @@
 export declare class NativeWebSocket {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeWebSocketListener {
     private constructor();
+    private readonly identity: never;
 }
 export declare function nativeWebSocketCreate(url: string, protocols: string[]): NativeWebSocket;
 export declare function nativeWebSocketUrl(socket: NativeWebSocket): string;

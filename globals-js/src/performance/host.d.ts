@@ -14,6 +14,7 @@ export interface HostNativeMeasureOptions {
 
 export declare class NativePerformanceObserver {
     private constructor();
+    private readonly identity: never;
 }
 export declare function nativePerformanceNow(): number;
 export declare function nativePerformanceTimeOrigin(): number;

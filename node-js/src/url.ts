@@ -1,5 +1,5 @@
 import {
-    HostLegacyParseRecord,
+    HostFormatFields,
     HostLegacyParseRecord_Object,
     HostQueryRecord,
     HostQueryRecord_Object,
@@ -43,7 +43,7 @@ function parseLegacyNative(input: string, parseQueryString: boolean): LegacyPars
     return readLegacyParseRecord(jsParseLegacyNative(input, parseQueryString));
 }
 function formatLegacyNative(url: LegacyParseRecord): string {
-    return jsFormatLegacyNative(sendLegacyParseRecord(url));
+    return jsFormatLegacyNative(sendLegacyParseRecord(url), sendQueryRecordList(url.query));
 }
 
 export class URLSearchParams implements Copyable {
@@ -405,8 +405,8 @@ function sendQueryRecordList(items: QueryRecord[]): HostQueryRecord[] {
     return move(result);
 }
 
-function sendLegacyParseRecord(item: LegacyParseRecord): HostLegacyParseRecord {
-    return new HostLegacyParseRecord(
+function sendLegacyParseRecord(item: LegacyParseRecord): HostFormatFields {
+    return new HostFormatFields(
         item.protocol,
         item.slashes,
         item.auth,
@@ -415,7 +415,6 @@ function sendLegacyParseRecord(item: LegacyParseRecord): HostLegacyParseRecord {
         item.hostname,
         item.hash,
         item.search,
-        sendQueryRecordList(item.query),
         item.pathname,
         item.path,
         item.href

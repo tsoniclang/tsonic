@@ -60,9 +60,9 @@ export function parseLegacyNative(input, parseQueryString) {
     };
 }
 
-export function formatLegacyNative(record) {
+export function formatLegacyNative(record, entries) {
     const query = Object.create(null);
-    for (const { name, value } of record.query) {
+    for (const { name, value } of entries) {
         (query[name] ??= []).push(value);
     }
     return nodeFormat({ ...record, query });

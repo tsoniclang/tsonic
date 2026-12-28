@@ -5,9 +5,11 @@ export interface HostParameter {
 
 export declare class NativeURL {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeURLSearchParams {
     private constructor();
+    private readonly identity: never;
 }
 export declare function nativeCreateURL(input: string): NativeURL;
 export declare function nativeCreateURLWithBase(input: string, base: string): NativeURL;

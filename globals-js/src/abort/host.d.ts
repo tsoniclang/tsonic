@@ -1,11 +1,14 @@
 export declare class NativeAbortController {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeAbortSignal {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeAbortListener {
     private constructor();
+    private readonly identity: never;
 }
 export declare function nativeCreateAbortController(): NativeAbortController;
 export declare function nativeAbortControllerSignal(controller: NativeAbortController): NativeAbortSignal;

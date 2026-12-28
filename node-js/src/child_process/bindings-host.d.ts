@@ -12,7 +12,7 @@ export interface HostChildProcessHandle {
 
 export interface HostNativeOptions {
     cwd: string | null;
-    env: HostEnvironmentEntry[] | null;
+    env: HostEnvironment | null;
     stdin: string | null;
     stdout: string | null;
     stderr: string | null;
@@ -53,6 +53,7 @@ export interface HostNativeWaitOutcome {
 
 export declare class ChildCompletion {
     private constructor();
+    private readonly identity: never;
 }
 export declare function spawnProcess(file: string, args: string[], options: HostNativeOptions): HostChildProcessHandle;
 export declare function execFileNative(file: string, args: string[], options: HostNativeOptions): Promise<HostNativeExecFileOutcome>;
@@ -63,3 +64,8 @@ export declare function onChildExit(handle: NodeChildProcess, listener: (code: n
 export declare function onChildClose(handle: NodeChildProcess, listener: (code: number | null, signal: string | null) => void): () => void;
 export declare function onChildError(handle: NodeChildProcess, listener: (error: Error) => void): () => void;
 export declare function onChildSpawn(handle: NodeChildProcess, listener: () => void): () => void;
+
+export declare class HostEnvironment {
+    constructor(entries: HostEnvironmentEntry[]);
+    private readonly entries: HostEnvironmentEntry[];
+}

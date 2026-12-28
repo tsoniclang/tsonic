@@ -2,7 +2,7 @@ import type { NativeFormData, NativeRequest } from "./host.js";
 
 export interface HostRequestOptions {
     method: string | null;
-    headerPairs: HostHeaderRecord[] | null;
+    headerPairs: HostHeaders | null;
     redirect: string | null;
     mode: string | null;
     credentials: string | null;
@@ -47,3 +47,8 @@ export declare function nativeRequestHasBody(request: NativeRequest): boolean;
 export declare function nativeRequestClone(request: NativeRequest): NativeRequest;
 export declare function nativeRequestReplaceHeaders(request: NativeRequest, pairs: HostHeaderRecord[]): void;
 export declare function nativeRequestReadAll(request: NativeRequest): Promise<Uint8Array>;
+
+export declare class HostHeaders {
+    constructor(entries: HostHeaderRecord[]);
+    private readonly entries: HostHeaderRecord[];
+}

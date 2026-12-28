@@ -40,14 +40,16 @@ function run([program, ...inputs], cwd) {
     }).stdin.end());
 }
 
-async function runJavaScript(folder) {
+async function runJavaScript(folder, provider, name) {
     mkdirSync(join(folder, "node_modules/@tsonic"), { recursive: true });
     symlinkSync(root, join(folder, "node_modules", library), "dir");
     writeFileSync(join(folder, "package.json"), JSON.stringify({ private: true, type: "module", dependencies: { [library]: "*" } }));
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     const built = await run(compiler, folder);
     if (!built.ok) return { ...built, code: "build" };
-    const command = [process.execPath, "out/js/start.mjs"];
+    const command = [process.execPath];
+    if (platform && name === "stream-limits.ts") command.push("--import", pathToFileURL(join(cases, "stream-limits.mjs")).href);
+    command.push("out/js/start.mjs");
     const result = await run(command, folder);
     return { ...result, ok: typeof result.code === "number", command };
 }
@@ -100,7 +102,7 @@ async function check(name, folder, endpoint) {
         writeFileSync(join(folder, "src/main.ts"), program);
     } else copyFileSync(join(cases, name), join(folder, "src/main.ts"));
     if (name.startsWith("child_process/")) copyFileSync(join(root, "test/platform/echo.mjs"), join(folder, "echo.mjs"));
-    const { ok, code, output, errors, command } = await runClient(folder, provider);
+    const { ok, code, output, errors, command } = await runClient(folder, provider, name);
     if (!ok) return output + errors + "exit " + code;
     const wanted = generated?.expected ?? readFileSync(join(cases, name.replace(/ts$/, "out")), "utf8");
     if (code !== (generated?.code ?? 0)) return output + errors + "exit " + code;

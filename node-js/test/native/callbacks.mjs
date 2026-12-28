@@ -119,8 +119,8 @@ for (const reusable of [false, true]) {
 
 // Pin the Node checker, including its host declaration and dependency checks.
 for (const [name, digest] of Object.entries({
-    retention: "32c47ba51e1e892e0c26fa253dd9bec7393536471dfb2e69c694b20b9d76de3b",
-    structure: "3b471759f351957f5ef458f984cce11796e0094be2f5508567d9c76733e8bb0b",
+    retention: "0a9ed4699ca38da1f2e55d35fb8e9cba3a365383d5b88ab57adf84a95ccaed92",
+    structure: "403b7587a5431fb16723db45a9351c00bd7fc5f9e6ac724e077378f8619ca25b",
     mojo: "600f04aee311a308150197b9301243fbbca27e9638b0dae1b894538b00519240"
 })) {
     const folder = name === "mojo" ? "support" : "architecture";

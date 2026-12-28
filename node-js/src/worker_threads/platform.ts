@@ -1,6 +1,7 @@
 import { int32From } from "common:numbers/exact";
 import type { EnvironmentEntry } from "../process/environment";
 import {
+    HostEnvironment,
     HostEnvironmentEntry,
     HostPortPair_Object,
     HostWorkerArguments,
@@ -53,7 +54,14 @@ import type {
 } from "./native";
 
 export function createWorker(filename: string, options: WorkerCreateOptions, execArgv: string[] | null, argv: string[] | null, workerData: string | uint8[] | null): WorkerStart {
-    return readWorkerStart(jsCreateWorker(filename, sendWorkerCreateOptions(options), new HostWorkerArguments(execArgv, argv, workerData)));
+    const inputs = new HostWorkerArguments();
+    if (execArgv !== null) inputs.setExecArgv(execArgv);
+    if (argv !== null) inputs.setArgv(argv);
+    if (workerData !== null) {
+        if (is<string>(workerData)) inputs.setData(workerData);
+        else inputs.setData(workerData);
+    }
+    return readWorkerStart(jsCreateWorker(filename, sendWorkerCreateOptions(options), inputs));
 }
 export async function terminateWorker(handle: WorkerHandle): Task<int32> {
     const result = await jsTerminateWorker(handle);
@@ -106,9 +114,9 @@ function sendEnvironmentEntryList(items: EnvironmentEntry[]): HostEnvironmentEnt
     return move(result);
 }
 
-function sendEnvironmentEntryListOrNull(item: EnvironmentEntry[] | null): HostEnvironmentEntry[] | null {
+function sendEnvironmentEntryListOrNull(item: EnvironmentEntry[] | null): HostEnvironment | null {
     if (item === null) return null;
-    return sendEnvironmentEntryList(item);
+    return new HostEnvironment(sendEnvironmentEntryList(item));
 }
 
 function sendUint32OrNull(item: uint32 | null): float64 | null {

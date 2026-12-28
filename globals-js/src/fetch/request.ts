@@ -1,4 +1,5 @@
 import {
+    HostHeaders,
     HostHeaderRecord,
     HostHeaderRecord_Object,
     HostRequestBody,
@@ -297,9 +298,9 @@ function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     return move(result);
 }
 
-function sendHeaderRecordListOrNull(item: HeaderRecord[] | null): HostHeaderRecord[] | null {
+function sendHeaderRecordListOrNull(item: HeaderRecord[] | null): HostHeaders | null {
     if (item === null) return null;
-    return sendHeaderRecordList(item);
+    return new HostHeaders(sendHeaderRecordList(item));
 }
 
 function sendRequestOptions(item: RequestOptions): HostRequestOptions {

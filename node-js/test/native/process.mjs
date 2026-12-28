@@ -51,7 +51,7 @@ if (isMainThread) {
     stopWarnings();
     assert.deepEqual(warnings, [["plain text", "Error"], ["unnamed", "Warning"]]);
 
-    const child = spawnProcess(process.execPath, { data: ["--version"], start: 0, count: 1 }, {
+    const child = spawnProcess(process.execPath, ["--version"], {
         cwd: null, env: null, stdin: "ignore", stdout: "ignore", stderr: "ignore",
         shell: null, timeout: null, maxBuffer: null, killSignal: null,
         windowsHide: null, windowsVerbatimArguments: null, detached: null

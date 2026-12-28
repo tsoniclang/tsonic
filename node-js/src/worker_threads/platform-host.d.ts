@@ -1,13 +1,14 @@
 import type { NativeStream } from "../stream/native-host.js";
 
-export interface HostWorkerArguments {
-    execArgv: string[] | null;
-    argv: string[] | null;
-    data: string | Uint8Array | null;
+export declare class HostWorkerArguments {
+    constructor();
+    setExecArgv(items: string[]): void;
+    setArgv(items: string[]): void;
+    setData(data: string | Uint8Array): void;
 }
 
 export interface HostWorkerCreateOptions {
-    env: HostEnvironmentEntry[] | null;
+    env: HostEnvironment | null;
     maxOldGenerationSizeMb: number | null;
     maxYoungGenerationSizeMb: number | null;
     codeRangeSizeMb: number | null;
@@ -44,12 +45,15 @@ export interface HostPortPair {
 
 export declare class WorkerHandle {
     private constructor();
+    private readonly identity: never;
 }
 export declare class MessagePortHandle {
     private constructor();
+    private readonly identity: never;
 }
 export declare class BroadcastChannelHandle {
     private constructor();
+    private readonly identity: never;
 }
 export declare function createWorker(filename: string, options: HostWorkerCreateOptions, inputs: HostWorkerArguments): HostWorkerStart;
 export declare function terminateWorker(handle: WorkerHandle): Promise<number>;
@@ -83,3 +87,8 @@ export declare function channelIsClosed(handle: BroadcastChannelHandle): boolean
 export declare function channelName(handle: BroadcastChannelHandle): string;
 export declare function onChannelMessage(handle: BroadcastChannelHandle, listener: (message: string | Uint8Array) => void): () => void;
 export declare function onChannelMessageError(handle: BroadcastChannelHandle, listener: (error: Error) => void): () => void;
+
+export declare class HostEnvironment {
+    constructor(entries: HostEnvironmentEntry[]);
+    private readonly entries: HostEnvironmentEntry[];
+}

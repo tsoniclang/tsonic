@@ -14,10 +14,10 @@ import {
 import type { NativeTimer } from "./timers/handles";
 
 function nativeSetTimeout(callback: owned<() => void>, milliseconds: uint32): NativeTimer {
-    return jsNativeSetTimeout(callback, float64(milliseconds));
+    return jsNativeSetTimeout(move(callback), float64(milliseconds));
 }
 function nativeSetInterval(callback: owned<() => void>, milliseconds: uint32): NativeTimer {
-    return jsNativeSetInterval(callback, float64(milliseconds));
+    return jsNativeSetInterval(move(callback), float64(milliseconds));
 }
 
 export class Timer implements Copyable {

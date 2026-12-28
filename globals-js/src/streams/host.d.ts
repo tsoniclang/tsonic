@@ -13,30 +13,39 @@ export interface HostPipeFlags {
 
 export declare class NativeWritableStream {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeTransformStream {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativePipeAbort {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeReadableStreamDefaultController {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeReadableStreamDefaultReader {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeWritableStreamDefaultController {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeWritableStreamDefaultWriter {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeTransformStreamDefaultController {
     private constructor();
+    private readonly identity: never;
 }
 export declare class NativeReadableStream {
     private constructor();
+    private readonly identity: never;
 }
 export declare function nativeReadableStreamEmpty(): NativeReadableStream;
 export declare function nativeReadableStreamCreate(start: ((controller: NativeReadableStreamDefaultController) => Promise<void>) | null, pull: ((controller: NativeReadableStreamDefaultController) => Promise<void>) | null, cancel: ((reason: string) => Promise<void>) | null): NativeReadableStream;

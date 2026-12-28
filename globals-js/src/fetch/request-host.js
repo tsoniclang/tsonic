@@ -10,3 +10,7 @@ export {
     nativeRequestReadAll,
     nativeRequestTakeSequence
 } from "./host.js";
+
+export class HostHeaders {
+    constructor(entries) { this.entries = entries; }
+}
