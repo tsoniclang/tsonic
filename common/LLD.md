@@ -8,21 +8,13 @@ For migration compare each relative path as bytes across three pinned release tr
 
 ## Shared operations
 
+Keep the single list of 36 capabilities in `common/contracts/floor.json`. Its operations are the approved runtime contract for typed storage and keys, scalar text and number bits, sharing, delivery, the wait set and task failure. Use the built-in or the target operation when it already supplies a capability. Do not add a public function, a wrapper or a platform import for each row. Only a missing host operation needs a binding. A higher-level consumer cannot extend this set.
 
+A contract row records the ordered inputs, modes, result, failure, reentry, thread and caller requirements. The type of an input excludes its passing mode. Read and mutable loans end on return unless the result names their origin. Owned inputs move at call entry and are accounted for exactly once on every outcome, including a refused handoff. Only the checked case may transfer an owned value to a retained location. Results are values unless a loan is written explicitly. The contracts use logical typed carriers, never addresses. In this catalogue the binding field identifies a built-in, a target facility, a generated operation or a private host boundary. It gives no exception to the safety rules.
 
-Use these operations from the runtime contract. Only platform bindings supply the leaves. A higher-level signature does not add a floor operation.
+Close the type parameters at each actual use. T in a list can have a failing drop but no finish obligation. A key K is a text, integer or boolean with its defined equality. F and U denote a float and its unsigned word at the same width. Atomic and Mutex have the part 9 domains. Work and message types crossing threads meet the send and lifetime rules. Executor, source and registration identities are disjoint. A wake endpoint is shareable and does not contain a frame. A wait event is timeout, wake or readiness carrying the original registration and direction. A refused handoff carries the entire unsent owner. A task outcome is either an owned value or a checked failure.
 
-| Receiver | Operations | Library uses |
-| --- | --- | --- |
-| Buffer<T> and key K | new, reserve, push, pop, view, replace, hash, equal | Entries, buckets, queues, byte lists and ordered maps. No map inside its own implementation. |
-| Text, builder and number | step, part, builder, appendScalar, finish, bits, fromBits | Labels, encodings, calendars, URL and number conversion. |
-| Atomic<T> and mutex | load, store, compareExchange, newMutex, lock, unlock | Shared ownership and completion state. CompareExchange must report the observed value. |
-| Thread, clock and mailbox | spawn, join, current, now, post, receive | Work, time, owned handoff and executor delivery. |
-| Wait set | open, arm, remove, wait, wake, close | Independent read and write interests and explicit owner wakeup. |
-| Task and failure | resume, makeFault, report | Return to the owner and deliver checked failures. |
-
-
-Bind platform leaves under one closed identity. Keep dependencies acyclic including synthesized cleanup, conversion and failure. Never use the collection being implemented as a dependency. A platform operation can replace the common part only for its full contract. Check paired runs against current and native references before replacing a runtime facility.
+Bind platform leaves under one closed identity. Keep dependencies acyclic including synthesized cleanup, conversion and failure. Never use the collection being implemented as a dependency. Verify each capability against the owning language rule and its observable cases. For errors check the final ownership and cleanup order.
 
 The private declaration `hostFailure(e: Error): HostFailure | null` reads the immutable detail attached at a host boundary. It returns null for ordinary errors. An owned detail contains a closed union of nominal kinds including Other, and `nativeCode: int32 | string | null`. Text stays in `e.message`. Map once at the origin. Preserve the exact native code through suspension, rethrow and cleanup. Distinguish NotFound and NotDirectory. Rethrow an unrelated failure intact. The library retains path and public labels. Never parse a displayed message.
 
@@ -132,7 +124,7 @@ For clear, reset the index before the list releases detached entries. For set, s
 
 Test the index independently against a linear list. Include full-hash collisions between different keys, distinct hashes in one bucket, removal at the head and in the middle, reinsertion, repeated compaction, growth, reserve, mutable access and empty reuse. Separately test closure of the owning map with failing and successful owner releases. The closed trial does not establish the generic ownership contract.
 
-### File operations through private providers
+## File operations through private providers
 
 Store the operation names, ordered inputs with their modes, output and boundary facts once in `common/contracts/fs.json`. A contract describes the observable typed call from the shared provider. It cannot authorize a foreign call or invent facts for one. Compare each supplier with it using the checked program. Validate the actual platform descriptions separately. The routine target checks need no host library. Run the same filesystem cases through `node:fs` on each supported target before admitting a binding.
 
