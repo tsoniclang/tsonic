@@ -584,7 +584,7 @@ A contract method uses Type.method and a receiver with its actual platform type,
 
 ### Executor and service contracts
 
-Mark loop.slot and loop.idle with owner executor. Only C# requests timer.start at the platform boundary. The service keeps open resources behind a number and generation. In libs/host one generator reads checked signatures and emits both sides of each eligible Rust crossing, including status and result handling. It never exposes an executor slot or callback. Source demand is required for executor rows too.
+The common executor owns slot access, idle accounting and timer registration. The service keeps open resources behind a number and generation. In libs/host one generator reads checked signatures and emits both sides of each eligible Rust crossing, including status and result handling. It never exposes an executor slot or callback. Source demand is required for executor rows too.
 
 ### Caller-owned input buffers
 
@@ -1117,9 +1117,8 @@ an owned callback, a lock failure and removal during delivery.
 #### Timer registration on the common executor
 
 Use one start(delay, referenced) in common:timers/wait for timers,
-connection races and idle expiry. The C# file calls platform:timer.start.
-Only C# demands that contract. The default calls executor/timer.start.
-Declare start here so part 13 §4 compares function signatures.
+connection races and idle expiry. C#, Rust and Mojo all call
+executor/timer.start. One queue owns every deadline on that executor.
 
 Reserve the next ordinary loop ticket before suspend. This consumes
 only the number. Both callbacks capture it by value. During registration
@@ -1150,12 +1149,11 @@ microtask, a thrown callback and the subscription cases on both paths.
 
 #### Target file and call evidence
 
-List the exact three selections in the target file check. The two
-common task entries for Rust and Mojo only pass on the subscriptions
-and loop functions. Neither creates a new queue. The C# timer entry
-calls the platform once. Count declarations and calls directly.
-Keep the target file check exact. Check the suspension cases, the
-alarm cases and the C# demand for start.
+List the two common task entries for Rust and Mojo in the target file
+check. They only pass on subscriptions and loop functions. Neither
+creates a new queue. Count declarations and calls directly. Keep the
+target file check exact. Check suspension and alarms on the same
+executor, including zero delay, changes of reference and cancellation.
 
 For io.waitReady use the call after a zero-progress standard write in
 process/output. For process.processNumber use the parent check in
@@ -1717,14 +1715,21 @@ spelling and a privileged version of a public operation play no role.
   A failed start leaves cleanup with ets. The job publishes its outcome
   in an Arc over an exclusive cell. A join consumes the native handle
   before taking that outcome. Detaching leaves the final owner to end it.
-  Pooled work uses the same result path. The void overload stores only
+  For pooled work register a suspended task with broker.posted before
+  submit. The native submit returns void on acceptance. Give the worker
+  only the job, the post port and a unique ticket. Post once after
+  publishing success or failure. The caller extracts the result after
+  delivery. Rejection or cancellation drops the task and withdraws
+  the ticket. A late post finds no pending callback. The broker's wait
+  set owns the wake. Executor has no second wake operation.
+  The void overload stores only
   failure. The typed overload adds a value slot. Both transfer the
   one-shot extraction to the joining owner. Attribute waits and callbacks
   to the caller's executor. TimerHandle owns ref, unref and revocation.
   A native service never takes on the destruction of a user value. Use exactly one owner per
   delivery and per registration in tasks.ts, tasks.rust.ts, tasks.mojo.ts,
   tasks/subscription.ts, tasks/completion.ts, timers.ts, timers/handles.ts,
-  timers/wait.ts and timers/wait.csharp.ts. The executor files broker.ts,
+  timers/wait.ts. The executor files broker.ts,
   deadlines.ts, loop.ts, posts.ts, timer.ts, turns.ts and wait.ts use local
   ownership for executor data and atomic ownership only across threads.
   executor/driver.ts supplies synchronous and task launch overloads.
@@ -1736,7 +1741,7 @@ spelling and a privileged version of a public operation play no role.
   exits. Only actual thread exit retires thread slots, after the last
   executor on that thread. A pool worker can run several launches.
   A detached process root survives both. The job inputs of start and
-  pooled select a fresh executor only for a closed callback requiring
+  submit select a fresh executor only for a closed callback requiring
   one. Pass a plain job directly. Keep this choice in the compiler's
   adapter for the declared input effect.
   process/terminal.ts owns rawMode. Take one TerminalState per executor
