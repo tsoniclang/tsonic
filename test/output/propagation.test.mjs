@@ -48,8 +48,8 @@ test("only bare caller errors propagate directly, at the original operation", ()
     const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(code, /= crate::\w+::\w+\(\w+\)\?;/);
     assert.match(code, /^\s*crate::\w+::\w+\(\w+\)\?;/m);
-    assert.match(code, /Ok\(_\) => unreachable!\(\), Err\(error\) =>/);
-    assert.match(code, /Err\(error\) => \{\s*break 'catch/);
+    assert.match(code, /Ok\(_\) => unreachable!\(\), Err\(ts0_error\) =>/);
+    assert.match(code, /Err\(ts0_error\) => \{\s*break 'catch/);
     const folder = application(project);
     const child = execute(folder, build(folder, false), []);
     assert.equal(child.status, 0, child.stderr);

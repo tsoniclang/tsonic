@@ -171,12 +171,12 @@ export function retry(n: int32): int32 {
     assert.doesNotMatch(code, /pub fn [\w#]+\([^\n]*-> tsonic_runtime::sequence::Sequence</);
     // The request and response are still at Start. No user finally
     // runs there, so their failure destinations need a structural check.
-    const retry = code.slice(code.indexOf("if let Err(error) = tsonic_runtime::TryRelease"));
+    const retry = code.slice(code.indexOf("if let Err(ts0_error) = tsonic_runtime::TryRelease"));
     const end = "tsonic_runtime::TryRelease::try_release";
     const response = retry.slice(0, retry.indexOf(end, retry.indexOf(end) + 1));
     assert.match(response, /break 'catch\d+ error/);
     const request = retry.slice(response.length, retry.indexOf("break 'step"));
-    assert.match(request, /try_release[^]*try_release[^]*return Err\(error\)/);
+    assert.match(request, /try_release[^]*try_release[^]*return Err\(ts0_error\)/);
     runClient(project, `
 fn main() {
     tsonic_runtime::start::enter(|| {

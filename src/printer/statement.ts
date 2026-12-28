@@ -49,7 +49,7 @@ export function statement(out: mut<Writer>, tree: Tree, row: Statement): void {
     if (is<Handled>(row)) return handled(out, tree, row);
     if (is<Guarded>(row)) return guarded(out, tree, row);
     if (is<ErrorValue>(row)) {
-        out.text("let error = ");
+        out.text("let ts0_error = ");
         expression(out, tree, row.value);
         out.text(";");
         return;
@@ -113,7 +113,7 @@ function guarded(out: mut<Writer>, tree: Tree, row: Guarded): void {
     if (failed !== null) out.text("match ");
     printExpression(out, tree, is<Assign>(action) ? action.value : is<Pair>(action) ? action.value : action.value, false);
     if (failed === null) return out.text(manual ? "?) };" : "?;");
-    out.text(row.completes ? " { Ok(value) => value, Err(error) => " : " { Ok(_) => unreachable!(), Err(error) => ");
+    out.text(row.completes ? " { Ok(value) => value, Err(ts0_error) => " : " { Ok(_) => unreachable!(), Err(ts0_error) => ");
     block(out, tree, failed);
     out.text(manual ? " }) };" : " };");
 }
@@ -214,7 +214,7 @@ function returned(out: mut<Writer>, tree: Tree, row: Return): void {
     if (row.failure) out.text(" Err(");
     else if (row.success) out.text(" Ok(");
     const value = row.value;
-    if (value === null && row.failure) out.text("error");
+    if (value === null && row.failure) out.text("ts0_error");
     else if (value !== null) {
         if (!row.success && !row.failure) out.text(" ");
         expression(out, tree, value);
@@ -224,9 +224,9 @@ function returned(out: mut<Writer>, tree: Tree, row: Return): void {
 
 function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
     const label = decimal(row.label);
-    out.text("let (route");
+    out.text("let (ts0_route");
     out.text(label);
-    out.text(", _pending");
+    out.text(", ts0_pending");
     out.text(label);
     out.text("): (u32, Option<tsonic_runtime::Failure>) = 'finish");
     out.text(label);
@@ -239,7 +239,7 @@ function finalized(out: mut<Writer>, tree: Tree, row: Finalized): void {
 
 function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
     const label = decimal(row.label);
-    out.text("match route");
+    out.text("match ts0_route");
     out.text(label);
     out.text(" {");
     out.depth += 1;
@@ -250,7 +250,7 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
         out.text(decimal(arm.number));
         out.text(" => { ");
         if (arm.error) {
-            out.text("let error = _pending");
+            out.text("let ts0_error = ts0_pending");
             out.text(label);
             out.text(".expect(\"waiting error\"); ");
         }
@@ -266,8 +266,8 @@ function cases(out: mut<Writer>, tree: Tree, row: Cases): void {
 
 function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
     out.text("return tsonic_runtime::task::Delivery::");
-    if (row.closed) out.text(row.failed ? "Closed(Err(error));" : "Closed(Ok(()));");
-    else if (row.failed) out.text("Failed(error);");
+    if (row.closed) out.text(row.failed ? "Closed(Err(ts0_error));" : "Closed(Ok(()));");
+    else if (row.failed) out.text("Failed(ts0_error);");
     else {
         out.text("Delivered(");
         const value = row.value;
@@ -278,17 +278,17 @@ function finish(out: mut<Writer>, tree: Tree, row: Finish): void {
 }
 
 function endings(out: mut<Writer>, tree: Tree, row: Endings): void {
-    out.text("let mut last_end = None;");
+    out.text("let mut ts0_last_end = None;");
     out.line();
     sequence(out, tree, row.body);
-    out.text("if let Some(error) = last_end ");
+    out.text("if let Some(ts0_error) = ts0_last_end ");
     block(out, tree, row.failed);
 }
 
 function end(out: mut<Writer>, tree: Tree, row: End): void {
     const value = row.value;
     const failed = row.failed;
-    if (failed !== null) out.text("if let Err(error) = ");
+    if (failed !== null) out.text("if let Err(ts0_error) = ");
     if (value === null) out.text("_closed");
     else {
         out.text("tsonic_runtime::TryRelease::try_release(");
@@ -299,7 +299,7 @@ function end(out: mut<Writer>, tree: Tree, row: End): void {
     else if (row.remember) {
         out.text(" { ");
         sequence(out, tree, failed);
-        out.text("last_end = Some(error); }");
+        out.text("ts0_last_end = Some(ts0_error); }");
     }
     else {
         out.text(" ");
@@ -366,7 +366,7 @@ function request(out: mut<Writer>, tree: Tree, row: Request): void {
     block(out, tree, row.exits.exhausted);
     out.text(",");
     out.line();
-    out.text(row.exits.failed === null ? "tsonic_runtime::sequence::Advance::Failed(_) => " : "tsonic_runtime::sequence::Advance::Failed(error) => ");
+    out.text(row.exits.failed === null ? "tsonic_runtime::sequence::Advance::Failed(_) => " : "tsonic_runtime::sequence::Advance::Failed(ts0_error) => ");
     failureExit(out, tree, row.exits.failed);
     out.text(",");
     out.line();
@@ -392,7 +392,7 @@ function delivery(out: mut<Writer>, tree: Tree, row: Delivery): void {
     out.line();
     out.text("tsonic_runtime::task::Delivery::Delivered(value) => value,");
     out.line();
-    out.text(row.failed === null ? "tsonic_runtime::task::Delivery::Failed(_) => " : "tsonic_runtime::task::Delivery::Failed(error) => ");
+    out.text(row.failed === null ? "tsonic_runtime::task::Delivery::Failed(_) => " : "tsonic_runtime::task::Delivery::Failed(ts0_error) => ");
     failureExit(out, tree, row.failed);
     out.text(",");
     out.line();
@@ -476,13 +476,13 @@ function pause(out: mut<Writer>, row: Pause): void {
     out.text(decimal(row.target));
     out.text(" (");
     out.text(decimal(row.number));
-    out.text(row.failure ? "u32, Some(error));" : "u32, None);");
+    out.text(row.failure ? "u32, Some(ts0_error));" : "u32, None);");
 }
 
 function caught(out: mut<Writer>, row: CatchError): void {
     out.text("break 'catch");
     out.text(decimal(row.target.position));
-    out.text(" error;");
+    out.text(" ts0_error;");
 }
 
 function give(out: mut<Writer>, tree: Tree, row: Offer): void {
@@ -544,7 +544,7 @@ function visit(out: mut<Writer>, tree: Tree, row: Visit): void {
     if (row.routes.count === 0) out.text("Ok(core::ops::ControlFlow::Break(())) => (),");
     else exits(out, tree, row);
     out.line();
-    out.text(request.exits.failed === null ? "Err(_) => " : "Err(error) => ");
+    out.text(request.exits.failed === null ? "Err(_) => " : "Err(ts0_error) => ");
     failureExit(out, tree, request.exits.failed);
     out.depth -= 1;
     out.line();
@@ -558,7 +558,7 @@ function exits(out: mut<Writer>, tree: Tree, row: Visit): void {
         out.line();
         out.text("Ok(core::ops::ControlFlow::Break((");
         out.text(decimal(transfer.number));
-        out.text(transfer.error ? ", Some(error)))) => " : ", None))) => ");
+        out.text(transfer.error ? ", Some(ts0_error)))) => " : ", None))) => ");
         block(out, tree, transfer.body);
         out.text(",");
     }
@@ -583,7 +583,7 @@ function relay(out: mut<Writer>, tree: Tree, row: Visit, offer: Offer): void {
     failureExit(out, tree, offer.closed);
     out.text(" },");
     out.line();
-    out.text(request.exits.failed === null ? "Err(_) => " : "Err(error) => ");
+    out.text(request.exits.failed === null ? "Err(_) => " : "Err(ts0_error) => ");
     failureExit(out, tree, request.exits.failed);
     out.depth -= 1;
     out.line();
@@ -596,5 +596,5 @@ function depart(out: mut<Writer>, tree: Tree, row: Depart): void {
     }
     out.text("return core::ops::ControlFlow::Break((");
     out.text(decimal(row.number));
-    out.text(row.error ? "u32, Some(error)))" : "u32, None::<tsonic_runtime::Failure>))");
+    out.text(row.error ? "u32, Some(ts0_error)))" : "u32, None::<tsonic_runtime::Failure>))");
 }

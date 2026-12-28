@@ -207,6 +207,6 @@ export function run(): void {
         const method = text.match(/fn clear\([^\n]*\)[^{]*\{[\s\S]*?\n    \}/);
         assert.ok(method, text);
         assert.equal(method[0].includes("Result<"), failing, method[0]);
-        assert.equal(method[0].includes("return Err(error)"), failing, method[0]);
+        assert.equal(method[0].includes("return Err(ts0_error)"), failing, method[0]);
     }
 });

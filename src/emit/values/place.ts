@@ -125,7 +125,7 @@ function entry(tree: mut<Tree>, frame: Frame, step: EntryStep, value: Id<Express
     const item = write ? "tsonic_runtime::map::value_mut" : "tsonic_runtime::map::value";
     const name = step.key ? "tsonic_runtime::map::key" : item;
     const run = tree.expressions.run(args);
-    const pointerToEntry = tree.expressions.add(new Builtin(name, run, false));
+    const pointerToEntry = tree.verified(new Builtin(name, run, false));
     return tree.expressions.add(new Load(pointerToEntry, false));
 }
 

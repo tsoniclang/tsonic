@@ -391,7 +391,7 @@ export function run(n: int32): int32 {
 }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /Err\(error\) => \{[\s\S]*?Release::release\([\s\S]*?break 'catch/);
+    assert.match(text, /Err\(ts0_error\) => \{[\s\S]*?Release::release\([\s\S]*?break 'catch/);
 });
 
 test("a sparse static with nullable text never drops the original zero in const evaluation", () => {

@@ -35,7 +35,7 @@ export function scope(tree: Tree, id: Id<Expression>): boolean {
     const row = tree.expressions.at(id);
     if (is<Address>(row)) {
         const place = tree.expressions.at(row.place);
-        if (!row.reference && is<Load>(place) && !place.boxed) return rawPlace(tree, place.pointer);
+        if (!row.reference && is<Load>(place) && !place.boxed) return scope(tree, place.pointer);
         return rawPlace(tree, row.place);
     }
     if (is<Cloned>(row)) return rawPlace(tree, row.value);

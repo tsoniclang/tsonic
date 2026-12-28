@@ -512,7 +512,7 @@ test("an impossible success diverges before a branch rejoins its sibling", () =>
     `);
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
-    assert.match(body, /Ok\(_\) => unreachable!\(\), Err\(error\) =>/);
+    assert.match(body, /Ok\(_\) => unreachable!\(\), Err\(ts0_error\) =>/);
 });
 
 test("a record created inside a choice keeps the same backing for its later end", () => {
