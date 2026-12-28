@@ -117,3 +117,33 @@ Check with Node's independent decoder and the common reader, including
 empty, incompressible, repeated, non-ASCII, multiple-block and streamed
 inputs, extreme levels, exact boundaries and tiny delivery chunks.
 The stream need not match another encoder byte for byte.
+
+### Brotli reader state
+
+Route brotliDecompress through the shared Codec. Keep the bit cursor in
+brotli/bits.ts. A read that runs out of input preserves only the bytes
+of the incomplete field and its original bit offset. Commit one header,
+prefix description, context-map run, switch, symbol or length pair at a
+time. Check fill before advancing to the next byte. Keep body delivery,
+copy progress and the static dictionary independent of the cursor.
+
+Use the common canonical Codes tables in brotli/prefix.ts. Apply the
+Brotli code-length order and repeat rules before construction. Single
+symbols consume no data bits. Read and commit the three independent
+block categories, mode list, two context maps and their trees in wire
+order. A category changes only on a complete switch. A context-map
+run cannot cross its declared size. Invert move-to-front once.
+
+In brotli/reader.ts finish declared insertions before reading a distance.
+A command that fills the meta-block never reads a distance. For ordinary
+copies, update eligible recent offsets once. For a dictionary reference,
+apply the tables in data.ts and transforms.ts and save the transformed
+bytes until drained. Use the context tables in contexts.ts and the last
+two delivered bytes for every literal. Check all declared lengths,
+reserved bits, block counts, window limits and the final stream boundary.
+Do not retain the caller's bytes.
+
+Compare with Node for stored, simple and complex codes, dictionary text,
+different modes, one-byte input, bounded output and a copy spanning
+calls. Reject incomplete final streams, bad fill, invalid prefixes,
+out-of-range context runs and missing dictionary transforms.
