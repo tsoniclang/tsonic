@@ -46,8 +46,8 @@ export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | 
 export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 | null {
     if (data.count === 0) return 0;
     const lease = port.acquire();
-    if (position !== null) return writeAt(lease.descriptor(), data, position);
-    if (is<SafeFileHandle>(lease.file())) return writeSome(lease.descriptor(), data);
+    if (position !== null) return writeAt(lease.descriptor(), data, position) ?? 0;
+    if (is<SafeFileHandle>(lease.file())) return writeSome(lease.descriptor(), data) ?? 0;
     return uint32(socket(lease).Send(data, SocketFlags.None()));
 }
 
