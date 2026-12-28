@@ -1,10 +1,10 @@
 // Owns the changes of the list of a URLSearchParams.
 import { URLSearchParamsEntry } from "./query";
 
-export function removeName(list: mut<URLSearchParamsEntry[]>, name: string): void {
+export function removeName(list: mut<URLSearchParamsEntry[]>, name: string, value: string | null): void {
     let i: uint32 = 0;
     while (i < list.count) {
-        if (list[i].name === name) list.remove(i);
+        if (list[i].name === name && (value === null || list[i].value === value)) list.remove(i);
         else i += 1;
     }
 }
@@ -27,20 +27,25 @@ export function setName(list: mut<URLSearchParamsEntry[]>, name: string, value: 
     if (!found) list.add(new URLSearchParamsEntry(name, value));
 }
 
+// A surrogate pair sorts before BMP scalars above the surrogate range.
+function key(code: uint32): uint32 {
+    return code >= 0xE000 && code <= 0xFFFF ? code + 0x110000 : code;
+}
+
 function comesBefore(a: string, b: string): boolean {
     let left = a.start;
     let right = b.start;
     while (left !== a.end && right !== b.end) {
         const first = left.code ?? 0;
         const second = right.code ?? 0;
-        if (first !== second) return first < second;
+        if (first !== second) return key(first) < key(second);
         left = left.next() ?? a.end;
         right = right.next() ?? b.end;
     }
     return left === a.end && right !== b.end;
 }
 
-// By name, in UTF-8 order. Entries of one name keep their order.
+// By name, in UTF-16 order. Entries of one name keep their order.
 export function sortByName(list: mut<URLSearchParamsEntry[]>): void {
     for (let i: uint32 = 1; i < list.count; i += 1) {
         let j = i;

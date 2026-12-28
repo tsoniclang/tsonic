@@ -1,5 +1,5 @@
 // Owns the percent-encode sets of the URL Standard.
-import { addEscape, escapedByte } from "common:text/hex";
+import { addEscape, escapedByte } from "../text/hex";
 import { addUtf8, decodeUtf8, finishUtf8, Utf8State } from "../text/utf8";
 
 export const controlSet: int32 = 0;

@@ -1,177 +1,120 @@
-import { parseUrl } from "./url/parser";
-import { URLSearchParamsEntry, parseForm, writeForm } from "./url/query";
-import { removeName, setName, sortByName } from "./url/list";
-import { UrlRecord, hostText, originText, pathText, serializePath } from "./url/record";
+import { parseUrl, required, relative, origin } from "common:url/parser";
+import { Parameters, standalone } from "common:url/params";
+import { UrlRecord, hostText, pathText, serialize } from "common:url/record";
+import type { Address } from "common:url/endpoint";
 import {
-    setHash, setHost, setPassword, setPathname, setPort, setProtocol, setSearch, setUsername
-} from "./url/setters";
+    setHash, setHost, setPassword, setPathname, setPort, setProtocol, setUsername
+} from "common:url/setters";
 
 import { formatLegacy, parseLegacy, resolveLegacy, decodeComponent } from "./url/legacy";
-import { cleaned } from "./url/authority";
-import { parseHost, unicodeHost } from "./url/host";
+import { cleaned } from "common:url/authority";
+import { parseHost, unicodeHost } from "common:url/address";
 import { addEscape } from "common:text/hex";
-import { textOfBytes } from "./url/percent";
+import { textOfBytes } from "common:url/percent";
 import { resolve as resolvePath } from "./path";
-import { Authority, Location, URLHandle, URLSearchParamsHandle } from "./url/params";
+import { Document, document, sharedList } from "./url/params";
 import { HttpUrlOptions, LegacyUrl, QueryEntry } from "./url/parts";
 export { QueryEntry, HttpUrlOptions, LegacyUrl } from "./url/parts";
 
-function pairs(entries: Slice<URLSearchParamsEntry>): string[] {
-    let items: string[] = [];
-    items.reserve(2 * entries.count);
-    for (const entry of entries) {
-        items.add(entry.name);
-        items.add(entry.value);
-    }
-    return move(items);
-}
-
-function parameters(text: string): string[] {
-    const start = text.start.after("?") ?? text.start;
-    return pairs(parseForm(text.slice(start)));
-}
-
 export class URLSearchParams implements Copyable {
-    private readonly native: URLSearchParamsHandle;
+    private readonly state: Shared<Mutex<Parameters>>;
 
-    constructor() { this.native = new URLSearchParamsHandle([]); }
-    constructor(init: string | null) { this.native = new URLSearchParamsHandle(parameters(init ?? "")); }
-    constructor(handle: owned<URLSearchParamsHandle>) { this.native = move(handle); }
+    constructor() { this.state = sharedList(new Parameters([], null)); }
+    constructor(init: string | null) { this.state = sharedList(new Parameters(standalone(init ?? ""), null)); }
+    constructor(state: owned<Shared<Mutex<Parameters>>>) { this.state = move(state); }
 
-    private records(): URLSearchParamsEntry[] {
-        let result: URLSearchParamsEntry[] = [];
-        result.reserve(this.size());
-        for (let i: uint32 = 0; i < this.size(); i += 1) {
-            result.add(new URLSearchParamsEntry(this.native.name(i), this.native.value(i)));
-        }
-        return move(result);
+    append(name: string, value: string): void {
+        using guard = this.state.value.lock();
+        guard.value.append(name, value);
     }
-
-    append(name: string, value: string): void { this.native.append(name, value); }
 
     delete(name: string): void {
-        let entries = this.records();
-        removeName(entries, name);
-        this.native.replace(pairs(entries), true);
+        using guard = this.state.value.lock();
+        guard.value.remove(name, null);
     }
 
     delete(name: string, value: string): void {
-        let entries = this.records();
-        let i: uint32 = 0;
-        while (i < entries.count) {
-            if (entries[i].name === name && entries[i].value === value) entries.remove(i);
-            else i += 1;
-        }
-        this.native.replace(pairs(entries), true);
+        using guard = this.state.value.lock();
+        guard.value.remove(name, value);
     }
 
     get(name: string): string | null {
-        for (let i: uint32 = 0; i < this.size(); i += 1) {
-            if (this.native.name(i) === name) return this.native.value(i);
-        }
-        return null;
+        using guard = this.state.value.lock();
+        return guard.value.get(name);
     }
 
     getAll(name: string): string[] {
-        let result: string[] = [];
-        for (let i: uint32 = 0; i < this.size(); i += 1) {
-            if (this.native.name(i) === name) result.add(this.native.value(i));
-        }
-        return move(result);
+        using guard = this.state.value.lock();
+        return guard.value.getAll(name);
     }
 
     has(name: string): boolean {
-        for (let i: uint32 = 0; i < this.size(); i += 1) if (this.native.name(i) === name) return true;
-        return false;
+        using guard = this.state.value.lock();
+        return guard.value.has(name, null);
     }
 
     has(name: string, value: string): boolean {
-        for (let i: uint32 = 0; i < this.size(); i += 1) {
-            if (this.native.name(i) === name && this.native.value(i) === value) return true;
-        }
-        return false;
+        using guard = this.state.value.lock();
+        return guard.value.has(name, value);
     }
 
     set(name: string, value: string): void {
-        let entries = this.records();
-        setName(entries, name, value);
-        this.native.replace(pairs(entries), true);
+        using guard = this.state.value.lock();
+        guard.value.set(name, value);
     }
 
     sort(): void {
-        let entries = this.records();
-        sortByName(entries);
-        this.native.replace(pairs(entries), true);
+        using guard = this.state.value.lock();
+        guard.value.sort();
     }
 
-    size(): uint32 { return this.native.count(); }
-    toString(): string { return writeForm(this.records()); }
+    size(): uint32 {
+        using guard = this.state.value.lock();
+        return guard.value.size();
+    }
 
     keys(): string[] {
-        let result: string[] = [];
-        result.reserve(this.size());
-        for (let i: uint32 = 0; i < this.size(); i += 1) result.add(this.native.name(i));
-        return move(result);
+        using guard = this.state.value.lock();
+        return guard.value.keys();
     }
 
     values(): string[] {
-        let result: string[] = [];
-        result.reserve(this.size());
-        for (let i: uint32 = 0; i < this.size(); i += 1) result.add(this.native.value(i));
-        return move(result);
+        using guard = this.state.value.lock();
+        return guard.value.values();
+    }
+
+    toString(): string {
+        using guard = this.state.value.lock();
+        return guard.value.toString();
     }
 
     entries(): QueryEntry[] {
         let result: QueryEntry[] = [];
-        result.reserve(this.size());
-        for (let i: uint32 = 0; i < this.size(); i += 1) {
-            result.add(new QueryEntry(this.native.name(i), this.native.value(i)));
-        }
+        using guard = this.state.value.lock();
+        result.reserve(guard.value.size());
+        for (const entry of guard.value.list) result.add(new QueryEntry(entry.name, entry.value));
         return move(result);
     }
 }
 
-function required(input: string, base: UrlRecord | null): UrlRecord {
-    const parsed = parseUrl(input, base);
-    if (parsed === null) throw new Error("ERR_INVALID_URL: Invalid URL");
-    return move(parsed);
-}
-
-function refreshed(handle: URLHandle, query: string | null): string[] {
-    if (handle.parameters() === null) return [];
-    return pairs(parseForm(query ?? ""));
-}
-
-function replace(handle: URLHandle, record: UrlRecord): void {
-    const origin = new Authority(record.scheme, record.username, record.password, record.host, record.port);
-    const location = new Location(pathText(record), record.opaque !== null, record.query, record.fragment,
-        refreshed(handle, record.query));
-    handle.replace(move(origin), move(location));
-}
-
-export class URL implements Copyable {
-    private readonly native: URLHandle;
+export class URL implements Address, Copyable {
+    private readonly state: Shared<Mutex<Document>>;
 
     constructor(input: string) {
-        this.native = new URLHandle();
-        replace(this.native, required(input, null));
+        this.state = document(required(input, null));
     }
 
     constructor(input: string, base: string | null) {
-        this.native = new URLHandle();
-        if (base === null) replace(this.native, required(input, null));
-        else replace(this.native, required(input, required(base, null)));
+        if (base === null) this.state = document(required(input, null));
+        else this.state = document(required(input, required(base, null)));
     }
-
-    constructor(handle: owned<URLHandle>) { this.native = move(handle); }
 
     static canParse(input: string): boolean {
         return parseUrl(input, null) !== null;
     }
 
     static canParse(input: string, base: string): boolean {
-        const parsed = parseUrl(base, null);
-        return parsed !== null && parseUrl(input, parsed) !== null;
+        return relative(input, base);
     }
 
     static parse(input: string): URL | null {
@@ -190,126 +133,118 @@ export class URL implements Copyable {
         }
     }
 
-    private authority(): UrlRecord {
-        let url = new UrlRecord(this.native.scheme());
-        url.username = this.native.username();
-        url.password = this.native.password();
-        url.host = this.native.host();
-        url.port = this.native.port();
-        if (this.native.opaque()) url.opaque = "";
-        return move(url);
-    }
-
-    private save(url: UrlRecord): void {
-        this.native.setAuthority(new Authority(url.scheme, url.username, url.password, url.host, url.port));
-    }
-
-    private query(): string | null {
-        const handle = this.native.parameters();
-        if (handle === null || !handle.changed()) return this.native.query();
-        if (handle.count() === 0) return null;
-        return new URLSearchParams(move(handle)).toString();
-    }
-
     href(): string {
-        let url = this.authority();
-        url.fragment = this.native.fragment();
-        return serializePath(url, this.query(), this.native.path());
+        using guard = this.state.value.lock();
+        return serialize(guard.value.record, guard.value.query());
     }
 
-    setHref(value: string): void { replace(this.native, required(value, null)); }
-
-    origin(): string {
-        if (this.native.scheme() === "blob") {
-            const inner = parseUrl(this.pathname(), null);
-            if (inner !== null && (inner.scheme === "http" || inner.scheme === "https")) return originText(inner);
-        }
-        return originText(this.authority());
+    setHref(value: string): void {
+        const record = required(value, null);
+        using guard = this.state.value.lock();
+        guard.value.href(move(record));
     }
 
     searchParams(): URLSearchParams {
-        const current = this.native.parameters();
-        if (current !== null) return new URLSearchParams(move(current));
-        return new URLSearchParams(this.native.attach(pairs(parseForm(this.native.query() ?? ""))));
+        using guard = this.state.value.lock();
+        return new URLSearchParams(copy(guard.value.parameters));
     }
 
-    protocol(): string { return this.native.scheme() + ":"; }
-    username(): string { return this.native.username(); }
-    password(): string { return this.native.password(); }
-    hostname(): string { return this.native.host() ?? ""; }
-    host(): string { return hostText(this.authority()); }
+    origin(): string {
+        using guard = this.state.value.lock();
+        return origin(guard.value.record);
+    }
+
+    protocol(): string {
+        using guard = this.state.value.lock();
+        return guard.value.record.scheme + ":";
+    }
+
+    username(): string {
+        using guard = this.state.value.lock();
+        return guard.value.record.username;
+    }
+
+    password(): string {
+        using guard = this.state.value.lock();
+        return guard.value.record.password;
+    }
+
+    hostname(): string {
+        using guard = this.state.value.lock();
+        return guard.value.record.host ?? "";
+    }
+
+    host(): string {
+        using guard = this.state.value.lock();
+        return hostText(guard.value.record);
+    }
+
+    pathname(): string {
+        using guard = this.state.value.lock();
+        return pathText(guard.value.record);
+    }
 
     port(): string {
-        const value = this.native.port();
+        using guard = this.state.value.lock();
+        const value = guard.value.record.port;
         return value === null ? "" : `${value}`;
     }
 
-    pathname(): string { return this.native.path(); }
-
     search(): string {
-        const query = this.query() ?? "";
+        using guard = this.state.value.lock();
+        const query = guard.value.query() ?? "";
         return query.isEmpty ? "" : "?" + query;
     }
 
     hash(): string {
-        const fragment = this.native.fragment() ?? "";
+        using guard = this.state.value.lock();
+        const fragment = guard.value.record.fragment ?? "";
         return fragment.isEmpty ? "" : "#" + fragment;
     }
 
+    setSearch(value: string): void {
+        using guard = this.state.value.lock();
+        guard.value.search(value);
+    }
+
     setProtocol(value: string): void {
-        let url = this.authority();
-        setProtocol(url, value);
-        this.save(url);
+        using guard = this.state.value.lock();
+        setProtocol(guard.value.record, value);
     }
 
     setUsername(value: string): void {
-        let url = this.authority();
-        setUsername(url, value);
-        this.save(url);
+        using guard = this.state.value.lock();
+        setUsername(guard.value.record, value);
     }
 
     setPassword(value: string): void {
-        let url = this.authority();
-        setPassword(url, value);
-        this.save(url);
+        using guard = this.state.value.lock();
+        setPassword(guard.value.record, value);
     }
 
     setHost(value: string): void {
-        let url = this.authority();
-        setHost(url, value, false);
-        this.save(url);
+        using guard = this.state.value.lock();
+        setHost(guard.value.record, value, false);
     }
 
     setHostname(value: string): void {
-        let url = this.authority();
-        setHost(url, value, true);
-        this.save(url);
+        using guard = this.state.value.lock();
+        setHost(guard.value.record, value, true);
     }
 
     setPort(value: string): void {
-        let url = this.authority();
-        setPort(url, value);
-        this.save(url);
+        using guard = this.state.value.lock();
+        setPort(guard.value.record, value);
     }
 
     setPathname(value: string): void {
-        if (this.native.opaque()) return;
-        let url = new UrlRecord(this.native.scheme());
-        url.host = this.native.host();
-        setPathname(url, value);
-        this.native.setPath(pathText(url));
-    }
-
-    setSearch(value: string): void {
-        let url = new UrlRecord(this.native.scheme());
-        setSearch(url, value);
-        this.native.setQuery(url.query, refreshed(this.native, url.query));
+        using guard = this.state.value.lock();
+        setPathname(guard.value.record, value);
     }
 
     setHash(value: string): void {
-        let url = new UrlRecord(this.native.scheme());
-        setHash(url, value);
-        this.native.setFragment(url.fragment);
+        using guard = this.state.value.lock();
+        setHash(guard.value.record, value);
     }
 
     toString(): string { return this.href(); }

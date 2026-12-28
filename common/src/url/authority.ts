@@ -1,5 +1,5 @@
 // Owns the reading of the input, the scheme, and the authority: user, password, host and port.
-import { parseHost } from "./host";
+import { parseHost } from "./address";
 import { addEncoded, textOfBytes, userinfoSet } from "./percent";
 import { parsePathStart } from "./path";
 import { defaultPort, isSpecial, UrlRecord } from "./record";

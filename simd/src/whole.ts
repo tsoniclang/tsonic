@@ -1,15 +1,14 @@
-import { Vector, storage } from "./vector";
+import { Vector } from "./vector";
 
 type Whole = int8 | int16 | int32 | int64 | uint8 | uint16 | uint32 | uint64;
-
-declare function intersection<T extends Whole, N extends comptime<uint32>>(a: T[N], b: T[N]): T[N];
-declare function leftShift<T extends Whole, N extends comptime<uint32>>(a: T[N], distance: uint32): T[N];
-declare function limitedSum<T extends Whole, N extends comptime<uint32>>(a: T[N], b: T[N], kind: uint8): T[N];
 
 export function bitAnd<T extends Whole, N extends comptime<uint32>>(
     left: Vector<T, N>, right: Vector<T, N>
 ): Vector<T, N> {
-    return new Vector<T, N>(intersection<T, N>(left.lanes(), right.lanes()));
+    let a = left.lanes();
+    const b = right.lanes();
+    for (let i: uint32 = 0; i < N; i += 1) a[i] = a[i] & b[i];
+    return new Vector<T, N>(a);
 }
 
 export function bitOr<T extends Whole, N extends comptime<uint32>>(
@@ -43,7 +42,9 @@ export function shiftLeft<T extends Whole, N extends comptime<uint32>>(
 ): Vector<T, N> {
     const zero: T = 0;
     const checkedDistance = zero << distance;
-    return new Vector<T, N>(leftShift<T, N>(left.lanes(), distance));
+    let a = left.lanes();
+    for (let i: uint32 = 0; i < N; i += 1) a[i] = a[i] << distance;
+    return new Vector<T, N>(a);
 }
 
 export function shiftRight<T extends Whole, N extends comptime<uint32>>(
@@ -69,11 +70,17 @@ export function shiftRightUnsigned<T extends Whole, N extends comptime<uint32>>(
 export function saturatingAdd<T extends Whole, N extends comptime<uint32>>(
     left: Vector<T, N>, right: Vector<T, N>
 ): Vector<T, N> {
-    return new Vector<T, N>(limitedSum<T, N>(left.lanes(), right.lanes(), storage<T>(0)));
+    return saturate<T, N>(left, right, false);
 }
 
 export function saturatingSubtract<T extends Whole, N extends comptime<uint32>>(
     left: Vector<T, N>, right: Vector<T, N>
+): Vector<T, N> {
+    return saturate<T, N>(left, right, true);
+}
+
+function saturate<T extends Whole, N extends comptime<uint32>>(
+    left: Vector<T, N>, right: Vector<T, N>, subtract: boolean
 ): Vector<T, N> {
     const zero: T = 0;
     const ones: T = ~zero;
@@ -84,9 +91,10 @@ export function saturatingSubtract<T extends Whole, N extends comptime<uint32>>(
     for (let i: uint32 = 0; i < N; i += 1) {
         const x = a[i];
         const y = b[i];
-        const result = x - y;
-        if (y < zero && result < x) a[i] = maximum;
-        else if (y > zero && result > x) a[i] = minimum;
+        const result = subtract ? x - y : x + y;
+        const increases = subtract ? y < zero : y > zero;
+        if (increases && result < x) a[i] = maximum;
+        else if (!increases && result > x) a[i] = minimum;
         else a[i] = result;
     }
     return new Vector<T, N>(a);

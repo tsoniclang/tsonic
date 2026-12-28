@@ -1,5 +1,5 @@
 // Owns IPv4 addresses as the URL Standard reads them: decimal, octal or hexadecimal parts, and one to four of them.
-import { hexValue } from "common:text/hex";
+import { hexValue } from "../text/hex";
 
 // Numbers above this are all too large for an address, so they need not be exact.
 const tooLarge: uint64 = 0x1_0000_0000;
