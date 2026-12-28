@@ -407,3 +407,34 @@ with a null code.
 Check an unused request, private and public names that coincide,
 a second package, a failing factory, wrong field mutability, a missing
 code case, an accidental cycle and two callers of the same implementation.
+
+### 24.2. The runtime type and constructors
+
+Use the result of the selected report factory as Failure in every module
+of the program, including the runtime. In the emitted project supply
+the fault module as a typed tree. Its Failure binding names that one
+result. Never patch an installed file. The command must not then copy
+a second fault module to the same path. Keep a single source of truth
+for the output file list. Preserve the existing runtime entry names
+for operations with a static source position. Convert that position
+to owned text when making the report. Never convert a dynamic place
+to a literal. A plain error calls the factory with absent detail. Use
+the same factory for the two-input constructor used inside the runtime.
+A handler moves the existing report, including its offered flag.
+
+Write the host operation as a typed function accepting the original
+four arguments in order and raising that same report. Validate the
+optional kind, require absence of a code if the kind is absent, and
+preserve the distinction between absence, integer zero and empty text.
+Use the checked host description's member order, the same ordered
+member query used by the supplier. Construct the selected nominal arm
+through the ordinary union operation. Never take the internal tag for
+an ordinal. Copy the borrowed code before the call returns. Invalid
+answers stop under §23.2. The function cannot return normally.
+The outer handler already receives the program's report. Do not turn
+it into a second native error or replace the original place.
+
+Check a plain error, a typed detail with no code, both code alternatives,
+a mismatched kind and code, an invalid ordinal, a caught and rethrown
+failure and an uncaught failure. Check a fixed result, a reply held
+under a ticket and a failed call against the same selected archive.
