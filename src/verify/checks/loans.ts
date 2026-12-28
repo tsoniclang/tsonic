@@ -48,13 +48,13 @@ import type { Rule } from "../effects/rule.js";
 import { without } from "../state/arms.js";
 import type { Scopes } from "../state/scopes.js";
 import type { Records } from "../places/records.js";
-import { join, pooled, promised } from "../places/supply.js";
+import { callLoans, collect, join, pooled } from "../places/supply.js";
 import { type Lending, noSupport, type Support, type SupportId } from "../state/supports.js";
 import { UseEvidence } from "../places/chains.js";
 import { endUses, loansIn, observe } from "../places/uses.js";
 import type { Departing } from "../effects/waiting.js";
 import { Closing } from "../obligations/closing.js";
-import { handoff, packed, returning, selfLoan } from "./handoffs.js";
+import { handoff, launched, packed, returning, selfLoan } from "./handoffs.js";
 import { Cells, loanCells } from "../state/inside.js";
 
 // What each loan depends on, and whether it can still be used.
@@ -143,7 +143,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Split>(row)) {
             this.operand(held, row.at, operation);
             const cells = this.ledger.storage.ofSlot(row.source);
-            this.collect(held, cells);
+            collect(this.ledger, held, cells, this.moved);
         }
         else if (is<Parts>(row)) shares(this.ledger, held, row, this.moved);
         else {
@@ -165,7 +165,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private hand(this: mut<Loans>, held: Lending, value: Taken, operation: OperationId): void {
         if (!is<Id<Slot>>(value) || this.refused) return;
         const cells = this.ledger.storage.ofSlot(value);
-        this.collect(held, cells);
+        collect(this.ledger, held, cells, this.moved);
         if (!persist(this.handover, this.ledger, this.moved, value, operation)) this.refused = true;
     }
     private useInputs(this: mut<Loans>, held: mut<Lending>, operation: OperationId): void {
@@ -215,7 +215,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private call(this: mut<Loans>, held: mut<Lending>, row: Call, operation: OperationId): void {
         this.handover.called(this.ledger, held, row);
         passed(this.handover, this.ledger, held, row);
-        promised(this.ledger, held, row, this.moved);
+        callLoans(this.ledger, held, row, this.moved);
         const use = elementUse(row.target);
         if (use !== null) this.elements(held, row, use, operation);
         else if (is<BuiltInTarget>(row.target) && row.target.operation.replaces()) this.replace(held, row, operation);
@@ -231,7 +231,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const value = inputOf(this.body, row, 1);
         if (is<Id<Slot>>(value)) {
             const cells = this.ledger.storage.ofSlot(value);
-            this.collect(held, cells);
+            collect(this.ledger, held, cells, this.moved);
             if (!this.refused) this.admit(reach, value, operation);
             if (this.ledger.lasting(reach)) this.keep(value, operation);
         }
@@ -374,13 +374,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
     }
 
-    private collect(this: mut<Loans>, held: Lending, cells: IdList<Region>): void {
-        for (let position: uint32 = 0; position < cells.count(); position += 1) {
-            const support = this.ledger.supportOf(held, cells.at(position));
-            join(this.ledger, this.moved, position, support);
-        }
-    }
-
     private lend(this: mut<Loans>, held: mut<Lending>, row: Borrow, operation: OperationId): void {
         const changes = row.access.mutable();
         let reach = this.go(held, row.place, operation);
@@ -416,7 +409,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const value = row.value;
         if (is<Id<Slot>>(value)) {
             const cells = this.ledger.storage.ofSlot(value);
-            this.collect(held, cells);
+            collect(this.ledger, held, cells, this.moved);
         }
         const reach = this.go(held, row.place, operation);
         if (reach === null) return;
@@ -507,6 +500,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             if (result !== null) this.fill(held, result, true);
         }
         else if (result !== null) this.fill(held, result, false);
+        else if (is<Call>(form) && this.ledger.evidence.launches(form.target)) {
+            const refusal = launched(this.ledger, held, this.moved, operation);
+            if (refusal !== null) this.blame.add(refusal);
+        }
         observe(this.ledger, held, operation, true);
         return this.charge(operation, reports);
     }

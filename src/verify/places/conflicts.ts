@@ -65,7 +65,7 @@ function strikeCell(ledger: mut<Ledger>, held: mut<Lending>, cell: RegionId, at:
         const entry = ledger.supports.entryAt(support, position);
         if (!cuts(ledger, cell, entry, at.region, touch) || !joint(ledger, held, at, cell, entry)) continue;
         if (follows(ledger, held, cell, support)) return;
-        if (ledger.guards.at(root.position) !== 0) {
+        if (ledger.guards.at(root.position) !== 0 || ledger.storage.untilJoin(cell)) {
             ledger.unlocked.append(root);
             return;
         }

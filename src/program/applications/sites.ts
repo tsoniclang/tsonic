@@ -1,3 +1,4 @@
+import { boundReceiver } from "../../source/facts.js";
 import type { Arena } from "../../base/identity/arena.js";
 import { ungroup } from "../../names/modules/resolution.js";
 import { IdList } from "../../base/identity/list.js";
@@ -479,6 +480,14 @@ export class BodyEvidence implements Evidence {
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         const rule = this.rules(target).input(input);
         return rule.normal.whole() || rule.failure.whole();
+    }
+
+    launches(target: Target): boolean {
+        if (!is<Id<ExternalKey>>(target)) return false;
+        const rules = this.rules(target);
+        if (rules.receiver === null || rules.parameterCount() !== 1) return false;
+        const bound = rules.parameter(0).bound;
+        return bound !== null && bound.same(boundReceiver);
     }
 
     // The loan that a lock takes stays in the guard, which the result says.

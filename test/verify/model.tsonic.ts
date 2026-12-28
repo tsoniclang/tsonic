@@ -190,6 +190,7 @@ export class Answers implements Evidence, SourceIndex {
     hook(): boolean { return this.releasing; }
     routine(): Span { return this.span(at(routines)); }
     replaces(target: Target, input: uint32): boolean { return true; }
+    launches(target: Target): boolean { return false; }
     keeps(target: Target, input: uint32): boolean { return false; }
     form(): BodyForm { return this.bodyForm; }
     isNever(type: TypeId): boolean { return false; }

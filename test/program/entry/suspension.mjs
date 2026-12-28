@@ -83,14 +83,31 @@ export function jobTests(compile, client) {
         const native = `attr(native({category:"owner", release:"platform"}), {
             spawn:[native({thread:"any", requires:"nothing", receiver:{escapes:"no"}}),{job:native({region:"receiver"})}]
         });
-        export declare class Group {spawn(job:owned<()=>void>):void;}`;
-        const entry = `import {Group} from "./native.ts";
+        export declare class Group {spawn(job:owned<()=>void>):void;}
+        attr(native({thread:"any", requires:"nothing"}), {body:native({region:"fresh"})});
+        export declare function scope(body:(s:Group)=>void):void;`;
+        const helper = `import {Group,scope} from "./native.ts";
             function named():void {}
             function run(s:Group,job:owned<()=>void>, other:owned<()=>void>):void {
                 other();
                 s.spawn(move(job));
             }
-            export function start(s:Group):void {run(s,() => {},named); run(s,named,named);}`;
+            export function start():void {scope(s=>{run(s,() => {},named); run(s,named,named);});}`;
+        compile(helper, {native, named:[], refused:["ORIGIN02"]});
+        const entry = `import {scope} from "./native.ts";
+            function named():void {}
+            function run(n:int32,job:()=>void, other:()=>void):void {
+                other();
+                job();
+            }
+            export function start():void {
+                scope(s=>{
+                    const job:()=>void=()=>{};
+                    run(1,job,named);
+                    run(2,named,named);
+                    s.spawn(move(job));
+                });
+            }`;
         assert.equal(client().forwarded(compile(entry, {native, named:[]})), 11);
     });
 }

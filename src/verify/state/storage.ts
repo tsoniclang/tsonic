@@ -43,6 +43,7 @@ export class Storage {
     private slots: Uint32Vector;
     // The names of shared fields.
     private names: TextIndex;
+    private jobs: RegionId | null;
     // An explicit comparison may observe a prefix of a recursive path.
     private readonly tested: uint32;
 
@@ -70,6 +71,7 @@ export class Storage {
             if (count > tested) tested = count;
         }
         this.tested = tested;
+        this.jobs = null;
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
             this.plain.append(slot.content.owned() && evidence.loanCount(slot.type) === 0 ? 1 : 0);
@@ -102,6 +104,19 @@ export class Storage {
         this.keep(region, null, 0, false);
         return this.refer(region, slot.type);
     }
+
+    // One cell in the group holds the union of the job loans on this path.
+    // It belongs to the body, outside all loop and branch scopes. It is
+    // distinct from the receiver loan and cannot be read through the token.
+    joined(this: mut<Storage>, token: SlotId): RegionId {
+        if (this.jobs !== null) return this.jobs;
+        const root = this.slot(token);
+        const cell = this.regions.field(root, 0);
+        this.jobs = cell;
+        return this.keep(cell, null, 0, false);
+    }
+
+    untilJoin(cell: RegionId): boolean { return this.jobs !== null && cell.same(this.jobs); }
 
     // The region holds a loan of a value of this type.
     private refer(this: mut<Storage>, region: RegionId, type: TypeId): RegionId {
@@ -318,6 +333,7 @@ export class Storage {
 
     // Whether only an instance knows the loans that the caller has put into the cell.
     unsaid(cell: RegionId): boolean {
+        if (this.untilJoin(cell)) return true;
         const type = this.typeOf(cell);
         return type !== null && this.evidence.openLoans(type);
     }

@@ -123,6 +123,8 @@ export interface Evidence {
     // Whether an external function or an operation of the language can replace the whole of what the input refers to, and
     // whether it keeps the input.
     replaces(target: Target, input: uint32): boolean;
+    // A launch hands its job to the enclosing group until the body returns.
+    launches(target: Target): boolean;
     keeps(target: Target, input: uint32): boolean;
     // Whether an external operation can fail, and whether any thread can run it.
     mayFail(external: ExternalId): boolean;

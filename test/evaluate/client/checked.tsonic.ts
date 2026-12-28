@@ -69,6 +69,7 @@ class Answers implements Evidence {
     routine(): Span { throw new Error("The body has no declaration"); }
     replaces(target: Target, input: uint32): boolean { return false; }
     // Nothing here waits, and no release can fail as far as these bodies are checked.
+    launches(target: Target): boolean { return false; }
     keeps(target: Target, input: uint32): boolean { return false; }
     form(): BodyForm { return ordinaryForm; }
     isNever(type: TypeId): boolean { return false; }

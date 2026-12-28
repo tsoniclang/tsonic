@@ -1,3 +1,4 @@
+import { boundFresh, boundReceiver } from "../../source/facts.js";
 import { IdList } from "../../base/identity/list.js";
 import { issueACCESS02, issueNUM03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -36,11 +37,14 @@ class Given implements ImplicitlyCopyable {
     readonly input: Destination;
     // Whether typing takes the call to change everything that a mutable input reaches. A contract says it more exactly.
     readonly exclusive: boolean;
+    // Only a bounded native call has sole use of a changing closure until it has finished.
+    joined: boolean;
     readonly site: NodeId;
 
     constructor(value: ExpressionId, grant: Grant, input: Destination, exclusive: boolean, site: NodeId) {
         this.site = site;
         this.exclusive = exclusive;
+        this.joined = false;
         this.value = value;
         this.grant = grant;
         this.input = input;
@@ -196,7 +200,12 @@ export class Apply implements ImplicitlyCopyable {
         if (receiver !== null && access !== null && access.mutable()) context.flow.exclusive(rows, receiver, site, reports);
         for (let i: uint32 = 0; i < count; i += 1) {
             const argument = invocation.site(context.bindings, target.target.declaration, i);
-            const next = new Given(given.pop(), target.grant(context, i), target.input(context, i), ordinary, argument);
+            let next = new Given(given.pop(), target.grant(context, i), target.input(context, i), ordinary, argument);
+            const external = target.target.header.external;
+            if (external !== null) {
+                const region = context.headers.rules(external).parameter(i).bound;
+                next.joined = region !== null && (region.same(boundReceiver) || region.same(boundFresh));
+            }
             const id = this.argument(context, rows, next, reports);
             if (id === null) valid = false;
             else inputs.append(id);
@@ -284,7 +293,7 @@ export class Apply implements ImplicitlyCopyable {
             ? !is<Faulty>(value.meaning) && given.input.fits(context, rows, source, value, reports)
                 && grant.direct(context, rows, value, source, reports)
             : grant.accepts(context, rows, value, reports) && given.input.fits(context, rows, source, value, reports)
-                && settled(context, rows, id, reports);
+                && (given.joined || settled(context, rows, id, reports));
         const site = context.bindings.syntax().span(this.invocation.call);
         if (grant.mode.mutable()) {
             if (given.exclusive) context.flow.exclusive(rows, id, site, reports);
