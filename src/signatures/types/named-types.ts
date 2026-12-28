@@ -90,7 +90,7 @@ export class NamedTypes {
         const application = is<TypeApplication>(data);
         const head = is<TypeApplication>(data) ? data.head.of(node) : node;
         if (target.isOnce()) return this.consuming(node, head, types, reports);
-        if (target.isComptimeOperation() || target.isConstructorBound() || target.isUnsafeClaim() || target.isThreadBound() || target.isCapability()) {
+        if (target.isComptimeOperation() || target.isConstructorBound() || target.isUnsafeClaim() || target.isThreadBound() || target.isMustNotSuspend() || target.isCapability()) {
             reports.report(Finding.plain(issueCAP01, syntax.span(head), null));
             return null;
         }

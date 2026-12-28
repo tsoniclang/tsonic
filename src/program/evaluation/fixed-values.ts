@@ -2,7 +2,7 @@
 import { Id } from "../../base/identity/id.js";
 import { IdList } from "../../base/identity/list.js";
 import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, type ConstantId, FilledConstant, PatternConstant,
-    ScalarConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
+    ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant } from "../../core/storage/constant.js";
 import type { ExternalId, InstanceId } from "../../core/storage/key.js";
 import { InstanceKey } from "../../core/storage/key.js";
 import { issueLINK08 } from "../../diagnostics/codes.js";
@@ -64,6 +64,7 @@ class FixedValues {
         if (is<PatternConstant>(left)) return is<PatternConstant>(right) && left.value.same(right.value);
         if (is<AbsentConstant>(left)) return is<AbsentConstant>(right);
         if (is<CallableConstant>(left)) return is<CallableConstant>(right) && sameTarget(left.target, right.target);
+        if (is<TypeKeyConstant>(left)) return is<TypeKeyConstant>(right) && left.subject.same(right.subject);
         if (is<StaticConstant>(left)) return is<StaticConstant>(right) && left.term.same(right.term);
         if (is<OpenNumber>(left)) return is<OpenNumber>(right) && left.same(right);
         if (is<AggregateConstant>(left)) {

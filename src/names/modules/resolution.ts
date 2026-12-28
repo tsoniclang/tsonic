@@ -13,7 +13,7 @@ import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { Captures } from "../declarations/captures.js";
-import type { CoreDeclaration } from "../declarations/core.js";
+import { CoreDeclaration } from "../declarations/core.js";
 import { spelling, type Declaration, type DeclarationId, nameId } from "../declarations/declaration.js";
 import { Inputs, moduleReceiver } from "../bindings/inputs.js";
 import { Operators, type Declarations } from "../bindings/members.js";
@@ -290,6 +290,10 @@ export class VisibleNames {
 
     receiverFamily(this: mut<VisibleNames>, owner: DeclarationId, site: NodeId, name: NodeId): void {
         const value = this.value(owner, name);
+        if (is<CoreDeclaration>(value) && value.isCloneOperation()) {
+            this.rows.values.exchange(site, value);
+            return;
+        }
         if (!is<Family>(value)) return;
         if (value.count() === 1) {
             if (moduleReceiver(this.syntax, this.syntax.definition(value.first.position))) this.rows.values.exchange(site, value);

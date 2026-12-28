@@ -72,10 +72,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private stored: OperationId | null;
     private writers: Uint32Vector;
 
-    constructor(course: Course, fallible: mut<Fallible>, conditions: Conditions, fillers: Fillers) {
+    constructor(course: Course, fallible: mut<Fallible>, conditions: Conditions, fillers: Fillers, request: Span | null) {
         const body: borrow<Body> = course.body;
         this.body = body;
-        this.records = new Records(body, course.evidence, course.judges());
+        this.records = new Records(body, course.evidence, course.judges(), request);
         this.fallible = fallible;
         this.standing = new Standing(body, this.records.scopes);
         this.conditions = conditions;

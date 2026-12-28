@@ -399,17 +399,32 @@ If a platform cannot perform a transfer, report the operation requiring it.
 
 **Caller storage.** A synchronous input loan gives no right to retain its backing across a suspension. Other code on the same thread can change or end it while the task waits. Apply [section 5](#5-what-lives-across-a-suspension) to carried rights even in a capture, interface value or cleanup-only use. Apply [section 9](#9-retention) to what an owned input hides.
 
-**Bodies.** A body is tied to its thread if it, or anything it calls, does one of these:
+**Bodies.** A body is tied to its thread if it, anything it calls, or anything it makes as a function or interface value, does one of these:
 
 | Operation | Related position |
 | --- | --- |
 | a call of an external operation that is not `independent` | the call |
-| a call through a function value that is not known, or through an interface | the call |
-| a release of a value with a function that is not known, or of an interface value | its declaration |
-| an operation of a list or a map that releases elements of that kind: `clear`, `resize`, `set` | the call |
-| a function that is not known goes to an external operation, also if the operation is `independent` | the call |
+| a call of an external operation that supplies a function or an interface without `Send`, also inside another value | the call |
 
-A handler does not help, because the operation has run. A release runs the hooks of its type, so they count as calls. For a target deciding whether the release of a native value can start a task, follow the [retained program code](24-native-targets.md) at the boundary. This does not make an operation independent or allow a callback on another thread. A loan releases nothing. An operation that releases elements of a list or a map runs the hooks of the element, also behind a loan. The body of an arrow does not count for the function that makes it. It counts where the function is called, and where it is given to an external operation, because that one calls it on this thread, now or later, also if the external operation is reached through a value that is known. A function that the library calls on another thread, or about which nothing is stated, cannot be given (LINK10). Of the operations of the language only `replace` and `replaceAll` of a text take a function. What such an arrow has taken over is released there too. A call of an async function or a generator counts as a call of its body, because its first part, or its end, runs here.
+**What is made.** A body counts as caller of the body of each arrow that it builds, of each function that it names as a value, also through a constant, and, for a class value that it gives as an interface, of the methods of the interface and the hooks of the class. An external operation that is named as a value brings its reasons of the table with it, at the place where it is named, because an indirect call cannot tell its target. Calling or releasing a function or an interface value adds nothing. Whoever runs on a thread got such a value in one of these ways, and each is judged at its own place:
+
+| The value comes from | Where it is judged |
+| --- | --- |
+| the body itself | the arrow or the named function is an edge of this body |
+| an input | the caller is on the same thread and has the edge, or got the value itself |
+| something that crossed from another thread: a capture, a field, a slot | the type needed `Send`, or `Sync` for a loan. A function type and an interface have neither by themselves, so the body was proved where the value got its type `& Send` |
+| the result of a call | the called body is an edge |
+| a library | the reason above, at the call of the external operation |
+
+**What a library supplies.** Look at the result of the external operation, at the inputs of each callback that it is given, at every depth, and at what it may write into an input. For example `give(k: owned<(f: owned<() => void>) => void>): void` returns nothing, but calls `k` with a function that the library made. If the type of such a value conceals a function or an interface, it needs `Send` in this type. Otherwise the call of the operation is a reason, also if the operation is `independent`.
+
+    function run(job: owned<once<() => void>>): void { job(); }            // no reason
+    move((): void => { run(move(job)); })                                  // Send if the type of job is
+    move((): void => { run(() => { tied(); }); })                          // SEND01, related to tied()
+
+rustc makes the same distinction: it asks what crosses, never who calls a closure on a thread. The operations that are tied to a thread are ours.
+
+A handler does not help, because the operation has run. A release runs the hooks of its type, so they count as calls. For a target deciding whether the release of a native value can start a task, follow the [retained program code](24-native-targets.md) at the boundary. This does not make an operation independent or allow a callback on another thread. A loan releases nothing. An operation that releases elements of a list or a map runs the hooks of the element, also behind a loan. A function about which the library states nothing cannot be given (LINK10). One that the library calls on another thread can be given only under the contract of [one owned foreign call](14-descriptions.md#9-use-of-the-answer) and with the proof of the transferred operation below. A call of an async function or a generator counts as a call of its body, because its first part, or its end, runs here.
 
 `verify/obligations/threads` adds each body after it is verified: its calls and its own reason, the first one in the source, whether an operation or a release gives it. `solve` runs once at the end. It goes from the bodies with a reason of their own to their callers, breadth first and in the order of the reasons in the source. So the reason that is reported is one with the fewest calls between, and of several such reasons the first one in the source. When several methods are required at a single site, compare their positions in that same breadth-first order before reporting once. For example, if the first method calls a helper that calls a tied operation and the second calls the operation directly, cite the second method. Preserve the order of the sites.
 
@@ -705,7 +720,7 @@ Methods and arrows with `async`, generators and `for … of` follow the same rul
 ## Required results
 
 - Each type argument that relies on a method tied to its thread has its own SEND01.
-- SEND01 is related to the first reason in the source, whether an operation or a release gives it. If a method releases an input that is a function and then calls a function, it is the declaration of the input.
+- SEND01 is related to the first reason in the source, whether an operation or a release gives it. Calling or releasing an input that is a function is no reason. Making a tied one is, with the tied operation as related place.
 - A value that has to be finished and lives across several points where a sequence can be closed has a finding at each of them, as in an async function.
 - A yielded value gets the element type as its expected type, like a returned one: `yield 1` is a `uint8` in a `Sequence<uint8>`.
 - If the result of an async function depends on a loan in one of its inputs, the finding is at the call that passes a loan of something that ends (ORIGIN02), as for any function that keeps an input.

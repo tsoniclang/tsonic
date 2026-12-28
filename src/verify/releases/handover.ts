@@ -115,7 +115,7 @@ export class Handover {
     // The findings that are recorded already, by the called share and the operation.
     private refused: PairIndex;
     private kept: PairIndex;
-    private readonly request: Span | null;
+    readonly request: Span | null;
     crossings: Crossings;
     uses: UseEvidence;
     // False in a walk that only gives facts.

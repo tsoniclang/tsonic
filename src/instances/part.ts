@@ -8,7 +8,7 @@ import type { Body, BodyRows } from "../core/bodies/body.js";
 import { ArrayBuild, ArrayFill, Begin, InterfaceBuild, Quoted, Widen } from "../core/operations/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, openTarget, RequirementTarget } from "../core/operations/call.js";
 import { OpenCompute, Test } from "../core/operations/compute.js";
-import { AbsentConstant, CallableConstant, type Constant, PatternConstant, ScalarConstant, StaticConstant, TextConstant } from "../core/storage/constant.js";
+import { AbsentConstant, CallableConstant, type Constant, PatternConstant, ScalarConstant, TypeKeyConstant, StaticConstant, TextConstant } from "../core/storage/constant.js";
 import { type ClosureKey, type DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/storage/key.js";
 import type { OperationRow } from "../core/operations/operation.js";
 import type { Origin } from "../core/storage/origin.js";
@@ -150,7 +150,10 @@ export class References {
 
     private constant(this: mut<References>, id: Id<Constant>, row: Constant): void {
         this.constants.append(id);
-        if (is<StaticConstant>(row)) {
+        if (is<TypeKeyConstant>(row)) {
+            this.type(row.type);
+            this.type(row.subject);
+        } else if (is<StaticConstant>(row)) {
             this.type(row.type);
             this.type(row.term);
         } else if (is<ScalarConstant>(row)) this.type(row.type);

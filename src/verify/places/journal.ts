@@ -49,8 +49,8 @@ export class Misuse implements ImplicitlyCopyable {
         return new Misuse(code, site, related, advice, null);
     }
 
-    static lostResult(code: DiagnosticCode, site: Span, related: Span, advice: string | null, edge: Edge): Misuse {
-        return new Misuse(code, site, related, advice, edge);
+    static unfinished(code: DiagnosticCode, site: Span, related: Span, edge: Edge | null): Misuse {
+        return new Misuse(code, site, related, null, edge);
     }
 }
 

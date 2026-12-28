@@ -4,11 +4,11 @@
     "cases": [
       {
         "name": "dropped", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "}", "start": 41, "end": 42, "related": [{ "start": 21, "end": 32, "at": "a: owned<T>" }], "reason": "A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>." }]
+        "accepted": []
       },
       {
         "name": "overwritten", "library": true,
-        "refused": [{ "code": "FINISH02", "at": "this.item = move(item)", "start": 134, "end": 156, "related": [{ "start": 22, "end": 26, "at": "item" }], "reason": "A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>." }]
+        "accepted": []
       },
       {
         "name": "class", "library": true,

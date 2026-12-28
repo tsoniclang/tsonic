@@ -457,3 +457,27 @@ different constant type and grammar. Dynamic construction remains a
 library call. Pool equal constant data by closed type, factory identity,
 pattern and flags per module. Engines belong to the library and must
 support independent concurrent and nested use.
+
+## 9. Checking the library contracts in shared
+
+Check `NonNull` as a binder requirement (part 5). Prove it on every
+alternative, with a finite scalar bound or an explicit bound for an
+open variable. It gives no copy, thread or representation permission.
+`ThreadBound` denies both thread proofs. `MustNotSuspend` is an
+independent negative class marker. Apply §8 to the survivor set of a
+suspension, following backings and stored components after substitution.
+Report SUSPEND03 at the suspension with the origin of the surviving slot.
+
+The `lang:ast` binding for `typeid` takes exactly one type argument and
+zero values. Carry the type through substitution and form the uint32
+constant from the canonical type index in this program (part 22 §10).
+It does not request the graph declarations.
+
+A receiver clone uses §3 with the same structural proof as explicit
+copy. An elected clone hook is the proof for the new owner. It may
+construct a class with a drop method or a field without Clone. Neither
+exception applies to implicit copy. Keep the ordinary call and failure
+edge for a hook. In a template or text addition a char contributes its
+one scalar, including supplementary characters. A finite scalar bound
+permits equality and inequality between two operands of the same type
+parameter. Select the scalar operation for its closed instantiation.

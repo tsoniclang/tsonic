@@ -41,7 +41,7 @@ function templateExportTests(client, check, accepted) {
 function templateClassTests(client, check, accepted) {
     test("two class applications have independent constructors, stored fields and methods", () => {
         const files = { "entry.ts": `
-            class Box<T extends ImplicitlyCopyable> {
+            class Box<T extends Copy> {
                 value: T;
                 constructor(value: T) { this.value = value; }
                 get(): T { return this.value; }
@@ -78,7 +78,7 @@ function templateClassTests(client, check, accepted) {
     });
 
     test("explicit copy permission is insufficient for an implicit copy bound in a call", () => {
-        const declaration = "class Item implements Copyable {} function f<T extends ImplicitlyCopyable>(): void {}";
+        const declaration = "class Item implements Clone {} function f<T extends Copy>(): void {}";
         const root = "export function run(): void { f<Item>(); }";
         for (const text of [declaration + root, root + declaration]) {
             const result = check({ "entry.ts": text });
@@ -136,15 +136,18 @@ function templateStaticArgumentTests(client, check, accepted) {
 }
 
 function templateOwnershipTests(check, accepted) {
-    test("only an owned type parameter that can be copied never has to be finished", () => {
-        for (const bound of ["Copyable", "ImplicitlyCopyable"]) {
+    test("an open finish obligation is checked at the requesting application", () => {
+        for (const bound of ["Clone", "Copy"]) {
             accepted(check({ "entry.ts": `export function discard<T extends ${bound}>(x: owned<T>): void {}` }));
         }
         const text = "export function discard<T>(x: owned<T>): void {}";
-        const result = check({ "entry.ts": text });
+        accepted(check({ "entry.ts": text }));
+        const call = "discard<Tx>(new Tx())";
+        const request = text + " class Tx { @finish end(this:owned<Tx>):void{} } export function run():void{" + call + ";}";
+        const result = check({ "entry.ts": request });
         assert.equal(result.program, null);
         assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
-            [["FINISH02", text.indexOf("}"), text.indexOf("x: owned")]]);
+            [["FINISH02", request.indexOf(call), text.indexOf("}")]]);
         accepted(check({ "entry.ts": `
             export function empty<T>(a: owned<T[0]>): void {}
             export function pass<T>(value: owned<T>): T { return move(value); }

@@ -16,7 +16,9 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../..
 import { Arrow, Call, Construct, Member, Index } from "../../syntax/nodes/expression.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { CallableHeader, FieldHeader } from "../../signatures/types/publication.js";
-import { Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
+import { slotClone } from "../../syntax/tokens/operators.js";
+import { Scalar } from "../../types/domains/value.js";
+import { Kind, kindNominal, kindInterface, kindNever, kindUInt32, kindVoid } from "../../types/domains/domains.js";
 import { builtLock } from "../../types/builtins/operations.js";
 import type { TypedRows } from "../rows/body.js";
 import { Collection, Subscript } from "../collections/arrays.js";
@@ -31,10 +33,10 @@ import { CharacterCall, ScalarCall } from "../values/conversions.js";
 import { NewError } from "../branches/errors.js";
 import { acknowledged, refused } from "../calls/externals.js";
 import { misplacedLock } from "../branches/guards.js";
-import { DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "../rows/expressions.js";
+import { IdentityRead, DefaultObject, type ExpressionId, Faulty, type TypedExpression, View } from "../rows/expressions.js";
 import { Destination, faulty } from "../places/findings.js";
 import { refine } from "../places/places.js";
-import { present } from "../inputs/static.js";
+import { writtenType, present } from "../inputs/static.js";
 import { Explicit } from "../places/transfers.js";
 import { LeftOut, Overloads } from "../inference/overloads.js";
 import { Pattern } from "../values/patterns.js";
@@ -127,7 +129,23 @@ export class Calls {
 
     private core(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, name: CoreDeclaration,
         reports: mut<Reports>): boolean {
-        if (name.isUnsafeOperation()) this.acknowledge(context, rows, invocation, reports);
+        if (name.isTypeIdentity()) {
+            const syntax = context.bindings.syntax();
+            const head = invocation.callee(syntax);
+            const site = invocation.typeArgument(syntax);
+            const ok = invocation.primitiveArity(syntax, head, 0, 1, reports);
+            if (ok && site === null) reports.report(Finding.difference(issueSIG03, syntax.span(invocation.call), syntax.span(head), 1, 0));
+            if (invocation.acknowledged()) reports.report(refused(syntax, invocation.call, syntax.span(head)));
+            const subject = ok && site !== null ? writtenType(context, site, head, null, reports) : null;
+            const result = context.headers.types().existingPrimitive(kindUInt32);
+            if (subject === null) this.stack.results.append(faulty(context, rows, invocation.node));
+            else {
+                // A closed body may go straight to evaluation, without template relocation.
+                const key: IdentityRead | Scalar = context.headers.types().open(subject) ? new IdentityRead(subject) : Scalar.typeKey(subject.position);
+                this.stack.results.append(rows.expression(invocation.node, result, key));
+            }
+        }
+        else if (name.isUnsafeOperation()) this.acknowledge(context, rows, invocation, reports);
         else if (name.isComptimeOperation() || name.isCodeOperation()) this.request(context, rows, invocation, name.isCodeOperation(), reports);
         else {
             const op = name.primitive();
@@ -412,6 +430,32 @@ export class Calls {
         this.arguments(context, rows, task.invocation, selected, reports);
     }
 
+    private duplicate(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
+        supplied: Receiver, reports: mut<Reports>): boolean {
+        if (!context.bindings.cloneReceiver(task.callee)) return false;
+        const receiver = supplied.id;
+        const value = rows.expressions.at(receiver);
+        const types = context.headers.types();
+        const kind = types.kind(value.type);
+        if (kind.same(kindNominal) || kind.same(kindInterface)) {
+            const owner = types.nominalOwner(value.type);
+            if (context.bindings.instanceMember(owner, task.name) !== null) return false;
+            const hook = context.bindings.operatorFamily(owner, slotClone);
+            if (hook !== null) {
+                const call = task.invocation.chosen(context, hook, supplied, null, reports);
+                this.arguments(context, rows, task.invocation, call, reports);
+                return true;
+            }
+        }
+        const call = task.invocation;
+        const copy = new Explicit(call.node, task.name, value.node, false);
+        const ok = call.primitiveArity(context.bindings.syntax(), task.name, 0, 0, reports);
+        if (call.acknowledged()) reports.report(refused(context.bindings.syntax(), call.call, context.bindings.syntax().span(task.name)));
+        const result = ok ? copy.select(context, rows, receiver, reports) : null;
+        this.stack.results.append(result === null ? faulty(context, rows, call.node) : result);
+        return true;
+    }
+
     method(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
         reports: mut<Reports>): void {
         const receiver = this.stack.results.pop();
@@ -457,6 +501,7 @@ export class Calls {
             this.arguments(context, rows, call, selected, reports);
             return;
         }
+        if (!faulted && !inside && this.duplicate(context, rows, task, supplied, reports)) return;
         const family = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
         if (inside || (family !== null && is<FieldHeader>(context.headers.at(family.first)))) {
             const field = selection.select(context, rows, receiver, reports);

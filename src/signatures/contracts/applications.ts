@@ -6,7 +6,7 @@ import { explicitCopy, implicitCopy, supportsCopy, supportsPlain } from "../../t
 import { IdList } from "../../base/identity/list.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
 import { issueBOUND01, issueSEND01 } from "../../diagnostics/codes.js";
-import { kindNominal, kindVariable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
+import { kindUnion, kindAbsence, kindNominal, kindVariable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
 import { sendable, shareable } from "../../names/declarations/standard.js";
 import { ThreadBounds, ThreadClaim } from "../types/threads.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -75,10 +75,26 @@ function permitsScalars(types: Types, set: ScalarSet | null, actual: TypeId): bo
     return given !== null && set.contains(given);
 }
 
+// Unions are flat. Only absence at the top level competes with the missing result.
+function nonNullable(types: Types, type: TypeId): boolean {
+    const union = types.kind(type).same(kindUnion);
+    const count: uint32 = union ? types.alternativeCount(type) : 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const item = union ? types.alternative(type, i) : type;
+        const kind = types.kind(item);
+        if (kind.same(kindAbsence) || kind.same(kindVoid)) return false;
+        if (!kind.same(kindVariable)) continue;
+        const variable = types.variable(item);
+        if (!types.bounds.nonNullBound(variable.declaration, variable.position)) return false;
+    }
+    return true;
+}
+
 export function permitsValue(types: Types, parameter: Variable, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     const owner = parameter.declaration;
     const slot = parameter.position;
     if (!permitsScalars(types, types.bounds.numbers(owner, slot), actual)) return false;
+    if (types.bounds.nonNullBound(owner, slot) && !nonNullable(types, actual)) return false;
     if (types.bounds.plainBound(owner, slot) && !supportsPlain(types, actual, reports, site)) return false;
     const transfer = types.bounds.transferBound(owner, slot);
     if (transfer === null) return true;
@@ -133,6 +149,7 @@ export class Applications {
                 const transfer = types.bounds.transferBound(owner, slot);
                 const group = claims.groupIndex(types.parameter(owner, slot));
                 const needsValue = transfer !== null || group !== null || types.bounds.plainBound(owner, slot)
+                    || types.bounds.nonNullBound(owner, slot)
                     || types.bounds.threadBound(owner, slot, shareable);
                 if (!needsValue && !types.bounds.threadBound(owner, slot, sendable)) continue;
                 const binder = syntax.child(parameters, slot);
