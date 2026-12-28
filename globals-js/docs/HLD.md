@@ -1,7 +1,6 @@
 # The installed globals library
 
-A program imports `js:globals` from the installed package. The export list
-comes from `src/globals.ts`. The common scope excludes locale-dependent
+Import the subject that owns the operation. For example, `js:url` owns live addresses, `js:timers` owns cancellable handles and `js:text` owns decoding across chunks. The common scope excludes locale-dependent
 formatters on every target. Date retains local time zones, ordinary date
 and time text, UTC and ISO forms. The compiler has no cases for these names.
 The [checked scope](scope.md) defines the form for all targets.

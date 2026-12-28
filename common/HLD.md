@@ -1,5 +1,10 @@
 # Standard libraries and shared runtime
 
+## Public library boundaries
+
+An operation has one public owner. Use the language for built-in operations and import a subject for additional behavior. Program services can consume value and delivery modules. Shared implementations sit below both. An HTTP service can accept a live URL without making address parsing depend on the service. Callback registration, synchronous access and task delivery warrant distinct interfaces only where lifetime or behavior differs.
+
+
 The package `@tsonic/globals-native` supplies `js:` from `globals-native`. The package `@tsonic/node-native` supplies `node:` from `node-native`. Each supports C#, Rust and Mojo. The JavaScript providers remain separate. An application installs one provider of each prefix for its target. Its imports keep their spelling. The JavaScript library contracts and common observable cases define the public forms.
 
 ## Source ownership
