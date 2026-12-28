@@ -45,24 +45,10 @@ The JavaScript target reports `JS_PROVIDER` at a reached call to
 `spawn`, `Thread.join` or `pooled`. Importing an unused declaration
 does not request an operation.
 
-A `scope` body runs once on the calling thread. You can create a
-condition and signal it under the lock. A reached `group.spawn` or
-`condition.wait` reports `JS_PROVIDER` on JavaScript.
-
-```ts
-import { condition, scope } from "common:threads";
-import { Mutex } from "lang:threads";
-
-export function notify(): void {
-    const mutex = new Mutex<int32>(0);
-    const changed = condition(mutex);
-    scope(group => {
-        using guard = mutex.lock();
-        guard.value = 1;
-        changed.signalAll();
-    });
-}
-```
+JavaScript has no provider for scoped jobs or condition variables.
+A reached call to `scope` or `condition` reports `JS_PROVIDER`. You can
+import a module containing these declarations if the selected program
+does not use them.
 
 ## Incremental hashes
 
