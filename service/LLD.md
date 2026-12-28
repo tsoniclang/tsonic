@@ -161,8 +161,9 @@ Select date zone. Use the supplier declarations for Resources, TaskInfo
 and Zone. Do not import
 the platform in the consumer. Track each group once in selection.mjs.
 Admit a group only after its actual checked readers and both libraries
-build together. Hold fileMask out until the runtime permits a synchronous
-call outside a task loop.
+build together. Use process.slot for the file mask lock so synchronous
+calls run without a task loop. Check observation and replacement of a
+known mask in a private child, including truncation to nine bits.
 
 Run the process checks in private children for each form. Check process
 and parent ids, the current user and groups, executable, arguments,
@@ -191,6 +192,49 @@ for signalSource is bound only in the producer application, from the
 common process/native-code leaf, and never crosses the boundary.
 Check the generated paths, names and origins through the ordinary
 compiler and writer. Put the author inputs outside the release list.
+
+### Signal subscriptions
+
+The private producer depends on common. For process and bridge/signal
+bind platform signalSource to common:process/native-code.nativeCode.
+Both exported forms take only number of type int32. In process return
+the service Endpoint. In bridge/signal return the fresh int32 descriptor
+and re-export that reader from transfer. Only process exports
+releaseSignal. Both sources and the release take their thread rules from
+the matching process contract. The classifier can run inside the
+subscription. No callback or additional dependency reaches the reader.
+
+Check each form in a separate child. Reject a bad number and a second
+active registration. Deliver a signal to that child and read a wake byte.
+Restore the previous disposition with the read end still open. Register
+again and check the new reader starts drained. Release every subscription
+and close each read end separately.
+
+### Terminal state
+
+Follow [terminal ownership](../platform-rust/process-service.md).
+Select terminalState, updateRawMode and retireTerminal alongside terminal
+in process/native. Use the program thread rule of rawMode for all three.
+The first operation returns one TerminalState. The second borrows it
+and takes enabled of type boolean or null. It returns a boolean. The last
+consumes the owner on automatic retirement. Do not expose a separate
+retirement function to the platform. Each target keeps the service token
+in its own loop slot and calls updateRawMode on the retained value.
+
+Check the two library forms on a private pseudo-terminal. Observe the
+original, enable twice, query and disable. Check exact restoration on
+disable and on owner retirement after a further enable. Reject a stale
+token. Check a nonterminal in a separate child.
+
+### Worker operations
+
+Use the platform selected under platform-rust LLD S2.11 for the entire
+package. Its 25 declarations bind their named libc projections in the
+Rust build. No new service exports or native files are needed for those
+bindings. Keep thread selection at the public operation. Check worker
+reads and writes against a private file and a process observation from
+a second thread in each library form. Retain the negative program-thread
+check in the installed package.
 
 ## Installed network checks
 
