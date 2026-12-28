@@ -12,8 +12,8 @@ The [kernel side](kernel.md) describes the operations of a thread.
 The npm dependency `@tsonic/simd` supplies the vector and mask re-exports of `gpu:core`.
 The npm package installs `src`, `tsonic.json` and `pixi.toml`. Both targets
 read the same `gpu:` modules, declaration rules and private module list.
-The Mojo target checks the native dependencies against the project
-environment and compiles the package's Mojo files in place.
+The Mojo target checks the selected device dependencies against the
+project environment. Neither compiler selects operations by package.
 The source roots are `core.ts`,
 `math.ts` and `algorithms.ts`. Every other module is internal. A project that
 uses this package on Mojo uses max-core 26.8.0 and mojo-compiler 1.3.0. The compiler has no
@@ -21,25 +21,29 @@ package-name test. A JavaScript application needs neither MAX nor a GPU
 driver. Its discovery returns no devices. CPU math and vectors remain
 available. There is no JavaScript execution path for a kernel.
 
-Paths in the following table are relative to `src`. External declarations
-share their stem with their `.rules.json`, `.mojo` and `.mjs` companions.
-`__init__.mojo` makes this a Mojo package. Grid dimensions, launch,
-allocation and copies have a single implementation each. No per-algorithm
-device primitive exists.
+## 1. Division of work
 
-| Files | Owner | Imports within the package |
-| --- | --- | --- |
-| `core.ts` | gpu:core exports, device discovery, Gpu and Queue | buffer, device, memory, native, schedule, shape, small, transfer |
-| `shape.ts`, `shape.rules.json`, `shape.mojo`, `shape.mjs` | Triple, Grid, line, plane, space, native launch shape | none |
-| `memory.ts`, `memory.rules.json`, `memory.mojo`, `memory.mjs` | NativeQueue, NativeBuffer, NativeRoom, Note, typed device views, basic copies and waits | shape |
-| `buffer.ts` | Buffer, Room and their checked host operations | memory, transfer |
-| `transfer.ts`, `transfer.rules.json`, `transfer.mojo`, `transfer.mjs` | filling, device copies and pinned Staging | memory |
-| `native.ts`, `native.rules.json`, `native.mojo`, `native.mjs` | kernel input boundary, launch, access and feature requirements | shape, memory, device |
-| `schedule.ts`, `schedule.rules.json`, `schedule.mojo`, `schedule.mjs` | marks, queue dependencies, capture and replay | memory |
-| `algorithms.ts` | gpu:algorithms exports | algorithms/linear, algorithms/order, algorithms/matrix |
-| `algorithms/linear.ts` | map, zip, reduce, sum, min, max, scan | core, math, memory |
-| `algorithms/order.ts` | filter, sort | core, algorithms/linear |
-| `algorithms/matrix.ts` | Grid2, Grid3, multiply, transpose | core, algorithms/linear |
+Parts 16 §5 and 25 apply. The public roots live in `gpu/src`. Use ordinary
+Tsonic for operations shared by JavaScript and Mojo. Only common imports
+platform operations. A hardware operation needs an actual consuming
+call and a typed contract. A writer operation needs a checked declaration
+available to any library. Package names and source paths convey no facts.
+
+| Responsibility | Tsonic | Device or system | Compiler |
+| --- | --- | --- | --- |
+| core, shape | Read-only triples, explicit and automatic shapes, limits, checked range products, empty work | Adapter limits | None |
+| native | Supply the checked grid and kernel | Submit a concrete closure | Check part 25, bind the kernel input and encode the closed captures |
+| device, atomics, cooperate | Preserve At, Wave and Cells, active lanes and error policy | Indices, fences, barriers, address spaces, atomics and subgroup operations | Project device views, per-site shared storage, place IDs and checked access |
+| memory, buffer | Queue and allocation owners, bounds, parts, operation order, completion and error delivery | Discovery, allocation, stream dependencies, events, error slot | Device element layout and capture projection |
+| transfer | Counts, ownership, overlapping copy and staging policy | Pinned storage, fills, byte copies and completion | Carry closed element layout |
+| schedule | Marks, recording lifetime, replay order and failure cleanup | Event, timestamp and graph operations | None |
+| math, small | Numeric operations, narrow conversions and small scalar formats | Machine math at required precision | Check ordinary device reach |
+| algorithms | All operations over the same public interface | None added | None added |
+
+No manually written native library is required for a source operation.
+Preserve the standalone controls and the distinct target limits. Where a
+required device facility lacks an approved safe form, leave that binding
+open. No fallback to CPU kernel execution or silent loss of acceleration.
 
 The device page owns the inventories for device and math.
 `README.md` gives installation and an example. The structure check enforces
@@ -48,7 +52,7 @@ per folder, with a companion set counted once. The six coordinates of the
 public `space` constructor describe its prescribed signature. No private
 routine needs this exception.
 
-## Devices, shapes and launches
+## 2. Devices, shapes and launches
 
 `await Gpu.first()` returns one usable device or null. `await Gpu.all()`
 returns the usable devices in adapter order. An absent driver or a machine
@@ -74,8 +78,23 @@ thread reaches the body, including its barriers and reductions. A prime
 length can require one thread on that axis. Explicit grids also use all
 threads. At counts x fastest, then y, then z.
 
-In `native.ts` the kernel is the last parameter of each launch. The rules
-say `accepts: kernel` and `calls: [during, repeated]`. The compiler supplies
+Use `shape.ts` for the two immutable values and their factories. No
+factory reads device limits. `launch.ts` owns checked geometry. Reject
+a zero explicit dimension. For each positive pair check the first
+factor against the unsigned 32-bit maximum divided by the second
+before multiplying. Check both the three-dimensional thread count
+and the total thread count by this rule. Compare each axis to its
+limit and check the combined threads per group. For an automatic
+grid, reserve the largest exact divisor on x, then y, then z within
+the remaining thread budget. Stop before any division on zero work.
+Use one validation path for the resulting and explicit grids.
+
+`Gpu.each` and `Gpu.eachPlane` select unit extents and delegate to
+`Gpu.eachSpace`. All nonempty paths reach `Gpu.run` and the single
+`run(queue, grid, kernel)` declaration of `native.ts`. Its final input
+declares `accepts: kernel` and `calls: [during, repeated]`. The writer
+can reconstruct each extent by multiplying the two validated axes.
+The compiler supplies
 a concrete value conforming to `Kernel(Movable)` with
 `submit(self, mut plan: Launch) raises`. No function object is copied to
 the card. At submission, generated code gives the plan each requirement,
