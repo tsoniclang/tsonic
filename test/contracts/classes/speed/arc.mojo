@@ -11,7 +11,7 @@ def sample(n: UInt32) raises -> UInt32:
         _ = weak.fetch_add[ordering=.relaxed](1)
         var old = strong.load[ordering=.relaxed]()
         while old != 0:
-            if Atomic[UInt32].compare_exchange[success_ordering=.relaxed, failure_ordering=.relaxed](Pointer(to=strong.value), old, old + 1):
+            if strong.compare_exchange[success_ordering=.relaxed, failure_ordering=.relaxed](old, old + 1):
                 break
             old = strong.load[ordering=.relaxed]()
         if old == 0:

@@ -4,8 +4,9 @@ import { unsafe } from "lang:unsafe";
 export function sample(n: uint32): uint32 {
     let sum: uint32 = 0;
     for (let i: uint32 = 1; i <= n; i += 1) {
-        const a = new Allocation<uint32>(i);
-        sum += unsafe(() => a.release());
+        const a = unsafe(() => new Allocation<uint32, uint32>(0, i));
+        sum += unsafe(() => a.take());
+        unsafe(() => a.release());
     }
     return sum;
 }
