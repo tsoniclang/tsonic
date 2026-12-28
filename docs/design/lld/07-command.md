@@ -24,7 +24,7 @@ The key is `rust`. An application with the default settings has
     { "main": "src/main.ts", "targets": ["rust"] }
 
 The shared command reads `name`, `main`, `targets`, `source`, `files`,
-`native`, `output`, `ambient` and `internal`. The default source folder
+`output`, `autoImport` and `internal`. The default source folder
 is `src`. The object form of `targets` can override the output for Rust.
 Read requested exports in settings order. Resolve them only after publication.
 
@@ -458,10 +458,7 @@ no unused request to validate.
 
 In command/target.ts Rust supplies `.rs` to Target.sourceEnding().
 Shared part 13 uses it for an explicit file import. Use.source holds
-the resolved absolute file or null for a library. Keep the independent
-Target.ending() entry for existing providers until their cutover. Neither
-entry authorizes a search by stem. Check both against the shared command
-interface when building the installed Rust command.
+the resolved absolute file or null for a library. Only the reader links an explicit import. See part 6 §8.
 
 ## 13. Missing package modules
 
@@ -479,3 +476,27 @@ In test/command/host-graph.test.mjs import through an installed package
 with no Cargo manifest. Its source re-exports a missing platform module.
 Check the full module name and absence of Cargo repair advice. The
 ordinary Rust imports in the same fixture must still resolve.
+
+## 14. Shared inputs and the necessity of each Rust form
+
+Use the language imports of the selected package. Omission supplies
+lang:defaults. A written list replaces it, including the empty list.
+The compiler assembly requests lang:all. A language module has no Rust
+path. Preserve the parameter subject of a method or constructor marker
+on the written input, excluding the receiver. Apply the reader's subject
+check there. An unsupported subject remains a diagnostic.
+
+| Shared input | Rust form and the limit that requires it |
+| --- | --- |
+| Fixed member | Publish fixed only for a total effect-free unit variant of the exact closed enum with no receiver or input. Keep the path without call brackets at the original evaluation. Payload constructors still take arguments. |
+| Character | Use Rust char at both sides of a call, in scalar constants, zero, comparisons, cases and text advance. Its code is the scalar as uint32. For code8 and code16 accept through 127 and 65535 respectively, then take the ordinary conversion failure and cleanup path. Position.code keeps its nullable numeric result. |
+| Native type argument or owned part | Rust owns ordinary destruction, including native Drop. The local guard that schedules disposal is insufficient reason to reject a transfer. Propagate only an ets end or a fallible end through the published owned edges for this restriction. Keep the independent bounds, transfer and lifetime checks of part 6 §7. |
+| wholeBacking | Use a reference to the original whole variant storage only where that storage is proved for every delivery of this representation. A bare alternative can be widened without a containing enum. Such deliveries retain the tagged loan. |
+| stableArm | Bind the arm once over the proved interval of direct projections. Reread fields at their actual operations. A replacement, different root, cleanup or unknown effect ends the interval. |
+| jointActivation | For the two checked disjoint index arguments of the same call use one simultaneous access at activation. Keep address formation and bounds in order. Separate loans retain their individual starts and ends. |
+| Selected generated items | Print report construction only for a selected conversion that builds the report. Print only used task, callable and payload forms. Distinguish an unused input required by a signature from an optional helper. Omit needless grouping and mutability. Keep authored names and required evaluations. No enclosing lint suppression. |
+
+Exercise the input boundaries with explicit file and language imports,
+a unit member, scalar limits and cleanup, native Send and refused bounds,
+whole and widened variants, consecutive field writes and a disjoint call.
+Build and run the affected installed clients with the same writer.

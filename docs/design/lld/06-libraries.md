@@ -134,7 +134,7 @@ A native bound discharged by conversion, the error side of a converted Result an
 | `i8` … `u64`, `f32`, `f64`, `bool` | the same types | none |
 | `tsonic_runtime::F16`, `tsonic_runtime::BF16` | `float16`, `bfloat16` | none. A plain `u16` remains `uint16`. |
 | `usize`, `isize` | `uint64`, `int64` including owned containers | `as` on these 64-bit hosts. No borrowed converted storage. |
-| `char` as a result | `uint32` | `as` |
+| `char` as input or result | `char` | identity |
 | `&str` | `string` for read input or declared value result | `text.as_str()` or `Text::from(x)` |
 | `String` | `string` | a copy of the bytes, since a text has a count beside them |
 | `Text`, `Position`, `Failure`, `Unknown` of `tsonic_runtime` | `string`, `Position`, `Error`, `Unknown` | none |
@@ -273,44 +273,17 @@ For example, a file reader with a direct error exit can use this form.
 
 ## 8. Native files
 
-Collect modules for reached native classes as well as operations before
-reading the Rust project. A type may occur only in another module's
-signature. Read classLayout for those closed types. Resolve each
-class from its declaration module, retain its trait and field mappings,
-and reject duplicate target field names with `RUST_LINK`. Unselected
-types and operations impose no native file requirement.
+The shared resolver passes the exact path of each explicit Rust source
+import to the reader. A declaration in a source module by itself gives
+no Rust path. Never derive one from a file stem or look for a package
+native layout. Inspect the application module or installed crate with
+its selected Cargo features. Resolve paths, types and operations through
+the same published identities as crate imports. Retain native modules
+needed by the resulting links. Validate every selected closed layout
+against its fields, including a type reached only in a signature. Reject
+duplicate target field names with RUST_LINK. See part 7 §14 for the
+boundary between native destruction and checked release.
 
-For logical module `src/render.ts`, the defaults select `src/render.rust.ts`
-when present and otherwise `src/render.ts`. A common file and a target file
-must agree on their public form (LINK08). The rules stand beside the file
-in force as `render.rust.rules.json` or `render.rules.json`, respectively.
-The native file is `src/render.rs` in either case. The package resolver records
-its actual path in the Cargo inputs.
-
-    // render.rules.json
-    { "half": { "fails": false, "thread": "any", "requires": "nothing",
-                "reenters": false, "inputs": [{}] } }
-
-    // render.ts:   export declare function half(n: int32): int32;
-    pub fn half(n: i32) -> i32 { n / 2 }
-
-- **The native files of an application** are modules of the crate of the application, compiled in place with `#[path]`. They name each other as `crate::app_views_syserror_native`, and can use every crate of `Cargo.toml`. The editor knows them as soon as the output exists.
-- **The native files of an installed library** are modules of the crate of this library. Its `Cargo.toml` names `src/native.rs` as the library. A declaration in `src/native.ts` with this same native path is implemented by the root itself. The reader inspects each reached crate once per build and indexes all requested sibling modules from that document. The root has a line for every other file:
-
-      #[path = "fs/file.rs"] pub mod fs_file;
-
-  So Cargo resolves the crates that these files need, and one copy of the library exists in a program. The output calls `node_rust::fs_file::open`. The name of the module is the path with `_`. A pure source package has no required Rust root or Cargo metadata. An optional local Cargo project for development may keep its root outside `src` to preserve P6.
-- **Features.** A library can make its larger dependencies optional, as crates do. The line of a native file that needs one then has the feature in front:
-
-      #[cfg(feature = "tls")] #[path = "tls/peer.rs"] pub mod tls_peer;
-
-  A feature always belongs to a whole native file, and this is the only form of the condition. `native` reads these lines, and `cargo metadata` gives the features that are on for the crate. Collect every reached file before reading signatures. For each dependency, report all missing features together in one RUST_LINK at the first reached declaration whose module needs a missing feature, with one Cargo command. Keep the path and rename of a local dependency. Only the user runs this command. The compiler neither changes the manifest nor adds features to the graph:
-
-      Missing features http2, tls of node-rust. Run cargo add --path 'node_modules/@tsonic/node-rust' --features http2,tls
-
-  A function that is not reached needs no feature. So a program that imports only `node:path` can leave out OpenSSL.
-  Both [providers](https://github.com/tsoniclang/tsonic-rust/blob/f08d74041fb55b58f2c356b8330fe6b06093245b/docs/libraries.md#2-the-crate-of-a-library) use `url` for IDNA. Node also uses `util` for decoding and `readline` for decoding and terminal widths. Its `http2` feature builds the packaged nghttp2 sources with the host C compiler.
-- **Reading.** The signatures of the library are read from its own crate, with the features that are on. Those of an application come from a crate in `target/tsonic/read/native` that has only the lines with `#[path]` and the dependencies of the application. R20 measured 0.3 s for each prototype. The reader consumes the results as in section 3.
 - **Comparison.** Resolve native fields by the names on the checked layout, including renamed fields. Skip private containment fields using the shared field’s `restricted` flag. Every public field requires exactly one readable native mapping. Retain the native field type with its mapping. At each reached application substitute the closed class arguments, then compare the mapped field types at the declaration before output. `native` compares each declaration with the function of the same name: the receiver, number of inputs, modes, closed argument forms, lifetimes, bounds, result and failure channel. Compare the declared effects with the selected native contract and keep the source site. Report RUST_LINK at the declaration for a missing file, function or signature mismatch. Callback or close evidence failures belong at the call.
 
   | Declaration | Function |
