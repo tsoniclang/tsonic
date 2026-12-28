@@ -634,3 +634,22 @@ capacity against the uint32 limit before any insertion. A missing
 native error code is not an interruption. Preserve the original error.
 Record descriptor.waitReady for all three native targets against the
 call in executor/wait. It is the existing service in descriptor §15.
+
+### JavaScript provider parity
+
+Compare the public modules of node-js and globals-js against node-native
+and globals-native after resolving re-exports. Compare generic bounds,
+constructors, members, modes, parameter types, overloads, return types
+and origins. Ignore local parameter spelling when it has no effect on
+the call. Keep process.MemoryUsage as a documented provider difference.
+Use the common declaration when a moved operation has two public forms.
+
+Remove node:tls and node:https, the HTTP/2 secure server, credential
+fields, callbacks, native imports and tests using certificates.
+Keep clear session, settings, callback, teardown and error cases.
+Validate an HTTP/2 authority before Node can select its transport.
+Reject https: and wss: with ERR_TLS_UNAVAILABLE before connecting. Apply
+the same refusal in fetch on each hop and in WebSocket construction.
+Ordinary URLs and DNS TLSA records remain data. Leave platform-js
+limited to current demand, the GPU device count. Check inventories,
+signatures and both JavaScript providers together on Node 26.

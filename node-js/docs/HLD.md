@@ -52,7 +52,7 @@ requirements. A target can omit an operation only as specified by F5.
 | Host | [crypto](host/crypto.md), [url](host/url.md), [querystring](host/querystring.md), [assert, assert/strict](host/assert.md), [util](host/util.md), [perf_hooks](host/perf_hooks.md), [console](host/console.md) |
 | Input and output | [fs, fs/promises](io/fs.md), [buffer](io/buffer.md), [string_decoder](io/string_decoder.md), [events](io/events.md), [stream, stream/consumers, stream/promises](io/stream.md) |
 | Input and output | [readline, readline/promises](io/readline.md), [timers, timers/promises](io/timers.md), [tty](io/tty.md), [zlib](io/zlib.md) |
-| Network | [net](net/net.md), [tls](net/tls.md), [http](net/http.md), [https](net/https.md), [http2](net/http2.md), [dns, dns/promises](net/dns.md), [dgram](net/dgram.md) |
+| Network | [net](net/net.md), [http](net/http.md), [http2](net/http2.md), [dns, dns/promises](net/dns.md), [dgram](net/dgram.md) |
 
 ### Network completion and replacement contexts
 
@@ -61,11 +61,6 @@ socket or HTTP message is wrapped. It retains the result for every
 `finished()` caller, including one arriving after an error or premature
 close. A reconnect starts a separate observation. The shared
 `net/connection-errors` and `http/failure` clients check late waiters.
-
-On TLS and HTTPS servers, replacing a secure context validates any
-supplied ticket keys and installs them with `setTicketKeysNode` only
-after context replacement succeeds. The shared `tls/verification` and
-`https/configured` clients check the replacement bytes.
 
 ## Excluded Node modules
 

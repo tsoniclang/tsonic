@@ -1,6 +1,6 @@
 # node:http
 
-HTTP/1.1 servers and clients. This module owns `Headers`, `RequestOptions`, `IncomingMessage`, `ServerResponse`, `ClientRequest` and `Server`; `node:https` and `node:http2` reuse `Headers` from here and name it explicitly. `EventSubscription` is owned by `node:events`; `AddressInfo` by `node:net`; `Duplex` by `node:stream`. No local subscription or stream interface is declared.
+HTTP/1.1 servers and clients. This module owns `Headers`, `RequestOptions`, `IncomingMessage`, `ServerResponse`, `ClientRequest` and `Server`; `node:http2` reuses `Headers` from here and names it explicitly. `EventSubscription` is owned by `node:events`; `AddressInfo` by `node:net`; `Duplex` by `node:stream`. No local subscription or stream interface is declared.
 
 ## node:http
 
@@ -214,7 +214,7 @@ constructor initializes the whole object; the no-argument constructor starts
 with null option fields. Scheduling is fifo or
 lifo. An invalid scheduling word fails with ERR_INVALID_ARG_VALUE. Node uses the defaults for
 `maxSockets` and `maxFreeSockets` when they are zero. A zero
-`maxTotalSockets` fails with ERR_OUT_OF_RANGE. Both HTTP and HTTPS pass
+`maxTotalSockets` fails with ERR_OUT_OF_RANGE. HTTP passes
 non-null options to the platform agent for validation. Destroy releases idle and active
 sockets. A request using the global agent borrows the shared pool. STATUS_CODES
 returns an independent map and METHODS returns an independent array of
@@ -328,7 +328,7 @@ Use Promises for native waits and observe every asynchronous handler per design 
 `createAgent` with facts in `src/http.rules.json`. Construction validates
 options using the target pool. The private `src/http/handles.ts` and
 its rules describe `NativeAgent` and its infallible `destroy()` on the
-program thread. Both HTTP and HTTPS supply a native pool with this API.
+program thread. HTTP supplies a native pool with this API.
 They share the private `AgentSlot` in the same file. The two rows that
 take a slot are reachable only in the library because no client can
 construct a slot. The global factory invokes the constructor and request

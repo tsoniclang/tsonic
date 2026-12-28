@@ -1,6 +1,6 @@
 # node:http2
 
-HTTP/2 cleartext (`h2c`) and TLS (`h2`) servers and clients. `Headers` is owned by `node:http` and imported from there; this module does not redeclare it. `AddressInfo` is owned by `node:net`; `EventSubscription` by `node:events`; `SecureContext` by `node:tls`. A session is one connection; each request/response is a stream exposing the shared read/write/end/close methods as its own methods, without stream inheritance.
+HTTP/2 cleartext (`h2c`) servers and clients. `Headers` is owned by `node:http` and imported from there; this module does not redeclare it. `AddressInfo` is owned by `node:net`; `EventSubscription` by `node:events`. A session is one connection; each request/response is a stream exposing the shared read/write/end/close methods as its own methods, without stream inheritance.
 
 ## node:http2
 
@@ -21,30 +21,8 @@ export class ServerOptions {
     peerMaxConcurrentStreams: uint32 | null;
 }
 
-export class SecureServerOptions {
-    constructor(key: owned<string>, cert: owned<string>);
-    key: string;
-    cert: string;
-    ca: string | null;
-    passphrase: string | null;
-    minVersion: string | null;
-    maxVersion: string | null;
-    alpnProtocols: string[] | null;
-    sniCallback: ((servername: string) => SecureContext | null) | null;
-    settings: Settings | null;
-    peerMaxConcurrentStreams: uint32 | null;
-}
-
 export class ClientSessionOptions {
     constructor();
-    ca: string | null;
-    cert: string | null;
-    key: string | null;
-    passphrase: string | null;
-    rejectUnauthorized: boolean | null;
-    servername: string | null;
-    minVersion: string | null;
-    maxVersion: string | null;
     settings: Settings | null;
     peerMaxConcurrentStreams: uint32 | null;
 }
@@ -58,23 +36,6 @@ export class ClientSessionRequestOptions {
 }
 
 export class Server {
-    constructor(handle: owned<ServerHandle>);
-    listen(port: uint32, host: string): Task<AddressInfo>;
-    listen(port: uint32): Task<AddressInfo>;
-    address(): AddressInfo | null;
-    close(): Task<void>;
-    closed(): Task<void>;
-    setTimeout(milliseconds: uint32): void;
-    onSession(handler: owned<(session: owned<ServerHttp2Session>) => Task<void>>): origins<EventSubscription, handler>;
-    onStream(handler: owned<(stream: owned<ServerHttp2Stream>, headers: owned<Headers>) => Task<void>>): origins<EventSubscription, handler>;
-    onSessionError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
-    onError(handler: owned<(error: Error) => void>): origins<EventSubscription, handler>;
-    onTimeout(handler: owned<() => void>): origins<EventSubscription, handler>;
-    onListening(handler: owned<() => void>): origins<EventSubscription, handler>;
-    onClose(handler: owned<() => void>): origins<EventSubscription, handler>;
-}
-
-export class SecureServer {
     constructor(handle: owned<ServerHandle>);
     listen(port: uint32, host: string): Task<AddressInfo>;
     listen(port: uint32): Task<AddressInfo>;
@@ -185,14 +146,12 @@ export function createServer(options: ServerOptions): Server;
 export function createServer(onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>): Server;
 export function createServer(): Server;
 
-export function createSecureServer(options: owned<SecureServerOptions>, onSession: owned<(session: owned<ServerHttp2Session>) => Task<void>>): SecureServer;
-export function createSecureServer(options: owned<SecureServerOptions>): SecureServer;
 
 export function connect(authority: string, options: ClientSessionOptions): Task<ClientHttp2Session>;
 export function connect(authority: string): Task<ClientHttp2Session>;
 ```
 
-`Headers` is imported from `node:http`; `EventSubscription` from `node:events`; `AddressInfo` from `node:net`; `SecureContext` from `node:tls`.
+`Headers` is imported from `node:http`; `EventSubscription` from `node:events`; `AddressInfo` from `node:net`.
 
 All timeout and delay fields and arguments in this module are milliseconds.
 
@@ -201,7 +160,7 @@ All timeout and delay fields and arguments in this module are milliseconds.
 Both server classes implement `closed()` under the [shared wait contract](net.md#waiting-for-server-close).
 
 - `connect(authority)` accepts `http://host:port` or `https://host:port` and resolves with the session after the connection, protocol preface and initial settings exchange. Connection and TLS failures reject the task with the platform error and close the internal session; no session value is produced. `createServer`/`createSecureServer` do not listen until `listen`; bind failures reject `listen` and reach `onError`. Await every started wait on the normal path.
-- A server delivers connections through `onSession` and new streams through `onStream` with the request `Headers` (including `:method`, `:path`, `:scheme` and `:authority`). Handler tasks for sessions, streams and stream/session events are started and observed by the wrapper; a failure reaches the owning `onError`, closes the stream/session as described, and never escapes the event loop or becomes an unobserved rejection. A secure-server TLS handshake failure is reported on `onError` and the connection is dropped.
+- A server delivers connections through `onSession` and new streams through `onStream` with the request `Headers` (including `:method`, `:path`, `:scheme` and `:authority`). Handler tasks for sessions, streams and stream/session events are started and observed by the wrapper; a failure reaches the owning `onError`, closes the stream/session as described, and never escapes the event loop or becomes an unobserved rejection.
 - `Settings` values are copied at the call. `settings()` returns local effective values; `remoteSettings()` returns the last peer values; `onSettings` receives a copy of each peer change. `null` means the setting was not supplied or reported; protocol defaults apply.
 - `ClientHttp2Session.request(headers)` opens a stream and returns it immediately. Request headers include `:method`, `:path` and `:scheme`; a header whose name begins with `:` is a pseudo-header. `responseHeaders()` resolves with a copy once response headers arrive, rejects if the stream or session closes first. The body is read with `read()`/`readText()` until `null`; response trailers arrive through `onTrailers`.
 - `ServerHttp2Stream.respond(headers)` sends response headers without ending; `respond(headers, true)` ends the stream. `additionalHeaders` sends an informational response before the final headers. `write(text)`/`write(bytes)` await HTTP/2 flow-control window availability; awaiting is backpressure. `end()`/`end(text)`/`end(bytes)` flush and send END_STREAM. A stream ends or closes once; later writes fail in the task.
@@ -213,7 +172,7 @@ Both server classes implement `closed()` under the [shared wait contract](net.md
 
 ## errors
 
-Invalid settings and malformed header names throw at the call. The codes include `ERR_HTTP2_INVALID_SETTING_VALUE` and `ERR_INVALID_HTTP_TOKEN`. Node validates pseudo-headers for the particular operation on the copied fields. An unknown request name or a response with `:path` throws `ERR_HTTP2_INVALID_PSEUDOHEADER`. Duplicate request paths throw `ERR_HTTP2_HEADER_SINGLE_VALUE`. A request containing `:status` or an empty `:path` opens a stream on Node 26.13.1. A Node peer resets that stream with `ERR_HTTP2_STREAM_ERROR`. The `connect` task reports invalid settings and TLS versions. The `listen` task reports invalid ports with `ERR_SOCKET_BAD_PORT`. Validation precedes any connection or listener state change. Runtime failures are task failures or events with codes preserved at the start: `ECONNREFUSED`, `ECONNRESET`, `ERR_HTTP2_STREAM_ERROR`, `ERR_HTTP2_STREAM_CANCEL`, `ERR_HTTP2_SESSION_ERROR`, `ERR_HTTP2_GOAWAY_SESSION`, `ERR_HTTP2_PING_CANCEL`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_NOT_RUNNING`. Closing or destroying fails pending tasks once; handler failures never crash the process.
+Invalid settings and malformed header names throw at the call. The codes include `ERR_HTTP2_INVALID_SETTING_VALUE` and `ERR_INVALID_HTTP_TOKEN`. Node validates pseudo-headers for the particular operation on the copied fields. An unknown request name or a response with `:path` throws `ERR_HTTP2_INVALID_PSEUDOHEADER`. Duplicate request paths throw `ERR_HTTP2_HEADER_SINGLE_VALUE`. A request containing `:status` or an empty `:path` opens a stream on Node 26.13.1. A Node peer resets that stream with `ERR_HTTP2_STREAM_ERROR`. The `connect` task reports invalid settings and unsupported protocols. The `listen` task reports invalid ports with `ERR_SOCKET_BAD_PORT`. Validation precedes any connection or listener state change. Runtime failures are task failures or events with codes preserved at the start: `ECONNREFUSED`, `ECONNRESET`, `ERR_HTTP2_STREAM_ERROR`, `ERR_HTTP2_STREAM_CANCEL`, `ERR_HTTP2_SESSION_ERROR`, `ERR_HTTP2_GOAWAY_SESSION`, `ERR_HTTP2_PING_CANCEL`, `ERR_STREAM_PREMATURE_CLOSE`, `ERR_SERVER_NOT_RUNNING`. Closing or destroying fails pending tasks once; handler failures never crash the process.
 
 ## omissions
 
@@ -231,19 +190,14 @@ The two providers use one copy of `src/http2.ts` and of `headers.ts`,
 These own the public overloads, settings and header snapshots, request
 options, response waits and notification order. The constructor inputs
 are private to the package. `handles.ts` owns the platform references.
-`server.ts` binds both server types to the net server handle. It destroys
+`server.ts` binds the server to the net server handle. It destroys
 a session if the handshake fails and guards the connected session before delivery. `session.ts` binds session operations.
 `channel.ts` adapts a single Node stream to the common stream methods.
 The corresponding JavaScript files register and remove native listeners.
-Only secure server options carry a retained callback. The server takes
-those options and moves the SNI callback into the platform registration.
 
 The installed cases under `contract/cases/http2/` exercise the following paths.
 
 - `clear.ts` sends a UTF-8 POST and checks headers, ping and the body.
-- `secure.ts` tests a failed trust check, a trusted connection, peer
-  settings, a ping payload, informational headers, byte output, a closed
-  subscription and a ping after graceful close.
 - `tail.ts` starts a new request in the close listener of a refused
   stream. It checks that a response of 200,000 bytes left unread does
   not block a second response on the same connection. Reading the first
@@ -252,10 +206,9 @@ The installed cases under `contract/cases/http2/` exercise the following paths.
   successful reuse of the session and connection refusal.
 - `trailers.ts` checks premature trailers, ordered writes across the
   flow-control window and a final trailer.
-- `secure-sessions.ts` checks the server notification before the
+- `sessions.ts` checks the server notification before the
   first settings message, a client listener registered after those settings,
   two ping acknowledgements, graceful GOAWAY and session and server close.
-  Run these over a clear connection and over TLS with the fixture certificate.
   Also end a separate session with destroy after a ping.
 - `request-trailers.ts` sends a request trailer from the client
   and checks the server's copy, stream identities, text and byte writes,
@@ -273,18 +226,17 @@ in both directions.
 
 ## JavaScript implementation
 
-Client and server pass typed snapshots of their TLS fields apart from
-settings, ALPN protocols and SNI callbacks. The transport translates
-these fields with the same builders as `node:tls`. A request supplies
+The client accepts http: authorities. Reject https: and wss: with
+`ERR_TLS_UNAVAILABLE: TLS is not part of the library` before connecting.
+Reject other protocols with ERR_INVALID_PROTOCOL. A request supplies
 one set of stream flags alongside its header names and values.
 
 The platform adapters pass records containing the six supported settings and
 use the shared HTTP header adapter. A record is a snapshot. No native function
-inspects the layout of a Tsonic class or an object union. Clear and secure
-servers both use the same native server protocol. The public session and
+inspects the layout of a Tsonic class or an object union. The public session and
 stream classes retain the operations specific to each direction.
 
-The host supplies HTTP/2 framing, flow control, TLS negotiation, event
+The host supplies HTTP/2 framing, flow control, event
 delivery and the callback that acknowledges a ping. The adapter maps that
 callback to one Promise per ping. The stream reader and the transport error
 adapter are shared with the other Node modules. The response stores the first
@@ -326,14 +278,13 @@ A Node HTTP/2 session signals failure with an error event. It has no
 `errored` property. A close without a preceding error before settings
 arrive gives premature close. A plain server only receives validated
 settings and an optional unsigned peer count. Its creation cannot fail
-on these options. Secure creation checks malformed credentials at the
-call. Timeout registration accepts an unsigned millisecond count and
+on these options. Timeout registration accepts an unsigned millisecond count and
 has no validation error for this type.
 
 Use a local session pair to check the missing stream id before ready,
 settings after teardown, GOAWAY data, repeated replies, late additional
 headers, a ping after a close, and stream disposal without a listener.
-The installed cases check a wrong authority, malformed credentials and
+The installed cases check a wrong authority, excluded protocols and
 pseudo-headers in trailers.
 
 The tail client reads bytes 61 E2 in hexadecimal until EOF. It checks
@@ -361,9 +312,6 @@ ones that outlive close. Keep the server available for further requests.
 Test two late failures after close, with and without an error listener,
 and check that completion of the first leaves the second observed.
 
-The [TLS construction helper](tls.md) owns the SNI callback
-through construction failure or the last server wrapper release.
-
 ### Files of http2
 
 - `contract/cases/http2/closed.out`, `contract/cases/http2/closed.ts`
@@ -376,8 +324,7 @@ through construction failure or the last server wrapper release.
 - `contract/cases/http2/clear.out`, `contract/cases/http2/clear.ts`
 - `contract/cases/http2/failure.out`, `contract/cases/http2/failure.ts`
 - `contract/cases/http2/request-trailers.out`, `contract/cases/http2/request-trailers.ts`
-- `contract/cases/http2/secure-sessions.out`, `contract/cases/http2/secure-sessions.ts`
-- `contract/cases/http2/secure.out`, `contract/cases/http2/secure.ts`
+- `contract/cases/http2/sessions.out`, `contract/cases/http2/sessions.ts`
 - `contract/cases/http2/settings.out`, `contract/cases/http2/settings.ts`
 - `contract/cases/http2/trailers.out`, `contract/cases/http2/trailers.ts`
 - `src/http2.ts`

@@ -1,6 +1,6 @@
 # node:net
 
-TCP and local-stream sockets. This module owns `AddressInfo`, `SocketAddress`, `BlockList`, `ConnectOptions`, `ServerOptions`, `Server` and `Socket`; `node:http`, `node:https`, `node:http2`, `node:tls` and `node:dgram` import `AddressInfo` from here and name it explicitly. `EventSubscription` belongs to `node:events`. `Socket` implements the `ReadableSource`, `WritableSink`, `StreamStage` and `StreamCompletion` interfaces of `node:stream` directly.
+TCP and local-stream sockets. This module owns `AddressInfo`, `SocketAddress`, `BlockList`, `ConnectOptions`, `ServerOptions`, `Server` and `Socket`; `node:http`, `node:http2`, and `node:dgram` import `AddressInfo` from here and name it explicitly. `EventSubscription` belongs to `node:events`. `Socket` implements the `ReadableSource`, `WritableSink`, `StreamStage` and `StreamCompletion` interfaces of `node:stream` directly.
 
 Socket text operations use UTF-8. Invalid UTF-8 becomes U+FFFD on read. Writes use no BOM.
 
@@ -148,14 +148,14 @@ listen starts a separate lifetime.
 
 `src/net/closed.ts` owns the wait. One `Wake` per caller carries the
 signal even if the event arrives before suspension. Use the same code
-for TCP, local sockets, TLS, HTTP, HTTPS and both HTTP/2 servers.
+for TCP, local sockets, HTTP and HTTP/2 servers.
 
 The `listening` event must mark the handle open before `listen`
 completes. Node can set its `listening` flag earlier, especially with
 an omitted host. Use the event for readiness. Register `waitListening`
 immediately after starting the listener. Readiness, an error or an
 early close must settle it once and remove all three subscriptions.
-Check these paths directly for TCP, TLS, HTTP and HTTP/2.
+Check these paths directly for TCP, HTTP and HTTP/2.
 
 In `net/closed.ts`, listen twice on the same TCP server and on the
 same HTTP server. Start each listen after an asynchronous turn.
@@ -234,7 +234,7 @@ Use Promises for native waits and observe every asynchronous handler per design 
 
 `src/net.mjs` with `src/net.rules.json`:
 - `createServerNode(allowHalfOpen, pauseOnConnect, keepAlive, keepAliveInitialDelay): native net.Server` and `connectNode(fields): native net.Socket`, `connectPathNode(path): native net.Socket` build Node's plain options objects (a description cannot pass plain data that is not copied) and call `net.createServer`/`net.connect`. `createConnection` reuses the same builders. `server.listen` calls with a port/host or path use the typed descriptions directly. Address parsing for `isIP` and `SocketAddress` and the copying of `SocketAddress` values stay in Tsonic. `resetSocket` calls `resetAndDestroy` and preserves its error code. It can fail on a local socket and keeps no input. The default auto-select accessors call the described Node operations directly.
-- `serverAddressFields`, `socketRemoteFields` and `socketLocalFields` read each address once. A missing address gives null. A local socket listener gives its path with an empty family and port zero. TCP and UDP endpoints return the fields of the private `AddressFields` record declared in `src/net/addresses.ts`. Its `addressInfo` function constructs the public snapshot. TLS and HTTP servers reuse the listener operation. No native socket is exposed.
+- `serverAddressFields`, `socketRemoteFields` and `socketLocalFields` read each address once. A missing address gives null. A local socket listener gives its path with an empty family and port zero. TCP and UDP endpoints return the fields of the private `AddressFields` record declared in `src/net/addresses.ts`. Its `addressInfo` function constructs the public snapshot. HTTP servers reuse the listener operation. No native socket is exposed.
 - Typed event helpers taking the native object and a void-returning sink, returning a remover `() => void`: `onConnection`, `onServerListening`, `onServerError`, `onServerClose`, `onSocketConnect`, `onSocketClose`, `onSocketError`, `onSocketTimeout`, `onSocketDrain`. Node's event arguments are one `Unknown[]`; each helper fixes the event name and argument shape. The wrapper starts and observes the returned `Task`; the sink returns `void`.
 - Each entry in `net.rules.json` fixes inputs, `thread: "program"`, `requires: "nothing"`, whether the synchronous Node call can throw and reentry according to actual listener invocation. No state, cache, timers or second socket implementation.
 

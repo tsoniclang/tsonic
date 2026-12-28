@@ -70,16 +70,14 @@ The test column names installed clients, grouped by module.
 | services | querystring | Legacy query parsing and serialization | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
 | network | net | Socket addresses, TCP and local sockets | events, stream | `src`, `src/net` | `src/net.ts` | `docs/net/net.md` | `contract/cases/net` |
 | network | dgram | Datagram sockets and multicast | buffer, events, net | `src`, `src/dgram` | `src/dgram.ts` | `docs/net/dgram.md` | `contract/cases/dgram` |
-| network | tls | Secure socket and handshake options | events, net, stream | `src`, `src/tls` | `src/tls.ts` | `docs/net/tls.md` | `contract/cases/tls` |
 | network | http | HTTP requests, responses and servers | events, net, stream, string_decoder | `src`, `src/http`, `src/network` | `src/http.ts` | `docs/net/http.md` | `contract/cases/http` |
-| network | http2 | HTTP/2 sessions and streams | events, http, net, stream, string_decoder, tls | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `contract/cases/http2` |
-| network | https | HTTP requests and servers over TLS | events, http, net, stream, tls | `src`, `src/https` | `src/https.ts` | `docs/net/https.md` | `contract/cases/https` |
+| network | http2 | HTTP/2 sessions and streams | events, http, net, stream, string_decoder | `src`, `src/http2` | `src/http2.ts` | `docs/net/http2.md` | `contract/cases/http2` |
 | tests | architecture | Source structure and callback retention | support | `test/architecture` | — | `docs/design.md` | `test/architecture` |
 | tests | api | Public signatures and checked client uses | — | `test/architecture/api` | — | `docs/design.md` | `test/architecture/api` |
 | tests | support | Installed builds and parsing helpers | api, peers, platform | `test/support` | — | `docs/design.md` | `test/support` |
 | tests | platform | Installed host clients, generated controls and child fixtures | — | `test/platform` | — | `docs/design.md` | `test/platform` |
 | tests | peers | DNS and HTTP peers | — | `test/network` | — | `docs/design.md` | `test/network` |
-| tests | native | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, readline, stream, timers, tls, worker_threads, zlib | `test/native` | — | `docs/design.md` | `test/native` |
+| tests | native | Native event ordering and resource lifetime | child_process, dgram, events, fs, http, http2, net, process, readline, stream, timers, worker_threads, zlib | `test/native` | — | `docs/design.md` | `test/native` |
 | tests | cost | Paired measurements | — | `test/cost` | — | `docs/design.md` | `test/cost` |
 
 ### Structure check
@@ -146,7 +144,6 @@ An unused exception fails the check.
 | `src/os/values.ts` | `CpuInfo.constructor` | 7 | The public processor record requires the model, speed and five times. |
 | `src/os/values.ts` | `NetworkAddress.constructor` | 6 | The public address record requires all six network fields. |
 | `src/process/values.ts` | `ResourceUsage.constructor` | 16 | The public snapshot preserves the order of all resource counters. |
-| `src/tls/options.ts` | `PeerCertificate.constructor` | 6 | The public certificate snapshot takes six fields. |
 | `src/url/parts.ts` | `LegacyUrl.constructor` | 12 | The public legacy parser result exposes all twelve components in order. |
 
 ## 3. Rules for the code
@@ -349,7 +346,7 @@ completion of each outstanding operation. These checks supplement the
 installed clients. They supply no credit for a public declaration.
 
 - `test/native/network.mjs` checks pending socket connects, sends, shutdown,
-  datagram waits and TLS and HTTP/2 handshakes.
+  datagram waits and HTTP/2 handshakes.
 - `test/native/http.mjs` checks timeout, abort and close delivery on
   HTTP servers, messages, responses and requests. It verifies the pinned
   [HTTP token rule](net/http.md).
@@ -398,8 +395,8 @@ pass all checks on the chosen provider.
 | `child_process/overloads.ts`, `worker_threads/limits.ts` | Spawn, completion, worker options, parent communication and transfer |
 | `crypto/operations.ts`, `util/records.ts` | Overloaded calls, byte and text results, option records |
 | `stream/dispatch.ts`, `stream/failed-stage.ts` | Interface calls and the effect of a transform failure on the source and sink |
-| `net/connections.ts`, `tls/sockets.ts` | Local and remote addresses, session delivery, bytes and close |
-| `http/client.ts`, `http/server.ts`, `http/header-values.ts`, `https/server.ts` | Request and response callbacks, headers and upgrade delivery with loopback peers |
+| `net/connections.ts` | Local and remote addresses, session delivery, bytes and close |
+| `http/client.ts`, `http/server.ts`, `http/header-values.ts` | Request and response callbacks, headers and upgrade delivery with loopback peers |
 
 ### Shared client coverage
 
@@ -511,7 +508,7 @@ ownership and native rules. Each supplies its own implementation of
 | Source | Contents |
 | --- | --- |
 | src/events.ts | Event dispatch and subscriptions |
-| src/http/headers.ts, src/http/options.ts, src/https/options.ts | Public header values and request and server settings |
+| src/http/headers.ts, src/http/options.ts | Public header values and request and server settings |
 | src/fs/stats.ts | Stats, StatFs and Dirent |
 | src/fs/options.ts | File, directory, stream and watch options |
 | src/os/values.ts | CPU, network, user and constant snapshots |

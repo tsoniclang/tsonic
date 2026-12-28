@@ -55,7 +55,7 @@ The scope pages list the implemented declarations, including their argument type
 | Terminal input and output | `console`, `readline`, `readline/promises`, `tty` |
 | Events and timing | `events`, `timers`, `timers/promises`, `perf_hooks` |
 | Processes and workers | `os`, `process`, `child_process`, `worker_threads` |
-| Networking | `dns`, `dns/promises`, `net`, `dgram`, `tls`, `http`, `https`, `http2` |
+| Networking | `dns`, `dns/promises`, `net`, `dgram`, `http`, `http2` |
 | Data and utilities | `assert`, `assert/strict`, `crypto`, `querystring`, `url`, `util`, `zlib` |
 
 See the [main scope](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md), [host modules](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md), [input and output](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md) and [networking](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md). The [design](https://github.com/tsoniclang/node-js/blob/main/docs/HLD.md) explains how the library maps these APIs to the host platform.
