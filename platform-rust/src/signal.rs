@@ -21,7 +21,7 @@ extern "C" fn notify(n: i32) {
 }
 
 // Caller holds the slot lock and owns both pipe ends permanently.
-pub(crate) fn install(n: i32, fd: i32) -> io::Result<libc::sigaction> {
+pub fn install(n: i32, fd: i32) -> io::Result<libc::sigaction> {
     unsafe {
         let mut act: libc::sigaction = std::mem::zeroed();
         let mut old: libc::sigaction = std::mem::zeroed();
@@ -38,7 +38,7 @@ pub(crate) fn install(n: i32, fd: i32) -> io::Result<libc::sigaction> {
     }
 }
 
-pub(crate) fn restore(n: i32, old: &libc::sigaction) -> io::Result<()> {
+pub fn restore(n: i32, old: &libc::sigaction) -> io::Result<()> {
     if unsafe { libc::sigaction(n, old, std::ptr::null_mut()) } != 0 {
         return Err(io::Error::last_os_error());
     }

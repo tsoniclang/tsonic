@@ -2,7 +2,7 @@ import { File } from "std::fs";
 import { Error as IoError, pipe, PipeReader, PipeWriter } from "std::io";
 import { OnceLock } from "std::sync";
 import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK, EBUSY, EINTR, EAGAIN, EWOULDBLOCK, read, sigaction } from "libc";
-import { install, restore } from "crate::signal";
+import { install, restore } from "../signal";
 import { duplicate } from "../descriptor/duplicate";
 
 function nonblocking(fd: int32): void {
