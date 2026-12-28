@@ -171,8 +171,13 @@ struct Queue(Movable):
             return None
         var order = self.orders[self.first].take()
         self.first += 1
-        if self.first == len(self.orders):
-            self.orders.clear()
+        var remaining = len(self.orders) - self.first
+        if self.first >= remaining:
+            # Every destination is already empty. No job can end under the lock.
+            for i in range(remaining):
+                var pending = self.orders[self.first + i].take()
+                self.orders[i] = pending^
+            self.orders.shrink(remaining)
             self.first = 0
         return order^
 
