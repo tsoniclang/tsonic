@@ -79,3 +79,33 @@ report when rethrown. Replacing a pending failure installs the new report.
 The C# writer must bind the checked common declaration and the record
 constructor before enabling hostFailure. A lookup by exception object, a
 second error slot or an imported ambient last error cannot supply the proof.
+
+## 4. File operations on .NET
+
+* Pair names and kinds in the order returned by one GetFileSystemInfos call.
+  Identify the final link before testing for a directory. Use code zero when
+  the platform cannot distinguish a regular file from another entry. A future
+  selected metadata operation can supply exact kinds without a second listing.
+* For a prefix under the system temporary directory pass its leaf to
+  Directory.CreateTempSubdirectory. Preserve the caller's spelling of the
+  prefix. Check the six-character suffix. The Unix implementation supplies
+  six characters. For another parent use exclusive single-directory creation
+  in that parent with a generated suffix. Reuse the same operation as
+  makeFolder. Moving a temporary directory from another filesystem cannot
+  guarantee this contract.
+* Change mode through UnixFileMode constructed from the checked integral
+  representation. For a referent set UTC access time then UTC write time
+  using DateTime ticks from UnixEpoch. Precision is 100 ns. The first
+  change may remain if the second fails. A link itself needs selected
+  no-follow support. Never silently change its referent.
+* Probe attributes before unlinking since File.Delete accepts absence. A
+  concurrent removal after this probe can also succeed. Use File.Delete on
+  links and Directory.Delete with the requested recursion on real folders.
+  Suppress only a classified NotFound on forced removal.
+* FileSystemWatcher receives a directory and optional basename. Pair a
+  name with its change or rename before posting it. A rename includes the
+  old and new names that match. Skip unrelated basenames and preserve
+  relative names for subtree watches. Deliver overflow and terminal errors
+  through the same port. Use a checked sendable producer, a single consumer
+  and a retirement signal that resolves an outstanding wait even on close.
+  Do not access program-thread fields from the callback.
