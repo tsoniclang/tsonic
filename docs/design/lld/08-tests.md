@@ -409,6 +409,11 @@ examples. It uses `scripts/handbook-native.mjs` with the C# command.
 
 ## 10. Combinations and lifetimes
 
+Restore the SDK project before inspecting a user-provided C# file in
+worker and integer examples. State a consuming join without a receiver
+loan. Exercise integer conversions against the managed runtime sources
+that implement them, without a separate root table.
+
 For each sequence and task fixture run 8 form seeds, 12 release seeds,
 the short chain selection and 2 tree seeds. With `TSONIC_FULL=1` use 37
 form seeds, 80 release seeds, every chain and 24 tree seeds. Include
