@@ -4,17 +4,13 @@ import type { DeclarationId } from "../../names/declarations/declaration.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
 import type { OperationRule } from "../../source/external.js";
-import { Accepts, calledDuring, calledForeign, calledLater, calledRepeated, CallTime, Keeps, subjectInput } from "../../source/facts.js";
+import { Accepts, calledDuring, calledForeign, calledLater, calledRepeated, CallTime, independentSlot, Keeps, slotOperation, subjectInput } from "../../source/facts.js";
 import type { Item } from "../../source/items.js";
 import { type Kind, kindAbsence, kindArray, kindBoolean, kindCallable, kindError, kindInt32, kindInt64, kindList,
     kindNever, kindNominal, kindShared, kindSlice, kindString, kindTask, kindUInt32, kindUnion, kindVariable, kindVoid } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 import { ruleOf } from "./categories.js";
-
-export function slotOperation(key: string): boolean {
-    return key === "loop.slot" || key === "process.slot";
-}
 
 function pointer(key: string): boolean {
     return key === "pointer.address" || key === "pointer.view" || key === "pointer.edit"
@@ -343,7 +339,7 @@ function access(key: string, types: Types, signature: TypeId): boolean {
 export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {
     const stops = key === "failure.host" || key === "failure.damaged";
     const independent = stops || key === "thread.spawn" || key === "thread.join"
-        || key === "process.slot" || key === "failure.detail" || key === "failure.claim" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
+        || independentSlot(key) || key === "failure.detail" || key === "failure.claim" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
         || key === "io.descriptor" || key === "io.standard" || key === "io.close"
         || pointer(key) || unfilled(key) || vectorOperation(key);
     const unsafe = (pointer(key) && key !== "pointer.heapAllocate" && key !== "pointer.cast") || unfilled(key) || key === "simd.load"

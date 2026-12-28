@@ -252,6 +252,14 @@ export class AllowedTruth implements ImplicitlyCopyable {
 
 export type AllowedValue = AllowedText | AllowedNumber | AllowedTruth;
 
+export function independentSlot(key: string): boolean {
+    return key === "process.slot" || key === "thread.slot";
+}
+
+export function slotOperation(key: string): boolean {
+    return key === "loop.slot" || independentSlot(key);
+}
+
 // A declared operation or type can request one of the runtime's checked contracts.
 export class RuntimeRole implements ImplicitlyCopyable {
     readonly key: string;
@@ -265,7 +273,7 @@ export class RuntimeRole implements ImplicitlyCopyable {
     static named(key: string): RuntimeRole | null {
         if (key === "thread.handle" || key === "gpu.at" || key === "io.endpoint" || key === "io.lease" || key === "pointer.Pointer" || key === "simd.Packed") return new RuntimeRole(key, true);
         if (key === "thread.spawn" || key === "thread.join" || key === "task.suspend" || key === "task.spawn" || key === "task.background"
-            || key === "task.uncaught" || key === "task.microtask" || key === "loop.slot" || key === "process.slot" || key === "loop.idle"
+            || key === "task.uncaught" || key === "task.microtask" || slotOperation(key) || key === "loop.idle"
             || key === "timer.start" || key === "diagnostics.stack"
             || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.descriptor"
             || key === "io.standard" || key === "io.close"

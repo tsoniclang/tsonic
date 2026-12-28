@@ -9,6 +9,7 @@ import { Background, Advance, Await, Produce, Yield } from "../../core/operation
 import { type DeliveryKey, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import { type ClassLayout, type Cleanup, type InterfaceLayout, partType, type Requirement } from "../../core/storage/layout.js";
 import type { Operation } from "../../core/operations/operation.js";
+import { independentSlot } from "../../source/facts.js";
 import { Dispatch, Nodes, valueType } from "./selection/dispatch.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { Value } from "../../core/bodies/ways.js";
@@ -299,7 +300,7 @@ export class Callers {
             const node = this.nodes.external(id);
             const external = program.external(id);
             const signature = external.signature;
-            const factory = (external.rules.effects.runtime ?? "") === "process.slot";
+            const factory = independentSlot(external.rules.effects.runtime ?? "");
             if (contents.starts(signature.result)) this.starts.replace(node, 1);
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
                 const input = program.input(program.at(signature.inputs, position));

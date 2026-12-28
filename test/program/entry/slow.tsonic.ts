@@ -276,8 +276,9 @@ class SlowSearch {
             if (input.content.owned() && this.release(program, input.type)) return true;
             if (!this.calls(input.type)) continue;
             if (!program.types.kind(input.type).same(kindCallable) || !input.content.owned()) return true;
+            const role = external.rules.effects.runtime ?? "";
             if (!external.rules.input(position).calls.foreign
-                && !(position === 0 && (external.rules.effects.runtime ?? "") === "process.slot")) return true;
+                && !(position === 0 && (role === "process.slot" || role === "thread.slot"))) return true;
             if (this.value(program, input.type)) return true;
         }
         return false;

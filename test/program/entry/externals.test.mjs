@@ -373,17 +373,19 @@ export function use(): void { const owner = keep<Timeline>(create); }`;
     compile(entry, { native, named: named({ ...quiet, callsThroughResult: "later" }), refused: ["IN10"] });
 });
 
-test("a process slot shares one type across threads and consumes the factory on this caller", () => {
-    const native = "export declare function keep<T extends Sendable & Shareable>(make: owned<() => T>): Shared<T>;";
+for (const runtime of ["process.slot", "thread.slot"]) test(`${runtime} consumes its factory on this caller`, () => {
+    const processWide = runtime === "process.slot";
+    const bound = processWide ? " extends Sendable & Shareable" : "";
+    const native = `export declare function keep<T${bound}>(make: owned<() => T>): Shared<T>;`;
     const entry = `import { keep } from "./native.ts";
-class State { readonly index: int32; constructor() { this.index = 1; } }
+class State${processWide ? "" : " implements ThreadBound"} { readonly index: int32; constructor() { this.index = 1; } }
 function make(): State { return new State(); }
 export function run(): int32 { const owner = keep<State>(make); return owner.value.index; }`;
-    const facts = { ...whole, fails: true, reenters: true, types: [{ takes: "any" }], runtime: "process.slot",
+    const facts = { ...whole, fails: true, reenters: true, types: [{ takes: "any" }], runtime,
         callsThroughResult: "none", inputs: [{ calls: ["during"], accepts: "passes", keeps: false }] };
-    const named = changes => [{ name: "keep", id: "process", facts: { ...facts, ...changes } }];
+    const named = changes => [{ name: "keep", id: runtime, facts: { ...facts, ...changes } }];
     const program = compile(entry, { native, named: named({}) });
-    assert.equal(api.runtimeRole(program, 0), "process.slot");
+    assert.equal(api.runtimeRole(program, 0), runtime);
     assert.equal(api.startsTask(program), false);
     const async = "async function tick(): Task<void> {}";
     for (const [source, expected] of [
@@ -395,11 +397,13 @@ export function run(): int32 { const owner = keep<State>(make); return owner.val
         const checked = compile(source, { native, named: named({}) });
         assert.equal(api.startsTask(checked), expected, source);
     }
-    for (const invalid of [native.replace("Sendable & ", ""), native.replace(" & Shareable", ""),
-        native.replace(" extends Sendable & Shareable", ""), native.replace("Shared<T>", "T")]) {
+    const missingBounds = processWide ? [native.replace("Sendable & ", ""), native.replace(" & Shareable", ""),
+        native.replace(bound, "")] : [];
+    for (const invalid of [...missingBounds, native.replace("Shared<T>", "T"), native.replace("owned<() => T>", "() => T")]) {
         compile(entry, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
     }
     for (const changes of [{ thread: "program" }, { fails: false }, { reenters: false },
+        { inputs: [{ calls: ["during", "repeated"], accepts: "passes", keeps: false }] },
         { inputs: [{ calls: ["during"], accepts: "passes", keeps: true }] }]) {
         compile(entry, { native, named: named(changes), refused: ["EXTERNAL02"] });
     }
