@@ -225,15 +225,24 @@ type Resume = (error: owned<Error | null>) => void;
 function register(resume: owned<Resume>): void { resume(null); }
 function detach(): void {}
 function live(): boolean { return true; }
+async function registerFirst(wake: Wake, started: Atomic<boolean>): Task<void> {
+    started.store(true);
+    const owner = copy(wake);
+    await owner.wait();
+}
+async function ready(): Task<void> {}
 async function observe(): Task<void> {
     await suspend(register, detach);
     await suspend(register, detach, live);
     const wake = new Wake();
     wake.wake();
     await wake.wait();
-    const pending = wake.wait();
+    const started = new Atomic<boolean>(false);
+    const pending = registerFirst(wake, started);
+    if (!started.load()) throw new Error("late task prefix");
     wake.wake();
-    await pending;
+    await move(pending);
+    { const unused = ready(); }
 }
 export function main(): void { background(observe()); }
 `);
@@ -242,6 +251,9 @@ export function main(): void { background(observe()); }
     const types = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
     assert.match(types, /fn end\(self: Box<Self>\)[^\n]+self\.0\.try_release\(\)/);
     assert.match(types, /Self::Bound\(f\) = self \{ return f\.end\(\)/);
+    const firstPoll = root.indexOf("future.as_mut().poll(&mut Context::from_waker(Waker::noop()))");
+    assert.ok(firstPoll >= 0 && firstPoll < root.indexOf("let ticket = enter(future,"));
+    assert.match(root, /reply\.publish\(answer\)\?;\s*return Ok\(Task \{ reply, ticket: None \}\)/);
     assert.match(root, /fn suspend\(register: [^\n]+referenced: Option</);
     assert.match(root, /let ticket = crate::m\d+::f\d+\(\)/);
     assert.match(root, /let id = crate::m\d+::f\d+\(register, detach, referenced, deliver\)/);
@@ -251,4 +263,6 @@ export function main(): void { background(observe()); }
     assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, Some\(/);
     assert.match(root, /tsonic_driver::background\(/);
     assert.doesNotMatch(root, /tsonic_runtime::task::begin/);
+    cpSync(join(dir, "out/rust/fault.rs"), join(dir, "node_modules/@tsonic/rust/runtime/fault.rs"));
+    run(dir, "cargo", "run", "--offline", "--locked", "--release", "--quiet");
 }
