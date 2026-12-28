@@ -1,9 +1,11 @@
 import type { ExternalId, InstanceId } from "../../core/storage/key.js";
 import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
+import type { TypeId } from "../../types/rows/type-rows.js";
 
 // Null means the corresponding facility is absent in this program or selection.
 export class Driver implements ImplicitlyCopyable {
     readonly start: InstanceId | null;
+    readonly executor: TypeId | null;
     readonly suspend: ExternalId | null;
     readonly uncaught: ExternalId | null;
     readonly host: ExternalId | null;
@@ -11,6 +13,7 @@ export class Driver implements ImplicitlyCopyable {
 
     constructor(start: InstanceId | null, suspend: ExternalId | null, uncaught: ExternalId | null, host: ExternalId | null, claim: ExternalId | null) {
         this.start = start;
+        this.executor = null;
         this.suspend = suspend;
         this.uncaught = uncaught;
         this.host = host;

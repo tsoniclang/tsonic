@@ -153,9 +153,13 @@ the reached execution needs it. Use a single checked record.
 
 ```text
 Driver = (start: InstanceId?, suspend: ExternalId?, uncaught: ExternalId?,
-          host: ExternalId?, claim: ExternalId?)
+          host: ExternalId?, claim: ExternalId?, executor: TypeId?)
 Selection.driver = Driver
 ```
+
+`executor` names the described class whose method has the `receiver`
+callback input. Use this closed type for the hidden executor argument.
+It is absent when no selected call needs an executor.
 
 `start` is a checked synchronous closed wrapper taking no source arguments
 and returning void. Its body invokes the selected application and drives
@@ -174,10 +178,11 @@ or separate driver discovery by a writer.
 
 Build the checked `start` as a call to the profile's selected `launch`
 overload with `main`. At an executor receiver callback pass the receiver
-as its hidden executor. At a fresh job input, inspect the selected
-suppliers of the job. Pass a plain job directly if none needs an
-executor. Otherwise transfer it once into a closed `() => launch(job)`
-wrapper. Rejection must still retire the owned input once. Close only
+as its hidden executor. For a fresh job input the shared compiler
+checks the actual suppliers. It passes a plain job if none needs an
+executor. Otherwise it transfers the job once into an ordinary closed
+`() => launch(job)` function value. The writer passes the supplied value
+on unchanged. Rejection must still retire the owned input once. Close only
 the executor made by launch. End thread slots at thread exit.
 
 Supply the calling executor as a hidden argument exactly on selected

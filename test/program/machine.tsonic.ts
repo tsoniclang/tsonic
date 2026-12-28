@@ -354,6 +354,7 @@ export function refuseMalformed(): boolean {
 
 export function validDriverAndConditions(): boolean {
     const driver = fixtureDriver();
+    if (driver.executor !== null) return false;
     if (!validDriverIds(driver, 1, 4) || validDriverIds(driver, 0, 4) || validDriverIds(driver, 1, 3)) return false;
     if (!validDriverIds(new Driver(null, null, null, null, null), 0, 0)) return false;
     return validEvidence(new Unknown()) && validEvidence(new None()) && validEvidence(new Required())
