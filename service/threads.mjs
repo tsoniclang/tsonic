@@ -8,7 +8,10 @@ function owner(module, name) {
         case "bridge/mode": return ["fs", "changeMode"];
         case "bridge/rights": return ["worker_threads/native", name];
         case "bridge/watch": return ["fs/watch", name === "watchNext" ? name : "watchOpen"];
-        case "bridge/transfer": return ["fs", name];
+        case "bridge/transfer":
+            if (name === "watchPort") return ["fs/watch", "watchOpen"];
+            if (name === "adoptParent") return ["system/context", name];
+            return ["fs", name];
         case "bridge/queries": return ["os", "systemQuery"];
         case "bridge/io": return ["io", name === "release" ? "acquire" : name];
         case "descriptor":

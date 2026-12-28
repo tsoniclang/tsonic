@@ -19,9 +19,8 @@ export function workingFolder(): string {
 export function environment(): string[] {
     let entries: string[] = [];
     for (const pair of vars_os().sequence()) {
-        const [key, value] = move(pair);
-        const name = key.as_os_str().to_str();
-        const text = value.as_os_str().to_str();
+        const name = pair.first.as_os_str().to_str();
+        const text = pair.second.as_os_str().to_str();
         if (name === null || text === null) throw new Error("Environment entry is not valid UTF-8");
         entries.add(name + "=" + text);
     }
@@ -53,12 +52,17 @@ function peer(fd: int32): int32 | null {
     }
 }
 
-export function adoptParent(parent: int32, fd: int32): Endpoint | null {
+export function acceptParent(parent: int32, fd: int32): int32 | null {
     if (fd < 3 || parent < 1 || int32(parent_id()) !== parent) return null;
     const flags = unsafe(() => fcntl(fd, F_GETFD));
     if (flags < 0 || (flags & FD_CLOEXEC) !== 0) return null;
     const pid = peer(fd);
     if (pid === null || pid !== parent || int32(parent_id()) !== parent) return null;
     if (unsafe(() => fcntl(fd, F_SETFD, flags | FD_CLOEXEC)) < 0) throw IoError.last_os_error();
+    return fd;
+}
+
+export function adoptParent(parent: int32, fd: int32): Endpoint | null {
+    if (acceptParent(parent, fd) === null) return null;
     return adopt(unsafe(() => File.from_raw_fd(fd)));
 }

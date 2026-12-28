@@ -179,7 +179,7 @@ function together(platform, outside, linked, path) {
     }
     if (withNetwork) {
         checkNetwork(host, first, ticket => claim(host, first, ticket));
-        checkChannels(host, first);
+        checkChannels(host, first, ticket => claim(host, first, ticket));
     }
     if (withTerminal) terminal(host.functions[first.entry(["process", "native", "terminal"])]);
     if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);
@@ -190,10 +190,10 @@ const withDirectory = flags.includes("--with-directory");
 const withFiles = flags.includes("--with-files") || withDirectory;
 const withTerminal = flags.includes("--with-terminal");
 const withProcess = flags.includes("--with-process");
-const withNetwork = flags.includes("--with-network");
 const withWatch = flags.includes("--with-watch");
+const withNetwork = flags.includes("--with-network") || withWatch;
 const withOS = flags.includes("--with-os");
-const withEndpoints = flags.includes("--with-endpoints") || withNetwork || withWatch;
+const withEndpoints = flags.includes("--with-endpoints") || withNetwork;
 const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints", "--with-network"];
 options.push("--with-watch", "--with-os");
 if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {

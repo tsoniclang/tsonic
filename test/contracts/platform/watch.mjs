@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tags } from "./tags.mjs";
 
@@ -8,6 +8,9 @@ const register = [...span, ...span, "uint8", ...span];
 export const watchEntries = [
     ["bridge/watch", "watchOpen", register],
     ["bridge/watch", "watchPort", [...span, ...span]],
+    ["bridge/transfer", "watchPort", [...span, ...span]],
+    ["bridge/transfer", "adoptParent", ["int32", "int32", ...span]],
+    ["system/context", "adoptParent", ["int32", "int32", ...span]],
     ["bridge/watch", "watchNext", [...span, ...span]],
     ["bridge/watch", "retireWatch", [...span, ...span]]
 ];
@@ -43,11 +46,9 @@ function change(poll, state, claim, path) {
     assert.fail("No notification after file creation");
 }
 
-export function checkWatch(host, names, claim, base) {
-    const entry = (module, name) => host.functions[names.entry([...module.split("/"), name])];
+function watch(entry, claim, path, descriptor) {
     const poll = entry("bridge/watch", "watchNext");
     const retire = entry("bridge/watch", "retireWatch");
-    const path = base + "-watch-token";
     mkdirSync(path);
     const open = entry("bridge/watch", "watchOpen");
     const bytes = Buffer.from(path), name = Buffer.from("folder");
@@ -57,11 +58,17 @@ export function checkWatch(host, names, claim, base) {
     assert.equal(open(...args, 24n), 0);
     const state = result.subarray(0, 16), readiness = Buffer.alloc(24);
     try {
-        assert.equal(entry("bridge/watch", "watchPort")(state, 16n, readiness, 24n), 0);
+        const module = descriptor ? "bridge/transfer" : "bridge/watch";
+        assert.equal(entry(module, "watchPort")(state, 16n, readiness, 24n), 0);
         try {
+            if (descriptor) {
+                fstatSync(readiness.readInt32LE());
+                assert.deepEqual(readiness.subarray(4), Buffer.alloc(20));
+            }
             change(poll, state, claim, path);
         } finally {
-            assert.equal(entry("bridge/io", "close")(readiness, 16n, reply, 24n), 0);
+            if (descriptor) closeSync(readiness.readInt32LE());
+            else assert.equal(entry("bridge/io", "close")(readiness, 16n, reply, 24n), 0);
         }
     } finally {
         assert.equal(retire(state, 16n, reply, 24n), 0);
@@ -69,5 +76,25 @@ export function checkWatch(host, names, claim, base) {
     for (const expired of [poll, retire]) {
         assert.equal(expired(state, 16n, reply, 24n), 2);
         assert.equal(claim(reply).toString("utf8", 16, 21), "EBADF");
+    }
+}
+
+export function checkWatch(host, names, claim, base) {
+    const entry = (module, name) => host.functions[names.entry([...module.split("/"), name])];
+    watch(entry, claim, base + "-watch-token", false);
+    watch(entry, claim, base + "-watch-number", true);
+    const pair = Buffer.alloc(24);
+    assert.equal(entry("bridge/rights", "channelPair")(pair, 24n), 0);
+    const left = pair.readInt32LE(), right = pair.readInt32LE(4);
+    try {
+        for (const module of ["system/context", "bridge/transfer"]) {
+            const reply = Buffer.alloc(24, 11);
+            assert.equal(entry(module, "adoptParent")(process.pid, left, reply, 24n), 0);
+            assert.equal(reply.readUInt32LE(), tags(module, "adoptParent").none);
+            assert.deepEqual(reply.subarray(4), Buffer.alloc(20));
+            assert(fstatSync(left).isSocket());
+        }
+    } finally {
+        try { closeSync(left); } finally { closeSync(right); }
     }
 }

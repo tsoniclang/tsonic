@@ -23,15 +23,16 @@ export const roots = {
     "src/process/native.ts": ["terminal"],
     "src/bridge/io.ts": ["standard", "close", "acquire", "release", "descriptor", "read", "write", "waitReady"],
     "src/bridge/mode.ts": ["pathMode", "endpointMode"],
-    "src/worker_threads/native.ts": ["channelPair", "receiveHandles"],
-    "src/bridge/rights.ts": ["channelPair", "receiveHandles"],
+    "src/worker_threads/native.ts": ["channelPair", "sendHandles", "receiveHandles"],
+    "src/bridge/rights.ts": ["channelPair", "sendHandles", "receiveHandles"],
+    "src/system/context.ts": ["workingFolder", "environment", "adoptParent"],
     "src/os.ts": [
         "targetArchitecture", "processors", "accountDetails", "networkSnapshot", "kernelSnapshot",
         "priority", "vmPages", "nativeCpus"
     ],
     "src/bridge/queries.ts": ["capacity", "bootTime", "load"],
     "src/bridge/watch.ts": ["watchOpen", "watchPort", "watchNext", "retireWatch"],
-    "src/bridge/transfer.ts": ["open"]
+    "src/bridge/transfer.ts": ["open", "watchPort", "adoptParent"]
 };
 
 export const bindings = {

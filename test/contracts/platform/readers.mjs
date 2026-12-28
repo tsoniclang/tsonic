@@ -41,7 +41,7 @@ function network(source) {
         const path = new URL("../../../platform-rust/src/" + module + ".ts", import.meta.url);
         assert.deepEqual(installed.sort(), functions(readFileSync(path, "utf8")).sort());
     }
-    assert.match(source("transfer.ts"), /export \{ channelPair, receiveHandles \}/);
+    assert.match(source("transfer.ts"), /export \{ channelPair, sendHandles, receiveHandles \}/);
 }
 
 export function checkReaders(directory, withNetwork) {
