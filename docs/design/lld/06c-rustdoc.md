@@ -48,3 +48,33 @@ that target's pinned rustc, including receiver, safety and bounds
 where present. Reject missing, stale, duplicate and conflicting rows.
 Run the proof for each supported triple with its target libraries.
 This verification belongs to the target tests only.
+
+## 3. Demand and omissions
+
+`command/describe.ts` takes named imports and the full set of member
+spellings from the shared question. In `libraries/describe.ts` start
+from those imports and follow declaration dependencies. Keep the
+complete layout, hidden fields, constructors, iteration protocol and
+required trait members. For normal method lookup `libraries/shapes.ts`
+takes the complete overload family for each requested member spelling.
+An independent full library inspection still describes all members.
+Select before requesting the dependencies of those signatures.
+Unrelated methods must never create type requests.
+
+In `libraries/overloads.ts` retain the arity and any known input shapes
+of every omitted candidate, excluding its receiver. In `libraries/links.ts`
+preserve them along with the reason. Publish these in the ordinary
+omission table. Keep unknown positions unconstrained. An omitted
+candidate that could affect resolution must diagnose the use. A
+contradiction in a published declaration remains an error in the reader.
+
+`libraries/document.ts` indexes the target's closed primitive aliases
+by canonical identity from the matching core JSON. Reuse this index
+across the question. `libraries/forms.ts` resolves local alias chains
+to that same primitive before classification, retaining native widths.
+Use defining ids and guard cycles. An absent definition has no inferred
+width. `libraries/describe.ts` includes same-module forwards required
+by a signature, even when only the dependent item was requested.
+Setters and iteration declare all required element types. Verify
+renaming, a second package, a required and an unrelated method,
+a missing competitor, a forwarded duration and a target integer alias.
