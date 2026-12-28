@@ -1876,3 +1876,26 @@ producer export. Use the installed service header when present. Require
 the actual class and method for a method demand. A type-only edge, an
 unresolved or ambiguous name and a cycle without a declaration supply
 nothing. A list of requested names alone proves no implementation.
+
+## Origins, integer domains and text comparisons in library bodies
+
+A result that returns a displaced value carries the old contents of
+the receiver. Name `this` as its origin on Cell, Map and its row store.
+The key and the incoming owner supply no part of that result. The same
+rule holds for reading or exchanging an atomic word. Order tags and
+comparison inputs never supply the observed value. Counts stores each
+of its two owned parameters in the corresponding field with that origin.
+
+Checked multiplication, division and remainder each take one integer
+domain. The public overload supplies its limits. Bounds alone cannot
+distinguish two helpers with identical parameter types. For a positive
+factor, divide both limits by the factor. A negative factor is possible
+only in a signed domain. Exclude the minimum divided by minus one before
+division and return zero for its remainder. Test minus one by adding one
+only to a negative divisor. This keeps the expression valid for unsigned
+types. A conditional used as a rotation distance supplies a uint32.
+
+Use `a.compare(b)` against zero for equality and ordering of positions
+in one text. This checks that the texts agree and compares boundaries
+without a rescan. Narrow an absent position before comparing. Keep
+character codes and numeric offsets as ordinary numeric comparisons.
