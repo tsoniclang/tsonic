@@ -98,10 +98,10 @@ function boundaryCases() {
     put("platform-rust/src/other.ts", 'import type { Owner } from "common:stream"; export function take(): void {}');
     assert.throws(() => checkDemand(root), /cannot depend on common/);
     put("platform-rust/src/other.ts", "export function available(): void {}");
-    put("node-native/src/crypto/native.ts", request);
-    put("globals-native/src/crypto.ts", request);
-    assert.equal(checkDemand(root).supplied, 2);
-    for (const file of ["globals-native/src/intl/dates.ts", "node-native/src/intl/icu.ts", "node-native/src/intl.ts"]) {
+    for (const file of [
+        "node-native/src/crypto/native.ts", "globals-native/src/crypto.ts",
+        "globals-native/src/intl/dates.ts", "node-native/src/intl/icu.ts", "node-native/src/intl.ts"
+    ]) {
         put(file, request);
         assert.throws(() => checkDemand(root), /imports platform directly/);
         put(file, "");

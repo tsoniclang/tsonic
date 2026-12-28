@@ -14,10 +14,9 @@ The rules of the language for such libraries are in [part 16 of the design of th
 
 **Form:** the modules, exports, types and rules that a program can see. It is common to all libraries, subject to F5. **Code:** what stands in the bodies. It is written for each platform.
 
-For example, `node:crypto` exports `randomUUID(): string` on both JavaScript
-and Mojo. The shared `src/crypto.ts` calls `uuidText`. On JavaScript
-`src/crypto/native.ts` calls Node's `randomUUID` as `hostRandomUUID`.
-On Mojo that private file declares the operation for the native provider.
+For example, `node:crypto` exports `randomUUID(): string` everywhere.
+The private `src/crypto/random.ts` delegates to Node on JavaScript
+and to the common UUID function on native targets.
 
 Public names, signatures and the purpose of each operation are common.
 Numeric limits, numeric edge cases and text indexing follow the host.
@@ -60,7 +59,7 @@ Use the JavaScript reader. Allow failure and reentry on the program thread. Own 
 | services | util | Formatting, parsing and inspection | events, process | `src`, `src/util` | `src/util.ts` | `docs/host/util.md` | `contract/cases/util` |
 | services | console | Console formatting, groups and output | process, stream, util | `src`, `src/console` | `src/console.ts` | `docs/host/console.md` | `contract/cases/console` |
 | services | perf_hooks | Performance records, timing and observers | events | `src`, `src/perf_hooks` | `src/perf_hooks.ts` | `docs/host/perf_hooks.md` | `contract/cases/perf_hooks` |
-| services | crypto | Hash, signature, cipher and random operations | buffer, events | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
+| services | crypto | Digests, derivation and random operations | buffer | `src`, `src/crypto` | `src/crypto.ts` | `docs/host/crypto.md` | `contract/cases/crypto` |
 | services | zlib | Compression and decompression | events, stream | `src`, `src/zlib` | `src/zlib.ts` | `docs/io/zlib.md` | `contract/cases/zlib` |
 | services | url | URL parsing and query parameters | events | `src`, `src/url` | `src/url.ts` | `docs/host/url.md` | `contract/cases/url` |
 | services | querystring | Legacy query parsing and serialization | url | `src`, `src/querystring` | `src/querystring.ts` | `docs/host/querystring.md` | `contract/cases/querystring` |
@@ -144,7 +143,7 @@ An unused exception fails the check.
 
 ## 3. Rules for the code
 
-1. Use native calls for host operations, encodings, URL parsing, cryptography and compression. Implement portable policy once in Tsonic, including events, listeners, querystring, assertions, pipeline, compose, consumers, parseArgs and format.
+1. Use native calls for host operations, encodings, URL parsing, system randomness and compression. Implement portable policy once in Tsonic, including events, listeners, querystring, assertions, pipeline, compose, consumers, parseArgs and format.
 2. Node is imported by its short name: `"fs"`, never `"node:fs"`, which is this library.
 3. A function of Node that is called gets another name in the import, so that ours can have the name of Node.
 4. No cast, no `any`, no `unsafe`. What cannot be written is left out and goes to `docs/scope.md` with the reason.
@@ -190,7 +189,7 @@ Every other text is that of the platform, for example for `rm` of a directory wi
 
 **When an error arrives.** A function that returns a `Task` never throws at the call. Every error is in the task, also for an input that is not allowed.
 
-**Named choices.** Validate closed choices, such as the three symlink kinds, in the shared form. Use the host for open sets such as its signals, decoder labels and available digest names. Each module names its portable operations, any host-specific limits and the errors for unsupported names.
+**Named choices.** Validate closed choices, such as the three symlink kinds, in the shared form. Use the host for open sets such as its signals and decoder labels. Each module names its portable operations, any host-specific limits and the errors for unsupported names.
 
 **Bytes and tasks.** A function that keeps bytes after return takes them as `owned<uint8[]>`. The task keeps them until the platform is ready, also if nobody waits for it any more. A function may read a `Slice` only during the call. For example, `Console.log` formats its `Slice<string>` of remaining arguments before the first wait. The pending write needs only the resulting text.
 

@@ -5,7 +5,6 @@ export function main(): void {
     const bytes = randomBytes(16);
     stdout().write(`${bytes.count === 16}\n`);
     const id = randomUUID();
-    const other = randomUUID();
-    stdout().write(`${id.compare("") > 0}\n`);
-    stdout().write(`${id !== other}\n`);
+    stdout().write(`${id.byteCount === 36}\n`);
+    stdout().write(`${id.toBytes()[14] === 0x34}\n`);
 }

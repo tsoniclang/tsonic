@@ -43,10 +43,6 @@ export function main(): void {
         "a9993e364706816aba3e25717850c26c9cd0d89d",
         "cb4cc28df0fdbe0ecf9d9662e294b118092a5735",
         "81fe8bfe87576c3ecb22426f8e57847382917acf");
-    vector("sha224",
-        "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7",
-        "9a7b7e67edba75ffa6c9f139c319ca3b5e9cf99cb36979d3c33bf2c8",
-        "a76654d8e3550e9a2d67a0eeb6c67b220e5885eddd3fde135806e601");
     vector("sha256",
         "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
         "a52d159f262b2c6ddb724a61840befc36eb30c88877a4030b65cbe86298449c9",

@@ -14,6 +14,7 @@
   },
   "files": [
     "src",
+    "node-types",
     "tsonic.json"
   ],
   "publishConfig": {
