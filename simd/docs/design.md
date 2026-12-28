@@ -10,11 +10,11 @@ MAX library. Both classes are Plain and ImplicitlyCopyable.
 
 | Operation | Owner | Representation needed |
 | --- | --- | --- |
-| Count, get, mask queries and byte reads | vector.ts | Fixed array snapshots and checked subscripts |
-| Binary arithmetic, multiply-add, comparisons, selection | vector.ts | Scalar operators on corresponding lanes |
-| Sum, dot, min and max | vector.ts | Ordered scalar fold |
-| Range and position validation, shuffles | vector.ts | Checked indexing and ordinary loops |
-| Checked masked load | vector.ts | Active lane check, then the existing masked load with an acknowledged caller |
+| Count, get, mask queries and byte reads | common/src/simd.ts | Fixed array snapshots and checked subscripts |
+| Binary arithmetic, multiply-add, comparisons, selection | common/src/simd.ts | Scalar operators on corresponding lanes |
+| Sum, dot, min and max | common/src/simd.ts | Ordered scalar fold |
+| Range and position validation, shuffles | common/src/simd.ts | Checked indexing and ordinary loops |
+| Checked masked load | common/src/simd.ts | Active lane check, then the existing masked load with an acknowledged caller |
 | Whole-number bit operations, shifts and saturation | whole.ts | Scalar whole-number operators |
 | Stored vector and mask, conversion to another lane type and access under caller obligations | §2 | Keep the published obligations while selecting the representation |
 
@@ -56,19 +56,23 @@ operand directly to zero, never negate a signed minimum.
 
 ## 2. Storage and caller obligations
 
-Use part 16 §5 and part 29. Select the private declarations in
-`@tsonic/simd` module `vector` by the resolved instance, declaration
-and closed signature. An application type with the same name has no
-such binding. Preserve the six caller obligations in vector.rules.json.
+Under part 16 §5 and part 29 the public index re-exports Vector and
+Mask from `common:simd`. The same definitions serve the whole-number
+functions. The six obligations follow the methods to
+`common/src/simd.rules.json`. Only this common implementation imports
+`platform:simd`. Each supplier declares one value and five functions.
+Record the calls in `common/contracts/simd.json`. Select these private
+bindings by resolved platform instance, declaration and closed signature.
+An application type with the same name has no such binding.
 
 | Declaration | User | Exact work of the writer |
 | --- | --- | --- |
 | Packed<T,N> | Vector and Mask | Plain implicitly copied value with N consecutive closed lanes and scalar alignment. The mask element is uint8. |
-| Packed.constructor(values) | Both constructors | Read the entire fixed array into independent storage. A later change to the source has no effect. |
-| Packed.lanes() | Vector.lanes and Mask.bytes | Construct an independent fixed array in the writer's actual element representation. |
-| loaded<T,N>(values,start) | Vector.loadAt | Read exactly N consecutive elements from a caller-proved slice range. |
-| Packed.store(values,start) | Vector.storeAt | Write exactly the packed lanes into a caller-proved slice range. |
-| gathered<T,N>(values,positions) | Vector.gatherAt | Read exactly the indexed elements in lane order, preserving repetitions. |
+| pack<T,N>(values) | Both constructors | Read the entire fixed array into independent storage. A later change to the source has no effect. |
+| lanes<T,N>(value) | Vector.lanes and Mask.bytes | Construct an independent fixed array in the writer's actual element representation. |
+| load<T,N>(values,start) | Vector.loadAt | Read exactly N consecutive elements from a caller-proved slice range. |
+| store<T,N>(value,values,start) | Vector.storeAt | Write exactly the packed lanes into a caller-proved slice range. |
+| gather<T,N>(values,positions) | Vector.gatherAt | Read exactly the indexed elements in lane order, preserving repetitions. |
 
 A packed value cannot own a Tsonic array field and still have implicit
 copy under part 17. Its closed layout determines both the element and
@@ -76,7 +80,7 @@ the extent, including when a target erases source types. Do not send a
 second type tag, a runtime length, a layout address or a function
 pointer from user code. A snapshot does not alias mutable storage. No
 address survives the operation. These private bridges have no
-independent system contract. The package has no platform rows.
+independent system contract. None crosses the host service.
 
 For loadAt and storeAt the caller proves the start lies in or at the
 end of the slice and the whole extent fits the remaining count. For
@@ -106,13 +110,12 @@ controls. The shared rules for native files continue to apply.
 
 ### 2.1. Numeric conversions
 
-Each lane of `cast<U>` has the ordinary checked numeric conversion
-selected by the closed type U. In a branch that selects the numeric
-destination, return that scalar result directly. A same-type identity
-operation at a foreign boundary serves no purpose. A conversion cannot
-silently truncate a wide integer through a float or change NaN handling.
-Report a missing proof of the destination type to the shared checker.
-Do not alter the public constraint or create a second native conversion.
+Use the part 23 generator for `cast<U>`. U is a closed numeric basic
+type. Construct an arrow with its scalar name from `ast<U>()`. The
+compiler checks `x => int16(x)`, for example, against `(x: T) => U`
+before using that arrow for each element. There is no conversion by
+a generic name, no second native conversion and no runtime inspection
+of lane kinds. Preserve scalar rounding, faults and NaN handling.
 
 ## 3. Checks
 
