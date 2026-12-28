@@ -58,3 +58,6 @@ export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milli
     if (ports.count === 0 || ports.count !== writing.count) throw new Error("EINVAL: Invalid wait set");
     return selectSockets(ports, writing, milliseconds);
 }
+
+export declare function ready(port: Endpoint, writing: boolean): Task<void>;
+export declare function reference(port: Endpoint, enabled: boolean): void;
