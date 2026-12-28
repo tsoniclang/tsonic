@@ -569,3 +569,10 @@ only for the selected worker entry.
 In test/command/host-graph.test.mjs check success, worker failure,
 a pending close and the private entries. Run installed console, DNS
 and filesystem promise calls against the same driver.
+
+Keep the closed worker call policies together in tree/type.ts. Use
+the same end function argument in printer/runtime.ts for ordinary
+task construction in printer/code.ts, a rejected input and a late
+result. The two native visibility changes are public submit in
+runtime/async/pool.rs and its re-export in runtime/async/wait.rs.
+Keep the exact native inventory in test/architecture/native.test.mjs.
