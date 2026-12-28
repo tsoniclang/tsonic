@@ -259,7 +259,6 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       names.ts                numbers for texts
       unicode.ts              building a text
       utf8.ts                 a text from bytes
-      wide.ts                 whole numbers of any size
       words.ts                a hash of two words
       backend/                the modules that implement declarations of this backend
         bytes.ts                an input of the compiler from the bytes of a file
