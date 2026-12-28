@@ -937,3 +937,39 @@ export function main(): void {
     assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared|stepshared|startshared)\b/);
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "arc-failure"), "");
 });
+
+test("a direct loan across a pending turn keeps its owner and the evaluated position", () => {
+    const source = `
+import { later as tick } from "./turn";
+class Pair { value: int32; constructor(n: int32) { this.value = n; } }
+class Holder { pair: Pair; constructor(n: int32) { this.pair = new Pair(n); } }
+function select(i: mut<uint32>): uint32 { const old = i; i += 1; return old; }
+async function field(row: owned<Holder>): Task<int32> {
+    const item: borrow<Pair> = row.pair;
+    await tick();
+    return item.value;
+}
+async function change(rows: owned<Pair[]>, initial: uint32): Task<int32> {
+    let i = initial;
+    let item: mut<Pair> = rows[select(i)];
+    if (i !== initial + 1) throw new Error("evaluation");
+    i = 0;
+    await tick();
+    item.value += 10;
+    if (i !== 0) throw new Error("repeated");
+    return rows[1].value;
+}
+export async function main(): Task<void> {
+    if (await field(new Holder(42)) !== 42) throw new Error("field");
+    if (await change([new Pair(3), new Pair(7)], 1) !== 17) throw new Error("change");
+    try { await change([new Pair(1)], 2); } catch (error) { return; }
+    throw new Error("missing bound");
+}
+`;
+    const { files } = projectsOf({ source, turn: true }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.doesNotMatch(code, /Keep\[(?:Mutable)?Pointer\[Pair/);
+    assert.match(code, /frame\.row\.at\(\)\.pair\.value/);
+    assert.match(code, /frame\.rows\.at\(\)\[Int\(frame\.\w+\.at\(\)\)\]\.value/);
+    assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "frame-place"), "");
+});

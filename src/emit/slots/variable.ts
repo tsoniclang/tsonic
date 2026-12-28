@@ -3,6 +3,7 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Verified } from "@core/bodies/verified";
+import { wholeSlot } from "@core/bodies/fillers";
 import type { Body } from "@core/bodies/body";
 import { Begin, ClosureBuild, Complete } from "@core/operations/build";
 import { Call, ValueTarget } from "@core/operations/call";
@@ -125,6 +126,10 @@ export class Variables {
             if (is<Begin>(operation) && part) continue;
             // A named loan reads its place at the uses of the loan.
             if (is<Borrow>(operation) && source.named(operation.result) !== null) continue;
+            if (is<Write>(operation)) {
+                const slot = wholeSlot(rows, operation.place);
+                if (slot !== null && source.named(slot) !== null) continue;
+            }
             const inputs = source.code.uses(id);
             this.behind = false;
             const object = part && is<Write>(operation) ? source.place(operation.place).root : null;

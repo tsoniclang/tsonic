@@ -7,6 +7,7 @@ import { NoEnd } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import { Widen } from "@core/operations/build";
+import { nameCrossings } from "./projection.js";
 import { Fillers } from "@core/bodies/fillers";
 import { Call } from "@core/operations/call";
 import { Stays } from "@program/targets/control/stays";
@@ -151,6 +152,7 @@ export class Source {
             if (is<Pin>(operation)) this.pins.replace(operation.result.position, 1);
             else if (is<Borrow>(operation) && fillers.loan(operation.result) !== null) this.name(code.body, operation.place, operation.result, false);
         }
+        if (this.suspends()) nameCrossings(code, fillers, this.names, this.kept);
     }
 
     cases(choice: OperationId): Chain | null { return chain(this.program, this.code, this.placements.nesting, choice); }
