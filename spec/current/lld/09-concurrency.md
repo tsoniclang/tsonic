@@ -260,6 +260,24 @@ even if the first worker might have finished. A distinct half remains
 accessible. No copying of elements, partition by address comparison or
 additional bounds check follows from launching.
 
+**Forwarding a job.** A helper can receive or capture the function value
+that will become a job. This grants no extra right to forward a group
+token. For the selected program, seed the job convention at the bounded
+receiver's job input. Follow whole function values in both directions
+through moves, copies, loans, widening, writes, actual and formal input
+pairs and construction of captured environments. Use body and slot
+identity. Never group two inputs by signature, source spelling or set of
+named function alternatives. A named constant can enter independent
+chains with different conventions. An ordinary call of a marked slot uses
+its job convention. A separate ordinary slot keeps its own convention.
+
+For the supplier proof walk only towards origins. Check every incoming
+edge, including recursive forwarding. Keep the body of each closure build
+and the actual supplying value and use site of each named function.
+A missing edge, an unresolved outside caller or an untracked projection
+cannot prove a supplier. Do not treat the root of a field as the field.
+Preserve the restrictions on lifetime, worker effects and one handoff.
+
 **Exposure.** A job can reach an owner solely by a captured loan. Seed
 the selected program’s [exposure graph](program/checked-program.md#bounded-inputs)
 from all worker grants before the choice of storage. A read of a borrowed

@@ -485,6 +485,19 @@ whole-value supplier. Check all alternatives at forwarding edges.
 Do not assume a preceding instruction is the supplier or convert a
 borrowed callback to one with static lifetime.
 
+For cross-body forwarding construct `new Suppliers(program, selection)`
+from `program/targets/suppliers` once for that selection.
+`carriesJob(body, slot)` answers the [job convention](../09-concurrency.md#scoped-threads)
+for a BodyList number and SlotId. `resolve(program, selection, body, value)`
+takes the call's `Taken` and returns a list of `Supplier` rows, or null
+when a complete set cannot be proved. A row's `body` owns its `value`
+and `source`. A closure source is its build OperationId. A named source
+is the InstanceId and its actual constant remains in `value`.
+`operation` and `position` identify the supplying operation and operand
+in that body. For a direct constant query, `operation` is null and the
+caller already has the precise use. Never mark all uses of a named
+function because one of them supplies a job.
+
 At the worker call follow the checked captures, their support and slice
 ranges. Include owned and borrowed roots in `SharedOwners` before
 spreading exposure along `TypeContents.exposure()`. Include concrete
