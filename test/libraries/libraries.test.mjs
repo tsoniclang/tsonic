@@ -330,15 +330,14 @@ function checkNativeCallback(reader: mut<Reader>): void {
     const library = reader.select(".", "std::process", owners);
     if (!library.error.isEmpty) throw new Error(library.error);
     for (const item of library.items) {
-        if (item.name !== "pre_exec") continue;
-        if (!item.link.unsafe || item.link.conversions[1] !== "io-FnMut") throw new Error(item.text);
-        let facts = new Set<string>();
-        for (const fact of item.facts) if (fact.subject === "input") facts.add(fact.name + "=" + fact.value);
-        if (!facts.has("accepts=native") || !facts.has("keeps=yes") || !facts.has("calls=later")) throw new Error(item.text);
+        if (item.name === "pre_exec") throw new Error(item.text);
+    }
+    for (const omission of library.omissions) {
+        if (omission.name !== "pre_exec") continue;
+        if (!omission.reason.contains("callback must return Result")) throw new Error(omission.reason);
         return;
     }
-    for (const omission of library.omissions) if (omission.name === "pre_exec") throw new Error(omission.reason);
-    throw new Error("missing native IO callback");
+    throw new Error("missing incompatible callback diagnostic");
 }
 
 function checkOwner(reader: Reader, item: Item): void {

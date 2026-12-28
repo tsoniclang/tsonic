@@ -13,12 +13,7 @@ function effects(item: mut<Item>, input: Form, position: uint32, receiver: boole
         if (escapes) { item.facts.add(new Fact(subject, position, "escapes", "result", "")); }
     }
     if (!input.callback.isEmpty) {
-        const io = input.conversion === "io-" + input.callback;
-        if (io && (!item.link.unsafe || !input.staticBound || !inputText(input).startsWith("owned<"))) {
-            item.reason = "native I/O callback needs an unsafe operation and an owned static input";
-            return;
-        }
-        item.facts.add(new Fact(subject, position, "accepts", io ? "native" : "no", ""));
+        item.facts.add(new Fact(subject, position, "accepts", "no", ""));
         for (const how of ["during", "foreign", "later", "repeated", "overlapping"]) {
             if (how === "overlapping" && input.callback !== "Fn") { continue; }
             if (how === "repeated" && input.callback === "FnOnce") { continue; }
