@@ -490,9 +490,10 @@ values. Call setsid if detached and dup2 for the channel. On failure
 return the native I/O error directly. This path must have no allocation,
 formatting, lock, Tsonic runtime entry or cleanup after fork. Refuse to
 link if the callback conversion cannot establish that property. Close
-all local pipe ends on failed spawn. Keep the native failure message.
-Projection of its original number into the public startup code remains
-open until the typed failure fact is available.
+all local pipe ends on failed spawn. Propagate the original native
+failure, including its kind and number, to common. No conversion to
+text in this supplier. Launch represents success only. Keep the Handle
+on the shared owner. Signal and reap borrow it.
 
 Publish pid, the three optional parent endpoints, an exit endpoint
 and a shared Handle only together. On Linux use a pidfd for read

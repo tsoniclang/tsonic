@@ -264,6 +264,23 @@ The number and notice fields each name their own constructor input as origin. A 
 
 ## Child process collection
 
+### Starting a child
+
+Launch contains a mandatory handle, pid and exit endpoint. Only input,
+output and error pipes may be absent. The supplier throws the original
+error on failure and leaves no published resources. Catch only the start
+operation in common/src/process/launch.ts. Read the typed host failure.
+Keep a native symbolic code or map the number through systemErrors in
+canonical order. Keep the original message for an unmapped failure.
+Never parse message text to recover a number. Preserve other failures.
+
+Store a failed start as absent Launch in ChildIO with the problem held
+once on Child. An absent launch has no channels or pid. Borrow the
+successful handle for signal and reap. Never duplicate it to call.
+Check a missing executable, denied access, unknown native error, success
+without pipes and a child that finishes before the first wait.
+
+
 The NativeChild in common:process/launch holds the shared Running owner of Child and ChildIO. The platform supplies its live process handle and endpoints. Construct the state once after launch with the per-output byte limit, configured signal and a mask of owned pipes (1 input, 2 output, 4 error). A failed launch owns no live channels and retains its original code. Use the shared argument checks before acquiring an executable, argument list, cwd or environment. Keep the private provider signatures. In the synchronous API only an invalid argument becomes ERR_INVALID_ARG_VALUE. Propagate failures of preparation unrelated to validation.
 
 Take a pipe exactly once. Both transfer to a stream and local close retire its bit. A transfer gives its recipient sole responsibility including wait cancellation. A stale completion cannot read or close a transferred pipe. Serialize changes on the child's owner. Store the first observed exit status, negative for a signal. A successful signal marks killed. Never signal a reaped child. An exit closes remaining input. Drain output independently even when exit is already known. A descendant can still hold a writer. The platform retains responsibility for reaping on abandonment.
@@ -328,7 +345,7 @@ All groups follow Evidence of demand. A design describing a possible primitive a
 
 ### Process primitives
 
-The common child plan owns executable, arguments, environment, directory, pipe modes and detached state. Submit it once to startChild. Return one launch with host handle, pid, available pipes and failure. Bind only pipe transfer, close, raw read, write, async readiness for one channel or exit, sync wait for a mask, actual signal and reaping. The shared ChildIO adapter projects these operations and the existing clock. Input close and unread stream release use the appropriate raw close. Keep failure, status, limit and kill flags on the shared child. A raw read or write never retains its range. A host wait or launch failure remains a failure. A cancelled subscription retires even when the native operation has already completed.
+The common child plan owns executable, arguments, environment, directory, pipe modes and detached state. Submit it once to startChild. Return a successful Launch or raise the native startup failure. Bind only pipe transfer, close, raw read, write, async readiness for one channel or exit, sync wait for a mask, actual signal and reaping. The shared ChildIO adapter projects these operations and the existing clock. Input close and unread stream release use the appropriate raw close. Keep failure, status, limit and kill flags on the shared child. A raw read or write never retains its range. A host wait or launch failure remains a failure. A cancelled subscription retires even when the native operation has already completed.
 
 Use the executor environment for local set and unset. Read the initial environment from system/context. Combine real and effective user and group queries in identityNumber. Get home from accountDetails and system identifiers from kernelSnapshot. Keep OS architecture distinct from process architecture. On Linux use the file provider for procfs and the auxiliary vector for page size and clock ticks. Use direct system observations on Darwin. Keep addressLimit and actual resource usage at the platform. Do not synthesize managed allocation or CPU counters. Keep the process exit code in its executor and the worker's greeting and single transfer policy in common. Provide checked peer acquisition and lifetime only at the host.
 
