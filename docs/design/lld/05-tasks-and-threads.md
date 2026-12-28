@@ -475,6 +475,17 @@ The associated type is Result, the value inside Task, with NoneType
 for void. In tree/item.ts and printer/struct.ts represent the name
 of the associated type explicitly. Existing element traits use T.
 
+The module-local struct is BlockingWork_N where N is the external
+position. Its Work trait comes from tsonic_runtime.task. The writer
+passes the owned constructor invocation to nativeTask. In worker.ts,
+workType(link, work) returns its concrete Id<Type> from the constructor
+binding. Use that binding even if the printer renames the struct.
+The fields are input of the closed input type and operation of the
+closed callable type. The method run(deinit self) raises Error returns
+the associated Result directly, including NoneType() on void success.
+There is no optional envelope. A thrown Error owns the message of
+the caught Failure. The bridge converts the error at the call site.
+
 1. Move the input and operation into separate fields in argument
    order. In emit/adapters/local.ts give the constructed Work value,
    the checked task type and source site to nativeTask of lowering
@@ -484,10 +495,7 @@ of the associated type explicitly. Existing element traits use T.
 2. The consuming run method moves the input into one call through
    the operation. End the operation on success and failure.
    If the checked callable requires a loop, construct it locally
-   on the worker and end it on both paths. Convert
-   a caught Failure to the worker error using its original text.
-   The pending receiver attributes a native error to the wait site
-   under §9. Never pass the owner's loop to another thread.
+   on the worker and end it on both paths. Never pass the owner's loop to another thread.
 3. An order dropped before run ends the operation then the input.
    Only generate explicit ends where the closed value needs them.
    A dequeued order leaves no second owner. The common bridge
