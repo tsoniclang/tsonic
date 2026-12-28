@@ -24,4 +24,4 @@ Use split fixed, dynamic and stored vectors, malformed trees and distances, dama
 
 ## Web and response cursor
 
-Export Compression implements Copyable from common:compression. Construct with format, decompress and members. Accept gzip, deflate and deflate-raw, and br for response decompression. A copied cursor shares the one state. put takes owned bytes and a final flag. Call next until null before another put. Return one nonempty piece of at most 16384 bytes. Never hold the state lock while waiting for room in a consumer.
+Export Compression implements Copyable from common:compression. Construct with format, decompress and members. Format is the exact union "gzip" | "deflate" | "deflate-raw" | "br" | "zstd". The web providers select their public subset. A copied cursor shares the one state. put takes owned bytes and a final flag. Call next until null before another put. Return one nonempty piece of at most 16384 bytes. Never hold the state lock while waiting for room in a consumer.

@@ -328,7 +328,7 @@ All groups follow Evidence of demand. A design describing a possible primitive a
 
 The common child plan owns executable, arguments, environment, directory, pipe modes and detached state. Submit it once to startChild. Return one launch with host handle, pid, available pipes and failure. Bind only pipe transfer, close, raw read, write, async readiness for one channel or exit, sync wait for a mask, actual signal and reaping. The shared ChildIO adapter projects these operations and the existing clock. Input close and unread stream release use the appropriate raw close. Keep failure, status, limit and kill flags on the shared child. A raw read or write never retains its range. A host wait or launch failure remains a failure. A cancelled subscription retires even when the native operation has already completed.
 
-Group environment set and unset under setVariable with a nullable value. Combine real and effective user and group queries in identityNumber. Get home from accountDetails. Get uname fields from a single kernelSnapshot. Keep OS architecture distinct from process architecture. Select Linux and Darwin constants and file parsing as in Process tables. Keep raw address-space limit, boot and resident readings, CPU frequency and page size as target data. Read Linux files by the existing file provider. Do not synthesize managed allocation or CPU counters. Keep the process exit code in its executor and the worker's greeting and single transfer policy in common. Provide checked peer acquisition and lifetime only at the host.
+Use the executor environment for local set and unset. Read the initial environment from system/context. Combine real and effective user and group queries in identityNumber. Get home from accountDetails and system identifiers from kernelSnapshot. Keep OS architecture distinct from process architecture. On Linux use the file provider for procfs and the auxiliary vector for page size and clock ticks. Use direct system observations on Darwin. Keep addressLimit and actual resource usage at the platform. Do not synthesize managed allocation or CPU counters. Keep the process exit code in its executor and the worker's greeting and single transfer policy in common. Provide checked peer acquisition and lifetime only at the host.
 
 ### Network primitives
 
@@ -489,3 +489,8 @@ The global URL owns its record and lends out a mutable parameter object. The Nod
 #### Web compression cursor
 
 The copyable common:compression.Compression(format, decompress, members) owns synchronization. Move one copy into each callback. Transfer a fresh copy to each delivery task. Call put(owned bytes, finish) and pull next() through null. One chunk contains 1 to 16384 bytes. Preserve errors and the original stream pressure path. The response adapter only selects the format and member policy. No separate Brotli state in the provider.
+
+
+### File watch delivery
+
+Start the one receive loop with common:tasks.background after opening the registration. A weak owner prevents a retained receive loop from keeping the public watcher alive. Closing the registration interrupts its outstanding wait. No other watch task launcher or event loop is needed.
