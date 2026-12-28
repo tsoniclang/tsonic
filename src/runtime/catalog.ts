@@ -119,10 +119,6 @@ export const runtimeTextof32 = new RuntimeName(numberTextFile, "textof32", false
 export const runtimeTextof64 = new RuntimeName(numberTextFile, "textof64", false);
 export const runtimeParsenumber = new RuntimeName(numberTextFile, "parsenumber", false);
 
-export const runtimePiece = new RuntimeName(textFile, "piece", false);
-export const runtimeDigits = new RuntimeName(textFile, "digits", false);
-export const runtimeTruth = new RuntimeName(textFile, "truth", false);
-export const runtimeJoin = new RuntimeName(textFile, "join", false);
 export const runtimeJointexts = new RuntimeName(textFile, "jointexts", false);
 export const runtimeComparetexts = new RuntimeName(textFile, "comparetexts", false);
 export const runtimeContainstext = new RuntimeName(textFile, "containstext", false);

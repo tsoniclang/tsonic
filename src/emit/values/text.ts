@@ -16,19 +16,19 @@ import { builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, 
 import type { TypeId } from "@types/rows/type-rows";
 import { onlyArm } from "../../layout/union.js";
 import { runtimeAfterpart, runtimeCodeatplace, runtimeComparetexts, runtimeContainstext,
-    runtimeCountbytes, runtimeCountcharacters, runtimeDigits, runtimeEndstext, runtimeFindlastplace, runtimeFindplace, runtimeFindplacefrom,
-    runtimeJoin, runtimeJointexts, runtimeLowertext, type RuntimeName, runtimeNextplace, runtimeOffset16, runtimeParsenumber, runtimePiece,
+    runtimeCountbytes, runtimeCountcharacters, runtimeEndstext, runtimeFindlastplace, runtimeFindplace, runtimeFindplacefrom,
+    runtimeJointexts, runtimeLowertext, type RuntimeName, runtimeNextplace, runtimeOffset16, runtimeParsenumber,
     runtimePlace16, runtimePreviousplace, runtimeReplaceevery, runtimeSlicefrom, runtimeSliceto, runtimeSplittext, runtimeStartstext,
     runtimeTextbytes, runtimeTextend, runtimeTextfrombytes, runtimeTextfromcode, runtimeTextof16, runtimeTextof32, runtimeTextof64, runtimeTextstart,
-    runtimeTrimtext, runtimeTruth, runtimeUppertext } from "../../runtime/catalog.js";
-import { type Expression, Reference } from "../../tree/expression.js";
+    runtimeTrimtext, runtimeUppertext } from "../../runtime/catalog.js";
+import { Choice, type Expression, Reference } from "../../tree/expression.js";
 import { intrinsicString } from "../../tree/intrinsic.js";
 import { TextLiteral } from "../../tree/literal.js";
 import { Assign } from "../../tree/statement.js";
 import { placeValue } from "./place.js";
 import { operatorAdd, operatorEqual } from "../../tree/operator.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
-import { binary, type ExpressionId, integer, invoke, invoke1, reference } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, invoke1, text, typeValue } from "../frame/expression.js";
 import type { Frame } from "../frame/frame.js";
 import { viewed } from "../adapters/view.js";
 import { numberKind, typed } from "./number.js";
@@ -42,32 +42,36 @@ function typeOf(source: Source, value: Taken): TypeId | null {
     return is<ScalarConstant>(constant) ? constant.type : null;
 }
 
-// The part as `join` takes it: something that knows how long it is and can write itself.
+// Lowering §25. Writable integers retain their original width. Native boolean and float spelling differs.
 function part(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
     const type = typeOf(source, value);
     const kind = type === null ? kindString : source.program.types.kind(type);
-    const domain = numeric(kind);
     const given = seen(frame, source, value);
-    let shown = domain === null ? given : typed(frame.link, domain, given);
-    let name = kind.same(kindBoolean) ? runtimeTruth : runtimePiece;
-    if (domain !== null && floating(domain)) {
-        const small = domain.same(domainFloat16) || domain.same(domainBFloat16);
-        shown = runtimeCall(frame.link, small ? runtimeTextof16 : domain.same(domainFloat32) ? runtimeTextof32 : runtimeTextof64, shown);
-    } else if (domain !== null) name = runtimeDigits;
-    const binding = frame.link.runtime(name);
-    const callee = reference(frame.link.tree, binding);
-    return invoke1(frame.link.tree, callee, shown);
+    if (kind.same(kindBoolean)) {
+        const yes = text(frame.link.tree, "true");
+        const no = text(frame.link.tree, "false");
+        return frame.link.tree.expressions.add(new Choice(given, yes, no));
+    }
+    const domain = numeric(kind);
+    if (domain === null) return given;
+    const shown = typed(frame.link, domain, given);
+    if (!floating(domain)) return shown;
+    const small = domain.same(domainFloat16) || domain.same(domainBFloat16);
+    return runtimeCall(frame.link, small ? runtimeTextof16 : domain.same(domainFloat32) ? runtimeTextof32 : runtimeTextof64, shown);
 }
 
-// join(piece(name), piece(": "), digits(count))
+function constructorOfString(frame: mut<Frame>): ExpressionId {
+    const type = frame.link.plain(intrinsicString);
+    return typeValue(frame.link.tree, type);
+}
+
 export function join(frame: mut<Frame>, source: Source, operation: Join): ExpressionId {
     let parts = new IdList<Expression>();
     for (let position: uint32 = 0; position < operation.parts.count; position += 1) {
         const value = source.code.body.taken(source.code.body.at(operation.parts, position));
         parts.append(part(frame, source, value));
     }
-    const binding = frame.link.runtime(runtimeJoin);
-    const callee = reference(frame.link.tree, binding);
+    const callee = constructorOfString(frame);
     return invoke(frame.link.tree, callee, parts);
 }
 
@@ -75,8 +79,9 @@ export function join(frame: mut<Frame>, source: Source, operation: Join): Expres
 function suffix(frame: mut<Frame>, source: Source, value: Taken): ExpressionId {
     const type = typeOf(source, value);
     if (type === null || source.program.types.kind(type).same(kindString)) return seen(frame, source, value);
-    const piece = part(frame, source, value);
-    return runtimeCall(frame.link, runtimeJoin, piece);
+    const shown = part(frame, source, value);
+    const callee = constructorOfString(frame);
+    return invoke1(frame.link.tree, callee, shown);
 }
 
 // Save all computations before the first change, even a failing call in the last part.

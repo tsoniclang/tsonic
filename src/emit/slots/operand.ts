@@ -9,10 +9,10 @@ import type { Operand, Taken } from "@core/storage/place";
 import { constantSlot, isLoop, isTemporary, type SlotId, SlotUse } from "@core/storage/slot";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
-import { runtimeForget, runtimeJoin, runtimeLend, type RuntimeName } from "../../runtime/catalog.js";
+import { runtimeForget, runtimeLend, type RuntimeName } from "../../runtime/catalog.js";
 import { scalar } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
-import { type Expression, Invoke, ListLiteral, Load, Member, Reference, Subscript, Take } from "../../tree/expression.js";
+import { Choice, type Expression, Invoke, ListLiteral, Load, Member, Reference, Subscript, Take } from "../../tree/expression.js";
 import { Intrinsic, intrinsicString } from "../../tree/intrinsic.js";
 import { Assign, Evaluate, Inferred, Variable } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
@@ -110,6 +110,7 @@ export function variableOf(frame: Frame, value: ExpressionId): Id<Binding> | nul
 // Whether a call gets a part of the variable, including through a subscript or saved reference.
 function reads(frame: Frame, value: ExpressionId, variable: Id<Binding>): boolean {
     const row = frame.link.tree.expressions.at(value);
+    if (is<Choice>(row)) return reads(frame, row.test, variable) || reads(frame, row.yes, variable) || reads(frame, row.no, variable);
     if (is<Member>(row)) return reads(frame, row.value, variable);
     if (is<Load>(row)) return reads(frame, row.pointer, variable);
     if (is<Subscript>(row)) return reads(frame, row.value, variable) || reads(frame, row.index, variable);
@@ -138,7 +139,7 @@ function apart(frame: mut<Frame>, target: ExpressionId, value: ExpressionId, typ
     const inside = variable !== null && is<Invoke>(frame.link.tree.expressions.at(value)) && reads(frame, value, variable);
     // A list that is written out gets its type only from a variable.
     const list = !is<Reference>(destination) && is<ListLiteral>(frame.link.tree.expressions.at(value));
-    if (!inside && !list && !frame.link.calls(value, runtimeJoin)) return value;
+    if (!inside && !list) return value;
     const kept = frame.keep(value, type);
     return moves ? frame.link.tree.expressions.add(new Take(kept)) : kept;
 }

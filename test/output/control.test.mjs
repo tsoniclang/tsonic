@@ -427,3 +427,36 @@ export function main(): void {
     assert.match(types, /struct Index_2\(.*\):\s+var payload: Variant\[/);
     assert.match(types, /struct Index_2_1\(.*\):\s+var value: UInt32/);
 });
+
+test("ordered text parts retain widths, spelling, aliasing and failure order", () => {
+    const source = [
+        'class Label { text: string; constructor(text: string) { this.text = text; } }',
+        'function bump(n: mut<int32>): int32 { n += 1; return n; }',
+        'function stop(n: mut<int32>): string { n += 1; throw new Error("stop"); }',
+        'function display(lo: int64, hi: uint64, flag: boolean, zero: float64): string {',
+        '    return `π ${lo} ${hi} ${flag} ${!flag} ${zero}`;',
+        '}',
+        'export function main(): void {',
+        '    const lo: int64 = -9223372036854775808;',
+        '    const hi: uint64 = 18446744073709551615;',
+        '    const shown = display(lo, hi, true, -0.0);',
+        '    if (shown !== "π -9223372036854775808 18446744073709551615 true false -0") throw new Error(shown);',
+        '    let n: int32 = 1;',
+        '    let result = `${n}${bump(n)}${n}${bump(n)}`;',
+        '    if (result !== "1223" || n !== 3) throw new Error("order");',
+        '    result += `:${result}${n}`;',
+        '    if (result !== "1223:12233") throw new Error("append");',
+        '    let box = new Label("x");',
+        '    box.text = `[${box.text}${n}]`;',
+        '    if (box.text !== "[x3]") throw new Error("field");',
+        '    try { result = `${bump(n)}${stop(n)}${bump(n)}`; }',
+        '    catch (error) { if (n === 5 && result === "1223:12233") return; }',
+        '    throw new Error("failed part");',
+        '}',
+    ].join("\n");
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.match(entry, /return String\("π "/);
+    assert.doesNotMatch(entry, /import (?:join|piece|digits|truth)\b/);
+    assert.equal(runOutput(files, "ordered-text"), "");
+});
