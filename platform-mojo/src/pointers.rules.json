@@ -1,9 +1,9 @@
 {
     "Pointer": {"runtime": "pointer.Pointer", "category": "handle", "identity": true, "sendable": false, "shareable": false, "types": [{"takes": "any"}]},
-    "Pointer.offset": {"fails": false, "reenters": false, "thread": "any", "requires": {"text": "Use a representable element displacement within one live allocation or one element past its end."}, "receiver": {}, "inputs": [{}]},
-    "Pointer.read": {"fails": false, "reenters": false, "thread": "any", "requires": {"text": "Read one aligned, live, initialized element without conflicting access."}, "receiver": {}, "inputs": []},
-    "Pointer.write": {"fails": false, "reenters": false, "thread": "any", "requires": {"text": "Hold exclusive access to one aligned, live element and supply its complete value."}, "receiver": {}, "inputs": [{"escapes": "no"}]},
-    "heapAllocate": {"types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
-    "freeBlock": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Return the original heap allocation once with its exact count and no future access."}, "inputs": [{}, {}]},
-    "copyPrefix": {"types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination."}, "inputs": [{}, {}, {}]}
+    "heapAllocate": {"runtime": "pointer.heapAllocate", "types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
+    "freeBlock": {"runtime": "pointer.freeBlock", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Return the original heap allocation once with its exact count and no future access."}, "inputs": [{}, {}]},
+    "copyPrefix": {"runtime": "pointer.copyPrefix", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination."}, "inputs": [{}, {}, {}]},
+    "Pointer.offset": {"runtime": "pointer.offset", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Use a representable element displacement within one live allocation or one element past its end."}, "receiver": {}, "inputs": [{}]},
+    "Pointer.read": {"runtime": "pointer.read", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Read one aligned, live, initialized element without conflicting access."}, "receiver": {}, "inputs": []},
+    "Pointer.write": {"runtime": "pointer.write", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Hold exclusive access to one aligned, live element and supply its complete value."}, "receiver": {}, "inputs": [{"escapes": "no"}]}
 }
