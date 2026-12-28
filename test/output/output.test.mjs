@@ -67,7 +67,7 @@ test("constructors initialize storage before moving the result", () => {
     const { project, diagnostic } = emit(text);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /pub struct T\d+/);
+    assert.match(code, /pub struct Point/);
     assert.match(code, /part(\d+) = x;[\s\S]*x: part\1\b/);
     assert.doesNotMatch(code, /Space::</);
 });
@@ -101,7 +101,7 @@ test("a single complete leaf hook runs by Drop on both returns", () => {
         export function use(d: int32): int32 { const x = new Ticket(6); return x.id / d; }`);
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
-    assert.match(code, /impl Drop for T\d+ \{ fn drop\(&mut self\) \{\s*[^;]*::close\(self\);/);
+    assert.match(code, /impl Drop for Ticket \{ fn drop\(&mut self\) \{\s*[^;]*::close\(self\);/);
     assert.doesNotMatch(code, /Release::release\(/);
 });
 

@@ -19,7 +19,7 @@ import { kindArray, kindBoolean, kindList, kindUnion } from "@types/domains/doma
 import type { TypeId } from "@types/rows/type-rows";
 import { pack } from "./arm.js";
 import { nullable } from "../../layout/union.js";
-import { fieldName, identity, structPath } from "../../layout/class.js";
+import { fieldName, identity } from "../../layout/class.js";
 import { scalarType } from "../../layout/shape.js";
 import { type Expression, Filled, Initializer, ObjectValue, Optional, TextValue, Vector } from "../../tree/expression.js";
 import { Literal } from "../../tree/literal.js";
@@ -66,7 +66,7 @@ function aggregate(tree: mut<Tree>, forms: Forms, row: AggregateConstant): Id<Ex
         return tree.expressions.add(new Vector(items, fixed));
     }
     const parts = tree.initializers.run(fields);
-    return tree.expressions.add(new ObjectValue(structPath(row.type), parts, identity(program, row.type)));
+    return tree.expressions.add(new ObjectValue(forms.layout.structs.path(row.type), parts, identity(program, row.type)));
 }
 
 // Keep the sparse representation. A very large extent does not grow the source.

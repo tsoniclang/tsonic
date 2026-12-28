@@ -305,3 +305,28 @@ test("a field named stride coexists with the identity byte and a Rust keyword", 
     assert.match(body, /stride: part\d+, r#match: part\d+/);
     assert.match(body, /\.r#match/);
 });
+
+test("closed classes share the type namespace with keywords and reserved suffixes", () => {
+    const { project, diagnostic } = emit(`
+        class Cell<T> {
+            x: T;
+            constructor(x: owned<T>) { this.x = move(x); }
+        }
+        class Cell_2 { constructor() {} value(): int32 { return 3; } }
+        class match { constructor() {} value(): int32 { return 9; } }
+        export function main(): void {
+            const n = new Cell<int32>(4);
+            const truth = new Cell<boolean>(true);
+            if (n.x !== 4 || !truth.x || new Cell_2().value() !== 3 ||
+                new match().value() !== 9) throw new Error("cell");
+        }`, true);
+    assert.equal(diagnostic, null);
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(types, /pub struct Cell \{/);
+    assert.match(types, /pub struct Cell_3 \{/);
+    assert.match(types, /pub struct Cell_2;/);
+    assert.match(types, /pub struct r#match;/);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /::Cell_2::new\(\)/);
+    assert.match(body, /::r#match::new\(\)/);
+});

@@ -11,7 +11,7 @@ import { Forms, valueType } from "../emit/types/typing.js";
 import { kindSequence, kindAsyncSequence, kindCallable, kindMap } from "@types/domains/domains";
 import type { ClassLayout, InterfaceLayout } from "@core/storage/layout";
 import { concat, decimal } from "../platform/format.js";
-import { nativeOwner, structName } from "../layout/class.js";
+import { nativeOwner } from "../layout/class.js";
 import { viewName } from "../layout/view.js";
 import { tagged, unionName, loanName, partName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
@@ -36,14 +36,14 @@ class Projection {
     }
 }
 
-function projection(program: Program, names: TypeNames, type: TypeId): Projection | null {
+function projection(program: Program, names: TypeNames, type: TypeId, layout: Layout): Projection | null {
     const nominal: borrow<ClassLayout | null> = program.classLayout(type);
     const view: borrow<InterfaceLayout | null> = program.interfaceLayout(type);
     if (nominal !== null || view !== null) {
         const suffix = program.types.argumentCount(type) === 0 ? "" : concat("_", names.code(type));
         if (nominal !== null) {
             const home = program.module(program.site(nominal.origin).module);
-            return new Projection(type, home, concat(nominal.name, suffix), structName(type), "class");
+            return new Projection(type, home, concat(nominal.name, suffix), layout.structs.name(type), "class");
         }
         if (view !== null) {
             const home = program.module(program.site(view.origin).module);
@@ -63,7 +63,7 @@ function projection(program: Program, names: TypeNames, type: TypeId): Projectio
     if (tagged(program, type)) {
         return new Projection(type, home, alias === null ? concat("Union_", code) : alias.name, unionName(type), "union");
     }
-    return new Projection(type, home, alias === null ? concat("Record_", code) : alias.name, structName(type), "record");
+    return new Projection(type, home, alias === null ? concat("Record_", code) : alias.name, layout.structs.name(type), "record");
 }
 
 function parts(program: Program, names: TypeNames, type: TypeId, item: mut<RustPublicType>): void {
@@ -144,7 +144,7 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
     let spellings = new Spellings();
     for (let i: uint32 = 0; i < structs.exposed + structs.sequences.count(); i += 1) {
         const type = i < structs.exposed ? structs.types.at(i) : structs.sequences.at(i - structs.exposed);
-        const row = projection(program, names, type);
+        const row = projection(program, names, type, layout);
         if (row === null) continue;
         spellings.add(row.source, row.home);
         for (let j: uint32 = 0; j < counts.at(type.position); j += 1) {

@@ -6,7 +6,6 @@ import { IdList } from "@base/identity/list";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import type { TypeId } from "@types/rows/type-rows";
-import { structPath } from "../../layout/class.js";
 import { is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
 import { kindCallable } from "@types/domains/domains";
@@ -285,7 +284,7 @@ function product(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side: Sid
     const values = tree.expressions.run(args);
     const initializers = tree.initializers.run(fields);
     const body = side.input ? tree.expressions.add(new Tuple(values))
-        : tree.expressions.add(new ObjectValue(structPath(side.id), initializers, false));
+        : tree.expressions.add(new ObjectValue(forms.layout.structs.path(side.id), initializers, false));
     return tree.expressions.add(new Converted(value, local, "product", body, null));
 }
 

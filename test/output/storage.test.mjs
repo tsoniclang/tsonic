@@ -317,8 +317,8 @@ class Value implements Copyable {
 export function duplicate(value: Value): Value { return copy(value); }`);
         assert.equal(diagnostic, null);
         const text = project.files.map(file => file.text).join("\n");
-        if (scalar) assert.match(text, /#\[derive\(Clone, Copy\)\]\s+pub struct T\d+/);
-        else assert.match(text, /#\[derive\(Clone\)\]\s+pub struct T\d+/);
+        if (scalar) assert.match(text, /#\[derive\(Clone, Copy\)\]\s+pub struct Value/);
+        else assert.match(text, /#\[derive\(Clone\)\]\s+pub struct Value/);
     });
 }
 
@@ -431,7 +431,7 @@ class View {
 export function inspect(values: owned<View[2]>): boolean { return values[0].text.isEmpty; }`);
     assert.equal(diagnostic, null);
     const root = project.files.find(file => file.path === "lib.rs").text;
-    assert.match(root, /a0: tsonic_runtime::Borrowed<'_, \[crate::tsonic_types::T\d+; 2\]>/);
+    assert.match(root, /a0: tsonic_runtime::Borrowed<'_, \[crate::tsonic_types::View; 2\]>/);
 });
 
 test("a call with no normal successor leaves its error edge inside the handler", () => {

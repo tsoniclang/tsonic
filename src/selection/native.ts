@@ -1,4 +1,5 @@
-import { structPath } from "../layout/class.js";
+import type { StructNames } from "../layout/class.js";
+import { structNames } from "./members.js";
 import { Id } from "@base/identity/id";
 import type { ExternalKey } from "@core/storage/key";
 import type { ClassLayout } from "@core/storage/layout";
@@ -12,22 +13,22 @@ import { pointer } from "../layout/loan.js";
 import { scalarType } from "../layout/shape.js";
 import { concat, decimal } from "../platform/format.js";
 
-function nativeName(program: Program, type: TypeId): string {
+function nativeName(program: Program, names: StructNames, type: TypeId): string {
     const kind = program.types.kind(type);
     if (kind.same(kindArray)) {
         const size = program.types.size(program.types.extent(type));
         if (size === null) return "";
-        const item = nativeName(program, program.types.argument(type, 0));
+        const item = nativeName(program, names, program.types.argument(type, 0));
         if (item === "") return "";
         if (size === 0) return concat("tsonic_runtime::Empty<", concat(item, ">"));
         return concat(concat("[", item), concat("; ", concat(decimal(size), "]")));
     }
     if (kind.same(kindList)) {
-        const item = nativeName(program, program.types.argument(type, 0));
+        const item = nativeName(program, names, program.types.argument(type, 0));
         return item === "" ? "" : concat("Vec<", concat(item, ">"));
     }
     const layout: borrow<ClassLayout | null> = program.classLayout(type);
-    if (layout !== null && layout.form.external === null) return structPath(type);
+    if (layout !== null && layout.form.external === null) return names.path(type);
     const scalar = scalarType(kind);
     return scalar === null ? "" : scalar.name;
 }
@@ -38,9 +39,9 @@ export class ExternalInput implements ImplicitlyCopyable {
     readonly callback: boolean;
     readonly listOfCallbacks: boolean;
 
-    constructor(program: Program, type: TypeId, content: PassingMode) {
+    constructor(program: Program, names: StructNames, type: TypeId, content: PassingMode) {
         this.convention = pointer(program, type, content, null) ? (content.mutable() ? "&mut" : "&") : "value";
-        this.type = nativeName(program, type);
+        this.type = nativeName(program, names, type);
         const kind = program.types.kind(type);
         this.callback = kind.same(kindCallable);
         this.listOfCallbacks = kind.same(kindList) && program.types.kind(program.types.argument(type, 0)).same(kindCallable);
@@ -58,7 +59,7 @@ export class ExternalSite {
     inputs: List<ExternalInput>;
     readonly result: ExternalInput;
 
-    constructor(program: Program, external: External) {
+    constructor(program: Program, names: StructNames, external: External) {
         const module = program.module(external.module);
         const signature = external.signature;
         this.id = external.rules.id;
@@ -71,9 +72,9 @@ export class ExternalSite {
         this.inputs = createList<ExternalInput>();
         for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
             const input = program.input(program.at(signature.inputs, i));
-            appendRow(this.inputs, new ExternalInput(program, input.type, input.content));
+            appendRow(this.inputs, new ExternalInput(program, names, input.type, input.content));
         }
-        this.result = new ExternalInput(program, signature.result, signature.content);
+        this.result = new ExternalInput(program, names, signature.result, signature.content);
     }
 }
 
@@ -101,8 +102,10 @@ export class ExternalType implements ImplicitlyCopyable {
 
 export function externalSites(program: Program): List<ExternalSite> {
     let result = createList<ExternalSite>();
+    if (program.externals() === 0) return move(result);
+    const names = structNames(program, null);
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
-        appendRow(result, new ExternalSite(program, program.external(new Id<ExternalKey>(i))));
+        appendRow(result, new ExternalSite(program, names, program.external(new Id<ExternalKey>(i))));
     }
     return move(result);
 }

@@ -4,16 +4,16 @@ import type { Begin } from "@core/operations/build";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
-import { fieldName, identity, structPath } from "../../layout/class.js";
+import { fieldName, identity } from "../../layout/class.js";
 import { Binding } from "../../tree/binding.js";
 import { Initializer, ObjectValue, type Expression } from "../../tree/expression.js";
 import { Assign, Hold, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 
-export function emptyValue(tree: mut<Tree>, program: Program, open: Begin): Id<Expression> {
+export function emptyValue(tree: mut<Tree>, program: Program, frame: Frame, open: Begin): Id<Expression> {
     const fields = tree.initializers.run(new IdList<Initializer>());
-    return tree.expressions.add(new ObjectValue(structPath(open.type), fields, identity(program, open.type)));
+    return tree.expressions.add(new ObjectValue(frame.layout.structs.path(open.type), fields, identity(program, open.type)));
 }
 
 class Input implements ImplicitlyCopyable {
@@ -64,7 +64,7 @@ export class Fields {
             const name = fieldName(program, frame.layout.fields, open.type, input.field);
             fields.append(tree.initializers.add(new Initializer(name, value)));
         }
-        const object = new ObjectValue(structPath(open.type), tree.initializers.run(fields), identity(program, open.type));
+        const object = new ObjectValue(frame.layout.structs.path(open.type), tree.initializers.run(fields), identity(program, open.type));
         const result = tree.expressions.add(object);
         out.append(tree.addStatement(new Assign(frame.name(open.result), result)));
         for (let i = step; i < this.work.count(); i += 1) out.append(this.work.at(i));

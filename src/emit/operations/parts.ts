@@ -4,7 +4,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import type { OperationId } from "@core/operations/operation";
 import { pattern } from "@program/reads/pattern";
-import { fieldName, structPath } from "../../layout/class.js";
+import { fieldName } from "../../layout/class.js";
 import { IdList } from "@base/identity/list";
 import type { Verified } from "@core/bodies/verified";
 import { Unpack, UnpackList } from "@core/operations/parts";
@@ -34,7 +34,7 @@ export function parts(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         }
         const layout: borrow<ClassLayout | null> = program.classLayout(type);
         const foreign = layout !== null && layout.form.external !== null;
-        const shape = foreign ? null : binding(tree, frame, id, named, structPath(type));
+        const shape = foreign ? null : binding(tree, frame, id, named, frame.layout.structs.path(type));
         return new Decompose(owner, tree.destinations.run(named), null, 0, shape);
     }
     const gaps = pattern(code.body, id);

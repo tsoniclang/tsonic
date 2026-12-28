@@ -6,8 +6,23 @@ import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat, decimal } from "../platform/format.js";
 
-export function structName(id: TypeId): string { return concat("T", decimal(id.position)); }
-export function structPath(id: TypeId): string { return concat("crate::tsonic_types::", structName(id)); }
+export class StructNames {
+    private positions: Uint32Vector;
+    private words: List<string>;
+
+    constructor(count: uint32) {
+        this.positions = zeros(count);
+        this.words = createList<string>();
+    }
+
+    add(this: mut<StructNames>, type: TypeId, word: string): void {
+        this.positions.replace(type.position, rowCount(this.words) + 1);
+        appendRow(this.words, word);
+    }
+
+    name(type: TypeId): string { return rowAt(this.words, this.positions.at(type.position) - 1); }
+    path(type: TypeId): string { return concat("crate::tsonic_types::", this.name(type)); }
+}
 
 export function nativeOwner(program: Program, id: TypeId): boolean {
     const row: borrow<ClassLayout | null> = program.classLayout(id);

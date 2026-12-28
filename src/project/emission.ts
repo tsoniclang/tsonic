@@ -6,7 +6,7 @@ import type { Entry } from "@program/rows/boundary";
 import { StaticValue, type Export } from "../tree/item.js";
 import { printType } from "../printer/types.js";
 import { Writer } from "../printer/writer.js";
-import { type FieldName, localField, structPath } from "../layout/class.js";
+import { type FieldName, localField } from "../layout/class.js";
 import type { Report } from "../selection/report.js";
 import { faultOf } from "./report.js";
 import { printFault } from "../printer/report.js";
@@ -42,7 +42,7 @@ import type { InstanceId } from "@core/storage/key";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { optionalPayload } from "@program/types/type-contents";
 import { arrowPath, publicIdentifier } from "../selection/names.js";
-import { routinePath, routineNames } from "../selection/members.js";
+import { routinePath, itemNames } from "../selection/members.js";
 
 export class RustProject {
     readonly files: List<RustFile>;
@@ -83,7 +83,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const structs: borrow<OutputStructs> = output.structs;
     const attributes = plan(program, selection, options);
     if (is<Refusal>(attributes)) return refused(attributes);
-    const names = routineNames(program, selection, output.report);
+    const names = itemNames(program, selection, output.report);
     const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
     selectFields(program, layout, structs, output.report);
@@ -183,7 +183,7 @@ function driverOf(layout: Layout, plan: ExecutorPlan): Driver | null {
     if (!layout.environments.typed(plan.resumeType) || !layout.environments.typed(plan.endType)) return null;
     const entries = new DriverEntries(driverCall(layout, plan.enter), driverCall(layout, plan.stop),
         driverCall(layout, plan.port), driverCall(layout, plan.post), driverCall(layout, plan.run));
-    return new Driver(entries, structPath(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType));
+    return new Driver(entries, layout.structs.path(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType));
 }
 
 function notices(root: mut<Tree>, program: Program, layout: Layout): void {

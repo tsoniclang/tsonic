@@ -198,7 +198,7 @@ export class Writer {
     private empty(tree: mut<Tree>, program: Program, op: Begin, out: mut<IdList<Statement>>): void {
         const fields = program.fieldsOf(op.type);
         if (fields === null || fields.count !== 0 || this.frame.assembled && this.frame.building(op.result)) return;
-        const value = emptyValue(tree, program, op);
+        const value = emptyValue(tree, program, this.frame, op);
         out.append(tree.addStatement(new Assign(this.frame.name(op.result), value)));
     }
 

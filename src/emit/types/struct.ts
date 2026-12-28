@@ -10,7 +10,7 @@ import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { siteOf, Refusal } from "@program/targets/refusal";
-import { fieldName, identity, structName } from "../../layout/class.js";
+import { fieldName, identity } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { descendingField, schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
@@ -63,7 +63,7 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
                 args.append(tree.types.add(arg));
             }
             const run = tree.types.run(args);
-            tree.items.add(new NativeAlias(structName(type), path, run));
+            tree.items.add(new NativeAlias(forms.structs.name(type), path, run));
             continue;
         }
         const method = releaseMethod(tree, program, forms, type);
@@ -85,7 +85,7 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
         const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
         const copies = new CopyForm(program.copies(type), forms.bitwise(type));
         const form = new StructForm(copies, identity(program, type), access, forms.selection.contents.finish(type), tree.fields.count() - fields.count);
-        tree.items.add(new Struct(structName(type), run, form, method, attributes));
+        tree.items.add(new Struct(forms.structs.name(type), run, form, method, attributes));
     }
     const reason = globals(tree, typesOf);
     return reason === null ? move(tree) : reason;

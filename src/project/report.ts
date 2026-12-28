@@ -6,7 +6,6 @@ import { kindAbsence, kindInt32, kindString, kindUnion } from "@types/domains/do
 import type { TypeId } from "@types/rows/type-rows";
 import type { Report } from "../selection/report.js";
 import type { Layout } from "../layout/layout.js";
-import { structName } from "../layout/class.js";
 import { partName, unionName } from "../layout/union.js";
 import { Fault, FaultCase } from "../tree/report.js";
 import { concat } from "../platform/format.js";
@@ -44,7 +43,7 @@ function kinds(program: Program, layout: Layout, type: TypeId, out: mut<Fault>):
             if (rowAt(out.cases, j).source === item.name) return false;
         }
         const tag = partName(program, layout.selection.names, arm);
-        appendRow(out.cases, new FaultCase(structName(arm), tag, native, item.name));
+        appendRow(out.cases, new FaultCase(layout.structs.name(arm), tag, native, item.name));
     }
     return true;
 }
@@ -57,7 +56,7 @@ export function faultOf(program: Program, layout: Layout, report: Report): Fault
     if (!program.types.kind(code).same(kindUnion) || program.types.memberCount(code) !== 3) return null;
     const item = layout.routines.at(report.factory);
     const factory = concat(concat(item.scope(), "::"), item.name);
-    let out = new Fault(structName(report.type), structName(report.detail), unionName(kind), unionName(code), factory);
+    let out = new Fault(layout.structs.name(report.type), layout.structs.name(report.detail), unionName(kind), unionName(code), factory);
     if (!kinds(program, layout, kind, out)) return null;
     let absent = false;
     for (let i: uint32 = 0; i < 3; i += 1) {

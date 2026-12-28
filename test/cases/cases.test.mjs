@@ -192,7 +192,7 @@ export function visit(row: Row, item: Choice): int32 { return read(row, item); }
     const { project, diagnostic } = api.emitRust(program, options);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const types = project.files.find(file => file.path === "tsonic_types.rs").text;
-    assert.equal(types.match(/pub struct T\d+\b/g)?.length, 1, types);
+    assert.equal(types.match(/pub struct Row\b/g)?.length, 1, types);
     assert.equal(types.match(/pub enum Union_\d+\b/g)?.length, 1, types);
     runClient(project, `
 fn main() {

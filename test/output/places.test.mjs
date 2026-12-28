@@ -216,7 +216,7 @@ test("a checked record of two texts is built and lent without raw storage", () =
             const a: Pair = { x, y };
             return same(a.x, a.y);
         }`);
-    assert.match(body, /= crate::tsonic_types::T\d+ \{ x: \w+, y: \w+ \}/);
+    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ x: \w+, y: \w+ \}/);
     assert.match(body, /&(\w+)\.x, &\1\.y/);
     assert.doesNotMatch(body, /Space::|unsafe|&raw|\.write\(|\.read\(/);
     checkClient(project, `let a = Text::literal("a"); let b = Text::literal("b");
@@ -238,7 +238,7 @@ test("record stores keep source order through failure of the second argument", (
                 return log * 100 + p.x * 10 + p.y;
             } catch (e) { return log; }
         }`);
-    assert.match(body, /= crate::tsonic_types::T\d+ \{ y: \w+, x: \w+ \}/);
+    assert.match(body, /= crate::tsonic_types::Record_[0-9a-f]{8} \{ y: \w+, x: \w+ \}/);
     assert.doesNotMatch(body, /Space::|\.write\(|\.read\(|\.(?:x|y) = /);
     checkClient(project, "assert_eq!(library::run(false), 2112); assert_eq!(library::run(true), 21);");
 });
@@ -254,7 +254,7 @@ test("an empty reference retains its identity beside a plain unit value", () => 
             return a === a && a !== b;
         }`);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /pub struct T\d+;/);
+    assert.match(text, /pub struct Unit;/);
     assert.match(text, /pub\(crate\) empty: u8/);
     checkClient(project, "assert!(library::run());");
 });
@@ -279,7 +279,7 @@ test("a fully consumed record moves both layout fields in one pattern", () => {
             const { x, y } = move(pair);
             return x * 10 + y;
         }`);
-    assert.match(body, /let crate::tsonic_types::T\d+ \{ x: (?:mut )?\w+, y: (?:mut )?\w+/);
+    assert.match(body, /let crate::tsonic_types::Record_[0-9a-f]{8} \{ x: (?:mut )?\w+, y: (?:mut )?\w+/);
     assert.doesNotMatch(body, /source\.field/);
     checkClient(project, "assert_eq!(library::run(4), 42);");
 });
@@ -583,5 +583,5 @@ test("a failed constructor ends either the installed field or the assembled rece
         }`);
     assert.doesNotMatch(body, /tsonic_runtime::Space|&raw (?:mut|const) \(\*/);
     assert.match(body, /Release::release\(part\d+\)/);
-    assert.match(body, /Release::release\(crate::tsonic_types::T\d+ \{/);
+    assert.match(body, /Release::release\(crate::tsonic_types::Pair \{/);
 });

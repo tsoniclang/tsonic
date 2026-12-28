@@ -405,8 +405,8 @@ class Empty { constructor() {} }
 export function run(): Empty { return new Empty(); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
-    assert.match(text, /return crate::tsonic_types::T\d+;/);
-    assert.match(project.files.map(file => file.text).join("\n"), /pub struct T\d+;/);
+    assert.match(text, /return crate::tsonic_types::Empty;/);
+    assert.match(project.files.map(file => file.text).join("\n"), /pub struct Empty;/);
     assert.doesNotMatch(text, /Space::|\.read\(\)/);
 });
 

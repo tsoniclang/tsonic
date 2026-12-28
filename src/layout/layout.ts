@@ -5,7 +5,7 @@ import type { DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
 import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
-import { type FieldName, FieldNames, nativeOwner } from "./class.js";
+import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
@@ -39,13 +39,23 @@ export class RoutineNames {
     }
 }
 
+export class ItemNames {
+    readonly structs: StructNames;
+    readonly routines: RoutineNames;
+
+    constructor(structs: owned<StructNames>, routines: owned<RoutineNames>) {
+        this.structs = move(structs);
+        this.routines = move(routines);
+    }
+}
+
 export class EntryContext {
     readonly test: boolean;
     readonly timers: Uint32Vector;
     readonly iterators: List<uint32>;
-    readonly routines: RoutineNames;
-    constructor(program: Program, test: boolean, sites: List<uint32>, iterators: owned<List<uint32>>, routines: owned<RoutineNames>) {
-        this.routines = move(routines);
+    readonly names: ItemNames;
+    constructor(program: Program, test: boolean, sites: List<uint32>, iterators: owned<List<uint32>>, names: owned<ItemNames>) {
+        this.names = move(names);
         this.iterators = move(iterators);
         this.test = test;
         let timers = zeros(rowCount(sites) === 0 ? 0 : program.externals());
@@ -121,6 +131,7 @@ export class Layout {
         return this.starts.body(position) || (registrations !== null && registrations.body(position));
     }
     readonly selection: borrow<Selection, selection>;
+    readonly structs: borrow<StructNames, context>;
     readonly routines: borrow<RoutineNames, context>;
     readonly rounds: Rounds;
     readonly frames: Frames;
@@ -133,7 +144,8 @@ export class Layout {
     readonly releasing: origins<Releasing, selection>;
 
     constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
-        this.routines = context.routines;
+        this.structs = context.names.structs;
+        this.routines = context.names.routines;
         this.fields = new FieldNames(program.types.count(), move(fields));
         let slices = zeros(program.types.count());
         for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {

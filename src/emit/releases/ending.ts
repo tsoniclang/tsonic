@@ -17,7 +17,7 @@ import { Error, type ImplicitlyCopyable, type borrow, is, move, type mut, type o
 import type { Program } from "@program/rows/program";
 import { type Projection, wholeEnd } from "@program/targets/control/releases";
 import type { Block } from "../../tree/block.js";
-import { fieldName, identity, structPath } from "../../layout/class.js";
+import { fieldName, identity } from "../../layout/class.js";
 import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
 import { Branch, CatchError, Destroy, End, Endings, Hold, Initialize, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -335,7 +335,7 @@ export class Ending {
             fields.append(tree.initializers.add(new Initializer(name, part)));
         }
         const parts = tree.initializers.run(fields);
-        return tree.expressions.add(new ObjectValue(structPath(type), parts, identity(this.program, type)));
+        return tree.expressions.add(new ObjectValue(this.frame.layout.structs.path(type), parts, identity(this.program, type)));
     }
 
     private result(tree: mut<Tree>, value: Value): Id<Expression> {

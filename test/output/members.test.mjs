@@ -41,7 +41,7 @@ test("selected class methods share paths across direct and interface calls", () 
     const { project, diagnostic } = emit(source, true);
     assert.equal(diagnostic, null, JSON.stringify(diagnostic));
     const code = project.files.find(file => file.path.endsWith("/m0.rs")).text;
-    assert.match(code, /impl crate::tsonic_types::T\d+ \{/);
+    assert.match(code, /impl crate::tsonic_types::Counter \{/);
     assert.match(code, /fn new\(/);
     assert.match(code, /fn read\(&self\)/);
     assert.match(code, /fn add\(&mut self, /);
@@ -49,7 +49,7 @@ test("selected class methods share paths across direct and interface calls", () 
     assert.match(code, /fn clone_2\(&self\)/);
     assert.match(code, /fn take\(self\)/);
     assert.match(code, /fn advance\(mut self\)/);
-    assert.match(code, /fn get\(this: \*const crate::tsonic_types::T\d+\) -> \*const/);
+    assert.match(code, /fn get\(this: \*const crate::tsonic_types::Label\) -> \*const/);
     const names = [...code.matchAll(/fn (choose(?:_2)?)\(/g)].map(match => match[1]);
     assert.equal(new Set(names).size, 2);
     const folder = application(project);
