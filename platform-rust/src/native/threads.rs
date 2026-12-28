@@ -1,7 +1,7 @@
 use std::cell::UnsafeCell;
 use std::collections::VecDeque;
 use std::mem::ManuallyDrop;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 use tsonic_runtime::Failure;
@@ -73,6 +73,7 @@ fn current() -> usize { IDENTITY.with(|id| std::ptr::from_ref(id).addr()) }
 #[derive(Default)]
 pub struct Lock {
     mutex: Mutex<()>,
+    identity: AtomicU64,
     holder: AtomicUsize,
     grant: UnsafeCell<Option<ManuallyDrop<MutexGuard<'static, ()>>>>,
 }
@@ -84,6 +85,19 @@ unsafe impl Sync for Lock {}
 
 impl Lock {
     pub fn new() -> Self { Self::default() }
+
+    fn identity(&self) -> u64 {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let known = self.identity.load(Relaxed);
+        if known != 0 { return known; }
+        // The key records identity only. The mutex orders the protected data.
+        let key = NEXT.fetch_update(Relaxed, Relaxed, |n| n.checked_add(1))
+            .unwrap_or_else(|_| crate::diagnostics::damaged("Lock identities exhausted"));
+        match self.identity.compare_exchange(0, key, Relaxed, Relaxed) {
+            Ok(_) => key,
+            Err(existing) => existing,
+        }
+    }
 
     #[inline]
     fn keep(&self, guard: MutexGuard<'_, ()>) {
@@ -121,20 +135,28 @@ impl Lock {
 }
 
 #[derive(Default)]
-pub struct WaitSet(Condvar);
+pub struct WaitSet {
+    ready: Condvar,
+    bound: AtomicU64,
+}
 
 impl WaitSet {
     pub fn new() -> Self { Self::default() }
 
     /// # Safety
-    /// Hold the grant of the same unmoved lock and end its content loans before waiting.
-    pub unsafe fn wait(&self, lock: &Lock) {
+    /// Hold the grant of an unmoved lock and end its content loans before waiting.
+    pub unsafe fn wait(&self, lock: &Lock) -> bool {
+        let id = lock.identity();
+        if let Err(bound) = self.bound.compare_exchange(0, id, Relaxed, Relaxed) {
+            if bound != id { return false; }
+        }
         // SAFETY: the caller holds this lock's grant, which wait atomically relinquishes.
         let guard = unsafe { lock.take() };
-        lock.keep(self.0.wait(guard).unwrap_or_else(|poisoned| poisoned.into_inner()));
+        lock.keep(self.ready.wait(guard).unwrap_or_else(|poisoned| poisoned.into_inner()));
+        true
     }
 
-    pub fn notify_one(&self) { self.0.notify_one(); }
+    pub fn notify_one(&self) { self.ready.notify_one(); }
 
-    pub fn notify_all(&self) { self.0.notify_all(); }
+    pub fn notify_all(&self) { self.ready.notify_all(); }
 }

@@ -60,18 +60,18 @@ export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
 }
 
 // Wait atomically enrolls and relinquishes the grant. Both normal and
-// failing returns hold it again. Notifications are never stored.
+// failing returns hold it again. A foreign lock returns false without release.
 attr(native({ binds: NativeWaitSet, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     wait: [native({ thread: "any", fails: true, reenters: false,
-        requires: { text: "Use one bound lock with the current grant held and no content loans." } }),
+        requires: { text: "Hold the current grant without content loans and keep the lock unmoved." } }),
         { lock: native({ escapes: "no" }) }],
     notifyOne: native({ binds: NativeWaitSet.notify_one, thread: "any", requires: "nothing", fails: false, reenters: false }),
     notifyAll: native({ binds: NativeWaitSet.notify_all, thread: "any", requires: "nothing", fails: false, reenters: false })
 });
 export declare class WaitSet implements Unsafe<Send>, Unsafe<Sync> {
     constructor();
-    wait(lock: Lock): void;
+    wait(lock: Lock): boolean;
     notifyOne(): void;
     notifyAll(): void;
 }
