@@ -1,3 +1,4 @@
+import { uncaught } from "../tasks";
 import { Plan, Launch, startChild as launch } from "platform:child_process/system";
 import { Endpoint } from "platform:io";
 import { Child } from "./child";
@@ -63,9 +64,11 @@ class Running {
 
     @drop
     release(this: mut<Running>): void {
-        using guard = this.state.lock();
-        try { guard.value.release(this.io); }
-        finally { if (guard.value.running()) this.io.close(3); }
+        try {
+            using guard = this.state.lock();
+            try { guard.value.release(this.io); }
+            finally { if (guard.value.running()) this.io.close(3); }
+        } catch (error) { uncaught(move(error)); }
     }
 }
 

@@ -1,3 +1,4 @@
+import { damaged } from "../host-failure";
 import { slot } from "platform:loop";
 import { now } from "platform:clock";
 import { eventOwner, offer } from "../events/program";
@@ -282,8 +283,10 @@ export function stop(ticket: uint64): void {
 }
 
 export function uncaught(error: owned<Error>): void {
-    const owner = slot<Loop>(create);
-    owner.value.report(move(error), false);
+    try {
+        const owner = slot<Loop>(create);
+        owner.value.report(move(error), false);
+    } catch { damaged("Executor cannot record an uncaught failure"); }
 }
 
 export function microtask(action: owned<Action>): void {
