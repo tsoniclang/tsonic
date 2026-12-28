@@ -4,7 +4,7 @@
 owns the public contract. The ordinary package `@tsonic/simd` exports
 Vector, Mask and nine whole-number functions from `src/index.ts`.
 A GPU kernel uses these same two types. CPU use requires no GPU or
-MAX library. Both classes are Plain and ImplicitlyCopyable.
+MAX library. Both classes are Plain and Copy.
 
 ## 1. Operations over lane snapshots
 
