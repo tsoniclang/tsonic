@@ -10,7 +10,7 @@ import { findUnits, lastUnits, sliceUnits, unitLength } from "@platform/strings"
 import { is, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import type { Link, Links } from "../../selection/links.js";
+import { constantAccess, type Link, type Links } from "../../selection/links.js";
 import { externalName, externalWalk } from "../../selection/names.js";
 import { Binding } from "../../tree/binding.js";
 import { placeText } from "../frame/link.js";
@@ -104,7 +104,7 @@ function foreignName(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
         types.append(tree.types.add(type));
     }
     const run = tree.types.run(types);
-    if (result === "constant") return new ForeignName(path, run, "constant");
+    if (constantAccess(result)) return new ForeignName(path, run, "constant");
     const field = result === "field-write" || result === "field-ref" || startsField(result);
     if (!field) return new ForeignName(path, run, "call");
     const at = lastUnits(path, "::");
@@ -122,11 +122,12 @@ function startsField(result: string): boolean {
 function resultConversion(result: string): string | null {
     if (result === "field-ref") return "borrow";
     if (result === "field-write" || result === "constant") return "direct";
-    if (!startsField(result)) return result;
-    const split = children(result, 11);
+    const constant = constantAccess(result);
+    if (!constant && !startsField(result)) return result;
+    const split = children(result, constant ? 9 : 11);
     if (rowCount(split) !== 1) return null;
     const element = rowAt(split, 0);
-    return element === "string" ? "copy-string" : element;
+    return !constant && element === "string" ? "copy-string" : element;
 }
 
 function nativeWalk(tree: mut<Tree>, value: Id<Expression>): Id<Expression> | null {

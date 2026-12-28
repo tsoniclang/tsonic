@@ -32,7 +32,7 @@ function supplier(dir) {
         tsonic: { target: "rust", runtime: { package: "@tsonic/common", failure: { module: "common:failure", factory: "makeReport" } } },
         dependencies: { "@tsonic/common": "0.3.0" }
     }));
-    const exports = { "src/main.ts": ["pair", "guard"] };
+    const exports = { "src/main.ts": ["pair", "guard", "architecture"] };
     if (process.platform === "linux" && process.arch === "x64") {
         exports["src/priority.ts"] = ["priority"];
         write("src/priority.ts", `import { SYS_getpriority, syscall } from "libc";
@@ -54,6 +54,8 @@ libc="0.2"
 `);
     write("src/main.ts", `import { getuid } from "libc";
 import { id } from "std::process";
+import { ARCH } from "std::env::consts";
+export function architecture(): string { return ARCH(); }
 export type Pair = { owner: uint32, pid: uint32 };
 export function pair(): Pair { return { owner: unsafe(() => getuid()), pid: id() }; }
 export function guard(n: uint32): uint32 { if (n === 0) throw new Error("zero"); return n; }
@@ -79,6 +81,9 @@ test("the reader sees native signatures and shared type ids in the emitting comp
         assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
         assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
     }
+    const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+    assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
+    assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
     const pair = operations.find(row => row.name === "pair");
     const guard = operations.find(row => row.name === "guard");
     assert.equal(guard.fails, true);

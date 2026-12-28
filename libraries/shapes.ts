@@ -284,7 +284,8 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
         return;
     }
     item.text = "export declare function " + item.name + "(): " + value.text + ";";
-    item.link.conversions.add("constant");
+    const conversion = value.conversion;
+    item.link.conversions.add(conversion === "direct" ? "constant" : "constant(" + conversion + ")");
     item.link.result = value.text;
     item.operation(false);
 }
