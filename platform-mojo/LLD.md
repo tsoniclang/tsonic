@@ -93,7 +93,7 @@ a live read, cancellation and independent executors in the joint run.
 ## 5. Mixed system calls and endpoint retirement
 
 Use the generated typed reader for the nonlocal cases of a mixed
-operation. Keep reader modules under `src/host` with the module path
+operation. Import reader modules through `service:` with the module path
 and operation names of the input contract. A reader supplies the
 matching result shape. No handwritten payload, symbol or status mapping.
 
@@ -175,13 +175,24 @@ layout open for review.
 
 ## 7. Generated provider modules
 
-Use one typed reader per generated operation under `src/host/<module>.ts`
-with its rules. Re-export the selected declarations under the same
-module path from `src`. This is a source link to the checked reader.
-Never recreate a symbol declaration or a record locally. Keep each
-owner, union arm and identity unique, in particular Endpoint, Watch
-and child handles. Use the existing registered Endpoint of §4 in every
-generated signature. Reuse network/types for addresses and options.
+Use one typed reader per generated operation in the installed service
+package. It owns its rules, archives and returned types. Import via
+`service:<module>`. Keep its module hierarchy, including submodules.
+Use ordinary package resolution. Never stage generated sources inside
+this platform package. Never recreate a symbol declaration or record
+locally. Forward matching functions directly. Adapt only where a
+platform-owned value crosses the boundary. Reuse network/types for
+addresses and options.
+
+`service:io` exports the service's Endpoint, locally called
+ServiceEndpoint. A service endpoint identifies a live service slot and
+turn. The platform Endpoint identifies a registered resource and has
+its own lifetime. Its payload is exactly the local descriptor or that
+service endpoint. Acquisition returns a lease. Borrow the payload from
+the lease and narrow by its type. Never make a local descriptor from
+a remote number. Hold the lease for the entire operation. A fresh file
+transfer uses §9. Translate other returned handles at the platform
+boundary and expose only the common contract to callers.
 
 | Module | Generated selections |
 | --- | --- |
