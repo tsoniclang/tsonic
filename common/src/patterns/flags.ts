@@ -1,3 +1,4 @@
+import { width16 } from "../text/utf16";
 import { Copy } from "lang:capabilities";
 
 export class PatternMistake implements Copy {
@@ -32,7 +33,7 @@ export function readFlags(text: string): PatternMistake | null {
         if (scalar === 0x69 && !ignoresCase) ignoresCase = true;
         else if (scalar === 0x6d && !everyLine) everyLine = true;
         else if (scalar === 0x73 && !dotAll) dotAll = true;
-        else return new PatternMistake(offset, offset + (scalar > 0xffff ? 2 : 1), refusal(scalar));
+        else return new PatternMistake(offset, offset + width16(scalar), refusal(scalar));
         offset += 1;
     }
     return null;

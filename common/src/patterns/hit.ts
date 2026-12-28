@@ -23,7 +23,8 @@ export class Hit {
             if (index < this.captures.len()) return this.captures[index].span;
         } else {
             for (const capture of this.captures) {
-                if (capture.name === index) return capture.span;
+                const name = capture.name;
+                if (name !== null && name === index) return capture.span;
             }
         }
         throw new Error("The pattern has no such group");

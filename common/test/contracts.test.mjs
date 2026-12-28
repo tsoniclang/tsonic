@@ -6,6 +6,7 @@ function probe(source, expected = null) {
 }
 
 test("the public graph supplies the requested declarations", () => probe(`
+    import { comptime } from "lang:comptime";
     import { ast as inspect } from "lang:ast";
     import { TypeAst, TypeReference, FunctionAst, ClassType } from "./ast";
     class Box<T> {}
@@ -18,7 +19,7 @@ test("the public graph supplies the requested declarations", () => probe(`
         if (x === null || y === null || x.same(y)) throw new Error("arguments");
         return true;
     }
-    export const checked = verify();
+    export function run(): boolean { return comptime(verify()); }
 `));
 
 const orders = ["Relaxed", "Acquire", "Release", "AcqRel", "SeqCst"];
