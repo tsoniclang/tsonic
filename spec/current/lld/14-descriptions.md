@@ -139,9 +139,24 @@ The table is the shared contract for Rust crates and extern "C", C# .NET and P/I
 
 The writer validates inputs before entering native code and validates outputs before making them visible. On failure first capture the original status, then clean up initialized results and borrowed projections under [part 8](08-failure.md). Do not retry an operation to recover a result. Raw interop does not bypass part 3 or transfer an untracked reference. These rules apply equally to the same signature in an application and an installed package.
 
+### Linking a function from a platform module
+
+Any author on any target may attach `foreign` to the ordinary rules row of a bodyless free function. Use the usual `name(types)` key for each overload. Give exactly one pair of nonempty names, either `module` and `name` or [`archive` and `symbol`](#linking-a-symbol-from-an-archive). Reject mixed, incomplete or extra fields and any combination with `runtime`.
+
+For example, the following fields of a row ask for `sqrt` from `std.math` on a target that provides it.
+
+```json
+{"foreign": {"module": "std.math", "name": "sqrt"}, "thread": "any"}
+```
+
+- Resolve the module as an ordinary platform import from the declaring package against the selected installation. The name identifies a function in that module. Neither string is source to insert into a program. Use the platform reader and its existing identity for the operation and each type. No additional alias table or version selection applies.
+- The reader must find exactly one callable with the declared types under the ordinary platform projections. Check the inputs in order, their modes, the result, loan origins and the native representation of each. A declaration with concrete types may identify one specialization. For a generic declaration check arity, bounds and projections for **every** application it admits. A few working instances do not prove that declaration. Reject a missing or ambiguous match, a contradiction or a match needing an implicit change of type or access. Keep the resolved identity for emission. The writer cannot repeat overload selection.
+- The author warrants the facts the signature cannot establish. Apply the same admission, defaults and [evidence requirements](#6-what-each-platform-says) as for other written rules. Give a caller premise in `requires` as `{"text": "…"}`. A thread guarantee says nothing about safety, including for an unsafe Rust operation or a Mojo operation without a safety guarantee. These rules apply only to this declaration. Other imports gain no permission.
+- Use the ordinary target calling convention and checked projections for a module function. The archive restrictions below apply only to archive links.
+
 ### Linking a symbol from an archive
 
-Attach `foreign` to a bodyless free function's ordinary rules row. It gives an export name and one [package archive key](13-modules.md#4-the-file-of-a-module). This is a direct foreign link, mutually exclusive with `runtime`. An example for `declare function copyBytes(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32` follows.
+Give an export name and one [package archive key](13-modules.md#4-the-file-of-a-module). An example for `declare function copyBytes(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32` follows.
 
 ```json
 {

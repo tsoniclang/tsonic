@@ -22,6 +22,10 @@ Tsonic is a language of its own and does not have to be compatible with JavaScri
 
 For all other libraries, the [second condition](../HLD.md#second-condition-the-tools-of-the-platform-build) of the design holds.
 
+**Functions in platform modules.** Our libraries use the same [`foreign` row](14-descriptions.md#linking-a-function-from-a-platform-module) as any other package to give a Tsonic declaration and written rules for an existing platform function. Import its outside types from their defining modules. For example, a parameter that points to `libc.timespec` needs that very native type and a checked pointer or loan projection. A local record with identical fields cannot stand in for it. Use a native file for work that actually requires a change of representation.
+
+Test a library and an application against the same installation. Check that the ordinary import and the declaration select the same native function. Include overloads, a concrete specialization and a generic declaration. Refuse an absent or ambiguous function, a different native type, wrong access or result origin, and a generic declaration that admits an argument outside a native bound. Check that the written warranty does not change the ordinary import.
+
 ## 2. `node:` and `js:`
 
 The reference for `node:` is the [scope of node-js](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md). The reference for `js:`, including `js:globals` and `js:intl`, is the [scope of globals-js](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md). These pages and their module designs own the lists of exports, types, overloads, rules and results.
