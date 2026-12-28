@@ -16,17 +16,22 @@ class Channel {
     readonly writer: PipeWriter;
 
     constructor() {
-        const pair = pipe();
-        nonblocking(pair.first.as_raw_fd());
-        nonblocking(pair.second.as_raw_fd());
-        this.reader = move(pair.first);
-        this.writer = move(pair.second);
+        const { first, second } = pipe();
+        nonblocking(first.as_raw_fd());
+        nonblocking(second.as_raw_fd());
+        this.reader = move(first);
+        this.writer = move(second);
     }
 }
 
 class Slot {
-    channel: Channel | null = null;
-    busy: boolean = false;
+    channel: Channel | null;
+    busy: boolean;
+
+    constructor() {
+        this.channel = null;
+        this.busy = false;
+    }
 
     open(this: mut<Slot>, number: int32): Registration {
         if (this.busy) throw IoError.from_raw_os_error(EBUSY);
@@ -82,8 +87,8 @@ export class SignalSource {
     file(): borrow<File, this> { return this.registration.reader; }
 
     // The endpoint owns this source until the final read lease retires.
-    @drop
-    release(this: mut<SignalSource>): void {
+    @finish
+    release(this: owned<SignalSource>): void {
         using guard = channels.get_or_init(create).lock();
         restore(this.number, this.registration.previous);
         guard.value[uint32(this.number)].busy = false;
