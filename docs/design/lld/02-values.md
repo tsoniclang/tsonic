@@ -593,3 +593,7 @@ and never form an unaligned reference. A temporary cannot satisfy an address dem
 reach the original aligned storage. Keep ordinary evaluation order and evaluate each projection
 once. Cover nested values, an outer alignment above the cap and an array stride, as well as the
 shared refusal on a record.
+
+In layout/whole ask Selection.indirectCaller before choosing a whole union parameter.
+Keep public entries and outside calls on their published representation. In selection/arguments
+ask Selection.endWork for retained source duties before Rust adds physical destruction.
