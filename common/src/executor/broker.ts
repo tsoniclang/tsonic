@@ -1,5 +1,6 @@
 import { Endpoint, Lease } from "platform:io";
 import { slot } from "platform:loop";
+import { damaged } from "../host-failure";
 import { suspend } from "../tasks";
 import { WaitSet, open, change, sleep, wake as signal, close } from "./wait";
 
@@ -169,7 +170,10 @@ export function handle(): Wake {
     return new Wake(owner.value.driver);
 }
 
-export function wake(handle: Wake): void { handle.signal(); }
+export function wake(handle: Wake): void {
+    try { handle.signal(); }
+    catch { damaged("Executor wake failed. The owner may be asleep with work pending."); }
+}
 
 // A batch is in reverse insertion order. The first report keeps its
 // host detail. The report has only one owner, so peers get fresh errors.
