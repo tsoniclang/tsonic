@@ -54,6 +54,7 @@ manifest or task and invokes no platform command.
 | Function of `Target` | Here |
 | --- | --- |
 | `name`, `program`, `ending` | `mojo`, `tsonic-mojo` with its version, `.mojo` |
+| `providerSuffix` | `native` for editor paths to `@tsonic/node-native` and `@tsonic/globals-native` under [Lowering §16](../lowering.md#16-shared-native-providers-21) |
 | `input` | transfer owned file bytes to the platform’s `InputBytes` |
 | `configure` | the fields of section 2 |
 | `installed` | the shared npm resolver of part 13 returns each direct dependency with its identity and real folder |

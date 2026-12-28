@@ -211,3 +211,7 @@ A union of two or more different numeric or Boolean types uses a Mojo `Variant`.
 Use the exact native type of the arm, including the width of a literal, on construction. Select with `isa[T]()` and access with `[T]` on the same payload. A multi-arm test evaluates its source once. Reading a scalar union by loan gives the value. Rebuild a different union by selecting the shared alternatives and constructing the destination with each possible payload. Evaluate a call or removal only once, including inside a conditional. A conversion that follows a narrowing may read only the alternatives allowed by the shared conversion. The last remaining alternative needs no test.
 
 A host to device projection reads the same native alternatives before encoding the device form. No change to a device layout or to an explicitly declared native boundary. Types with coincident representations need distinct typed carriers before this rule can apply to them. Check both orders, a changing producer, a list removal, adding and removing absence, and an ordinary scalar use with no erased import.
+
+## 16. Shared native providers (21)
+
+The shared command owns the two editor paths for a new package or a newly added target. The Mojo target supplies the provider suffix `native`. Keep the target name `mojo` for configuration, command names and generated files. Check both editor paths without adding a platform installation step. Neither `@types/node` nor `undici-types` is a dependency or an exception to section 9, including in linked lock records.
