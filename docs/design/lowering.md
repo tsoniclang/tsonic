@@ -1901,3 +1901,14 @@ body. A slot marked as carrying a job keeps the ordinary callable
 type. A different use of the same named function remains independent.
 Refuse a handoff with incomplete supplier evidence at its call site.
 Construct the supplier table only for a selected receiver handoff.
+
+### Writer inputs and construction
+
+Use the published closed-type and provider queries before changing
+the output tree. Copy a field number, count, binding or selected
+operation out of its input table before a call that can mutate the
+same owner. Keep a body on loan for its scan. Use a local mutable
+table while collecting job storage and slot owners, then transfer
+the complete table to its owner. Missing runtime names select no
+runtime operation. For signed integers of up to 32 bits, extend the
+declared sign bit in the unsigned low word before decimal printing.
