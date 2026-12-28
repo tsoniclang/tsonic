@@ -10,5 +10,14 @@
             {"keeps": false, "calls": ["during"], "accepts": "native"},
             {"keeps": true, "calls": ["later"], "accepts": "native"}
         ]
+     },
+    "background": {
+        "thread": "program",
+        "requires": "nothing",
+        "reenters": false,
+        "fails": true,
+        "inputs": [
+            {"keeps": true}
+        ]
     }
 }
