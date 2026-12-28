@@ -47,7 +47,11 @@ or GC reachability test decides a language end.
 * Io.cs owns an accepted Socket or SafeFileHandle. Seal acquisition on
   close and dispose after the final lease. Hold a SafeHandle reference
   until every descriptor use finishes. Keep socket and file access
-  under the lease. The existing service owns descriptor polling.
+  under the lease. A lease is a socket lease or a file lease. Each
+  concrete state stores one non-null readonly reference of its exact
+  type. Check the live lease and the variant before returning a readonly
+  ref to that field. Use the common base for the handle grant and its
+  single release. The existing service owns descriptor polling.
 * Diagnostics.cs reads native fault detail and the managed stack,
   and performs terminal failure. The language reads error.message
   directly without a platform operation. The selected host and claim services
@@ -153,7 +157,9 @@ Use the [common interface numbers](../common/LLD-text-and-graphs.md#native-fault
 Only common constructs the nominal HostKind and HostFailure. Preserve
 a Win32Exception's NativeErrorCode verbatim, including zero, and a
 SocketException's code independently of its semantic SocketError.
-For an IOException use a Win32 facility code or an explicit Unix
-errno, never a CLR-specific HRESULT as errno. Distinguish Windows,
-Linux and macOS numbers. Use typed exceptions for known categories
-without a native code. A numeric .NET origin has no symbolic name.
+For an IOException accept a direct positive Unix errno. Never extract
+the low bits of a facility HRESULT. The same HRESULT can represent a
+different condition on Unix. With no explicit native code, use the
+typed exception for the category and leave the number absent.
+Distinguish Linux and macOS errno values. A numeric .NET origin has no
+symbolic name.
