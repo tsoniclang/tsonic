@@ -137,7 +137,7 @@ struct ProcessReservation[H: Movable, T: Movable](Movable):
         self._cell[].gate.leave()
 
 
-def reserve_process[H: Movable, T: Movable, //, S: AnyType](
+def reserve_process[S: AnyType, //, H: Movable, T: Movable](
     scope: S, key: UInt32
 ) raises Failure -> ProcessReservation[H, T]:
     var table: Pointer[_SharedSlots, MutUntrackedOrigin]
@@ -235,14 +235,14 @@ struct Reservation[H: Movable, T: Movable](Movable):
         self._slot[].busy = False
 
 
-def reserve_thread[H: Movable, T: Movable, //, S: AnyType](
+def reserve_thread[S: AnyType, //, H: Movable, T: Movable](
     scope: S, key: UInt32
 ) raises Failure -> Reservation[H, T]:
     var slot = threadstate[_Cell[H, T]](Int(key), "")
     return Reservation[H, T](slot, None, key)
 
 
-def reserve_executor[H: Movable, T: Movable, //, S: AnyType](
+def reserve_executor[S: AnyType, //, H: Movable, T: Movable](
     executor: Executor, scope: S, key: UInt32
 ) raises Failure -> Reservation[H, T]:
     if executor.state[].closed:
