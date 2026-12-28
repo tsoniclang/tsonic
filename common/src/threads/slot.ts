@@ -35,7 +35,14 @@ function initialize<T extends Clone>(entry: owned<Reservation<Header, T>>, make:
 export function slot<T extends Send & Sync>(scope: ProcessScope, make: owned<() => T>): Arc<T> {
     const key = typeid<T>();
     const entry = unsafe(() => reserve<Header, Arc<T>>(scope, key));
-    return initialize<Arc<T>>(move(entry), move((): Arc<T> => new Arc<T>(make())));
+    const live = entry.current();
+    if (live !== null) return unsafe(() => live.value()).clone();
+    const owner = new Arc<T>(make());
+    const id = unsafe(() => new Allocation<Header, Arc<T>>(new Header(), move(owner)));
+    // No retirement job. A detached reader may have acquired this address
+    // just before main exits and still need to take its own strong claim.
+    unsafe(() => move(entry).publish(id));
+    return unsafe(() => id.value()).clone();
 }
 
 export function slot<T>(scope: ThreadScope, make: owned<() => T>): Rc<T> {

@@ -31,11 +31,24 @@ export declare class Reservation<H, T> implements ThreadBound {
     publish(this: owned<Reservation<H, T>>, id: Allocation<H, T>, retire: owned<once<() => void>>): void;
 }
 
+// Detached readers can outlive the main thread. Once published, this
+// root remains valid until process exit and has no retirement job.
+attr(native({ category: "owner", release: "platform", types: [{ takes: "any" }, { takes: "any" }] }), {
+    current: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
+    publish: native({ thread: "any", fails: false, reenters: false,
+        requires: { text: "Publish a process-lifetime allocation once into this vacant process slot." } })
+});
+export declare class ProcessReservation<H extends Send & Sync, T extends Send & Sync> implements ThreadBound {
+    private constructor();
+    current(): Allocation<H, T> | null;
+    publish(this: owned<ProcessReservation<H, T>>, id: Allocation<H, T>): void;
+}
+
 // A key names one closed type. Use it only inside its actual scope.
-// On scope shutdown invoke the jobs in reverse publication order.
+// On thread or executor shutdown invoke the jobs in reverse publication order.
 attr(native({ thread: "any", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
     types: [{ takes: "any" }, { takes: "any" }] }));
-export declare function reserve<H extends Send & Sync, T extends Send & Sync>(scope: ProcessScope, key: uint32): Reservation<H, T>;
+export declare function reserve<H extends Send & Sync, T extends Send & Sync>(scope: ProcessScope, key: uint32): ProcessReservation<H, T>;
 attr(native({ thread: "any", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
     types: [{ takes: "any" }, { takes: "any" }] }));
 export declare function reserve<H, T>(scope: ThreadScope, key: uint32): Reservation<H, T>;
