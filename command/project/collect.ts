@@ -152,7 +152,7 @@ export class Collecting {
         const text = string.fromBytes(content);
         addModule(this.project, instance, module, target.input(move(content)));
         nameModule(this.project, module, this.libraries.packages[owner].physical(file.path), shown(file.path));
-        if (text !== null) this.rules(new Ruled(instance, module, text), file.path);
+        if (text !== null) this.rules(new Ruled(instance, module, text), file.path, owner);
         const form = file.form;
         if (form === null) {
             if (file.own) restrictModule(this.project, instance, module);
@@ -172,12 +172,12 @@ export class Collecting {
         for (const row of settings.uses.ambient) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
     }
 
-    private rules(this: mut<Collecting>, ruled: owned<Ruled>, path: string): void {
+    private rules(this: mut<Collecting>, ruled: owned<Ruled>, path: string, owner: uint32): void {
         const beside = `${withoutEnding(path)}.rules.json`;
         if (!isFile(beside)) return;
         const file = this.sources.text(beside, this.findings);
         if (file === null) return;
-        stateRules(this.project, ruled, file, this.findings);
+        stateRules(this.project, ruled, file, this.findings, this.libraries.packages[owner].settings.uses);
         this.rulesFiles.add(new RulesFile(move(ruled), move(file)));
     }
 

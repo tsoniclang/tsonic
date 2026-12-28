@@ -55,16 +55,63 @@ export class Layout implements ImplicitlyCopyable {
     }
 }
 
+export class Archive implements ImplicitlyCopyable {
+    readonly linux: string | null;
+    readonly macos: string | null;
+
+    constructor(linux: string | null, macos: string | null) {
+        this.linux = linux;
+        this.macos = macos;
+    }
+}
+
+function archivePath(fields: mut<Fields>, system: string): string | null {
+    const path = fields.text(system);
+    if (path === null) return null;
+    const text = path.text;
+    if (staysInside(text) && !cleaned(text).isEmpty && !text.contains(":") && !text.contains("\0")) return cleaned(text);
+    fields.refuse(path.at, "An archive is a file inside the declaring package.");
+    return null;
+}
+
+function archivesOf(fields: mut<Fields>): Map<string, Archive> {
+    let result = new Map<string, Archive>();
+    let table = fields.object("archives");
+    if (table === null) return move(result);
+    const keys = table.names();
+    for (const key of keys) {
+        if (key.isEmpty) {
+            const at = table.place(key);
+            table.refuse(at, "An archive needs a name.");
+        }
+        let row = table.object(key);
+        if (row === null) continue;
+        if (!row.has("linux") && !row.has("macos")) {
+            const at = table.place(key);
+            table.refuse(at, "An archive needs at least one system.");
+        }
+        const linux = archivePath(row, "linux");
+        const macos = archivePath(row, "macos");
+        row.finish();
+        table.absorb(row);
+        result.set(key, new Archive(linux, macos));
+    }
+    fields.absorb(table);
+    return move(result);
+}
+
 // The name of a library, the modules whose names need no import, and those that no other package can import.
 export class Uses {
     readonly name: string | null;
     readonly ambient: TextValue[];
     readonly internal: TextValue[];
+    readonly archives: Map<string, Archive>;
 
-    constructor(name: string | null, ambient: owned<TextValue[]>, internal: owned<TextValue[]>) {
+    constructor(name: string | null, ambient: owned<TextValue[]>, internal: owned<TextValue[]>, archives: owned<Map<string, Archive>>) {
         this.name = name;
         this.ambient = move(ambient);
         this.internal = move(internal);
+        this.archives = move(archives);
     }
 
     // Whether only the package itself can import a module.
@@ -230,7 +277,8 @@ export function readSettings(file: owned<FileText>, target: string, own: mut<Fie
     const layout = layoutOf(fields, own, target);
     const main = mainOf(fields, layout.source);
     const ambient = modulesIn(fields, "ambient");
-    const uses = new Uses(name, move(ambient), internalOf(fields, name));
+    const internal = internalOf(fields, name);
+    const uses = new Uses(name, move(ambient), move(internal), archivesOf(fields));
     fields.finish();
     fields.absorb(own);
     if (!findings.fields(file, fields)) return null;

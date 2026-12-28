@@ -421,7 +421,7 @@ test("typed failure construction distinguishes an absent code from no detail", (
     }
 });
 
-test("a foreign link preserves symbol, selected archives and count slots on the actual operation", () => {
+test("a foreign link preserves symbol, package archive key and count slots on the actual operation", () => {
     const native = "export declare function copy(input: Slice<uint8>, size: uint64, output: mut<Slice<uint8>>, capacity: uint64): uint32;";
     const entry = `import { copy } from "./native.ts";
 export function use(): uint32 {
@@ -429,17 +429,20 @@ export function use(): uint32 {
     let output: uint8[] = [0];
     return unsafe(() => copy(bytes, 1, output, 1));
 }`;
-    const foreign = { symbol: "copy_bytes", abi: "system", archives: { linux: "lib/in.a", macos: "lib/out.a" } };
+    const foreign = { symbol: "copy_bytes", archive: "bytes" };
     const inputs = [{ escapes: "no", byteCount: 1 }, {}, { escapes: "no", writes: ["contents", "none"], byteCount: 3 }, {}];
     const facts = { ...whole, foreign, reenters: false, requires: { text: "Supply stable disjoint buffers of the exact size." }, inputs };
     const named = changes => [{ name: "copy", id: "direct", facts: { ...facts, ...changes } }];
     const program = compile(entry, { native, named: named({}) });
-    assert.deepEqual(range(4).map(i => api.foreignLink(program, i)), ["copy_bytes", "system", "lib/in.a", "lib/out.a"]);
+    assert.deepEqual(range(2).map(i => api.foreignLink(program, i)), ["copy_bytes", "bytes"]);
     assert.deepEqual(range(4).map(i => api.countInput(program, i)), [1, null, 3, null]);
     const use = 'import { copy } from "./native.ts"; export function run(): void {}';
-    // Without the link, both range inputs carry a count fact that has no owner.
-    compile(use, { native, named: named({ foreign: undefined }), refused: ["EXTERNAL02", "EXTERNAL02"] });
-    for (const changes of [{ runtime: "failure.host" }, { foreign: { ...foreign, archives: {} } },
+    const file = compile(entry, { native, named: named({ foreign: undefined }) });
+    assert.deepEqual(range(4).map(i => api.countInput(file, i)), [1, null, 3, null]);
+    assert.equal(api.foreignLink(file, 0), "");
+    compile(use, { native, named: named({ foreign: undefined, requires: "nothing" }), refused: ["EXTERNAL02", "EXTERNAL02"] });
+    compile(use, { native: native.replace("uint64", "uint32"), named: named({ foreign: undefined }), refused: ["EXTERNAL02"] });
+    for (const changes of [{ runtime: "failure.host" },
         { fails: true }, { reenters: true }, { requires: "nothing" }, { thread: "program" },
         ...[{}, { byteCount: 0 }, { byteCount: 2 }, { byteCount: 4 }].map(row => ({ inputs: [{ escapes: "no", ...row }, ...inputs.slice(1)] }))]) {
         compile(use, { native, named: named(changes), refused: ["EXTERNAL02"] });
@@ -447,7 +450,7 @@ export function use(): uint32 {
     for (const invalid of [native.replace("uint64", "uint32"), native.replace("uint8", "int8"), native.replace("uint32", "string")]) {
         compile(use, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
     }
-    for (const change of [{ symbol: "copy bytes" }, { abi: "other" }, { archives: { linux: "../bad.a" } }, { archives: { macos: "/bad.a" } }]) {
+    for (const change of [{ symbol: "copy bytes" }, { archive: "" }, { abi: "system" }, { archives: { linux: "../bad.a" } }, { archives: { macos: "/bad.a" } }]) {
         compile(use, { native, named: named({ foreign: { ...foreign, ...change } }), refused: ["IN10"] });
     }
     for (const byteCount of [-1, 1.5, 4294967296]) {

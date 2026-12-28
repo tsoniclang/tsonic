@@ -280,7 +280,7 @@ export class ForeignFact implements ImplicitlyCopyable {
     constructor(name: string, value: string) { this.name = name; this.value = value; }
 }
 
-// A symbol is a C identifier. An archive is a package-relative path, never a linker option.
+// A symbol is a C identifier. An archive key is a label local to its declaring package.
 function symbolName(text: SourceText): boolean {
     for (let index: uint32 = 0; index < text.length; index += 1) {
         const c = text.scalarAt(index);
@@ -288,20 +288,6 @@ function symbolName(text: SourceText): boolean {
             || (index !== 0 && c >= 48 && c <= 57))) return false;
     }
     return text.length !== 0;
-}
-
-function archivePath(path: string): boolean {
-    if (!validLabel(path)) return false;
-    const size = unitLength(path);
-    let begin: uint32 = 0;
-    while (true) {
-        const slash = findUnits(path, "/", begin);
-        const part = sliceUnits(path, begin, slash ?? size);
-        if (part === null || part === "" || part === "." || part === ".." || findUnits(part, ":", 0) !== null
-            || findUnits(part, "\\", 0) !== null || (begin === 0 && (findUnits(part, "-", 0) ?? 1) === 0)) return false;
-        if (slash === null) return true;
-        begin = slash + 1;
-    }
 }
 
 export class ByteCount implements ImplicitlyCopyable {
@@ -432,8 +418,7 @@ export function fits(subject: Subject, fact: Fact): boolean {
 // The facts with one closed value. Null for a name or a value that is not known.
 export function factNamed(name: string, value: string): Fact | null {
     if (name === "foreignSymbol") return symbolName(new SourceText(value, 0)) ? new ForeignFact(name, value) : null;
-    if (name === "foreignAbi") return value === "system" ? new ForeignFact(name, value) : null;
-    if (name === "foreignLinux" || name === "foreignMacos") return archivePath(value) ? new ForeignFact(name, value) : null;
+    if (name === "foreignArchive") return validLabel(value) ? new ForeignFact(name, value) : null;
     if (name === "byteCount") return ByteCount.read(new SourceText(value, 0));
     if (name === "runtime") return RuntimeRole.named(value);
     if (name === "callsThroughResult") return value === "none" ? new NoResultCalls() : null;

@@ -110,15 +110,11 @@ export class DeviceOperation implements ImplicitlyCopyable {
 
 export class ForeignLink implements ImplicitlyCopyable {
     readonly symbol: string;
-    readonly abi: string;
-    readonly linux: string | null;
-    readonly macos: string | null;
+    readonly archive: string;
 
-    constructor(symbol: string, abi: string, linux: string | null, macos: string | null) {
+    constructor(symbol: string, archive: string) {
         this.symbol = symbol;
-        this.abi = abi;
-        this.linux = linux;
-        this.macos = macos;
+        this.archive = archive;
     }
 }
 

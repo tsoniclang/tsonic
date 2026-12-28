@@ -29,31 +29,25 @@ import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
 // Part 14. A partial link must never disappear into an ordinary external declaration.
 class Link {
     symbol: string | null;
-    abi: string | null;
-    linux: string | null;
-    macos: string | null;
+    archive: string | null;
 
     constructor() {
         this.symbol = null;
-        this.abi = null;
-        this.linux = null;
-        this.macos = null;
+        this.archive = null;
     }
 
     learn(this: mut<Link>, fact: ForeignFact): void {
         if (fact.name === "foreignSymbol") this.symbol = fact.value;
-        else if (fact.name === "foreignAbi") this.abi = fact.value;
-        else if (fact.name === "foreignLinux") this.linux = fact.value;
-        else this.macos = fact.value;
+        else this.archive = fact.value;
     }
 
-    stated(): boolean { return this.symbol !== null || this.abi !== null || this.linux !== null || this.macos !== null; }
+    stated(): boolean { return this.symbol !== null || this.archive !== null; }
 
     checked(): ForeignLink | null {
         const symbol = this.symbol;
-        const abi = this.abi;
-        if (symbol === null || abi === null || (this.linux === null && this.macos === null)) return null;
-        return new ForeignLink(symbol, abi, this.linux, this.macos);
+        const archive = this.archive;
+        if (symbol === null || archive === null) return null;
+        return new ForeignLink(symbol, archive);
     }
 }
 
@@ -432,13 +426,16 @@ function foreignSignature(whole: Whole, head: ExternalHead, types: Types, arity:
         && (result.same(kindVoid) || scalar(result)) && types.resultBinding(head.signature).access.value();
 }
 
-function foreignInput(types: Types, input: Input, stated: Stated): boolean {
+// Counted ranges have the same contract in a native file, platform description or archive.
+function linkedInput(types: Types, input: Input, stated: Stated, linked: boolean, unsafeCall: boolean): boolean {
+    if (!linked && stated.byteCount === null) return true;
     const slot = input.position;
     if (slot === null || stated.calls !== null || stated.accepts !== null || input.access.owned()) return false;
     const type = types.parameterType(input.signature, slot);
     const bytes = stated.byteCount;
     if (bytes === null) return input.access.read() && scalar(types.kind(type));
-    if (bytes >= types.parameterCount(input.signature) || bytes === slot
+    if (!unsafeCall || bytes >= types.parameterCount(input.signature) || bytes === slot
+        || !types.parameterAccess(input.signature, bytes).read()
         || !types.kind(types.parameterType(input.signature, bytes)).same(kindUInt64)
         || !types.kind(type).same(kindSlice) || !types.kind(types.argument(type, 0)).same(kindUInt8)
         || (stated.escapes ?? true)) return false;
@@ -494,7 +491,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         if (reports.stopped()) return null;
         const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
         const calls = stated.calls;
-        const fits = link === null ? stated.byteCount === null : foreignInput(types, input, stated);
+        const fits = linkedInput(types, input, stated, link !== null, is<Residual>(requires.condition));
         const accepted = rule(types, input, move(stated));
         if (!fits || accepted === null || (whole.device && calls !== null && calls.later)
             || (whole.runtime !== null && (accepted.condition !== null || accepted.limited()

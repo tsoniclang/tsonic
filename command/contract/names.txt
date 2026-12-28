@@ -17,6 +17,55 @@ $ check
 > Checked 2 modules
 = 0
 
+== a foreign link names a package archive and the slot of a mutable byte count
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"], "archives": { "buffer": { "linux": "lib/linux/libfill.a" } } }
+-- src/main.ts
+import { fill } from "./native";
+export function main(): void { let data: uint8[] = [0]; unsafe(() => fill(data, 1)); }
+-- src/native.ts
+export declare function fill(data: mut<Slice<uint8>>, capacity: uint64): void;
+-- src/native.native
+code
+-- src/native.rules.json
+{
+    "fill": {
+        "foreign": { "archive": "buffer", "symbol": "fill_bytes" },
+        "thread": "any", "fails": false, "reenters": false,
+        "requires": { "text": "Supply an exclusive buffer with the exact capacity." },
+        "inputs": [{ "byteCount": 1, "escapes": "no", "writes": ["contents", "none"] }, {}]
+    }
+}
+$ check
+> Checked 2 modules
+= 0
+-- src/native.rules.json
+{
+    "fill": {
+        "foreign": {},
+        "thread": "any", "fails": false, "requires": "nothing",
+        "inputs": [{ "escapes": "no" }, {}]
+    }
+}
+$ check
+! src/native.rules.json:3:9 SET03 A foreign link needs archive and symbol.
+= 1
+-- src/native.rules.json
+{ "fill": { "foreign": { "archive": "wrong", "symbol": "fill_bytes" } } }
+$ check
+! src/native.rules.json:1:37 SET03 The package declares no archive named wrong.
+= 1
+-- src/native.rules.json
+{ "fill": { "foreign": { "archive": "buffer", "symbol": "fill_bytes", "abi": "system" } } }
+$ check
+! src/native.rules.json:1:71 SET02 The field fill.foreign.abi is not known.
+= 1
+-- tsonic.json
+{ "targets": ["x"], "archives": { "a": { "linux": "../bad.a" } } }
+$ check
+! tsonic.json:1:51 SET03 An archive is a file inside the declaring package.
+= 1
+
 == a file with rules has mistakes in its fields
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }

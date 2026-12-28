@@ -3,6 +3,7 @@ import { nameItem, nameItems, stateCalls, stateFact, stateNumber, stateRequires,
 import type { SourceProject } from "@project/project";
 import { Findings, FileText } from "../output/finding";
 import { Fields } from "../settings/fields";
+import type { Uses } from "../settings/package";
 import { read } from "../settings/read";
 import { ListValue, NumberValue, ObjectValue, Span, TextValue, TruthValue, Value, Wrong, placeOf } from "../settings/value";
 import { Constant, allow } from "./answer";
@@ -67,7 +68,7 @@ function has(words: Slice<string>, word: string): boolean {
 
 function yes(value: boolean): string { return value ? "yes" : "no"; }
 
-export function stateRules(project: mut<SourceProject>, ruled: Ruled, file: FileText, findings: mut<Findings>): void {
+export function stateRules(project: mut<SourceProject>, ruled: Ruled, file: FileText, findings: mut<Findings>, uses: Uses): void {
     const value = read(file.text);
     if (is<Wrong>(value)) {
         findings.wrong(file, value);
@@ -80,14 +81,14 @@ export function stateRules(project: mut<SourceProject>, ruled: Ruled, file: File
     for (const name of names) {
         let row = fields.object(name);
         if (row === null) continue;
-        whole(project, row, ruled.id(name));
+        whole(project, row, ruled.id(name), uses);
         row.finish();
         fields.absorb(row);
     }
     findings.fields(file, fields);
 }
 
-function whole(project: mut<SourceProject>, row: mut<Fields>, id: string): void {
+function whole(project: mut<SourceProject>, row: mut<Fields>, id: string, uses: Uses): void {
     for (const name of truths) {
         const value = row.truth(name);
         if (value !== null) stateFact(project, id, "whole", 0, name, yes(value.value));
@@ -96,7 +97,7 @@ function whole(project: mut<SourceProject>, row: mut<Fields>, id: string): void 
         const value = row.text(key);
         if (value !== null) stateFact(project, id, "whole", 0, key, value.text);
     }
-    foreign(project, row, id);
+    foreign(project, row, id, uses);
     const category = word(row, "category", categories);
     if (category !== null) stateFact(project, id, "whole", 0, "category", category);
     const release = word(row, "release", ["platform", "finish"]);
@@ -116,22 +117,16 @@ function whole(project: mut<SourceProject>, row: mut<Fields>, id: string): void 
     each(project, row, id, "result");
 }
 
-function foreign(project: mut<SourceProject>, row: mut<Fields>, id: string): void {
+function foreign(project: mut<SourceProject>, row: mut<Fields>, id: string, uses: Uses): void {
     let link = row.object("foreign");
     if (link === null) return;
     const symbol = link.text("symbol");
-    const abi = link.text("abi");
-    let paths = link.object("archives");
-    if (symbol !== null) stateFact(project, id, "whole", 0, "foreignSymbol", symbol.text);
-    if (abi !== null) stateFact(project, id, "whole", 0, "foreignAbi", abi.text);
-    if (symbol === null || abi === null || paths === null) refuseAt(row, "foreign", "A foreign link needs symbol, abi and archives.");
-    if (paths !== null) {
-        const linux = paths.text("linux");
-        const macos = paths.text("macos");
-        if (linux !== null) stateFact(project, id, "whole", 0, "foreignLinux", linux.text);
-        if (macos !== null) stateFact(project, id, "whole", 0, "foreignMacos", macos.text);
-        paths.finish();
-        link.absorb(paths);
+    const archive = link.text("archive");
+    if (symbol === null || archive === null) refuseAt(row, "foreign", "A foreign link needs archive and symbol.");
+    else if (!uses.archives.has(archive.text)) link.refuse(archive.at, `The package declares no archive named ${archive.text}.`);
+    else {
+        stateFact(project, id, "whole", 0, "foreignSymbol", symbol.text);
+        stateFact(project, id, "whole", 0, "foreignArchive", archive.text);
     }
     link.finish();
     row.absorb(link);
