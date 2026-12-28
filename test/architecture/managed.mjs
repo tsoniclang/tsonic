@@ -5,10 +5,13 @@ import { join, resolve } from "node:path";
 
 const restricted = [
     "ImmutableCollectionsMarshal", "Unsafe", "MemoryMarshal", "CollectionsMarshal", "Marshal", "GCHandle", "NativeMemory",
-    "DangerousAddRef", "DangerousGetHandle", "DangerousRelease",
     "NativeLibrary", "DllImport", "LibraryImport", "UnmanagedCallersOnly", "UnscopedRef"
 ];
-const names = new RegExp("\\b(?:" + restricted.join("|") + ")(?:Attribute)?\\b", "u");
+const handles = ["DangerousAddRef", "DangerousGetHandle", "DangerousRelease"];
+const matchNames = terms => new RegExp("\\b(?:" + terms.join("|") + ")(?:Attribute)?\\b", "u");
+const names = matchNames([...restricted, ...handles]);
+const otherNames = matchNames(restricted);
+const handleNames = matchNames(handles);
 const raw = /(?<!@)\bunsafe\b|(?<!@)\bfixed\s*\(|\bdelegate\s*\*|\b(?:AsPointer|PointerToString|WithAllowUnsafe)\s*\(|<AllowUnsafeBlocks>\s*true/i;
 const escape = /\\(?:u([\da-f]{4})|U([\da-f]{8}))/gi;
 
@@ -163,14 +166,14 @@ export function verifyDecisions(source = existsSync(exceptions) ? readFileSync(e
         throw new Error("Update the C# site proofs to match the signed exceptions before use");
 }
 
-function sources(root, prefix, output) {
+function sources(root, prefix, output, onlyHandles) {
     for (const item of readdirSync(root, {withFileTypes:true})) {
         const name = item.name;
         const path = join(root,name);
         const key = prefix + "/" + name;
         if (item.isDirectory()) {
             if (![".git",".analysis",".temp","node_modules","bin","obj","out","dist"].includes(name))
-                sources(path,key,output);
+                sources(path,key,output,onlyHandles);
             continue;
         }
         if (!/\.(?:csx?|csproj|props|targets|mjs)$/.test(name)) continue;
@@ -183,7 +186,8 @@ function sources(root, prefix, output) {
             const text = code[i].trim();
             if (!text || text.startsWith("//")) continue;
             if (name.endsWith(".mjs") && testInput(key,text)) continue;
-            if (raw.test(decode(text)) || names.test(decode(text))) hits.push(lines[i].trim());
+            const site = decode(text);
+            if (onlyHandles ? handleNames.test(site) : raw.test(site) || otherNames.test(site)) hits.push(lines[i].trim());
         }
         if (hits.length) output.set(key,hits.sort());
     }
@@ -205,12 +209,12 @@ function testInput(key,text) {
     ].includes(text);
 }
 
-export function pending() {
+export function pending(onlyHandles = false) {
     const rows = new Map();
-    sources("test","backend/test",rows);
+    sources("test","backend/test",rows,onlyHandles);
     const root = process.env.TSONIC_WORKSPACE ?? resolve("..");
     for (const [name,env] of [["libs","TSONIC_LIBRARIES"],["globals-csharp","TSONIC_GLOBALS_CSHARP"],["node-csharp","TSONIC_NODE_CSHARP"]]) {
-        sources(process.env[env] ?? join(root,name),name,rows);
+        sources(process.env[env] ?? join(root,name),name,rows,onlyHandles);
     }
     return Object.fromEntries([...rows].sort(([left],[right]) => left < right ? -1 : left > right ? 1 : 0));
 }

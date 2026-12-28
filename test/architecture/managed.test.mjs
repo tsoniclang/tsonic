@@ -70,10 +70,11 @@ test("the signed C# import decisions confer no additional ordinary sites", () =>
 });
 
 test("the outstanding package list can only shrink", () => {
-    const prior = readFileSync(new URL("./pending.json",import.meta.url), "utf8");
-    const current = pending();
-    const next = shrink(JSON.parse(prior),current);
-    assert.ok(next === prior, "Remove obsolete rows from test/architecture/pending.json");
+    for (const [name, handles] of [["pending.json",false], ["pending-handles.json",true]]) {
+        const prior = readFileSync(new URL(name,import.meta.url), "utf8");
+        const next = shrink(JSON.parse(prior),pending(handles));
+        assert.ok(next === prior, "Remove obsolete rows from test/architecture/" + name);
+    }
     assert.throws(() => shrink({"a":["unsafe"]},{"a":["unsafe","unsafe"]}), /unapproved/);
     assert.throws(() => shrink({"a":["unsafe"]},{"b":["unsafe"]}), /unapproved/);
 });
