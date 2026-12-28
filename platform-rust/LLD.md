@@ -92,7 +92,7 @@ the supplied path once. Use std::fs for metadata (follow or link), link
 target, file and empty directory removal, hard link, single rename and
 anchored remove_dir_all on the supported Unix systems. No retry by
 copying. Use the Unix standard extensions for symlink, chown or lchown,
-directory mode and file permissions. A negative owner field denotes the
+directory mode and file permissions. A value of -1 in an owner field denotes the
 unchanged component. Use the open file directly for stat, mode, truncate
 and sync. Do not reopen it by path.
 
