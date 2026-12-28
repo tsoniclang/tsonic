@@ -522,3 +522,22 @@ export function ignored(s: string): void { s.find("x"); }
         }
     }
 });
+
+test("a live returned loan identifies its call and the actual selected index in the producer", () => {
+    const program = compile(`
+async function pause(): Task<void> {}
+function element(rows: int32[], i: uint32): borrow<int32, rows> { return rows[i]; }
+export async function through(rows: owned<int32[]>, i: uint32): Task<int32> {
+    const item: borrow<int32> = element(rows, i);
+    await pause();
+    return item;
+}
+export async function direct(rows: owned<int32[]>, i: uint32): Task<int32> {
+    const item: borrow<int32> = rows[i];
+    await pause();
+    return item;
+}`);
+    assert.equal(api.returnedPath(program, body(program, "through"), true), true);
+    assert.equal(api.returnedPath(program, body(program, "element"), false), true);
+    assert.equal(api.returnedPath(program, body(program, "direct"), true), false);
+});

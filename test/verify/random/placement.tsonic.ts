@@ -262,7 +262,7 @@ function suffix(facts: mut<Facts>, owner: PlaceId, backing: PlaceId): ActionId {
     const end = facts.actions.add(new Action(scope, new RunEnd(finish), null, none, flags));
     const choice = facts.actions.add(new Action(scope, new Select(flag, null, null), end, none, flags));
     const details = new SupportDetails(null, new Run<Step>(0, 0), false);
-    const support = facts.supports.add(new Support(owner, backing, mutablePassing, details));
+    const support = facts.supports.add(new Support(owner, backing, mutablePassing, details, null));
     const access = new UseDetails(new None(), ownedPassing, facts.pool.single(support), new Run<Start>(0, 0));
     const use = facts.uses.add(new Use(end, 0, useEnd, owner, access));
     facts.actionUses.append(facts.pool.single(use));

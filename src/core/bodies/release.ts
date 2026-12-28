@@ -464,7 +464,11 @@ export class Support implements ImplicitlyCopyable {
     readonly through: Run<Step>;
     readonly needsParent: boolean;
 
-    constructor(at: PlaceId, backing: PlaceId, access: PassingMode, details: SupportDetails) {
+    // The original right, even when a later copy or forwarding slot has the value.
+    readonly grant: OperationId | null;
+
+    constructor(at: PlaceId, backing: PlaceId, access: PassingMode, details: SupportDetails, grant: OperationId | null) {
+        this.grant = grant;
         this.at = at;
         this.backing = backing;
         this.access = access;

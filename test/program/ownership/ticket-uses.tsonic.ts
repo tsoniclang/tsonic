@@ -54,10 +54,10 @@ export function saved(f: mut<Facts>, change: string): Run<LivePlace> {
         const self = new Id<Support>(f.supports.count());
         const next = change === "cycle" ? new Id<Support>(self.position + 1) : self;
         const parent = new SupportDetails(next, new Run<Step>(0, 0), true);
-        rights.append(f.supports.add(new Support(place, place, readPassing, parent)));
+        rights.append(f.supports.add(new Support(place, place, readPassing, parent, null)));
         if (change === "cycle") {
             const back = new SupportDetails(self, new Run<Step>(0, 0), true);
-            rights.append(f.supports.add(new Support(place, place, readPassing, back)));
+            rights.append(f.supports.add(new Support(place, place, readPassing, back, null)));
         }
     }
     const path = new LivePath(f.pool.run(rights), new Run<Slot>(0, 0), new Run<Start>(0, 0), false);

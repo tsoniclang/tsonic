@@ -9,7 +9,7 @@ import { Id } from "../../../src/base/identity/id.js";
 import { type Uint32Vector, zeros } from "../../../src/base/identity/uint32-vector.js";
 import type { Body, BodyRows } from "../../../src/core/bodies/body.js";
 import { ClosureBuild, InterfaceBuild } from "../../../src/core/operations/build.js";
-import { Await, BreakExit, Choose, Leave, Loop, Protect, Scope } from "../../../src/core/operations/control.js";
+import { Await, BreakExit, Choose, Leave, Loop, Protect, ReturnExit, Scope } from "../../../src/core/operations/control.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { type Constant, TextConstant } from "../../../src/core/storage/constant.js";
 import { Fillers } from "../../../src/core/bodies/fillers.js";
@@ -19,10 +19,10 @@ import type { InterfaceLayout, Requirement } from "../../../src/core/storage/lay
 import type { OperationRow } from "../../../src/core/operations/operation.js";
 import { selector } from "../../../src/core/storage/place.js";
 import { Edge, wayFailed } from "../../../src/core/bodies/edge.js";
-import { type Action, RunEnd, AfterLoop, type FlagChange, type LivePlace, LoopBody, LoopStep, Next, Possible, type Start, type StartId } from "../../../src/core/bodies/release.js";
+import { type Action, RunEnd, AfterLoop, type FlagChange, type LivePlace, type SupportId, LoopBody, LoopStep, Next, Possible, type Start, type StartId } from "../../../src/core/bodies/release.js";
 import type { Run } from "../../../src/core/storage/run.js";
 import { localSlot, type Slot, type SlotId, SlotUse } from "../../../src/core/storage/slot.js";
-import type { Borrow } from "../../../src/core/operations/transfer.js";
+import { Borrow } from "../../../src/core/operations/transfer.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { type borrow, Error, is, move, type uint32 } from "../../../src/platform/core.js";
 import { appendRow, createList } from "../../../src/platform/list.js";
@@ -528,4 +528,50 @@ export function endsOf(program: Program, body: uint32, name: string): string {
         appendText(result, slot === null ? "-" : "+");
     }
     return finishText(result);
+}
+
+function grants(code: Verified, id: SupportId, call: boolean): boolean {
+    let current: SupportId | null = id;
+    while (current !== null) {
+        const right = code.support(current);
+        const at = right.grant;
+        if (at !== null) {
+            const producer = code.body.row(at).operation;
+            if (call && is<Call>(producer)) return true;
+            if (!call && is<Borrow>(producer)) {
+                const path = code.body.place(producer.place).steps;
+                for (let i: uint32 = 0; i < path.count; i += 1) {
+                    if (selector(code.body.step(code.body.at(path, i))) !== null) return true;
+                }
+            }
+        }
+        current = right.parent;
+    }
+    return false;
+}
+
+export function returnedPath(program: Program, body: uint32, atWait: boolean): boolean {
+    const code: borrow<Verified> = new BodyList(program).code(program, body);
+    for (let i: uint32 = 0; i < code.body.operationCount(); i += 1) {
+        const id = new Id<OperationRow>(i);
+        const op = code.body.row(id).operation;
+        if (atWait && is<Await>(op)) {
+            const live = code.live(id);
+            for (let j: uint32 = 0; j < live.count; j += 1) {
+                const supports = code.livePlace(code.at(live, j)).supports;
+                for (let k: uint32 = 0; k < supports.count; k += 1) {
+                    if (grants(code, code.at(supports, k), true)) return true;
+                }
+            }
+        } else if (!atWait && is<Leave>(op) && is<ReturnExit>(op.exit)) {
+            const uses = code.uses(id);
+            for (let j: uint32 = 0; j < uses.count; j += 1) {
+                const supports = code.use(code.at(uses, j)).support;
+                for (let k: uint32 = 0; k < supports.count; k += 1) {
+                    if (grants(code, code.at(supports, k), false)) return true;
+                }
+            }
+        }
+    }
+    return false;
 }

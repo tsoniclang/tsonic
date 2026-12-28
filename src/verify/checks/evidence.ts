@@ -10,14 +10,14 @@ import { orderedActionUses, orderedUses } from "../../core/bodies/uses.js";
 import { rowAt, rowCount } from "../../platform/list.js";
 import type { Constant } from "../../core/storage/constant.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
-import { type Action, type ActionId, descendingIndex, EndRemaining, type FlagChange, IfReady, Range, RunEnd, type Frame, type FrameId,
+import { type Action, type ActionId, descendingIndex, EndRemaining, type FlagChange, IfReady, Range, RunEnd, type Frame, type FrameId, type Support,
     frameError, frameExhausted, frameRequest, frameValue, Caller, Paused, Possible, ResumeWaiting, type Route, Start,
     type StartId, type Site, Suspend, type WaitingId, type Destination, Completed, Empty, FailedEnd, Finalizer, Handler, Install,
     LoopBody, LoopStep, AfterLoop, Next } from "../../core/bodies/release.js";
 import { type Facts, Callee, None, type Recipient, type Subject, Thread, type Verified } from "../../core/bodies/verified.js";
 import { ExcludedArm, Normal, type Proof, ProvedCheck, ResolvedEffect, Returning, Unreachable, Value, Void } from "../../core/bodies/ways.js";
 import { Call, elementUse } from "../../core/operations/call.js";
-import { Write } from "../../core/operations/transfer.js";
+import { Borrow, Pin, Write } from "../../core/operations/transfer.js";
 import { Advance, Await, Choose, Leave, Loop, Scope, Start as Initial, Yield } from "../../core/operations/control.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
 import type { Block } from "../../core/storage/block.js";
@@ -529,8 +529,22 @@ export function validIntervals(code: Verified, blocks: Blocks): boolean {
     return true;
 }
 
+// A caller may need the result projection on a later resume. It must identify a real producer.
+function validGrants(code: Verified): boolean {
+    for (let i: uint32 = 0; i < code.supportCount(); i += 1) {
+        const grant = code.support(new Id<Support>(i)).grant;
+        if (grant === null) continue;
+        if (grant.position >= code.body.operationCount() || !code.reached(grant)) return false;
+        const operation = code.body.row(grant).operation;
+        if (is<Call>(operation)) {
+            if (operation.result === null) return false;
+        } else if (!is<Borrow | Pin>(operation)) return false;
+    }
+    return true;
+}
+
 export function validEvidence(checked: Verified): boolean {
-    if (!validChanges(checked.facts)) return false;
+    if (!validChanges(checked.facts) || !validGrants(checked)) return false;
     let loans = new SavedLoans();
     const facts: borrow<Facts> = checked.facts;
     for (let i: uint32 = 0; i < facts.operations.count(); i += 1) {

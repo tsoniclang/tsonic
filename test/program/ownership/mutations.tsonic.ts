@@ -356,7 +356,7 @@ function twistLive(facts: mut<Facts>, change: string): void {
     const at = new Id<Place>(0);
     const backing = new Id<Place>(3);
     const path = new SupportDetails(null, new Run<Step>(0, 0), false);
-    const support = facts.supports.add(new Support(at, backing, readPassing, path));
+    const support = facts.supports.add(new Support(at, backing, readPassing, path, null));
     const supports = change === "lost backing" ? facts.pool.single(support) : owner.supports;
     const indices = change === "lost index" ? facts.pool.single(new Id<Slot>(3)) : owner.indices;
     const live = new LivePath(supports, indices, owner.last, false);

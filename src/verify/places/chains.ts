@@ -93,7 +93,7 @@ export class Chains {
             const child = link.child;
             const path = child === null ? trace.at : this.at(child).place;
             const at = this.place(records, places, path);
-            const parent = facts.supports.add(new Support(at, backing, link.access, current));
+            const parent = facts.supports.add(new Support(at, backing, link.access, current, link.grant));
             if (child === null) return parent;
             const required = link.required;
             link = this.at(child);
