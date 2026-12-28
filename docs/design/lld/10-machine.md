@@ -1,6 +1,6 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/80c68328f/spec/current/lld/program/writers.md)
+This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/68109a17d/spec/current/lld/program/writers.md)
 and parts 0, 3, 8, 9 and 26. The earlier chapters describe the old producer until
 it switches. The two producers never have discretion over the same call.
 Use program.types.carrier(id) for both the type of a value and the
@@ -96,6 +96,22 @@ For detached parts finish every remaining end after a failure. Each failing
 end replaces the pending error under part 8. The last failure reaches the
 selected FailedEnd route. Empty elements still count.
 Carried loans follow the result slot through every move and exchange.
+
+Use ListAction alone for sequence length and changes. A temporary loan
+consumed by Len before a subscript takes no element. Use SliceAction for
+both kinds of part. Split keeps two destinations. Only tables still
+publish built-in count, clear and reserve. Dispatch them as table calls.
+Use ReplaceValue alone for whole-place exchange, including a narrowed
+outgoing alternative.
+
+A plain list without a language end may clear in place. With no selected
+clone or language end, a native resize can copy the fill and shorten in
+place. Otherwise keep the fill stable throughout growth and detach any
+suffix before its first language end. Retain the available capacity on
+shrink. Reserve adds room to the current length even after a prior
+reservation. Preserve the checked append room and the loan on each
+spread. Compare old and new timings on the same source per class before
+retiring the old dispatch.
 
 | Other actions | Mojo action |
 | --- | --- |
