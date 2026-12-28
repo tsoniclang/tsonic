@@ -12,7 +12,7 @@ source-to-source coroutine pass over task bodies. Recheck suspension,
 thread and cleanup behavior when changing the SDK.
 
 `emit/control/suspend.ts` consumes the verified starts and frames.
-`emit/module.ts` constructs routines. `printer/async.ts` places the
+`emit/module.ts` constructs routines. `printer/runtime/async.ts` places the
 selected stable slots and wrapper. `printer/statement.ts` writes a wait
 before acquiring any ref for its result.
 

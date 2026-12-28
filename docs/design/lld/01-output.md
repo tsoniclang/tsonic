@@ -79,17 +79,12 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         union.ts
         view.ts
       printer/
-        endpoint.ts
-        executor.ts
         foreign.ts
         plain.ts
         pointer.ts
-        reports.ts
-        runtime.ts
         callback.ts
         projection.ts
         publication.ts
-        async.ts
         attribute.ts
         code.ts
         control.ts
@@ -103,7 +98,13 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         struct.ts
         types.ts
         words.ts
-        work.ts
+        runtime/
+          async.ts
+          endpoint.ts
+          executor.ts
+          reports.ts
+          operations.ts
+          work.ts
       project/
         emission.ts
         files.ts
@@ -187,11 +188,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
           Text.cs
           Unicode.cs
       selection/
-        endpoint.ts
-        executor.ts
         foreign.ts
-        reports.ts
-        runtime.ts
         diagnostic.ts
         exports.ts
         delegate.ts
@@ -208,6 +205,11 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         names.ts
         native.ts
         options.ts
+        runtime/
+          endpoint.ts
+          executor.ts
+          reports.ts
+          operations.ts
       tree/
         publication.ts
         attribute.ts
@@ -393,7 +395,7 @@ Project files are relative names and text, plus requests for the command to supp
 
 ## 4. Tree
 
-The typed C# tree contains no checked operations. Slots and closed signatures give operand and result types. Operator kinds fix precedence. Arguments
+The typed C# tree contains no checked operations. Layout supplies closed plain rows. Selection supplies the broker method numbers, failure field positions and tag values. The runtime printers consume these rows and symbols without importing layout, selection or Program. Slots and closed signatures give operand and result types. Operator kinds fix precedence. Arguments
 carry value, `in`, `ref` or `out`. Resolve names and access when reserving and filling declarations. Build typed blocks and choose transfers by
 part 4 §8. A return in a local consumer stays a return.
 The C# compiler checks label visibility, uniqueness and protected regions when building the generated units. Test every jump form there.
