@@ -1,0 +1,45 @@
+# Language inputs for the common libraries
+
+This entry applies to common, globals-native, node-native, platform-csharp,
+platform-js, platform-mojo, platform-rust, json, memory, simd, pointers and
+gpu, including the Tsonic programs that exercise them. The shared language
+defines name resolution and character operations. Parts 13 and 14 define
+module selection and the evidence a native reader must supply.
+
+## Source and target selection
+
+Use the implicit `lang:defaults` of an omitted `autoImport`. An explicit
+list replaces the defaults. Import every other language name from its
+home module in the file that uses it, including decorators and compile
+time operations. Preserve local bindings, native imports and field names.
+
+Each step over text supplies one `char`. Read `.code` when the consumer
+takes a scalar number. Keep the original order, one advance per character,
+and the original byte and position accounting. A loop that only counts
+characters needs no conversion. A position can still have a null code.
+
+Use a native fixed member as a value. Only the reader can establish a
+fixed member. Leave getters, methods and variants with payloads as calls.
+
+A selected file names every native input by a relative path with its
+extension. The reader supplies the native signature, effects and conditions.
+The shared form owns portable signatures. A matching stem confers no
+binding or call guarantee. Retain the separate contracts of runtime roles.
+
+* The Rust platform imports `./native.rs` in the existing platform module.
+  The wrapper around prepare carries the spawn obligation. The reader
+  supplies the signal owner and both fallible operations.
+* The private GPU scalar module selects `./math.mojo` or `./scalar-host.js`.
+  JavaScript number arguments are exact widenings of single precision.
+  Convert the rounded result back at the scalar boundary. Keep device
+  availability and uniformity as requirements on the Mojo reader.
+* SIMD cost measurements use `./control.mojo` and `./control.rs` on their
+  respective targets. JavaScript takes ordinary number arrays across
+  `./bench.js`. Convert before measurement and return the entire result
+  for checking after measurement. Keep the same sample counts, operations,
+  order and bounds checks. Never expose the writer's slice representation.
+
+Native reader omissions are diagnosed at the import or use. Do not replace
+missing evidence with handwritten effect promises or new unsafe calls.
+Check the batch with the shared compiler. Execution on each target requires
+its reader and support for characters in its writer.

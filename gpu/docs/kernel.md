@@ -11,7 +11,10 @@ Tsonic, JavaScript and Mojo edges. Paths are relative to `src`.
 | `device.mojo` | Frozen device instructions for the common declarations | shape, memory, atomics, cooperate |
 | `atomics.mojo` | Atomic updates | none |
 | `cooperate.mojo` | Wave and group operations | memory |
-| `math.ts`, `math.rules.json`, `math.mojo`, `math.mjs` | gpu:math | none |
+| `math.ts` | gpu:math | scalar |
+| `scalar.ts`, `scalar.js.ts`, `scalar.mojo.ts` | Scalar signatures and target adapters | math.mojo, scalar-host |
+| `math.mojo` | Mojo scalar operations | none |
+| `scalar-host.js`, `scalar-host.d.ts` | JavaScript scalar operations | none |
 | `small.ts` | Float8 and Int4x2 | none |
 
 ## Positions
@@ -191,12 +194,14 @@ precision operation and rounds the answer back to the input format.
 
 | Operations | Native body |
 | --- | --- |
-| `sqrt`, `rsqrt`, `exp`, `exp2`, `log`, `log2`, `log10`, `sin`, `cos`, `tanh`, `pow` | `src/math.mojo` calls `std.math`. On Nvidia devices Float32 `tanh` uses the equivalent negative-exponent `expm1` form. It handles small arguments without subtracting nearly equal values and runs on devices without the PTX `tanh` instruction. `src/math.mjs` calls JavaScript Math with reciprocal square root and base-two exponential expressed using square root and power. |
+| `sqrt`, `rsqrt`, `exp`, `exp2`, `log`, `log2`, `log10`, `sin`, `cos`, `tanh`, `pow` | `src/math.mojo` calls `std.math`. On Nvidia devices Float32 `tanh` uses the equivalent negative-exponent `expm1` form. It handles small arguments without subtracting nearly equal values and runs on devices without the PTX `tanh` instruction. `src/scalar-host.js` calls JavaScript Math with reciprocal square root and base-two exponential expressed using square root and power. |
 | `floor`, `ceil`, `trunc`, `fma` | The same. Mojo has fused multiply-add. JavaScript computes the product and the sum with the ordinary number operations. |
 | `abs`, `min`, `max` | Ordinary numeric operations of Tsonic, also for the eight integer types. The signed minimum wraps under negation. A NaN input propagates. Equal inputs to min and max give the first. |
 
-The private declarations and `src/math.rules.json` pair every operation
-with the format of the result. The JavaScript single precision functions
+The internal module `src/scalar.ts` pairs each operation with its result
+format. The target files explicitly import the native operations. The
+Mojo reader must establish the device and thread guarantees below.
+The JavaScript single precision functions
 round with Math.fround. There are no heap values, hidden failures or
 retained inputs. Each operation is callable on any thread and uniform
 for the same arguments. Domain errors such as a negative square root

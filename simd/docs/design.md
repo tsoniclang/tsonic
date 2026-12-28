@@ -140,11 +140,13 @@ permutations, masks, repeated positions, failed writes and active offsets.
 masking and reduction order, including arrays wider than a native block.
 `test/cost.ts` computes dot products, multiply-add, shuffle of constant
 positions, saturating addition and masked loads over slices.
-`test/control.ts` declares the timer, reporting and the comparison functions
-of `test/control.mjs`, `test/control.mojo` and `test/control.rs`. Their calls
-have the contracts
-in `test/control.rules.json`. Each receives the same inputs as the Tsonic
-program. Validate the run length and width before entering a hand loop.
+`test/measure.ts` times the hand loops. Its `test/control.ts` imports
+select the explicit bindings to `./control.mojo` and `./control.rs` in
+`test/control.mojo.ts` and `test/control.rust.ts`. On JavaScript
+`test/measure.js.ts` gives `./bench.js` ordinary arrays of numbers as
+declared in `test/bench.d.ts`. The bridge widens inputs before the timer
+starts. It reads results after the timer stops. Each hand loop receives
+the same values as the Tsonic program. Validate the run length and width before entering a hand loop.
 The checked loop also tests the range for each vector. The unchecked loop
 advances from zero to the end in exact multiples of the vector length.
 Each timed dot contributes to a sum that the program checks. Every timed

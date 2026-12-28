@@ -666,9 +666,9 @@ fails before any observation or mutation of the OS.
 
 ### S4.2. Resolve the signal module
 
-Use the ordinary sibling native file rule of Rust part 6. Import
-`../native` from process/signals.ts. Declare install and restore in
-src/native.ts and describe both in src/native.rules.json. Install
+Import `../native` from process/signals.ts. Re-export Previous, install
+and restore from `./native.rs` in src/native.ts. Read the crate through
+the ordinary Rust reader. Install
 takes two int32 values and returns Previous. This opaque owner holds
 the exact libc sigaction, including private fields. Store it once in
 the process slot. Restore borrows Previous for the call only and passes
@@ -679,8 +679,8 @@ type to rustdoc. Keep the handler private and its bytes unchanged.
 
 Make src/native.rs the library root of the platform_rust crate. Its
 Cargo.toml selects the 2024 edition and libc 0.2. Ship the manifest
-and the offline Cargo.lock with the package. The companion TS and
-rules share the native stem. Check exactly 61 lines and the approved
+and the offline Cargo.lock with the package. The rule on the Tsonic
+prepare wrapper states the spawn condition. Check the 61 lines and the approved
 digest at the crate root. No extra native module. Check offline build,
 the inventory and selection of install, restore and prepare by the writer.
 
