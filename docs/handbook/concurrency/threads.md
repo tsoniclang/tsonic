@@ -15,7 +15,7 @@ A thread runs a sequence of instructions. Two threads can run at the same time. 
 One way to avoid a race is to hand the worker its own input. The [bound](../generics/capabilities.md) `Sendable` asks the compiler whether a type can pass from one thread to another. Here the caller gives away the job. The job contains only two integers.
 
 ```ts {file="job.ts" call="area()" gives="600"}
-class Job {
+class Job implements Sendable, Shareable {
     width: int32;
     height: int32;
     constructor(width: int32, height: int32) {
@@ -51,16 +51,13 @@ export function title(): string {
 }
 ```
 
-Only the compiler can grant these properties. A class cannot opt in with `implements`.
+Use `implements Sendable` to check the class as soon as it is declared. If a later edit adds a field or method that breaks the guarantee, the compiler reports the claim. `Shareable` works independently.
 
-```ts {file="job.ts" refused="CAP01"}
-export class Job implements Sendable {}
-```
+Import the two capabilities from `lang:capabilities` if your project does not already bring them into scope.
 
-```errors
-export class Job implements Sendable {}
-                            ^ CAP01 This capability cannot be used or claimed here.
-```
+An author who can guarantee the safety of a whole class can import `Unsafe` from `lang:unsafe` and write `implements Unsafe<Sendable>`, `implements Unsafe<Shareable>` or both. The compiler trusts the author, including for fields, methods and cleanup. An incorrect promise can make the program unsafe. It does not supply a transport for a native object or extend any loan.
+
+For a generic class, `Unsafe<Sendable, Sendable<K>, Shareable<V>>` promises transfer only when K can be sent and V can be shared. You can still use the class locally with other arguments. A bound on the class itself would apply even to those local uses.
 
 Check what an object holds and what its methods can do. Here the caller supplies an unknown function. There is no guarantee that it can run on a different thread.
 
