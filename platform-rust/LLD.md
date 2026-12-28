@@ -751,7 +751,8 @@ adoption, fcntl or changes to thread evidence for that work.
 For a child pipe destructure both owners. Convert each through OwnedFd
 to File without a duplicate. Give the child side to Stdio. Return the
 parent side. For the exit marker retain the reader and drop its writer.
-Use as_fd and BorrowedFd.try_clone_to_owned on the leased channel File. Keep low duplicate descriptors
+Pass the leased File directly to descriptor/duplicate. Use File.try_clone
+there for each independent owner. Keep low duplicate descriptors
 alive temporarily until the one passed to pre_exec is above 3.
 Otherwise dup2(3, 3) would leave close-on-exec set. Keep the ordinary
 pipe for child stdio. Its nonblocking parent still needs fcntl where
