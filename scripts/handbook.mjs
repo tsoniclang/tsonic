@@ -183,11 +183,12 @@ function checkGpuSetup(text) {
 // visible only to a sample that imports a module it supplies.
 function libraries(sources) {
     const packages = [];
+    const suffix = javascript ? "js" : "native";
     const imports = [...sources].filter(([name]) => name.endsWith(".ts"))
         .flatMap(([, text]) => ts.preProcessFile(text).importedFiles.map(file => file.fileName));
     for (const [prefix, field, folder] of [
-        ["node:", "NODE_" + target.toUpperCase(), "node-" + target],
-        ["js:", "GLOBALS_" + target.toUpperCase(), "globals-" + target],
+        ["node:", "NODE_" + target.toUpperCase(), "libs/node-" + suffix],
+        ["js:", "GLOBALS_" + target.toUpperCase(), "libs/globals-" + suffix],
         ["@tsonic/json", "JSON", "libs/json"],
         ["gpu:", "GPU", "libs/gpu"],
         ["@tsonic/simd", "SIMD", "libs/simd"],

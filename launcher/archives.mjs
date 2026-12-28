@@ -1,13 +1,13 @@
 // Usage: node launcher/archives.mjs SNAPSHOT JS_INSTALL MOJO_INSTALL RUNTIME_LIB NOTICE_DIR [CSHARP_INSTALL|-] [RUST_INSTALL|-]
 // Usage: node launcher/archives.mjs --combine LINUX_PACKAGES DARWIN_PACKAGES NEW_DIRECTORY
-// SNAPSHOT contains tsonic, libs and the backend and provider sources for each selected target.
+// SNAPSHOT contains tsonic, libs and the backend sources for each selected target.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { hosts, machine, suffix, targets } from "./program.mjs";
-import { archiveName, binaryLicense, distribution, files, includeDistribution, libraries, packageNames, readInventory, runtimeSources, stageNative, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
+import { archiveName, binaryLicense, checkLibrary, distribution, files, includeDistribution, libraries, packageNames, readInventory, runtimeSources, stageNative, stageBackend, stageBinary, verifyDistribution } from "./release.mjs";
 
 function combine(inputs, output) {
     const { version } = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8"));
@@ -122,84 +122,23 @@ function stage(key, project, installation) {
     return [backend, binary];
 }
 
-const http2Stage = join(work, "http2");
-const http2Files = ["native/nghttp2/lib", "native/nghttp2/COPYING"];
-
-// Use the provider's own pinned preparation. A clean tree prevents stale
-// untracked files from being carried into the package. Reuse only tarballs.
-function prepareRust(source) {
-    const stage = http2Stage, script = "native/prepare.mjs";
-    mkdirSync(join(stage, "native"), { recursive: true });
-    copyFileSync(join(source, script), join(stage, script));
-    const cache = join(source, ".temp/native");
-    if (existsSync(cache)) {
-        mkdirSync(join(stage, ".temp/native"), { recursive: true });
-        for (const file of readdirSync(cache).filter(name => /^nghttp2-[\d.]+\.tar\.gz$/.test(name))) {
-            copyFileSync(join(cache, file), join(stage, ".temp/native", file));
-        }
-    }
-    run(stage, process.execPath, [script]);
-    const tree = join(stage, "native/nghttp2");
-    assert.deepEqual(readdirSync(tree).sort(), ["COPYING", "lib"]);
-    for (const path of ["COPYING", "lib/includes/nghttp2/nghttp2.h", "lib/nghttp2_session.c"]) {
-        assert.ok(readFileSync(join(tree, path)).length, path);
-    }
-}
-
-// The provider checks source pins, binary digests and architectures. Use
-// its release manifest to count the assets independently of the pack list.
-function csharpFiles(name) {
-    const node = name === "@tsonic/node-csharp";
-    const releases = json(join(root, "node-csharp/native/releases.json"));
-    const entries = [basename(name) + ".csproj", "docs/differences.md"];
-    for (const part of node ? ["c-ares", "nghttp2"] : ["openssl"]) {
-        const release = releases.find(row => row.name === part);
-        entries.push("licenses/" + part + ".txt");
-        for (const rid of node ? ["linux-x64", "osx-arm64"] : ["osx-arm64"]) {
-            assert.ok(release?.[rid], part + " " + rid);
-            const file = "runtimes/" + rid + "/native/" + release[rid];
-            entries.push(file, file + ".json");
-        }
-    }
-    return entries;
-}
-
 function libraryFiles(source, data) {
     const entries = files(join(source, "src")).map(name => "src/" + name);
-    const provider = ["@tsonic/node-csharp", "@tsonic/globals-csharp"].includes(data.name);
-    if (provider) entries.push(...csharpFiles(data.name));
-    else {
-        for (const item of data.files) {
-            if (["src", "types", "tsonic.json"].includes(item)) continue;
-            if (data.name === "@tsonic/node-rust" && ["build.rs", ...http2Files].includes(item)) continue;
-            if (item === "docs/differences.md" && /^(node|globals)-/.test(basename(data.name))) {
-                entries.push(item);
-                continue;
-            }
-            assert.match(item, /^(pixi\.toml|Cargo\.toml|[a-z-]+\.csproj)$/);
-            entries.push(item);
-        }
-    }
-    if (data.name === "@tsonic/node-rust") {
-        const [lib, license] = http2Files;
-        entries.push("build.rs", license, ...files(join(http2Stage, lib)).map(path => lib + "/" + path));
-    }
+    for (const item of data.files) if (item !== "src" && item !== "types") entries.push(item);
     for (const name of files(join(source, "types"))) entries.push("types/" + name);
-    return ["README.md", "tsonic.json", ...entries];
+    return ["README.md", ...entries];
 }
 
 // Generate declarations in the staging copy. Neither npm nor the editor
 // generator needs write access to a provider checkout.
 function stageLibrary(path) {
     const source = join(root, path), data = manifest(source);
-    assert.equal(data.name, "@tsonic/" + basename(path));
-    if (path === "node-rust") prepareRust(source);
-    else if (data.scripts?.prepack) run(source, "npm", ["run", "prepack"]);
+    checkLibrary(path, data, json(join(source, "tsonic.json")), version);
+    if (data.scripts?.prepack) run(source, "npm", ["run", "prepack"]);
     const folder = join(work, "libraries", basename(path));
     mkdirSync(folder, { recursive: true });
     for (const name of ["package.json", "LICENSE", "README.md", ...data.files]) {
-        const input = path === "node-rust" && http2Files.includes(name) ? http2Stage : source;
-        cpSync(join(input, name), join(folder, name), { recursive: true });
+        cpSync(join(source, name), join(folder, name), { recursive: true });
     }
     run(folder, process.execPath, [join(root, "tsonic/scripts/editor.mjs"), folder]);
     const declarations = files(join(folder, "types"));

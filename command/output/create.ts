@@ -29,7 +29,7 @@ function settingsText(target: string, library: string | null): string {
     return `{\n    ${first},\n    "targets": ["${target}"]\n}\n`;
 }
 
-function editor(result: mut<Created>, folder: string, target: string): void {
+function editor(result: mut<Created>, folder: string, target: string, provider: string): void {
     const path = "tsconfig.json";
     if (existsSync(join(folder, path))) {
         result.kept.add(path);
@@ -45,8 +45,8 @@ function editor(result: mut<Created>, folder: string, target: string): void {
         "useUnknownInCatchVariables": false,
         "types": ["tsonic"],
         "paths": {
-            "node:*": ["./node_modules/@tsonic/node-${target}/types/*"],
-            "js:*": ["./node_modules/@tsonic/globals-${target}/types/*"],
+            "node:*": ["./node_modules/@tsonic/node-${provider}/types/*"],
+            "js:*": ["./node_modules/@tsonic/globals-${provider}/types/*"],
             "gpu:*": ["./node_modules/@tsonic/gpu/types/*"],
             "@tsonic/json/*": ["./node_modules/@tsonic/json/types/*"],
             "*": ["./node_modules/*/types/index.d.ts", "./node_modules/*/src/index.ts"]
@@ -62,7 +62,7 @@ function editor(result: mut<Created>, folder: string, target: string): void {
 }
 
 // A new package. If the source exists, write nothing.
-export function newPackage(folder: string, target: string, library: string | null): Created {
+export function newPackage(folder: string, target: string, provider: string, library: string | null): Created {
     let result = new Created();
     const source = library === null ? "src/main.ts" : "src/index.ts";
     if (existsSync(join(folder, source))) {
@@ -73,12 +73,12 @@ export function newPackage(folder: string, target: string, library: string | nul
     write(folder, source, library === null ? mainText : "");
     result.written.add(settingsName);
     result.written.add(source);
-    editor(result, folder, target);
+    editor(result, folder, target, provider);
     return move(result);
 }
 
-export function newTarget(folder: string, target: string): Created {
+export function newTarget(folder: string, target: string, provider: string): Created {
     let result = new Created();
-    editor(result, folder, target);
+    editor(result, folder, target, provider);
     return move(result);
 }

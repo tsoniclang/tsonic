@@ -19,7 +19,7 @@ function checkDependencies(manifest, expected, file) {
     assert.deepEqual(actual, expected, file);
 }
 
-test("the shared compiler, launcher and build tools account for every npm dependency", async t => {
+test("the shared compiler, launcher and build tools account for every npm dependency", async () => {
     const json = file => JSON.parse(readFileSync(file, "utf8"));
     const manifests = globSync("**/{package.json,package-lock.json,npm-shrinkwrap.json}", { exclude: ["dist", "node_modules"] });
     assert.deepEqual(manifests.sort(), ["launcher/package.json", "package-lock.json", "package.json"]);
@@ -29,35 +29,20 @@ test("the shared compiler, launcher and build tools account for every npm depend
     const files = packageFiles(gunzipSync(archive, { maxOutputLength: pin.tarBytes }), pin.modules, pin.files);
     checkDependencies(JSON.parse(files.get("package/package.json")), {}, pin.package);
 
-    // These two open decisions concern declarations used only by tsc on test sources.
-    const openDeclarations = { "@types/node": "25.9.1", "undici-types": "7.24.6" };
-    for (const [name, version] of Object.entries(openDeclarations)) {
-        t.diagnostic(`Open test declaration dependency: ${name}@${version}`);
-        const folder = join("node_modules", name);
-        const installed = json(join(folder, "package.json"));
-        assert.equal(installed.name, name);
-        assert.equal(installed.version, version);
-        assert.deepEqual(installed.scripts ?? {}, {});
-        const contents = await readdir(folder, { recursive: true, withFileTypes: true });
-        assert.deepEqual(contents.filter(file => !file.isDirectory() && !file.name.endsWith(".d.ts"))
-            .map(file => file.name).sort(), ["LICENSE", "README.md", "package.json"], name);
-    }
-    const tools = { typescript: "6.0.3", "@types/node": openDeclarations["@types/node"] };
-    const versions = { ...tools, ...openDeclarations };
+    const tools = { typescript: "6.0.3" };
     const lock = json("package-lock.json");
     assert.equal(lock.lockfileVersion, 3);
     checkDependencies(json("package.json"), { devDependencies: tools }, "package.json");
     checkDependencies(lock.packages[""], { devDependencies: tools }, "package-lock.json");
-    const paths = Object.keys(versions).map(name => "node_modules/" + name);
+    const paths = Object.keys(tools).map(name => "node_modules/" + name);
     assert.deepEqual(Object.keys(lock.packages).sort(), ["", ...paths.sort()]);
-    for (const [name, version] of Object.entries(versions)) {
+    for (const [name, version] of Object.entries(tools)) {
         const entry = lock.packages["node_modules/" + name];
         assert.equal(entry.dev, true, name);
         assert.equal(entry.name ?? name, name);
         assert.equal(entry.version, version, name);
         assert.equal(entry.resolved, `https://registry.npmjs.org/${name}/-/${basename(name)}-${version}.tgz`);
-        const expected = name === "@types/node" ? { dependencies: { "undici-types": ">=7.24.0 <7.24.7" } } : {};
-        checkDependencies(entry, expected, name);
+        checkDependencies(entry, {}, name);
     }
 
     // A hoisted package can resolve even when it is absent from this project's lock.

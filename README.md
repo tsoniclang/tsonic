@@ -63,9 +63,7 @@ The frontend reads a program, checks it and gives the result to a target. It is 
 | Repository | Contents |
 | --- | --- |
 | [`tsonic-js`](https://github.com/tsoniclang/tsonic-js), [`tsonic-mojo`](https://github.com/tsoniclang/tsonic-mojo), [`tsonic-csharp`](https://github.com/tsoniclang/tsonic-csharp) and [`tsonic-rust`](https://github.com/tsoniclang/tsonic-rust) | target compilers |
-| [`node-js`](https://github.com/tsoniclang/node-js), [`node-mojo`](https://github.com/tsoniclang/node-mojo), [`node-csharp`](https://github.com/tsoniclang/node-csharp) and [`node-rust`](https://github.com/tsoniclang/node-rust) | declared Node modules, including `node:fs` |
-| [`globals-js`](https://github.com/tsoniclang/globals-js), [`globals-mojo`](https://github.com/tsoniclang/globals-mojo), [`globals-csharp`](https://github.com/tsoniclang/globals-csharp) and [`globals-rust`](https://github.com/tsoniclang/globals-rust) | globals, Web APIs and internationalization |
-| [`libs`](https://github.com/tsoniclang/libs) | Tsonic libraries, including typed JSON and GPU operations |
+| [`libs`](https://github.com/tsoniclang/libs) | Common runtime source, `node:` and `js:` providers, JSON, GPU, memory, pointers and SIMD |
 | [`tsumo`](https://github.com/tsoniclang/tsumo) | a generator for websites, written in Tsonic |
 | [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
 | [`tools`](https://github.com/tsoniclang/tools) | scripts to clone and clean all repositories |

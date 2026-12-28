@@ -214,8 +214,44 @@ export function verifyDistribution(binary, files) {
 }
 
 // The release inventory and both offline installations use the same package names.
+export function providerSuffix(key) {
+    assert.ok(targets.has(key), "Unknown target " + key);
+    return key === "js" ? "js" : "native";
+}
+
+export function checkLibrary(path, manifest, settings, version) {
+    const name = path.slice("libs/".length);
+    assert.equal(path, "libs/" + name);
+    assert.equal(manifest.name, "@tsonic/" + name);
+    assert.equal(manifest.version, version);
+    const provider = /^(globals|node)-(js|native)$/.exec(name);
+    if (provider) {
+        assert.equal(settings.name, provider[1] === "node" ? "node:" : "js:");
+        const expected = [...targets.keys()].filter(key => providerSuffix(key) === provider[2]);
+        const given = Array.isArray(settings.targets) ? settings.targets : Object.keys(settings.targets);
+        assert.deepEqual(given.toSorted(), expected.sort(), path);
+    }
+    const shipped = new Set(libraries(targets.keys()).map(folder => "@tsonic/" + folder.slice("libs/".length)));
+    for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
+        for (const [dep, pin] of Object.entries(manifest[field] ?? {})) {
+            assert.ok(shipped.has(dep) && dep !== manifest.name, path + " asks for " + dep);
+            assert.equal(pin, version, dep);
+        }
+    }
+    for (const field of ["bundledDependencies", "bundleDependencies", "overrides", "workspaces"]) {
+        assert.ok(!Object.hasOwn(manifest, field), path + " declares " + field);
+    }
+    assert.ok(manifest.files.includes("src") && manifest.files.includes("tsonic.json"), path);
+    assert.equal(new Set(manifest.files).size, manifest.files.length, path);
+    for (const file of manifest.files) {
+        assert.ok(["src", "tsonic.json", "pixi.toml", "Cargo.toml", name + ".csproj"].includes(file)
+            || (provider && file === "docs/differences.md"), path + " has unexpected file " + file);
+    }
+}
+
 export function libraries(keys) {
-    return [...keys].flatMap(key => ["node-" + key, "globals-" + key])
+    const providers = new Set([...keys].map(providerSuffix));
+    return [...providers].flatMap(suffix => ["libs/node-" + suffix, "libs/globals-" + suffix])
         .concat("libs/json", "libs/simd", "libs/gpu", "libs/memory", "libs/pointers");
 }
 

@@ -90,7 +90,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
                 return misused;
             }
         }
-        const created = newPackage(folder, target.name(), library);
+        const created = newPackage(folder, target.name(), target.providerSuffix(), library);
         if (created.written.count === 0) {
             complain(`Nothing was written, because this exists: ${created.kept.join(", ")}`);
             return misused;
@@ -106,7 +106,7 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
     let own = noFields();
     const settings = settingsHere(folder, target.name(), own, findings);
     if (settings === null) return report(findings);
-    listCreated(newTarget(folder, target.name()), target);
+    listCreated(newTarget(folder, target.name(), target.providerSuffix()), target);
     return done;
 }
 

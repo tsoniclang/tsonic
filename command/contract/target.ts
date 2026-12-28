@@ -40,6 +40,7 @@ export class Invented<Backend extends Target> implements Target {
     }
 
     name(): string { return "x"; }
+    providerSuffix(): string { return "x"; }
     program(): string { return "tsonic-x 1.0.0"; }
     ending(): string { return ".native"; }
     input(content: owned<uint8[]>): InputBytes { return this.backend.input(move(content)); }

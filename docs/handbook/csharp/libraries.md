@@ -15,10 +15,10 @@ To use `js:globals`, `node:path` and `@tsonic/json`, run these commands
 at the application root.
 
 ```sh
-npm install @tsonic/globals-csharp @tsonic/node-csharp @tsonic/json
+npm install @tsonic/globals-native @tsonic/node-native @tsonic/json
 dotnet add reference \
-  node_modules/@tsonic/globals-csharp/globals-csharp.csproj
-dotnet add reference node_modules/@tsonic/node-csharp/node-csharp.csproj
+  node_modules/@tsonic/globals-native/globals-native.csproj
+dotnet add reference node_modules/@tsonic/node-native/node-native.csproj
 dotnet add reference node_modules/@tsonic/json/json.csproj
 dotnet restore
 ```
@@ -87,7 +87,7 @@ report `ERR_TLS_UNSUPPORTED_OPTION`.
 
 Choose individual supported cipher suites. A mixed OpenSSL cipher
 expression can fail with `ERR_SSL_NO_CIPHER_MATCH`. See the
-[host differences](https://github.com/tsoniclang/node-csharp/blob/main/docs/differences.md)
+[host differences](https://github.com/tsoniclang/libs/blob/main/node-native/docs/differences.md)
 for the full list of limits.
 
 ### TLS on macOS

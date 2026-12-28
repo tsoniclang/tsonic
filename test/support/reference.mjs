@@ -299,10 +299,10 @@ async function otherGenerators(group) {
 function rustClient(folder, id) {
     const runtime = process.env.TSONIC_RUST_RUNTIME ?? join(root, "tsonic-rust/dist/runtime");
     cpSync(runtime, join(folder, "node_modules/@tsonic/rust/runtime"), { recursive: true });
-    const crate = id.endsWith("-rust") ? id : "tsonic-" + id;
+    const crate = id.endsWith("-native") ? id : "tsonic-" + id;
     const features = {
-        "node-rust": ["url", "util", "readline", "sockets", "tls", "crypto", "dns", "dgram", "net", "http", "https", "http2", "zlib", "worker_threads"],
-        "globals-rust": ["fetch", "websocket", "intl"],
+        "node-native": ["url", "util", "readline", "sockets", "crypto", "dns", "dgram", "net", "http", "http2", "zlib", "worker_threads"],
+        "globals-native": ["fetch", "websocket", "intl"],
     };
     write(join(folder, "Cargo.toml"), `[package]
 name = "app"
@@ -353,15 +353,13 @@ async function install(folder, target, provider) {
         if (existsSync(join(provider, path)))
             cpSync(join(provider, path), join(folder, "node_modules", name, path), { recursive: true });
     }
-    if (id === "node-js") for (const dep of ["@types/node", "undici-types"])
-        cpSync(join(provider, "node_modules", dep), join(folder, "node_modules", dep), { recursive: true });
     if (target === "rust") rustClient(folder, id);
     if (target === "csharp") csharpClient(folder, id);
 }
 
 function libraryCases(name) {
     const common = name === "globals" || name === "node";
-    const source = common ? join(root, name + "-js/contract/cases") : join(root, "libs", name, "test/cases");
+    const source = common ? join(root, "libs", name + "-js/contract/cases") : join(root, "libs", name, "test/cases");
     if (name === "simd") return ["lanes.ts", "values.ts"].map(file => [file, read(join(root, "libs/simd/test", file))]);
     return readdirSync(source, { recursive: true }).filter(file => file.endsWith(".ts")).sort()
         .map(file => [file, read(join(source, file))]);
@@ -387,7 +385,7 @@ async function libraries(target, log, folder) {
         process.env["TSONIC_" + target.toUpperCase() + "_COMMAND"];
     assert.ok(command && existsSync(command), "Set the absolute command path for " + target);
     for (const name of ["globals", "node", "json", "memory", "pointers", "simd"]) {
-        const packagePath = name === "globals" || name === "node" ? name + "-" + target : "libs/" + name;
+        const packagePath = name === "globals" || name === "node" ? "libs/" + name + (target === "js" ? "-js" : "-native") : "libs/" + name;
         const provider = join(root, packagePath), client = join(folder, "clients", name);
         const config = JSON.parse(read(join(provider, "tsonic.json")));
         const programs = libraryCases(name), supported = config.targets.includes(target);

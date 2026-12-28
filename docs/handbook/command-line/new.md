@@ -130,7 +130,7 @@ To add Mojo as a second target, set up the [Mojo environment](../mojo/build.md#s
 
 ```sh
 npm install --save-dev @tsonic/mojo
-npm install @tsonic/globals-mojo @tsonic/node-mojo
+npm install @tsonic/globals-native @tsonic/node-native
 ```
 
 Here the application already uses `src/shop.ts`. Both targets will check that file.

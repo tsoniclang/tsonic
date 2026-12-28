@@ -74,10 +74,10 @@ npm install @tsonic/globals-js
 For a different target follow the instructions for [Mojo](../mojo/build.md), [C#](../csharp/build.md) or [Rust](../rust/build.md). The compiler package supplies a backend. It does not install your platform's tools or your program's libraries.
 
 The program below uses `js:globals` on every target. On Mojo install
-`@tsonic/globals-mojo`. On [C#](../csharp/libraries.md#install-dependencies)
-install `@tsonic/globals-csharp` and add its SDK project reference.
+`@tsonic/globals-native`. On [C#](../csharp/libraries.md#install-dependencies)
+install `@tsonic/globals-native` and add its SDK project reference.
 On [Rust](../rust/libraries.md#install-dependencies) install
-`@tsonic/globals-rust` and add its crate to Cargo.
+`@tsonic/globals-native` and add its crate to Cargo.
 
 ## Check the installation
 

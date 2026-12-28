@@ -37,7 +37,7 @@ Skip `npm init` if the project has a `package.json`. Install the libraries for `
 ```sh
 npm init -y
 npm install --save-dev tsonic @tsonic/mojo
-npm install @tsonic/globals-mojo @tsonic/node-mojo
+npm install @tsonic/globals-native @tsonic/node-native
 npx tsonic new mojo
 ```
 

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { hosts, machine, select, suffix, targets } from "../../launcher/program.mjs";
-import { pack, runtimeSources, stageBackend, stageBinary } from "../../launcher/release.mjs";
+import { checkLibrary, libraries, packageNames, pack, runtimeSources, stageBackend, stageBinary } from "../../launcher/release.mjs";
 
 const work = realpathSync(mkdtempSync(join(tmpdir(), "tsonic launcher ")));
 after(() => rmSync(work, { recursive: true }));
@@ -15,6 +15,28 @@ const version = JSON.parse(read(join(launcher, "package.json"))).version;
 const host = machine(), archive = pack(launcher, work);
 const npm = (cwd, command, ...args) => execFileSync("npm",
     [command, "--ignore-scripts", "--offline", "--no-audit", "--no-fund", ...args], { cwd, encoding: "utf8" });
+
+test("native providers are staged once per release and cover all three targets", () => {
+    const names = packageNames(hosts);
+    assert.equal(names.length, 22);
+    assert.equal(new Set(names).size, names.length);
+    assert.equal(packageNames([host]).length, 18);
+    assert.deepEqual(libraries(["rust", "mojo", "csharp"]), libraries(["mojo"]));
+    for (const family of ["node", "globals"]) {
+        const path = "libs/" + family + "-native";
+        const manifest = { name: "@tsonic/" + family + "-native", version, files: ["src", "tsonic.json"] };
+        const settings = { name: family === "node" ? "node:" : "js:", targets: ["mojo", "rust", "csharp"] };
+        assert.ok(libraries(["rust"]).includes(path));
+        assert.ok(!libraries(["js"]).includes(path));
+        assert.ok(libraries(["js"]).includes("libs/" + family + "-js"));
+        checkLibrary(path, manifest, settings, version);
+        const bad = changes => checkLibrary(path, { ...manifest, ...changes }, settings, version);
+        assert.throws(() => bad({ dependencies: { other: version } }), /asks for/);
+        assert.throws(() => bad({ files: [...manifest.files, "../other"] }), /unexpected file/);
+        assert.throws(() => checkLibrary(path, manifest, { ...settings, targets: ["rust", "mojo"] }, version));
+        assert.throws(() => checkLibrary(path, manifest, { ...settings, targets: ["rust", "mojo", "rust"] }, version));
+    }
+});
 
 // A local compiler reports every invocation and can fail or wait for a signal.
 function compiler(key, row) {

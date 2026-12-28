@@ -1,21 +1,18 @@
-// node launcher/starter.mjs PACKAGES js|mojo|rust|csharp|all [NODE_TGZ UNDICI_TGZ [LOCK]]
+// node launcher/starter.mjs PACKAGES js|mojo|rust|csharp|all [LOCK]
 // "all" consumes the two-host inventory. Preserve its printed lock for the other host.
-// JavaScript requires local @types/node and undici-types archives in addition to Tsonic.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { executable, hosts, installed, machine, suffix, targets } from "./program.mjs";
-import { archiveName, packageNames, readInventory } from "./release.mjs";
+import { archiveName, packageNames, providerSuffix, readInventory } from "./release.mjs";
 
-const [directory, target, node, undici, lock] = process.argv.slice(2);
+const [directory, target, lock] = process.argv.slice(2);
 const all = target === "all";
 assert.ok(directory && (all || targets.has(target)), "Expected package directory and target or all");
 const keys = all ? [...targets.keys()] : [target];
-const js = keys.includes("js");
-assert.ok(js ? node && undici : !node, "Pass the two local declaration archives only for JavaScript or all");
-assert.ok(process.argv.length <= 7 && (all || !lock));
+assert.ok(process.argv.length <= 5 && (all || !lock));
 const archives = realpathSync(directory);
 const version = JSON.parse(readFileSync(new URL("package.json", import.meta.url))).version;
 const host = machine(), platforms = all ? hosts : [host];
@@ -23,7 +20,6 @@ const work = mkdtempSync(join(tmpdir(), "tsonic-install-"));
 console.log("Clean installation in", work);
 const inputs = join(work, "packages");
 mkdirSync(inputs);
-const common = js ? { "@types/node": node, "undici-types": undici } : {};
 const packages = packageNames(platforms, keys);
 const optional = new Set(keys.flatMap(key => platforms.map(row => targets.get(key) + "-" + suffix(row))));
 const dependencies = {}, optionalDependencies = {};
@@ -35,11 +31,6 @@ function prepare() {
         copyFileSync(join(archives, filename), join(inputs, filename));
         const group = optional.has(name) ? optionalDependencies : dependencies;
         group[name] = "file:../packages/" + filename;
-    }
-    for (const [name, path] of Object.entries(common)) {
-        const filename = basename(name) + ".tgz";
-        copyFileSync(path, join(inputs, filename));
-        dependencies[name] = "file:../packages/" + filename;
     }
 }
 
@@ -76,8 +67,9 @@ function verifyLock(file) {
     for (const [name, spec] of Object.entries({ ...dependencies, ...optionalDependencies })) {
         const entry = entries["node_modules/" + name];
         assert.equal(entry?.resolved, spec, name);
-        if (!Object.hasOwn(common, name)) assert.equal(entry.version, version, name);
+        assert.equal(entry.version, version, name);
     }
+    assert.deepEqual(Object.keys(entries).sort(), ["", ...packages.map(name => "node_modules/" + name)].sort());
     for (const entry of Object.values(entries)) {
         if (entry.resolved) assert.ok(entry.resolved.startsWith("file:../packages/"), entry.resolved);
     }
@@ -114,9 +106,6 @@ function verifyInstall(folder) {
             assert.ok(!existsSync(join(folder, "node_modules", name)), name);
         } else verifyPackage(folder, name);
     }
-    for (const name of Object.keys(common)) {
-        assert.equal(installed(folder, name)?.data.name, name);
-    }
     for (const key of keys) {
         const backend = installed(folder, targets.get(key));
         const table = Object.fromEntries(hosts.map(row => [targets.get(key) + "-" + suffix(row), version]));
@@ -136,7 +125,7 @@ function starter(folder, key) {
     const options = JSON.parse(text("tsconfig.json")).compilerOptions;
     assert.deepEqual(options.moduleSuffixes, ["." + key, ""]);
     for (const [scheme, library] of [["js", "globals"], ["node", "node"]]) {
-        assert.deepEqual(options.paths[scheme + ":*"], ["./node_modules/@tsonic/" + library + "-" + key + "/types/*"]);
+        assert.deepEqual(options.paths[scheme + ":*"], ["./node_modules/@tsonic/" + library + "-" + providerSuffix(key) + "/types/*"]);
     }
     if (key === "rust") assert.ok(first.includes("cargo build --release"));
     if (key === "csharp") assert.ok(first.includes("dotnet build -c Release"));

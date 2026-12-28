@@ -20,21 +20,21 @@ For JavaScript, add the source library for Node in the folder containing your ap
 npm install @tsonic/node-js
 ```
 
-For Mojo, run `npm install @tsonic/node-mojo` in the [project folder](../mojo/build.md#setup).
+For Mojo, run `npm install @tsonic/node-native` in the [project folder](../mojo/build.md#setup).
 
 For C#, install the package and reference its project.
 
 ```sh
-npm install @tsonic/node-csharp
-dotnet add reference node_modules/@tsonic/node-csharp/node-csharp.csproj
+npm install @tsonic/node-native
+dotnet add reference node_modules/@tsonic/node-native/node-native.csproj
 dotnet restore
 ```
 
 For Rust, install the package and add its crate.
 
 ```sh
-npm install @tsonic/node-rust
-cargo add --path node_modules/@tsonic/node-rust
+npm install @tsonic/node-native
+cargo add --path node_modules/@tsonic/node-native
 cargo fetch
 ```
 
@@ -76,9 +76,9 @@ Use the package name for your target when you install a library. The name to imp
 | Target | npm package for `node:path` | npm package for `js:globals` |
 | --- | --- | --- |
 | [JavaScript](../javascript/libraries.md) | `@tsonic/node-js` | `@tsonic/globals-js` |
-| [Mojo](../mojo/libraries.md) | `@tsonic/node-mojo` | `@tsonic/globals-mojo` |
-| [C#](../csharp/libraries.md#install-dependencies) | `@tsonic/node-csharp` | `@tsonic/globals-csharp` |
-| [Rust](../rust/libraries.md#install-dependencies) | `@tsonic/node-rust` | `@tsonic/globals-rust` |
+| [Mojo](../mojo/libraries.md) | `@tsonic/node-native` | `@tsonic/globals-native` |
+| [C#](../csharp/libraries.md#install-dependencies) | `@tsonic/node-native` | `@tsonic/globals-native` |
+| [Rust](../rust/libraries.md#install-dependencies) | `@tsonic/node-native` | `@tsonic/globals-native` |
 
 For [typed JSON](../libraries/json.md), all four targets use
 `@tsonic/json`. For example, install the globals and JSON packages

@@ -15,43 +15,43 @@ enable the Cargo features for the modules you call.
 
 | Module | Use |
 | --- | --- |
-| [`node:assert`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeassert) | Check values and failures |
-| [`node:assert/strict`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeassertstrict) | Check values with strict comparisons |
-| [`node:buffer`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodebuffer) | Convert binary data and text |
-| [`node:child_process`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodechild_process) | Run another program |
-| [`node:console`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeconsole) | Write messages and time operations |
-| [`node:crypto`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodecrypto) | Hash, sign or encrypt data |
-| [`node:dgram`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodedgram) | Send and receive UDP packets |
-| [`node:dns`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodedns) | Look up addresses and DNS records |
-| [`node:dns/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodednspromises) | Wait for DNS queries |
-| [`node:events`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeevents) | Send events to listeners |
-| [`node:fs`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodefs) | Work with files and folders |
-| [`node:fs/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodefspromises) | Wait for file operations |
-| [`node:http`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodehttp) | Serve or request web pages |
-| [`node:http2`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodehttp2) | Exchange HTTP/2 requests |
-| [`node:https`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodehttps) | Use HTTP over TLS |
-| [`node:net`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodenet) | Connect TCP or local sockets |
-| [`node:os`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeos) | Read system information |
-| [`node:path`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodepath) | Assemble and split file paths |
-| [`node:path/posix`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodepathposix) | Use POSIX file names |
-| [`node:path/win32`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodepathwin32) | Use Windows file names |
-| [`node:perf_hooks`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeperf_hooks) | Measure elapsed work |
-| [`node:process`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodeprocess) | Read arguments, environment and streams |
-| [`node:querystring`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodequerystring) | Read and write query parameters |
-| [`node:readline`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodereadline) | Read input one line at a time |
-| [`node:readline/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodereadlinepromises) | Wait for a line of input |
-| [`node:stream`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodestream) | Process a flow of data |
-| [`node:stream/consumers`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodestreamconsumers) | Collect a stream as bytes or text |
-| [`node:stream/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodestreampromises) | Wait for a stream or pipeline |
-| [`node:string_decoder`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodestring_decoder) | Decode text across byte boundaries |
-| [`node:timers`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodetimers) | Schedule callbacks |
-| [`node:timers/promises`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodetimerspromises) | Wait for a delay |
-| [`node:tls`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/net.md#nodetls) | Open encrypted connections |
-| [`node:tty`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/io.md#nodetty) | Work with a terminal |
-| [`node:url`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeurl) | Parse URLs and convert file paths |
-| [`node:util`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeutil) | Format values and inspect objects |
-| [`node:worker_threads`](https://github.com/tsoniclang/node-js/blob/main/docs/scope/host.md#nodeworker_threads) | Run Node workers and exchange messages |
-| [`node:zlib`](https://github.com/tsoniclang/node-js/blob/main/docs/scope.md#nodezlib) | Compress and decompress bytes |
+| [`node:assert`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodeassert) | Check values and failures |
+| [`node:assert/strict`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodeassertstrict) | Check values with strict comparisons |
+| [`node:buffer`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodebuffer) | Convert binary data and text |
+| [`node:child_process`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/host.md#nodechild_process) | Run another program |
+| [`node:console`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/host.md#nodeconsole) | Write messages and time operations |
+| [`node:crypto`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/io.md#nodecrypto) | Hash, sign or encrypt data |
+| [`node:dgram`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/net.md#nodedgram) | Send and receive UDP packets |
+| [`node:dns`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/net.md#nodedns) | Look up addresses and DNS records |
+| [`node:dns/promises`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/net.md#nodednspromises) | Wait for DNS queries |
+| [`node:events`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodeevents) | Send events to listeners |
+| [`node:fs`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/io.md#nodefs) | Work with files and folders |
+| [`node:fs/promises`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/io.md#nodefspromises) | Wait for file operations |
+| [`node:http`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/net.md#nodehttp) | Serve or request web pages |
+| [`node:http2`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/net.md#nodehttp2) | Exchange HTTP/2 requests |
+| [`node:https`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/net.md#nodehttps) | Use HTTP over TLS |
+| [`node:net`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/net.md#nodenet) | Connect TCP or local sockets |
+| [`node:os`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodeos) | Read system information |
+| [`node:path`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodepath) | Assemble and split file paths |
+| [`node:path/posix`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodepathposix) | Use POSIX file names |
+| [`node:path/win32`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodepathwin32) | Use Windows file names |
+| [`node:perf_hooks`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/host.md#nodeperf_hooks) | Measure elapsed work |
+| [`node:process`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodeprocess) | Read arguments, environment and streams |
+| [`node:querystring`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodequerystring) | Read and write query parameters |
+| [`node:readline`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/io.md#nodereadline) | Read input one line at a time |
+| [`node:readline/promises`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/io.md#nodereadlinepromises) | Wait for a line of input |
+| [`node:stream`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodestream) | Process a flow of data |
+| [`node:stream/consumers`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodestreamconsumers) | Collect a stream as bytes or text |
+| [`node:stream/promises`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodestreampromises) | Wait for a stream or pipeline |
+| [`node:string_decoder`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodestring_decoder) | Decode text across byte boundaries |
+| [`node:timers`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodetimers) | Schedule callbacks |
+| [`node:timers/promises`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodetimerspromises) | Wait for a delay |
+| [`node:tls`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/net.md#nodetls) | Open encrypted connections |
+| [`node:tty`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/io.md#nodetty) | Work with a terminal |
+| [`node:url`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/host.md#nodeurl) | Parse URLs and convert file paths |
+| [`node:util`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/host.md#nodeutil) | Format values and inspect objects |
+| [`node:worker_threads`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope/host.md#nodeworker_threads) | Run Node workers and exchange messages |
+| [`node:zlib`](https://github.com/tsoniclang/libs/blob/main/node-js/docs/scope.md#nodezlib) | Compress and decompress bytes |
 
 The `TextDecoder` from `node:util` uses the host ICU library for legacy encodings on Mojo. Constructing a decoder for `iso-8859-16` or `x-user-defined` gives `ERR_ENCODING_NOT_SUPPORTED` there. Node 26 accepts both labels.
 
@@ -76,25 +76,25 @@ The [JSON package](json.md) stands on its own.
 
 | Module | Use |
 | --- | --- |
-| [`js:abort`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#abortts) | Signal cancellation |
-| [`js:base64`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#base64ts) | Convert binary strings to and from Base64 |
-| [`js:clone`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#clonets) | Copy structured data |
-| [`js:console`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#consolets) | Print, count and group messages |
-| [`js:crypto`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope/web.md#cryptots) | Work with web cryptography |
-| [`js:date`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#datets) | Read and format dates |
-| [`js:events`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#eventsts) | Send events to an event target |
-| [`js:fetch`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope/web.md#fetchts) | Send requests and read replies |
-| [`js:globals`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md) | Import common JavaScript names together |
-| [`js:intl`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope/intl.md#intlts) | Format and compare values for a locale |
-| [`js:math`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#mathts) | Calculate, round and compare numbers |
-| [`js:number`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#numberts) | Read and check numbers |
-| [`js:performance`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#performancets) | Mark and measure times |
-| [`js:streams`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope/web.md#streamsts) | Read, write and transform web streams |
-| [`js:text`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#textts) | Encode and decode strings |
-| [`js:timers`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#timersts) | Schedule callbacks |
-| [`js:uri`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#urits) | Encode and decode URI text |
-| [`js:url`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#urlts) | Parse and edit web addresses |
-| [`js:websocket`](https://github.com/tsoniclang/globals-js/blob/main/docs/scope.md#websocketts) | Exchange messages over a WebSocket |
+| [`js:abort`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#abortts) | Signal cancellation |
+| [`js:base64`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#base64ts) | Convert binary strings to and from Base64 |
+| [`js:clone`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#clonets) | Copy structured data |
+| [`js:console`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#consolets) | Print, count and group messages |
+| [`js:crypto`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope/web.md#cryptots) | Work with web cryptography |
+| [`js:date`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#datets) | Read and format dates |
+| [`js:events`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#eventsts) | Send events to an event target |
+| [`js:fetch`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope/web.md#fetchts) | Send requests and read replies |
+| [`js:globals`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md) | Import common JavaScript names together |
+| [`js:intl`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope/intl.md#intlts) | Format and compare values for a locale |
+| [`js:math`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#mathts) | Calculate, round and compare numbers |
+| [`js:number`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#numberts) | Read and check numbers |
+| [`js:performance`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#performancets) | Mark and measure times |
+| [`js:streams`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope/web.md#streamsts) | Read, write and transform web streams |
+| [`js:text`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#textts) | Encode and decode strings |
+| [`js:timers`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#timersts) | Schedule callbacks |
+| [`js:uri`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#urits) | Encode and decode URI text |
+| [`js:url`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#urlts) | Parse and edit web addresses |
+| [`js:websocket`](https://github.com/tsoniclang/libs/blob/main/globals-js/docs/scope.md#websocketts) | Exchange messages over a WebSocket |
 
 ## Call a function to read a property
 
