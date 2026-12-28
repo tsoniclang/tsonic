@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { nameAll } from "../../../bootstrap/statements.mjs";
+import { nameAll, stateFacts } from "../../../bootstrap/statements.mjs";
 import { compileClient } from "../build.mjs";
 
 let api;
@@ -375,6 +375,78 @@ test("the target query is a typed imported operation and never a reserved identi
     const named = [{ name: "choose", id: "system", facts }];
     assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "target.linux");
     compile(entry, { native: native.replace("boolean", "int32"), named, refused: ["EXTERNAL02"] });
+});
+
+test("the pointer cast changes only the Plain element on the same address type", () => {
+    const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+        cast<U extends Plain>(): Address<U>;
+        read(): T;
+    }`;
+    const operation = { ...whole, reenters: false, receiver: {}, inputs: [] };
+    const named = [
+        { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] } },
+        { name: "Address.cast", id: "c", facts: { ...operation, runtime: "pointer.cast", types: [{ takes: "any" }] } },
+        { name: "Address.read", id: "r", facts: { ...operation, runtime: "pointer.read", requires: { text: "Read a live aligned element." } } },
+    ];
+    const entry = 'import { Address } from "./native.ts"; ';
+    const run = entry + "export function run(p: Address<uint32> | null): Address<uint8> | null { return p === null ? null : p.cast<uint8>(); }";
+    compile(run, { native, named });
+    compile(entry + "export function run(p: Address<uint32>): void { p.cast<string>(); }",
+        { native, named, refused: ["BOUND01"] });
+    const access = entry + "export function run(p: Address<uint32>): uint8 { const q = p.cast<uint8>(); return q.read(); }";
+    compile(access, { native, named, refused: ["UNSAFE01"] });
+    compile(access.replace("q.read()", "unsafe(() => q.read())"), { native, named });
+    for (const wrong of ["cast<U extends Plain>(): Address<T>", "cast<U extends Plain>(): U",
+        "cast<U extends Plain>(n: int32): Address<U>", "cast<U extends Plain>(): Address<U> | null"]) {
+        compile(entry + "export function run(): void {}", {
+            native: native.replace("cast<U extends Plain>(): Address<U>", wrong), named, refused: ["EXTERNAL02"],
+        });
+    }
+    for (const bad of [{ thread: "program" }, { fails: true }, { reenters: true }, { requires: { text: "Extra." } }]) {
+        compile(entry + "export function run(): void {}", {
+            native, named: named.map(row => row.id === "c" ? { ...row, facts: { ...row.facts, ...bad } } : row), refused: ["EXTERNAL02"],
+        });
+    }
+});
+
+test("a native reader offers a loan or the exact raw address at the same input", () => {
+    function choose(expression) {
+        const project = api.createProject(false);
+        api.limitSource(project, 4, 100000, 10000, 100);
+        api.limitAnalysis(project, 128, 1000000, 100);
+        api.limitEvaluation(project, 1000, 64, 10000);
+        const entry = `import { Address } from "./native.ts";
+            import { bind, Record } from "sys";
+            export function run(p: Address<uint64>, r: Record): void { ${expression}; }`;
+        api.addModule(project, "app", "entry.ts", Buffer.from(entry));
+        api.addRoot(project, "app", "entry.ts");
+        const text = "export declare class Address<T extends Plain> implements ImplicitlyCopyable { cast<U extends Plain>(): Address<U>; }";
+        api.addModule(project, "app", "native.ts", Buffer.from(text));
+        const types = [{ takes: "any" }];
+        nameAll(api, project, { instance: "app", module: "native.ts" }, text, [
+            { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types } },
+            { name: "Address.cast", id: "c", facts: { ...whole, reenters: false, runtime: "pointer.cast", types, receiver: {}, inputs: [] } },
+        ]);
+        api.mapModule(project, "app", "sys", "system", "m");
+        api.describeModule(project, "system", "m", "sys", "1");
+        api.referRole(project, "Local", "pointer.Pointer");
+        api.declareType(project, "r", "Record", "sockaddr", "export declare class Record implements ImplicitlyCopyable, Plain");
+        api.stateFact(project, "r", "whole", 0, "category", "value");
+        api.declareMember(project, "r.family", "family", "family: uint16;");
+        for (const [id, type] of [["loan", "Record"], ["raw", "Local<Record>"]]) {
+            api.declareItem(project, id, "bind", "bind", "export declare function bind(value: " + type + "): void;");
+            stateFacts(api, project, id, { ...whole, reenters: false, requires: { text: "Supply a live record." }, inputs: [{ escapes: "no" }] });
+        }
+        const result = api.checkSource(project);
+        assert.equal(result.issue, null);
+        return result;
+    }
+    for (const arg of ["r", "p.cast<Record>()"]) {
+        const accepted = choose("unsafe(() => bind(" + arg + "))");
+        assert.ok(accepted.program, JSON.stringify(accepted.diagnostics));
+        assert.deepEqual(choose("bind(" + arg + ")").diagnostics.map(row => row.code), ["UNSAFE01"]);
+    }
+    assert.deepEqual(choose("unsafe(() => bind(p))").diagnostics.map(row => row.code), ["CALL03"]);
 });
 
 test("machine pointer members bind the receiver element and require the caller proof", () => {

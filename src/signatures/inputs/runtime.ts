@@ -20,7 +20,7 @@ export function slotOperation(key: string): boolean {
 function pointer(key: string): boolean {
     return key === "pointer.address" || key === "pointer.view" || key === "pointer.edit"
         || key === "pointer.heapAllocate" || key === "pointer.freeBlock" || key === "pointer.copyPrefix"
-        || key === "pointer.offset" || key === "pointer.read" || key === "pointer.write";
+        || key === "pointer.cast" || key === "pointer.offset" || key === "pointer.read" || key === "pointer.write";
 }
 
 function unfilled(key: string): boolean {
@@ -264,6 +264,10 @@ class Signature implements ImplicitlyCopyable {
     matches(bindings: Bindings, types: Types, key: string, owner: TypeId | null, receiver: PassingMode | null, item: Item): boolean {
         const count = types.parameterCount(this.type);
         if (owner !== null) {
+            if (key === "pointer.cast") return count === 0 && receiver !== null && receiver.read()
+                && this.arity === 1 && types.bounds.plainBound(this.declaration, 0) && types.bounds.numbers(this.declaration, 0) === null
+                && nominal(bindings, types, owner, "pointer.Pointer") && this.address(bindings, types, this.result)
+                && types.nominalOwner(owner).same(types.nominalOwner(this.result));
             if (this.arity !== 0) return false;
             if (key === "io.adopt") {
                 const node = bindings.definition(this.declaration);
@@ -320,7 +324,7 @@ export function runtimeSignature(key: string, bindings: Bindings, declaration: D
     const independent = stops || key === "process.slot" || key === "failure.detail" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
         || key === "io.descriptor" || key === "io.standard" || key === "io.close"
         || pointer(key) || unfilled(key) || vectorOperation(key);
-    const unsafe = (pointer(key) && key !== "pointer.heapAllocate") || unfilled(key) || key === "simd.load"
+    const unsafe = (pointer(key) && key !== "pointer.heapAllocate" && key !== "pointer.cast") || unfilled(key) || key === "simd.load"
         || key === "simd.store" || key === "simd.gather";
     const fails = key !== "failure.detail" && key !== "failure.damaged" && key !== "target.linux" && key !== "task.uncaught" && key !== "io.reference" && key !== "io.adopt" && key !== "io.descriptor"
         && key !== "memory.array" && (!pointer(key) || key === "pointer.heapAllocate") && !vectorOperation(key);
