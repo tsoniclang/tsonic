@@ -250,3 +250,53 @@ Descriptor elements with references and addresses obtained from movable
 storage need a separate proof before admission. No unchecked cast, copy
 on address acquisition, temporary pin or handwritten bridge qualifies.
 These declarations do not supply that proof.
+
+## 9. Generated service readers
+
+Use the [host generator](../host/LLD.md) for the exact module under
+src/host. Import or re-export the checked function and its nominal types.
+There is one entry per selected operation. No duplicate status decoding,
+hidden call by name, handwritten native wrapper, or second wire layout.
+No service supplier is linked until the reader and checked shapes exist.
+
+* For child_process/system keep the generated Plan, Launch and Handle
+  layout. Only a service channel may enter a child plan. Publish every
+  returned port under the same Endpoint rules, including the exit port.
+  Signal and reap by child identity. Process.Start does not provide this
+  atomic set of file actions, credentials and channel transfers.
+* For worker_threads/native send and receive service channel identities
+  along with the byte payload. A local socket, file or numeric descriptor
+  cannot be transferred as a service right. No managed stream replacement.
+* For fs/watch keep the registration owner and its signal port together.
+  Use the service notification queue, preserving overflow and invalidation.
+  A FileSystemWatcher callback alone has no such readiness endpoint.
+* ResolveHost and resolveService need resolver hints and the system
+  service database. Keep scopeIndex local. Retain all address fields and
+  service shape. Use the generated os query alternatives and observation
+  records for systemQuery, vmPages, kernelSnapshot, priority, accountDetails
+  and nativeCpus. Keep the remaining three os operations local.
+* Use the same generated modules for process identity and signal operations,
+  Unix resources, credentials, terminal attributes, ordered environment,
+  zone, metadata and path operations identified in §§4 and 7. Keep the
+  local ProcessId branch. Create symbolic links directly with
+  File.CreateSymbolicLink(path, target). Use the service for hard links.
+  Bind target.linux by its checked zero-input boolean role. Both portable
+  IL branches remain. OperatingSystem.IsLinux supplies the decision.
+
+The host reader owns a typed service token. Let it wrap returned tokens
+in the selected Endpoint and require the service arm for every argument
+including nested ones. Retain the turn. Never expose a raw descriptor or
+open by path again. For operations serving several resource kinds, dispatch
+on the backing of the Endpoint before selecting the .NET or host operation.
+Check a synchronous wait set for one backing kind before waiting. Direct
+service forwards use the same checked types and propagate the same failure,
+including code and caller place. The generator must retire any unpublished
+identity on decoding failure. All conversions depend on generated type
+availability, including the service token. No synthetic declaration.
+
+For Socket.Select on Linux both sides of the 80-entry threshold use
+[SelectViaPoll](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Net.Sockets/src/System/Net/Sockets/SocketPal.Unix.cs#L1792-L1833)
+and [Common_Poll](https://github.com/dotnet/runtime/blob/v11.0.0/src/native/libs/Common/pal_io_common.h#L180)
+retries EINTR. The threshold counts entries in all three interest lists.
+macOS uses [a single select](https://github.com/dotnet/runtime/blob/v11.0.0/src/native/libs/System.Native/pal_networking.c#L3095-L3105).
+There the interrupted operation still needs a typed retry before delivery.
