@@ -60,6 +60,7 @@ function boundaryCases() {
     put("node-native/src/crypto/native.ts", request);
     put("globals-native/src/crypto.ts", request);
     put("globals-native/src/intl/dates.ts", request);
+    put("node-native/src/intl/icu.ts", request);
     assert.equal(checkDemand(root).supplied, 2);
     put("node-native/src/intl.ts", request);
     assert.throws(() => checkDemand(root), /imports platform directly/);

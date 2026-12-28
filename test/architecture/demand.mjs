@@ -116,6 +116,7 @@ export function checkDemand(root, required = []) {
         for (const file of files(source, ".ts")) {
             const name = relative(source, file).slice(0, -3).split("/")[0];
             if (name === "crypto" || (pkg === "globals-native" && name === "intl")) continue;
+            if (pkg === "node-native" && relative(source, file) === "intl/icu.ts") continue;
             if (usesPlatform(readFileSync(file, "utf8"))) errors.push(relative(root, file) + " imports platform directly");
         }
     }
