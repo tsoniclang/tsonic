@@ -1,10 +1,10 @@
-import { addressEnd, addressStart, processStart, processEnd, runtimeExpression } from "./runtime.js";
+import { addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { forwarded, rawPlace, scope } from "./access.js";
-import { ProcessSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
+import { OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern } from "./names.js";
@@ -34,10 +34,10 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     } else if (is<NativeResult>(row)) {
         expression(out, tree, row.value);
         nativeError(out, row);
-    } else if (is<ProcessSlot>(row)) {
-        processStart(out, tree, row);
+    } else if (is<OwnerSlot>(row)) {
+        slotStart(out, tree, row);
         printExpression(out, tree, row.call, false);
-        processEnd(out, tree, row);
+        slotEnd(out, tree, row);
     } else if (is<RuntimeOperation>(row)) runtimeExpression(out, tree, row);
     else if (is<Detached>(row)) detached(out, tree, row);
     else if (is<Callback>(row)) callback(out, tree, row);
@@ -336,8 +336,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text(decimal(i));
     }
     out.text("| ");
-    const effect = row.effect;
-    openCall(out, effect);
+    if (!row.plain) openCall(out, row.effect);
     out.text(row.path);
     out.text("(");
     if (capture !== null) out.text("_env.cast()");
@@ -347,7 +346,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text(decimal(i));
     }
     out.text(")");
-    closeCall(out, effect);
+    if (!row.plain) closeCall(out, row.effect);
     out.text(", release: tsonic_runtime::function::");
     if (capture === null) out.text("nothing");
     else {
@@ -357,6 +356,11 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text(">");
     }
     out.text(" }) }");
+}
+function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
+    if (fails === null) return;
+    if (!fails) out.text(".expect(\"verified infallible call\")");
+    else if (propagate) out.text("?");
 }
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
     const raw = rawPlace(tree, row.callee);
@@ -369,8 +373,7 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
     out.text(") } }");
-    if (!row.fails) out.text(".expect(\"verified infallible call\")");
-    else if (propagate) out.text("?");
+    callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
     out.text("(");
@@ -383,8 +386,7 @@ function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolea
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
     out.text(")");
-    if (!row.fails) out.text(".expect(\"verified infallible call\")");
-    else if (propagate) out.text("?");
+    callResult(out, row.fails, propagate);
 }
 function common(out: mut<Writer>, tree: Tree, row: Common): void {
     // A loan enum already holds pointers to the original payloads.

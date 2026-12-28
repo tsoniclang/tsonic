@@ -47,12 +47,13 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     if (is<BuiltInTarget>(target)) return builtin(tree, ending, program, code, id);
     let args = argumentsOf(tree, ending, program, code, row);
     if (args === null) return null;
+    const fails = frame.layout.deliveries.plain(program, code, row) ? null : code.fails(id);
     if (is<SlotTarget>(target)) {
         if (row.inputs.count === 0) return null;
         const run = tree.expressions.run(args);
         const receiver = code.body.taken(code.body.at(row.inputs, 0));
         const view = is<Id<Slot>>(receiver) && frame.layout.sliced(code.body.slot(receiver).type);
-        const dispatch = new Dispatch(target.position, run, code.fails(id));
+        const dispatch = new Dispatch(target.position, run, fails);
         const result = view ? tree.verified(dispatch) : tree.expressions.add(dispatch);
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
@@ -61,7 +62,7 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         const fn = callable(tree, ending, program, code, target.callee);
         if (fn === null) return null;
         const run = tree.expressions.run(args);
-        const result = tree.expressions.add(new Indirect(fn, run, code.fails(id)));
+        const result = tree.expressions.add(new Indirect(fn, run, fails));
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
     }

@@ -208,3 +208,28 @@ the reference at this call. Check a by-value byte array from a nested
 field, a public plain Copy record, an opaque Copy record and an input
 with a release. Retain both the array and the enclosing record for a
 later use and check the ordinary Rust call.
+
+## 11. Standard primitive methods
+
+Rustdoc records the inherent methods of each primitive on its primitive
+item, separately from the module with the same name. The std document
+also contains inherent implementations absent from core. Keep that
+document when following the public std reexport of core::primitive.
+Use the public primitive rows and the exact scalar mapping of part 6
+§5. A named module or a user-defined type with the same spelling
+supplies no such evidence.
+
+In libraries/homes.ts bind the primitive item under the primitive
+module. In libraries/signatures.ts and libraries/shapes.ts require a
+matching primitive in the implementing type and a public inherent
+method. Use the ordinary member checks. The primitive name groups static
+operations. All occurrences of Self in their signatures use the scalar
+form. In libraries/forms.ts and libraries/overloads.ts make a receiver
+the first explicit argument of the static operation, with its actual
+passing mode and the same position in omissions. Use the public
+qualified Rust call. No helper, host arithmetic, or per-method list.
+
+Check a unary and a binary floating-point method, distinct widths, the
+ordinary module of constants and the platform math functions through
+release Cargo. Preserve the ordinary omission rule where a scalar or a
+method has no exact form.

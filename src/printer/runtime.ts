@@ -1,6 +1,6 @@
 import { concat } from "../platform/format.js";
 import { Error, type mut, type uint32 } from "@platform/core";
-import type { ProcessSlot, RuntimeOperation } from "../tree/expression.js";
+import type { OwnerSlot, RuntimeOperation } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Parameter } from "../tree/type.js";
 import { binding } from "./names.js";
@@ -156,7 +156,11 @@ function endpoint(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
 
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
-    else if (row.key === "diagnostics.stack") out.text("tsonic_runtime::Text::from(std::backtrace::Backtrace::force_capture().to_string())");
+    else if (row.key === "loop.idle") {
+        out.text("{ tsonic_runtime::start::require(");
+        quote(out, row.site);
+        out.text(")?; i64::try_from(tsonic_runtime::wait::idle_time().as_nanos()).unwrap_or(i64::MAX) }");
+    } else if (row.key === "diagnostics.stack") out.text("tsonic_runtime::Text::from(std::backtrace::Backtrace::force_capture().to_string())");
     else if (row.key === "pointer.heapAllocate" || row.key === "pointer.freeBlock") allocation(out, tree, row);
     else if (row.key === "pointer.cast") {
         const element = row.element;
@@ -170,7 +174,20 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
     else address(out, tree, row);
 }
 
-export function processStart(out: mut<Writer>, tree: Tree, row: ProcessSlot): void {
+export function slotStart(out: mut<Writer>, tree: Tree, row: OwnerSlot): void {
+    if (row.executor) {
+        out.text("{ std::thread_local! { static OWNER: std::cell::RefCell<Option<");
+        printType(out, tree, row.owner);
+        out.text(">> = const { std::cell::RefCell::new(None) }; ");
+        out.text("static ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; } ");
+        out.text("let result = tsonic_runtime::start::require(");
+        quote(out, row.site);
+        out.text(").and_then(|()| { if let Some(owner) = OWNER.with_borrow(Clone::clone) { return Ok(owner); } ");
+        out.text("if ACTIVE.replace(true) { return Err(tsonic_runtime::Failure::new(\"Recursive executor slot initialization\".into(), ");
+        quote(out, row.site);
+        out.text(")); } let attempt = ");
+        return;
+    }
     out.text("{ static OWNER: std::sync::OnceLock<");
     printType(out, tree, row.owner);
     out.text("> = std::sync::OnceLock::new(); ");
@@ -183,10 +200,19 @@ export function processStart(out: mut<Writer>, tree: Tree, row: ProcessSlot): vo
     out.text("if let Some(owner) = OWNER.get() { Ok(owner.clone()) } else { ACTIVE.set(true); let attempt = ");
 }
 
-export function processEnd(out: mut<Writer>, tree: Tree, row: ProcessSlot): void {
-    out.text("; ACTIVE.set(false); attempt.map(|value| OWNER.get_or_init(|| ");
-    out.text(row.allocate);
-    out.text("(value)).clone()) } }; tsonic_runtime::TryRelease::try_release(");
+export function slotEnd(out: mut<Writer>, tree: Tree, row: OwnerSlot): void {
+    out.text("; ACTIVE.set(false); ");
+    if (row.executor) {
+        out.text("let value = attempt?; tsonic_runtime::wait::at_end(|| OWNER.take().map_or(Ok(()), tsonic_runtime::TryRelease::try_release))?; ");
+        out.text("let owner = ");
+        out.text(row.allocate);
+        out.text("(value); OWNER.set(Some(owner.clone())); Ok(owner) }); ");
+    } else {
+        out.text("attempt.map(|value| OWNER.get_or_init(|| ");
+        out.text(row.allocate);
+        out.text("(value)).clone()) } }; ");
+    }
+    out.text("tsonic_runtime::TryRelease::try_release(");
     out.text(binding(tree, row.factory));
     out.text(")?; result? }");
 }

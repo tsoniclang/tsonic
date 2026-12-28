@@ -293,13 +293,15 @@ export class RuntimeOperation implements ImplicitlyCopyable {
     }
 }
 
-export class ProcessSlot implements ImplicitlyCopyable {
+export class OwnerSlot implements ImplicitlyCopyable {
+    executor: boolean;
     readonly owner: Type;
     readonly factory: Id<Binding>;
     readonly call: Id<Expression>;
     readonly allocate: string;
     readonly site: string;
     constructor(owner: Type, factory: Id<Binding>, call: Id<Expression>, allocate: string, site: string) {
+        this.executor = false;
         this.owner = owner;
         this.factory = factory;
         this.call = call;
@@ -308,7 +310,7 @@ export class ProcessSlot implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = ProcessSlot | RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = OwnerSlot | RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
@@ -455,7 +457,9 @@ export class FunctionValue implements ImplicitlyCopyable {
     readonly count: uint32;
     readonly effect: boolean | TaskStart;
 
-    constructor(alias: string, path: string, count: uint32, effect: boolean | TaskStart) {
+    readonly plain: boolean;
+    constructor(alias: string, path: string, count: uint32, effect: boolean | TaskStart, plain: boolean) {
+        this.plain = plain;
         this.alias = alias;
         this.path = path;
         this.count = count;
@@ -466,9 +470,9 @@ export class FunctionValue implements ImplicitlyCopyable {
 export class Indirect implements ImplicitlyCopyable {
     readonly callee: Id<Expression>;
     readonly inputs: Run<Expression>;
-    readonly fails: boolean;
+    readonly fails: boolean | null;
 
-    constructor(callee: Id<Expression>, inputs: Run<Expression>, fails: boolean) {
+    constructor(callee: Id<Expression>, inputs: Run<Expression>, fails: boolean | null) {
         this.callee = callee;
         this.inputs = inputs;
         this.fails = fails;
@@ -495,9 +499,9 @@ export class Captured implements ImplicitlyCopyable {
 export class Dispatch implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly inputs: Run<Expression>;
-    readonly fails: boolean;
+    readonly fails: boolean | null;
 
-    constructor(position: uint32, inputs: Run<Expression>, fails: boolean) {
+    constructor(position: uint32, inputs: Run<Expression>, fails: boolean | null) {
         this.position = position;
         this.inputs = inputs;
         this.fails = fails;

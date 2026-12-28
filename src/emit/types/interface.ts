@@ -14,7 +14,7 @@ import type { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { type Forms, contentType, valueType } from "./typing.js";
 
-function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: InstanceId | null): TraitMethod | null {
+function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: InstanceId | null, plain: boolean): TraitMethod | null {
     // Provided functions take the concrete receiver as their first ordinary input.
     if (signature.inputs.count === 0) return null;
     const receiver = forms.program.input(forms.program.at(signature.inputs, 0));
@@ -29,12 +29,12 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
     const result = contentType(tree, forms, signature.result, signature.content, false);
     if (result === null) return null;
     const run = tree.types.run(inputs);
-    if (id === null) return new TraitMethod(null, run, result, access);
+    if (id === null) return new TraitMethod(null, run, result, access, plain);
     const instance = forms.program.instance(id);
     const path = routinePath(forms.layout.routines.at(id));
     const contract = callerLoan(forms.program, forms.layout, signature, instance.form.waits || instance.form.yields);
     const call = new TraitCall(path, invocationEffect(forms, instance), contract);
-    return new TraitMethod(call, run, result, access);
+    return new TraitMethod(call, run, result, access, plain);
 }
 
 // Requirements declare the trait. Deliveries supply only concrete implementations.
@@ -51,7 +51,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
             const input = forms.program.input(forms.program.at(signature.inputs, p));
             if (forms.layout.carriesLoan(input.type)) trusted = true;
         }
-        const item = method(tree, forms, signature, null);
+        const item = method(tree, forms, signature, null, forms.layout.deliveries.method(key));
         if (item === null) return false;
         declarations.append(tree.methods.add(item));
     }
@@ -70,7 +70,8 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
         let methods = new IdList<TraitMethod>();
         for (let j: uint32 = 0; j < row.functions.count; j += 1) {
             const key = forms.program.at(row.functions, j);
-            const entry = method(tree, forms, forms.program.instance(key).signature, key);
+            const plain = forms.layout.deliveries.method(forms.program.requirementAt(id, j));
+            const entry = method(tree, forms, forms.program.instance(key).signature, key, plain);
             if (entry === null) return false;
             methods.append(tree.methods.add(entry));
         }
