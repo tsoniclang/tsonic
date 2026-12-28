@@ -332,3 +332,8 @@ Keep the same element conversions, absence and ownership. Exercise both
 values and absence in the same run as the installed self-build and the
 module clients. The fixtures import Atomic and Unknown from their
 respective language modules.
+
+On the shared revision with Task as the only language name, write
+nested task tests with Task throughout. A host declaration can still
+spell Promise<T>. Sendable and Shareable are checked by the shared
+compiler. They introduce no JavaScript value or marker.
