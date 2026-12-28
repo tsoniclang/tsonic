@@ -58,7 +58,7 @@ function functionPath(text: string): boolean {
     return validPath(owner) && validPath(trait) && validPath(member);
 }
 
-function errorMode(mode: string): boolean {
+export function errorMode(mode: string): boolean {
     return mode === "none" || mode === "failure" || mode === "debug" || mode === "name" || mode === "io" || mode === "display";
 }
 
@@ -245,6 +245,10 @@ function checked(program: Program, external: External, links: Links, link: Link 
     const effects = external.rules.effects;
     if (link.error !== "none" && !effects.mayFail) {
         return new Refusal("RUST_LINK", "A fallible native call needs a failure edge", site);
+    }
+    const item = findUnits(form, "iterator(item-", 0);
+    if (item !== null && item === 0 && !effects.executionMayFail) {
+        return new Refusal("RUST_LINK", "A fallible iterator item needs an execution failure edge", site);
     }
     if (completion !== null && completion !== "none" && !effects.executionMayFail) {
         return new Refusal("RUST_LINK", "A fallible native completion needs an execution failure edge", site);

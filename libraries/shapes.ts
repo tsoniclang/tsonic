@@ -495,17 +495,18 @@ function iterator(lib: mut<Library>, forms: Forms, home: Home, type: string): vo
         for (const ref of j.children(j.get(impl, "items"))) {
             const row = forms.doc.item(j.text(ref));
             if (j.field(row, "name") !== "Item") { continue; }
-            const element = forms.read(j.get(forms.doc.inner(row), "type"), "inner");
+            const element = forms.iteration(j.get(forms.doc.inner(row), "type"));
             let item = new Item(lib.instance, "sequence", home.path + "#sequence", lib.instance + "::" + home.path);
             item.reason = element.error;
             item.requiresTypes(element.dependencies);
-            item.link.path = home.path;
+            item.link.path = "core::iter::IntoIterator::into_iter";
             item.link.receiver = true;
             item.link.inputs.add("owned<" + type + ">");
             item.link.names.add("this");
-            item.link.result = "Sequence<" + element.text + ">";
+            item.link.result = element.text;
             item.link.conversions.add("direct");
-            item.link.conversions.add("iterator(" + element.conversion + ")");
+            item.link.conversions.add(element.conversion);
+            item.whole("failslater", element.itemFailure === "none" ? "no" : "yes");
             item.text = "sequence(this: owned<" + type + ">): " + item.link.result + ";";
             item.operation(false);
             lib.add(move(item));

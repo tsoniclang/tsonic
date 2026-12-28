@@ -72,29 +72,6 @@ pub fn native_future<F: Future>(
     }
 }
 
-struct Iter<I: Iterator, T> {
-    source: Guarded<I>,
-    convert: fn(I::Item) -> T,
-    close: fn(&mut I) -> Result<(), Failure>,
-}
-
-impl<I: Iterator, T> crate::sequence::Cursor<T> for Iter<I, T> {
-    fn step(&mut self) -> Result<Option<T>, Failure> {
-        Ok(native(|| self.source.0.next().map(self.convert)))
-    }
-
-    fn close(mut self: Box<Self>) -> Result<(), Failure> {
-        native(|| (self.close)(&mut self.source.0))
-    }
-}
-
-pub fn native_iterator<I, T>(
-    iterator: I, convert: fn(I::Item) -> T, close: fn(&mut I) -> Result<(), Failure>,
-) -> crate::sequence::Sequence<T>
-where I: Iterator + 'static, T: 'static {
-    crate::sequence::cursor(Iter { source: Guarded(iterator, AbortOnUnwind), convert, close })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -137,42 +114,6 @@ mod tests {
             assert_eq!(error.message().as_str(), "late");
             Ok(())
         }).unwrap();
-    }
-
-    #[test]
-    fn iterator_steps_only_when_requested_and_closes_even_unopened() {
-        for requested in [true, false] {
-            let count = Rc::new(Cell::new(0));
-            let steps = count.clone();
-            let iter = (0..10).inspect(move |_| steps.set(steps.get() + 1));
-            let sequence = native_iterator(iter, |item| item + 5, |_| Err(fault::bounds("close")));
-            assert_eq!(count.get(), 0);
-            let rest = if requested {
-                let crate::sequence::Advance::Item(rest, 5) = sequence.next() else { panic!() };
-                rest
-            } else { sequence };
-            assert_eq!(rest.close().unwrap_err().place(), "close");
-            assert_eq!(count.get(), i32::from(requested));
-        }
-    }
-
-    #[test]
-    fn normal_exhaustion_and_abandoned_cursor_use_distinct_paths() {
-        use crate::sequence::Advance;
-        let sequence = native_iterator(0..1, |item| item, |_| panic!("closed after exhaustion"));
-        let Advance::Item(rest, 0) = sequence.next() else { panic!() };
-        assert!(matches!(rest.next(), Advance::Exhausted));
-        struct Input(Rc<Cell<u32>>);
-        impl Iterator for Input {
-            type Item = i32;
-            fn next(&mut self) -> Option<i32> { panic!("requested a cold item") }
-        }
-        let calls = Rc::new(Cell::new(0));
-        drop(native_iterator(Input(calls.clone()), |item| item, |it| {
-            it.0.set(it.0.get() + 1);
-            Ok(())
-        }));
-        assert_eq!(calls.get(), 1);
     }
 
     #[test]

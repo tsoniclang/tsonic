@@ -1,5 +1,5 @@
 import { runtimeExpression } from "./runtime.js";
-import { acknowledgedCall, nativeError, nativePath } from "./foreign.js";
+import { cursorStart, cursorStep, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
@@ -528,18 +528,20 @@ function conversion(out: mut<Writer>, tree: Tree, row: Converted | NativeField |
             out.text(" }");
             return;
         }
-        const iterator = row.container === "iterator";
-        out.text(iterator ? "tsonic_runtime::native_iterator(" : "(");
+        if (row.container === "iterator" || row.container === "iterator-result") {
+            cursorStart(out);
+            expression(out, tree, row.source);
+            cursorStep(out, row, name);
+            expression(out, tree, row.body);
+            out.text(")) })))) }");
+            return;
+        }
+        out.text("(");
         expression(out, tree, row.source);
-        if (iterator) out.text(", |");
-        else out.text(row.container === "vec" ? ").into_iter().map(|" : ").map(|");
+        out.text(row.container === "vec" ? ").into_iter().map(|" : ").map(|");
         out.text(name);
         out.text("| ");
         expression(out, tree, row.body);
-        if (iterator) {
-            out.text(", ");
-            out.text(row.close ?? "|_| Ok(())");
-        }
         out.text(row.container === "vec" ? ").collect::<Vec<_>>()" : ")");
     }
 }

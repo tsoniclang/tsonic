@@ -7,10 +7,11 @@ import { appendRow, createList, type List, rowAt, rowCount } from "@platform/lis
 import { findUnits, scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import type { TypeId } from "@types/rows/type-rows";
 import { structPath } from "../../layout/class.js";
-import { move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
+import { is, move, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "@platform/core";
 import { Binding } from "../../tree/binding.js";
 import { kindCallable } from "@types/domains/domains";
-import { Builtin, Callback, Converted, Field, NativeField, ObjectValue, Initializer, Tuple, Method, Adapt, Address, Cast, type Expression, Variable } from "../../tree/expression.js";
+import { errorMode } from "../../selection/links.js";
+import { NativeResult, Builtin, Callback, Converted, Field, NativeField, ObjectValue, Initializer, Tuple, Method, Adapt, Address, Cast, type Expression, Variable } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 import { type Type } from "../../tree/type.js";
 import { contentType, Forms, valueType } from "../types/typing.js";
@@ -140,6 +141,30 @@ function directOwner(tree: mut<Tree>, forms: Forms, value: Id<Expression>, side:
     return tree.expressions.add(new Builtin("tsonic_runtime::Native", run, false));
 }
 
+function iterator(tree: mut<Tree>, forms: Forms, source: Id<Expression>, text: string, side: Side): Id<Expression> | null {
+    const item = forms.program.types.argument(side.id, 0);
+    const type = valueType(tree, forms, item);
+    if (type === null) return null;
+    const local = tree.bindings.add(new Binding(0, null, false, null));
+    let value = tree.expressions.add(new Variable(local));
+    let child = text;
+    const at = findUnits(text, "item-", 0);
+    const fallible = at !== null && at === 0;
+    if (fallible) {
+        const end = findUnits(text, "(", 5);
+        if (end === null) return null;
+        const mode = sliceUnits(text, 5, end);
+        const parts = children(text, end + 1);
+        const call = tree.expressions.at(source);
+        if (mode === null || mode === "none" || !errorMode(mode) || rowCount(parts) !== 1 || !is<NativeResult>(call)) return null;
+        value = tree.expressions.add(new NativeResult(value, mode, call.site));
+        child = rowAt(parts, 0);
+    }
+    const body = convert(tree, forms, value, child, new Side(item, type, false, side.temporary, null));
+    if (body === null) return null;
+    return tree.expressions.add(new Converted(source, local, fallible ? "iterator-result" : "iterator", body, side.close));
+}
+
 export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: string, side: Side): Id<Expression> | null {
     if (side.input && (text === "Fn" || text === "FnOnce" || text === "FnMut")) {
         const direct = createList<string>();
@@ -171,8 +196,10 @@ export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, te
         return outgoing(tree, raw, child, side.type);
     }
     const name = side.type.name;
+    if (spelling === "iterator" && !side.input && name === "tsonic_runtime::sequence::Sequence") {
+        return iterator(tree, forms, value, child, side);
+    }
     if (spelling === "vec" && name === "Vec" || spelling === "array" && name === "" ||
-        spelling === "iterator" && !side.input && name === "tsonic_runtime::sequence::Sequence" ||
         spelling === "option" && name === "Option") {
         const item = spelling === "option" ? optionalPayload(forms.program, side.id) : forms.program.types.argument(side.id, 0);
         if (item === null) return null;

@@ -12,6 +12,7 @@ export class Form {
     error: string;
     immediate: string;
     failure: string;
+    itemFailure: string;
     origin: string;
     payload: string;
     waits: boolean;
@@ -26,6 +27,7 @@ export class Form {
         this.error = "";
         this.immediate = "none";
         this.failure = "none";
+        this.itemFailure = "";
         this.origin = "";
         this.payload = "";
         this.waits = false;
@@ -483,6 +485,21 @@ export class Forms {
         return move(tuple);
     }
 
+    iteration(type: uint32): Form {
+        let value = this.read(type, "result");
+        if (!value.error.isEmpty) return move(value);
+        if (value.waits || !value.origin.isEmpty || !value.itemFailure.isEmpty) {
+            return missing("iterator items need independent synchronous values");
+        }
+        const leaf = this.leaf(value);
+        value.itemFailure = value.failure;
+        value.failure = "none";
+        value.conversion = value.itemFailure === "none" ? leaf : "item-" + value.itemFailure + "(" + leaf + ")";
+        value.conversion = converted("iterator", value);
+        value.text = "Sequence<" + value.text + ">";
+        return move(value);
+    }
+
     private bound(path: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
         const full = nativePath(this.doc, path);
@@ -491,12 +508,12 @@ export class Forms {
             const future = kind === "Future";
             const type = associated(j, path, future ? "Output" : "Item");
             if (type === 0) { return missing("missing associated type of " + full); }
-            let value = this.read(type, future ? "result" : "inner");
+            if (!future) return this.iteration(type);
+            let value = this.read(type, "result");
             const conversion = this.leaf(value);
             value.conversion = conversion;
-            value.text = (future ? "Task<" : "Sequence<") + value.text + ">";
-            value.waits = future;
-            if (!future) { value.conversion = converted("iterator", value); }
+            value.text = "Task<" + value.text + ">";
+            value.waits = true;
             return move(value);
         }
         if (side !== "input" && side !== "element") { return missing("input bound used as " + side); }

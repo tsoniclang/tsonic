@@ -212,13 +212,21 @@ function compareStandard(reader: mut<Reader>): string {
         checked = true;
     }
     if (!checked) throw new Error("missing rename");
-    const files: string[] = ["Metadata", "FileType", "OpenOptions"];
+    const files: string[] = ["Metadata", "FileType", "OpenOptions", "ReadDir"];
     const traits = reader.select(".", "std::fs", files);
     let selected = new Set<string>();
+    let entries = false;
     for (const item of traits.items) {
+        if (item.name === "sequence" && item.owner.contains("ReadDir")) {
+            if (item.link.path !== "core::iter::IntoIterator::into_iter" ||
+                item.link.conversions.join(",") !== "direct,iterator(item-io(direct))" ||
+                !item.link.result.contains("DirEntry")) throw new Error("directory entries " + item.link.conversions.join(","));
+            for (const fact of item.facts) if (fact.name === "failslater" && fact.value === "yes") entries = true;
+        }
         if (item.name !== "dev" && item.name !== "is_char_device" && item.name !== "custom_flags") continue;
         if (!item.link.path.contains("std::os::unix::fs::") || !selected.add(item.name)) throw new Error(item.link.path);
     }
+    if (!entries) throw new Error("missing directory steps");
     if (selected.count !== 3) throw new Error("missing target trait");
     return error;
 }

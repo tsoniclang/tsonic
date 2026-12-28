@@ -143,6 +143,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, promoted: b
         item.facts.add(new Fact("type", i, "takes", "any", ""));
     }
     item.operation(item.link.immediate !== "none");
+    if (!result.itemFailure.isEmpty) item.whole("failslater", result.itemFailure === "none" ? "no" : "yes");
     if (result.conversion === "never") { item.whole("ends", "no"); result.text = "never"; }
     const generic = forms.bounds.declaration;
     const member = !item.owner.isEmpty;

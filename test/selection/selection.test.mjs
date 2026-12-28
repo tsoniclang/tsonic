@@ -593,7 +593,7 @@ test("a native iterator delivers directly and binds only its specified close", (
     for (const close of [null, "native::close"]) {
         const root = nativeExample("export declare function values(): Sequence<int32>;",
             "export function run(): Sequence<int32> { return values(); }", "values", ["iterator(direct)"], { iterator: true, close });
-        assert.match(root, /tsonic_runtime::native_iterator\(/);
-        assert.ok(root.includes(", " + (close ?? "|_| Ok(())") + ")"), root);
+        assert.match(root, /sequence::cursor\(Steps\(Some\(move .*Ok\(source\.next\(\)\.map\(\|/);
+        assert.equal(root.includes("native::close(&mut source)?"), close !== null, root);
     }
 });

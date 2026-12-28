@@ -1,6 +1,6 @@
 import type { mut, uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
-import type { Foreign, NativeResult } from "../tree/expression.js";
+import type { Converted, Foreign, NativeResult } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import { printType } from "./types.js";
 import { quote } from "./words.js";
@@ -61,4 +61,30 @@ export function nativeError(out: mut<Writer>, row: NativeResult): void {
         out.text("))");
     }
     out.text("?");
+}
+
+// The cursor already owns one box. The callable captures the one native
+// iterator and protects its destruction even on exhaustion or failed next.
+export function cursorStart(out: mut<Writer>): void {
+    out.text("{ struct Steps<F>(Option<F>); ");
+    out.text("impl<F> Drop for Steps<F> { fn drop(&mut self) { tsonic_runtime::native(|| drop(self.0.take())) } } ");
+    out.text("impl<T, F: FnMut(bool) -> Result<Option<T>, tsonic_runtime::Failure>> tsonic_runtime::sequence::Cursor<T> for Steps<F> { ");
+    out.text("fn step(&mut self) -> Result<Option<T>, tsonic_runtime::Failure> { let Some(run) = &mut self.0 else { unreachable!() }; run(false) } ");
+    out.text("fn close(mut self: Box<Self>) -> Result<(), tsonic_runtime::Failure> { let Some(run) = &mut self.0 else { unreachable!() }; run(true).map(drop) } } ");
+    out.text("let mut source = ");
+}
+
+export function cursorStep(out: mut<Writer>, row: Converted, name: string): void {
+    out.text("; tsonic_runtime::sequence::cursor(Steps(Some(move |close: bool| tsonic_runtime::native(|| { if close { ");
+    const close = row.close;
+    if (close !== null) {
+        out.text(close);
+        out.text("(&mut source)?; ");
+    }
+    out.text("return Ok(None) } ");
+    const fallible = row.container === "iterator-result";
+    if (fallible) out.text("let Some(");
+    else out.text("Ok(source.next().map(|");
+    out.text(name);
+    out.text(fallible ? ") = source.next() else { return Ok(None) }; Ok(Some(" : "| ");
 }
