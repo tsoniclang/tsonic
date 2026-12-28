@@ -157,5 +157,31 @@ export function printDriver(out: mut<Writer>, row: Driver): void {
     out.text(row.offer);
     out.text("::new(offer);\n        ");
     driverResult(out, row.entries.run, "(listener)");
-    out.text("\n    }\n}\n");
+    out.text("\\n    }\\n");
+    if (out.driver) application(out);
+    out.text("}\\n");
+}
+
+// The common loop is itself an executor-local owner. It exists before
+// the first turn and outlives the last handler and terminal failure.
+function application(out: mut<Writer>): void {
+    out.text("    use std::{cell::RefCell, io::Write, process::ExitCode};\n");
+    out.text("    type End = fn() -> Result<(), Failure>;\n");
+    out.text("    thread_local! { static ENDS: RefCell<Option<Vec<End>>> = const { RefCell::new(None) }; }\n");
+    out.text("    pub(super) fn require(site: &'static str) -> Result<(), Failure> {\n");
+    out.text("        if ENDS.with_borrow(Option::is_some) { Ok(()) }\n");
+    out.text("        else { Err(Failure::new(\"No active executor\".into(), site)) }\n    }\n");
+    out.text("    pub(super) fn at_end(end: End) -> Result<(), Failure> {\n");
+    out.text("        ENDS.with_borrow_mut(|ends| match ends { Some(stack) => stack.push(end), None => unreachable!() });\n");
+    out.text("        Ok(())\n    }\n");
+    out.text("    fn report(error: &Failure) { let _ = writeln!(std::io::stderr(), \"{}\", error); }\n");
+    out.text("    pub(super) fn application(entry: impl Future<Output = Delivery<()>> + 'static) -> ExitCode {\n");
+    out.text("        ENDS.set(Some(Vec::new()));\n");
+    out.text("        let result = enter(entry, Ok, Ok, true, false).and_then(|_| run(|error, _| {\n");
+    out.text("            report(error);\n            Ok(false)\n        }));\n");
+    out.text("        let mut status = match result { Ok(code) => ExitCode::from(code as u8),\n");
+    out.text("            Err(error) => { report(&error); ExitCode::FAILURE }\n        };\n");
+    out.text("        while let Some(end) = ENDS.with_borrow_mut(|ends| match ends { Some(stack) => stack.pop(), None => None }) {\n");
+    out.text("            if let Err(error) = end() { report(&error); status = ExitCode::FAILURE; }\n        }\n");
+    out.text("        ENDS.set(None);\n        status\n    }\n");
 }

@@ -8,12 +8,14 @@ export class Writer {
     surface: boolean;
     direct: boolean;
     report: boolean;
+    driver: boolean;
 
     constructor() {
         this.pieces = createText();
         this.surface = false;
         this.direct = false;
         this.report = false;
+        this.driver = false;
         this.depth = 0;
     }
 

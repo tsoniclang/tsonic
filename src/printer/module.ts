@@ -178,7 +178,27 @@ function provided(out: mut<Writer>, tree: Tree, item: Item): boolean {
     return true;
 }
 
+function driverMain(out: mut<Writer>, item: Start): void {
+    out.text("fn main() -> std::process::ExitCode {\n    tsonic_driver::application(");
+    if (item.mode !== "future") out.text("async { ");
+    if (item.mode === "task" && item.fails) out.text("match ");
+    else if (item.mode !== "task" && item.mode !== "future" && item.fails) out.text("tsonic_runtime::task::Delivery::from(");
+    out.text(item.module);
+    out.text("::");
+    out.text(item.name);
+    out.text("()");
+    if (item.mode === "task") {
+        if (item.fails) out.text(" { Ok(task) => task.wait().await, Err(error) => tsonic_runtime::task::Delivery::Failed(error) }");
+        else out.text(".wait().await");
+    } else if (item.mode !== "future") {
+        out.text(item.fails ? ")" : "; tsonic_runtime::task::Delivery::Delivered(())");
+    }
+    if (item.mode !== "future") out.text(" }");
+    out.text(")\n}");
+}
+
 function start(out: mut<Writer>, item: Start): void {
+    if (out.driver) return driverMain(out, item);
     out.text("fn main() -> std::process::ExitCode {");
     out.depth += 1;
     out.line();
@@ -219,6 +239,7 @@ export function printModule(tree: Tree, publicTypes: Tree | null): string {
         prelude(out, tree, publicTypes);
     }
     if (tree.endpoints) endpoints(out);
+    out.driver = tree.application;
     const driver = tree.driver;
     if (driver !== null) printDriver(out, driver);
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
