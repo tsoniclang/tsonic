@@ -41,7 +41,9 @@ Take a direct return through the same frame operation as other nested inputs. Ta
 
 ## 7. Choices
 
-Use `switch (x)` for a chain of strict equalities against literals on one stable discriminant when each miss goes directly to the next comparison. Preserve the order of cases, including duplicates. Give each arm a block, break after normal completion and preserve default. A break aimed at an enclosing loop cannot become a switch break. Keep the conditional chain if the arm could redirect such a transfer, a comparison has preparation, or the discriminant can change. Visit a flat chain iteratively.
+Only the shared `chain(program, code, nesting, choice)` in part 24 §5 decides which choices test the same stable place with distinct keys. Ask once for each uncovered start. Null keeps ordinary control. Write each original branch and exit in its own scope, including the final miss. Visit alternatives iteratively. Consume exactly the returned prefix for a native `switch`. Leave any following work in the default. No local search for equal operands.
+
+Require a native strict equality with a literal on either side at every case, a direct miss between cases and arms with no risk of capturing a break aimed at an enclosing loop. Preserve the first operand evaluation and its mark. Use one block per case and break on normal completion. Keep ordinary control when a tag has no such native label, a conditional has become a value, a declaration intervenes or an exit could change target.
 
 Keep only the reached arm on a constant condition. Preserve a scope around its declarations. A discarded strict comparison of pure operands has no action. Preserve evaluation of any effectful operands, calls, reads that can fail and checked faults at their original points.
 
