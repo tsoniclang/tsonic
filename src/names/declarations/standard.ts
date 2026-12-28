@@ -80,11 +80,9 @@ export const libraryTask = new Library(23);
 export const librarySequence = new Library(24);
 export const libraryAsyncSequence = new Library(25);
 export const libraryError = new Library(26);
-// A value of a library whose type the library does not say.
-export const libraryUnknown = new Library(27);
-export const libraryBlock = new Library(28);
-export const libraryUnsafeCell = new Library(29);
-export const libraryWord = new Library(30);
+export const libraryBlock = new Library(27);
+export const libraryUnsafeCell = new Library(28);
+export const libraryWord = new Library(29);
 
 // Carrier operations have one declaration each, shared by aliases and re-exports.
 export class Primitive implements ImplicitlyCopyable {
@@ -124,7 +122,7 @@ export const primStore = new Primitive("store", libraryWord, 2, false);
 export const primExchange = new Primitive("exchange", libraryWord, 2, false);
 export const primCompareExchange = new Primitive("compareExchange", libraryWord, 3, false);
 export const primFetchAdd = new Primitive("fetchAdd", libraryWord, 2, false);
-export const standardTypes: uint32 = 31;
+export const standardTypes: uint32 = 30;
 
 export function libraryAt(position: uint32): Library {
     if (position < numericTypes || position >= standardTypes) throw new Error("Expected a library type");
@@ -156,7 +154,6 @@ function libraryInfo(family: Library): LibraryInfo {
     if (family.same(librarySequence)) return new LibraryInfo("Sequence", false, 1);
     if (family.same(libraryAsyncSequence)) return new LibraryInfo("AsyncSequence", false, 1);
     if (family.same(libraryError)) return new LibraryInfo("Error", true, 0);
-    if (family.same(libraryUnknown)) return new LibraryInfo("Unknown", false, 0);
     if (family.same(libraryBlock)) return new LibraryInfo("Block", false, 1);
     if (family.same(libraryUnsafeCell)) return new LibraryInfo("UnsafeCell", false, 1);
     if (family.same(libraryWord)) return new LibraryInfo("Word", false, 1);

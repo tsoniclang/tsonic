@@ -33,14 +33,12 @@ import { Destination, term } from "../places/findings.js";
 import { LeftOut, leftOut, Overloads } from "../inference/overloads.js";
 import { usable, valueSite, callableCore, constructorArity, notMade } from "../collections/members.js";
 import { Pattern } from "../values/patterns.js";
-import { shapeNumber } from "../rows/offers.js";
 import { creates, type ResourceMember, ResourceUse } from "../resources/resources.js";
 import { type Receiver, requiredHeader } from "../inference/interfaces.js";
 import { Callee, classNamed, constructed, PartialCall, WrittenArguments, CallArguments, SuppliedReceiver,
     lastSpread, refuseSpread, wrongCount, sameQuotes, typeCount } from "../inputs/callee.js";
 import { declaredOwner, type Selected } from "../rows/targets.js";
 import { Grant, Explicit } from "../places/transfers.js";
-import { numberNamed, Wrapping } from "../resources/unknowns.js";
 
 function parameterNode(context: Context, declaration: DeclarationId, position: uint32): NodeId {
     return context.bindings.inputNode(context.bindings.definition(declaration), position);
@@ -107,7 +105,7 @@ export class CheckedCall implements ImplicitlyCopyable {
 
 export type Construction = Overloads | DeclaredCall | OpenCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse;
 export type Selection = Overloads | FunctionValue | PartialCall | Collection | SpreadList | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CharacterCall | CheckedCall
-    | Explicit | Pattern | Wrapping;
+    | Explicit | Pattern;
 
 export class Invocation implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -404,20 +402,11 @@ export class Invocation implements ImplicitlyCopyable {
         return ResourceUse.construct(context, target, value, reports);
     }
 
-    // A member of a library type. Only one that gives a number type has a type argument.
     member(context: mut<Context>, rows: TypedRows, callee: NodeId, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
         const count = target.offer.form.expects(this.count());
-        const counted = target.offer.result.shape.same(shapeNumber);
-        if ((!counted && !this.noTypeArguments(syntax, callee, reports)) || !this.runtimeArity(syntax, callee, count, reports)) return null;
-        if (!counted) return ResourceUse.member(context, rows, target, reports);
-        const number = numberNamed(context, callee, this.supplied === null ? null : this.supplied.of(this.call), reports);
-        return number === null ? null : ResourceUse.counted(context, rows, target, number, reports);
-    }
-
-    wrap(context: mut<Context>, name: NodeId, reports: mut<Reports>): Wrapping | null {
-        const wrapping = Wrapping.select(context, name, reports);
-        return wrapping !== null && this.arity(context.bindings.syntax(), name, 1, reports) ? wrapping : null;
+        if (!this.noTypeArguments(syntax, callee, reports) || !this.runtimeArity(syntax, callee, count, reports)) return null;
+        return ResourceUse.member(context, rows, target, reports);
     }
 
     select(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Selection | null {

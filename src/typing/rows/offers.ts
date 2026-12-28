@@ -1,13 +1,11 @@
 import { atomicInteger, atomicValues } from "../../types/builtins/orders.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
-import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindShared, kindUnknown, kindWeak, lengthVaries,
-    hasElements } from "../../types/domains/domains.js";
+import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindShared, kindWeak, lengthVaries, hasElements } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { allowed } from "../../types/relations/keys.js";
 import { type BuiltIn, builtAdd, builtInsert, builtClear, builtCharCode, builtCode8, builtCode16, builtCount, builtErrorText,
     builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtLoad, builtLock, builtPop, builtRemove, builtReserve, builtResize,
-    builtStore, builtExchange, builtUpgrade, builtWeaken, builtPart, builtHalves, builtAsNumber, builtAsText, builtAsTruth,
-    builtIsAbsent } from "../../types/builtins/operations.js";
+    builtStore, builtExchange, builtUpgrade, builtWeaken, builtPart, builtHalves } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -23,12 +21,9 @@ export type { Shape };
 export const shapeNothing = new Shape("nothing");
 // What is inside of the receiver: the element of a list or the payload of a `Shared`.
 export const shapeInside = new Shape("inside");
-// The number type named in the call.
-export const shapeNumber = new Shape("number");
 export const shapeCount = new Shape("count");
 export const shapeCode8 = new Shape("code8");
 export const shapeCode16 = new Shape("code16");
-export const shapeTruth = new Shape("truth");
 export const shapeText = new Shape("text");
 // A part of the receiver.
 export const shapeSlice = new Shape("slice");
@@ -49,9 +44,7 @@ export class Result implements ImplicitlyCopyable {
 
 const nothing = new Result(shapeNothing, false);
 const count = new Result(shapeCount, false);
-const truth = new Result(shapeTruth, false);
 const text = new Result(shapeText, false);
-const maybeText = new Result(shapeText, true);
 
 // How often a member is given something.
 class Takes implements ImplicitlyCopyable {
@@ -132,13 +125,6 @@ function ofElements(types: Types, type: TypeId, name: string): Offer | null {
     return kind.same(kindList) ? ofList(name) : null;
 }
 
-function ofUnknown(name: string): Offer | null {
-    if (name === "asString") return method(builtAsText, none, maybeText);
-    if (name === "asBoolean") return method(builtAsTruth, none, new Result(shapeTruth, true));
-    if (name === "asNumber") return method(builtAsNumber, none, new Result(shapeNumber, true));
-    return name === "isAbsent" ? method(builtIsAbsent, none, truth) : null;
-}
-
 function ofResource(kind: Kind, name: string): Offer | null {
     if (kind.same(kindShared)) return name === "weak" ? method(builtWeaken, none, new Result(shapeObserver, false)) : null;
     if (kind.same(kindWeak)) return name === "upgrade" ? method(builtUpgrade, none, new Result(shapeOwner, true)) : null;
@@ -160,7 +146,6 @@ function named(types: Types, type: TypeId, name: string): Offer | null {
         if (name === "code16") return property(builtCode16, new Result(shapeCode16, false));
         return null;
     }
-    if (kind.same(kindUnknown)) return ofUnknown(name);
     if (hasElements(kind)) return ofElements(types, type, name);
     if (kind.same(kindAtomic) && name === "fetchAdd") {
         const payload = types.kind(types.argument(type, 0));

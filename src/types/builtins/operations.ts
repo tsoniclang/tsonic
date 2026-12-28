@@ -92,7 +92,6 @@ class Family implements ImplicitlyCopyable {
 const familyResource = new Family("resource");
 export const familyList = new Family("list");
 export const familyText = new Family("text");
-const familyUnknown = new Family("unknown");
 export const familyPlace = new Family("place");
 
 // An operation of a type that the language has. Typing, core and a backend name it by its constant.
@@ -182,12 +181,6 @@ export const builtCode8 = new BuiltIn("code8", familyText, reading, fallible);
 export const builtCode16 = new BuiltIn("code16", familyText, reading, fallible);
 
 // A value goes into an `Unknown`. The type of the call is the type of the value.
-export const builtUnknown = new BuiltIn("create Unknown", familyUnknown, given, harmless);
-export const builtAsText = new BuiltIn("as text", familyUnknown, reading, harmless);
-export const builtAsTruth = new BuiltIn("as truth", familyUnknown, reading, harmless);
-// The type of the call is the number that this gives.
-export const builtAsNumber = new BuiltIn("as number", familyUnknown, reading, harmless);
-export const builtIsAbsent = new BuiltIn("is absent", familyUnknown, reading, harmless);
 
 // A value goes into the place, and the call gives back what was there.
 export const builtReplaceValue = new BuiltIn("replace value", familyPlace, changing, harmless);

@@ -33,8 +33,7 @@ import type { Node } from "../../../src/syntax/nodes/node.js";
 import { opAdd, opNegate } from "../../../src/syntax/tokens/operators.js";
 import { type BuiltIn, builtCharCode, builtCode8, builtCode16, builtShared, builtAtomic, builtMutex, builtErrorText, builtWeaken,
     builtUpgrade, builtLoad, builtStore, builtCompareExchange, builtLock, builtCount, builtAdd, builtInsert, builtPop, builtRemove,
-    builtExchange, builtClear, builtReserve, builtResize, builtPart, builtPartToChange, builtUnknown, builtAsText, builtAsTruth,
-    builtAsNumber, builtIsAbsent, builtReplaceValue } from "../../../src/types/builtins/operations.js";
+    builtExchange, builtClear, builtReserve, builtResize, builtPart, builtPartToChange, builtReplaceValue } from "../../../src/types/builtins/operations.js";
 import { convertingTo, modeWrapping, NumericOperation, relationLess } from "../../../src/types/domains/operators.js";
 import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeRow } from "../../../src/types/rows/type-rows.js";
 
@@ -212,11 +211,6 @@ function group2(): boolean {
     return builtin(builtPartToChange, mutablePassing, null, null)
         && builtin(builtPartToChange, mutablePassing, ownedPassing, null)
         && builtin(builtPartToChange, mutablePassing, ownedPassing, ownedPassing)
-        && builtin(builtUnknown, ownedPassing, null, null)
-        && builtin(builtAsText, readPassing, null, null)
-        && builtin(builtAsTruth, readPassing, null, null)
-        && builtin(builtAsNumber, readPassing, null, null)
-        && builtin(builtIsAbsent, readPassing, null, null)
         && builtin(builtReplaceValue, mutablePassing, ownedPassing, null)
         && builtin(builtCharCode, readPassing, null, null)
         && builtin(builtCode8, readPassing, null, null)

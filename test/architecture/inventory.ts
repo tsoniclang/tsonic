@@ -128,7 +128,7 @@ export const portable = [
     "typing/patterns/elements.ts", "typing/patterns/records.ts", "typing/places/pattern-sources.ts", "typing/patterns/steps.ts", "typing/values/patterns.ts", "typing/values/peers.ts", "typing/places/places.ts", "typing/values/quotations.ts", "typing/calls/quoting.ts",
     "typing/collections/record-parts.ts", "typing/expressions/records.ts", "typing/branches/releases.ts", "typing/context/requests.ts", "typing/resources/resources.ts", "typing/places/return-places.ts", "typing/rows/returned.ts", "typing/bodies/settling.ts", "typing/places/shared-fields.ts", "typing/values/slices.ts", "typing/calls/solutions.ts", "typing/expressions/spine.ts", "typing/patterns/splits.ts", "typing/collections/spread.ts", "typing/expressions/stack.ts",
     "typing/rows/statements.ts", "typing/inputs/static.ts", "typing/resources/suspension.ts", "typing/statements/switches.ts", "typing/rows/targets.ts", "typing/expressions/tasks.ts",
-    "typing/places/transfers.ts", "typing/context/trials.ts", "typing/inference/unions.ts", "typing/resources/unknowns.ts", "typing/statements/updates.ts", "typing/statements/value-cases.ts",
+    "typing/places/transfers.ts", "typing/context/trials.ts", "typing/inference/unions.ts", "typing/statements/updates.ts", "typing/statements/value-cases.ts",
     "typing/calls/waiting.ts",
     "verify/checks/occupants.ts", "verify/checks/occupancy.ts",
     "verify/places/chains.ts", "verify/places/conflicts.ts",

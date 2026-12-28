@@ -98,7 +98,7 @@ test("LINK08 compares the promises available for legal generic arguments", () =>
     assert.ok(mismatch.diagnostics.some(d => d.code === "LINK08"), JSON.stringify(mismatch.diagnostics));
 });
 
-test("a handle crossing into Unknown needs its own sharing promise", () => {
+test("a handle in a shared class needs its own sharing promise", () => {
     for (const [claim, accepted] of [["Unsafe<Send>", false], ["Unsafe<Sync>", true]]) {
         const p = api.createProject(false);
         api.limitSource(p, 20, 1000000, 100000, 100);
@@ -107,8 +107,11 @@ test("a handle crossing into Unknown needs its own sharing promise", () => {
         const source = `import { Unsafe } from "lang:unsafe";
             import { Send, Sync, Copy } from "lang:capabilities";
             export declare class Handle implements Copy, ${claim} {}`;
-        const main = `import { Handle } from "./platform"; import { Unknown } from "lang:interop";
-            export function run(value:Handle):Unknown { return Unknown.from(value); }`;
+        const main = `import { Handle } from "./platform"; import { Sync } from "lang:capabilities";
+            export class Box implements Sync {
+                readonly value: Handle;
+                constructor(value: Handle) { this.value = value; }
+            }`;
         api.addModule(p, "app", "main.ts", Buffer.from(main));
         api.addRoot(p, "app", "main.ts");
         api.addModule(p, "app", "platform.ts", Buffer.from(source));
@@ -118,6 +121,6 @@ test("a handle crossing into Unknown needs its own sharing promise", () => {
         const result = api.checkSource(p);
         const details = JSON.stringify([result.issue, result.diagnostics, result.limit]);
         if (accepted) assert.ok(result.program, details);
-        else assert.deepEqual(result.diagnostics.map(d => d.code), ["UNKNOWN01"], details);
+        else assert.deepEqual(result.diagnostics.map(d => d.code), ["CAP03"], details);
     }
 });

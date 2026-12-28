@@ -163,9 +163,6 @@ export class Calls {
         if (context.bindings.indexFactory(invocation.call) !== null) {
             const selected = invocation.factory(context, callee, reports);
             this.arguments(context, rows, invocation, selected, reports);
-        } else if (is<CoreDeclaration>(binding) && binding.hasMembers()) {
-            const selected = invocation.wrap(context, name, reports);
-            this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
             const family = member(context, binding.owner, name, null, reports);
             if (family !== null && fixed(context, family)) {

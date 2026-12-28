@@ -5,8 +5,7 @@ import type { CoreDeclaration } from "../../names/declarations/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32, domainUInt64,
     domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice,
     libraryShared, libraryWeak, libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
-    libraryError, libraryUnknown, NumericDomain, libraryBlock, libraryUnsafeCell, libraryWord, domainAt, libraryAt, numericTypes,
-    standardTypes, Library } from "../../names/declarations/standard.js";
+    libraryError, NumericDomain, libraryBlock, libraryUnsafeCell, libraryWord, domainAt, libraryAt, numericTypes, standardTypes, Library } from "../../names/declarations/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
     readonly position: uint32;
@@ -61,7 +60,6 @@ export const kindTask = new Kind(libraryTask);
 export const kindSequence = new Kind(librarySequence);
 export const kindAsyncSequence = new Kind(libraryAsyncSequence);
 export const kindError = new Kind(libraryError);
-export const kindUnknown = new Kind(libraryUnknown);
 export const kindBlock = new Kind(libraryBlock);
 export const kindUnsafeCell = new Kind(libraryUnsafeCell);
 export const kindWord = new Kind(libraryWord);

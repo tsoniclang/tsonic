@@ -7,8 +7,8 @@ import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domain
     Primitive, libraryBlock, libraryUnsafeCell, libraryWord, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd,
     primTransfer, primSlide, primFree, primEnclose, primOpen, primExclusive, primAccess, primInspect, primInit, primLoad, primStore,
     primExchange, primCompareExchange, primFetchAdd, libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence,
-    libraryAsyncSequence, libraryError, libraryUnknown, NumericDomain, Library, ThreadCapability, TransferCapability, PlainCapability,
-    plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
+    libraryAsyncSequence, libraryError, NumericDomain, Library, ThreadCapability, TransferCapability, PlainCapability, plainStorage,
+    sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
@@ -151,9 +151,6 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         return is<Primitive>(meaning) ? meaning : null;
     }
 
-    // Whether a member can stand after the name.
-    hasMembers(): boolean { return this.denotes(libraryUnknown); }
-
     private qualifier(expected: Qualifier): boolean {
         const meaning = this.meaning;
         return is<Qualifier>(meaning) && meaning.same(expected);
@@ -190,7 +187,7 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
 export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
     const meaning = binding.meaning;
-    if (is<Library>(meaning)) return meaning.constructible() || binding.hasMembers() ? binding : null;
+    if (is<Library>(meaning)) return meaning.constructible() ? binding : null;
     return is<Qualifier>(meaning) || binding.isCapability() ? null : binding;
 }
 
@@ -251,7 +248,6 @@ export class CoreCatalog {
         this.declare(librarySequence, "lang:sequences");
         this.declare(libraryAsyncSequence, "lang:sequences");
         this.declare(libraryError, "lang:basics");
-        this.declare(libraryUnknown, "lang:interop");
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");

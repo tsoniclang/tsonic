@@ -44,16 +44,16 @@ test("language exports keep their identity through aliases, stars and namespaces
     check(begin('import { Task as Job } from "lang:basics"; export function f(x: owned<Job<string>>): Task<string> { return move(x); }'));
     check(begin('import type { int32 as I } from "lang:numbers"; export function f(): I {return I(2);}', []), "LINK06");
     check(begin('import { Map } from "lang:missing";'), "LINK07");
-    check(begin('import { Map } from "lang:text";'), "LINK03");
+    check(begin('import { Map } from "lang:collections";'), "LINK03");
     check(begin('import { Slice as View } from "lang:collections"; export function f(x: View<string>): uint32 { return x.len(); }'));
     check(begin('import { reference as ref } from "lang:classes"; @ref export class C { constructor() {} }'));
     check(begin('export function f(x: Position): void {}'), "BIND02");
-    check(begin('export function f(x: Position): void {}', ["lang:text"]));
+    check(begin('export function f(x: Position): void {}', ["lang:text"]), "LINK07");
     check(begin('export function f(): uint32 {return 1;}', []), "BIND02");
     check(begin('export function f(x: string[]): string[] {return [];}', []));
     check(begin('export function f(x: bfloat16): void {}'), "BIND02");
     check(begin('export function f(x: bfloat16): void {}', ["lang:defaults", "lang:numbers"]));
-    check(begin('export function f(x: Unknown): void {}', ["lang:all"]));
+    check(begin('export function f(x: Unknown): void {}', ["lang:all"]), "BIND02");
     check(begin('export function f(): void {}', ["lang:unsafe", "lang:unsafe"]), "LINK07");
     check(begin('export function f(): void {}', ["lang:none"]), "LINK07");
     assert.ok(api.reservedLibraryReason("lang:all"));
@@ -76,13 +76,13 @@ test("automatic imports compete only at use and an explicit import wins", () => 
         api.mapModule(p, "app", "other", "pkg", "m");
         return p;
     }
-    const other = "export class Map { constructor() {} }";
-    const use = "export function f(x: Map<string, string>): void {}";
+    const other = "export class Slice { constructor() {} }";
+    const use = "export function f(x: Slice<string>): void {}";
     check(competing("export function f(): void {}", other));
     check(competing(use, other), "LINK02");
-    check(competing('import { Map } from "lang:collections"; ' + use, other));
-    check(competing(use, 'export { Map } from "lang:collections";'));
-    check(begin('import { Map } from "./n"; ' + use, [], { "n.ts": 'export { Map };' }), "LINK03");
+    check(competing('import { Slice } from "lang:collections"; ' + use, other));
+    check(competing(use, 'export { Slice } from "lang:collections";'));
+    check(begin('import { Slice } from "./n"; ' + use, [], { "n.ts": 'export { Slice };' }), "LINK03");
 });
 
 const attrs = 'import { attr, inline, deprecated } from "lang:attributes"; ';
@@ -167,7 +167,7 @@ characters(true, {
   shorts:'export function a(c: char): uint16 {return c.code16;}',
   charWord:'export function a(): uint16 {return char("é").code16;}',
   narrowedCode:'export function a(): uint16 {return uint16(char("😀").code);}',
-  position:'import { Position } from "lang:text"; export function a(p: Position): uint32 | null {return p.code;}',
+  position:'class Position { code: uint32; constructor(c: char) { this.code = c.code; } } export function a(p: Position): uint32 {return p.code;}',
   generic:'function same<T>(n: owned<T>): T {return move(n);} export function a(): char {return same<char>(char("界"));}',
   alone:'export function a(): string {return ",";}',
   overload:'function show(c: char): int32 { return 1; } function show(t: string): int32 { return 2; } export function a():int32 {return show(",")+show(char(","));}',
@@ -179,7 +179,7 @@ characters(true, {
   evalOverload:'function show(c:char):int32{return 1;} function show(s:string):int32{return 2;} function check():boolean {if(show(",")!==2 || show(char(","))!==1)throw new Error("choice"); return true;}const ok=check();export function a():boolean{return ok;}',
   array:'export function a():char {const x:char[]=[char("😀")];return x[0];}',
   zero:'export function a():char {const x=new char[2]();return x[0];}',
-  map:'export function a(c:char):boolean {let m=new Set<char>();m.add(c); return m.has(c);}',
+  collection:'export function a(c:char):boolean {const letters: char[] = [c]; return letters[0] === c;}',
   evalFixed:'const x=char("😀"); export function a():char{return x;}',
   evalRange:'function check():boolean {for(const c of "😀"){try {const n=c.code16;} catch(e){return true;}}throw new Error("range");} const ok=check(); export function a():boolean{return ok;}',
   evalShort:'function u(c:char):uint16{return c.code16;} function check():boolean {if(u(char("é"))!==233)throw new Error("range");try {const n=u(char("😀"));}catch(e){return true;}throw new Error("not caught");} const ok=check(); export function a():boolean{return ok;}',

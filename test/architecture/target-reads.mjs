@@ -38,12 +38,12 @@ allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domai
     domainFloat16 domainBFloat16 domainFloat32 domainFloat64 numericTypes domainAt Library libraryArray libraryList
     librarySlice libraryIndex libraryShared libraryWeak libraryAtomic libraryMutex libraryGuard libraryTask
     librarySequence libraryAsyncSequence libraryError
-    libraryUnknown standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
+    standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
     shareable TransferCapability copyable implicitlyCopyable`);
 allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
     kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindShared kindWeak kindAtomic kindMutex
     kindGuard kindTask kindSequence kindAsyncSequence kindError
-    kindUnknown kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
+    kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
     kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
     produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`);
@@ -62,7 +62,7 @@ allow("types/builtins/operations", `Family Inputs familyList familyText familyPl
     builtPartToChange builtHalves builtHalvesToChange
     builtCharacter builtCharCode builtCode8 builtCode16
 
-    builtUnknown builtAsText builtAsTruth builtAsNumber builtIsAbsent builtReplaceValue ElementUse
+    builtReplaceValue ElementUse
     BuiltIn`);
 allow("core/storage/block", `Block`);
 allow("core/storage/constant", `StaticConstant ScalarConstant TextConstant AbsentConstant AggregateConstant ChangedElement FilledConstant

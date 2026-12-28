@@ -5,8 +5,8 @@ import { Routine, Field } from "../../syntax/nodes/declaration.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
 import { kindChar, kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
     kindStaticValue, kindTypeConstructor, kindRecord, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindBlock,
-    kindUnsafeCell, kindWord, kindUnknown, produces, type Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindNever,
-    kindString, numeric } from "../../types/domains/domains.js";
+    kindUnsafeCell, kindWord, produces, type Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindNever, kindString,
+    numeric } from "../../types/domains/domains.js";
 import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
 import type { Declaration, DeclarationId } from "../../names/declarations/declaration.js";
 import { type TypeId } from "../../types/rows/type-rows.js";
@@ -317,8 +317,7 @@ class Derivation {
             } else if (kind.same(kindCallable) || kind.same(kindInterface)) {
                 if (!types.threadQualified(type, capability)) return false;
             } else if (produces(kind) || kind.same(kindGuard) || kind.same(kindSelf) || kind.same(kindWildcard)
-                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)
-                || kind.same(kindUnknown)) {
+                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)) {
                 return false;
             } else if (!free(kind)) throw new Error("Missing thread transfer rule for this kind of type");
         }

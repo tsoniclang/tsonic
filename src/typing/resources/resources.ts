@@ -10,8 +10,8 @@ import { type Primitive, primAllocate, primCapacity, primPut, primRead, primEdit
     primEnclose, primOpen, primExclusive, primAccess, primInspect, libraryAtomic, libraryMutex, libraryShared } from "../../names/declarations/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { Kind, kindAbsence, kindBoolean, kindGuard, kindShared, kindString, kindUInt8, kindUInt16, kindUInt32, kindVoid, kindWeak,
-    libraryKind, kindSlice } from "../../types/domains/domains.js";
+import { Kind, kindAbsence, kindGuard, kindShared, kindString, kindUInt8, kindUInt16, kindUInt32, kindVoid, kindWeak, libraryKind,
+    kindSlice } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit, builtBlockTake, builtBlockEnd,
     builtBlockTransfer, builtBlockSlide, builtBlockFree, builtCellEnclose, builtCellOpen, builtCellExclusive, builtCellAccess,
@@ -25,7 +25,7 @@ import { Arrival, type ExpressionId, Faulty, Payload, type TypedExpression } fro
 import { Rights } from "../rows/field-rows.js";
 import { Destination } from "../places/findings.js";
 import { type Form, type Offer, type Result, type Shape, shapeCount, shapeCode8, shapeCode16, shapeGuard, shapeInside, shapeNothing,
-    shapeNumber, shapeObserver, shapeOwner, shapeText, shapeTruth, shapeSlice } from "../rows/offers.js";
+    shapeObserver, shapeOwner, shapeText, shapeSlice } from "../rows/offers.js";
 import { writtenType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 import { shown } from "../inference/interfaces.js";
@@ -73,15 +73,13 @@ function plainKind(shape: Shape): Kind | null {
     if (shape.same(shapeCount)) return kindUInt32;
     if (shape.same(shapeCode8)) return kindUInt8;
     if (shape.same(shapeCode16)) return kindUInt16;
-    if (shape.same(shapeTruth)) return kindBoolean;
     return shape.same(shapeText) ? kindString : null;
 }
 
-// The type that a shape stands for. `base` is the receiver, or the type in front of a member without one.
+// The type that a shape stands for on the receiver.
 function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
     const plain = plainKind(shape);
     if (plain !== null) return context.headers.types().existingPrimitive(plain);
-    if (shape.same(shapeNumber)) return base;
     const inside = context.headers.types().argument(base, 0);
     if (shape.same(shapeInside)) return inside;
     if (shape.same(shapeSlice)) return applied(context, kindSlice, inside);
@@ -158,19 +156,6 @@ function workOf(context: mut<Context>, form: Form, type: TypeId): Work {
     const one = first === null ? null : Destination.builtIn(formed(context, first, type));
     const two = second === null ? null : Destination.builtIn(formed(context, second, type));
     return new Work(form.operation, new Expected(one, two, null));
-}
-
-// The receiver of a member.
-class Subject implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly node: NodeId;
-    readonly receiver: ExpressionId | null;
-
-    constructor(type: TypeId, node: NodeId, receiver: ExpressionId | null) {
-        this.type = type;
-        this.node = node;
-        this.receiver = receiver;
-    }
 }
 
 // The type of values that is written here.
@@ -300,21 +285,10 @@ export class ResourceUse implements ImplicitlyCopyable {
                 return null;
             }
         }
-        return ResourceUse.of(context, target.offer, new Subject(base.type, base.node, target.receiver), reports);
-    }
-
-    // A member of a value whose call names a number type.
-    static counted(context: mut<Context>, rows: TypedRows, target: ResourceMember, number: TypeId, reports: mut<Reports>): ResourceUse | null {
-        const base = rows.expressions.at(target.receiver);
-        return ResourceUse.of(context, target.offer, new Subject(number, base.node, target.receiver), reports);
-    }
-
-    private static of(context: mut<Context>, offer: Offer, subject: Subject, reports: mut<Reports>): ResourceUse | null {
-        const type = subject.type;
-        const result = resulting(context, offer.result, type, subject.node, reports);
+        const result = resulting(context, target.offer.result, base.type, base.node, reports);
         if (result === null) return null;
-        const work = workOf(context, offer.form, type);
-        return new ResourceUse(work, type, result, subject.receiver, null);
+        const work = workOf(context, target.offer.form, base.type);
+        return new ResourceUse(work, base.type, result, target.receiver, null);
     }
 
     // The type that is expected of the argument at this node, before it is known.
