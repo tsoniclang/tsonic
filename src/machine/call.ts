@@ -2,6 +2,7 @@ import type { Layout } from "../layout/layout.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { bodyExecutor } from "./driver.js";
 import type { Slot } from "@core/storage/slot";
+import type { Body } from "@core/bodies/body";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { Call } from "@core/operations/call";
@@ -38,7 +39,7 @@ function lower(program: Program, ending: Ending, target: MachineTarget, id: Oper
     // Other typed operations select their representation by element.
     let kind = program.types.kind(type);
     if (is<ListAction>(op) && is<AppendOwned>(op.action)) {
-        const body = ending.code.body;
+        const body: borrow<Body> = ending.code.body;
         const call = body.row(id).operation;
         if (!is<Call>(call)) return null;
         const source = body.taken(body.at(call.inputs, 2));

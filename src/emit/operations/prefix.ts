@@ -215,7 +215,7 @@ function grow(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, a
     }
     if (!is<Call>(op)) throw new Error("Missing prefix append");
     const call = op.target;
-    if (!is<BuiltInTarget>(call)) throw new Error("Expected a list append");
+    if (!is<MachineTarget>(call) || !is<ListAction>(call.operation)) throw new Error("Expected a list append");
     const arm = program.types.kind(type).same(kindUnion) ? tag(forms, type, call.type, false) : null;
     return new Grow(old, next, at.active, arm, at.elements);
 }
