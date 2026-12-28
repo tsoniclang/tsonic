@@ -679,3 +679,13 @@ Restore reads that record for the call only. Both operations may fail
 with their native OS error. Neither re-enters Tsonic. The serialized
 caller owns the checks and lifetimes of §S4. Make only these two entries
 pub for rustdoc. Keep the handler private and its bytes unchanged.
+
+### S2.3. Operation selection and nullable OS errors
+
+Use explicit system branches for inotify versus kqueue and for
+Linux-only control-message sizes and flags. Read raw_os_error once.
+Narrow a present code before comparing it with an OS constant.
+Absence never identifies a retry, a missing watch, a finished child
+or a terminal without dimensions. Propagate the original error in
+that case. Apply the rule to files, sockets, workers, child status,
+signals, terminals and priorities. Check both platforms separately.
