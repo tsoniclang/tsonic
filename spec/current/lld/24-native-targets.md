@@ -9,6 +9,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | File | Owns | Excludes |
 | --- | --- | --- |
 | program/reads/construction | Prove complete first stores in block order | Grouping native arguments |
+| program/reads/chain | Prove a common observation and distinct alternatives of consecutive choices | Native case labels or jumps |
 | program/reads/guard | Identify a checked loop guard at its original phase | Choosing native loop syntax |
 | program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
 | program/targets/selection/selection | Resolve entry requests and construct one selection | Choosing the public platform facade |
@@ -38,7 +39,7 @@ These are internal interfaces between shared and the writers. They are not a pub
 | `base` and `platform` | Numeric domains, text, identity, immutable runs, containers, diagnostics and the platform operations needed to write source. No route from a container to a program builder. |
 | `types` and `core` | Only the identifiers, enums, operation, operand, signature, checked body, result and storage row types of part 0, the closed type forms of part 1, the tests on those forms and the operation constants of part 0. Read a row only through its body or Program. No construction of a verified row. |
 | `program/rows` | Program and the return types of the queries of part 0 sections 6 and 7. A read-only projection of those fields. No mutation of the source tables. |
-| `program/reads` | Operation order, block and slot enumeration, source origins, Fillers, Outline, SlotAccess, the [placement view](program/construction-and-queries.md#placement-at-one-use) and the loop guard of section 5. Read ordered operation and action uses. They cannot grant a loan or add a destination. |
+| `program/reads` | Operation order, block and slot enumeration, source origins, Fillers, Outline, SlotAccess, the [placement view](program/construction-and-queries.md#placement-at-one-use) and the loop guard and ordered choices of section 5. Read ordered operation and action uses. They cannot grant a loan or add a destination. |
 | `program/targets/releasing`, `program/targets/shared-owners` | Construct `Releasing(program, selected, own)` and `SharedOwners(program, selected)` for the same selection. Read has, throws, hookThrows, group and reached, cross respectively. |
 | `program/targets` | The read-only kernel plan of part 25 for selected launches and the selection and facts below and their projections. Only a selected program supplies checked results. The writer supplies entries, marked external uses, storage needs and its available links. |
 | Shared queries for loans, names and target access | LoanFlow, LoanSources, the projection and crossing queries of part 0, selected public names, checked attributes and the operations allowed by parts 27 to 30. No target invokes verification, typing, lowering, instance creation or the evaluator to replace an answer. |
@@ -327,6 +328,18 @@ For every possible context check the starts including empty boundaries. Normal t
 
 A Body guard gives `while (a < b)` when the step is empty. A Step guard gives the test of a do-loop. A surviving continue from the body must run the step, including its test. A continue from the step goes to the body. Keep any preceding step work and all outer jumps. If the native header cannot do this, keep the explicit test and break. A null answer gives the same fallback. No writer recovers a guard from printed statements.
 
+### Ordered choices
+
+    chain(code: Verified, nesting: Nesting, choice: OperationId) → Chain?
+    Chain.count() → uint32
+    Chain.at(i) → Branch { choice: OperationId, test: OperationId, value: PlaceId,
+                           key: ConstantId | TypeId, body: Block }
+    Chain.otherwise: Block
+
+Ask at a reached Choose before writing any arm. The answer permits one observation at the first test. Follow successive no arms in order. Require at least two equalities of one whole number, truth or text against distinct constants in one domain, or tests of distinct single closed tags of one union. Compare keys by value, tags by type. Require the same stable place, allowing only single-use silent copies and predicates with placement permission. No call, write, failure, release, flag change, exit, wait or change of pending context may intervene on a miss. Check every possible start. Stop before an unproved suffix and retain it as the default.
+
+Each branch keeps its original yes block. Read its entries and exits from the original Choose, block, starts and answers, including empty blocks. The last no edge enters otherwise. Preserve all arm work and exits. A writer decides whether its equality, labels, breaks and scope rules allow this form. Otherwise it keeps the original branches. It cannot reconstruct this proof from emitted code.
+
 ## 6. Tasks and sequences
 
 **Creation and closing rights**
@@ -356,7 +369,7 @@ The exact recursion group gives the group of bodies that call each other so that
     ReadyTasks.at(body: uint32, wait: OperationId) → Immediate?
     Immediate { call: OperationId, callee: uint32, requiresInlineResume: boolean }
 
-`program/targets/control/ready` takes the selected BodyList. The answer is a **must** proof for this Call and Await only. It has two parts.
+`program/targets/control/ready` takes the selected BodyList. Bound the wait identity by the full structural operation count of its body (`allOperations`). An out-of-range identity is invalid. A valid unreached operation gives no proof. The answer is a **must** proof for this Call and Await only. It has two parts.
 
 1. **Immediate consumption.** From the reached Await follow the unique maker to a direct task call with a known frame body. Require the callee form to have waits and no yields. A synchronous function returning a task has no such frame body. On every successful call path this Await must take the result once in the same block and round. Permit only single-use whole temporary forwarding with no other observation, change, cleanup, failure, exit or pause between them. Check the ordered uses, actions and successors in every context. A saved task used later and a background transfer give no proof.
 2. **Completion at the call.** Start with known task bodies having no reached operation that can suspend. Whenever the call returns, its task has completed, possibly with an execution error. Set requiresInlineResume to false for these bodies. Extend the set only to bodies whose every possible suspension is an Await satisfying rule 1 with a callee already in the set. Mark those additions as requiring inline resumption of completed awaits. Include waits on exceptional and finalizer paths. A waiting producer request, an unknown dependency or a cycle without proof stays out. Compute the least set once. For each body count unproved awaits and revisit only its callers when that count reaches zero. Frame containment supplies no evidence of completion.

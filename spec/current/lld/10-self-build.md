@@ -72,10 +72,14 @@ The shared inspector in `test/architecture/rules.ts` checks verified-body reader
 
 | Generation | Written by | Equal to |
 | --- | --- | --- |
-| 0 | the released compiler, from the current sources | nothing: another compiler wrote the text |
+| 0 | the pinned seed, from the current sources | nothing: another compiler wrote the text |
 | 1 | generation 0 | nothing: it is the first text of the current compiler |
 | 2 | generation 1 | generation 1, in each byte |
 | 3 | generation 2 | generation 2, in each byte |
+
+Pin one seed version. Update it at each release. Between releases change it only when the compiler or the common layer itself needs a new form. In either case make the update a separate step after all tests pass and generations 1, 2 and 3 agree byte for byte. Include the emitted common layer in both comparisons. There is no separate build of that layer.
+
+Until the update, both sets of sources use only forms the seed accepts. For example, the compiler can first learn to check and emit `compareExchange`. The common layer can call it only after a seed with that support is in place.
 
 Each step runs in a new process and writes a new folder. Generation 1 shows that the current compiler accepts its sources. Generation 2 shows that the code it emitted works: it did a complete check and emission. Generation 3 shows that the text no longer changes.
 
@@ -96,7 +100,7 @@ the contract bytes and the digest of each existing generation.
 
 - A source of the compiler is not changed to avoid a defect of the compiler. A source that a language rule refuses is changed, and the commit names the rule.
 - A cause that the self build finds gets a case in the corpus, with a source of a few lines, before or with its correction. The self build is too large to show a cause.
-- The released compiler is used for generation 0 only. When a release is made from generation 2, it takes this place.
+- Use the pinned seed for generation 0 only. Take its replacement from generation 2 under section 2.
 
 ## 4. Measurement
 
