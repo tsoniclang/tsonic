@@ -192,7 +192,7 @@ the calling process. Restrict each unsafe acknowledgement to that call.
 Read other system data only through checked declarations. No hand-coded
 native package or unreviewed pointer conversion.
 
-## 11. Opening files and observing paths
+## 11F. Opening files and observing paths
 
 In src/fs.ts give OpenOptions the seven bits of the fs contract, in
 order read, write, create, truncate, append, create_new and O_SYNC.
@@ -269,3 +269,80 @@ honor the original timeout on the first call. After EINTR retry even if
 the remainder is zero. Keep negative waits indefinite. Check every
 nonzero returned event mask, including descriptor errors. Test §8 with
 multiple claims on one endpoint and a partial read into a larger buffer.
+
+## N1. Network records and name service
+
+Use the data of common/LLD-network.md §6.3 in src/network/types.ts.
+The platform has no dependency on common. Keep the representation in
+one place per selected supplier. The immutable options carry no policy.
+A packet owns all its bytes and the sender address.
+
+Share one conversion between name service and sockets. Form a zeroed
+sockaddr_in or sockaddr_in6 for a numeric host. Use the Rust IP parsers
+and formatters. Keep the port and address bytes in network order, the
+IPv6 scope in host order. A Unix address uses the offset of sun_path
+plus the actual UTF-8 byte count and a terminator for a filesystem path.
+Preserve every byte of a Linux abstract name including its leading zero.
+Reject oversized names, embedded path zeros, unsupported families and
+invalid UTF-8. An unnamed Unix socket has empty text. Set the Darwin
+length fields. Use the native field types and sizes for the selected OS.
+
+Restrict record loans to the call. An output address has initialized
+sockaddr_storage capacity and a mutable length initialized to that
+capacity. Check the reported length and family before projecting the
+matching record. A short Unix result exposes only the returned path
+bytes. Never publish native storage, pointers, padding or a borrowed name.
+
+In address.ts call if_nametoindex for a named scope. Build CStrings
+for the host and decimal port. Translate 0, 4, 6 to the system families
+and 8, 16, 32 to AI_V4MAPPED, AI_ALL, AI_ADDRCONFIG. Set the socket
+kind and AI_NUMERICSERV. Walk getaddrinfo results in order, copying
+each address during the loan. Release the entire successful list once
+in finally, even on conversion failure. For getnameinfo require the host
+name and allow the system service or decimal fallback. Decode both
+bounded zero-terminated results before returning. Keep resolver codes
+separate from errno. Capture last_os_error immediately on EAI_SYSTEM
+or a failed interface query. Common owns blocking and name policy.
+
+Check both families, a named zone, scopes on reply, the three hint bits,
+reverse lookup without a name, an unknown service, a zero-length local
+address, maximum abstract and pathname lengths and failing conversion
+halfway through a list. The checked Rust writer needs the linked record
+and bounded variant loan facts, including the OS-specific layout.
+
+## N2. Sockets and options
+
+In src/network/socket.ts create the requested stream or datagram, and
+accept into a fresh owner. Linux uses SOCK_NONBLOCK and SOCK_CLOEXEC
+on creation and accept4. On Darwin set close-on-exec and nonblocking
+before publication and suppress SIGPIPE on the socket. Move each fresh
+descriptor into a File immediately. On setup failure Rust drops the
+File. Never adopt an observed descriptor. Use §9 leases throughout a
+call, including conversion of a returned value and option sequences.
+No target wait, task or private identity table belongs here.
+
+Bind, listen and shut down writing directly. Accept returns null on
+would-block. Stream connect returns false only for pending connection
+and true on immediate success. After readiness read SO_ERROR once.
+Throw its value as the original I/O error. A datagram sets a peer by
+connect or clears it with AF_UNSPEC. Read local or peer name with N1.
+Receive one packet into a bounded initialized buffer. Preserve the
+sender and an empty payload. Reject truncation. Send exactly the data
+slice with or without a destination and fail a short successful count.
+Return null on receive or false on send only for would-block. All other
+errors preserve the native cause. Common owns retries and waiting.
+
+Use typed options in options.ts. Distinguish address and port reuse,
+IPv6-only, TCP no-delay, reset by enabled zero linger, keepalive with
+idle delay in whole seconds, broadcast, send and receive capacity.
+Read the actual kernel capacity. Choose IPv4 or IPv6 for hop limits,
+multicast loopback and membership from the socket family. Use the
+IPv4 local address or IPv6 interface scope for group membership. Never
+silently substitute the default for a requested specific interface.
+Check option lengths and integer ranges. Retain no pointers.
+
+Check connect in both completion modes including refused connections,
+read after half-close, empty accept, descriptor retirement, failed setup,
+peer disconnect, empty and maximum packets, short writes, both buffer
+directions, multicast families and rejected interface selectors. The
+writer must select the platform-specific declarations before linking.

@@ -86,3 +86,38 @@ slot into a RawFileDescriptor. The standard channels borrow process
 descriptors. Retiring a channel cancels its registrations without
 closing the process descriptor. Check descriptor reuse, retirement with
 a live read, cancellation and independent executors in the joint run.
+
+## 5. Mixed system calls and endpoint retirement
+
+Use the generated typed reader for the nonlocal cases of a mixed
+operation. Keep reader modules under `src/host` with the module path
+and operation names of the input contract. A reader supplies the
+matching result shape. No handwritten payload, symbol or status mapping.
+
+- `process.identityNumber` calls `std.os.getuid` for the real user.
+  That call widens the unsigned 32-bit result to Int. Convert it back
+  without interpreting the high bit as a sign. Other credentials
+  require the generated process reader.
+- `process/native.terminal` rejects negative descriptors. Use
+  `std.os.isatty` to return null without a size query on a nonterminal.
+  A terminal needs the service to query its size. Use the result of
+  that query, including a subsequently closed terminal and an unknown
+  size. Never substitute zero columns or rows.
+- `io.standard` and `io.close` use the checked runtime roles of part 16.
+  Standard takes only 0 through 2. Retirement invalidates the turn
+  before use of the underlying resource can end. A local owner closes
+  its file once after the last lease. A borrowed descriptor is never
+  closed. A service endpoint is retired by the service.
+- Sequential reading on a local file requires a live local file loan.
+  A read through a service slot uses the generated read, even for a
+  null position. A local poll number cannot stand in for a file loan.
+  Positioned reads, write progress and errors require the service.
+  Do not replay an interrupted partial operation or guess an errno.
+- Use the generated clock for both branches. In Mojo 1.3.0
+  `std/time/time.mojo` lines 54–83 drop the status of clock_gettime
+  and do not check signed nanosecond overflow.
+
+Check a redirected channel, retirement of an adoption followed by
+another adoption, a terminal without a size, a partial read, EOF and
+the four identity combinations. Verify both clocks at the signed
+boundary, including a failing host observation.
