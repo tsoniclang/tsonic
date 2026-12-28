@@ -301,3 +301,28 @@ for a negative input or its negation otherwise by 2 + m. The binding
 selects the device variant. Keep the other native tanh calls and the
 single fused operation for fma. Check both zero signs, small arguments,
 infinities, NaN and the saturation tails against the original formula.
+
+### Inputs to the ordinary device functions
+
+In common/src/gpu use position for coordinates and lane selection,
+cooperate for masked wave operations, group for the group phases,
+access for the bounds decision and math for the single precision
+NVIDIA formula. Keep this separation below the existing public entries.
+
+Only the selected binding has the view's count, the site's allocation,
+the note and the address operations together. Give the ordinary
+functions typed operations for reads, writes and atomics on that
+specific storage. Calling a free function with an invented count
+must never give unchecked access to arbitrary Cells. No ordinary
+helper grants this authority. Use the original physical width and
+one ballot before lane selection. Get first and last participants
+from trailing and leading zeros of the nonempty 64-bit mask.
+A single lane has its own value as the first. Never shift by 64.
+The ordered join calls its combine in increasing lane order.
+
+On NVIDIA the selected MAX 26.8 device implementation refuses
+sin(float64) and cos(float64). Report the operation, precision
+and target at the requesting call before emitting an unusable
+kernel. Do not change precision or synthesize a formula. This
+restriction concerns the two device bindings alone. Retain both
+ordinary overloads, other targets and the host calls.
