@@ -62,6 +62,11 @@ export function deviceForm(link: mut<Link>, type: TypeId): Id<Type> {
     const known = link.gpu.forms.lookup(type.position, 0);
     if (known !== null) return new Id<Type>(known);
     const host = valueType(link, type);
+    // Packed Plain classes must have exactly the host storage and stride.
+    if (link.program.packed(type) !== null) {
+        link.gpu.markPacked(host.position);
+        return host;
+    }
     const layout = link.program.classLayout(type);
     if (layout !== null && layout.form.encoded) {
         const form = link.plain(new Associated(host, "DeviceType"));

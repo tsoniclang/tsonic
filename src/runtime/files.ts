@@ -6,6 +6,7 @@ export const numberTextFile = "tsonic_runtime.number_text";
 export const textFile = "tsonic_runtime.text";
 export const positionFile = "tsonic_runtime.position";
 export const blockFile = "tsonic_runtime.block";
+export const packedFile = "tsonic_runtime.packed";
 export const placeFile = "tsonic_runtime.place";
 export const listFile = "tsonic_runtime.list";
 export const sliceFile = "tsonic_runtime.slice";

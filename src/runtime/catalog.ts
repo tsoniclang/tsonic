@@ -8,6 +8,7 @@ import {
     textFile,
     positionFile,
     blockFile,
+    packedFile,
     placeFile,
     listFile,
     sliceFile,
@@ -176,6 +177,11 @@ export const runtimeLendstate = new RuntimeName(placeFile, "lendstate", false);
 export const runtimeSameobject = new RuntimeName(placeFile, "sameobject", false);
 export const runtimeLendmaybe = new RuntimeName(placeFile, "lendmaybe", false);
 export const runtimeCopymaybe = new RuntimeName(placeFile, "copymaybe", false);
+export const runtimePacked = new RuntimeName(packedFile, "Packed", false);
+export const runtimePackedload = new RuntimeName(packedFile, "packedload", false);
+export const runtimePackedat = new RuntimeName(packedFile, "packedat", false);
+export const runtimePackedfield = new RuntimeName(packedFile, "packedfield", false);
+export const runtimePackedelement = new RuntimeName(packedFile, "packedelement", false);
 export const runtimePlaceas = new RuntimeName(placeFile, "placeas", false);
 export const runtimeTakefrom = new RuntimeName(placeFile, "takefrom", false);
 export const runtimeFillplace = new RuntimeName(placeFile, "fillplace", false);

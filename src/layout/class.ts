@@ -1,3 +1,4 @@
+import type { PackedField } from "@core/storage/packed";
 import type { ClassLayout, Field } from "@core/storage/layout";
 import type { Run } from "@core/storage/run";
 import { type borrow, Error, type uint32 } from "@platform/core";
@@ -31,4 +32,10 @@ export function ownStruct(program: Program, type: TypeId): boolean {
 export function fieldName(program: Program, type: TypeId, name: string): string {
     if (name !== "copy" && name !== "release" && name !== "Error" && !startsAt(name, 0, "__") && !startsAt(name, 0, "field_")) return name;
     return ownStruct(program, type) ? concat("field_", name) : name;
+}
+
+// §37. Even with a low cap the enclosing alignment and the whole
+// displacement can still permit the ordinary typed field at this offset.
+export function needsUnits(field: PackedField, outer: uint32): boolean {
+    return outer < field.natural || field.offset.word3 % field.natural !== 0;
 }

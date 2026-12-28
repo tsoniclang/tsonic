@@ -21,6 +21,7 @@ import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
 import { type ExpressionId, invoke, member, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
+import { packedInput, storage, storedField, PackedValue } from "../values/packed.js";
 import { pendingFields } from "../releases/pending.js";
 import { movedOut } from "../slots/moved.js";
 import { instanceBody } from "../routine.js";
@@ -28,12 +29,14 @@ import { changesLoans, contentType, loopParameter, readsLoans, valueType, whichT
 
 // The fields in the order of the program.
 function fields(link: mut<Link>, type: TypeId, notes: mut<IdList<Deprecation>>): IdList<StructField> {
-    const count = fieldRun(link.program, type).count;
+    const plan = link.program.packed(type);
+    const count = plan === null ? fieldRun(link.program, type).count : plan.count();
     let rows = new IdList<StructField>();
     link.inside = true;
     for (let position: uint32 = 0; position < count; position += 1) {
-        const field: Field = fieldAt(link.program, type, position);
-        const form = contentType(link, field.type, field.content);
+        const logical = plan === null ? position : plan.at(position).logical;
+        const field: Field = fieldAt(link.program, type, logical);
+        const form = storage(link, type, logical) ?? contentType(link, field.type, field.content);
         rows.append(link.tree.fields.add(new StructField(fieldName(link.program, type, field.name), form)));
         const origin = field.origin;
         if (origin === null) continue;
@@ -112,7 +115,8 @@ function filling(link: mut<Link>, type: TypeId, number: uint32): Method {
         const binding = link.tree.bindings.add(new Binding(name));
         inputs.append(link.tree.parameters.add(new Parameter(conventionOwn, binding, form)));
         const place = reference(link.tree, binding);
-        const value = movedOut(link, field.type, place);
+        const given = movedOut(link, field.type, place);
+        const value = packedInput(link, type, position, given);
         const object = link.tree.expressions.add(receiver);
         const target = member(link.tree, object, name);
         statements.append(link.tree.addStatement(new Assign(target, value)));
@@ -132,7 +136,9 @@ function unpacking(link: mut<Link>, type: TypeId, name: string): Method {
         const row = fieldAt(link.program, type, i);
         members.append(contentType(link, row.type, row.content));
         const place = member(link.tree, object, fieldName(link.program, type, row.name));
-        values.append(row.content.owned() ? movedOut(link, row.type, place) : place);
+        const stored = storedField(link, type, i, place, row.type);
+        if (is<PackedValue>(stored)) values.append(stored.value);
+        else values.append(row.content.owned() ? movedOut(link, row.type, place) : place);
     }
     let result = members.at(0);
     let value = values.at(0);
@@ -205,8 +211,9 @@ function structLabels(link: mut<Link>, type: TypeId, notes: IdList<Deprecation>)
     if (row === null) return null;
     const aligned = link.program.attributes.find(row.origin, attrAlign);
     const old = link.program.attributes.find(row.origin, attrDeprecated);
-    if (aligned === null && old === null && notes.count() === 0) return null;
-    const alignment = aligned === null ? null : link.program.attributes.alignment(aligned);
+    const plan = link.program.packed(type);
+    if (plan === null && aligned === null && old === null && notes.count() === 0) return null;
+    const alignment = plan !== null ? plan.alignment() : aligned === null ? null : link.program.attributes.alignment(aligned);
     const message = old === null ? null : link.program.attributes.text(old);
     return new StructLabels(alignment, message, link.tree.notes.run(notes));
 }

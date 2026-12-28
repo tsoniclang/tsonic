@@ -1,3 +1,5 @@
+import type { Id } from "@base/identity/id";
+import type { Slot } from "@core/storage/slot";
 import { IdList } from "@base/identity/list";
 import { ArrayBuild, ArrayFill, Begin, type Build, Complete, InterfaceBuild, Join, Widen } from "@core/operations/build";
 import { Call } from "@core/operations/call";
@@ -14,6 +16,7 @@ import { beginSuffix } from "./list.js";
 import { armOut } from "../values/arm.js";
 import { arm, placeSpot } from "../values/place.js";
 import { Assign, Evaluate, If } from "../../tree/statement.js";
+import { packedInput } from "../values/packed.js";
 import { newObject, runtimeCall2 } from "../adapters/apply.js";
 import { elements, filled } from "../values/array.js";
 import { binary, type ExpressionId, integer, named, text } from "../frame/expression.js";
@@ -38,7 +41,10 @@ function begin(source: Source, operation: Begin): void {
 
 // The value of one field of an object that is written with all fields at once. It is an open expression until the object is.
 export function fieldValue(frame: mut<Frame>, source: Source, operation: Write, literals: Literals): void {
-    const field = literals.field(source, frame.current, 0);
+    const place = source.place(operation.place);
+    const root = place.root;
+    if (!is<Id<Slot>>(root)) throw new Error("An object literal needs a local owner");
+    const field = literals.field(source, source.slot(root).type, frame.current, 0);
     const value = stored(frame, source, operation.value, field.type, field.content);
     const type = contentType(frame.link, field.type, field.content);
     const moves = field.content.owned() && !still(frame.link.program, field.type);
@@ -51,10 +57,11 @@ export function complete(frame: mut<Frame>, source: Source, variables: Variables
     const count = fieldRun(source.program, object).count;
     let inputs = new IdList<Expression>();
     for (let position: uint32 = 0; position < count; position += 1) {
-        const field = literals.field(source, frame.current, position);
+        const field = literals.field(source, object, frame.current, position);
         let value = frame.next();
         if (field.content.owned()) value = onward(frame.link, field.type, value);
-        inputs.append(named(frame.link.tree, fieldName(source.program, object, field.name), value));
+        const argument = packedInput(frame.link, object, literals.logical(frame.current, position), value);
+        inputs.append(named(frame.link.tree, fieldName(source.program, object, field.name), argument));
     }
     const value = newObject(frame.link, object, move(inputs));
     // The shared compiler counts the `Complete` as a use, so it is the only one of an object that could be nested.

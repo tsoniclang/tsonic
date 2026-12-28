@@ -1,4 +1,5 @@
 import { Id } from "@base/identity/id";
+import { Borrow } from "@core/operations/transfer";
 import { Bound } from "@core/operations/compute";
 import type { OperationRow } from "@core/operations/operation";
 import type { Constant } from "@core/storage/constant";
@@ -33,6 +34,7 @@ import { binary, type ExpressionId, integer, invoke1, load, member, method0, met
 import { behind, type Frame, heldChange, heldRead, holding, literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
+import { insideArray, insideField, packedLoan, PackedValue, storedField } from "./packed.js";
 import { armType, loanType } from "../types/typing.js";
 
 // A place after some of its steps: the expression, the type of what is there, and whether that is a value or a loan. A loan that
@@ -42,8 +44,11 @@ export class Spot implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly content: PassingMode;
 
-    constructor(value: ExpressionId, type: TypeId, content: PassingMode) {
-        this.value = value;
+    readonly packed: PackedValue | null;
+
+    constructor(value: ExpressionId | PackedValue, type: TypeId, content: PassingMode) {
+        this.packed = is<PackedValue>(value) ? value : null;
+        this.value = is<PackedValue>(value) ? value.value : value;
         this.type = type;
         this.content = content;
     }
@@ -66,11 +71,22 @@ function routeSpot(frame: mut<Frame>, source: Source, landing: Landing, tag: uin
             const index = positionIndex(frame.link, landing.paths, saved, component);
             component += 1;
             const at = plainIndex(frame.link, index);
-            const value = frame.link.tree.expressions.add(new Subscript(spot.value, at));
+            const path = spot.packed;
+            const value = path === null ? frame.link.tree.expressions.add(new Subscript(spot.value, at))
+                : insideArray(frame.link, path, at, step.type);
             spot = new Spot(value, step.type, ownedPassing);
         } else throw new Error("Unknown step in a saved position");
     }
-    return spot;
+    const path = spot.packed;
+    if (path === null) return spot;
+    const body = frame.link.layout.bodies.instance(route.producer);
+    for (let i: uint32 = 0; i < source.program.addressCount(body); i += 1) {
+        const proof = source.program.address(body, i);
+        if (!proof.place.same(route.place)) continue;
+        const value = packedLoan(frame.link, path, spot.type, body, proof.operation, proof.place);
+        return new Spot(value, spot.type, spot.content);
+    }
+    throw new Error("No producer proof for a returned packed address");
 }
 
 function projected(frame: mut<Frame>, source: Source, slot: SlotId, landing: Landing): Spot {
@@ -118,7 +134,11 @@ export function slotSpot(frame: mut<Frame>, source: Source, slot: SlotId): Spot 
 export function slotValue(frame: mut<Frame>, source: Source, slot: SlotId): ExpressionId { return slotSpot(frame, source, slot).value; }
 
 export function placeSpot(frame: mut<Frame>, source: Source, id: PlaceId): Spot {
-    return placeUntil(frame, source, id, source.place(id).steps.count);
+    const spot = placeUntil(frame, source, id, source.place(id).steps.count);
+    const path = spot.packed;
+    if (path === null || !is<Borrow>(source.code.body.row(frame.current).operation)) return spot;
+    const value = packedLoan(frame.link, path, spot.type, source.body, frame.current, id);
+    return new Spot(value, spot.type, spot.content);
 }
 
 // The place after this many of its steps.
@@ -167,16 +187,24 @@ function after(frame: mut<Frame>, source: Source, spot: Spot, step: Step): Spot 
 
 export function field(link: mut<Link>, source: Source, spot: Spot, position: uint32): Spot {
     const row: Field = fieldAt(source.program, spot.type, position);
+    const path = spot.packed;
+    if (path !== null) return new Spot(insideField(link, spot.type, path, position, row.type), row.type, ownedPassing);
     const value = member(link.tree, spot.value, fieldName(source.program, spot.type, row.name));
-    if (row.content.owned()) return new Spot(value, row.type, ownedPassing);
+    if (row.content.owned()) return new Spot(storedField(link, spot.type, position, value, row.type), row.type, ownedPassing);
     const change = row.content.mutable();
     const whole = loanForm(source.program, row.type, change).whole;
     return new Spot(whole ? value : load(link.tree, value, change), row.type, row.content);
 }
 
 // The index of an element: `Int(i)` for a list and a slice.
-function element(frame: mut<Frame>, source: Source, spot: Spot, step: ElementStep): ExpressionId {
+function element(frame: mut<Frame>, source: Source, spot: Spot, step: ElementStep): ExpressionId | PackedValue {
     const index = step.index;
+    const path = spot.packed;
+    if (path !== null) {
+        const operand = is<Id<Constant>>(index) ? constantValue(frame.link, source.program, index) : slotValue(frame, source, index);
+        const at = plainIndex(frame.link, operand);
+        return insideArray(frame.link, path, at, step.type);
+    }
     if (step.bound === null && is<Id<Slot>>(index)) {
         const item = frame.itemAt(index);
         if (item !== null) return item;

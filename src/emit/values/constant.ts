@@ -11,6 +11,7 @@ import { floating, kindArray, kindBoolean, kindChar, kindList, kindString, kindU
 import { signedInteger, widthOf } from "@types/domains/numbers";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Scalar } from "@types/domains/value";
+import { packedInput } from "./packed.js";
 import { fieldAt, fieldName } from "../../layout/class.js";
 import { homeKept, homeStatic } from "../../layout/constant.js";
 import { loanForm } from "../../layout/loan.js";
@@ -244,7 +245,8 @@ function aggregate(link: mut<Link>, program: Program, constant: AggregateConstan
         const field = fieldAt(program, constant.type, position);
         const part = program.at(constant.components, position);
         if (!field.content.owned()) throw new Error("Expected a constant without a loan");
-        const value = constantValue(link, program, part);
+        const given = constantValue(link, program, part);
+        const value = whole === null ? packedInput(link, constant.type, position, given) : given;
         fields.append(whole === null ? named(link.tree, fieldName(program, constant.type, field.name), value) : value);
     }
     return newObject(link, constant.type, move(fields));

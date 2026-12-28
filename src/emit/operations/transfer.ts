@@ -12,7 +12,7 @@ import { runtimeFillplace } from "../../runtime/catalog.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import { requireLoanType, runtimeCall2 } from "../adapters/apply.js";
 import { armOut, copiedArm, inUnion } from "../values/arm.js";
-import { type ExpressionId, method0, method1 } from "../frame/expression.js";
+import { type ExpressionId, invoke1, method0, method1, typeValue } from "../frame/expression.js";
 import { type Frame, heldAs, holding, literal, Result } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Scopes } from "../control/scope.js";
@@ -20,6 +20,7 @@ import type { Plan } from "../slots/plan.js";
 import { occupied } from "../slots/access.js";
 import { followed, movedOut, onward, still } from "../slots/moved.js";
 import { assign, forStorage, give, lendInput, taken, whole } from "../slots/operand.js";
+import { updatePart } from "../values/packed.js";
 import { lentSpot, placeSpot, placeUntil, Spot } from "../values/place.js";
 import type { Source } from "../frame/source.js";
 import { contentType } from "../types/typing.js";
@@ -36,7 +37,7 @@ function moved(frame: mut<Frame>, source: Source, operation: Move): ExpressionId
     const before = is<ArmStep>(last) ? armBefore(frame, source, operation) : null;
     if (before !== null && is<ArmStep>(last)) return armOut(frame.link, before.type, last.type, before.value);
     const spot = placeSpot(frame, source, operation.place);
-    return movedOut(frame.link, spot.type, spot.value);
+    return spot.packed !== null ? spot.value : movedOut(frame.link, spot.type, spot.value);
 }
 
 // The whole union around an arm that is moved out, as a value. Null if the arm can be read where it is.
@@ -104,6 +105,7 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
     }
     const target = placeSpot(frame, source, operation.place);
     const value = forStorage(frame, source, operation.value, target.type, target.content);
+    if (target.packed !== null) return put(frame, target, value);
     const made = is<Id<Slot>>(root) && source.object !== null && root.same(source.object);
     const staged = made && is<Id<Slot>>(root) && frame.space(root) !== null;
     // A retained end uses prepared. Otherwise leave automatic storage to
@@ -120,6 +122,17 @@ function write(frame: mut<Frame>, source: Source, variables: Variables, operatio
 export function put(frame: mut<Frame>, target: Spot, value: ExpressionId): void {
     const held = heldAs(frame.link, target.type, target.content);
     const type = contentType(frame.link, target.type, target.content);
+    const path = target.packed;
+    if (path !== null) {
+        const whole = path.whole;
+        if (whole === null) {
+            const call = updatePart(frame.link, path, type, value);
+            return frame.statement(new Evaluate(call, true));
+        }
+        const make = typeValue(frame.link.tree, whole);
+        const packed = invoke1(frame.link.tree, make, value);
+        return assign(frame, path.root, packed, whole, true);
+    }
     const place = holding(frame.link, target.value, held);
     const given = holding(frame.link, value, held);
     const moves = !still(frame.link.program, target.type);
@@ -143,6 +156,7 @@ export function transfer(frame: mut<Frame>, source: Source, variables: Variables
 function copy(frame: mut<Frame>, source: Source, variables: Variables, operation: Copy): void {
     if (source.named(operation.result) !== null) return;
     const spot = placeSpot(frame, source, operation.place);
+    if (spot.packed !== null) return give(frame, source, variables, operation.result, new Result(spot.value, false));
     const spare = source.spare(frame.current, operation.result);
     // A scalar module constant has no native storage for a ref binding.
     const root = source.place(operation.place).root;
