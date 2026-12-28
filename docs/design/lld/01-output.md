@@ -557,6 +557,19 @@ and the required form. Parts 2–5 still govern identity, order and failure.
 | Finished tasks | A private immediate callee can still have an unused Job wrapper. | Where every call is paired by the shared completion proof, emit the synchronous body under its source name. Preserve the wrapper for a program entry, dispatch, external entry or any ordinary call, including a saved task. |
 | Runtime names | Even an imported, unobscured runtime type can be fully qualified. | Use the short spelling in generated routines with an import and an unambiguous name. Keep qualification across collisions, isolated namespaces and explicit boundary signatures. |
 
+The first generated clients exposed a private dependency on a pending
+action inside M0. A method that constructs a private environment, boxes
+a view with a private action or calls a private release group stays with
+that action in M0. Do not expand the visibility of the action.
+
+A whole local list or map with plain item and key policies needs neither
+a release instruction nor a storage finally. Keep explicit moves,
+replacements, partial range cleanup and storage with an item policy.
+A distributed scalar return may omit its slot when all touches form
+adjacent store and return pairs. A pure operand copy may cross only
+other independent pure copies to the immediate scalar expression.
+Resolve imported identifiers individually inside constructed types too.
+
 A typed use that the pass cannot account for excludes the substitution.
 A missing shared fact does not authorize a second inference of ownership,
 storage, readiness or failure in the backend.
