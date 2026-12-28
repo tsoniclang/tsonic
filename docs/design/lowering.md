@@ -509,3 +509,19 @@ allocation, size pass or write through a pointer is needed.
 Check mixed literals, Unicode, both booleans, limits of the integer
 widths, negative zero and a changed source used twice. Also check a
 failed later operand, append to self and a field of a receiver.
+
+## 26. Empty types (R8)
+
+A class or record with no fields has an empty field list. Keep its
+nominal type, traits and methods. Use the native fieldwise constructor
+when the source has none. Print an empty statement in a body with
+no members. Supply zero field arguments at a construction, including
+when building an arm of a union. Entering an explicit constructor still
+checks the selected output slot. With no fields that step writes
+nothing. Constructor effects, failure, cleanup and the selected arm
+remain observable.
+
+An object's identity belongs to the source reference owner. Empty
+values need no artificial field. Check two empty nominal types in a
+union, a constructor with effects and repeated storage in a list. No
+union discriminator may depend on the payload's size or address.

@@ -9,7 +9,7 @@ How each closed type is represented in Mojo. `layout` decides it once for the wh
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `layout/shape`, `emit/types/typing` | the simple names and the assembled Mojo types | |
-| `layout/class` | field order and the name for the empty field | writing a struct |
+| `layout/class` | field order and member spelling | writing a struct |
 | `layout/union` | optional or tagged form, arm tags and scalar unions | word count and tests |
 | `layout/box` | where a native payload requires separate storage for size, recursion or alignment | rights or allowed source arms |
 | `layout/constant` | where a constant is: in place, in static memory, or kept by the loop | its text |
@@ -65,7 +65,7 @@ Discriminate by shared part 0, Field vocabulary and Declarations, values and ent
 - **Trait members.** Mojo 1.3.0 supplies only `copy` as a plain method on Copyable, ImplicitlyCopyable and TrivialRegisterPassable. Movable and Deinitable add no plain methods. Planned adds `release` and the type `Error`. Device mirrors use the same field rule. Other wrappers have their own fields. Stepped and Suspended reserve `step`, Suspended also `drop`. Callback wrappers have `invoke` and `end`, kernels `submit`, and combiners `call` and the type `T`. None of those methods takes a source field name.
 - **A record** is a struct like a class. One closed record type has one struct, whatever modules use it, and it stands in `tsonic_types.mojo`. Two records of the same type are therefore the same type in Mojo. The structs of a class and of a record have no functions of the program except constructors: a method is a function of its module, whose first input is the object.
 - **An object of a `@reference` class** is in place too: it has one owner, a move carries it to the new place, and two loans refer to the same object if their addresses are equal. While a loan exists the object cannot move.
-- **A class without fields** has one byte, because otherwise two objects could have the same address.
+- **A class without fields** has no payload. A distinct allocation or a reference owner supplies identity where the source requires it. Do not compare addresses of empty values to recover identity. See [lowering §26](../lowering.md#26-empty-types-r8).
 - **Construction.** Read `Constructor(receiver)`. Use the receiver and store order from shared part 24, State. Generate `def __init__(out self, ...)` with the actual inputs. Use direct assignments for tracked first stores. Deliver self only after the last saved continuation. For a partial object use the supplied actions as in part 3 §7. An ordinary instance returning that class remains a function.
 - Outside an initializer, read construction at Begin. Use the returned stores and Complete for a single fieldwise call. Otherwise Begin reserves field storage. Give the stored fields native homes until Complete can transfer them into a fieldwise constructor. Preserve each Install, including repeated writes, and access earlier fields through their homes. At Complete a fieldwise transfer can use `Point(x=x^, y=y^)`. Do not scan for literal patterns.
 - A constructor that assembles a constant from its fields takes all of them by value. A constant cannot store a loan. The type can still need an origin parameter, for example when an optional callback is absent.
