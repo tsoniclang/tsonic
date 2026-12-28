@@ -241,64 +241,41 @@ Each function type of the output has a name in `tsonic_types.rs`:
 
 ### Row 3. Functions without an environment
 
-For an ordinary private arrow use shared part 24 §2
-`Selection.environmentFree(type)`. When proved, emit a Rust `fn` type
-alias. Write the function item or the zero-capture arrow's routine
-directly. Only an infallible entry in a fallible table needs an adapter
-that returns `Ok`. A static of this pointer type has a constant Rust
-initializer even for the zero-capture adapter. Use the same physical
-type when naming it and reading it. Neither lazy construction nor
-a fixed wrapper is needed for the pointer. Preserve the original callee and argument order at
-a call through the value. Invoke the pointer directly, including inside
-a pattern replacement. Keep R2's separate answer for the call result.
+For an ordinary private arrow use shared part 24 §2 `Selection.environmentFree(type)`. When proved, emit a Rust `fn` type alias.
+Write the function item or the zero-capture arrow's routine directly. Only an infallible entry in a fallible table needs an adapter
+that returns `Ok`. A static of this pointer type has a constant Rust initializer even for the zero-capture adapter. Use the same
+physical type when naming it and reading it. Neither lazy construction nor a fixed wrapper is needed for the pointer. Preserve the
+original callee and argument order at a call through the value. Invoke the pointer directly, including inside a pattern replacement.
+Keep R2's separate answer for the call result.
 
-Request no storage end for this representation. Pass the same selection
-to the shared end projection for owned inputs, their containers and lost
-results. Retain storage where the ABI or a suspended adapter needs it.
-Use row 13 when a capture or an incoming value prevents the proof.
-Check the form, invocation, end and mixed cases in
-`test/output/deliveries.test.mjs`.
+Request no storage end for this representation. Pass the same selection to the shared end projection for owned inputs, their
+containers and lost results. Retain storage where the ABI or a suspended adapter needs it. Use row 13 when a capture or an incoming
+value prevents the proof. Check the form, invocation, end and mixed cases in `test/output/deliveries.test.mjs`.
 
 ### Row 13. Owned stored functions
 
-For a stored arrow use its own generated type in `tsonic_types`.
-The constructor `Function_N::new` takes one `'static` Rust closure.
-It implements `Fn` on the arrow's actual Rust input types and returns
-the table result from R2. In particular, a supplied executor callback
-returns `Result<T, tsonic_runtime::Failure>`, including for void.
-Call `value.call(args)` on a shared reference. A checked end consumes
-the value through `TryRelease`. Dropping an ordinary Rust closure ends
-its Rust captures. A language environment keeps its typed ordered end
-and returns that failure. No erased pointer is part of the constructor.
+For a stored arrow use its own generated type in `tsonic_types`. The constructor `Function_N::new` takes one `'static` Rust closure.
+It implements `Fn` on the arrow's actual Rust input types and returns the table result from R2. In particular, a supplied executor
+callback returns `Result<T, tsonic_runtime::Failure>`, including for void. Call `value.call(args)` on a shared reference. A checked
+end consumes the value through `TryRelease`. Dropping an ordinary Rust closure ends its Rust captures. A language environment keeps
+its typed ordered end and returns that failure. No erased pointer is part of the constructor.
 
-Use a function pointer for a plain item. Only an owned stored closure or
-mixed case needs dynamic storage. When the selection includes private
-driver roots, the resume and end ids from the checked plan name
-ordinary arrow types with this same constructor. Never infer a driver
-from its spelling. Keep the declared native function contract for an
-external ABI, and the planned step protocol for a recursive environment.
-A separate representation must never meet the same type in one program.
-Use the selected `CapturePart` fields for the environment layout.
-Use `ClosureBuild.exclusive` at each selected construction, independently
-of ownership. Retain `ValueTarget.exclusive` at invocation. A read scalar
-passed by value and a moved owner without retained loans or explicit
-end can both live in the stored closure. With no exclusive construction,
-the body takes a shared Rust reference to the record. No local cell or
-language end is needed. Keep the checked environment for a loan with
-retained identity, an explicit end, an exclusive or suspended capture,
-or a result with loan origins. A plain noncapturing item stores its
-function pointer in the same type. Keep task and sequence adapters
-on their checked calling convention.
+Use a function pointer for a plain item. Only an owned stored closure or mixed case needs dynamic storage. When the selection
+includes private driver roots, the resume and end ids from the checked plan name ordinary arrow types with this same constructor.
+Never infer a driver from its spelling. Keep the declared native function contract for an external ABI, and the planned step protocol
+for a recursive environment. A separate representation must never meet the same type in one program. Use the selected `CapturePart`
+fields for the environment layout. Use `ClosureBuild.exclusive` at each selected construction, independently of ownership. Retain
+`ValueTarget.exclusive` at invocation. A read scalar passed by value and a moved owner without retained loans or explicit end can
+both live in the stored closure. With no exclusive construction, the body takes a shared Rust reference to the record. No local cell
+or language end is needed. Except for the executor case in §14, keep the checked environment for a loan with retained identity, an
+explicit end, an exclusive or suspended capture, or a result with loan origins. A plain noncapturing item stores its function pointer
+in the same type. Keep task and sequence adapters on their checked calling convention.
 
-Keep a single indirect dispatcher for ordinary calls and pattern
-replacement. The latter supplies the saved callback and the matched
-value to the same call convention. Adapt its result at that boundary.
-Keep typed construction and typed environment parameters independent
-of the existing external representation. A typed path must never
-enter the external representation's access scope.
+Keep a single indirect dispatcher for ordinary calls and pattern replacement. The latter supplies the saved callback and the matched
+value to the same call convention. Adapt its result at that boundary. Keep typed construction and typed environment parameters
+independent of the existing external representation. A typed path must never enter the external representation's access scope.
 
-Cover the stored constructor, execution, cleanup and mixed producers in
-`test/output/deliveries.test.mjs`.
+Cover the stored constructor, execution, cleanup and mixed producers in `test/output/deliveries.test.mjs`.
 
 ### R2. Private call tables
 
@@ -603,13 +580,16 @@ Compile the shared reader into the runtime. Follow part 0, Language faults and R
 
 ### Callback records supplied to the executor of part 5 §15
 
-In layout/environment.ts include the incoming register and deliver
-types with the two existing driver arrows when the application selects
-subscribe. These stored functions and the stop action share the
-ordinary typed form of §6. They may own scalar copies and immutable
-shared handles to atomic values. Mutation of the atomic payload is
-through its own operation. The capture is never a mutable reference
-to the shared handle. Require independent storage and no failing or
-recursive end. Leave an unproved capture on its checked representation.
-Check the registration, detach and live question closures with the
-installed suspension tests of part 5 §15.
+In layout/environment.ts include the incoming register and deliver types with the two existing driver arrows when the
+application selects subscribe. These stored functions and the stop action share the ordinary typed form of §6. A
+synchronous body can read an owned shared or weak handle, including one whose last owner can fail to end. The borrow at
+invocation is of the capture record. Mutation of a payload through a lock or atomic operation never mutates the handle.
+Keep retained loans, writable captures and recursive ends on their checked representation.
+
+When any selected producer of that arrow needs a language end, store the record and its call adapter together in one
+box. Its typed trait borrows the record on call and consumes the box on end. Use the ordinary reverse capture actions in
+emit/types/environment.ts. TryRelease returns their combined result even if never called. Release uses the same end only
+under the infallible contract. No separate copy of a handle survives the end. Keep plain items and supplied Rust
+closures on their existing constructors. Carry the choice through layout/layout.ts and tree/type.ts to printer/types.ts
+and printer/code.ts. Check both immediate delivery and detach over the shared and weak halves of a common Wake in
+test/command/host-graph.test.mjs.

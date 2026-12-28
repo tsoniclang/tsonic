@@ -55,7 +55,7 @@ const remaining = [
     ["runtime/text/pattern_matches.rs", 41, "2570d88e9be485da2b8fd6d76957f72f688036c5bb320ded2fc5e44f00e784fd"],
     ["runtime/text/pattern_search.rs", 385, "6e9d34567553e1ebe38b048a58b11e1eb0a6b6241566054563f9950b28dc2729"],
     ["runtime/text/pattern_steps.rs", 400, "1de0346c834b47bfe0a2f20b9bed46360264b1089c64c52209501aa53b54a9dd"],
-    ["runtime/text/position.rs", 188, "6288500675206ba4fd01059641453b4c7f9f2f1b7d9e2c42bd7439be27b831e3"],
+    ["runtime/text/position.rs", 194, "be7359c1cbf08b2542d988bba6ab7087d8149a13ba5ff76db3b434dab805b9d3"],
     ["runtime/text/split.rs", 53, "814c195789bae43bf5fa0e70022186d64ebf2a1e1b29bac779bbc83f1ce3e541"],
     ["runtime/text/text.rs", 232, "38114fede0e8d184ba12775c75bc3d324a5e24bbb10f88d22b2c26dce60e6827"],
     ["runtime/text/unicode.rs", 457, "6e562fb3aec6eadb68bd28950ec5397810ab0abf88583d976e6f1474bf995e0b"],

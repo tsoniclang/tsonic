@@ -63,6 +63,12 @@ pub fn previous(pos: &Position) -> Option<Position> {
 #[inline]
 pub fn code(pos: &Position) -> Option<u32> { pos.text[pos.byte..].chars().next().map(u32::from) }
 
+pub fn at8(text: &Text, offset: u32) -> Option<Position> {
+    text.is_char_boundary(offset as usize).then(|| position(text, offset as usize))
+}
+pub fn offset8(text: &Text, pos: &Position, site: &'static str) -> Result<u32, Failure> {
+    checked(text, pos, site).map(list::count)
+}
 pub fn offset16(text: &Text, pos: &Position, site: &'static str) -> Result<u32, Failure> {
     let byte = checked(text, pos, site)?;
     Ok(list::count(text[..byte].encode_utf16().count()))

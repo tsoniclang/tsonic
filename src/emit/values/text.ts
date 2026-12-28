@@ -4,7 +4,7 @@ import type { Slot } from "@core/storage/slot";
 import { BuiltInTarget, type Call } from "@core/operations/call";
 import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
     builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtStart,
-    builtEnd, builtNext, builtPrevious, builtCode, builtOffset16, builtAt16, builtAfter,
+    builtEnd, builtNext, builtPrevious, builtCode, builtOffset8, builtAt8, builtOffset16, builtAt16, builtAfter,
     builtFindLast, builtJoin, builtSplit, builtReplaceAll, builtErrorText, builtFind, builtSlice } from "@types/builtins/operations";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -128,6 +128,8 @@ export function textFunction(op: BuiltIn, count: uint32): string | null {
     if (op.same(builtNext)) return "tsonic_runtime::position::next";
     if (op.same(builtPrevious)) return "tsonic_runtime::position::previous";
     if (op.same(builtCode)) return "tsonic_runtime::position::code";
+    if (op.same(builtOffset8)) return "tsonic_runtime::position::offset8";
+    if (op.same(builtAt8)) return "tsonic_runtime::position::at8";
     if (op.same(builtOffset16)) return "tsonic_runtime::position::offset16";
     if (op.same(builtAt16)) return "tsonic_runtime::position::at16";
     if (op.same(builtAfter)) return "tsonic_runtime::position::after";
