@@ -285,8 +285,8 @@ export function cancel(port: Endpoint): void {
 
 function remaining(timeout: int32, depth: uint32, signals: uint32): uint32 {
     const limit: uint32 = 4294967295;
-    if (depth > limit - signals) return limit;
-    const turns = depth + signals;
+    if (timeout === 0 && signals === 0 && depth < 32) return 31;
+    const turns = depth > limit - signals ? limit : depth + signals;
     return timeout === 0 && turns !== 0 ? turns - 1 : turns;
 }
 
