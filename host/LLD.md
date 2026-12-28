@@ -18,7 +18,7 @@ A matching name alone cannot authorize another operation.
 
 ## 2. Filesystem rename
 
-`src/fs.ts` exports only `rename(source: string, target: string): void`.
+`src/fs.ts` exports `rename(source: string, target: string): void`.
 Use `platform:fs.rename`. Its checked Rust binding performs one filesystem
 operation. Keep the two immutable strings live through return. Neither
 address may escape. Do not mutate either input. The operation is blocking,
@@ -54,3 +54,27 @@ Build the archive from the checked service and its Rust provider for the
 same platform and architecture as the Mojo application. Link the selected
 archive by its absolute path. A build that cannot find its checked export
 must diagnose the missing service.
+
+## 4. File metadata and mutations
+
+Use the same checked Rust supplier for each of the following operations.
+The service package depends on the exact `@tsonic/common` of the provider.
+The logical calls are ordinary ets. The native entry for each operation
+requires its own approved description, including its result transfer.
+No operation inherits the approval of the rename export.
+
+| Operation in `src/fs.ts` | Contract carried unchanged from `platform:fs` |
+| --- | --- |
+| statNumbers | Preserve the final-link flag and the four signed 64-bit numbers in order. |
+| directoryPage | Return one owned common page with matching entries and kind bytes. |
+| readLink | Return the stored target verbatim. |
+| removeEntry | Keep force and recursive distinct. Force suppresses missing only. |
+| truncateFile | Keep the signed 64-bit length. |
+| changeMode | Set the supplied permission bits. |
+| changeOwner | Preserve the two signed ids and final-link flag. |
+| changeTimes | Preserve both fractional seconds and the final-link flag. |
+
+On failure publish no result. Do not transfer a native string or vector
+layout as the result of a call. A missing transfer description is a
+missing export. Rust owns the implementation and the error classification.
+A checked service source is distinct from a linked native entry.

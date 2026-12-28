@@ -107,3 +107,21 @@ the message, read process error state later or invent an integer.
 Check empty files, binary zero, append, Unicode, identity by hard and
 symbolic link, a missing parent, repeated creation, a file in the chain,
 an occupied directory, two temporary names and an unresolved link.
+
+## 5. Metadata and mutation through Rust
+
+Use the [service operations](../host/LLD.md#4-file-metadata-and-mutations)
+from `src/fs.ts`. Retain the common nominal identity of `DirectoryPage`.
+Keep the order and widths of all inputs and outputs. Select each export
+independently. The writer needs its checked transfer description before
+emitting any native call. Do not project a result from a failed response.
+
+`statOptional` shares `statNumbers`. Only a non-required lookup with typed
+NotFound detail becomes null. Propagate NotDirectory, an unrelated failure
+and every required failure with the same report. The normal case returns
+the four numbers unchanged. Keep the same host detail on rethrow.
+
+Use `common:text/builder` for scalar assembly and `std.time.monotonic` for
+`now` in `src/clock.ts`. Convert the nanosecond count to its unsigned
+64-bit representation once. Use the same clock origin for all deadlines.
+Never use a calendar timestamp to measure a wait.
