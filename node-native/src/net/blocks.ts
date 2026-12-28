@@ -1,4 +1,4 @@
-import { IPv6Address, formatIPv6, parseIPv4, parseIPv6 } from "./ip";
+import { IPv6Address, formatIPv6, parseIPv4, parseIPv6 } from "common:network/ip";
 
 function familyName(type: string): string {
     const family = type.lower();

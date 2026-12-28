@@ -1,7 +1,7 @@
 // Node's legacy form keeps written ports, raw queries and relative paths.
 import { LegacyUrl } from "./parts";
 import { URLSearchParams, domainToASCII } from "../url";
-import { addEscape, escapedByte } from "../text/hex";
+import { addEscape, escapedByte } from "common:text/hex";
 import { textOfBytes } from "./percent";
 
 export function decodeComponent(text: string): string {

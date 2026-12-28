@@ -9,7 +9,7 @@ import {
 import { formatLegacy, parseLegacy, resolveLegacy, decodeComponent } from "./url/legacy";
 import { cleaned } from "./url/authority";
 import { parseHost, unicodeHost } from "./url/host";
-import { addEscape } from "./text/hex";
+import { addEscape } from "common:text/hex";
 import { textOfBytes } from "./url/percent";
 import { resolve as resolvePath } from "./path";
 import { Authority, Location, URLHandle, URLSearchParamsHandle } from "./url/params";

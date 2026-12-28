@@ -1,4 +1,4 @@
-import { token } from "../network/token";
+import { token } from "common:network/token";
 
 class HeaderEntry {
     readonly name: string;

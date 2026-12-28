@@ -1,5 +1,5 @@
 import { HeaderEntry, HeaderPair } from "./model";
-import { token, trimOWS } from "../network/headers";
+import { token, trimOWS } from "common:network/headers";
 
 export function validateToken(value: string): void {
     if (value === "") throw new Error("ERR_INVALID_ARG_VALUE: Empty HTTP token");

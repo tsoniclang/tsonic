@@ -1,6 +1,6 @@
 import { Connection } from "./connection";
-import { Decoder } from "./framing";
-import { Header } from "./headers";
+import { Decoder } from "common:network/framing";
+import { Header } from "common:network/headers";
 import { reportError } from "../subscriptions/report";
 
 class Outcome {

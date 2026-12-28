@@ -1,5 +1,5 @@
 // Owns IPv6 addresses: reading the text between the brackets and writing it in its shortest form.
-import { hexDigit, hexValue } from "../text/hex";
+import { hexDigit, hexValue } from "common:text/hex";
 
 class Reader {
     at: uint32;

@@ -1,3 +1,5 @@
+import { hexValue } from "../text/hex";
+
 export class IPv6Address implements ImplicitlyCopyable {
     readonly w0: uint32;
     readonly w1: uint32;
@@ -66,17 +68,9 @@ function parseHexGroup(part: string): uint32 | null {
     }
     let value: uint32 = 0;
     for (const code of part) {
-        let digit: uint32 = 0;
-        if (code >= 48 && code <= 57) {
-            digit = code - 48;
-        } else if (code >= 65 && code <= 70) {
-            digit = code - 55;
-        } else if (code >= 97 && code <= 102) {
-            digit = code - 87;
-        } else {
-            return null;
-        }
-        value = (value << 4) | digit;
+        const digit = hexValue(code);
+        if (digit < 0) return null;
+        value = (value << 4) | uint32(digit);
     }
     return value;
 }

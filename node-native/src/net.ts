@@ -7,7 +7,7 @@ import { defaultFamily, selectFamily, defaultTimeout, setLimit, timeout } from "
 
 export { AddressInfo, SocketAddress, ConnectOptions, ServerOptions } from "./net/addresses";
 export { BlockList } from "./net/blocklist";
-export { isIP, isIPv4, isIPv6 } from "./net/ip";
+export { isIP, isIPv4, isIPv6 } from "common:network/ip";
 
 export class Server {
     private readonly handle: ServerHandle;

@@ -1,5 +1,5 @@
 import { dispatch } from "../events/transport";
-import { Header } from "../network/headers";
+import { Header } from "common:network/headers";
 import { setImmediate } from "../timers";
 import { httpDate } from "./clock";
 import { Payload, Reply as Defaults, answer, outgoing } from "../network/write";

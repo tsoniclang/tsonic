@@ -3,7 +3,7 @@ import { Endpoint } from "../url/endpoint";
 import { crypto } from "../crypto";
 import { encodeBytes } from "../text/base64";
 import { Connection } from "../network/connection";
-import { token, trimOWS } from "../network/headers";
+import { token, trimOWS } from "common:network/headers";
 import { Header, Request, request } from "../network/http";
 
 function invalid(): Error {

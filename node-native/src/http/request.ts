@@ -1,8 +1,8 @@
 import { EventSubscription } from "../events";
 import { Listeners, NativeTurn, dispatch, watchSource, nativeCancel, emitError } from "../events/transport";
-import { Decoder, fieldLimit } from "../network/framing";
+import { Decoder, fieldLimit } from "common:network/framing";
 import { Connection } from "../network/connection";
-import { Head } from "../network/headers";
+import { Head } from "common:network/headers";
 import type { Duplex } from "../stream";
 import { Exchange, Input, IncomingMessageHandle, notify, report, headersOf } from "./handles";
 import { Headers } from "./headers";

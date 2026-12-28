@@ -1,5 +1,5 @@
 export { encodeURIComponent, decodeURIComponent } from "./uri/component";
-import { addEscape, escapedByte, hexDigit, hexValue } from "./text/hex";
+import { addEscape, escapedByte, hexDigit, hexValue } from "common:text/hex";
 import { addUtf8 } from "./text/utf8";
 import { leadSurrogate, pairedCharacter, trailSurrogate } from "./text/utf16";
 

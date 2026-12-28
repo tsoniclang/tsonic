@@ -1,6 +1,6 @@
 import { dispatch, Entry, Listeners, emitError } from "../events/transport";
 import { SocketHandle } from "../net/socket";
-import { Decoder } from "../network/framing";
+import { Decoder } from "common:network/framing";
 import { interruptible } from "../network/turns";
 import type { Duplex } from "../stream";
 import { Deadline } from "./deadline";

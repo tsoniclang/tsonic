@@ -1,4 +1,4 @@
-import { formatIPv6, parseIPv4, parseIPv6 } from "./ip";
+import { formatIPv6, parseIPv4, parseIPv6 } from "common:network/ip";
 
 export function checkPort(port: uint32): void {
     if (port > 65535) {

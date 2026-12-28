@@ -3,7 +3,7 @@ import { dispatch } from "../events/transport";
 import type { WritableSink, StreamCompletion } from "../stream/contracts";
 import type { Duplex } from "../stream";
 import { checkPort } from "../net/addresses";
-import { token } from "../network/token";
+import { token } from "common:network/token";
 import { URL } from "../url";
 import { Endpoint, requirePlain } from "../url/endpoint";
 import { RequestOptions } from "./options";

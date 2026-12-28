@@ -1,5 +1,5 @@
 import { fillRandom } from "platform:crypto/bytes";
-import { hexDigit } from "../text/hex";
+import { hexDigit } from "common:text/hex";
 
 export { nativeSubtle, fillRandom, digestBytes } from "platform:crypto/bytes";
 

@@ -1,11 +1,11 @@
 import { socketNoDelay } from "./socket";
 import { Connection } from "./connection";
-import { Header, Head } from "./headers";
-import { Decoder, fieldLimit } from "./framing";
+import { Header, Head } from "common:network/headers";
+import { Decoder, fieldLimit } from "common:network/framing";
 import { outgoing, send } from "./write";
 import { Progress, Body } from "./body";
 
-export { Header, Head } from "./headers";
+export { Header, Head } from "common:network/headers";
 export { Body, Upgrade } from "./body";
 
 export class Request {
