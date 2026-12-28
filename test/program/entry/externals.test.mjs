@@ -269,6 +269,26 @@ function forward<T extends Sendable>(op: owned<() => T>): Task<T> { return start
         { native, named: [repeated, named[1]], refused: ["LINK10"] });
 });
 
+test("a native callback result loses only the loan positions absent from its closed owner", () => {
+    const native = `export declare class Handle<T> { private items: T[]; }
+export declare function spawn<T extends Sendable>(work: owned<() => T>): origins<Handle<T>, work>;`;
+    const named = [
+        { name: "Handle", id: "holder", facts: { category: "owner", release: "platform" } },
+        { name: "spawn", id: "spawn", facts: { ...whole, fails: true, reenters: true, types: [{ takes: "any" }],
+            inputs: [{ keeps: true, accepts: "native", calls: ["during", "later", "foreign"], escapes: "result" }] } }
+    ];
+    const entry = `import { spawn } from "./native.ts";
+export function run(pid: int32): void {
+    spawn(move((): int32 => pid));
+    spawn(move((): boolean => pid === 0));
+    spawn(move((): int32 => pid));
+}`;
+    const program = compile(entry, { native, named });
+    const results = range(api.externalCount(program)).filter(i => api.externalName(program, i) === "spawn")
+        .map(i => api.resultText(program, i));
+    assert.deepEqual(results, ["Handle<int32>", "Handle<boolean>"]);
+});
+
 test("the checked runtime role survives a local name and rejects incompatible declarations", () => {
     const facts = { ...whole, thread: "program", reenters: false, fails: true, runtime: "loop.idle" };
     const entry = 'import { elapsed } from "./native.ts"; export function read(): int64 { return elapsed(); }';

@@ -25,10 +25,15 @@ export class Externals {
     header(id: ExternalId): borrow<CallableHeader, this> { return this.headers.at(id); }
     rules(id: owned<ExternalId>): borrow<ExternalRules> { return this.contracts.at(id); }
 
-    lookup(key: InstanceKey): ExternalId {
+    find(key: InstanceKey): ExternalId | null {
         const id = this.keys.lookup(key);
+        return id === null ? null : new Id<ExternalKey>(id.position);
+    }
+
+    lookup(key: InstanceKey): ExternalId {
+        const id = this.find(key);
         if (id === null) throw new Error("External operation was not reserved");
-        return new Id<ExternalKey>(id.position);
+        return id;
     }
 
     intern(this: mut<Externals>, key: InstanceKey, header: CallableHeader, rules: ExternalRules): ExternalId {

@@ -141,10 +141,11 @@ export class Promises {
         return true;
     }
 
-    bound(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
+    // RequirementTarget retains the signature from typing. Number its
+    // promises with the completed result, as for an indirect call.
+    bound(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, signature: TypeId, reports: mut<Reports>): boolean {
         const receiver = target.owner;
         if (receiver === null) throw new Error("A requirement needs a receiver");
-        const signature = target.header.signature;
         if (this.methods.lookup(receiver.position, signature.position) !== null) return true;
         const site = bindings.syntax().span(bindings.nameNode(target.declaration));
         const selected = this.project(bindings, headers, contractOf(headers, target), site, reports);

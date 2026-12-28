@@ -35,7 +35,7 @@ import { ArrowValue, Building, DirectCall, FunctionReference, Required, Resource
 import { Settling, Store, type TypedStatement } from "../../typing/rows/statements.js";
 import { declaredOwner, Selected } from "../../typing/rows/targets.js";
 import { Conversion } from "../../instances/template.js";
-import { selectedKey, signature } from "../projection/applications.js";
+import { constructedType, selectedKey, signature } from "../projection/applications.js";
 import { publishExternal } from "../types/declarations.js";
 import { Deliveries, implementations } from "../projection/deliveries.js";
 import { Externals } from "../rows/externals.js";
@@ -316,18 +316,27 @@ export class Demand {
         return !reports.stopped();
     }
 
+    // The chosen signature can still name a whole subtree of a generic
+    // field. Complete the fields before projecting the result for this use.
+    private finish(this: mut<Demand>, headers: mut<Headers>, target: Selected, site: Span, reports: mut<Reports>): Selected | null {
+        this.layouts.signature(headers, target.header.signature);
+        if (!this.layouts.components(headers, site, null, reports)) return null;
+        const header = headers.resultContract(target.header, constructedType(target), site, reports);
+        return header === null ? null : new Selected(target.declaration, target.owner, target.actuals, header, target.bound);
+    }
+
     // An external operation has an id here, and a contract instead of a body.
     external(this: mut<Demand>, headers: mut<Headers>, target: Selected, asked: Asked, reports: mut<Reports>): ExternalId | null {
         const header = target.header;
         if (header.external === null) throw new Error("Missing contract of an external operation");
-        const count = this.externals.count();
         const key = selectedKey(target, null);
-        const id = this.externals.intern(key, header, headers.rules(header.external));
-        if (this.externals.count() === count) return id;
-        this.layouts.signature(headers, header.signature);
+        const prior = this.externals.find(key);
+        if (prior !== null) return prior;
         this.layouts.application(headers, key);
-        if (!this.layouts.components(headers, asked.site, null, reports) || !this.promises.external(this.bindings, headers, target, reports)) return null;
-        if (!this.searches && this.bindings.ofLanguage(target.declaration)) this.describe(headers, target, id, asked, reports);
+        const selected = this.finish(headers, target, asked.site, reports);
+        if (selected === null || !this.promises.external(this.bindings, headers, selected, reports)) return null;
+        const id = this.externals.intern(key, selected.header, headers.rules(header.external));
+        if (!this.searches && this.bindings.ofLanguage(target.declaration)) this.describe(headers, selected, id, asked, reports);
         return reports.stopped() ? null : id;
     }
 
@@ -416,8 +425,9 @@ export class Demand {
             const quotes = meaning.quotes;
             if (owner !== null && headers.types().kind(owner).same(kindInterface)) this.layouts.include(headers, owner);
             else if (meaning.target.bound !== null) {
-                this.layouts.signature(headers, meaning.target.header.signature);
-                if (!this.layouts.components(headers, site, null, reports) || !this.promises.bound(this.bindings, headers, meaning.target, reports)) return false;
+                const selected = this.finish(headers, meaning.target, site, reports);
+                if (selected === null) return false;
+                if (!this.promises.bound(this.bindings, headers, selected, meaning.target.header.signature, reports)) return false;
             } else if (quotes !== null) {
                 if (!this.quote(headers, rows, row, meaning, reports)) return false;
             } else {
