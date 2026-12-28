@@ -111,8 +111,8 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     if (refused !== null) return refused;
     const access = new SlotAccess(plan.code);
     places(access, routine);
-    if (routine.outcome !== null) frameSlots(plan, routine);
     if (instance.form.yields) {
+        frameSlots(plan.shapes, instance.code, routine);
         if (instance.form.waits) {
             const item = plainType(program.types.kind(program.types.argument(instance.signature.result, 0)));
             if (item !== null && item.scalar) nativeMoves(routine);
@@ -170,7 +170,7 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
     stepped(program, layout, tree);
     foldAccessors(tree);
     consumers(tree);
-    selectReady(program, bodies, tree);
+    selectReady(layout.shapes, tree);
     return null;
 }
 

@@ -538,17 +538,17 @@ export async function main(): Task<void> {
 }`);
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], { cwd, timeout: 30000 });
     const code = moduleSource(cwd);
-    const blocks = code.match(/private struct Slots \{[^}]*\}/g) ?? [];
-    const box = blocks.find(text => /Address<T\d+>/.test(text));
-    const ints = blocks.filter(text => /Address<int>/.test(text));
-    assert.equal(ints.length, 2);
-    assert.doesNotMatch(box, /internal (int|Job<)/);
-    assert.equal(box.match(/internal T\d+ f\d+;/g)?.length, 1);
-    for (const block of ints) {
-        assert.doesNotMatch(block, /internal (bool|Job<)/);
-        assert.equal(block.match(/internal int f\d+;/g)?.length, 1);
+    const frames = code.match(/private sealed class A\d+ : [^{]+\{[^}]*?(?=        (?:internal async|protected override))/g) ?? [];
+    const roots = frames.filter(text => text.includes("Loan.Of("));
+    assert.equal(roots.length, 3);
+    for (const [type, field] of [["Box", "box"], ["int", "n"], ["int", "i"]]) {
+        const frame = roots.find(text => text.includes(`internal ${type} ${field};`));
+        assert.ok(frame?.includes(`Loan<${type}> `) && frame.includes(`Loan.Of(() => ref ${field})`));
+        assert.equal(frame.match(/Loan\.Of\(/g)?.length, 1);
+        assert.doesNotMatch(frame, /internal (?:Job<|int next\b|bool (?!flag;))/);
     }
-    assert.match(code, /internal ref int (v\d+) => ref slots\.Data<Slots>\(\)\.f\d+;[^]*?loan\d+ = Address\.Of\(in \1\);/);
+    assert.match(code, /internal ref int (\w+) => ref loan\d+\.Value;[^]*?loan\d+ = loan\d+;/);
+    assert.match(code, /int next = default![^]*?Job<int, PlainItems<int>> pending = default!/);
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "-c", "Release"], { cwd, timeout: 60000 });
 });
 

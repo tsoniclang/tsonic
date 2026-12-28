@@ -3,7 +3,7 @@ import type { PlaceId } from "@core/storage/place";
 import { base } from "@program/reads/slot-access";
 import { LoanSources } from "@program/loans/sources";
 import { type Use, type Verified, useLend, usePut, useRead } from "@core/bodies/verified";
-import type { Plan } from "../slots/plan.js";
+import type { Shapes } from "../../layout/size.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { Start, Yield, Background, Produce, Advance, Await } from "@core/operations/control";
@@ -142,9 +142,8 @@ function addresses(code: Verified, row: mut<Routine>): void {
     }
 }
 
-export function frameSlots(plan: Plan, row: mut<Routine>): void {
-    const code: borrow<Verified> = plan.code;
-    const sources = new LoanSources(plan.program, plan.shapes.selected.contents, code);
+export function frameSlots(shapes: Shapes, code: Verified, row: mut<Routine>): void {
+    const sources = new LoanSources(shapes.program, shapes.selected.contents, code);
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const op = code.body.row(id).operation;
         if (!is<Yield | Await>(op) && !(is<Advance>(op) && is<Produce>(op.item) && op.item.waits)) continue;
@@ -158,7 +157,7 @@ export function frameSlots(plan: Plan, row: mut<Routine>): void {
         const source = code.body.slot(new Id<Slot>(i));
         if (type.address || type.borrowed || type.view || (slot.mode !== "" && !row.atBinding.has(i)) ||
             (!type.scalar && type.runner === "" && type.keyword !== "ErrorValue" &&
-                (!source.content.owned() || type.storage() || plan.shapes.selected.hasDuty(source.type)))) row.nativeSlots.add(i);
+                (!source.content.owned() || type.storage() || shapes.selected.hasDuty(source.type)))) row.nativeSlots.add(i);
     }
     addresses(code, row);
 }

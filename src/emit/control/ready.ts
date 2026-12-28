@@ -2,7 +2,8 @@ import { Id } from "@base/identity/id";
 import { zeros } from "@base/identity/uint32-vector";
 import { Graph } from "@base/order/graph";
 import type { OperationRow } from "@core/operations/operation";
-import type { Program } from "@program/rows/program";
+import type { Shapes } from "../../layout/size.js";
+import { frameSlots } from "./suspend.js";
 import type { BodyList } from "@program/rows/body-list";
 import { ready, type ReadyTasks } from "@program/targets/control/ready";
 import { Invoke } from "../../tree/expression.js";
@@ -52,8 +53,9 @@ function directEntry(tasks: ReadyTasks, row: Routine, callers: mut<Graph>): Map<
 
 // A CLR-only restriction of one direct entry also prevents its callers
 // from targeting that entry. No second proof of completion is required.
-export function selectReady(program: Program, bodies: BodyList, tree: mut<Tree>): void {
-    const tasks = ready(program, bodies);
+export function selectReady(shapes: Shapes, tree: mut<Tree>): void {
+    const bodies: borrow<BodyList> = shapes.selected.bodies;
+    const tasks = ready(shapes.program, bodies);
     let callers = new Graph(bodies.count);
     let ordinary = zeros(bodies.count);
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
@@ -63,6 +65,11 @@ export function selectReady(program: Program, bodies: BodyList, tree: mut<Tree>)
     }
     callers.spread(ordinary);
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
-        if (ordinary.at(tree.methods[i].method) !== 0) tree.methods[i].immediate = null;
+        let row: mut<Routine> = tree.methods[i];
+        if (ordinary.at(row.method) === 0) continue;
+        row.immediate = null;
+        if (row.outcome !== null && row.result.item === "") {
+            frameSlots(shapes, bodies.code(shapes.program, row.method), row);
+        }
     }
 }
