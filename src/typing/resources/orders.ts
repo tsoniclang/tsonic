@@ -1,5 +1,5 @@
 import type { IdList } from "../../base/identity/list.js";
-import { issueORDER01 } from "../../diagnostics/codes.js";
+import { issueCALL03, issueCONST03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
@@ -39,7 +39,8 @@ function checked(context: mut<Context>, rows: TypedRows, id: ExpressionId, repor
     if (is<Faulty>(row.meaning) || !orderDestination(context).fits(context, rows, row.node, row, reports)) return null;
     const order = argument(context, rows, id);
     if (order !== null) return order;
-    reports.report(Finding.plain(issueORDER01, context.bindings.syntax().span(row.node), null));
+    reports.report(Finding.hinted(issueCONST03, context.bindings.syntax().span(row.node), null,
+        "The memory order must be known at compile time."));
     return null;
 }
 
@@ -57,10 +58,11 @@ export function orders(context: mut<Context>, rows: mut<TypedRows>, operation: B
     if (!awaitingSuccess && success === null) return null;
     const failure = count === 1 || awaitingFailure ? null : checked(context, rows, second, reports);
     if (count > 1 && !awaitingFailure && failure === null) return null;
-    const invalid = badOrder(operation, success, failure);
+    const invalid = badOrder(operation, success, failure, 0);
     if (invalid !== null) {
-        const row = rows.expressions.at(invalid === 0 ? first : second);
-        reports.report(Finding.plain(issueORDER01, context.bindings.syntax().span(row.node), null));
+        const row = rows.expressions.at(invalid.input === 0 ? first : second);
+        reports.report(Finding.difference(issueCALL03, context.bindings.syntax().span(row.node), null,
+            invalid.expected, invalid.actual));
         return null;
     }
     // A body awaiting evaluation is discarded and rebuilt with the real arguments.

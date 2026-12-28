@@ -1,5 +1,5 @@
 import { type ImplicitlyCopyable, is, type uint32 } from "../../platform/core.js";
-import { type Order, atomicElement, atomicInteger, permitsFailure, permitsLoad, permitsStore, permitsUpdate } from "../../types/builtins/orders.js";
+import { type Order, atomicElement, atomicInteger, permitsLoad, permitsStore, permitsUpdate } from "../../types/builtins/orders.js";
 import type { Kind } from "../../types/domains/domains.js";
 import { Block, type Carrier, UnsafeCell, Word } from "../../types/rows/carrier.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -152,7 +152,9 @@ function validAtomic(operation: Atomic, count: uint32): boolean {
     const failure = operation.failure;
     if (is<Init>(action)) return count === 1 && order === null && failure === null;
     if (order === null) return false;
-    if (is<CompareExchange>(action)) return count === 3 && failure !== null && permitsFailure(order, failure);
+    if (is<CompareExchange>(action)) {
+        return count === 3 && permitsUpdate(order) && failure !== null && permitsLoad(failure);
+    }
     if (failure !== null) return false;
     if (is<Load>(action)) return count === 1 && permitsLoad(order);
     if (is<Store>(action)) return count === 2 && permitsStore(order);

@@ -325,21 +325,24 @@ They are indivisible at that width. No pointer lifetime is extended.
 | `store` | T | void | relaxed, release, seqCst |
 | `exchange` | T | old T | relaxed, acquire, release, acqRel, seqCst |
 | `fetchAdd` | integer T | old T, add modulo width | as exchange |
-| `compareExchange` | expected T, desired T | old T, store only on equality, no spurious failure | as exchange plus `failure` below |
+| `compareExchange` | expected T, desired T | old T, store only on equality, no spurious failure | success as exchange, failure as load |
 
-Failure orders for relaxed or release are relaxed only. Acquire or acqRel
-permit relaxed or acquire. SeqCst also permits seqCst. Check both static arguments after substitution. Reject a known invalid
-argument at its use even in an uncalled body. Relaxed gives per-location modification order.
+Failure reads the word without writing it. Each of the five success
+orders therefore admits all three load orders on failure, independently.
+Check each known argument at its use even in an uncalled body. Check
+open arguments on substitution. The checked instruction retains both
+orders as supplied. Only a target may strengthen an instruction. Relaxed gives per-location modification order.
 Release publishes preceding actions to an acquire that reads its release
 sequence. AcqRel combines them on a successful read-modify-write. All
 seqCst actions participate in one consistent total order. Failure is a read.
-A stronger instruction is permissible. Refuse an unsupported width or
+Refuse an unsupported width or
 order before delivery and never silently split an access.
 
 A producer publishes the initialized tail of a ring with `publish(tail, n)`.
 Its consumer reads `observe(tail)` before reading those slots. Refuse
-`compareExchange<uint32, 2, 1>(tail, 0, 1)` at 1 even in an unused
-function. The failure read cannot acquire after a release-only success.
+`compareExchange<uint32, 2, 2>(tail, 0, 1)` at the second 2 even in an
+unused function. A failed comparison cannot release. Supplying 1 there
+is valid and acquires on failure.
 
 ## 7. Imported receivers
 

@@ -1,4 +1,6 @@
-// Shared LLD 9 §7 and checked-program, Atomic call facts.
+// Part 26 §6 and machine-evaluation §Admission.
+import { appendNumber } from "../../base/text/digits.js";
+import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { is, type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { type Kind, kindBoolean, kindNominal, kindInt8, kindInt16, kindInt32, kindInt64, kindUInt8, kindUInt16, kindUInt32, kindUInt64 } from "../domains/domains.js";
 import type { TypeId } from "../rows/type-rows.js";
@@ -71,7 +73,8 @@ export function permitsStore(order: Order): boolean {
 
 export function permitsUpdate(order: Order): boolean { return order.code <= sequential.code; }
 
-function permits(operation: BuiltIn, order: Order): boolean {
+function permits(operation: BuiltIn, failure: boolean, order: Order): boolean {
+    if (failure) return operation.same(builtCompareExchange) && permitsLoad(order);
     if (operation.same(builtLoad)) return permitsLoad(order);
     if (operation.same(builtStore)) return permitsStore(order);
     return atomicValues(operation) !== null && permitsUpdate(order);
@@ -83,20 +86,43 @@ export function mismatch(success: MemoryOrder): MemoryOrder {
     return success;
 }
 
-export function permitsFailure(success: MemoryOrder, failure: MemoryOrder): boolean {
-    return permitsUpdate(success) && permitsLoad(failure) && failure.code <= mismatch(success).code;
+export class OrderMismatch implements ImplicitlyCopyable {
+    readonly input: uint32;
+    readonly expected: string;
+    readonly actual: uint32;
+
+    constructor(input: uint32, expected: string, actual: uint32) {
+        this.input = input;
+        this.expected = expected;
+        this.actual = actual;
+    }
 }
 
-// Part 26 §6. Return a static argument offset, never a runtime input.
-// An absent success is awaiting evaluation. An open parameter is checked
-// on substitution. Neither hides a known invalid failure order.
-export function badOrder(operation: BuiltIn, success: OrderArgument | null, failure: OrderArgument | null): uint32 | null {
-    if (is<MemoryOrder>(success) && !permits(operation, success)) return 0;
-    if (failure === null) return null;
-    if (!operation.same(builtCompareExchange)) return 1;
-    if (!is<MemoryOrder>(failure)) return null;
-    const allowed = is<MemoryOrder>(success) ? permitsFailure(success, failure) : permitsLoad(failure);
-    return allowed ? null : 1;
+// Enumerate only on refusal. The checks and the message use precisely the same domain.
+function refused(operation: BuiltIn, failure: boolean, input: uint32, actual: Order): OrderMismatch {
+    let text = createText();
+    appendText(text, failure ? "failure order " : "memory order ");
+    let seen = false;
+    for (let code: uint32 = 0; code <= sequential.code; code += 1) {
+        if (!permits(operation, failure, new MemoryOrder(code))) continue;
+        if (seen) appendText(text, ", ");
+        appendNumber(text, code);
+        seen = true;
+    }
+    return new OrderMismatch(input, finishText(text), actual.code);
+}
+
+// The caller supplies the first order's source position. An absent success
+// awaits evaluation. An open parameter is checked on substitution. Neither
+// hides a known invalid failure order. The call has already passed arity.
+export function badOrder(operation: BuiltIn, success: OrderArgument | null, failure: OrderArgument | null, first: uint32): OrderMismatch | null {
+    if (is<MemoryOrder>(success) && !permits(operation, false, success)) {
+        return refused(operation, false, first, success);
+    }
+    if (is<MemoryOrder>(failure) && !permits(operation, true, failure)) {
+        return refused(operation, true, first + 1, failure);
+    }
+    return null;
 }
 
 export function selectOrders(operation: BuiltIn, success: OrderArgument, failure: OrderArgument | null): OrderChoice {

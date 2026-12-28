@@ -75,6 +75,8 @@ The lists grow while the caller describes the project. `SourceProject` holds the
 | --- | --- |
 | `ModuleKey` | instance, module. Two keys are equal if both texts are equal. |
 | `SourceInput` | key, paths: `SourcePaths(logical, physical, diagnostic)`, bytes: InputBytes, form: boolean |
+| `SettingsSpan` | start and end offsets within a settings file |
+| `SlashInput` | settings key, specifier, exported, moduleSpan and nameSpan. Both spans are `SettingsSpan` values. |
 | `AmbientInput` | settings key, specifier and its start and end positions. A null specifier starts an explicit list. |
 | `DescribedInput` | key, native name or null for a file, content, and its items, references and omissions in the order of the caller |
 | `StatementInput` | id, name of the fact, and the `Statement` or null if the caller wrote something unknown |
@@ -186,6 +188,19 @@ late or malformed row with IN10. For a supplied binding that fails to resolve
 or has an invalid factory, report LINK07 at the module or export setting.
 For a literal without a binding report LINK07 at its slash. Follow
 [part 26](26-public-contracts.md#package-profile-and-slash-literals).
+
+`useSlash` appends one `SlashInput` to `ProjectInput.slashes`. Discovery
+follows its module as a dependency of the package without making any
+names ambient. After ordinary exports and re-exports, `names/modules/links`
+resolves the value to the first declaration of its function family.
+`SlashBinding` in `names/bindings/ambient` records the package `owner: string`,
+`declaration: DeclarationId`, `moduleSpan: Span` and `nameSpan: Span`.
+`Bindings.slash(site: NodeId): SlashBinding | null` uses the package of the
+literal. `Bindings.slashCount(): uint32` and
+`Bindings.slashAt(position: uint32): SlashBinding` enumerate the settings
+of reached packages once each, including packages with no literal.
+At header completion require a single function of the prescribed signature.
+Report a bad factory at `nameSpan`.
 
 A finding can be at such a place. Its `module` and its `path` are `path`, and its `line` and `column` are null, because the compiler does not have the text of the settings.
 

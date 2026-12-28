@@ -12,7 +12,7 @@ import { Arithmetic, Bound, Convert, Find, OpenCompute, Test, Unary } from "../c
 import type { OperationRow } from "../core/operations/operation.js";
 import { Split } from "../core/operations/split.js";
 import { Copy, Write } from "../core/operations/transfer.js";
-import { issueORDER01, issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
+import { issueCALL02, issueCALL03, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
@@ -85,8 +85,8 @@ export class Dimensions {
     builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
         const bad = invalidOrder(types, map, target);
         if (bad !== null) {
-            const sites = this.sites.part(origin, bad);
-            reports.report(Finding.plain(issueORDER01, sites.primary, sites.related));
+            const sites = this.sites.part(origin, bad.input);
+            reports.report(Finding.difference(issueCALL03, sites.primary, sites.related, bad.expected, bad.actual));
             return false;
         }
         if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;

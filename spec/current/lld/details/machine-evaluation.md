@@ -11,13 +11,14 @@ One width and order matrix applies when checking a declaration, closing
 static arguments and validating an instruction. Admit boolean, the eight
 signed and unsigned integer widths of part 26 §6 and the registered raw
 pointer only. Addition requires an integer. Check each known order even
-when the other is open. A failure order must itself be a load order.
-Check its strength against the success order as soon as both close.
+when the other is open. Compare-exchange admits an update order
+on success and any load order on failure. Check them independently,
+preserve both written orders and leave any strengthening to the target.
 Blame the first inadmissible argument. The two order arguments have no
 runtime positions. Only the member form supplies defaults.
 
 A run-time input cannot supply a static order (CONST03). Once the
-argument is a static uint8, an order or pair outside the operation's
+argument is a static uint8, an order outside the operation's
 domain is an argument mismatch (CALL03). Report the allowed orders at
 that position using the same matrix, both in the body and on substitution.
 Preserve the related call and the instantiation trail on substitution.

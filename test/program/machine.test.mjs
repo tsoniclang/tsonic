@@ -26,10 +26,11 @@ test("each closed machine action has a valid call and rejects missing or extra o
 });
 
 test("all compare-exchange pairs including unknown order codes", () => {
-    const failures = [[0], [0, 1], [0], [0, 1], [0, 1, 4], []];
-    for (const [order, allowed] of failures.entries()) {
-        for (let failure = 0; failure <= 5; failure += 1) {
-            assert.equal(client.validPair(order, failure), allowed.includes(failure), [order, failure].join("/"));
+    const codes = [0, 1, 2, 3, 4, 5, 255];
+    for (const order of codes) {
+        for (const failure of codes) {
+            const valid = order <= 4 && [0, 1, 4].includes(failure);
+            assert.equal(client.validPair(order, failure), valid, [order, failure].join("/"));
         }
     }
 });

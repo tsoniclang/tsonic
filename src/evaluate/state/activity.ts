@@ -187,7 +187,6 @@ export class Captures implements ImplicitlyCopyable {
     }
 }
 
-// The result goes into a slot of the body that called.
 export class Growth implements ImplicitlyCopyable {
     readonly list: ObjectId;
     readonly count: uint32;
@@ -202,6 +201,7 @@ export class Growth implements ImplicitlyCopyable {
     }
 }
 
+// The result goes into a slot of the body that called.
 export class Calling implements ImplicitlyCopyable {
     readonly result: SlotId | null;
 

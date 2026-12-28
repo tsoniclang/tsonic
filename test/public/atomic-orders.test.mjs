@@ -19,11 +19,15 @@ function check(text, expected = []) {
         api.stateFact(project, "address", "type", 0, "storage", "absent");
         api.stateFact(project, "address", "type", 0, "takes", "any");
     }
-    api.addModule(project, "app", "entry.ts", Buffer.from('import { Atomic } from "lang:threads";\n' + text));
+    const source = 'import { Atomic } from "lang:threads";\n' + text;
+    api.addModule(project, "app", "entry.ts", Buffer.from(source));
     api.addRoot(project, "app", "entry.ts");
     const result = api.checkSource(project);
     assert.deepEqual(result.diagnostics.map(d => d.code), expected, text + JSON.stringify(result.diagnostics));
     assert.equal(result.program !== null, expected.length === 0, text);
+    return result.diagnostics.map(d => ({
+        ...d, argument: source.slice(d.site.start, d.site.end),
+    }));
 }
 
 test("atomic update domains, defaults and unchanged result types", () => {
@@ -45,29 +49,52 @@ test("atomic update domains, defaults and unchanged result types", () => {
 test("ordinary uint8 constants, aliases and static arguments", () => {
     check(`const readOrder: uint8 = 1;
         export function read(a: Atomic<int32>): int32 { const alias = readOrder; return a.load(alias); }`);
-    for (const [value, diagnostics] of [[1, []], [2, ["ORDER01"]]]) {
+    for (const [value, diagnostics] of [[1, []], [2, ["CALL03"]]]) {
         check(`import { comptime } from "lang:comptime"; function read<N extends comptime<uint8>>(a: Atomic<int32>): int32 { return a.load(N); }
             export function run(a: Atomic<int32>): int32 { return read<${value}>(a); }`, diagnostics);
     }
-    for (const invalid of ["a.load(n)", "a.load(5)", "a.load(2)", "a.load(3)", "a.store(1, 1)", "a.store(1, 3)"]) {
-        check(`export function bad(a: Atomic<int32>, n: uint8): void { ${invalid}; }`, ["ORDER01"]);
+    const [runtime] = check("export function bad(a: Atomic<int32>, n: uint8): void { a.load(n); }", ["CONST03"]);
+    assert.equal(runtime.argument, "n");
+    for (const invalid of ["a.load(5)", "a.load(2)", "a.load(3)", "a.store(1, 1)", "a.store(1, 3)"]) {
+        check(`export function bad(a: Atomic<int32>, n: uint8): void { ${invalid}; }`, ["CALL03"]);
     }
 });
 
-test("compare-exchange accepts exactly the part 9 order pairs", () => {
-    const permitted = [[0], [0,1], [0], [0,1], [0,1,4], []];
-    for (let success = 0; success < permitted.length; ++success) {
-        for (let failure = 0; failure < permitted.length; ++failure) {
-            const expected = permitted[success].includes(failure) ? [] : ["ORDER01"];
-            check(`import { comptime } from "lang:comptime";
+test("compare-exchange admits all fifteen independent success and failure orders", () => {
+    const codes = [0, 1, 2, 3, 4, 5, 255];
+    for (const success of codes) {
+        for (const failure of codes) {
+            const first = success > 4;
+            const expected = first || ![0, 1, 4].includes(failure) ? ["CALL03"] : [];
+            const [closed] = check(`import { comptime } from "lang:comptime";
                 function pair<S extends comptime<uint8>, F extends comptime<uint8>>(a: Atomic<int32>): int32 {
                     return a.compareExchange(1, 2, S, F);
                 }
                 export function update(a: Atomic<int32>): int32 { return pair<${success}, ${failure}>(a); }`, expected);
-            check(`export function update(a: Atomic<int32>): int32 {
+            const [direct] = check(`export function update(a: Atomic<int32>): int32 {
                 return a.compareExchange(1, 2, ${success}, ${failure});
             }`, expected);
+            if (!expected.length) continue;
+            const allowed = first ? "memory order 0, 1, 2, 3, 4" : "failure order 0, 1, 4";
+            for (const finding of [closed, direct]) {
+                assert.equal(finding.actual, first ? success : failure);
+                assert.equal(finding.expected, allowed);
+            }
+            assert.equal(closed.argument, first ? "S" : "F");
+            assert.ok(closed.related.length > 0);
+            assert.equal(direct.argument, String(first ? success : failure));
         }
+    }
+});
+
+test("a known invalid order is rejected while the other stays open", () => {
+    for (const [pair, expected] of [["5, F", "5"], ["S, 2", "2"]]) {
+        const [finding] = check(`import { comptime } from "lang:comptime";
+            function unused<S extends comptime<uint8>, F extends comptime<uint8>>(a: Atomic<int32>): int32 {
+                return a.compareExchange(1, 2, ${pair});
+            }
+            export function main(): void {}`, ["CALL03"]);
+        assert.equal(finding.argument, expected);
     }
 });
 
@@ -86,8 +113,13 @@ test("every single order and both uint8 boundaries", () => {
     for (const order of [0, 1, 2, 3, 4, 5, 255]) {
         for (const [op, valid] of [["load(", [0,1,4]], ["store(1,", [0,2,4]],
             ["exchange(1,", [0,1,2,3,4]], ["fetchAdd(1,", [0,1,2,3,4]]]) {
-            check(`export function run(a: Atomic<int32>): void { a.${op}${order}); }`,
-                valid.includes(order) ? [] : ["ORDER01"]);
+            const [finding] = check(`export function run(a: Atomic<int32>): void { a.${op}${order}); }`,
+                valid.includes(order) ? [] : ["CALL03"]);
+            if (finding) {
+                assert.equal(finding.argument, String(order));
+                assert.equal(finding.expected, "memory order " + valid.join(", "));
+                assert.equal(finding.actual, order);
+            }
         }
     }
 });
