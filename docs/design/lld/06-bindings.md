@@ -173,16 +173,17 @@ the actual package instance and validated symbol. The host ABI is
 system. Refuse unsupported targets, scalar widths, borrowed outputs,
 retention, callbacks and unconstrained pointers.
 
-The normal .NET loader needs a shared image. Stage each selected static
-archive once as a generated numbered input. Generate a local build target
-for the application. Link for the selected machine with the system C
-driver and require each referenced export, rejecting absent symbols
-and incompatible objects. Use only compiler-generated file names and
-checked C identifiers as command arguments. Copy the resulting image
-beside the application and include it for publication. Use the build
-target only when the selected program has an archive link. The supplied
-build line imports it without changing the user's project. Keep the
-source declaration independent of target package names.
+The package ships both the static archive and a shared image from the
+same build. Ordinary .NET uses the shared file. Tsonic emits only. The
+generated .targets imports a copy item for build and publication, with
+a generated image name keyed by the selected package instance and
+library. Emit the import argument in the build line only when required.
+Never invoke a native compiler or linker in the user's build. Image
+selection belongs to one command function until shared package selection
+provides the checked shared file. For staging, replace the final .a of
+the selected archive with .so on Linux and .dylib on macOS. This is a
+producer convention during development, no new manifest property.
+Native AOT may link the static artifact directly if selected in future.
 
 Emit a private exact-entry DllImport for each reached link. Use fixed
 width CLR numbers and void. Project the declared byte slices through
