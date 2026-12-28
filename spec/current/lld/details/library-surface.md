@@ -444,8 +444,9 @@ Cell.get and the three Map methods that distinguish a missing value.
 
 Expand load, store, exchange and integer fetchAdd over exactly the
 [domains of part 26](../26-public-contracts.md#6-atomic-operations).
-Expand fence over all except Relaxed. Expand compareExchange in three
-families, one per permitted failure set, for nine explicit pairs, five
+Expand fence over all except Relaxed. Expand compareExchange over all
+five success orders and the three load orders for failure, chosen
+independently: fifteen explicit pairs, five
 success-only and one zero-order overload. Omit both orders for SeqCst.
 Omit failure to take the read component of success. Release gives Relaxed,
 AcqRel gives Acquire, all others keep their order. A tag alias fixes the
@@ -612,7 +613,7 @@ Read `error.message` as [part 8](../08-failure.md) specifies.
 `platform:diagnostics` supplies hostFailure, damaged and stack
 with the types below and `claim(error: mut<Error>): boolean` for the
 single delivery of the payload. `platform:interop` supplies the opaque
-ThreadBound class Handle with a private constructor. Its explicit
+ThreadBound class Handle without a constructor. Its explicit
 `clone(): Handle` retains the same host identity for a new owner. End
 each handle independently, releasing the host claim with the last one.
 Unknown delegates cloning to that operation. It grants no implicit copy

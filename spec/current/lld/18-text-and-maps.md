@@ -46,7 +46,7 @@ There is no `length` or `text[3]`, because the number would differ between platf
 
 ## 2. Places in a text
 
-In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third character. A place as a number would be different on each platform, and one fixed unit would make text slow on the platforms that use another one. So a place is a type of the language, `Position`, and it knows its text:
+In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third character. A place as a number would be different on each platform, and one fixed unit would make text slow on the platforms that use another one. So a place is a class of `common:text`, `Position`, and it knows its text:
 
     const open = text.find("{{");                       // Position | null
     if (open !== null) {

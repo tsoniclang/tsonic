@@ -146,7 +146,7 @@ counting does not synchronize payload access.
 | --- | --- |
 | A CIL-backed helper returned a managed reference to a protected field, then wrote after the guard released. | Address lifetime exceeded permission lifetime. Track the grant all the way through views and callbacks. |
 | .NET Lock and Monitor admitted same-thread reentry. Rust try_lock refused a second grant; ordinary Rust lock does not specify a recoverable reentry error. | Check definite reentry statically. The actual lock provider needs owner-aware failure, distinct from contention. No generic lock wrappers on normal field access. |
-| Rust allowed Cell transfer but not sharing, rejected Arc<Cell> transfer, accepted Arc<Mutex<Cell>> transfer and sharing, rejected Mutex<Rc> sharing. | Keep Sendable and Shareable distinct. Never infer either just from a reference count or a lock. |
+| Rust allowed Cell transfer but not sharing, rejected Arc<Cell> transfer, accepted Arc<Mutex<Cell>> transfer and sharing, rejected Mutex<Rc> sharing. | Keep Send and Sync distinct. Never infer either just from a reference count or a lock. |
 | Rust Arc/Weak and a single-threaded .NET explicit count released once. An intentionally reachable managed object still resolved through a GC weak reference after logical release. | Weak upgrade must depend on positive strong count, not memory reachability. Race test the zero transition separately. |
 | Rust accepted a reference across await and rejected a Send future with a live synchronous guard. C# rejected kept references/scopes with CS9217/CS4007; an owned 42 survived suspension. | Use one conservative source safety rule, independent of target permissiveness. Include cancellation and cleanup uses. |
 

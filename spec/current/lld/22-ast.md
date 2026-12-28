@@ -15,6 +15,7 @@ Three programs decide what is in it: JSON, XML, and conditions for SQL. What non
 | signatures/descriptions/graph | bind and validate the public graph schema at the ast request | provide a private source file |
 | types/rows/described | what an evaluation can ask about a type: rows for classes and unions, and for each call of `ast` whose AST it is | know a declaration |
 | signatures/descriptions/described | which types an AST can show, the path to the first one that it cannot, and the rows of the others | make nodes |
+| signatures/descriptions/slash | whether a registered slash function has the shape that part 26 gives under "Package profile and slash literals", and the payload of its answer | run it |
 | signatures/descriptions/described-order | the order of the members of a union | use the number of a type or of a file |
 | signatures/types/ast-types | which types lead to an AST (section 7) | look at the body of a function |
 | evaluate/operations/describe | the objects of a node, from a type or from rows | decide what is permitted |

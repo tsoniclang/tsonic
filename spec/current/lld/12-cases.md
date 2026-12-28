@@ -561,7 +561,7 @@ For [prefix permission](program/checked-program.md#prefix-links) check the publi
 | `s = s + await next()` on a private frame local | True across immediate and delayed delivery. Keep the prior value on failure and close. |
 | `if (s !== null) s = s + "!"` for nullable text, and the nullable list counterpart | True from the active arm through owned Widen. Preserve the tag. |
 | `out = out + (out === "" ? "" : ", ") + item` | True. Test the old text before choosing the separator. |
-| `out += repeatFor(out.byteCount)`, `s = s + indentOf(s)` or `xs = [...xs, next(xs)]` with a call that only reads | True. Finish the read before Replace. Preserve any copy kept by a callback and detach if still shared. |
+| `out += repeatFor(out.byteCount())`, `s = s + indentOf(s)` or `xs = [...xs, next(xs)]` with a call that only reads | True. Finish the read before Replace. Preserve any copy kept by a callback and detach if still shared. |
 | A suffix may change, move or invalidate the place directly, by callback or through an unresolved alias | False. Preserve the earlier snapshot. |
 | `s = s + s` or `xs = [...xs, ...xs]` | False. The second use reads the old value. |
 | Same value but a different destination, saved index or active payload | False. Do not use equality of contents to prove identity. |

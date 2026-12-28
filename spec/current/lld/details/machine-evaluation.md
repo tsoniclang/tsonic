@@ -24,6 +24,35 @@ that position using the same matrix, both in the body and on substitution.
 Preserve the related call and the instantiation trail on substitution.
 Use the ordinary diagnostic catalog. No order-specific code survives.
 
+## Source calls to a word
+
+The type and six operations in part 26 §6 are ordinary resolved exports
+of `lang:atomic`. An alias has the same meaning. An unrelated function
+with the same spelling has none of it. A word has one element type,
+no public constructor, no members and no copy capability. Move the
+identity of a word when transferring it. Do not copy its backing cell.
+Admit a closed element at the written type or call. When a parameter
+hides its width, repeat admission as its closed type is formed, even
+for a field with no operation. Only an integer admits fetchAdd.
+
+Check the number of type and value arguments separately. Init takes
+one owned element. With no type list, infer its type from the input
+under the usual result context. Other calls need a written list because
+orders have no runtime inputs to infer them from.
+Each other call reads the word first and takes its
+remaining elements by value in source order. The result is a word
+for init, void for store and the old element otherwise. Use the ordinary
+static uint8 argument reader on each written order. There are no defaults
+on these six functions. A known error points at the type argument.
+An open order travels in the existing pending orders of a template,
+whose substitution uses the same admission and source positions.
+
+Lower a closed call directly to MachineTarget with the Word type and
+the Atomic action. Closing a template ends at that same target, with
+no pending argument, member dispatch or runtime order operand.
+Publication checks the carrier, element, order, operand modes and result
+against the action. The evaluator and the writers need no source names.
+
 ## Execution
 
 A block has one stable identity, a capacity, a live or retired state and

@@ -98,6 +98,13 @@ Keys of roots and mappings are texts, not positions, because a root that is miss
 | `addDriver(project, slot, instance, module, exported)` | Register a [driver input](program/writers.md#entry-and-executor) by its selected export. Reject a repeated slot. Resolve aliases and check the signature before publication. |
 | `mapModule(project, owner, specifier, instance, module)` | adds a mapping |
 
+The slots are `launch`, `uncaught`, `host`, `claim` and `executor`.
+Resolve `launch` as the pair of ordinary overloads for synchronous
+and task entry. Resolve `executor` as the closed class that supplies
+the receiver callback. The other slots select the corresponding
+external operations. Several slots may name exports of one module.
+Only the selected slots contribute to execution.
+
 The first question freezes driver inputs, roots and limits. Apply the
 same presence, deadline, identity and module checks to each. Only public
 roots count for application and library entries. A late change gives IN10.

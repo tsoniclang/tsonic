@@ -440,6 +440,28 @@ class Pair<A, B> {
 
 With one input there is only one answer, and no name is needed.
 
+### No source
+
+`origins<T, never>` says that a value holds no loan at all. It stands at a
+result or at a field, for one input or several:
+
+```ts
+function log(name: string): origins<() => string, never> { return () => "ready"; }
+
+class Reader {
+    readonly state: origins<State, never>;
+    constructor(path: string, mode: string) { this.state = new State(); }
+}
+```
+
+- Nothing is inferred. Without `never` the rules above apply, also if a body
+  uses none of its inputs.
+- Every returned value, and every value that is stored in the field, at the
+  start or later, may hold no loan. Otherwise it is `ORIGIN02` at that value.
+  This includes what a closure captures and what a type argument brings.
+- `never` stands alone. `origins<T, a | never>` is `ORIGIN01`.
+- `borrow<T, never>` and `mut<T, never>` are `ORIGIN01`: a loan has a source.
+
 Forwarding an owned `StereoView` as a `StereoView` preserves each
 corresponding field. Both may name the same input. Rebuilding its left
 field from the input's right field violates that promise, including after

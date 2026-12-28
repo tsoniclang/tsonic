@@ -84,7 +84,7 @@ is enabled in this cut. Keep the seed building. Publish one commit.
 | `types/rows/carrier` | Carrier with Block, UnsafeCell or Word and a closed element |
 | `types/builtins/orders` | Order and the single order matrix, reused by existing validation |
 | `core/operations/machine` | MachineTarget with the actions in the writer contract, including Len, Push and Swap |
-| `program/rows/driver` | Driver with the six typed optional ids |
+| `program/rows/driver` | Driver with the five typed optional ids |
 | `source/conditions` | Four distinct reader evidence alternatives |
 
 Under `test/program` build each action once with concrete closed operands,
@@ -104,21 +104,18 @@ module map. A new file never gets a row in this table.
 | --- | --- | --- |
 | typing/branches/guards | The old form of a lock | S5 |
 | patterns/characters | The grammar of regular expressions, which moves into the package | S6 |
-| patterns/flags | The same, its flags | S6 |
 | patterns/name-rows | The same, its table of names | S6 |
 | patterns/pattern | The same, its values | S6 |
-| patterns/properties | The same, its properties | S6 |
 | patterns/property-names | The same, their names | S6 |
-| patterns/reader | The same, its reader | S6 |
 | names/declarations/ast-source | Private declarations of the graph | S6 |
-| typing/resources/unknowns | Special calls of Unknown | S6 |
-| program/reads/presence | Special reads of a table | S7 |
-| program/reads/text-walks | Special walks over a text | S7 |
-| program/targets/shared-owners | The choice between two kinds of shared owner | S7 |
-| program/targets/selection/executor | A service plan | S7 |
-| program/targets/selection/failure | A service plan | S7 |
-| program/targets/selection/providers | A service plan | S7 |
-| program/targets/selection/wait | A service plan | S7 |
+
+Outside of `src` these leave as well. Their rows in
+[part 21](../21-command.md) end with the same cut.
+
+| File | What it holds | Cut |
+| --- | --- | --- |
+| command/project/rules | The reader of `<name>.rules.json` | S8 |
+| test/cost/clock.rules.json | A description in the old form | S8 |
 
 ### S1. Source admission and native facts
 
@@ -290,35 +287,6 @@ the call. All other inputs use the ordinary inference rules.
   primitive text and Join. Move behavior cases to their owning package
   with assertions for the same order, failure and release semantics.
 
-#### S6. Ownership of the former library handlers
-
-Resolve every package name through the importing module, including an
-alias or re-export. Construct, infer, specialize, check, evaluate and
-emit the resulting class, field, receiver or function by its declaration
-identity. A missing package binding gets the ordinary name diagnostic.
-No compiler table recognizes a library by its spelling.
-
-| Former kinds and operations | Owner and surviving language work |
-| --- | --- |
-| Index and the privileged bounded subscript | common:index checks the extent, then projects with of or ofMut. Keep uint32 indexing and shared bounds proofs. |
-| Map, Set, Entry, count, has, get, look, put, replace, take, include, exclude, found, reserve, clear and entry iteration | common:collections owns keys, hashing, order, cursors and displaced values. Keep list actions, Split, projected places, the ordinary cursor protocol and whole-place replace. |
-| Shared, Weak, weaken, upgrade, Mutex, guard, lock, Atomic, load, store, exchange, compareExchange and fetchAdd | Package constructors, methods and cleanup bodies own state. Keep the closed Word operations and their order checks, Block, UnsafeCell, ordinary requirements, thread capabilities and suspension obligations. |
-| Unknown, scalar construction, asText, asTruth, asNumber and isAbsent | The library owns the variants and tests. Keep opaque external handles. |
-| Position, start, end, find, findLast, slice, offset8, offset16, at8, at16, after, next, previous and code | common:text owns the position, its storage and traversal. |
-| isEmpty, byteCount, characterCount, compare, contains, startsWith, endsWith, split, replaceAll, trim, upper, lower, join, parse, toBytes, fromBytes and fromCode | common:text owns the receiver calls and conversion bodies. Keep string values, comparison operators, concatenation, character iteration, char construction and char codes. Join is the interpolation instruction, distinct from a collection receiver named join. |
-| RegExp, Match, test, match, matches, swap, swapAll, rewrite, rewriteAll, divide, group and named access with their start, end and text projections | common:pattern owns grammar and matching. Keep delimiter recognition and the configured pure slash factory. |
-
-Remove the corresponding entries from the core catalog, type domains,
-offers, constructors, call inference, signatures, diagnostics and instance
-substitution. Remove entry paths, special bounds, loan and release rules,
-flow facts, constant rows, maps, text algorithms and letter tables from
-lowering, verification, evaluation and program publication. Keep language
-values and the facts of their ordinary bodies. Rust and C# use their
-existing nominal layout, calls and ends. Remove the private representations,
-adapter cases, printers and runtime selections for the retired operations.
-Package tests own algorithm results, failure and release order. Language
-tests use local declarations or arrays when only a carrier is needed.
-
 ### S7. Program, selection and handoff
 
 Resolve [driver inputs](../11-interface.md) as ordinary exports once.
@@ -364,6 +332,30 @@ Keep an element clone edge independent of the release edge.
   cuts. Provide the writers with a single commit and the corresponding
   fixtures for [the interface](../program/writers.md). No target
   implementation depends on a private intermediate representation.
+
+### S8. What is left of older forms
+
+S8 begins when S6 has taken out the library types. It adds nothing.
+
+* A native declaration is described only by `attr(native({ … }))`
+  ([part 14](../14-descriptions.md)). Delete `command/project/rules`, its
+  calls in `project/collect` and `output/report`, its settings, the lines
+  in `command/contract` and `scripts/handbook-native`, and the public calls
+  of the frontend that only this reader uses. Change the test packages and
+  the handbook pages that still show such a file. A `.rules.json` file has
+  no meaning: nothing looks for it.
+* `lang:` declares exactly the 80 names of the
+  [language](../../LANGUAGE.md). Delete the operations `checked` and `copy`
+  with their typing, rows and diagnostics. Checked arithmetic that answers
+  or throws is a function of `common:checked`.
+* Delete each diagnostic that no rule of the specification raises.
+* The tests of the structure compare in both directions: the names of
+  `lang:` with the language page, the diagnostics with the specification,
+  and the files with these tables. A name, a code or a file without a row
+  fails, and so does a row without one.
+* Search the result for every term in the
+  [removal list](package-gates.md). Each hit is removed or is an ordinary
+  word. Shared is complete only after this search.
 
 ## Closing the self build
 

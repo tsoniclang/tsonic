@@ -68,7 +68,7 @@ For a new decision of the design this means:
 
 **Runtime and library source.** Where a platform operation meets the whole contract, use it directly. Otherwise compile the needed [common source](lld/16-our-libraries.md#5-common-source) with the program to its own target. The runtime and the libraries share one implementation of each algorithm. Each target supplies typed bindings and the mechanical forms its protocols require. The shared compiler [selects the implementations](lld/24-native-targets.md#runtime-providers) and checks that no implementation needs itself, including through implicit cleanup. Ordinary recursion stays legal. An ordered map can use a list, but its list cannot require that map in turn.
 
-**Patterns.** A pattern `/…/` has the ECMAScript meaning fixed by the language. Each target uses a native engine where it can meet the contract. ([Regular expressions](lld/19-regular-expressions.md))
+**Patterns.** The compiler knows where a literal `/…/` begins and ends. A function that the package names gives it a type and a value. `common:pattern` supplies the ordinary one, with one grammar for all targets. ([Regular expressions](lld/19-regular-expressions.md))
 
 **Platform libraries.** Our libraries `js:` and `node:` provide the JavaScript and Node contracts on every target, including the deliberate differences documented by the reference libraries. They are ordinary libraries, and a program that does not import them pays nothing. ([Our libraries](lld/16-our-libraries.md))
 
@@ -144,7 +144,6 @@ Each layer owns a stage or a shared representation. Its [modules](lld/README.md#
 | --- | --- | --- |
 | platform | declarations of what the host supplies, and the source that belongs to them | - |
 | base | Id, Arena, Table, List use, text, exact numbers | data structure |
-| patterns | reading a regular expression: characters, flags, properties of Unicode | - |
 | source | files, spans, line positions, the ids of functions without a body and what is stated about them | - |
 | diagnostics | Diagnostic union, collection, order, limits | area of the language |
 | syntax | tokens, scanner, trees, parser | grammar area |
@@ -258,7 +257,7 @@ The [operation rules](lld/program/checked-program.md#3-operations) define the po
 
 The [block tree](lld/program/checked-program.md#3-operations) determines execution order. The shared walker (`core/bodies/walk`) identifies structured control and its children, including the exhaustion block of `Advance`. All consumers follow that order. A target can express every body without an unstructured jump.
 
-**Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
+**Values of many elements.** `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` are classes of a library. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
 A loan says two things that can differ: what it may **reach**, and what it **excludes** while it lives.
 
@@ -282,7 +281,7 @@ Preserve the source backing and the order of item, cursor and source ends.
 | Source | Request | Item |
 | --- | --- | --- |
 | Array, list, slice | `Element` supplies a position below the extent fixed at entry. | Read loan of the element |
-| Map or set | `Entry` supplies the position of a live entry in insertion order, skipping removed entries. | Read loans of the key and, for a map, its value |
+| A class with a cursor, such as a map or a set | A checked call of its `next` | What the cursor lends, such as a record with loans of key and value |
 | Text | `Scalar` advances by one Unicode scalar. | Owned `char` |
 | Sequence or asynchronous sequence | `Produce` requests the next item and can fail. An asynchronous request can also suspend. | An owned value, possibly null |
 

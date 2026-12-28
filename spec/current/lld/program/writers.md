@@ -152,7 +152,7 @@ or ambient visibility merely by being roots. Select a driver only where
 the reached execution needs it. Use a single checked record.
 
 ```text
-Driver = (start: InstanceId?, suspend: ExternalId?, uncaught: ExternalId?,
+Driver = (start: InstanceId?, uncaught: ExternalId?,
           host: ExternalId?, claim: ExternalId?, executor: TypeId?)
 Selection.driver = Driver
 ```
@@ -166,8 +166,10 @@ and returning void. Its body invokes the selected application and drives
 its outstanding work on the caller executor. For a library, enter through
 the actual exported signature with the caller executor, without a second
 application start. A purely synchronous program without background work
-enters main directly. `suspend` consumes the registration and installs
-its stop function on the current frame. `uncaught` consumes a pending
+enters main directly. Both `task.suspend` overloads use their own
+checked external id and `executor: "caller"` effect. The call consumes
+the registration and installs its stop function on the current frame.
+`uncaught` consumes a pending
 failure without a caller. `host` preserves the host payload in the
 language error. `claim` changes the offered state once through exclusive
 access. Part 9 owns completion, revocation and late delivery. Part 8
@@ -177,13 +179,32 @@ required entry fails selection. There is no list of package method names
 or separate driver discovery by a writer.
 
 Build the checked `start` as a call to the profile's selected `launch`
-overload with `main`. At an executor receiver callback pass the receiver
-as its hidden executor. For a fresh job input the shared compiler
-checks the actual suppliers. It passes a plain job if none needs an
-executor. Otherwise it transfers the job once into an ordinary closed
-`() => launch(job)` function value. The writer passes the supplied value
-on unchanged. Rejection must still retire the owned input once. Close only
-the executor made by launch. End thread slots at thread exit.
+overload with `main`. The compiler admits a private source module with
+no path from a user import or ambient list. Import the registered launch
+export when present and the application main for `start`. Check, lower
+and verify these functions once with the rest of the sources. Attribute
+errors to the registration. A plain job requires no launch declaration.
+
+At an executor receiver callback pass the receiver as its hidden executor.
+For a fresh callback emit an ordinary private call at the evaluation of
+that input. Its two possible bodies take and return the same owned
+once-only Send job. `plain(job)` returns `move(job)`. `fresh(job)` returns
+the closure `() => launch(job)` with the job moved into it. Both consume
+the same input once and have the same immediate effects. Neither may
+fail, suspend, invoke the job or leave an additional completion duty.
+If a later argument fails, retire the returned value in its normal place.
+
+Before demanding either body, close the suppliers of the original input
+at that call site. Include their calls and releases. Select `fresh` if
+any supplier needs an executor, otherwise `plain`. Reject unresolved
+suppliers or a missing required launch. Store the choice by body and
+operation in the shared selection. Read `selection.index.target(body,
+operation, call)` for the ordinary selected target. All discovery, effect,
+release and writer reads use that same decision. The unused alternative
+contributes no demand or edges at this site. Keep verified rows immutable.
+The writer passes the supplied value on unchanged. Rejection must retire
+it once. Close only the executor made by launch. End thread slots at
+thread exit.
 
 Supply the calling executor as a hidden argument exactly on selected
 calls with `needsExecutor`. Read that Boolean on the closed external

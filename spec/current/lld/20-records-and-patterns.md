@@ -186,7 +186,7 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 **Arrows.** An arrow whose inputs are known, and that has no written and no expected result, gets it from its body by the same rules. This includes `const next = (x: int32) => x + 1` and the argument of a generic call:
 
     function map<T, U>(list: T[], call: (item: T) => U): U[]
-    map(names, (x) => x.byteCount);     // T = string from `names`, then U = uint32 from the body
+    map(names, (x) => x.byteCount());     // T = string from `names`, then U = uint32 from the body
 
 - The body gives only the type. Whether the result is a loan, and from what, is said by the parameter. An arrow without such a parameter gives an owned value or a copied one. A loan has to be written.
 - The body of an arrow is the only thing in a call that is looked at twice: once for the type, once as the argument with all its findings. The first look leaves nothing behind.

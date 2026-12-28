@@ -263,7 +263,7 @@ declare class Handle { private constructor(); static make(): Handle; readonly id
 export function first<T extends Shape & Named, N extends comptime<uint32>>(items: Slice<T>, { a, b: [c] }: Pair): borrow<T, items> { return items[0]; }
 function sum<T extends int32 | float64>(values: Slice<T>): T { return values[0]; }
 function shorter(n: int32) { return n; }
-function longest(first: string, ...others: Slice<string>): uint32 { return first.byteCount + total(...others); }
+function longest(first: string, ...others: Slice<string>): uint32 { return first.byteCount() + total(...others); }
 async function load(): Task<void> { }
 function* numbers(): Sequence<int32> { yield 1; yield* more(); }
 async function* lines(): AsyncSequence<string> { }
@@ -600,11 +600,11 @@ import { Mutex } from "common:mutex";
 import { Condvar, condition } from "common:mutex";
 
 type State = { ready: boolean };
-function receive(state: Mutex<State>, changed: Condvar<State>): void {
+function receive(state: Mutex<State>, changed: Condvar): void {
     let g = state.lock();
     while (!g.value.ready) { changed.wait(g); }
 }
-function publish(state: Mutex<State>, changed: Condvar<State>): void {
+function publish(state: Mutex<State>, changed: Condvar): void {
     let g = state.lock();
     g.value.ready = true;
     changed.notifyAll();
