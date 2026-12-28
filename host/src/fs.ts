@@ -1,6 +1,7 @@
 import type { DirectoryPage } from "common:fs/types";
 import {
     rename as renamePath,
+    copyContents as rustCopyContents,
     statNumbers as rustStatNumbers,
     directoryPage as rustDirectoryPage,
     readLink as rustReadLink,
@@ -15,7 +16,7 @@ export function rename(source: string, target: string): void {
     renamePath(source, target);
 }
 
-export function statNumbers(path: string, follow: boolean): int64[4] {
+export function statNumbers(path: string, follow: boolean): int64[8] {
     return rustStatNumbers(path, follow);
 }
 
@@ -45,4 +46,8 @@ export function changeOwner(path: string, uid: int32, gid: int32, follow: boolea
 
 export function changeTimes(path: string, atime: float64, mtime: float64, follow: boolean): void {
     rustChangeTimes(path, atime, mtime, follow);
+}
+
+export function copyContents(source: string, target: string): void {
+    rustCopyContents(source, target);
 }

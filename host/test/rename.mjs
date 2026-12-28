@@ -27,5 +27,5 @@ supply(project, "rust", "host");
 const checked = api.checkSource(project);
 assert(checked.program, JSON.stringify(checked.issue ?? checked.limit ?? checked.diagnostics.slice(0, 3)));
 const entries = api.programEntries(checked.program);
-assert.deepEqual(entries.map(entry => entry.name).sort(), ["changeMode", "changeOwner", "changeTimes", "directoryPage", "readLink", "removeEntry", "rename", "statNumbers", "truncateFile"]);
+assert.deepEqual(entries.map(entry => entry.name).sort(), ["changeMode", "changeOwner", "changeTimes", "copyContents", "directoryPage", "readLink", "removeEntry", "rename", "statNumbers", "truncateFile"]);
 console.log("host:fs checked with the Rust provider and the shared reader fixture");

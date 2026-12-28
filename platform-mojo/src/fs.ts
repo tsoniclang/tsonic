@@ -1,6 +1,6 @@
 import { open } from "std.io.file";
 import { link, listdir, mkdir, rmdir, symlink, unlink } from "std.os";
-import { stat } from "std.os.fstat";
+import { decodeBytes } from "common:buffer";
 import { dirname, exists, isdir, realpath } from "std.os.path";
 import { random_ui64 } from "std.random";
 import { AlreadyExists, NotFound } from "common:failure";
@@ -8,6 +8,7 @@ import { hostFailure } from "common:host-failure";
 import type { DirectoryPage } from "common:fs/types";
 import {
     rename as renamePath,
+    copyContents as hostCopyContents,
     statNumbers as hostStatNumbers,
     directoryPage as hostDirectoryPage,
     readLink as hostReadLink,
@@ -48,23 +49,13 @@ export function writeText(path: string, data: string, append: boolean): void {
     writeBytes(path, data.toBytes(), append);
 }
 
-function sameFile(source: string, target: string): boolean {
-    const first = stat(source);
-    if ((first.st_mode & 61440) === 16384) throw new Error("Cannot copy a directory as a file");
-    try {
-        const second = stat(target);
-        return first.st_dev === second.st_dev && first.st_ino === second.st_ino;
-    } catch (e) {
-        const detail = hostFailure(e);
-        if (detail !== null && is<NotFound>(detail.kind)) return false;
-        throw move(e);
-    }
+export function readText(path: string, encoding: string): string {
+    const bytes = readBytes(path);
+    return decodeBytes(bytes, encoding);
 }
 
 export function copyContents(source: string, target: string): void {
-    if (sameFile(source, target)) throw new Error("Source and destination are the same file");
-    const bytes = readBytes(source);
-    writeBytes(target, bytes, false);
+    hostCopyContents(source, target);
 }
 
 function createFolder(path: string): boolean {
@@ -148,11 +139,11 @@ export function removeFile(path: string): void { unlink(path); }
 
 export function removeFolder(path: string): void { rmdir(path); }
 
-export function statNumbers(path: string, follow: boolean): int64[4] {
+export function statNumbers(path: string, follow: boolean): int64[8] {
     return hostStatNumbers(path, follow);
 }
 
-export function statOptional(path: string, follow: boolean, required: boolean): int64[4] | null {
+export function statOptional(path: string, follow: boolean, required: boolean): int64[8] | null {
     try {
         return statNumbers(path, follow);
     } catch (error) {
