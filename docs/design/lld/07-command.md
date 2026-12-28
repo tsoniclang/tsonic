@@ -171,3 +171,12 @@ rules. Keep the two package identities distinct. Only the remaining
 JavaScript dependencies go to the TypeScript reader. Reject a missing
 library there by name before constructing a TypeScript source path.
 Use one runtime-key decision for command linking and direct emission.
+
+### 8.2. Declarations of built-in modules in the first command
+
+For a short name such as process in @tsonic/node-js, ask the reader
+from the installed directory of the importing package. Only its own
+node-types can describe that import. Use the same rule for common and
+for the project. Preserve the reader's reason when a lookup fails.
+The first build must require no copy of another package's declarations
+in the command root.
