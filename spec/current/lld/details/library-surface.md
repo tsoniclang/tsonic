@@ -259,8 +259,8 @@ never a test for a type called Map. A second package implements the
 same three overloads and the same key bound without registration.
 
 Each cursor stores a read loan `source`. Its `[operators.next]` takes
-an exclusive receiver and gives `origins<Entry<K,V> | null, this.source>`
-or `borrow<K | null, this.source>`. A successful map lookup lends the
+an exclusive receiver and gives `origins<Entry<K,V> | null, source>`
+or `borrow<K | null, source>`. A successful map lookup lends the
 stored value. An owned Copy use takes its ordinary copy. Neither lookup
 nor iteration requires an extra allocation. For the optional result
 forms exclude nullable element arguments at the method bound so absence
