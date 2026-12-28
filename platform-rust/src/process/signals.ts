@@ -60,10 +60,9 @@ function create(): Mutex<Slot[]> {
 function drain(fd: int32): void {
     let bytes: uint8[] = [];
     bytes.resize(1024, 0);
-    const buffer = bytes.slice(0);
-    const capacity = uint64(buffer.count);
+    const capacity = uint64(bytes.count);
     while (true) {
-        const count = unsafe(() => read(fd, buffer, capacity));
+        const count = unsafe(() => read(fd, bytes.slice(0), capacity));
         if (count > 0) continue;
         if (count === 0) throw new Error("Signal pipe closed");
         const error = IoError.last_os_error();
