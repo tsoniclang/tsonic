@@ -420,7 +420,10 @@ The operations can run on any thread.
 * `scope` borrows a synchronous body for one fresh `Group`. Only the
   invoking thread registers jobs. `Group.spawn` takes the owned job
   with its loans intact. Reserve the join slot before starting the
-  existing dedicated worker. On refusal there is nothing to join in
+  dedicated worker. Pass a transfer whose result is exactly NoneType.
+  It consumes the job once, forwards its failure, and reports one void
+  success. Keep the join right typed as Thread[NoneType] from launch.
+  On refusal there is nothing to join in
   that slot. On success store its one join right. On both exits of
   the body join every accepted job in order before releasing the
   environment. The first worker failure in registration order takes
