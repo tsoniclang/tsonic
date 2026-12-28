@@ -4,7 +4,7 @@ import { run } from "@command/run";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { argv, exit } from "node:process";
-import { checkedOperations, checkedShape, Operation, Part, Shape } from "./reader";
+import { checkedAliases, checkedOperations, checkedShape, NamedShape, Operation, Part, Shape } from "./reader";
 import { Rust } from "./target";
 
 class Graph {
@@ -16,11 +16,17 @@ class Graph {
         this.seen = new Set<uint32>();
     }
 
+    include(this: mut<Graph>, id: uint32): void {
+        if (this.seen.add(id)) this.queue.add(id);
+    }
+
+    alias(this: mut<Graph>, value: NamedShape): string {
+        this.include(value.type);
+        return `{"instance":${quoted(value.instance)},"module":${quoted(value.module)},"name":${quoted(value.name)},"type":${value.type}}`;
+    }
+
     private part(this: mut<Graph>, value: Part): string {
-        if (!this.seen.has(value.type)) {
-            this.seen.add(value.type);
-            this.queue.add(value.type);
-        }
+        this.include(value.type);
         return `{"name":${quoted(value.name)},"type":${value.type},"mode":${quoted(value.mode)},"restricted":${value.restricted ? "true" : "false"}}`;
     }
 
@@ -47,18 +53,23 @@ class Graph {
     }
 }
 
-function project(program: Program): string {
+function project(program: Program, failureDetail: uint32 | null): string {
     const entries = checkedOperations(program);
     let graph = new Graph();
     let operations: string[] = [];
     for (let i: uint32 = 0; i < rowCount(entries); i += 1) operations.add(graph.operation(rowAt(entries, i)));
+    const names = checkedAliases(program);
+    let aliases: string[] = [];
+    for (let i: uint32 = 0; i < rowCount(names); i += 1) aliases.add(graph.alias(rowAt(names, i)));
+    if (failureDetail !== null) graph.include(failureDetail);
+    const detail = failureDetail === null ? "null" : `${failureDetail}`;
     let shapes: string[] = [];
     for (let i: uint32 = 0; i < graph.queue.count; i += 1) {
         const id = graph.queue[i];
         const shape = checkedShape(program, id);
         shapes.add(graph.shape(shape));
     }
-    return `{"operations":${listed(operations)},"shapes":${listed(shapes)}}\n`;
+    return `{"operations":${listed(operations)},"aliases":${listed(aliases)},"failureDetail":${detail},"shapes":${listed(shapes)}}\n`;
 }
 
 export function main(): void {

@@ -27,7 +27,7 @@ import { describe } from "./describe";
 import { manifestText } from "./manifest";
 import { readExports } from "@command/settings/exports";
 
-type Projection = (program: Program) => string;
+type Projection = (program: Program, failureDetail: uint32 | null) => string;
 
 export class Rust implements Target {
     private reader: Reader;
@@ -77,7 +77,10 @@ export class Rust implements Target {
             const reason = projectIssue(plan.folder, plan.output, project.manifest.start);
             if (reason !== null) return output.refuse("RUST_LINK", reason + "\n" + handbook);
             const projectGraph: borrow<Projection | null> = this.projection;
-            if (projectGraph !== null) output.text("host-graph.json", projectGraph(program));
+            if (projectGraph !== null) {
+                const report = selected.report;
+                output.text("host-graph.json", projectGraph(program, report === null ? null : report.detail.position));
+            }
             write(project, output, manifestText(project.manifest, this.program(), this.reader.crates), files.lines.join("\n"));
         }
     }
