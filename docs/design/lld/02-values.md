@@ -9,6 +9,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | File | Owns | Excludes |
 | --- | --- | --- |
 | `layout/shape`, `emit/types/typing` | scalar types and their composition into the Rust type of a closed value | |
+| `emit/slots/space`, `emit/body`, `emit/values/build` | use the shared construction run to assign the complete value | deriving first stores |
 | `layout/class` | class identity, native owners and field names | functions of the struct |
 | `layout/union` | native spelling of each part for the manifest, value and loan | deriving the optional payload |
 | `layout/box` | physical indirection on selected inline edges | ownership groups |
@@ -89,9 +90,10 @@ The public alias is `types::Point`. A Rust caller gets it from an exported funct
 - **Fields** are named in the written order in a class. In a record they have the order of `RecordLayout`, which is sorted by name. Rust orders them in memory as it likes, which leaves the fewest gaps. A program cannot see it.
 - **A record** is a struct like a class. One closed record type has one struct in `tsonic_types.rs`, whatever modules use it.
 - **An object of a `@reference` class** is in place too: it has one owner, a move carries it to the new place, and two loans refer to the same object if their addresses are equal. While a loan exists the object cannot move.
-- **A class without fields** has one field `empty: u8`, because otherwise two objects could have the same address.
+- **No fields.** Emit a unit struct and its value by name. A record factory returns `Self`. Only a class with reference identity keeps `empty: u8` set to zero. Two simultaneous objects of that class need distinct addresses.
 - **A reference class with fields** needs distinct addresses even if all its fields have size zero. Rust computes the size of the tuple of field types at compile time. A private-to-the-backend marker array has one byte when that size is zero and zero bytes otherwise. Its element is `MaybeUninit<u8>` so a partial constructor never has to initialize a hidden user field. The marker carries no data or release obligation.
-- Declare each required Space once in the block that covers its last checked end. Begin starts initialization there, including the byte for an empty struct. It never shadows that storage. Keep separate locals for straight-line stores. Use part 3 storage for branches and one result at handoff. With `this.left=open(a); this.right=open(b)` the second failure can have this form.
+- **Ordinary construction.** Ask `construction(program, code, outline, begin)` from part 24 §3 once, using the body outline. For a complete run use one assignment of a struct literal. Keep each earlier argument and any failure in its original position. Read field names and values from the checked installations in execution order, including when it differs from declaration order. Preserve the routes at Begin, each Replace and completion, and Complete. Where flags or other work separate installations, bind each input at its installation, then form the whole at the last one. A zero-field run needs just its value. Allocate no field guards for a complete run. An independent conditional duty on the destination follows part 3.
+- **Other construction.** With no grant use separate field bindings and the original stores. Declare the bindings once in the block that covers the last checked end. Do not shadow them at Begin. For a constructor receiver use part 3 through delivery. Use part 3 storage for branches and one result at handoff. With `this.left=open(a); this.right=open(b)` the second failure can have this form.
 
       let left = open(a)?;
       let right = match open(b) {
@@ -100,7 +102,7 @@ The public alias is `types::Point`. A Rust caller gets it from an exported funct
       };
       Ok(Pair { left, right })
 
-  Keep fields through local catches and pending returns. Constructor completes at delivery. For an ordinary Begin group stores into a struct only with part 24's complete construction run. Otherwise emit separate stores and Complete.
+  Keep fields through local catches and pending returns. Constructor completes at delivery.
 - **Several constructors** have separate private instance names, such as `m0::f1` and `m0::f2`. Their callers supply the checked arguments in order.
 - **A struct has no `Drop`**, so a field can be moved out of a variable, as the language allows. What it releases is in [part 3](03-loans-and-releases.md#7-releases).
 

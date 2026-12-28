@@ -47,7 +47,7 @@ Dispatch part 0, Steps of an operation, on each reached row. Match exhaustively.
 | Bound | Below uses `<` and Through uses `<=`, with the check policy of part 2. | list | 11 |
 | `Find` | one search in the map; with `fails` the failure, with `misses` a loan that can be missing | map | [2.8](02-values.md#8-maps-and-sets), [3.4](03-loans-and-releases.md#4-loans-that-can-be-missing) |
 | `Test` | `is_some()`, `is_null()`, or `matches!` | union | [2.4](02-values.md#4-absence-and-unions) |
-| `Begin`, `Complete` | one struct expression, or a `Space` that is filled and taken | build, literal | [2.3](02-values.md#3-classes-and-records) |
+| `Begin`, `Complete` | one struct expression for the shared run, otherwise separate bindings and stores | body, values/build | [2.3](02-values.md#3-classes-and-records) |
 | `ArrayBuild`, `ArrayFill` | `[a, b]`, `[0; N]` | array | [2.5](02-values.md#5-fixed-arrays) |
 | `Unpack`, `UnpackList` | the parts into their slots | parts | 10 |
 | `Split` | two disjoint slices | list | 10 |

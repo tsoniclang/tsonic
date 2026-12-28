@@ -111,6 +111,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         values/               operations on values and places
           arm.ts                an owned value as an arm of a union
           array.ts              arrays and lists from their elements
+          build.ts              struct literals from complete runs of checked stores
           constant.ts           constants in place and of a module
           number.ts             arithmetic, comparison, conversion and their checks
           pattern.ts            operations of patterns

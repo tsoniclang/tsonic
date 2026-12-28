@@ -42,7 +42,7 @@ Exercise the cursor with a match at an empty boundary and a native iterator. Che
 | `architecture/safety.test.mjs` | exact site comparison, emitted examples, lint coverage and negative controls | contract approval |
 | `architecture/approved.tsv` | isolated sites grouped by the exact row in [approved cases](../lowering.md#approved-cases) | new decisions |
 | `architecture/remaining.tsv` | outstanding source sites during conversion | approved cases |
-| `output/places.test.mjs` | guarded and post-tested loops, continue through a step, failure at a repeated condition, integer widths, exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
+| `output/places.test.mjs` | ordered record construction and failure, guarded and post-tested loops, continue through a step, failure at a repeated condition, integer widths, exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
 | `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
@@ -368,3 +368,6 @@ These are acceptance requirements. Record observed traces and tool versions sepa
 
 
 For part 4 §8 check a granted condition in the header, the body before a post-test, and a failure on the second test after one update. Check both the printed transfers and the result. Retain the destination mutation in programs by replacing a local continue with a break. In output and lending expect exact-width integers also in a repeated array and at a call. Include a function whose only result comes from inside an unconditional loop. Require the same field as receiver and destination for a single expression update and a saved read for an effectful right side. Cover the signed minimum and unsigned maximum from part 2 §11.
+
+
+For part 2 §3 inspect the generated two-text record in the safety inventory and compile a caller. Require one literal, no raw stores or reads, and direct field loans. Check reversed field order with two observable calls and a failing second argument. Check the empty constructor and the value of a unit struct, and retain an identity byte for an empty reference class. Preserve the failed second acquisition and exact first cleanup in the separate constructor cases.
