@@ -366,7 +366,7 @@ For example, a host may poll a read once and call `std::mem::forget(read)` befor
 
 ## 13. Binding one Rust future to the common loop
 
-For the installed executor plan in part 7 §10, emit a private
+For a selected executor as defined in part 7 §10, emit a private
 `tsonic_driver` module in the root. The common loop owns all queue,
 ticket, liveness, wait and shutdown decisions of §5. During comparison
 keep the existing native loop intact. Never dispatch one frame to both.
@@ -413,7 +413,7 @@ replacing the native loop.
 
 ## 14. Program entry on the common loop
 
-In an installed executable with the plan of §13 use the generated
+In an installed executable with a selected driver of §13 use the generated
 owner for main. A library export has its caller's lifetime instead.
 Use the checked entry and its call form of §11. A main future is the
 frame itself. A function returning a task starts it once on the owner,
