@@ -535,30 +535,42 @@ performance measurements and HTTP/2.
 
 ## 14. Bounded library calls
 
-Use the selected external and nominal class roles from shared LLD 14
-§4, with the grants in shared LLD 3 §5 and 9 §§6–7. The source names
-and module path do not select a provider. Selection requires the checked
-signature, including the receiver. The ordinary external call evaluates
-its arguments once in order. Keep the local adapter per closed external.
-Use the shared exposure graph, including captures of bounded jobs, before
-choosing a local gate or count. No extra language operation is involved.
+Shared LLD 14 §4, LLD 3 §5 and LLD 9 §§6–7 govern the operation.
+Link each native class and function by module and export through
+the ordinary library route in part 6. Check the substituted signature
+including its receiver. A name does not confer any authority. Preserve
+the source order of each call. Consult the shared exposure graph,
+including loans captured by bounded jobs, before choosing a local
+gate or count.
 
-| Library role | Mojo provider and lifetime |
+| Checked input | Mojo boundary |
 | --- | --- |
-| `condition.handle` | A movable wait set in runtime/sharing/mutex.mojo. It holds the mutex number, a private sleeping lock and a condition from runtime/async/inbox.mojo. The payload type has no storage in this owner. |
-| `condition.create` | Read the original mutex through its existing cell loan. Reserve zero for an unbound mutex. Issue nonzero UInt64 numbers from one atomic counter stored by the pinned Mojo runtime. Stop at exhaustion. Compare-exchange zero on the mutex. Concurrent creators use the winner. Moves keep the number. Every call makes a separate empty set. |
-| `condition.wait` | Check identity while the exclusive local guard is still held. Take the private lock before leaving its gate. Park with the private lock, then release it before re-entering the original gate. Reacquire even on an error. The guard keeps its single release. There is no callback, payload copy or saved address in the set. |
-| `condition.signal` and `condition.signalAll` | Hold that private lock while waking one or all current waiters. Do not save a notification for a later waiter. The caller rechecks the predicate. |
-| `scope.group` | A fresh owner in runtime/async/pool.mojo. Only the invoking body has its read loan. Only that thread may change its private list of joins, and no operation keeps a reference to the list during a callback. |
-| `scope.run` | The adapter invokes the borrowed body once with the fresh token, on its original loop when needed. Its finalizer joins before releasing the body environment on both exits. |
-| `scope.spawn` | Transfer the owned job with the same closed worker representation as a dedicated start, using its callable result and the method input after the receiver. Reserve a slot before start. A refusal retires the job once and creates no join. An accepted job fills its slot once. Never pass the parent loop to a worker. |
+| Read of a mutex | Pass its existing cell loan to the native factory. The payload type stays a parameter. The result contains no payload or mutex loan. |
+| ExclusiveGuard | Pass the original guard by mutable reference only for the checked call. The provider must return it locked on both edges. |
+| Fresh | Borrow the callback through the synchronous callback trait. Invoke it once on this thread with a fresh group loan. Keep its environment live through the final join. |
+| Receiver | Move the owned callback once into the existing dedicated worker transfer. Derive its result from the substituted callable. Keep its capture origins and pass no parent executor. Require the documented native transfer trait. |
 
-Join in registration order, skipping empty reservations. Retain the
-first worker failure and consume all later outcomes. A failed join
-replaces a pending body error as a failing finalizer. Otherwise keep
-the body's result. No group can be dropped with live workers. A
-worker may finish before registration completes. Its sole result
-right stays with the dedicated completion until join.
+Runtime/sharing/mutex.mojo provides the wait set factory, a wait on a
+guard, and notification of one or all current waiters. Every factory
+call allocates a separate private sleeping lock and condition using
+runtime/async/inbox.mojo. Reserve zero for an unbound mutex. Issue
+nonzero UInt64 numbers from one atomic counter stored by the pinned
+Mojo runtime. Stop at exhaustion. Compare-exchange zero on the mutex.
+Concurrent creators use the winner. Moves keep the number.
+
+Check identity under the original guard. Take the private lock before
+leaving the gate. Park with the private lock. Release that lock before
+re-entering the same gate, including after an error. Keep the guard's
+one release. The factory and wait interface never gives a caller a
+separate unlock. Signalling takes only the private lock and saves no
+credit. Recheck the predicate after every wake.
+
+The library owns the group, registration and ordered join. Use
+runtime/async/pool.mojo's existing dedicated start and its one result
+right. A refused start retires the transfer once. A caller must keep
+the loan grant through join on either exit. Preserve the original
+origins throughout the transfer. No conversion to static storage and
+no delegate outliving a stack frame.
 
 Use §36.3 of the lowering design for the independent pool queue.
 The runtime loop cases exercise sustained traffic, refusal and close.
