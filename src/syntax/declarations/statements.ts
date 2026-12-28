@@ -551,6 +551,13 @@ export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
     return body.block(0);
 }
 
+export function readDirective(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    let frames = new Frames(0);
+    frames.directive = true;
+    if (!readExpression(scanner, events, frames, readValue, reports)) return false;
+    return rowCount(frames.rows) === 0 || failure(scanner, reports, "Attribute", "Declaration");
+}
+
 export function readValue(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32): boolean {
     let body = new Body(scanner, events, reports);
     return body.expression(depth);

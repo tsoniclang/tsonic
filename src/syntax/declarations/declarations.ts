@@ -7,7 +7,7 @@ import { Members, Opening } from "./members.js";
 import { Call } from "../nodes/expression.js";
 import { issueATTR01, issueBIND01, issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeClass, chargeModule, chargeType } from "../../diagnostics/dimensions.js";
-import { tokenAssign, tokenAt, tokenComma, tokenEnd, tokenExport, tokenFunction, tokenLBrace, tokenLess,
+import { tokenAssign, tokenAt, tokenComma, tokenLParen, tokenDot, tokenEnd, tokenExport, tokenFunction, tokenLBrace, tokenLess,
     tokenRBrace, tokenSemicolon, tokenStar, tokenWord } from "../tokens/terminals.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
@@ -22,7 +22,7 @@ import { readModuleList } from "../grammar/modules.js";
 import { builtin, readBound, readType, typeParameters } from "../grammar/types.js";
 import { Scanner } from "../tokens/scan.js";
 import { Skim } from "../grammar/skim.js";
-import { readConstant, readValue } from "./statements.js";
+import { readConstant, readDirective } from "./statements.js";
 import { SyntaxBuilder } from "../events/builder.js";
 import type { FileTree } from "../events/file-tree.js";
 import { FunctionModifier } from "../tokens/modifier.js";
@@ -151,6 +151,15 @@ class Parser {
         return builder.appendItem(move(events), reports) && this.scanner.scan(reports);
     }
 
+    // The name of the module directive can be imported under another name.
+    private directive(this: mut<Parser>): boolean {
+        if (!this.scanner.kind().same(tokenWord)) return false;
+        const start = this.scanner.bookmark();
+        const call = this.scanner.preview() && (this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenDot));
+        this.scanner.restore(start);
+        return call;
+    }
+
     private declaration(this: mut<Parser>, builder: mut<SyntaxBuilder>, reports: mut<Reports>): boolean {
         const start = this.scanner.start();
         if (keyword(this.scanner, "import")) {
@@ -159,9 +168,9 @@ class Parser {
             if (types && !this.scanner.scan(reports)) return false;
             return readModuleList(this.scanner, builder, start, types ? moduleTypeImport : moduleImport, reports);
         }
-        if (keyword(this.scanner, "attr")) {
+        if (this.directive()) {
             let events = new Completions();
-            if (!readValue(this.scanner, events, reports, 0)) return false;
+            if (!readDirective(this.scanner, events, reports)) return false;
             const root = events.at(events.count() - 1);
             if (!is<Call>(root.data)) {
                 reports.report(Finding.plain(issueATTR01, root.span, null));

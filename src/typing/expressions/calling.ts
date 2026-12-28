@@ -1,3 +1,4 @@
+import { boundExclusiveGuard } from "../../source/facts.js";
 import { Siblings } from "../../syntax/nodes/children.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
@@ -552,6 +553,10 @@ export class Calls {
             else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, node, position)
                     : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
+                if (is<DeclaredCall>(target) && target.target.header.external !== null) {
+                    const rule = context.headers.rules(target.target.header.external).parameter(position);
+                    if (rule.bound !== null && rule.bound.same(boundExclusiveGuard)) this.stack.base = node;
+                }
                 this.input(context, invocation, position, input);
             } else if (is<Pattern>(target)) this.stack.push(new Request(node, null, invocation.checked,false));
             else if (is<CharacterCall>(target)) this.stack.push(new Request(node, null, invocation.checked,false));

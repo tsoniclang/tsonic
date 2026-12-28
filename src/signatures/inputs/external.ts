@@ -203,7 +203,7 @@ class Stated {
         const bound = this.bound;
         if (bound !== null) {
             const worker = bound.same(boundReceiver);
-            return new CallRule(true, new CallTiming(worker, false), null, false, worker);
+            return new CallRule(!bound.same(boundExclusiveGuard), new CallTiming(worker, false), null, false, worker);
         }
         const calls = this.calls;
         const accepts = this.accepts;
@@ -295,7 +295,7 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     if ((stated.keeps ?? false) && !access.owned()) return false;
     const out = returned(types, input);
     const lent = access.mutable() || (!access.owned() && !input.plain);
-    if (stated.escapes === null ? lent || out : stated.escapes !== out) return false;
+    if (stated.escapes === null ? lent && !out : stated.escapes !== out) return false;
     if (stated.requires !== null && is<AboveMinimum>(stated.requires.condition) && !input.counts(types)) return false;
     for (let i: uint32 = 0; i < rowCount(stated.values); i += 1) {
         if (!input.has(types, rowAt(stated.values, i))) return false;
@@ -525,12 +525,17 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     if (!reports.admitWork(chargeHeaders, count + 1, site) || !reports.admitWork(chargeHeaders, item.count(), site)) return null;
     const whole = new Whole(item);
     const link = whole.link.checked();
-    const requires = whole.requires;
+    const requires = whole.requires ?? (item.place.start === null ? new Requires(new Residual("Check the native preconditions")) : null);
     const independent = whole.independent;
+    if (independent === null && whole.link.stated()) return invalidContract(reports, site);
+    if (independent === null) {
+        reports.report(Finding.plain(issueEXTERNAL01, site, null));
+        return null;
+    }
     const result = types.resultType(signature);
     const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
     const arity = typeParameterCount(syntax, node);
-    if (!placed(item, count, arity, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
+    if (!placed(item, count, arity, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition)
         || (whole.link.stated() && (link === null || !foreignSignature(whole, head, types, arity)))
         || !boundedSignature(bindings, types, head, item, reports)
         || !fixedMember(whole, bindings, head, types, item)

@@ -583,6 +583,7 @@ export class SignatureFormation {
         }
         if (inputs !== null && inputs.count !== 0) start = syntax.child(definition, inputs.first).position;
         if (receiver !== null) start = receiver.position;
+        if (body === null) this.annotations.authorizeGuard(syntax, definition);
         const whole = new WrittenRange(start, end, self, null, null);
         if (!this.inputRanges(bindings, id, types, whole, reports)) return false;
         if (body !== null && !this.bodyAnnotations(bindings, id, types,

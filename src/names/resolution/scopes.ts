@@ -1,3 +1,4 @@
+import type { Item } from "../../source/items.js";
 import { Member } from "../../syntax/nodes/expression.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -33,6 +34,7 @@ import type { SourceText } from "../../platform/text.js";
 import type { UnitSource } from "../../source/project.js";
 
 export class Bindings {
+    private providers: PairIndex;
     private dependent: PairIndex;
     private pairs: PairIndex;
     private uses: IdList<Node>;
@@ -42,6 +44,7 @@ export class Bindings {
     private readonly symbols: Links;
 
     constructor(syntax: owned<Syntax>, declared: owned<Declarations>, rows: owned<Resolution>, symbols: owned<Links>) {
+        this.providers = new PairIndex();
         this.dependent = new PairIndex();
         this.uses = new IdList<Node>();
         this.tree = move(syntax);
@@ -222,6 +225,31 @@ export class Bindings {
 
     // The unit of the next text of `code` in the file `home`.
     nextText(this: mut<Bindings>, home: uint32, text: SourceText): UnitSource { return this.tree.nextText(home, text); }
+
+    // The source declaration and its named inputs have already been resolved.
+    attach(this: mut<Bindings>, id: DeclarationId, item: owned<Item>, reference: NodeId | null): boolean {
+        const index = this.tree.items.count();
+        const site = this.definition(id);
+        if (this.tree.items.placed(site.position) !== null || !this.tree.items.add(move(item))) return false;
+        if (reference !== null) this.providers.insert(id.position, 0, reference.position);
+        return this.tree.items.place(site.position, index);
+    }
+
+    hasReferences(): boolean { return this.providers.count() !== 0; }
+    importedValue(site: NodeId): ValueBinding | null { return this.symbols.importedValue(nameId(this.tree, site)); }
+    nativeReference(id: DeclarationId): NodeId | null {
+        const site = this.providers.lookup(id.position, 0);
+        return site === null ? null : new Id<Node>(site);
+    }
+
+    provide(this: mut<Bindings>, id: DeclarationId, source: DeclarationId): void {
+        this.providers.insert(id.position, 1, source.position);
+    }
+
+    provider(id: DeclarationId): DeclarationId | null {
+        const source = this.providers.lookup(id.position, 1);
+        return source === null ? null : new Id<Declaration>(source);
+    }
 
     syntax(): borrow<Syntax> { return this.tree; }
 

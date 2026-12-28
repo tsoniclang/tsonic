@@ -1,3 +1,4 @@
+import { boundExclusiveGuard, BoundedInput, subjectInput } from "../../source/facts.js";
 import { type borrow, type ImplicitlyCopyable, is, move, Error, type mut, type uint32 } from "../../platform/core.js";
 import { ArrayType, TypeApplication, GroupedType, QualifiedType, UnionType, FunctionType, TypeSequence } from "../../syntax/nodes/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
@@ -82,6 +83,31 @@ export class Annotations {
         this.conventions.insert(application.position, mode, parameter.position);
     }
 
+    // Only the direct argument of mut in the marked input can name a Guard.
+    authorizeGuard(this: mut<Annotations>, syntax: Syntax, site: NodeId): void {
+        const item = syntax.items.placed(site.position);
+        if (item === null) return;
+        const inputs = inputRange(syntax, site);
+        if (inputs === null || inputs.count !== 1) return;
+        const evidence = syntax.items.at(item);
+        for (let i: uint32 = 0; i < evidence.count(); i += 1) {
+            const entry = evidence.at(i);
+            const bound = entry.fact;
+            if (!entry.subject.same(subjectInput) || entry.position !== 0 || !is<BoundedInput>(bound) || !bound.same(boundExclusiveGuard)) continue;
+            const input = syntax.child(site, inputs.first);
+            const root = inputRoot(syntax, input);
+            if (is<TypeApplication>(syntax.production(root)) && syntax.childCount(root) === 2) {
+                const inside = conventionRoot(syntax, syntax.child(root, 1));
+                this.conventions.insert(inside.position, guardMode, root.position);
+            }
+        }
+    }
+
+    guard(node: NodeId): boolean {
+        const root = this.conventions.lookup(node.position, guardMode);
+        return root !== null && this.conventions.lookup(root, mutableMode) !== null;
+    }
+
     // Whether the mode stands where it can: directly at a parameter.
     permits(application: NodeId, target: CoreDeclaration): boolean {
         const mode = modeOf(target);
@@ -115,6 +141,7 @@ export class Annotations {
 const mutableMode: uint32 = 0;
 const ownedMode: uint32 = 1;
 const quotedMode: uint32 = 2;
+const guardMode: uint32 = 3;
 
 function modeOf(target: CoreDeclaration): uint32 | null {
     if (target.isMutableAccess()) return mutableMode;

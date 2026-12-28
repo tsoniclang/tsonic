@@ -42,7 +42,7 @@ export function publicMember(bindings: Bindings, id: DeclarationId): boolean {
     return is<Routine>(data) && !data.modifiers.restricted;
 }
 
-class Forms {
+export class Forms {
     private comparison: Comparison;
     private reports: mut<Reports, reports>;
     private finished: PairIndex;
@@ -52,6 +52,8 @@ class Forms {
         this.reports = reports;
         this.finished = new PairIndex();
     }
+
+    native(this: mut<Forms>): void { this.comparison.native = true; }
 
     private differs(this: mut<Forms>, sides: Sides, site: NodeId, related: NodeId | null): void {
         const other = related === null ? null : sides.bindings.syntax().span(related);
@@ -141,7 +143,7 @@ class Forms {
             && (headers.valueRequirement(owner, slot) === null) === (headers.valueRequirement(other, slot) === null);
     }
 
-    private parameters(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
+    parameters(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
         const bindings: borrow<Bindings> = sides.bindings;
         const headers: borrow<Headers> = sides.headers;
         const syntax: borrow<Syntax> = sides.bindings.syntax();
@@ -196,7 +198,7 @@ class Forms {
         return true;
     }
 
-    private callable(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
+    callable(this: mut<Forms>, sides: Sides, left: DeclarationId, right: DeclarationId): boolean {
         const bindings: borrow<Bindings> = sides.bindings;
         const headers: borrow<Headers> = sides.headers;
         const first = headers.at(left);
@@ -305,7 +307,7 @@ class Forms {
     }
 
     // The member with the same name, also if it is private. Operators and constructors have no name of their own.
-    private member(sides: Sides, owner: DeclarationId, id: DeclarationId): Family | null {
+    member(sides: Sides, owner: DeclarationId, id: DeclarationId): Family | null {
         const node = sides.bindings.definition(id);
         const data = sides.bindings.syntax().production(node);
         if (is<Constructor>(data)) {

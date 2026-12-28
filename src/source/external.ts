@@ -290,9 +290,13 @@ export class ExternalRules {
     copied(): ExternalRules { return this.applied(this.effects); }
 
     // The same contract with other effects.
-    applied(effects: OperationRule): ExternalRules {
+    applied(effects: OperationRule): ExternalRules { return this.copyWith(this.id, effects); }
+
+    linked(id: string): ExternalRules { return this.copyWith(id, this.effects); }
+
+    private copyWith(id: string, effects: OperationRule): ExternalRules {
         const receiver = this.receiver === null ? null : this.receiver.copied();
-        return new ExternalRules(this.id, this.described, effects, move(receiver), this.inputs.copied());
+        return new ExternalRules(id, this.described, effects, move(receiver), this.inputs.copied());
     }
 
     parameterCount(): uint32 { return rowCount(this.inputs.parameters); }
@@ -309,7 +313,7 @@ export class ExternalRules {
     limited(): boolean {
         for (let slot: uint32 = 0; slot < this.parameterCount(); slot += 1) {
             const rule = this.parameter(slot);
-            if (rule.limited() || rule.calls.foreign) return true;
+            if (rule.limited() || rule.bound !== null || rule.calls.foreign) return true;
         }
         return false;
     }

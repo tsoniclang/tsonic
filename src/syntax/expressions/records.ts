@@ -1,3 +1,4 @@
+import { TextLiteral } from "../nodes/production.js";
 import { issueSYN05 } from "../../diagnostics/codes.js";
 import { chargeExpression } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
@@ -8,11 +9,19 @@ import { fieldValue } from "../tree/expression-data.js";
 import { failure, reserved, word } from "../grammar/grammar.js";
 import { memberNameRole, valueNameRole } from "../tokens/leaves.js";
 import type { Scanner } from "../tokens/scan.js";
-import { tokenColon, tokenComma, tokenRBrace } from "../tokens/terminals.js";
+import { tokenColon, tokenComma, tokenRBrace, tokenString } from "../tokens/terminals.js";
 
 // The name of a field in a literal. True if it is the value too, as in `{ name }`, and false if the value follows.
 // Null after a finding.
-export function fieldName(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean | null {
+export function fieldName(scanner: mut<Scanner>, events: mut<Completions>, directive: boolean, reports: mut<Reports>): boolean | null {
+    if (directive && scanner.kind().same(tokenString)) {
+        if (!reports.admitNodes(chargeExpression, 2, scanner.span())) return null;
+        events.leaf(new TextLiteral(scanner.stringValue()), scanner.span());
+        if (!scanner.scan(reports)) return null;
+        if (scanner.kind().same(tokenColon)) return scanner.scan(reports) ? false : null;
+        failure(scanner, reports, "Colon", "Record");
+        return null;
+    }
     if (!word(scanner.kind())) {
         failure(scanner, reports, "BindingName", "Record");
         return null;

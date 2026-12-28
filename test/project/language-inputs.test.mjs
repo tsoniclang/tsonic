@@ -351,3 +351,98 @@ test("transferable callables prove captures and cannot regain erased guarantees"
     contract(job + `export function f(x:owned<() => int32>):Job {return move(x);}`, "BODY02");
     contract(shape + job + `export function f():Job {const b=new Local();return () => b.area();}`, "SEND01");
 });
+
+test("native evidence uses the directive, marker, member and parameter identities", () => {
+    const select = `import { attr as mark, native as rules } from "lang:attributes";
+        mark(rules({ category: "owner", release: "platform" }), {
+            "read( uint32 )": rules({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+            "read(uint8[])": [rules({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
+                { bytes: rules({ escapes: "no" }) }]
+        });
+        export declare class Port { read(i:uint32):uint8; read(bytes:uint8[]):uint32; }`;
+    contract(select);
+    contract(select.replace("read( uint32 )", "read(int32)"), "ATTR02");
+    contract(select.replace('"read( uint32 )"', "read"), "ATTR02");
+    contract(select.replace("bytes: rules", "wrong: rules"), "ATTR02");
+    contract(select.replace("escapes:", "escapes: \"no\", escapes:"), "ATTR03");
+    contract(select.replace("category:", "sendable: \"yes\", category:"), "ATTR03");
+    contract('attr(native({requires:{text:"provided"}})); export function f():void {} export function run():void {f();}', "UNSAFE01");
+    contract('attr(native({thread:"any"})); declare function f():void; export function run():void {f();}', "UNSAFE01");
+    contract('attr(native({thread:"any",requires:"nothing"})); export function f():void {}', "EXTERNAL02");
+    contract('attr(native({requires:"nothing"})); declare function f():void;', "EXTERNAL01");
+    contract('attr(native({thread:"any",fails:1})); declare function f():void;', "ATTR03");
+    contract('attr(native({thread:"any",requires:"nothing"})); export declare function f(a: uint32[]):void;', "EXTERNAL02");
+});
+
+test("a binding keeps the reader identity and checks the provider before use", () => {
+    const count = `import { size as provider } from "./x.rs";
+        attr(native({binds:provider, thread:"any", requires:"nothing"}));
+        export declare function count():uint32;
+        export function read():uint32 {return count();}`;
+    function input(source, facts = {}, returns = "uint32") {
+        const project = begin(source, ["lang:all"]);
+        api.nativeEnding(project, ".rs");
+        api.mapModule(project, "app", "./x.rs", "native", "m");
+        describe(api, project, { instance:"native", module:"m", native:"x.rs", content:"1", items:[
+            {id:"native.size", name:"size", text:`export declare function size(): ${returns};`,
+                facts:{ requires:"nothing", thread:"any", ...facts }},
+        ] });
+        return project;
+    }
+    check(input(count));
+    check(input(count, {}, "int32"), "EXTERNAL02");
+    check(input(count, {thread:"program"}), "EXTERNAL02");
+    check(input(count.replace("binds:", 'fails:false, binds:'), {fails:true}), "EXTERNAL02");
+    check(input(count.replace("binds:", 'runtime:"failure.host", binds:')), "EXTERNAL02");
+    check(input(count.replace("binds:provider", 'binds:"provider"')), "ATTR03");
+    contract('function local():void {} attr(native({binds:local, thread:"any",requires:"nothing"})); declare function other():void;', "EXTERNAL02");
+});
+
+test("a free declaration may select a public static native provider", () => {
+    function imported(selection, head = "static") {
+        const p = begin(`import { Host as Lib } from "./x.cs";
+            attr(native({binds:${selection},thread:"any",requires:"nothing"}));
+            export declare function read():uint32;`, ["lang:all"]);
+        api.nativeEnding(p, ".cs");
+        api.mapModule(p, "app", "./x.cs", "native", "m");
+        describe(api, p, { instance: "native", module: "m", native: "x.cs", content: "1", items: [{
+            id: "host", name: "Host", text: "export declare class Host implements ImplicitlyCopyable",
+            facts: {category: "handle"}, members: [
+                {id: "host.size", text: `${head} size(): uint32;`.trim(), facts: {thread:"any",requires:"nothing"}},
+            ],
+        }] });
+        return p;
+    }
+    check(imported("Lib.size"));
+    check(imported("Lib.wrong"), "EXTERNAL02");
+    check(imported("Lib.size", ""), "EXTERNAL02");
+    check(imported("Lib.other.size"), "ATTR03");
+});
+
+test("only the exclusive native input can use Guard and only with the live local", () => {
+    const wait = `attr(native({thread:"any",requires:"nothing"}), {g:native({guard:"exclusive",escapes:"no"})});
+        declare function wait(g:mut<Guard<uint32>>):void;`;
+    const run = `export function run(m:Mutex<uint32>):void {using g=m.lock(); wait(g); g.value=1;}`;
+    contract(wait);
+    contract(wait + run);
+    contract(wait.replace('guard:"exclusive",', ''), "LOCK01");
+    contract(wait.replace("mut<Guard<uint32>>", "Guard<uint32>"), "LOCK01");
+    contract(wait.replace("mut<Guard<uint32>>", "mut<uint32>"), "EXTERNAL02");
+    contract("export type Leaked = Guard<uint32>;", "LOCK01");
+    contract("export function leak(g:mut<Guard<uint32>>):void {}", "LOCK01");
+    contract(wait + run.replace("wait(g);", "const copy = g;"), "LOCK01");
+});
+
+test("fresh and receiver bounds are checked before any call", () => {
+    const source = `attr(native({category:"owner", release:"platform"}), {
+        spawn:[native({thread:"any", requires:"nothing", receiver:{escapes:"no"}}),{job:native({region:"receiver"})}]
+    });
+    export declare class Group {spawn(job:owned<()=>void>):void;}
+    attr(native({thread:"any", requires:"nothing"}),{body:native({region:"fresh"})});
+    export declare function scope(body:(s:Group)=>void):void;`;
+    contract(source);
+    contract(source.replace("owned<()=>void>", "()=>void"), "EXTERNAL02");
+    contract(source.replace("s:Group", "s:owned<Group>"), "EXTERNAL02");
+    contract(source.replace('region:"fresh"', 'region:"fresh", keeps:true'), "EXTERNAL02");
+    contract(source.replace('region:"receiver"', 'region:"unknown"'), "ATTR03");
+});

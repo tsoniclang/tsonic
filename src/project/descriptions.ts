@@ -9,28 +9,24 @@ import type { Problems } from "../diagnostics/admission.js";
 import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { definitionName, spelling } from "../names/declarations/declaration.js";
-import { parameters } from "../names/bindings/inputs.js";
+import { compact, written } from "../names/bindings/selectors.js";
 import { type borrow, Error, is, isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { requestWidth } from "../platform/input.js";
 import { type List, rowAt, rowCount } from "../platform/list.js";
-import { findUnits, scalarAt, unitLength, validLabel } from "../platform/strings.js";
-import { byteLength, SourceText, unitWidth } from "../platform/text.js";
-import { appendScalar, appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
+import { findUnits, unitLength, validLabel } from "../platform/strings.js";
+import { byteLength, SourceText } from "../platform/text.js";
+import { appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact, InputThread, RuntimeRole, type Statement } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { DescribedUnit, languagePath, type ModuleId, ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { classRole, routineRequirement } from "../syntax/tokens/declaration-roles.js";
-import { Constructor, Contract, externalOperation, Field, ModuleConstant, Parameter, Routine, TypeAlias } from "../syntax/nodes/declaration.js";
+import { Constructor, Contract, externalOperation, Field, ModuleConstant, Routine, TypeAlias } from "../syntax/nodes/declaration.js";
 import type { NodeId } from "../syntax/nodes/node.js";
 import { externalClass, Identifier } from "../syntax/nodes/production.js";
 import type { Syntax } from "../syntax/tree/tree.js";
 import type { DescribedInput, OmissionInput, OmittedRow, ProjectInput, ReferenceInput, StatementInput } from "./input-data.js";
 
-const space: uint32 = 0x20;
-const tab: uint32 = 0x09;
-const lineFeed: uint32 = 0x0a;
-const carriageReturn: uint32 = 0x0d;
 // The length of ` {` and of `}` with the end of the line.
 const typeStart: uint32 = 3;
 const typeEnd: uint32 = 2;
@@ -393,44 +389,6 @@ export function admitDescriptions(input: ProjectInput, catalog: mut<Catalog>, de
         described.append(module);
     }
     return move(items);
-}
-
-// Without blanks, so that `f(int32, string)` and `f( int32,string )` are the same.
-function appendCompact(output: mut<TextPieces>, text: string): void {
-    let offset: uint32 = 0;
-    while (true) {
-        const scalar = scalarAt(text, offset);
-        if (scalar === null) return;
-        if (scalar !== space && scalar !== tab && scalar !== lineFeed && scalar !== carriageReturn) appendScalar(output, scalar);
-        offset += unitWidth(scalar);
-    }
-}
-
-function compact(text: string): string {
-    let output = createText();
-    appendCompact(output, text);
-    return finishText(output);
-}
-
-// The name of a function with the types of its inputs, as they are written.
-function written(syntax: Syntax, node: NodeId): string {
-    let output = createText();
-    appendText(output, spelling(syntax, definitionName(syntax, node)));
-    appendText(output, "(");
-    const inputs = parameters(syntax, node);
-    if (inputs === null) throw new Error("Expected a function");
-    const source = syntax.fileOf(node).parsed.unit().text();
-    for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
-        const input = syntax.child(node, inputs.first + slot);
-        const data = syntax.production(input);
-        if (!is<Parameter>(data) || data.annotation === null) throw new Error("Expected the type of an input");
-        const span = syntax.span(data.annotation.of(input));
-        const text = source.slice(span.start(), span.end());
-        if (slot !== 0) appendText(output, ",");
-        if (text !== null) appendCompact(output, text);
-    }
-    appendText(output, ")");
-    return finishText(output);
 }
 
 // What stands in a file for something of the platform.

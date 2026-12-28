@@ -49,11 +49,13 @@ export class Comparison {
     // Two functions whose own type parameters stand for each other.
     private left: DeclarationId | null;
     private right: DeclarationId | null;
+    native: boolean;
     private known: PairIndex;
     private lefts: IdList<TypeRow>;
     private rights: IdList<TypeRow>;
 
     constructor() {
+        this.native = false;
         this.named = new IdList<Declaration>();
         this.left = null;
         this.right = null;
@@ -72,6 +74,7 @@ export class Comparison {
         const own = this.left;
         const other = this.right;
         if (own !== null && other !== null && own.same(left)) return other.same(right);
+        if (this.native) return (sides.bindings.provider(left) ?? left).same(right);
         const target = sides.bindings.counterpart(left);
         if (target === null) return left.same(right);
         if (!target.same(right)) return false;

@@ -55,7 +55,7 @@ export class GuardSite implements ImplicitlyCopyable {
             return null;
         }
         const name = this.data.name.of(this.node);
-        const local = rows.locals.declare(this.node, new Local(name, spelling(syntax, name), value.type, ownedPassing, false));
+        const local = rows.locals.declare(this.node, new Local(name, spelling(syntax, name), value.type, ownedPassing, true));
         return new Declaration(local, id);
     }
 }

@@ -4,7 +4,7 @@ import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryAsyncSequence,
+    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
     ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
 
@@ -33,6 +33,7 @@ export const attrInline = new CoreMarker("inline", 0);
 export const attrAlign = new CoreMarker("align", 1);
 export const attrCname = new CoreMarker("cname", 2);
 export const attrDeprecated = new CoreMarker("deprecated", 3);
+export const attrNative = new CoreMarker("native", 4);
 
 const comptimeOperation = new Operation("comptime");
 const codeOperation = new Operation("code");
@@ -236,6 +237,7 @@ export class CoreCatalog {
         this.declare(libraryShared, "lang:sharing");
         this.declare(libraryWeak, "lang:sharing");
         this.declare(libraryMutex, "lang:threads");
+        this.declare(libraryGuard, "lang:threads");
         this.declare(libraryAtomic, "lang:threads");
         this.declare(libraryTask, "lang:basics");
         this.declare(librarySequence, "lang:sequences");
@@ -277,6 +279,7 @@ export class CoreCatalog {
         this.declare(attrAlign, "lang:attributes");
         this.declare(attrCname, "lang:attributes");
         this.declare(attrDeprecated, "lang:attributes");
+        this.declare(attrNative, "lang:attributes");
     }
 
     private declare(this: mut<CoreCatalog>, meaning: Meaning, home: string): void {

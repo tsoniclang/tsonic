@@ -509,6 +509,11 @@ export class Links {
         return position === null ? heads.namedType(name) : rowAt(this.groups, position).answer.type;
     }
 
+    importedValue(name: NameId): ValueBinding | null {
+        const position = this.group(name, false);
+        return position === null ? null : rowAt(this.groups, position).answer.value;
+    }
+
     value(heads: Heads, name: NameId, external: boolean): ValueBinding | null {
         const position = this.group(name, external);
         return position === null ? heads.value(name, external) : rowAt(this.groups, position).answer.value;

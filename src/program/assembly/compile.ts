@@ -1,3 +1,6 @@
+import { bindProviders } from "../../signatures/relations/providers.js";
+import { admitNative } from "./native.js";
+import { requestsOf } from "./requests.js";
 import { validateProgram } from "./validation.js";
 import { checkedAttributes } from "./attributes.js";
 import { checkDevices } from "./device.js";
@@ -62,8 +65,9 @@ function reachable(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodi
     return order.functions(bindings, tasks, reports) ? move(helpers) : null;
 }
 
-function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+function constructors(bindings: mut<Bindings>, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
     let headers = tasks.view();
+    if (!bindProviders(bindings, headers, reports)) return false;
     const syntax = bindings.syntax();
     if (!bindDeviceBodies(bindings, headers, reports)) return false;
     if (syntax.modules !== syntax.formEnd() && !compareForms(bindings, headers, reports)) return false;
@@ -190,6 +194,8 @@ function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
 }
 
 export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Reports>): Program | null {
+    const requests = requestsOf(bindings, reports);
+    if (requests === null || !admitNative(bindings, requests.early, reports)) return null;
     const resolved = resolveHeaders(bindings, reports);
     if (resolved === null || reports.stopped()) return null;
     let tasks: HeaderTasks = move(resolved);
@@ -208,7 +214,7 @@ export function compile(bindings: mut<Bindings>, roots: Roots, reports: mut<Repo
     types.quoted = new QuotedArguments();
     names(bindings, types, rows);
     let program = new Program(move(types), move(rows), move(locations), lines(bindings.syntax(), offsets), start.main);
-    const attributes = checkedAttributes(bindings, program.rows, reports);
+    const attributes = checkedAttributes(bindings, program.rows, requests.late, reports);
     if (attributes === null) return null;
     program.attributes = move(attributes);
     const kernels = prepareKernels(program, bindings, reports);

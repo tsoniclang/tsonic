@@ -25,7 +25,7 @@ import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-ro
 import type { Selected } from "../../typing/rows/targets.js";
 import { constructedType, selectedKey } from "../projection/applications.js";
 import { External, Overload } from "../rows/boundary.js";
-import { declarationForm } from "./layouts.js";
+import { declarationForm, externalId } from "./layouts.js";
 import type { ProgramRows } from "../rows/program.js";
 
 
@@ -144,7 +144,8 @@ export function publishExternal(bindings: Bindings, headers: Headers, target: Se
     const header = target.header;
     if (header.external === null) throw new Error("Missing contract of an external operation");
     const contract = declaredSignature(headers, header.signature, key.owner, header.receiver, rows);
-    const rules = headers.rules(header.external).copied();
+    const original = headers.rules(header.external);
+    const rules = original.linked(externalId(bindings, key.declaration) ?? original.id);
     const application = applicationOf(headers, key, rows);
     const declaringClass = bindings.parent(key.declaration);
     rows.nativeArguments(headers.types(), key.declaration, key.actuals);
