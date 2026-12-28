@@ -3,8 +3,8 @@ import { Error as IoError } from "std::io";
 import { OwnedFd } from "std::os::fd";
 import { UnixStream } from "std::os::unix::net";
 import { processSlot } from "../loop";
-import { EBUSY, EINTR, EAGAIN, EWOULDBLOCK, sigaction } from "libc";
-import { install, restore } from "../native";
+import { EBUSY, EINTR, EAGAIN, EWOULDBLOCK } from "libc";
+import { Previous, install, restore } from "../native";
 
 class Channel {
     readonly ends: { first: UnixStream, second: UnixStream };
@@ -19,7 +19,7 @@ class Channel {
 
 class Slot {
     channel: Channel | null;
-    previous: sigaction | null;
+    previous: Previous | null;
 
     constructor() {
         this.channel = null;
@@ -39,7 +39,7 @@ class Slot {
     }
 
     deactivate(this: mut<Slot>, number: int32): void {
-        const previous: borrow<sigaction | null> = this.previous;
+        const previous: borrow<Previous | null> = this.previous;
         if (previous === null) throw new Error("Signal has no active subscription");
         restore(number, previous);
         this.previous = null;

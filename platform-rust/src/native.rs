@@ -20,8 +20,9 @@ extern "C" fn notify(n: i32) {
     }
 }
 
+pub struct Previous(libc::sigaction);
 // Caller holds the slot lock and owns both pipe ends permanently.
-pub fn install(n: i32, fd: i32) -> io::Result<libc::sigaction> {
+pub fn install(n: i32, fd: i32) -> io::Result<Previous> {
     unsafe {
         let mut act: libc::sigaction = std::mem::zeroed();
         let mut old: libc::sigaction = std::mem::zeroed();
@@ -34,12 +35,12 @@ pub fn install(n: i32, fd: i32) -> io::Result<libc::sigaction> {
         if libc::sigaction(n, &act, &mut old) != 0 {
             return Err(io::Error::last_os_error());
         }
-        Ok(old)
+        Ok(Previous(old))
     }
 }
 
-pub fn restore(n: i32, old: &libc::sigaction) -> io::Result<()> {
-    if unsafe { libc::sigaction(n, old, std::ptr::null_mut()) } != 0 {
+pub fn restore(n: i32, old: &Previous) -> io::Result<()> {
+    if unsafe { libc::sigaction(n, &old.0, std::ptr::null_mut()) } != 0 {
         return Err(io::Error::last_os_error());
     }
     Ok(())

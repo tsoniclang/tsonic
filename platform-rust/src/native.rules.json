@@ -1,4 +1,5 @@
 {
+    "Previous": {"category": "owner", "release": "platform", "sendable": true, "shareable": true},
     "install": {
         "fails": true, "reenters": false, "thread": "any", "requires": "nothing",
         "inputs": [{}, {}]
