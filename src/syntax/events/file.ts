@@ -1,3 +1,5 @@
+import type { Item } from "../../source/items.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { Id } from "../../base/identity/id.js";
 import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import type { Units } from "../../base/text/units.js";
@@ -10,14 +12,46 @@ import type { Span } from "../../source/span.js";
 import type { FileTree } from "./file-tree.js";
 import type { NameId, Node, NodeId } from "../nodes/node.js";
 
+// Local node numbers survive the final ordering of source files.
+class SystemAnswer {
+    readonly declaration: uint32;
+    readonly marker: uint32;
+    readonly linux: boolean;
+    readonly item: Item;
+    constructor(declaration: uint32, marker: uint32, linux: boolean, item: owned<Item>) {
+        this.declaration = declaration;
+        this.marker = marker;
+        this.linux = linux;
+        this.item = move(item);
+    }
+}
+
 export class ParsedFile {
     rows: FileTree;
+    private answers: List<SystemAnswer>;
     private readonly cursor: SourceCursor;
 
     constructor(rows: owned<FileTree>, cursor: owned<SourceCursor>) {
         if (cursor.position() !== rows.source.text().length) throw new Error("Unfinished syntax");
         this.rows = move(rows);
         this.cursor = move(cursor);
+        this.answers = createList<SystemAnswer>();
+    }
+
+    rememberSystem(this: mut<ParsedFile>, declaration: uint32, marker: uint32, linux: boolean, item: owned<Item>): void {
+        appendRow(this.answers, new SystemAnswer(declaration, marker, linux, move(item)));
+    }
+
+    readSystem(declaration: uint32, marker: uint32, item: mut<Item>): boolean {
+        for (let i: uint32 = 0; i < rowCount(this.answers); i += 1) {
+            const entry = rowAt(this.answers, i);
+            if (entry.declaration !== declaration || entry.marker !== marker) continue;
+            for (let j: uint32 = 0; j < entry.item.count(); j += 1) {
+                if (!item.state(entry.item.at(j))) throw new Error("Inconsistent system contract");
+            }
+            return true;
+        }
+        return false;
     }
 
     pathCount(): uint32 { return this.rows.paths.count(); }

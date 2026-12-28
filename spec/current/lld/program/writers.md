@@ -172,6 +172,14 @@ entry is a checked target of the corresponding operation. A missing
 required entry fails selection. There is no list of package method names
 or separate driver discovery by a writer.
 
+Build the checked `start` as a call to the profile's selected `launch`
+overload with `main`. At an executor receiver callback pass the receiver
+as its hidden executor. At a fresh job input, inspect the selected
+suppliers of the job. Pass a plain job directly if none needs an
+executor. Otherwise transfer it once into a closed `() => launch(job)`
+wrapper. Rejection must still retire the owned input once. Close only
+the executor made by launch. End thread slots at thread exit.
+
 Supply the calling executor as a hidden argument exactly on selected
 calls with `needsExecutor`. Read that Boolean on the closed external
 effects and `selection.needsExecutor(body)` on BodyList indices. Seed it

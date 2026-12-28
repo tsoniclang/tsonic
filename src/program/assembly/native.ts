@@ -1,3 +1,4 @@
+import { Id } from "../../base/identity/id.js";
 // A source contract belongs to the written declaration. A binding names a separate reader declaration.
 import { appendNumber } from "../../base/text/digits.js";
 import { issueATTR02, issueEXTERNAL02 } from "../../diagnostics/codes.js";
@@ -11,7 +12,7 @@ import { appendText, createText, finishText } from "../../platform/unicode.js";
 import { DeviceFact, ForeignFact, RuntimeRole } from "../../source/facts.js";
 import { Item, ItemPlace, itemMember, itemType, itemWhole } from "../../source/items.js";
 import { Constructor, externalOperation, Field, Routine } from "../../syntax/nodes/declaration.js";
-import type { NodeId } from "../../syntax/nodes/node.js";
+import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { externalClass, Identifier } from "../../syntax/nodes/production.js";
 import { Evidence } from "./native-evidence.js";
 import type { Request } from "./requests.js";
@@ -56,12 +57,17 @@ function install(bindings: mut<Bindings>, list: List<Request>, first: uint32, en
     const form = bindings.parent(id) !== null ? itemMember : externalClass(bindings.syntax().production(site)) ? itemType : itemWhole;
     const key = bindings.syntax().span(site).key();
     let item = new Item(identifier(bindings, site), key, name, name, new ItemPlace(null, form));
-    let evidence = new Evidence(bindings.syntax(), reports, item);
-    for (let i = first; i < end; i += 1) {
-        const entry = rowAt(list, i);
-        if (!evidence.read(entry.node, entry.subject.parameter)) return false;
+    const file = bindings.syntax().fileOf(site);
+    let reference: NodeId | null = null;
+    if (first + 1 !== end || !file.parsed.readSystem(site.position - file.start, request.node.position - file.start, item)) {
+        let evidence = new Evidence(file.parsed, reports, item);
+        for (let i = first; i < end; i += 1) {
+            const entry = rowAt(list, i);
+            if (!evidence.read(entry.node.position - file.start, entry.subject.parameter)) return false;
+        }
+        const local = evidence.binding;
+        if (local !== null) reference = new Id<Node>(file.start + local);
     }
-    const reference = evidence.binding;
     if (!allowed(bindings, id, item, reference)) {
         reports.report(Finding.plain(issueEXTERNAL02, bindings.syntax().span(request.node), bindings.syntax().span(site)));
         return false;

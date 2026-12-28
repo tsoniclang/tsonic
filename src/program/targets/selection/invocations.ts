@@ -60,12 +60,14 @@ function nativeEnd(code: Verified, work: Work, walks: Uint32Vector): boolean {
 
 // The same body numbering and supplier set must be used throughout a query.
 export class CallScope {
+    readonly callerDemand: boolean;
     readonly bodies: borrow<BodyList, bodies>;
     readonly parts: borrow<TypeContents, parts>;
     readonly dispatch: borrow<Dispatch, dispatch>;
     readonly outside: borrow<Outside, outside>;
 
-    constructor(bodies: BodyList, parts: TypeContents, dispatch: Dispatch, outside: Outside) {
+    constructor(bodies: BodyList, parts: TypeContents, dispatch: Dispatch, outside: Outside, callerDemand: boolean) {
+        this.callerDemand = callerDemand;
         this.bodies = bodies;
         this.parts = parts;
         this.dispatch = dispatch;
@@ -96,7 +98,8 @@ export class Invocations {
         this.executor = zeros(nodes.count);
         this.deliveries(scope.dispatch);
         this.unknowns(program, scope.outside);
-        this.build(program, bodies, scope.parts, selected, walks);
+        this.build(program, bodies, selected, walks);
+        this.externals(program, new CallContents(program, scope.parts), selected, scope.callerDemand);
         if (providers !== null) {
             for (let i: uint32 = 0; i < providers.count(); i += 1) {
                 const use = providers.at(i);
@@ -122,12 +125,10 @@ export class Invocations {
         for (let i: uint32 = 0; i < dispatch.count(); i += 1) this.graph.connect(dispatch.source(i), dispatch.target(i));
     }
 
-    private build(this: mut<Invocations>, program: Program, bodies: BodyList, parts: TypeContents, selected: DemandIndex | null, nativeWalks: Walks | null): void {
-        const contents = new CallContents(program, parts);
+    private build(this: mut<Invocations>, program: Program, bodies: BodyList, selected: DemandIndex | null, nativeWalks: Walks | null): void {
         this.releases(program, bodies, selected);
         this.constants(program, selected);
         this.values(program, selected);
-        this.externals(program, contents, selected);
         let operands = new Operands();
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
             if (selected !== null && !selected.body(body)) continue;
@@ -336,7 +337,7 @@ export class Invocations {
     }
 
     // A library can call the functions that it gets, and release what it is given.
-    private externals(this: mut<Invocations>, program: Program, contents: CallContents, selected: DemandIndex | null): void {
+    private externals(this: mut<Invocations>, program: Program, contents: CallContents, selected: DemandIndex | null, callerDemand: boolean): void {
         for (let row: uint32 = 0; row < program.externals(); row += 1) {
             const id = new Id<ExternalKey>(row);
             if (selected !== null && !selected.external(id)) continue;
@@ -350,6 +351,9 @@ export class Invocations {
             if (contents.starts(signature.result)) this.starts.replace(node, 1);
             for (let position: uint32 = 0; position < signature.inputs.count; position += 1) {
                 const input = program.input(program.at(signature.inputs, position));
+                // A new context satisfies the call edge. Rejected jobs can still end in the caller.
+                if (input.content.owned()) this.graph.connect(this.nodes.release(input.type), node);
+                if (callerDemand && external.rules.input(position).executor !== null) continue;
                 // Both the synchronous factory and a checked single transfer call the supplied
                 // function or discard it. The value and release nodes include unknown suppliers.
                 const transfer = external.rules.input(position).calls.foreign && input.content.owned()
@@ -359,7 +363,6 @@ export class Invocations {
                     if (program.types.kind(input.type).same(kindCallable)) this.value(input.type, node);
                     this.unknown.replace(node, 1);
                 }
-                if (input.content.owned()) this.graph.connect(this.nodes.release(input.type), node);
             }
         }
     }

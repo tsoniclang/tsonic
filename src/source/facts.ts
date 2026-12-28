@@ -214,12 +214,17 @@ export class Takes implements ImplicitlyCopyable {
 }
 
 // Evidence for one type argument that has no visible field.
+class StoredArgument implements ImplicitlyCopyable {}
+class PendingArgument implements ImplicitlyCopyable {}
+class AbsentArgument implements ImplicitlyCopyable {}
+type Storage = StoredArgument | PendingArgument | AbsentArgument;
+
 export class HiddenStorage implements ImplicitlyCopyable {
-    private readonly name: string;
-    constructor(name: string) { this.name = name; }
-    present(): boolean { return this.name !== "absent"; }
-    pending(): boolean { return this.name === "pending"; }
-    same(other: HiddenStorage): boolean { return this.name === other.name; }
+    private readonly kind: Storage;
+    constructor(kind: Storage) { this.kind = kind; }
+    present(): boolean { return !is<AbsentArgument>(this.kind); }
+    pending(): boolean { return is<PendingArgument>(this.kind); }
+    same(other: HiddenStorage): boolean { return this.present() === other.present() && this.pending() === other.pending(); }
 }
 
 // Only a type head supplied by the platform reader can carry this evidence.
@@ -339,6 +344,13 @@ export const boundExclusiveGuard = new BoundedInput("exclusive");
 export class NoResultCalls implements ImplicitlyCopyable {}
 export class CallerExecutor implements ImplicitlyCopyable {}
 
+// A callback whose caller supplies its execution context.
+export class CallbackExecutor implements ImplicitlyCopyable {
+    readonly fresh: boolean;
+    constructor(fresh: boolean) { this.fresh = fresh; }
+}
+
+
 // A reader-supplied static value of its declaring type.
 export class FixedValue implements ImplicitlyCopyable {}
 
@@ -411,7 +423,7 @@ function markerFact(name: string, value: string): MarkerFact | null {
     return null;
 }
 
-export type Fact = BoundedInput | ForeignFact | ByteCount | RuntimeRole | CallerExecutor | NoResultCalls | FixedValue | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
+export type Fact = BoundedInput | ForeignFact | ByteCount | RuntimeRole | CallerExecutor | CallbackExecutor | NoResultCalls | FixedValue | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | HiddenStorage | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
@@ -438,7 +450,7 @@ function truthNamed(value: string): boolean | null {
 
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
-    if (is<BoundedInput>(fact)) return subject.same(subjectInput);
+    if (is<BoundedInput | CallbackExecutor>(fact)) return subject.same(subjectInput);
     if (is<ForeignFact | RuntimeRole | CallerExecutor | NoResultCalls | FixedValue | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
     if (is<Accepts>(fact) && fact.kernel) return subject.same(subjectInput);
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
@@ -460,7 +472,11 @@ export function factNamed(name: string, value: string): Fact | null {
     if (name === "byteCount") return ByteCount.read(new SourceText(value, 0));
     if (name === "nativeError") return value === "yes" ? new NativeError() : null;
     if (name === "runtime") return RuntimeRole.named(value);
-    if (name === "executor") return value === "caller" ? new CallerExecutor() : null;
+    if (name === "executor") {
+        if (value === "caller") return new CallerExecutor();
+        if (value === "receiver" || value === "fresh") return new CallbackExecutor(value === "fresh");
+        return null;
+    }
     if (name === "fixed") return value === "yes" ? new FixedValue() : null;
     if (name === "callsThroughResult") return value === "none" ? new NoResultCalls() : null;
     if (name === "markerSite" || name === "markerNamed" || name === "markerRepeatable") return markerFact(name, value);
@@ -483,7 +499,9 @@ export function factNamed(name: string, value: string): Fact | null {
     if (name === "category") return categoryNamed(value);
     if (name === "release") return value === "finish" ? new Released(true) : value === "platform" ? new Released(false) : null;
     if (name === "storage") {
-        return value === "stored" || value === "pending" || value === "absent" ? new HiddenStorage(value) : null;
+        if (value === "stored") return new HiddenStorage(new StoredArgument());
+        if (value === "pending") return new HiddenStorage(new PendingArgument());
+        return value === "absent" ? new HiddenStorage(new AbsentArgument()) : null;
     }
     if (name === "takes") return value === "any" ? new Takes(true) : value === "plain" ? new Takes(false) : null;
     const possible = truthNamed(value);
@@ -532,6 +550,7 @@ export function sameKind(first: Fact, second: Fact): boolean {
     if (is<FixedValue>(first)) return is<FixedValue>(second);
     if (is<NoResultCalls>(first)) return is<NoResultCalls>(second);
     if (is<CallerExecutor>(first)) return is<CallerExecutor>(second);
+    if (is<CallbackExecutor>(first)) return is<CallbackExecutor>(second);
     if (is<MarkerFact>(first)) {
         if (!is<MarkerFact>(second) || first.key !== second.key) return false;
         return first.key === "markerSite" ? first.value === second.value : first.field === second.field;

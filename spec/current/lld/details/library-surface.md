@@ -232,8 +232,12 @@ class Set<K extends Key> {
 
 Use [finite overload coverage](05-numeric-bounds.md#coverage-of-an-open-call)
 in `collections/buckets.ts` for `hash(key)`. Check equality with `===`
-on two operands of the same K. Hash a string by iterating scalar values
-once, without constructing encoded bytes. Hash false and true as separate
+on two operands of the same K. At runtime read text through
+`platform:hash.unitWord(text, offset): uint32`. The offset counts native
+units. Pack up to four UTF-8 bytes or two UTF-16 units with the first
+unit low and the tail zero filled. Mix in ets without allocating an
+encoded copy. During compile-time evaluation use scalar values and the
+fixed seed. Hash false and true as separate
 integer inputs. For integers select a width-specific body and mix each
 32-bit limb in order from low to high, including all four limbs of a
 128-bit input. Use unsigned conversions at the original width before
@@ -278,6 +282,7 @@ owns order, payload, loans and ends. The index stores the exact scalar
 or text key and a slot number. Remove its key before reuse. Compare
 fill, hits, misses, walk and churn against the previous engine path.
 Store bucket heads in a flat uint32 array with power-of-two capacity.
+Use the same native-unit text hash for lookup and insertion.
 Select the bucket by masking. Store the hash, chain link and sole key
 in the entry itself. `find(key, rows)` compares against those rows.
 The JavaScript index uses engine lookup. With no holes, reserve moves
@@ -485,11 +490,36 @@ one owned cleanup job per slot. Run those jobs in reverse publication
 order, even on a failing end. Executor slots belong to the actual caller
 executor.
 
-The ets driver creates one opaque `platform:loop` Executor with a slot
-table and the native wake. Pass that same Executor as the hidden caller
-argument. Keep idle accounting in an ets slot in `common/executor`.
-End executor slots before thread slots, including on failure. A native
-thread exit hook runs the cleanup jobs for a foreign thread.
+The ets driver creates one opaque `platform:loop` Executor with only its
+slot table. The ets wait set owns the descriptor pair and signals posts.
+Keep idle accounting in an ets slot in `common/executor`. Supply these
+raw operations and the two ordinary overloads in `executor/driver.ts`.
+
+```ts
+class Executor {
+    constructor();
+    enter(this: Executor, body: owned<once<() => void>>): void;
+    close(this: mut<Executor>): void;
+}
+function endthread(): void;
+function submit(job: owned<once<() => void> & Send>): void;
+function launch(main: owned<once<() => void>>): void;
+function launch(main: owned<once<() => Task<void>>>): void;
+```
+
+`enter` invokes its callback once, synchronously on the owning thread
+with that executor. `launch` enters, runs main, drains referenced work
+and closes the executor in a finalizer. Retire thread slots only at real
+thread exit, including on failure. A native exit hook does so for a
+foreign thread. Pool jobs and library entries on the same live thread
+preserve its slots. Reuse a supplied executor at a library boundary.
+The last escaping cleanup error wins under [part 8](../08-failure.md).
+
+`platform:threads.submit` fails before acceptance or runs the job once.
+Make the task in `common/threads/jobs.ts` through suspend and post.
+Mark the owned job input of both start and submit with the
+[fresh executor rule](../14-descriptions.md). Neither operation takes
+a caller executor for submission.
 
 The platform starts an `owned<once<() => void> & Send>` job and returns
 a handle whose `join(): void` waits. On a rejected start the ets caller
@@ -537,7 +567,9 @@ class TimerHandle implements Clone {
 Use the [same-executor rules](../09-concurrency.md#a-completion-on-the-same-executor).
 Implement background as a transfer with one revocable stop, microtasks
 by enqueueing work for the next checkpoint and timers over monotonic
-waits. Preserve referenced status, failure on registration, delivery or
+waits. Use `common/executor/timer.ts` over `platform:descriptor.waitReady`
+on C#, Rust and Mojo. JavaScript uses host timers. Preserve referenced
+status, failure on registration, delivery or
 close and once-only detach even on synchronous completion. Idle reads
 the calling executor's actual cumulative wait time.
 
@@ -626,12 +658,12 @@ emit a stub returning a plausible value.
 | Module | JavaScript | C# | Rust | Mojo |
 | --- | --- | --- | --- | --- |
 | `buckets.ts` for key to slot lookup | `buckets.js` | — | — | — |
-| `hash.ts` for the process seed | engine | `Hash.cs` | `hash.rs` | `hash.mojo` |
+| `hash.ts` for the process seed and packed native text | engine | `Hash.cs` | `hash.rs` | `hash.mojo` |
 | `allocation.ts` for stable control storage | `allocation.js` | `Allocation.cs` | `allocation.rs` | `allocation.mojo` |
 | `threads.ts` for jobs, locks and wait sets | local synchronous lock only in `threads.js` | `Threads.cs` | `threads.rs` | `threads.mojo` |
 | `words.ts` for fences | `words.js` | `WordAccess.cs` | `word_ops.rs` | `word_ops.mojo` |
 | `loop.ts` for scope storage and executor entry | `loop.js` | `Loop.cs` | `loop.rs` | `loop.mojo` |
-| `timer.ts` for the monotonic wait | `timer.js` | `Timer.cs` | `timer.rs` | `timer.mojo` |
+| `timer.ts` for host timers | `timer.js` | — | — | — |
 | `io.ts` for registration and descriptor ownership | `io.js` | `Io.cs` | `io.rs` | `io.mojo` |
 | `diagnostics.ts` for stack and fatal exit | `diagnostics.js` | `Diagnostics.cs` | `diagnostics.rs` | `diagnostics.mojo` |
 | `interop.ts` for opaque host projections | `interop.js` | `Interop.cs` | `interop.rs` | `interop.mojo` |

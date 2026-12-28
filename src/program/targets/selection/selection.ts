@@ -130,7 +130,7 @@ export class Selection {
         this.names = new TypeNames(program, entries);
         const outside = new Outside(program, bodies, contents, index, this.providers.driven);
         const dispatch = new Dispatch(program, bodies, index);
-        const scope = new CallScope(bodies, contents, dispatch, outside);
+        const scope = new CallScope(bodies, contents, dispatch, outside, true);
         const calls = new Invocations(program, scope, index, this.providers, null);
         this.executor = calls.executorDemand();
         const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);

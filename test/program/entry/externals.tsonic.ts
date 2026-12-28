@@ -79,6 +79,16 @@ export function typeCount(program: Program): uint32 { return program.types.count
 export function countInput(program: Program, slot: uint32): uint32 | null {
     return at(program, 0).rules.parameter(slot).byteCount;
 }
+export function callbackContext(program: Program, name: string): string {
+    for (let i: uint32 = 0; i < program.externals(); i += 1) {
+        const external = at(program, i);
+        if (external.name !== name) continue;
+        const context = external.rules.parameter(0).executor;
+        return context === null ? "caller" : context.fresh ? "fresh" : "receiver";
+    }
+    return "missing";
+}
+
 export function externalEnds(program: Program, position: uint32): boolean { return at(program, position).rules.effects.ends ?? true; }
 
 export function inputWrites(program: Program, failed: boolean): string {

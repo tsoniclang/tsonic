@@ -538,6 +538,16 @@ test("a reader cannot assign conflicting storage to one type position", () => {
     }
 });
 
+test("a callback can be entered with the receiver or a fresh executor", () => {
+    const text = `attr(native({thread:"any",requires:"nothing",fails:true,reenters:false}),
+        {job:native({executor:"fresh",keeps:true,calls:["later","foreign"],accepts:"native"})});
+        export declare function submit(job:owned<once<()=>void> & Sendable>):void;`;
+    contract(text);
+    contract(text.replace(" & Sendable", ""), "EXTERNAL02");
+    contract(text.replace("()=>void", "()=>int32"), "EXTERNAL02");
+    contract(text.replace("fresh", "receiver"), "EXTERNAL02");
+});
+
 test("fresh and receiver bounds are checked before any call", () => {
     const source = `attr(native({category:"owner", release:"platform"}), {
         spawn:[native({thread:"any", requires:"nothing", receiver:{escapes:"no"}}),{job:native({region:"receiver"})}]

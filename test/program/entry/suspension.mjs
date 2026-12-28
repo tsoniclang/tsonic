@@ -98,6 +98,30 @@ export function jobTests(compile, client, whole) {
         box([{ takes: "any" }], [], "private items: T[];");
     });
 
+    test("a fresh job or receiver supplies the callback executor without requiring one for submission", () => {
+        const native = `export declare function wait():void;
+            export declare function submit(job:owned<once<()=>void> & Sendable>):void;
+            export declare class Runner { enter(this:Runner, job:owned<once<()=>void>>):void; }`;
+        const fresh = { executor:"fresh", accepts:"native", calls:["later","foreign"], keeps:true };
+        const receiver = { executor:"receiver", accepts:"passes", calls:["during"], keeps:false };
+        const named = [
+            { name:"wait", id:"wait", facts:{ ...whole, executor:"caller" } },
+            { name:"submit", id:"submit", facts:{ ...whole, inputs:[fresh] } },
+            { name:"Runner", id:"runner", facts:{ category:"owner", release:"platform" } },
+            { name:"Runner.enter", id:"enter", facts:{ ...whole, fails:true, reenters:true, receiver:{escapes:"no"}, inputs:[receiver] } }
+        ];
+        const prefix = 'import { Runner, submit, wait } from "./native.ts"; ';
+        for (const [name, body] of [["submit", "submit(()=>wait());"], ["enter","r.enter(()=>wait());"]]) {
+            const program = compile(prefix + `export function run(r:Runner):void { ${body} }`, { native, named });
+            assert.equal(client().callbackContext(program, name), name === "submit" ? "fresh" : "receiver");
+            assert.equal(client().needsExecutor(program), false);
+        }
+        for (const invalid of [{...fresh, keeps:false}, {...fresh, calls:["later"]}, receiver]) {
+            const changed = named.map(x => x.name === "submit" ? {...x, facts:{ ...whole, fails:true, inputs:[invalid] }} : x);
+            compile(prefix + "export function run():void {}", { native, named:changed, refused:["EXTERNAL02"] });
+        }
+    });
+
     test("the caller executor follows reached calls independently of task starts", () => {
         const native = "export declare function wait(): void;";
         const entry = 'import { wait } from "./native.ts"; function inner():void { wait(); } '

@@ -115,6 +115,16 @@ inputs. Match this ABI exactly on an authored binding and its provider.
 Reject other values, repeated declarations, device calls, raw foreign
 symbols and placement on a class, receiver or input. The executor is
 independent of the declared calling thread and of task creation.
+
+On an owned once-only `() => void` callback input, the checked
+`ParameterRule.executor` is null for ordinary calls. `executor: "receiver"`
+sets `fresh` to false and requires a read receiver, synchronous entry,
+no retention and failure passed to the caller. Its declaring external
+class identifies the executor. `executor: "fresh"` sets `fresh` to true
+and requires a transferable job retained for one later foreign call
+with native failure handling. Require the same convention on the source
+and its provider. Neither callback demands an executor from the submitter.
+Keep ordinary call and release edges, including rejection.
 See [the calling convention](program/writers.md#entry-and-executor).
 
 **Same-executor suspension.** For [`task.suspend`](09-concurrency.md#a-completion-on-the-same-executor) admit either exact signature. All inputs are owned. Registration has `keeps: false` and calls only during entry. Detach has `keeps: true` and calls later. The optional third callback has `keeps: true`, calls later and repeatedly, never overlapping or foreign. Each has `accepts: "native"`. Require the program thread, no caller condition, reentry, and the failure channels for entry, later execution and close. Both overloads use the same role. Resolve by the declared signature.

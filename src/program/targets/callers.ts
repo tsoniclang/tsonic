@@ -24,10 +24,10 @@ export class Callers {
             const parts = new TypeContents(program);
             const outside = new Outside(program, scope, parts, null, null);
             const dispatch = new Dispatch(program, scope, null);
-            const all = new CallScope(scope, parts, dispatch, outside);
+            const all = new CallScope(scope, parts, dispatch, outside, false);
             this.calls = new Invocations(program, all, null, null, nativeWalks);
         } else {
-            const selected = new CallScope(scope.bodies, scope.contents, scope.dispatch, scope.outside);
+            const selected = new CallScope(scope.bodies, scope.contents, scope.dispatch, scope.outside, false);
             this.calls = new Invocations(program, selected, scope.index, scope.providers, nativeWalks);
         }
     }

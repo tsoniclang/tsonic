@@ -9,7 +9,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { CallRule, CallTiming, OperationPlatform, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, BoundedInput, boundReceiver, boundExclusiveGuard, ByteCount, ForeignFact, calledDuring, calledForeign,
-    calledLater, calledOverlapping, calledRepeated, CallerExecutor, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, RuntimeRole, type Statement, type Subject,
+    calledLater, calledOverlapping, calledRepeated, CallerExecutor, CallbackExecutor, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, RuntimeRole, type Statement, type Subject,
     HiddenStorage, subjectInput, subjectReceiver, subjectResult, subjectType,
     slotOperation, subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -18,7 +18,7 @@ import type { Item } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { parameters, typeParameterCount } from "../../names/bindings/inputs.js";
 import { boundedSignature, type ExternalHead } from "./bounded.js";
-import { RuntimeSignature, runtimeEffects } from "./runtime.js";
+import { RuntimeSignature, runtimeEffects, systemContract, callbackContexts } from "./runtime.js";
 import { Supply } from "./supply.js";
 import { type Kind, kindBoolean, kindNever, kindSlice, kindString,
     kindCallable, kindUInt32, kindUInt64, kindUInt8, kindFloat16, kindBFloat16, kindUnion, kindVoid, numeric } from "../../types/domains/domains.js";
@@ -166,6 +166,7 @@ const noCalls = new Calls(false, false, false, false, false);
 
 // What is stated about one input.
 class Stated {
+    executor: CallbackExecutor | null;
     bound: BoundedInput | null;
     byteCount: uint32 | null;
     writes: Writes | null;
@@ -177,6 +178,7 @@ class Stated {
     values: List<AllowedValue>;
 
     constructor(item: Item, subject: Subject, input: uint32) {
+        this.executor = null;
         this.bound = null;
         this.byteCount = null;
         this.writes = null;
@@ -195,6 +197,7 @@ class Stated {
     private learn(this: mut<Stated>, row: Statement): void {
         const fact = row.fact;
         if (is<BoundedInput>(fact)) this.bound = fact;
+        else if (is<CallbackExecutor>(fact)) this.executor = fact;
         else if (is<Writes>(fact)) this.writes = fact;
         else if (is<ByteCount>(fact)) this.byteCount = fact.position;
         else if (is<Keeps>(fact)) this.keeps = fact.possible;
@@ -345,7 +348,7 @@ function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule 
     const empty = createList<AllowedValue>();
     const values = move(stated.values);
     stated.values = move(empty);
-    return new ParameterRule(writes, new Passing(retained, input.plain, stated.byteCount, stated.bound), condition, called, every ? null : move(values));
+    return new ParameterRule(writes, new Passing(retained, input.plain, stated.byteCount, stated.bound, stated.executor), condition, called, every ? null : move(values));
 }
 
 // Statements about the whole or about inputs that this operation does not have.
@@ -541,7 +544,7 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
     const whole = new Whole(item);
     const link = whole.link.checked();
     const requires = whole.requires;
-    if (!validPlatform(whole)) return invalidContract(reports, site);
+    if (!validPlatform(whole) || !callbackContexts(types, head, item) || ((whole.runtime ?? "") === "target.linux" && !systemContract(item))) return invalidContract(reports, site);
     if (whole.independent === null && item.place.start === null) {
         reports.report(Finding.plain(issueEXTERNAL01, site, null));
         return null;

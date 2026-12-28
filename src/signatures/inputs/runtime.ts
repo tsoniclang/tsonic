@@ -1,3 +1,7 @@
+import type { ExternalHead } from "./bounded.js";
+import { CallbackExecutor } from "../../source/facts.js";
+import { None } from "../../source/conditions.js";
+import { AnyThread, Ends, Fails, Reenters, Requires, RuntimeRole, subjectWhole } from "../../source/facts.js";
 // Check runtime contracts at declaration. Only the checked role and types reach a writer.
 import { sendable, shareable } from "../../names/declarations/standard.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -334,6 +338,66 @@ function access(key: string, types: Types, signature: TypeId): boolean {
         if (take ? !mode.owned() : change ? !mode.mutable() : !mode.read()) return false;
     }
     return true;
+}
+
+// Entry callbacks change where the job runs. A receiver supplies the live
+// executor synchronously. A worker can consume only a transferable job.
+export function callbackContexts(types: Types, head: ExternalHead, item: Item): boolean {
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        const row = item.at(i);
+        const fact = row.fact;
+        if (!is<CallbackExecutor>(fact)) continue;
+        const slot = row.position;
+        if (slot >= types.parameterCount(head.signature) || !types.parameterAccess(head.signature, slot).owned()) return false;
+        const type = types.parameterType(head.signature, slot);
+        if (!action(types, type) || !types.callableOnce(type)) return false;
+        const contract = types.at(type).contract;
+        if (fact.fresh ? contract === null || !contract.sends : head.receiver === null || !head.receiver.read()) return false;
+        if (!contextFacts(item, slot, fact.fresh)) return false;
+    }
+    return true;
+}
+
+function contextFacts(item: Item, slot: uint32, fresh: boolean): boolean {
+    let keeps = false;
+    let accepts = false;
+    let time = false;
+    let foreign = false;
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        const row = item.at(i);
+        if (row.position !== slot || !row.subject.same(subjectInput)) continue;
+        const fact = row.fact;
+        if (is<Keeps>(fact)) keeps = fact.possible === fresh;
+        else if (is<Accepts>(fact)) accepts = fact.errors && !fact.kernel && fact.passes !== fresh;
+        else if (is<CallTime>(fact)) {
+            if (fact.same(calledForeign)) foreign = true;
+            else if (fact.same(fresh ? calledLater : calledDuring)) time = true;
+            else return false;
+        }
+    }
+    return keeps && accepts && time && foreign === fresh;
+}
+
+// A system decision may remove an import before the reader runs. Require the
+// full non-failing, unconditional contract at that point and at final admission.
+export function systemContract(item: Item): boolean {
+    let role = false;
+    let pure = false;
+    let independent = false;
+    let safe = false;
+    let direct = false;
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        const row = item.at(i);
+        if (!row.subject.same(subjectWhole)) return false;
+        const fact = row.fact;
+        if (is<RuntimeRole>(fact)) role = fact.key === "target.linux";
+        else if (is<Fails>(fact) && fact.name === "fails") pure = !fact.possible;
+        else if (is<Reenters>(fact)) direct = !fact.possible;
+        else if (is<AnyThread>(fact)) independent = true;
+        else if (is<Requires>(fact)) safe = is<None>(fact.evidence);
+        else if (!is<Ends>(fact) || !fact.possible) return false;
+    }
+    return role && pure && independent && safe && direct;
 }
 
 export function runtimeEffects(key: string, effects: OperationRule, reenters: boolean | null): boolean {
