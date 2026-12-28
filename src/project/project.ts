@@ -31,6 +31,11 @@ export class Progress {
         this.collection.advance(input, this.problems, last, this.reports);
     }
 
+    select(this: mut<Progress>, input: mut<ProjectInput>, linux: boolean): void {
+        if (this.failed() || this.reports === null) return;
+        this.collection.select(input, linux, this.reports);
+    }
+
     failed(): boolean {
         return this.problems === null || this.problems.stopped() || this.reports === null
             || this.reports.stopped() || this.reports.hasErrors();
@@ -55,6 +60,16 @@ export class SourceProject {
         progress.advance(this.input, false);
         if (progress.failed()) return new Wanted(true, createList<WantedModule>());
         return new Wanted(false, progress.collection.complete() ? createList<WantedModule>() : progress.collection.open());
+    }
+
+    active(this: mut<SourceProject>, linux: boolean): Wanted {
+        if (rowCount(this.progress) === 0) return new Wanted(true, createList<WantedModule>());
+        let progress = editRow(this.progress, 0);
+        this.input.source("wanted");
+        progress.advance(this.input, false);
+        progress.select(this.input, linux);
+        if (progress.failed() || this.input.late !== null) return new Wanted(true, createList<WantedModule>());
+        return new Wanted(false, progress.collection.open());
     }
 
     spelled(this: mut<SourceProject>): List<string> {

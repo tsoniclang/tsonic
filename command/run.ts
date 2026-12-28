@@ -152,7 +152,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     for (let i: uint32 = 0; i < plan.providers.count && collecting.findings.none(); i += 1) {
         collecting.provider(plan.providers[i], target);
     }
-    if (collecting.findings.none()) collecting.run(target);
+    if (collecting.findings.none()) collecting.run(target, plan.linux);
     if (!collecting.findings.none()) return report(collecting.findings);
     let check: Check;
     try {

@@ -1,5 +1,5 @@
 // Makes a project from the roots and from everything that they import, in rounds of questions and answers.
-import { addForm, addModule, addProvider, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
+import { activeModules, addForm, addModule, addProvider, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
     mapModule, nameModule, restrictModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
@@ -142,7 +142,7 @@ export class Collecting {
     modules(): uint32 { return this.added.count; }
 
     // Answers until nothing is open.
-    run<T extends Target>(this: mut<Collecting>, target: mut<T>): void {
+    run<T extends Target>(this: mut<Collecting>, target: mut<T>, linux: boolean | null): void {
         while (this.findings.none()) {
             const wanted = wantedModules(this.project);
             if (wanted.state === "stopped") return;
@@ -152,7 +152,12 @@ export class Collecting {
                 if (!this.answer(rowAt(wanted.rows, position), target)) left.add(position);
             }
             if (left.count < rowCount(wanted.rows)) continue;
-            if (this.findings.none()) this.describe(wanted.rows, target);
+            if (!this.findings.none()) return;
+            if (linux === null) this.describe(wanted.rows, target);
+            else {
+                const active = activeModules(this.project, linux);
+                if (active.state !== "stopped") this.describe(active.rows, target);
+            }
             return;
         }
     }

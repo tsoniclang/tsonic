@@ -319,3 +319,56 @@ test("descriptions require resolved source paths and may themselves be mapped la
     api.mapModule(target, "app", "math", "lib", "math");
     assert.ok(api.checkSource(target).program);
 });
+
+function withSystem(body, declaration = "export declare function linux(): boolean;") {
+    const project = start('import { linux as os } from "./system";\n' + body);
+    add(project, "system.ts", declaration);
+    api.nameItems(project, "app", "system.ts", declaration);
+    api.nameItem(project, "linux", "os-id");
+    for (const [key, value] of [["runtime", "target.linux"], ["fails", "no"], ["reenters", "no"]])
+        api.stateFact(project, "os-id", "whole", 0, key, value);
+    api.stateThread(project, "os-id", "any", 0);
+    api.stateRequires(project, "os-id", "whole", 0, "nothing", null);
+    return project;
+}
+
+test("system selection only requests the active imports and their members", () => {
+    const body = `import { darwin, unix, unused } from "x:c";
+export function read(thread: boolean): void {
+    if (thread && !os()) darwin().task();
+    if (os() && thread) unix().thread();
+    if (os()) return;
+    darwin().info();
+}`;
+    for (const linux of [true, false]) {
+        const project = withSystem(body);
+        assert.deepEqual(open(project), ["app x:c: darwin unix unused"]);
+        const active = api.activeModules(project, linux);
+        assert.deepEqual(active.rows.map(x => x.names), [linux ? ["unix"] : ["darwin"]]);
+        assert.deepEqual(api.spelledMembers(project), linux ? ["thread"] : ["info", "task"]);
+    }
+});
+
+test("the system can exclude a whole native request and the rest of a block after a selected exit", () => {
+    for (const code of ["if (!os()) absent();", "if (os()) return; absent();",
+        "if (os()) throw new Error(\"Darwin only\"); absent();",
+        "if (thread && !os()) absent();", "if (!os() && absent()) return;", "if (os()) {} else absent();"]) {
+        const project = withSystem('import { absent } from "x:c"; export function check(thread: boolean): void { ' + code + ' }');
+        assert.equal(open(project).length, 1);
+        assert.equal(api.activeModules(project, true).state, "complete", code);
+        const checked = api.checkSource(project);
+        assert.ok(checked.program, code + JSON.stringify([checked.issue, codes(checked)]));
+    }
+});
+
+test("system selection preserves explicit exports, shadowing and runtime tests", () => {
+    const project = withSystem(`import { execute } from "x:c";
+export { always } from "x:c";
+export function f(os: () => boolean): void { if (!os()) execute(); }`);
+    open(project);
+    assert.deepEqual(api.activeModules(project, true).rows[0].names, ["always", "execute"]);
+    const invalid = withSystem('import { call } from "x:c"; export function f(): void { if (!os()) call(); }',
+        "export declare function linux(): int32;");
+    open(invalid);
+    assert.deepEqual(api.activeModules(invalid, true).rows[0].names, ["call"]);
+});

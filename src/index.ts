@@ -81,6 +81,8 @@ export function restrictModule(project: mut<SourceProject>, instance: string, mo
 // The modules that are missing. The caller adds or refuses each of them and asks again.
 export function wantedModules(project: mut<SourceProject>): Wanted { return new Wanted(project.wanted()); }
 
+export function activeModules(project: mut<SourceProject>, linux: boolean): Wanted { return new Wanted(project.active(linux)); }
+
 // Every name behind a point in the sources that were found so far.
 export function spelledMembers(project: mut<SourceProject>): List<string> { return project.spelled(); }
 

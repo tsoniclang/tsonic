@@ -5,6 +5,7 @@ import { Uint32Vector } from "../../base/identity/uint32-vector.js";
 import { is, invalidRange, move, Error, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { UnitSource } from "../../source/project.js";
 import { Span } from "../../source/span.js";
+import { Block } from "../nodes/statement.js";
 import { Siblings } from "../nodes/children.js";
 import type { Node } from "../nodes/node.js";
 import { Module, ModulePath, TextLiteral, type Production } from "../nodes/production.js";
@@ -62,6 +63,27 @@ export class FileTree {
     child(index: uint32, slot: uint32): uint32 {
         if (slot >= this.childCount(index)) invalidRange("Invalid child position");
         return index + this.offsets.at(this.firsts.at(index) + slot);
+    }
+
+    // Replace an expression or statement before binding. Keep node numbers and original spans.
+    // Only a selected child remains visible, including to linear scans of the file.
+    select(this: mut<FileTree>, index: uint32, child: uint32 | null, data: Production): void {
+        const first = this.firsts.at(index);
+        const begin = child === null ? index + 1 : this.child(index, child);
+        const after = child === null ? begin : begin + this.width(begin);
+        const end = index + this.width(index);
+        this.productions.exchange(new Id<Node>(index), data);
+        this.childCounts.replace(index, child === null ? 0 : 1);
+        if (child !== null) this.firsts.replace(index, first + child);
+        for (let at = index + 1; at < end; at += 1) {
+            if (at >= begin && at < after) {
+                at = after - 1;
+                continue;
+            }
+            this.productions.exchange(new Id<Node>(at), new Block(new Siblings(0, 0)));
+            this.childCounts.replace(at, 0);
+            this.widths.replace(at, 1);
+        }
     }
 
     production(index: uint32): Production {

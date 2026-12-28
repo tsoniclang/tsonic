@@ -8,13 +8,13 @@ import { budgetWork, chargeResolution } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import { maximumNesting, Reports } from "../../diagnostics/reports.js";
 import { is, move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../../platform/core.js";
-import { appendRow, createList, exchangeRow, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import type { Catalog } from "../../source/catalog.js";
 import type { Items } from "../../source/items.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../source/limits.js";
 import { type ModuleId, ModuleKey } from "../../source/project.js";
 import type { Span } from "../../source/span.js";
-import type { ModuleList } from "../../syntax/nodes/declaration.js";
+import { ModuleList } from "../../syntax/nodes/declaration.js";
 import { parseModule } from "../../syntax/declarations/declarations.js";
 import type { ParsedFile, SyntaxFile } from "../../syntax/events/file.js";
 import { compareUnits, Syntax } from "../../syntax/tree/tree.js";
@@ -80,6 +80,56 @@ export class Discovery {
     follows(file: uint32, list: ModuleList, link: uint32): boolean {
         const outline: borrow<Outline | null> = rowAt(this.outlines, file);
         return outline === null || outline.follows(this.file(file), list, link);
+    }
+
+    selectFile(this: mut<Discovery>, position: owned<uint32>): mut<ParsedFile, this> { return editRow(this.files, position); }
+
+    // Keep ordinary resolution for Tsonic modules. Only still open platform imports need an active use.
+    private active(this: mut<Discovery>, position: uint32, paths: ModulePaths, needed: mut<Uint32Vector>): void {
+        const file: borrow<ParsedFile> = rowAt(this.files, position);
+        if (file.unit().form()) return;
+        let outline = new Outline(file);
+        let path: uint32 = 0;
+        for (let i: uint32 = 0; i < file.rows.childCount(0); i += 1) {
+            const node = file.rows.child(0, i);
+            const list = file.rows.production(node);
+            if (!is<ModuleList>(list) || list.path === null) continue;
+            const address = rowAt(rowAt(this.edges, position), path);
+            if (address !== null && (!is<Id<Address>>(address) || paths.answered(address))) outline.keep(file, node, list);
+            path += 1;
+        }
+        const uses = outline.paths(file);
+        let edges = editRow(this.edges, position);
+        for (let i: uint32 = 0; i < file.pathCount(); i += 1) {
+            const address = rowAt(edges, i);
+            if (address === null || !is<Id<Address>>(address) || paths.answered(address)) continue;
+            if (uses.at(i) === 0 && paths.row(address).library) exchangeRow<Request>(edges, i, null);
+            else needed.replace(address.position, 1);
+        }
+        exchangeRow<Outline | null>(this.outlines, position, move(outline));
+    }
+
+    activeUses(this: mut<Discovery>, paths: ModulePaths): void {
+        let needed = zeros(this.asked.count());
+        for (let i: uint32 = 0; i < this.fileCount(); i += 1) {
+            if (!this.file(i).unit().form()) this.active(i, paths, needed);
+            else {
+                for (let j: uint32 = 0; j < this.file(i).pathCount(); j += 1) {
+                    const address = this.request(i, j);
+                    if (address !== null && is<Id<Address>>(address)) needed.replace(address.position, 1);
+                }
+            }
+        }
+        for (let i: uint32 = 0; i < this.ambientCount(); i += 1) {
+            const address = this.ambientAt(i).address;
+            if (address !== null) needed.replace(address.position, 1);
+        }
+        let remaining = new IdList<Address>();
+        for (let i: uint32 = 0; i < this.waiting.count(); i += 1) {
+            const id = this.waiting.at(i);
+            if (needed.at(id.position) !== 0) remaining.append(id);
+        }
+        this.waiting = move(remaining);
     }
 
     waitingCount(): uint32 { return this.waiting.count(); }

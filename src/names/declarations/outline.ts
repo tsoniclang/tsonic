@@ -41,6 +41,17 @@ export class Outline {
         }
     }
 
+    // Source imports already resolved by discovery remain subject to the ordinary name checks.
+    keep(this: mut<Outline>, file: ParsedFile, node: uint32, data: ModuleList): void {
+        for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
+            const child = file.rows.child(node, data.links.first + slot);
+            const link = file.rows.production(child);
+            if (!is<Link>(link)) throw new Error("Expected a module link");
+            const alias = link.alias;
+            this.used.intern(nameAt(file, child + (alias === null ? link.name.offset : alias.offset)));
+        }
+    }
+
     // Whether a header uses what this link brings into the file. What is passed on from another module always counts.
     follows(file: ParsedFile, list: ModuleList, node: uint32): boolean {
         if (list.role.same(moduleExportList) || list.role.same(moduleTypeExport)) return true;

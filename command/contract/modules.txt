@@ -440,3 +440,19 @@ $ check
 $ check
 ! tsonic.json:2:15 LINK07 "acne" No installed library and no library of the target has this name. The platform x has no acne.
 = 1
+
+== system choice removes the Darwin import before asking the target
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "system": "linux" } } }
+-- src/main.ts
+import { linux } from "./system";
+import { task } from "darwin";
+export function main(): void { if (linux()) return; task(); }
+-- src/system.ts
+export declare function linux(): boolean;
+-- src/system.rules.json
+{ "linux": {"runtime":"target.linux", "fails":false, "reenters":false, "thread":"any", "requires":"nothing", "inputs":[]} }
+$ build
+> Wrote out/x
+> Start it with x.
+= 0

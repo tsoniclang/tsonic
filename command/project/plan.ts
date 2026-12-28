@@ -48,6 +48,7 @@ export class Plan implements Entries {
     entries: Entry[];
     providers: Provider[];
     failure: FailurePlan | null;
+    linux: boolean | null;
     // The places of entries whose path is no module in the folder of the sources. The command refuses them.
     strays: Span[];
     private natives: Map<string, string>;
@@ -60,6 +61,7 @@ export class Plan implements Entries {
         this.entries = [];
         this.providers = [];
         this.failure = null;
+        this.linux = null;
         this.strays = [];
         this.natives = new Map<string, string>();
     }
@@ -69,6 +71,14 @@ export class Plan implements Entries {
         const module = moduleIn(this.source, path.text);
         if (module === null) this.strays.add(path.at);
         else this.entries.add(new Entry(module, path.at, name));
+    }
+
+    // The selected output system. Portable targets leave this open.
+    system(this: mut<Plan>, name: string): void {
+        if (name !== "linux" && name !== "macos") throw new Error("Expected linux or macos");
+        const linux = name === "linux";
+        if (this.linux !== null && this.linux !== linux) throw new Error("Multiple target systems");
+        this.linux = linux;
     }
 
     runtime(this: mut<Plan>, wrapper: string): void {

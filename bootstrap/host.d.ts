@@ -118,6 +118,7 @@ export function mapModule(project: SourceProject, owner: string, specifier: stri
 export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
 export function restrictModule(project: SourceProject, instance: string, module: string): void;
 export function wantedModules(project: SourceProject): Wanted;
+export function activeModules(project: SourceProject, linux: boolean): Wanted;
 export function spelledMembers(project: SourceProject): readonly string[];
 export function answerMissing(project: SourceProject, instance: string, path: string): void;
 export function answerUnknown(project: SourceProject, instance: string, specifier: string, reason: string): void;

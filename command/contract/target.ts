@@ -59,6 +59,8 @@ export class Invented<Backend extends Target> implements Target {
         const reads = own.text("reads");
         if (reads !== null) this.reads = reads.text;
         for (const request of own.texts("archives")) this.requests.add(request.text);
+        const system = own.text("system");
+        if (system !== null) plan.system(system.text);
         const runtime = own.text("runtime");
         if (runtime !== null) plan.runtime(runtime.text);
         readExports(own, plan);
