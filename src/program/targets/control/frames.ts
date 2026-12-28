@@ -7,7 +7,7 @@ import type { Body } from "../../../core/bodies/body.js";
 import { Widen } from "../../../core/operations/build.js";
 import { bodyOfTarget, Call } from "../../../core/operations/call.js";
 import { Fillers, wholeSlot } from "../../../core/bodies/fillers.js";
-import { InstanceKey } from "../../../core/storage/key.js";
+import { ExternalKey, InstanceKey } from "../../../core/storage/key.js";
 import type { OperationId, OperationRow } from "../../../core/operations/operation.js";
 import type { Taken } from "../../../core/storage/place.js";
 import { Edge, wayCompleted } from "../../../core/bodies/edge.js";
@@ -18,6 +18,7 @@ import type { Slot, SlotId } from "../../../core/storage/slot.js";
 import { Move, Write } from "../../../core/operations/transfer.js";
 import type { Verified } from "../../../core/bodies/verified.js";
 import { type borrow, invalidRange, is, move, type mut, type uint32 } from "../../../platform/core.js";
+import { kindSequence } from "../../../types/domains/domains.js";
 import type { BodyList } from "../../rows/body-list.js";
 import { StartChanges } from "../../rows/outline.js";
 import type { Program } from "../../rows/program.js";
@@ -171,7 +172,7 @@ class Placements {
                 this.rounds.insert(start, id.position, offer === null ? 1 : 2 + offer.position);
             }
             const maker = makerOf(code.body, fillers, advance.source);
-            if (maker === null || this.inner.at(start + maker.position) === 0) continue;
+            if (maker === null) continue;
             const single = seen.at(maker.position) === 0;
             this.loops.replace(start + maker.position, single ? id.position + 1 : 0);
             seen.replace(maker.position, 1);
@@ -188,26 +189,31 @@ function place(program: Program, bodies: BodyList, body: uint32, start: uint32, 
     for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
         const operation = rows.row(id).operation;
         if (is<Advance>(operation) && is<Produce>(operation.item) && !operation.item.waits) consumes = true;
-        if (is<Call>(operation) && operation.result !== null && frameBody(program, bodies, operation) !== null) calls.append(id.position);
+        if (!is<Call>(operation) || operation.result === null) continue;
+        if (frameBody(program, bodies, operation) !== null || program.types.kind(rows.slot(operation.result).type).same(kindSequence)) calls.append(id.position);
     }
     if (calls.count() === 0 && !consumes) return;
     const stays = new Stays(code);
     const fillers = new Fillers(rows);
+    // Count requests first, then keep only those whose maker and every holder qualify.
+    if (consumes) {
+        const form = bodies.form(program, body);
+        placements.traversals(code, stays, fillers, start, form.yields && !form.waits);
+    }
     const live = crossing(code);
     for (let position: uint32 = 0; position < calls.count(); position += 1) {
         const id = new Id<OperationRow>(calls.at(position));
         const call = rows.row(id).operation;
         if (!is<Call>(call) || call.result === null) continue;
         const callee = frameBody(program, bodies, call);
-        if (callee === null || !stays.inside(program, id)) continue;
-        // A task goes on while the caller waits for something else. A sequence runs only when it is asked.
-        const form = bodies.form(program, callee);
-        if (!placed(stays, fillers, form.yields ? null : live, call.result, id)) continue;
-        placements.inner.replace(start + id.position, callee + 1);
-    }
-    if (consumes) {
-        const form = bodies.form(program, body);
-        placements.traversals(code, stays, fillers, start, form.yields && !form.waits);
+        const result = rows.slot(call.result);
+        const external = is<Id<ExternalKey>>(call.target) && result.content.owned() && program.types.kind(result.type).same(kindSequence);
+        const task = callee !== null && !bodies.form(program, callee).yields;
+        if ((callee === null && !external) || !stays.inside(program, id) || !placed(stays, fillers, task ? live : null, call.result, id)) {
+            placements.loops.replace(start + id.position, 0);
+            continue;
+        }
+        if (callee !== null) placements.inner.replace(start + id.position, callee + 1);
     }
 }
 
@@ -273,8 +279,10 @@ export class Frames {
     // A running producer can call itself without placing a frame in itself.
     // Both forms need the same local maker and single request.
     traversal(body: uint32, call: OperationId, running: boolean): OperationId | null {
-        const position = this.placements.loops.at(this.offset(body, call) + call.position);
-        if (position === 0 || (!running && !this.inside(body, call))) return null;
+        const index = this.offset(body, call) + call.position;
+        const position = this.placements.loops.at(index);
+        // An external sequence has no program frame. Only local producers can form a frame cycle.
+        if (position === 0 || (!running && this.placements.inner.at(index) !== 0 && !this.inside(body, call))) return null;
         const loop = new Id<OperationRow>(position - 1);
         return this.walk(body, loop, running) ? loop : null;
     }

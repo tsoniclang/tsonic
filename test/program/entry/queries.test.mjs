@@ -566,6 +566,25 @@ test("entry and first demand point to the exporting value in each root", () => {
     api.selectedOrigin(compile({ "entry.ts": main }, ["entry.ts"], {}, {}, 1000, true), 0);
 });
 
+test("a synchronous external sequence has a single traversal without a local frame", () => {
+    const native = "export declare function source(): Sequence<int32>;";
+    const facts = { fails: true, failslater: true, failsclose: true, thread: "any", requires: "nothing", reenters: false, inputs: [] };
+    const named = { "native.ts": [{ name: "source", id: "outside", facts }] };
+    for (const [body, expected, running = expected] of [
+        ["function run(): void { for (const n of source()) { break; } }", true],
+        ["function run(): void { const xs = source(); for (const n of move(xs)) throw new Error(\"item\"); }", true],
+        ["function run(c: boolean): void { const xs = source(); if (c) { for (const n of move(xs)) {} } else { for (const n of move(xs)) {} } }", false],
+        ["function run(): Sequence<int32> { return source(); }", false],
+        ["function* run(): Sequence<int32> { yield* source(); }", false, true],
+        ["async function run(): Task<void> { for (const n of source()) await tick(); }", false],
+    ]) {
+        const text = `import { source } from "./native"; async function tick(): Task<void> {} export ${body}`;
+        const program = compile({ "entry.ts": text, "native.ts": native }, ["entry.ts"], {}, named);
+        assert.deepEqual([...api.traversals(program, false)], [expected], body);
+        assert.deepEqual([...api.traversals(program, true)], [running], body);
+    }
+});
+
 test("a local traversal needs containment only when placing a frame", () => {
     const check = (body, expected, producer = "yield 1;", running) => {
         const program = compile({ "entry.ts": `
