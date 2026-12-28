@@ -16,10 +16,23 @@ One scalar result is returned without retention or a callback. Preserve
 nonfinite results. A domain outside the real numbers requires a NaN
 result, never an unchecked call or a caller obligation.
 
-Check each declaration and its transitive source separately before
-admitting its safety and thread facts under Mojo LLD 6 §6. Leave any
-unestablished fact at its existing conservative setting. The package
-needs no hand-written Mojo, wrapper rules or target-side approximation.
+Use a bodyless declaration and one `foreign` row per function under
+shared parts 14 and 16 and Mojo libraries §17. Resolve the same name
+in `std.math` through the installed reader. Keep the ordinary import
+premise unchanged. The warranty here covers only these 21 scalar
+signatures of Mojo 1.3.0 on the CPU. A single Float64 is the width-one
+case. The inputs and result have no address, callback or retained
+state. The scalar paths have no shared mutable state or raising
+operation. They need no caller premise and can run on any thread.
+
+For the sources in `std/math/math.mojo` check sqrt at 215, cbrt at
+2273, exp at 523, log at 891, log2 at 945, log10 at 2160, sin at
+1836, cos at 1799, tan at 1873, asin at 1657, acos at 1580, atan at
+1728, atan2 at 1762, sinh at 2072, cosh at 2002, tanh at 1084, acosh
+at 1905, asinh at 1936, atanh at 1968, expm1 at 2126 and log1p at
+2191. Check their callees on the same path. These facts do not cover
+vectors, device operations or another installation version. Check
+every result and include the argument order of atan2 and domain errors.
 The only random source is in common, Public values §3. No random
 operation belongs to this module.
 
