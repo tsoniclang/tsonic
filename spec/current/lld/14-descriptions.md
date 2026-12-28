@@ -116,7 +116,7 @@ Preserve the receiver separately from numbered inputs through verification. Appl
 
 `fails` concerns entry alone. `failslater` and `failsclose` apply separately when the result is or carries a task, sequence or asynchronous sequence. Stating either for a declaration whose result cannot carry work is IN10. When a type argument decides this, keep the possible effects until substitution. A result without work has both effects false. In a rules file the three facts take booleans. For `tick` in part 0, `{ "fails": false, "failsclose": false }` leaves later failure possible.
 
-**Reentry and repetition.** Check their form at admission. A [kernel input](25-kernels.md) requires `during` and `repeated`. After admission the checker permits no extra use on the strength of `reenters` or `repeated` and publishes neither. A target can keep the facts that it states itself by the id of the operation, like a link.
+**Reentry and repetition.** Check their form at admission. A [kernel input](25-kernels.md) requires `during` and `repeated`. The single owned foreign input in section 9 excludes `repeated` at admission and requires a separate value and body proof. After admission the checker permits no extra use on the strength of `reenters` or `repeated` and publishes neither. A target can keep the facts that it states itself by the id of the operation, like a link.
 
 **To be stated.** There is no value that is safe for all. Without a statement the declaration is left out.
 
@@ -368,9 +368,13 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
 **Records at a copying boundary.** The field-by-field copy in section 5 is required in both directions. The core program does not yet provide this operation for records. A record is therefore unsupported at a boundary that requires this copy, including as an argument of a library type with `takes: plain`. This limitation also applies when all its fields are numbers.
 
-**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it and the native name, as a call and as a value. At first these are: a function that can be called on another thread, also because `calls` is missing, which the reason then says, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
+**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it and the native name, as a call and as a value. These include a foreign call outside the owned transfer below, missing `calls`, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
 
-**Calls that overlap.** Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. Another thread is `foreign`. It stays refused on every platform, because it needs rules of its own for lifetime, transfer and the thread of the call. Every npm package can do it, so `map(list, call)` depends on this rule.
+**One owned foreign call.** Require an explicit `foreign` time with `during` or `later`, no `repeated` or `overlapping`, and `accepts: native`. These are the maximum calls allowed by the library contract. In addition the writer must implement the single transfer described in [part 9](09-concurrency.md#6-threads). It cannot rely on absence of reentry for any ownership decision.
+
+The parameter itself must be an owned synchronous function. Its inputs cross by ownership with `Sendable` proof. Its result crosses as an owned `Sendable` value or no value. Reject loans, hidden callbacks, unproved methods, an unsupported failure policy and foreign calls through a returned value. Preserve the fact on the closed parameter rule for the checker and the writer. Taking the external as a value would erase the condition, so apply EXTERNAL03. A direct call requires the body and capture proof of part 9. No library or function name confers this permission.
+
+**Calls that overlap.** Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. A call on another thread requires the independent transfer proof above. Missing information does not establish that proof.
 
 1. **A function that only reads what it has captured can be given.** Nothing more is asked at the call, for these reasons:
    - The access of the input says already which functions can arrive. Only an input `mut<F>` takes a function that changes a capture. For a read or an `owned` input it is ARROW02, and so it is for a function in a field, an element, a union or a result ([part 6, section 6](06-closures.md)). This holds for `move(arrow)` too.
@@ -552,7 +556,7 @@ A reader can also describe a class for the types that the library names, as one 
 
 **Shared checks.** The frontend checks the identities, declarations and facts above. This includes owners, generic classes, closed and static arguments, `takes`, interface suppliers and the callback rules of section 9. The presence of a form in the contract does not imply that every platform reader produces it.
 
-**Limits.** The checker cannot prove a requirement to run on the thread of an input or a callback invoked on another thread. An operation with either requirement gets LINK10 at use, including when the careful value permits a foreign call. Transferring a value under a `Sendable` bound does not prove that a callback can run on the receiving thread ([part 9](09-concurrency.md#6-threads)).
+**Limits.** An input-thread requirement and a foreign callback outside the single owned case in section 9 give LINK10 at use. This includes a missing call policy. Transferring a value under a `Sendable` bound does not prove that a callback can run on the receiving thread ([part 9](09-concurrency.md#6-threads)).
 
 | Reader | Scope |
 | --- | --- |

@@ -245,7 +245,15 @@ export async function size(path: owned<string>): Task<uint64> {
 | --- | --- |
 | a type argument for a bound `Sendable` or `Shareable`, also of a library that starts threads: `run<T extends Sendable>(input: owned<T>, …)` | the type and the methods that it relies on |
 | a claim or a type that asks for it, such as `Mutex<T>` in something that is shared | the same |
-| an input that a library calls on another thread (`calls` in [part 14](14-descriptions.md)) | not supported yet: LINK10 |
+| a single owned function a library can call on another thread ([part 14](14-descriptions.md#9-use-of-the-answer)) | every source of the callable, its captures, body and releases |
+
+**One transferred operation.** An owned callable is a value with a particular implementation. Its type alone gives no thread guarantee. For example, a helper can forward an owned `(x: owned<I>) => R` to a worker when `I` and `R` satisfy `Sendable`. A thread bound alone imposes no value use on a result parameter. Allow `void` there when no value crosses. Retain every independent value, transfer and method requirement.
+
+In `program/search`, check the closed calls before solving thread demands. Start at the foreign input. Follow unique whole-value supplies through moves, copies and ordinary forwarding. For a forwarded input require proof at every incoming call, including recursive calls. A public entry, an escaping function with unknown callers or an indeterminate supplier is no proof. Record each body and input once. Use the same source information as for fixed function arguments. An unknown path is SEND01 at the transfer. Do not infer a property of unrelated calls from one successful transfer.
+
+For a named function demand its body. For an arrow require owned sendable captures, demand the methods and releases that their types rely on, and demand the arrow body. Follow a captured callable to its own source. Use the existing thread graph for direct and indirect ties to the program thread. A program-only operation anywhere on these paths prevents the transfer. A target receiving a function cannot assume the proof for a different function.
+
+A failed start ends the staged work and request once. A successful start gives one owner of the join result or failure. Resume only on the original executor. Closing the waiting task does not wait for the worker. Retire a late result there once without re-entering the closed task. Propagate the original failure report. Use the same checked transfer for blocking file work in the three native targets.
 
 To do work on another thread, a program sends the inputs and starts the task there. The result comes back by the library that started the thread.
 
