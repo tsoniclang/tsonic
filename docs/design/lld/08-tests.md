@@ -73,7 +73,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 
 | Module folder | Files in this folder |
 | --- | --- |
-| `test/architecture` | `test/architecture/declarations.test.mjs`, `test/architecture/dist.test.mjs`, `test/architecture/structure.test.mjs` |
+| `test/architecture` | `test/architecture/declarations.test.mjs`, `test/architecture/dependencies.test.mjs`, `test/architecture/dist.test.mjs`, `test/architecture/native.test.mjs`, `test/architecture/structure.test.mjs` |
 | `test/cases` | `test/cases/async.test.mjs`, `test/cases/cases.test.mjs`, `test/cases/generic-forms.test.mjs`, `test/cases/static.test.mjs`, `test/cases/written.test.mjs` |
 | `test/command` | `test/command/command-js.test.mjs`, `test/command/command.test.mjs`, `test/command/declarations.test.mjs`, `test/command/exports.test.mjs`, `test/command/install.test.mjs`, `test/command/main.ts` |
 | `test/command/js` | `test/command/js/new.txt`, `test/command/js/output.txt`, `test/command/js/packages.txt` |
@@ -93,7 +93,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | `test/libraries/packages/tree` | `test/libraries/packages/tree/package.json` |
 | `test/libraries/packages/tree/made` | `test/libraries/packages/tree/made/index.d.ts`, `test/libraries/packages/tree/made/index.js`, `test/libraries/packages/tree/made/types.d.ts` |
 | `test/output` | `test/output/client.ts`, `test/output/generate.mjs`, `test/output/lower.mjs`, `test/output/shape.mjs`, `test/output/validate.mjs` |
-| `test/output/emit` | `test/output/emit/body.test.mjs`, `test/output/emit/module.test.mjs` |
+| `test/output/emit` | `test/output/emit/body.test.mjs`, `test/output/emit/lowering.test.mjs`, `test/output/emit/module.test.mjs` |
 | `test/output/emit/adapters` | `test/output/emit/adapters/dispatch.test.mjs`, `test/output/emit/adapters/library-links.test.mjs`, `test/output/emit/adapters/native-values.test.mjs` |
 | `test/output/emit/control` | `test/output/emit/control/advance.test.mjs`, `test/output/emit/control/cleanup.test.mjs`, `test/output/emit/control/combinations.test.mjs`, `test/output/emit/control/conditions.test.mjs`, `test/output/emit/control/pairs.test.mjs`, `test/output/emit/control/scope.test.mjs`, `test/output/emit/control/suspension.test.mjs` |
 | `test/output/emit/frame` | `test/output/emit/frame/bodies.test.mjs`, `test/output/emit/frame/inputs.test.mjs` |
