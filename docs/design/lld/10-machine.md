@@ -90,7 +90,11 @@ and leave. The library keeps the lock identity stable for a live grant.
 Only the holder may extract it, for leave or an atomic Condvar wait.
 A thread-local address detects reentry. The guard has no automatic
 drop through the slot. Wait restores the grant before returning.
-Notification acts directly on the condition variable.
+Notification acts directly on the condition variable. Each inline lock
+has one zero identity word. Its first wait installs a unique nonzero
+process number by compare and exchange. Before touching the grant,
+WaitSet binds once to that number and returns false for another lock.
+The library owns the error. Never recycle an exhausted number.
 Process slots serialize publication and roll back abandoned reservations.
 Published process roots remain live for detached readers. Only thread
 and executor slots run retirement jobs, once in reverse publication order.
