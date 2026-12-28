@@ -1,9 +1,9 @@
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import { EventSubscription } from "./subscriptions/handle";
 import { NativeAbortSignal } from "./abort/handles";
 import { setTimeout } from "./timers";
 
-export class AbortController implements Copyable {
+export class AbortController implements Clone {
     private readonly handle: NativeAbortSignal;
     readonly signal: AbortSignal;
 
@@ -22,11 +22,11 @@ export class AbortController implements Copyable {
     }
 }
 
-export class AbortSignal implements Copyable {
+export class AbortSignal implements Clone {
     private readonly handle: NativeAbortSignal;
 
     constructor(handle: NativeAbortSignal) {
-        this.handle = copy(handle);
+        this.handle = handle.clone();
     }
 
     static abort(): AbortSignal {

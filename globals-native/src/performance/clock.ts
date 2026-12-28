@@ -1,10 +1,10 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import { nativeNow, nativeTimeOrigin } from "common:performance/clock";
 import { nativeRecord, nativeClear, Observer, Entry, nativeTimeline,
     entries as select, markTime as lastMark } from "common:performance/timeline";
 import { reportError } from "../subscriptions/report";
 
-export class PerformanceEntry implements ImplicitlyCopyable {
+export class PerformanceEntry implements Copy {
     readonly name: string;
     readonly entryType: string;
     readonly startTime: float64;
@@ -90,7 +90,7 @@ function entries(kind: string | null, name: string | null): PerformanceEntry[] {
 
 function snapshot(rows: Slice<Entry>): PerformanceEntry[] {
     let out: PerformanceEntry[] = [];
-    for (const row of rows) out.add(new PerformanceEntry(row.name, row.kind, row.start, row.duration, row.detail));
+    for (const row of rows) out.push(new PerformanceEntry(row.name, row.kind, row.start, row.duration, row.detail));
     return move(out);
 }
 
@@ -194,7 +194,7 @@ function matching(
     for (const entry of entries) {
         if (name !== null && entry.name !== name) continue;
         if (type !== null && entry.entryType !== type) continue;
-        result.add(entry);
+        result.push(entry);
     }
     return move(result);
 }

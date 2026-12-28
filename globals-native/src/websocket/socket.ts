@@ -1,6 +1,9 @@
-import { Copyable } from "lang:capabilities";
-import { checked } from "lang:arithmetic";
-import { Mutex } from "lang:threads";
+import { add } from "common:checked";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { Connection } from "common:network/connection";
 import { Timer, setTimeout, queueMicrotask } from "../timers";
 import { Waiters } from "../streams/wait";
@@ -19,7 +22,7 @@ class Out {
 
     constructor(opcode: uint8, payload: Slice<uint8>) {
         this.data = masked(opcode, payload);
-        this.size = opcode < 8 ? int64(payload.count) : 0;
+        this.size = opcode < 8 ? int64(payload.len()) : 0;
         this.last = opcode === 8;
     }
 }
@@ -46,14 +49,14 @@ class State {
     }
 }
 
-export class Socket implements Copyable {
+export class Socket implements Clone {
     readonly connection: Connection;
     readonly opened: Listeners<boolean>;
     readonly messages: Listeners<WebSocketMessage>;
     readonly errors: Listeners<string>;
     readonly closes: Listeners<WebSocketCloseEvent>;
     readonly output: Waiters;
-    private readonly state: Shared<Mutex<State>>;
+    private readonly state: Rc<Mutex<State>>;
 
     constructor() {
         this.connection = new Connection();
@@ -62,20 +65,20 @@ export class Socket implements Copyable {
         this.errors = new Listeners<string>();
         this.closes = new Listeners<WebSocketCloseEvent>();
         this.output = new Waiters();
-        this.state = new Shared<Mutex<State>>(new Mutex<State>(new State()));
+        this.state = new Rc<Mutex<State>>(new Mutex<State>(new State()));
     }
 
     begin(site: owned<Destination>): void {
-        const socket = copy(this);
-        const target = new Shared<Destination>(move(site));
+        const socket = (this).clone();
+        const target = new Rc<Destination>(move(site));
         queueMicrotask(move((): void => { socket.start(target); }));
     }
 
-    private start(target: Shared<Destination>): void {
+    private start(target: Rc<Destination>): void {
         if (this.phase() !== 0) return;
         try {
-            const cancel = background(run(copy(this), copy(target)));
-            using guard = this.state.value.lock();
+            const cancel = background(run((this).clone(), target.clone()));
+            let guard = this.state.value.lock();
             if (guard.value.phase === 0) guard.value.cancelOpening = move(cancel);
         } catch (error) {
             this.finish(new WebSocketCloseEvent(1006, "", false), error.message);
@@ -83,24 +86,24 @@ export class Socket implements Copyable {
     }
 
     phase(): uint8 {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.phase;
     }
 
     protocol(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.protocol;
     }
 
     buffered(): int64 {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.queued;
     }
 
     open(protocol: string): void {
         let retired: Cancel | null = null;
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             if (guard.value.phase !== 0) throw new Error("WebSocket closed during connection");
             guard.value.protocol = protocol;
             guard.value.phase = 1;
@@ -111,11 +114,11 @@ export class Socket implements Copyable {
     private cancelOpening(): void {
         let cancel: Cancel | null = null;
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             guard.value.phase = 2;
             cancel = replace(guard.value.cancelOpening, null);
         }
-        const socket = copy(this);
+        const socket = (this).clone();
         try {
             if (cancel !== null) cancel();
         } finally {
@@ -134,10 +137,10 @@ export class Socket implements Copyable {
         if (phase !== 1) return;
         const frame = new Out(opcode, data);
         {
-            using guard = this.state.value.lock();
-            const queued = checked(guard.value.queued + frame.size);
+            let guard = this.state.value.lock();
+            const queued = add(guard.value.queued, frame.size);
             if (opcode === 10) guard.value.pong = move(frame);
-            else guard.value.frames.add(move(frame));
+            else guard.value.frames.push(move(frame));
             guard.value.queued = queued;
         }
         this.output.wake();
@@ -151,12 +154,12 @@ export class Socket implements Copyable {
             return;
         }
         const frame = new Out(8, closeBytes(code, reason));
-        const connection = copy(this.connection);
+        const connection = this.connection.clone();
         const timer = setTimeout(move((): void => { connection.abort(); }), 5000);
         try {
-            using guard = this.state.value.lock();
-            guard.value.frames.add(move(frame));
-            guard.value.deadline = copy(timer);
+            let guard = this.state.value.lock();
+            guard.value.frames.push(move(frame));
+            guard.value.deadline = timer.clone();
             guard.value.phase = 2;
         } catch (error) {
             timer.cancel();
@@ -166,17 +169,17 @@ export class Socket implements Copyable {
     }
 
     take(): Out | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.pong !== null) return replace(guard.value.pong, null);
-        if (guard.value.frames.count === 0) return null;
+        if (guard.value.frames.len() === 0) return null;
         const i = guard.value.cursor;
         const next = replace(guard.value.frames[i], null);
         guard.value.cursor += 1;
-        if (guard.value.cursor > guard.value.frames.count / 2) {
+        if (guard.value.cursor > guard.value.frames.len() / 2) {
             let remaining: (Out | null)[] = [];
-            remaining.reserve(guard.value.frames.count - guard.value.cursor);
-            for (let j = guard.value.cursor; j < guard.value.frames.count; j += 1) {
-                remaining.add(replace(guard.value.frames[j], null));
+            remaining.reserve(guard.value.frames.len() - guard.value.cursor);
+            for (let j = guard.value.cursor; j < guard.value.frames.len(); j += 1) {
+                remaining.push(replace(guard.value.frames[j], null));
             }
             guard.value.frames = move(remaining);
             guard.value.cursor = 0;
@@ -185,7 +188,7 @@ export class Socket implements Copyable {
     }
 
     wrote(count: int64): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.queued -= count;
     }
 
@@ -193,7 +196,7 @@ export class Socket implements Copyable {
         let deadline: Timer | null = null;
         let retired: Cancel | null = null;
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             if (guard.value.phase === 3) return;
             guard.value.phase = 3;
             deadline = replace(guard.value.deadline, null);
@@ -265,16 +268,16 @@ async function receive(socket: owned<Socket>, first: owned<uint8[]>): Task<WebSo
     }
 }
 
-async function run(socket: owned<Socket>, site: owned<Shared<Destination>>): Task<void> {
+async function run(socket: owned<Socket>, site: owned<Rc<Destination>>): Task<void> {
     try {
         if (socket.phase() !== 0) throw new Error("WebSocket closed during connection");
-        const opening = await handshake(copy(socket.connection), move(site));
+        const opening = await handshake(socket.connection.clone(), move(site));
         const { protocol, first } = move(opening);
         socket.open(protocol);
         socket.opened.emit(true, true);
         socket.opened.end();
-        const writer = write(copy(socket));
-        const event = await receive(copy(socket), move(first));
+        const writer = write(socket.clone());
+        const event = await receive(socket.clone(), move(first));
         try {
             await move(writer);
             await socket.connection.close();

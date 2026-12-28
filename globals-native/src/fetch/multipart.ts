@@ -1,3 +1,4 @@
+import { end as textEnd, endsWith, find as textFind, replaceAll, slice, split, start as textStart, startsWith, toBytes, toLowercase, trim } from "common:text";
 import { joinBytes } from "../text/join";
 import { URLSearchParams } from "../url";
 import { Blob, bytesOf } from "./blob";
@@ -16,26 +17,26 @@ function addField(parts: mut<uint8[][]>, item: Field): void {
     const name = escapeName(lines(item.name));
     let field = "Content-Disposition: form-data; name=\"" + name + "\"";
     if (is<string>(item.value)) {
-        parts.add((field + "\r\n\r\n" + lines(item.value)).toBytes());
+        parts.push((field + "\r\n\r\n" + lines(item.value)).toBytes());
         return;
     }
     const filename = escapeName(item.fileName ?? "blob");
     field = field + "; filename=\"" + filename + "\"\r\n";
     const media = item.value.type === "" ? "application/octet-stream" : item.value.type;
-    parts.add((field + "Content-Type: " + media + "\r\n\r\n").toBytes());
-    parts.add(bytesOf(item.value));
+    parts.push((field + "Content-Type: " + media + "\r\n\r\n").toBytes());
+    parts.push(bytesOf(item.value));
 }
 
 function matches(bytes: Slice<uint8>, at: uint32, needle: Slice<uint8>): boolean {
-    if (at > bytes.count || needle.count > bytes.count - at) return false;
-    for (let i: uint32 = 0; i < needle.count; i += 1) {
+    if (at > bytes.len() || needle.len() > bytes.len() - at) return false;
+    for (let i: uint32 = 0; i < needle.len(); i += 1) {
         if (bytes[at + i] !== needle[i]) return false;
     }
     return true;
 }
 
 function find(bytes: Slice<uint8>, needle: Slice<uint8>, start: uint32): uint32 | null {
-    for (let i = start; i < bytes.count; i += 1) {
+    for (let i = start; i < bytes.len(); i += 1) {
         if (matches(bytes, i, needle)) return i;
     }
     return null;
@@ -66,15 +67,15 @@ export class Multipart {
         let parts: uint8[][] = [];
         let positions: uint32[] = [];
         for (const item of fieldsOf(form)) {
-            positions.add(parts.count);
-            parts.add([]);
+            positions.push(parts.len());
+            parts.push([]);
             addField(parts, item);
-            parts.add([13, 10]);
+            parts.push([13, 10]);
         }
         const boundary = boundaryFor(parts);
         const start = ("--" + boundary + "\r\n").toBytes();
         for (const index of positions) parts[index] = [...start];
-        parts.add(("--" + boundary + "--\r\n").toBytes());
+        parts.push(("--" + boundary + "--\r\n").toBytes());
         this.bytes = joinBytes(parts);
         this.type = "multipart/form-data; boundary=" + boundary;
     }
@@ -85,24 +86,24 @@ function invalid(): never {
 }
 
 function parameterValue(item: string, key: string): string | null {
-    const start = item.find("=");
-    if (start === null || item.slice(item.start, start).trim().lower() !== key) return null;
-    const content = item.slice(start.next() ?? item.end).trim();
+    const start = item.textFind("=");
+    if (start === null || item.slice(item.textStart(), start).trim().toLowercase() !== key) return null;
+    const content = item.slice(start.next() ?? item.textEnd()).trim();
     if (!content.startsWith("\"")) return content;
-    const end = content.end.previous();
-    if (!content.endsWith("\"") || end === null || end === content.start) invalid();
-    return content.slice(content.start.next() ?? content.end, end);
+    const end = content.textEnd().previous();
+    if (!content.endsWith("\"") || end === null || end === content.textStart()) invalid();
+    return content.slice(content.textStart().next() ?? content.textEnd(), end);
 }
 
 function parameter(field: string, key: string): string | null {
-    const first = field.find(";");
+    const first = field.textFind(";");
     if (first === null) return null;
-    let start = first.next() ?? field.end;
+    let start = first.next() ?? field.textEnd();
     let at = start;
     let quoted = false;
-    while (at !== field.end) {
-        const code = at.code ?? 0;
-        const next = at.next() ?? field.end;
+    while (at !== field.textEnd()) {
+        const code = at.code() ?? 0;
+        const next = at.next() ?? field.textEnd();
         if (code === 34) quoted = !quoted;
         if (!quoted && code === 59) {
             const value = parameterValue(field.slice(start, at), key);
@@ -123,14 +124,14 @@ function addPart(form: mut<FormData>, head: string, bytes: Slice<uint8>): void {
     let disposition = "";
     let media = "application/octet-stream";
     for (const line of head.split("\r\n")) {
-        const colon = line.find(":");
+        const colon = line.textFind(":");
         if (colon === null) invalid();
-        const name = line.slice(line.start, colon).lower();
-        const field = line.slice(colon.next() ?? line.end).trim();
+        const name = line.slice(line.textStart(), colon).toLowercase();
+        const field = line.slice(colon.next() ?? line.textEnd()).trim();
         if (name === "content-disposition") disposition = field;
         else if (name === "content-type") media = field;
     }
-    if (disposition.split(";")[0].trim().lower() !== "form-data") invalid();
+    if (disposition.split(";")[0].trim().toLowercase() !== "form-data") invalid();
     const name = parameter(disposition, "name");
     if (name === null) invalid();
     const filename = parameter(disposition, "filename");
@@ -146,7 +147,7 @@ function readMultipart(data: Slice<uint8>, boundary: string): FormData {
     const blank: uint8[] = [13, 10, 13, 10];
     let form = new FormData();
     if (!matches(data, 0, marker)) invalid();
-    let cursor = marker.count;
+    let cursor = marker.len();
     while (!matches(data, cursor, close)) {
         if (!matches(data, cursor, newline)) invalid();
         cursor += 2;
@@ -157,13 +158,13 @@ function readMultipart(data: Slice<uint8>, boundary: string): FormData {
         const stop = find(data, next, body);
         if (stop === null) invalid();
         addPart(form, head, data.slice(body, stop));
-        cursor = stop + next.count;
+        cursor = stop + next.len();
     }
     return move(form);
 }
 
 export function parseForm(data: Slice<uint8>, type: string): FormData {
-    const media = type.split(";")[0].trim().lower();
+    const media = type.split(";")[0].trim().toLowercase();
     if (media === "application/x-www-form-urlencoded") {
         let form = new FormData();
         const params = new URLSearchParams(decodeUtf8(data));

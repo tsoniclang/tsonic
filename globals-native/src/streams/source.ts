@@ -3,24 +3,24 @@ import { ReadableStreamSource } from "./model";
 import { NativeReadableStream, NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";
 
 function begin(handle: NativeReadableStreamDefaultController): void {
-    using guard = handle.state.value.lock();
+    let guard = handle.state.value.lock();
     guard.value.running = true;
 }
 
 function finish(handle: NativeReadableStreamDefaultController): void {
-    using guard = handle.state.value.lock();
+    let guard = handle.state.value.lock();
     guard.value.running = false;
     guard.value.notify();
 }
 
 function fail(handle: NativeReadableStreamDefaultController, message: string): void {
-    using guard = handle.state.value.lock();
+    let guard = handle.state.value.lock();
     if (guard.value.cancelled !== null) guard.value.cancelError = message;
     else guard.value.fail(message);
 }
 
 function cancelled(handle: NativeReadableStreamDefaultController): string | null {
-    using guard = handle.state.value.lock();
+    let guard = handle.state.value.lock();
     return guard.value.cancelled;
 }
 
@@ -30,7 +30,7 @@ export async function demand(
     while (true) {
         let wait: Task<void>;
         {
-            using guard = handle.state.value.lock();
+            let guard = handle.state.value.lock();
             if (guard.value.ending) return null;
             if (pull && guard.value.wants() && (previous === null || previous !== guard.value.revision)) {
                 return guard.value.revision;
@@ -50,7 +50,7 @@ async function callbacks(
         if (source.start !== null) await source.start(controller);
         let previous: uint64 | null = null;
         while (true) {
-            previous = await demand(copy(handle), previous, source.pull !== null);
+            previous = await demand(handle.clone(), previous, source.pull !== null);
             if (previous === null) break;
             if (source.pull !== null) await source.pull(controller);
         }
@@ -65,7 +65,7 @@ async function callbacks(
 
 export function readable(source: owned<ReadableStreamSource>, capacity: int64): NativeReadableStream {
     const handle = new NativeReadableStreamDefaultController(capacity);
-    const work = callbacks(copy(handle), move(source));
+    const work = callbacks(handle.clone(), move(source));
     return new NativeReadableStream(handle, move(work));
 }
 
@@ -75,11 +75,11 @@ async function advance(
     begin(handle);
     try {
         const controller = new ReadableStreamDefaultController(handle);
-        if (await demand(copy(handle), null, true) === null) return;
+        if (await demand(handle.clone(), null, true) === null) return;
         for await (const chunk of move(source)) {
             if (cancelled(handle) !== null) return;
             controller.enqueue(move(chunk));
-            if (await demand(copy(handle), null, true) === null) return;
+            if (await demand(handle.clone(), null, true) === null) return;
         }
         controller.close();
     } catch (error) {
@@ -91,7 +91,7 @@ async function advance(
 
 export function sequence(source: owned<AsyncSequence<uint8[]>>): NativeReadableStream {
     const handle = new NativeReadableStreamDefaultController(0);
-    const work = advance(copy(handle), move(source));
+    const work = advance(handle.clone(), move(source));
     return new NativeReadableStream(handle, move(work));
 }
 

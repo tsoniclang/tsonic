@@ -1,3 +1,4 @@
+import { fromBytes, toBytes } from "common:text";
 function inRange(b: uint8, low: uint8, high: uint8): boolean {
     return b >= low && b <= high;
 }
@@ -26,14 +27,14 @@ function hexValue(b: uint8): int32 {
 export function encodeURIComponent(text: string): string {
     const source = text.toBytes();
     let result: uint8[] = [];
-    for (let i: uint32 = 0; i < source.count; i += 1) {
+    for (let i: uint32 = 0; i < source.len(); i += 1) {
         const b = source[i];
         if (isUnreserved(b)) {
-            result.add(b);
+            result.push(b);
         } else {
-            result.add(0x25);
-            result.add(hexDigit(b >> 4));
-            result.add(hexDigit(b & 0x0F));
+            result.push(0x25);
+            result.push(hexDigit(b >> 4));
+            result.push(hexDigit(b & 0x0F));
         }
     }
     return componentText(result);
@@ -43,25 +44,25 @@ export function decodeURIComponent(text: string): string {
     const source = text.toBytes();
     let result: uint8[] = [];
     let i: uint32 = 0;
-    while (i < source.count) {
+    while (i < source.len()) {
         const b = source[i];
         if (b !== 0x25) {
-            result.add(b);
+            result.push(b);
             i += 1;
             continue;
         }
-        if (source.count - i < 3) throw new Error("A percent escape is incomplete");
+        if (source.len() - i < 3) throw new Error("A percent escape is incomplete");
         const high = hexValue(source[i + 1]);
         const low = hexValue(source[i + 2]);
         if (high < 0 || low < 0) throw new Error("A percent escape has a non-hexadecimal digit");
-        result.add(uint8(high * 16 + low));
+        result.push(uint8(high * 16 + low));
         i += 3;
     }
     return componentText(result);
 }
 
 function componentText(bytes: Slice<uint8>): string {
-    const decoded = string.fromBytes(bytes);
+    const decoded = fromBytes(bytes);
     if (decoded === null) throw new Error("The decoded bytes are not valid UTF-8");
     return decoded;
 }

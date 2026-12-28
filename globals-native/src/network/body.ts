@@ -1,6 +1,9 @@
-import { Copyable } from "lang:capabilities";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import type { Upload } from "common:network/client";
 import { Connection } from "common:network/connection";
 import { Decoder } from "common:network/framing";
@@ -19,34 +22,34 @@ class Outcome {
     }
 }
 
-export class Progress implements Copyable, Upload {
-    private readonly record: Shared<Mutex<Outcome>>;
+export class Progress implements Clone, Upload {
+    private readonly record: Rc<Mutex<Outcome>>;
 
     constructor() {
-        this.record = new Shared<Mutex<Outcome>>(new Mutex<Outcome>(new Outcome()));
+        this.record = new Rc<Mutex<Outcome>>(new Mutex<Outcome>(new Outcome()));
     }
 
     sent(): void {
-        using guard = this.record.value.lock();
+        let guard = this.record.value.lock();
         guard.value.sent = true;
     }
 
     fail(error: owned<Error>): boolean {
-        using guard = this.record.value.lock();
+        let guard = this.record.value.lock();
         if (guard.value.final) return false;
         guard.value.error = move(error);
         return true;
     }
 
     check(final: boolean): void {
-        using guard = this.record.value.lock();
+        let guard = this.record.value.lock();
         const error = replace(guard.value.error, null);
         if (error !== null) throw move(error);
         if (final) guard.value.final = true;
     }
 
     complete(): boolean {
-        using guard = this.record.value.lock();
+        let guard = this.record.value.lock();
         return guard.value.sent;
     }
 }
@@ -56,7 +59,7 @@ export class Upgrade {
     readonly bytes: uint8[];
 
     constructor(connection: Connection, bytes: owned<uint8[]>) {
-        this.connection = copy(connection);
+        this.connection = connection.clone();
         this.bytes = move(bytes);
     }
 }
@@ -79,19 +82,19 @@ class Reading {
     }
 }
 
-class Exchange implements Copyable {
+class Exchange implements Clone {
     readonly connection: Connection;
     readonly progress: Progress;
-    readonly state: Shared<Mutex<Reading>>;
+    readonly state: Rc<Mutex<Reading>>;
 
     constructor(connection: Connection, progress: Progress, input: owned<Reading>) {
-        this.connection = copy(connection);
-        this.progress = copy(progress);
-        this.state = new Shared<Mutex<Reading>>(new Mutex<Reading>(move(input)));
+        this.connection = connection.clone();
+        this.progress = progress.clone();
+        this.state = new Rc<Mutex<Reading>>(new Mutex<Reading>(move(input)));
     }
 
     begin(): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.aborted) throw new Error("ABORT_ERR: Response was aborted");
         if (guard.value.busy) throw new Error("ERR_INVALID_STATE: Concurrent HTTP body read");
         if (guard.value.decoder.upgraded()) throw new Error("ERR_INVALID_STATE: Take the upgraded connection");
@@ -99,28 +102,28 @@ class Exchange implements Copyable {
     }
 
     release(): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.busy = false;
     }
 
     ready(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.decoder.done() && !guard.value.decoder.upgraded();
     }
 
     pull(): uint8[] | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.decoder.read();
     }
 
     put(bytes: owned<uint8[] | null>): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (bytes === null) guard.value.decoder.end();
         else guard.value.decoder.put(move(bytes));
     }
 
     detach(sent: boolean, aborted: boolean): Task<void> | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.finished) return null;
         guard.value.finished = true;
         guard.value.aborted = aborted;
@@ -129,7 +132,7 @@ class Exchange implements Copyable {
     }
 
     reusable(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.finished && guard.value.reuse;
     }
 
@@ -184,24 +187,24 @@ export class Body {
 
     ready(): boolean { return this.exchange.ready(); }
     finish(): void { finish(this.exchange); }
-    read(): Task<uint8[] | null> { return read(copy(this.exchange)); }
+    read(): Task<uint8[] | null> { return read(this.exchange.clone()); }
     reusable(): boolean { return this.exchange.reusable(); }
     abort(): void { this.exchange.abort(); }
 
     trailers(): Header[] {
-        using guard = this.exchange.state.value.lock();
+        let guard = this.exchange.state.value.lock();
         return guard.value.decoder.trailers();
     }
 
     upgrade(): Upgrade {
         const sent = this.exchange.progress.complete();
         const work = this.takeWriter(sent);
-        using guard = this.exchange.state.value.lock();
+        let guard = this.exchange.state.value.lock();
         return new Upgrade(this.exchange.connection, guard.value.decoder.rest());
     }
 
     private takeWriter(sent: boolean): Task<void> | null {
-        using guard = this.exchange.state.value.lock();
+        let guard = this.exchange.state.value.lock();
         if (!sent || !guard.value.decoder.upgraded() || guard.value.finished) {
             throw new Error("ERR_INVALID_STATE: Connection is not available for upgrade");
         }

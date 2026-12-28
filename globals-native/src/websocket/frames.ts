@@ -1,9 +1,11 @@
+import { replace } from "common:ownership";
+import { fromBytes, toBytes } from "common:text";
 import { fillRandom } from "common:random";
 
 const messageLimit: uint64 = 134217728;
 
 export function masked(opcode: uint8, data: Slice<uint8>): uint8[] {
-    const length = data.count;
+    const length = data.len();
     if (opcode >= 8 && length > 125) throw new Error("Invalid WebSocket control frame");
     const extra: uint32 = length <= 125 ? 0 : length <= 65535 ? 2 : 8;
     if (length > 0xffff_ffff - 6 - extra) throw new Error("ERR_OUT_OF_RANGE: WebSocket frame is too large");
@@ -11,16 +13,16 @@ export function masked(opcode: uint8, data: Slice<uint8>): uint8[] {
     fillRandom(key);
     let bytes: uint8[] = [];
     bytes.reserve(length + 6 + extra);
-    bytes.add(128 | opcode);
-    if (extra === 0) bytes.add(128 | uint8(length));
+    bytes.push(128 | opcode);
+    if (extra === 0) bytes.push(128 | uint8(length));
     else {
-        bytes.add(extra === 2 ? 254 : 255);
+        bytes.push(extra === 2 ? 254 : 255);
         for (let n = extra; n > 0; n -= 1) {
-            bytes.add(uint8((uint64(length) >> ((n - 1) * 8)) & 255));
+            bytes.push(uint8((uint64(length) >> ((n - 1) * 8)) & 255));
         }
     }
-    for (const byte of key) bytes.add(byte);
-    for (let i: uint32 = 0; i < length; i += 1) bytes.add(data[i] ^ key[i & 3]);
+    for (const byte of key) bytes.push(byte);
+    for (let i: uint32 = 0; i < length; i += 1) bytes.push(data[i] ^ key[i & 3]);
     return move(bytes);
 }
 
@@ -83,11 +85,11 @@ export class Decoder {
     }
 
     private header(this: mut<Decoder>): boolean {
-        while (this.head.count < this.needed) {
-            if (this.offset === this.input.count) return false;
-            this.head.add(this.input[this.offset]);
+        while (this.head.len() < this.needed) {
+            if (this.offset === this.input.len()) return false;
+            this.head.push(this.input[this.offset]);
             this.offset += 1;
-            if (this.head.count === 2) {
+            if (this.head.len() === 2) {
                 if ((this.head[0] & 112) !== 0 || (this.head[1] & 128) !== 0) throw new Error("WebSocket reserved field");
                 this.opcode = this.head[0] & 15;
                 this.final = (this.head[0] & 128) !== 0;
@@ -121,18 +123,18 @@ export class Decoder {
 
     private consume(this: mut<Decoder>): boolean {
         if (this.remaining === 0) return true;
-        const available = this.input.count - this.offset;
+        const available = this.input.len() - this.offset;
         if (available === 0) return false;
         const count = this.remaining < available ? this.remaining : available;
         const end = this.offset + count;
         if (this.opcode >= 8) {
-            for (const byte of this.input.slice(this.offset, end)) this.control.add(byte);
-        } else if (this.data.count === 0 && this.offset === 0 && end === this.input.count) {
+            for (const byte of this.input.slice(this.offset, end)) this.control.push(byte);
+        } else if (this.data.len() === 0 && this.offset === 0 && end === this.input.len()) {
             this.data = replace(this.input, []);
             this.remaining -= count;
             return this.remaining === 0;
         } else {
-            for (const byte of this.input.slice(this.offset, end)) this.data.add(byte);
+            for (const byte of this.input.slice(this.offset, end)) this.data.push(byte);
         }
         this.offset = end;
         this.remaining -= count;
@@ -140,7 +142,7 @@ export class Decoder {
     }
 
     private text(this: mut<Decoder>, bytes: Slice<uint8>): string {
-        const value = string.fromBytes(bytes);
+        const value = fromBytes(bytes);
         if (value !== null) return value;
         this.failure = 1007;
         throw new Error("Invalid WebSocket UTF-8");
@@ -148,11 +150,11 @@ export class Decoder {
 
     private close(this: mut<Decoder>): Packet {
         const data = replace(this.control, []);
-        if (data.count === 0) return new Packet(8, [], "", 1005);
-        if (data.count === 1) throw new Error("Missing WebSocket close code");
+        if (data.len() === 0) return new Packet(8, [], "", 1005);
+        if (data.len() === 1) throw new Error("Missing WebSocket close code");
         const code = int32(data[0]) * 256 + int32(data[1]);
         if (!allowed(code)) throw new Error("Invalid WebSocket close code");
-        const reason = this.text(data.slice(2, data.count));
+        const reason = this.text(data.slice(2, data.len()));
         return new Packet(8, move(data), reason, code);
     }
 

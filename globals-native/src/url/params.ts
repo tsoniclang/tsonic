@@ -1,20 +1,22 @@
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { Parameters } from "common:url/params";
 import { UrlRecord } from "common:url/record";
 import { parseForm } from "common:url/query";
 import { setSearch } from "common:url/setters";
 
-export function sharedList(entries: owned<Parameters>): Shared<Mutex<Parameters>> {
-    return new Shared<Mutex<Parameters>>(new Mutex<Parameters>(move(entries)));
+export function sharedList(entries: owned<Parameters>): Rc<Mutex<Parameters>> {
+    return new Rc<Mutex<Parameters>>(new Mutex<Parameters>(move(entries)));
 }
 
 export class Document {
     record: UrlRecord;
-    readonly parameters: Shared<Mutex<Parameters>>;
-    private readonly changed: Shared<Atomic<boolean>>;
+    readonly parameters: Rc<Mutex<Parameters>>;
+    private readonly changed: Rc<Atomic<boolean>>;
 
     constructor(record: owned<UrlRecord>) {
-        const flag = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        const flag = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
         const entries = new Parameters(parseForm(record.query ?? ""), flag);
         this.changed = move(flag);
         this.parameters = sharedList(move(entries));
@@ -23,13 +25,13 @@ export class Document {
 
     query(): string | null {
         if (!this.changed.value.load()) return this.record.query;
-        using guard = this.parameters.value.lock();
+        let guard = this.parameters.value.lock();
         return guard.value.size() === 0 ? null : guard.value.toString();
     }
 
     private install(query: string | null): void {
         const entries = parseForm(query ?? "");
-        using guard = this.parameters.value.lock();
+        let guard = this.parameters.value.lock();
         guard.value.list = move(entries);
         this.changed.value.store(false);
     }
@@ -47,6 +49,6 @@ export class Document {
     }
 }
 
-export function document(record: owned<UrlRecord>): Shared<Mutex<Document>> {
-    return new Shared<Mutex<Document>>(new Mutex<Document>(new Document(move(record))));
+export function document(record: owned<UrlRecord>): Rc<Mutex<Document>> {
+    return new Rc<Mutex<Document>>(new Mutex<Document>(new Document(move(record))));
 }

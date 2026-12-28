@@ -1,4 +1,5 @@
-import { Copyable } from "lang:capabilities";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
 import { branches } from "./branches";
@@ -17,8 +18,8 @@ class Iteration {
     readonly handle: NativeReadableStreamDefaultReader;
     readonly reader: ReadableStreamDefaultReader;
 
-    constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Shared<StreamLifetime> | null>) {
-        this.handle = copy(handle);
+    constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Rc<StreamLifetime> | null>) {
+        this.handle = handle.clone();
         this.reader = new ReadableStreamDefaultReader(handle, move(lease));
     }
 
@@ -38,8 +39,8 @@ async function* iterate(iteration: owned<Iteration>): AsyncSequence<uint8[]> {
     }
 }
 
-export class ReadableStream implements Copyable {
-    private readonly lease: Shared<StreamLifetime> | null;
+export class ReadableStream implements Clone {
+    private readonly lease: Rc<StreamLifetime> | null;
     private readonly handle: NativeReadableStream;
 
     constructor() {
@@ -59,17 +60,17 @@ export class ReadableStream implements Copyable {
     }
 
     constructor(handle: NativeReadableStream) {
-        this.handle = copy(handle);
+        this.handle = handle.clone();
         this.lease = null;
     }
 
     constructor(source: owned<AsyncSequence<uint8[]>>, lifetime: owned<StreamLifetime>) {
         this.handle = sequence(move(source));
-        this.lease = new Shared<StreamLifetime>(move(lifetime));
+        this.lease = new Rc<StreamLifetime>(move(lifetime));
     }
 
-    constructor(handle: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>) {
-        this.handle = copy(handle);
+    constructor(handle: NativeReadableStream, lease: owned<Rc<StreamLifetime> | null>) {
+        this.handle = handle.clone();
         this.lease = move(lease);
     }
 
@@ -83,28 +84,28 @@ export class ReadableStream implements Copyable {
 
     values(): AsyncSequence<uint8[]> {
         const handle = new NativeReadableStreamDefaultReader(this.handle);
-        return iterate(new Iteration(handle, copy(this.lease)));
+        return iterate(new Iteration(handle, this.lease.clone()));
     }
 
     getReader(): ReadableStreamDefaultReader {
         const handle = new NativeReadableStreamDefaultReader(this.handle);
-        return new ReadableStreamDefaultReader(handle, copy(this.lease));
+        return new ReadableStreamDefaultReader(handle, this.lease.clone());
     }
 
     locked(): boolean { return this.handle.locked(); }
-    cancel(reason: string): Task<void> { return cancelRead(copy(this.handle), 0, reason); }
+    cancel(reason: string): Task<void> { return cancelRead(this.handle.clone(), 0, reason); }
 
     pipeTo(destination: WritableStream): Task<void> {
         return this.pipeTo(destination, new PipeToOptions());
     }
     pipeTo(destination: WritableStream, options: PipeToOptions): Task<void> {
-        return retain(destination.pipeFrom(this.handle, options), copy(this.lease));
+        return retain(destination.pipeFrom(this.handle, options), this.lease.clone());
     }
     pipeThrough(transform: TransformStream): ReadableStream {
-        return transform.pipeFrom(this.handle, copy(this.lease));
+        return transform.pipeFrom(this.handle, this.lease.clone());
     }
 
     tee(): ReadableStream[] {
-        return branches(this.handle, copy(this.lease));
+        return branches(this.handle, this.lease.clone());
     }
 }

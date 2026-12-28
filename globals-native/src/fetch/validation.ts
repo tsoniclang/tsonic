@@ -1,3 +1,4 @@
+import { toLowercase } from "common:text";
 // Portable fetch validation, media type, slicing and UTF-8 helpers.
 import { AbortSignal } from "../abort";
 import { TextDecoder } from "../text";
@@ -52,7 +53,7 @@ export function normalizeMediaType(type: string): string {
     for (const code of type) {
         if (code.code < 32 || code.code > 126) return "";
     }
-    return type.lower();
+    return type.toLowercase();
 }
 
 export function sliceBounds(size: int64, start: int64, end: int64 | null): { start: int64, end: int64 } {
@@ -82,6 +83,6 @@ export function abortMessage(signal: AbortSignal): string {
 
 export function linkedSignal(source: AbortSignal | null): AbortSignal {
     let list: AbortSignal[] = [];
-    if (source !== null) list.add(copy(source));
+    if (source !== null) list.push(source.clone());
     return AbortSignal.any(list);
 }

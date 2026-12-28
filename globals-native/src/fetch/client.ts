@@ -1,3 +1,5 @@
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
 import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
 import { decode, verified } from "./content";
@@ -22,14 +24,14 @@ class Lifetime implements StreamLifetime {
     readonly subscription: EventSubscription;
 
     constructor(connection: Connection, signal: AbortSignal) {
-        this.connection = copy(connection);
-        const close = copy(connection);
-        let active = copy(signal);
+        this.connection = connection.clone();
+        const close = connection.clone();
+        let active = signal.clone();
         this.subscription = active.onAbort(move((): void => { close.abort(); }));
     }
 
     finish(): void {
-        let link = copy(this.subscription);
+        let link = this.subscription.clone();
         link.close();
         this.connection.abort();
     }
@@ -62,18 +64,18 @@ async function* chunks(
 
 function outgoing(url: URL, headers: Headers, size: uint32 | null): Header[] {
     let out: Header[] = [];
-    for (const field of headers.entries()) out.add(new Header(field.name, field.value));
-    if (!headers.has("host")) out.add(new Header("host", url.host()));
-    if (!headers.has("accept")) out.add(new Header("accept", "*/*"));
-    if (!headers.has("accept-encoding")) out.add(new Header("accept-encoding", "gzip, deflate"));
-    if (size !== null && !headers.has("content-length")) out.add(new Header("content-length", `${size}`));
+    for (const field of headers.entries()) out.push(new Header(field.name, field.value));
+    if (!headers.has("host")) out.push(new Header("host", url.host()));
+    if (!headers.has("accept")) out.push(new Header("accept", "*/*"));
+    if (!headers.has("accept-encoding")) out.push(new Header("accept-encoding", "gzip, deflate"));
+    if (size !== null && !headers.has("content-length")) out.push(new Header("content-length", `${size}`));
     return move(out);
 }
 
-async function* payload(bytes: owned<Shared<uint8[]>>): AsyncSequence<uint8[]> {
+async function* payload(bytes: owned<Rc<uint8[]>>): AsyncSequence<uint8[]> {
     let offset: uint32 = 0;
-    while (offset < bytes.value.count) {
-        const end = bytes.value.count - offset > 65536 ? offset + 65536 : bytes.value.count;
+    while (offset < bytes.value.len()) {
+        const end = bytes.value.len() - offset > 65536 ? offset + 65536 : bytes.value.len();
         yield [...bytes.value.slice(offset, end)];
         offset = end;
     }
@@ -107,20 +109,20 @@ class Route {
     method: string;
     headers: Headers;
     redirects: uint32;
-    saved: Shared<uint8[]> | null;
+    saved: Rc<uint8[]> | null;
 
     constructor(input: RequestHead, address: owned<URL>, saved: owned<uint8[] | null>) {
         this.url = move(address);
         this.method = input.method;
         this.headers = new Headers(input.headers);
         this.redirects = 0;
-        this.saved = saved === null ? null : new Shared<uint8[]>(move(saved));
+        this.saved = saved === null ? null : new Rc<uint8[]>(move(saved));
     }
 
     message(target: string, source: owned<AsyncSequence<uint8[]> | null>): Message {
-        const saved = copy(this.saved);
+        const saved = this.saved.clone();
         if (saved === null) return new Message(this.method, target, outgoing(this.url, this.headers, null), move(source));
-        const headers = outgoing(this.url, this.headers, saved.value.count);
+        const headers = outgoing(this.url, this.headers, saved.value.len());
         return new Message(this.method, target, move(headers), payload(move(saved)));
     }
 
@@ -191,7 +193,7 @@ async function exchange(input: owned<RequestHead>, address: owned<URL>): Task<Re
                 if (body.reusable()) store(key, connection);
                 return new Response(head, new BodyHold());
             }
-            const source = chunks(move(body), copy(input.signal), copy(connection), key);
+            const source = chunks(move(body), input.signal.clone(), connection.clone(), key);
             const decoded = decode(move(source), head.headers.get("content-encoding"));
             const reader = new ReadableStream(move(decoded), move(lifetime));
             return new Response(head, new BodyHold(move(reader), ""));

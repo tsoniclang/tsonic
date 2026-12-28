@@ -1,3 +1,4 @@
+import { Rc } from "common:rc";
 import type { AbortSignal } from "../abort";
 import type { EventSubscription } from "../subscriptions/handle";
 import { PipeToOptions } from "./model";
@@ -12,9 +13,9 @@ class Changes implements Monitor {
     readonly reading: boolean;
 
     constructor(source: NativeReadableStream, target: NativeWritableStream, signal: AbortSignal | null, reading: boolean) {
-        this.source = copy(source);
-        this.target = copy(target);
-        this.signal = copy(signal);
+        this.source = source.clone();
+        this.target = target.clone();
+        this.signal = signal.clone();
         this.reading = reading;
     }
 
@@ -22,10 +23,10 @@ class Changes implements Monitor {
         if (this.signal !== null) this.signal.throwIfAborted();
         let error: string | null;
         if (this.reading) {
-            using guard = this.target.controller.state.value.lock();
+            let guard = this.target.controller.state.value.lock();
             error = guard.value.error;
         } else {
-            using guard = this.source.controller.state.value.lock();
+            let guard = this.source.controller.state.value.lock();
             error = guard.value.error;
         }
         if (error !== null) throw new Error(error);
@@ -33,11 +34,11 @@ class Changes implements Monitor {
 
     changed(): Waiters {
         if (this.reading) {
-            using guard = this.target.controller.state.value.lock();
-            return copy(guard.value.changed);
+            let guard = this.target.controller.state.value.lock();
+            return guard.value.changed.clone();
         }
-        using guard = this.source.controller.state.value.lock();
-        return copy(guard.value.changed);
+        let guard = this.source.controller.state.value.lock();
+        return guard.value.changed.clone();
     }
 }
 
@@ -52,7 +53,7 @@ class Pipe {
         this.reader = new NativeReadableStreamDefaultReader(source);
         this.port = new NativeWritableStreamDefaultWriter(target);
         this.writer = new WritableStreamDefaultWriter(this.port);
-        this.options = copy(options);
+        this.options = options.clone();
     }
 
     monitor(reading: boolean): Changes {
@@ -60,7 +61,7 @@ class Pipe {
     }
 
     listen(): EventSubscription | null {
-        let signal = copy(this.options.signal);
+        let signal = this.options.signal.clone();
         if (signal === null) return null;
         signal.throwIfAborted();
         const reads = this.monitor(false).changed();
@@ -72,12 +73,12 @@ class Pipe {
     }
 
     sourceFailed(): boolean {
-        using guard = this.reader.source.controller.state.value.lock();
+        let guard = this.reader.source.controller.state.value.lock();
         return guard.value.error !== null;
     }
 
     targetFailed(): boolean {
-        using guard = this.port.target.controller.state.value.lock();
+        let guard = this.port.target.controller.state.value.lock();
         return guard.value.error !== null;
     }
 }
@@ -87,8 +88,8 @@ async function transfer(pipe: owned<Pipe>): Task<void> {
     try {
         listener = pipe.listen();
         while (true) {
-            await status(copy(pipe.port), true, pipe.monitor(false));
-            const result = await take(copy(pipe.reader), null, pipe.monitor(true));
+            await status(pipe.port.clone(), true, pipe.monitor(false));
+            const result = await take(pipe.reader.clone(), null, pipe.monitor(true));
             if (result.done) break;
             const { done, value } = move(result);
             if (value !== null) await pipe.writer.write(move(value));
@@ -99,7 +100,7 @@ async function transfer(pipe: owned<Pipe>): Task<void> {
         const cancel = !pipe.sourceFailed() && !(pipe.options.preventCancel ?? false);
         let pending: Task<void> | null = null;
         if (abort) pending = pipe.writer.abort(error.message);
-        if (cancel) await cancelRead(copy(pipe.reader.source), pipe.reader.id, error.message);
+        if (cancel) await cancelRead(pipe.reader.source.clone(), pipe.reader.id, error.message);
         if (pending !== null) await move(pending);
         throw move(error);
     } finally {
@@ -113,7 +114,7 @@ export function pipe(source: NativeReadableStream, target: NativeWritableStream,
     return transfer(new Pipe(source, target, options));
 }
 
-export async function retain(work: owned<Task<void>>, lease: owned<Shared<StreamLifetime> | null>): Task<void> {
+export async function retain(work: owned<Task<void>>, lease: owned<Rc<StreamLifetime> | null>): Task<void> {
     await move(work);
 }
 

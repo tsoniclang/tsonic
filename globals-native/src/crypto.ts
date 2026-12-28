@@ -1,7 +1,8 @@
+import { toLowercase } from "common:text";
 import { digest as calculate } from "common:hash/digest";
 
 function webDigest(algorithm: string): string {
-    const name = algorithm.lower();
+    const name = algorithm.toLowercase();
     if (name === "sha-1") return "sha1";
     if (name === "sha-256") return "sha256";
     if (name === "sha-384") return "sha384";

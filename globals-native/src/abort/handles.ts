@@ -1,15 +1,19 @@
-import { Copyable } from "lang:capabilities";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc, Weak } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
-import { Mutex, Atomic } from "lang:threads";
+
 import { List, Entry } from "common:events/list";
 import { EventSubscription, closedSubscriptionHandle, SubscriptionHandle } from "../subscriptions/handle";
 import { reportError } from "../subscriptions/report";
 
 class Listener {
-    readonly closed: Shared<Atomic<boolean>>;
+    readonly closed: Rc<Atomic<boolean>>;
     readonly run: (reason: string) => void;
 
-    constructor(closed: owned<Shared<Atomic<boolean>>>, run: owned<(reason: string) => void>) {
+    constructor(closed: owned<Rc<Atomic<boolean>>>, run: owned<(reason: string) => void>) {
         this.closed = move(closed);
         this.run = move(run);
     }
@@ -20,7 +24,7 @@ class Parent {
     link: EventSubscription;
 
     constructor(source: NativeAbortSignal, link: owned<EventSubscription>) {
-        this.source = copy(source);
+        this.source = source.clone();
         this.link = move(link);
     }
 
@@ -51,20 +55,20 @@ class State {
 function detach(weak: Weak<Mutex<State>>, id: uint64): void {
     const state = weak.upgrade();
     if (state === null) return;
-    let removed: Shared<Entry<Listener>> | null = null;
+    let removed: Rc<Entry<Listener>> | null = null;
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         if (guard.value.reason !== null) return;
         removed = guard.value.listeners.remove(id);
     }
 }
 
-function abort(state: Shared<Mutex<State>>, reason: string): void {
-    let listeners: Shared<Entry<Listener>>[];
+function abort(state: Rc<Mutex<State>>, reason: string): void {
+    let listeners: Rc<Entry<Listener>>[];
     {
         let parents: Parent[];
         {
-            using guard = state.value.lock();
+            let guard = state.value.lock();
             if (guard.value.reason !== null) return;
             guard.value.reason = reason;
             listeners = guard.value.listeners.drain();
@@ -81,11 +85,11 @@ function abort(state: Shared<Mutex<State>>, reason: string): void {
     }
 }
 
-export class NativeAbortSignal implements Copyable {
-    private readonly state: Shared<Mutex<State>>;
+export class NativeAbortSignal implements Clone {
+    private readonly state: Rc<Mutex<State>>;
 
     constructor() {
-        this.state = new Shared<Mutex<State>>(new Mutex<State>(new State()));
+        this.state = new Rc<Mutex<State>>(new Mutex<State>(new State()));
     }
 
     abort(reason: string): void {
@@ -93,31 +97,31 @@ export class NativeAbortSignal implements Copyable {
     }
 
     reason(): string | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.reason;
     }
 
     listen(run: owned<(reason: string) => void>): EventSubscription {
-        const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
         let id: uint64;
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             if (guard.value.reason !== null) return new EventSubscription(closedSubscriptionHandle());
-            id = guard.value.listeners.append(new Listener(copy(closed), move(run)));
+            id = guard.value.listeners.append(new Listener(closed.clone(), move(run)));
         }
-        const weak = this.state.weak();
+        const weak = this.state.downgrade();
         const key = id;
         const handle = new SubscriptionHandle(move((): void => { detach(weak, key); }), closed);
         return new EventSubscription(handle);
     }
 
     follow(source: NativeAbortSignal): void {
-        const weak = this.state.weak();
+        const weak = this.state.downgrade();
         const link = source.listen(move((reason: string): void => {
             const target = weak.upgrade();
             if (target !== null) abort(target, reason);
         }));
-        using guard = this.state.value.lock();
-        guard.value.parents.add(new Parent(source, move(link)));
+        let guard = this.state.value.lock();
+        guard.value.parents.push(new Parent(source, move(link)));
     }
 }

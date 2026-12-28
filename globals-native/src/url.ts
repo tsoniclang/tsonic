@@ -1,5 +1,8 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { isEmpty, startsWith } from "common:text";
+import { Clone } from "lang:capabilities";
+
 import { parseUrl, required, relative, origin } from "common:url/parser";
 import { Parameters, standalone } from "common:url/params";
 import { UrlRecord, hostText, pathText, serialize } from "common:url/record";
@@ -12,76 +15,76 @@ import { Document, document, sharedList } from "./url/params";
 import { URLSearchParamsEntry } from "common:url/query";
 export { URLSearchParamsEntry } from "common:url/query";
 
-export class URLSearchParams implements Copyable {
-    private readonly state: Shared<Mutex<Parameters>>;
+export class URLSearchParams implements Clone {
+    private readonly state: Rc<Mutex<Parameters>>;
 
     constructor() { this.state = sharedList(new Parameters([], null)); }
     constructor(init: string | null) { this.state = sharedList(new Parameters(standalone(init ?? ""), null)); }
     constructor(init: Slice<URLSearchParamsEntry>) { this.state = sharedList(new Parameters([...init], null)); }
-    constructor(state: owned<Shared<Mutex<Parameters>>>) { this.state = move(state); }
+    constructor(state: owned<Rc<Mutex<Parameters>>>) { this.state = move(state); }
 
     append(name: string, value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.append(name, value);
     }
 
     delete(name: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.remove(name, null);
     }
 
     delete(name: string, value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.remove(name, value);
     }
 
     get(name: string): string | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.get(name);
     }
 
     getAll(name: string): string[] {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.getAll(name);
     }
 
     has(name: string): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.has(name, null);
     }
 
     has(name: string, value: string): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.has(name, value);
     }
 
     set(name: string, value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.set(name, value);
     }
 
     sort(): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.sort();
     }
 
     size(): uint32 {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.size();
     }
 
     keys(): string[] {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.keys();
     }
 
     values(): string[] {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.values();
     }
 
     toString(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.toString();
     }
 
@@ -92,15 +95,15 @@ export class URLSearchParams implements Copyable {
 
     entries(): URLSearchParamsEntry[] {
         let result: URLSearchParamsEntry[] = [];
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         result.reserve(guard.value.size());
-        for (const entry of guard.value.list) result.add(new URLSearchParamsEntry(entry.name, entry.value));
+        for (const entry of guard.value.list) result.push(new URLSearchParamsEntry(entry.name, entry.value));
         return move(result);
     }
 }
 
-export class URL implements Address, Copyable {
-    private readonly state: Shared<Mutex<Document>>;
+export class URL implements Address, Clone {
+    private readonly state: Rc<Mutex<Document>>;
 
     constructor(input: string) {
         this.state = document(required(input, null));
@@ -136,116 +139,116 @@ export class URL implements Address, Copyable {
     }
 
     href(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return serialize(guard.value.record, guard.value.query());
     }
 
     setHref(value: string): void {
         const record = required(value, null);
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.href(move(record));
     }
 
     searchParams(): URLSearchParams {
-        using guard = this.state.value.lock();
-        return new URLSearchParams(copy(guard.value.parameters));
+        let guard = this.state.value.lock();
+        return new URLSearchParams(guard.value.parameters.clone());
     }
 
     origin(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return origin(guard.value.record);
     }
 
     protocol(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.record.scheme + ":";
     }
 
     username(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.record.username;
     }
 
     password(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.record.password;
     }
 
     hostname(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.record.host ?? "";
     }
 
     host(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return hostText(guard.value.record);
     }
 
     pathname(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return pathText(guard.value.record);
     }
 
     port(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         const value = guard.value.record.port;
         return value === null ? "" : `${value}`;
     }
 
     search(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         const query = guard.value.query() ?? "";
-        return query.isEmpty ? "" : "?" + query;
+        return query.isEmpty() ? "" : "?" + query;
     }
 
     hash(): string {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         const fragment = guard.value.record.fragment ?? "";
-        return fragment.isEmpty ? "" : "#" + fragment;
+        return fragment.isEmpty() ? "" : "#" + fragment;
     }
 
     setSearch(value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.search(value);
     }
 
     setProtocol(value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         setProtocol(guard.value.record, value);
     }
 
     setUsername(value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         setUsername(guard.value.record, value);
     }
 
     setPassword(value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         setPassword(guard.value.record, value);
     }
 
     setHost(value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         setHost(guard.value.record, value, false);
     }
 
     setHostname(value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         setHost(guard.value.record, value, true);
     }
 
     setPort(value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         setPort(guard.value.record, value);
     }
 
     setPathname(value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         setPathname(guard.value.record, value);
     }
 
     setHash(value: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         setHash(guard.value.record, value);
     }
 }

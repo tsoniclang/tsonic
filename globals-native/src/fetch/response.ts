@@ -70,7 +70,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -82,7 +82,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -94,7 +94,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -106,7 +106,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -118,7 +118,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -130,7 +130,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -142,7 +142,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -154,7 +154,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -166,7 +166,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -178,7 +178,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -190,7 +190,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -202,7 +202,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -214,7 +214,7 @@ export class Response {
         this.status = head.status;
         this.statusText = head.statusText;
         this.ok = head.ok;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.url = head.url;
         this.redirected = head.redirected;
         this.type = head.type;
@@ -224,7 +224,7 @@ export class Response {
         this.status = handle.status;
         this.statusText = handle.statusText;
         this.ok = handle.ok;
-        this.headers = copy(handle.headers);
+        this.headers = handle.headers.clone();
         this.url = handle.url;
         this.redirected = handle.redirected;
         this.type = handle.type;

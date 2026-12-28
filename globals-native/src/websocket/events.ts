@@ -1,5 +1,8 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc, Weak } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { EventSubscription, SubscriptionHandle, closedSubscriptionHandle } from "../subscriptions/handle";
 import { reportError } from "../subscriptions/report";
 
@@ -38,7 +41,7 @@ class Entry<T> {
 }
 
 class Group<T> {
-    entries: Shared<Entry<T>>[];
+    entries: Rc<Entry<T>>[];
     ended: boolean;
     constructor() {
         this.entries = [];
@@ -46,37 +49,37 @@ class Group<T> {
     }
 }
 
-function remove<T>(weak: Weak<Mutex<Group<T>>>): Shared<Entry<T>> | null {
+function remove<T>(weak: Weak<Mutex<Group<T>>>): Rc<Entry<T>> | null {
     const group = weak.upgrade();
     if (group === null) return null;
-    using guard = group.value.lock();
-    for (let i: uint32 = 0; i < guard.value.entries.count; i += 1) {
+    let guard = group.value.lock();
+    for (let i: uint32 = 0; i < guard.value.entries.len(); i += 1) {
         if (guard.value.entries[i].value.handle.isClosed()) return guard.value.entries.remove(i);
     }
     return null;
 }
 
-export class Listeners<T> implements Copyable {
-    private readonly group: Shared<Mutex<Group<T>>>;
+export class Listeners<T> implements Clone {
+    private readonly group: Rc<Mutex<Group<T>>>;
 
-    constructor() { this.group = new Shared<Mutex<Group<T>>>(new Mutex<Group<T>>(new Group<T>())); }
+    constructor() { this.group = new Rc<Mutex<Group<T>>>(new Mutex<Group<T>>(new Group<T>())); }
 
     add(call: owned<(value: T) => void>): EventSubscription {
-        const weak = this.group.weak();
+        const weak = this.group.downgrade();
         const handle = new SubscriptionHandle(move((): void => {
             const removed = remove<T>(weak);
         }));
-        using guard = this.group.value.lock();
+        let guard = this.group.value.lock();
         if (guard.value.ended) return new EventSubscription(closedSubscriptionHandle());
-        guard.value.entries.add(new Shared<Entry<T>>(new Entry<T>(copy(handle), move(call))));
+        guard.value.entries.push(new Rc<Entry<T>>(new Entry<T>(handle.clone(), move(call))));
         return new EventSubscription(handle);
     }
 
     private snapshot(once: boolean): Weak<Entry<T>>[] {
-        using guard = this.group.value.lock();
+        let guard = this.group.value.lock();
         if (once) guard.value.ended = true;
         let result: Weak<Entry<T>>[] = [];
-        for (const entry of guard.value.entries) result.add(entry.weak());
+        for (const entry of guard.value.entries) result.push(entry.downgrade());
         return move(result);
     }
 
@@ -90,8 +93,8 @@ export class Listeners<T> implements Copyable {
         }
     }
 
-    private detach(): Shared<Entry<T>>[] {
-        using guard = this.group.value.lock();
+    private detach(): Rc<Entry<T>>[] {
+        let guard = this.group.value.lock();
         guard.value.ended = true;
         return replace(guard.value.entries, []);
     }

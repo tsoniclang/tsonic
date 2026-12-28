@@ -1,4 +1,4 @@
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import { Compression, Format, Gzip, Deflate, Raw, Brotli } from "common:compression";
 import { TransformStreamTransformer } from "./model";
 import { NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";
@@ -15,7 +15,7 @@ async function deliver(
     while (true) {
         const chunk = codec.next();
         if (chunk === null) return;
-        if (await demand(copy(output), null, true) === null) throw new Error("The transform has ended");
+        if (await demand(output.clone(), null, true) === null) throw new Error("The transform has ended");
         controller.enqueue(move(chunk));
     }
 }
@@ -36,27 +36,27 @@ function responseFormat(name: string, first: uint8): Format {
 function stream(format: string, decompress: boolean): NativeTransformStream {
     let callbacks = new TransformStreamTransformer();
     const codec = new Compression(webFormat(format), decompress, false);
-    const end = copy(codec);
+    const end = codec.clone();
     const output = new NativeReadableStreamDefaultController(0);
-    const write = copy(output);
-    const flush = copy(output);
+    const write = output.clone();
+    const flush = output.clone();
     callbacks.transform = move((bytes: owned<uint8[]>, controller: TransformStreamDefaultController): Task<void> => {
-        return deliver(copy(write), copy(codec), move(bytes), false);
+        return deliver(write.clone(), codec.clone(), move(bytes), false);
     });
     callbacks.flush = move((controller: TransformStreamDefaultController): Task<void> => {
-        return deliver(copy(flush), copy(end), [], true);
+        return deliver(flush.clone(), end.clone(), [], true);
     });
     return new NativeTransformStream(move(callbacks), 1, output);
 }
 
-export class CompressionStream implements Copyable {
+export class CompressionStream implements Clone {
     private readonly handle: NativeTransformStream;
     constructor(format: string) { this.handle = stream(format, false); }
     readable(): ReadableStream { return new ReadableStream(this.handle.output); }
     writable(): WritableStream { return new WritableStream(this.handle.input); }
 }
 
-export class DecompressionStream implements Copyable {
+export class DecompressionStream implements Clone {
     private readonly handle: NativeTransformStream;
     constructor(format: string) { this.handle = stream(format, true); }
     readable(): ReadableStream { return new ReadableStream(this.handle.output); }

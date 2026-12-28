@@ -60,9 +60,9 @@ async function exchange(
         configure(connection.socket(), new NoDelay(true));
         await connection.write(move(head));
         const progress = new Progress();
-        const sending = send(copy(connection), move(body), chunked, length);
-        const writer = upload(copy(connection), copy(progress), move(sending));
-        const received = await readResponse(copy(connection), method, null, copy(progress));
+        const sending = send(connection.clone(), move(body), chunked, length);
+        const writer = upload(connection.clone(), progress.clone(), move(sending));
+        const received = await readResponse(connection.clone(), method, null, progress.clone());
         const { decoder, head: final } = move(received);
         const reader = new Body(connection, move(decoder), move(writer), progress, persistent);
         if (reader.ready()) reader.finish();
@@ -74,5 +74,5 @@ async function exchange(
 }
 
 export function request(connection: Connection, input: owned<Request>): Task<Response> {
-    return exchange(copy(connection), move(input));
+    return exchange(connection.clone(), move(input));
 }

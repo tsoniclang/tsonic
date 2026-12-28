@@ -1,3 +1,5 @@
+import { Rc } from "common:rc";
+import { contains, isEmpty, join, split, toLowercase } from "common:text";
 import { URL } from "../url";
 import { Endpoint } from "../url/endpoint";
 import { webSocketAccept } from "common:network/accept";
@@ -28,10 +30,10 @@ export class Destination {
         if (url.username() !== "" || url.password() !== "") throw invalid();
         let seen: string[] = [];
         for (const protocol of protocols) {
-            if (protocol.isEmpty) throw invalid();
+            if (protocol.isEmpty()) throw invalid();
             for (const code of protocol) if (!token(code.code)) throw invalid();
             for (const existing of seen) if (protocol === existing) throw invalid();
-            seen.add(protocol);
+            seen.push(protocol);
         }
         this.href = url.href();
         this.host = url.host();
@@ -48,7 +50,7 @@ function offer(site: Destination, key: string): Request {
         new Header("Sec-WebSocket-Key", key),
         new Header("Sec-WebSocket-Version", "13")
     ];
-    if (site.protocols.count > 0) headers.add(new Header("Sec-WebSocket-Protocol", site.protocols.join(", ")));
+    if (site.protocols.len() > 0) headers.push(new Header("Sec-WebSocket-Protocol", site.protocols.join(", ")));
     return new Request("GET", site.endpoint.target, move(headers), null);
 }
 
@@ -60,12 +62,12 @@ function check(headers: Header[], expected: string, offered: string[]): string {
     let accepted = false;
     let protocol = "";
     for (const header of headers) {
-        const name = header.name.lower();
+        const name = header.name.toLowercase();
         const value = header.value;
         if (name === "connection") {
-            for (const item of value.split(",")) if (trimOWS(item).lower() === "upgrade") connection = true;
+            for (const item of value.split(",")) if (trimOWS(item).toLowercase() === "upgrade") connection = true;
         } else if (name === "upgrade") {
-            if (upgrade || value.lower() !== "websocket") throw rejected();
+            if (upgrade || value.toLowercase() !== "websocket") throw rejected();
             upgrade = true;
         } else if (name === "sec-websocket-accept") {
             if (accepted || value !== expected) throw rejected();
@@ -77,7 +79,7 @@ function check(headers: Header[], expected: string, offered: string[]): string {
             if (protocol === "") throw rejected();
         }
     }
-    if (!upgrade || !connection || !accepted || (protocol === "" && offered.count !== 0)) throw rejected();
+    if (!upgrade || !connection || !accepted || (protocol === "" && offered.len() !== 0)) throw rejected();
     return protocol;
 }
 
@@ -90,7 +92,7 @@ export class Opening {
     }
 }
 
-export async function handshake(connection: owned<Connection>, target: owned<Shared<Destination>>): Task<Opening> {
+export async function handshake(connection: owned<Connection>, target: owned<Rc<Destination>>): Task<Opening> {
     let nonce: uint8[] = [];
     nonce.resize(16, 0);
     fillRandom(nonce);

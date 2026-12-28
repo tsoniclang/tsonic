@@ -1,4 +1,6 @@
-import { Copyable } from "lang:capabilities";
+import { replace } from "common:ownership";
+import { toUppercase } from "common:text";
+import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import type { AbortSignal } from "../abort";
 import { ReadableStream } from "../streams";
@@ -15,7 +17,7 @@ import {
     decodeUtf8, linkedSignal
 } from "./validation";
 
-export class NativeRequest implements Copyable {
+export class NativeRequest implements Clone {
     readonly body: BodyHold;
     readonly replayable: boolean;
 
@@ -33,7 +35,7 @@ function original(base: Request): NativeRequest {
 
 function methodName(text: string): string {
     validateToken(text);
-    const name = text.upper();
+    const name = text.toUppercase();
     if (name === "TRACE" || name === "CONNECT" || name === "TRACK") {
         throw new Error("ERR_INVALID_ARG_VALUE: Forbidden request method");
     }
@@ -86,7 +88,7 @@ function requestBody(
     if (is<FormData>(init.body)) return new BodyHold(init.body);
     if (is<Blob>(init.body)) return new BodyHold(init.body);
     if (init.keepalive ?? false) throw new Error("ERR_INVALID_ARG_VALUE: A stream cannot be sent with keepalive");
-    return new BodyHold(copy(init.body));
+    return new BodyHold(init.body.clone());
 }
 
 function signalFor(base: Request | null, init: RequestInit | null): AbortSignal {
@@ -123,7 +125,7 @@ export class RequestHead {
     constructor(source: Request) {
         this.url = source.url;
         this.method = source.method;
-        this.headers = copy(source.headers);
+        this.headers = source.headers.clone();
         this.redirect = source.redirect;
         this.mode = source.mode;
         this.credentials = source.credentials;
@@ -133,7 +135,7 @@ export class RequestHead {
         this.destination = source.destination;
         this.referrer = source.referrer;
         this.referrerPolicy = source.referrerPolicy;
-        this.signal = copy(source.signal);
+        this.signal = source.signal.clone();
         this.handle = original(source);
     }
 
@@ -191,7 +193,7 @@ export function prepare(text: string, base: Request | null, init: owned<RequestI
     return new RequestHead(text, base, options, null);
 }
 
-export class Request implements Copyable {
+export class Request implements Clone {
     private readonly handle: NativeRequest;
     readonly url: string;
     readonly method: string;
@@ -211,7 +213,7 @@ export class Request implements Copyable {
         const head = new RequestHead(input, null, null, null);
         this.url = head.url;
         this.method = head.method;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.redirect = head.redirect;
         this.mode = head.mode;
         this.credentials = head.credentials;
@@ -221,14 +223,14 @@ export class Request implements Copyable {
         this.destination = head.destination;
         this.referrer = head.referrer;
         this.referrerPolicy = head.referrerPolicy;
-        this.signal = copy(head.signal);
-        this.handle = copy(head.handle);
+        this.signal = head.signal.clone();
+        this.handle = head.handle.clone();
     }
     constructor(input: string, init: RequestInit) {
         const head = new RequestHead(input, null, init, null);
         this.url = head.url;
         this.method = head.method;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.redirect = head.redirect;
         this.mode = head.mode;
         this.credentials = head.credentials;
@@ -238,14 +240,14 @@ export class Request implements Copyable {
         this.destination = head.destination;
         this.referrer = head.referrer;
         this.referrerPolicy = head.referrerPolicy;
-        this.signal = copy(head.signal);
-        this.handle = copy(head.handle);
+        this.signal = head.signal.clone();
+        this.handle = head.handle.clone();
     }
     constructor(input: URL) {
         const head = new RequestHead(input.href(), null, null, null);
         this.url = head.url;
         this.method = head.method;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.redirect = head.redirect;
         this.mode = head.mode;
         this.credentials = head.credentials;
@@ -255,14 +257,14 @@ export class Request implements Copyable {
         this.destination = head.destination;
         this.referrer = head.referrer;
         this.referrerPolicy = head.referrerPolicy;
-        this.signal = copy(head.signal);
-        this.handle = copy(head.handle);
+        this.signal = head.signal.clone();
+        this.handle = head.handle.clone();
     }
     constructor(input: URL, init: RequestInit) {
         const head = new RequestHead(input.href(), null, init, null);
         this.url = head.url;
         this.method = head.method;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.redirect = head.redirect;
         this.mode = head.mode;
         this.credentials = head.credentials;
@@ -272,14 +274,14 @@ export class Request implements Copyable {
         this.destination = head.destination;
         this.referrer = head.referrer;
         this.referrerPolicy = head.referrerPolicy;
-        this.signal = copy(head.signal);
-        this.handle = copy(head.handle);
+        this.signal = head.signal.clone();
+        this.handle = head.handle.clone();
     }
     constructor(input: Request) {
         const head = new RequestHead(input.url, input, null, null);
         this.url = head.url;
         this.method = head.method;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.redirect = head.redirect;
         this.mode = head.mode;
         this.credentials = head.credentials;
@@ -289,14 +291,14 @@ export class Request implements Copyable {
         this.destination = head.destination;
         this.referrer = head.referrer;
         this.referrerPolicy = head.referrerPolicy;
-        this.signal = copy(head.signal);
-        this.handle = copy(head.handle);
+        this.signal = head.signal.clone();
+        this.handle = head.handle.clone();
     }
     constructor(input: Request, init: RequestInit) {
         const head = new RequestHead(input.url, input, init, null);
         this.url = head.url;
         this.method = head.method;
-        this.headers = copy(head.headers);
+        this.headers = head.headers.clone();
         this.redirect = head.redirect;
         this.mode = head.mode;
         this.credentials = head.credentials;
@@ -306,8 +308,8 @@ export class Request implements Copyable {
         this.destination = head.destination;
         this.referrer = head.referrer;
         this.referrerPolicy = head.referrerPolicy;
-        this.signal = copy(head.signal);
-        this.handle = copy(head.handle);
+        this.signal = head.signal.clone();
+        this.handle = head.handle.clone();
     }
 
     private constructor(source: Request, body: owned<BodyHold>) {
@@ -327,7 +329,7 @@ export class Request implements Copyable {
         this.handle = new NativeRequest(move(body), source.handle.replayable);
     }
 
-    prepare(target: mut<FetchInput<NativeRequest>>): void { target.value = copy(this.handle); }
+    prepare(target: mut<FetchInput<NativeRequest>>): void { target.value = this.handle.clone(); }
     bodyUsed(): boolean { return this.handle.body.used(); }
     body(this: mut<Request>): ReadableStream | null { return this.handle.body.body(); }
     values(this: mut<Request>): AsyncSequence<uint8[]> | null { return this.handle.body.values(); }

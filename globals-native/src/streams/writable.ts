@@ -1,4 +1,4 @@
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import { pipe } from "./pipe";
 import type { NativeReadableStream, NativeReadableStreamDefaultController } from "./read";
 import { PipeToOptions, StreamStrategy, WritableStreamSink } from "./model";
@@ -42,7 +42,7 @@ async function take(handle: owned<NativeWritableStreamDefaultController>): Task<
     while (true) {
         let wait: Task<void>;
         {
-            using guard = handle.state.value.lock();
+            let guard = handle.state.value.lock();
             if (guard.value.error !== null) return null;
             if (!guard.value.queue.isEmpty()) {
                 guard.value.writing = true;
@@ -56,21 +56,21 @@ async function take(handle: owned<NativeWritableStreamDefaultController>): Task<
 }
 
 function accepted(handle: NativeWritableStreamDefaultController): void {
-    using guard = handle.state.value.lock();
+    let guard = handle.state.value.lock();
     guard.value.writing = false;
     guard.value.accepted += 1;
     guard.value.changed.wake();
 }
 
 function finish(handle: NativeWritableStreamDefaultController): void {
-    using guard = handle.state.value.lock();
+    let guard = handle.state.value.lock();
     guard.value.writing = false;
     guard.value.finished = true;
     guard.value.changed.wake();
 }
 
 function failure(handle: NativeWritableStreamDefaultController, reason: string, aborting: boolean): void {
-    using guard = handle.state.value.lock();
+    let guard = handle.state.value.lock();
     if (aborting) guard.value.abortError = reason;
     guard.value.fail(reason);
 }
@@ -81,14 +81,14 @@ async function run(handle: owned<NativeWritableStreamDefaultController>, sink: o
         const controller = new WritableStreamDefaultController(handle);
         await sink.start();
         while (true) {
-            const chunk = await take(copy(handle));
+            const chunk = await take(handle.clone());
             if (chunk === null) break;
             await sink.write(move(chunk), controller);
             accepted(handle);
         }
         let error: string | null;
         {
-            using guard = handle.state.value.lock();
+            let guard = handle.state.value.lock();
             error = guard.value.error;
             aborting = guard.value.abortReason !== null;
         }
@@ -104,7 +104,7 @@ async function run(handle: owned<NativeWritableStreamDefaultController>, sink: o
 }
 
 export function serve(handle: NativeWritableStreamDefaultController, sink: owned<Sink>, output: NativeReadableStreamDefaultController | null): NativeWritableStream {
-    const work = run(copy(handle), move(sink));
+    const work = run(handle.clone(), move(sink));
     return new NativeWritableStream(handle, move(work), output);
 }
 
@@ -112,10 +112,10 @@ function writable(sink: owned<WritableStreamSink>, capacity: int64): NativeWrita
     return serve(new NativeWritableStreamDefaultController(capacity), new Destination(move(sink)), null);
 }
 
-export class WritableStream implements Copyable {
+export class WritableStream implements Clone {
     private readonly handle: NativeWritableStream;
     constructor() { this.handle = writable(new WritableStreamSink(), 1); }
-    constructor(handle: NativeWritableStream) { this.handle = copy(handle); }
+    constructor(handle: NativeWritableStream) { this.handle = handle.clone(); }
     constructor(sink: owned<WritableStreamSink>) { this.handle = writable(move(sink), 1); }
     constructor(sink: owned<WritableStreamSink>, strategy: StreamStrategy) {
         this.handle = writable(move(sink), strategy.highWaterMark);
@@ -125,8 +125,8 @@ export class WritableStream implements Copyable {
         return new WritableStreamDefaultWriter(new NativeWritableStreamDefaultWriter(this.handle));
     }
     locked(): boolean { return this.handle.locked(); }
-    abort(reason: string): Task<void> { return endWrite(copy(this.handle), 0, reason); }
-    close(): Task<void> { return endWrite(copy(this.handle), 0, null); }
+    abort(reason: string): Task<void> { return endWrite(this.handle.clone(), 0, reason); }
+    close(): Task<void> { return endWrite(this.handle.clone(), 0, null); }
 
     pipeFrom(source: NativeReadableStream, options: PipeToOptions): Task<void> {
         return pipe(source, this.handle, options);

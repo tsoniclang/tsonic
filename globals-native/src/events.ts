@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc, Weak } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { List, Entry } from "common:events/list";
 // Owns Event and EventTarget in pure Tsonic.
 import { reportError } from "./subscriptions/report";
@@ -61,11 +63,11 @@ export class Event {
         this.immediate = false;
     }
 
-    target(): EventTarget | null { return copy(this.destination); }
+    target(): EventTarget | null { return this.destination.clone(); }
 
     currentTarget(): EventTarget | null {
         if (!this.active) return null;
-        return copy(this.destination);
+        return this.destination.clone();
     }
 
     defaultPrevented(): boolean { return this.prevented; }
@@ -82,13 +84,13 @@ export class Event {
     composedPath(): EventTarget[] {
         let result: EventTarget[] = [];
         const current = this.currentTarget();
-        if (current !== null) result.add(move(current));
+        if (current !== null) result.push(move(current));
         return move(result);
     }
 
     deliver(this: mut<Event>, delivery: Delivery): boolean {
         if (this.active) throw new Error("ERR_EVENT_RECURSION: Event is already being dispatched");
-        this.destination = copy(delivery.target);
+        this.destination = delivery.target.clone();
         this.active = true;
         try {
             for (const item of delivery.items) {
@@ -114,7 +116,7 @@ class Delivery {
     readonly items: DispatchItem[];
 
     constructor(target: EventTarget, items: owned<DispatchItem[]>) {
-        this.target = copy(target);
+        this.target = target.clone();
         this.items = move(items);
     }
 }
@@ -149,19 +151,19 @@ class ListenerEntry {
     }
 }
 
-class DispatchItem implements Copyable {
-    readonly callback: Shared<ListenerCallback>;
+class DispatchItem implements Clone {
+    readonly callback: Rc<ListenerCallback>;
     readonly once: boolean;
     readonly subscription: EventSubscription;
 
     constructor(
-        callback: Shared<ListenerCallback>,
+        callback: Rc<ListenerCallback>,
         once: boolean,
         subscription: EventSubscription
     ) {
-        this.callback = copy(callback);
+        this.callback = callback.clone();
         this.once = once;
-        this.subscription = copy(subscription);
+        this.subscription = subscription.clone();
     }
 }
 
@@ -177,25 +179,25 @@ function closedSubscription(): EventSubscription {
 }
 
 function closeSubscriptionValue(subscription: EventSubscription): void {
-    let current = copy(subscription);
+    let current = subscription.clone();
     current.close();
 }
 
 function detachEntry(weak: Weak<Mutex<TargetState>>, id: uint64): void {
     const state = weak.upgrade();
     if (state === null) return;
-    let removed: Shared<Entry<ListenerEntry>> | null = null;
+    let removed: Rc<Entry<ListenerEntry>> | null = null;
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         removed = guard.value.entries.remove(id);
     }
     if (removed === null) return;
-    const link = copy(removed.value.handler.signalLink);
+    const link = removed.value.handler.signalLink.clone();
     if (link !== null) closeSubscriptionValue(link);
 }
 
 function addListener(
-    state: Shared<Mutex<TargetState>>,
+    state: Rc<Mutex<TargetState>>,
     type: string,
     listener: owned<(event: mut<Event>) => void>,
     once: boolean,
@@ -204,22 +206,22 @@ function addListener(
     if (signal !== null && signal.aborted()) {
         return closedSubscription();
     }
-    const callback = new Shared<ListenerCallback>(new ListenerCallback(move(listener)));
+    const callback = new Rc<ListenerCallback>(new ListenerCallback(move(listener)));
     let id: uint64 = 0;
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         id = guard.value.entries.allocate();
     }
     const entryId = id;
-    const weakState = state.weak();
+    const weakState = state.downgrade();
     const handle = new SubscriptionHandle(move((): void => {
         detachEntry(weakState, entryId);
     }));
     const subscription = new EventSubscription(handle);
     let link: EventSubscription | null = null;
     if (signal !== null) {
-        let mutableSignal: AbortSignal = copy(signal);
-        const eventHandle = copy(handle);
+        let mutableSignal: AbortSignal = signal.clone();
+        const eventHandle = handle.clone();
         const abortListener = move((): void => {
             eventHandle.close();
         });
@@ -228,17 +230,17 @@ function addListener(
     const item = new DispatchItem(callback, once, subscription);
     const entry = new ListenerEntry(type, move(item), move(link));
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         guard.value.entries.add(id, move(entry), false, false, 0);
     }
     return move(subscription);
 }
 
-export class EventTarget implements Copyable {
-    private readonly state: Shared<Mutex<TargetState>>;
+export class EventTarget implements Clone {
+    private readonly state: Rc<Mutex<TargetState>>;
 
     constructor() {
-        this.state = new Shared<Mutex<TargetState>>(
+        this.state = new Rc<Mutex<TargetState>>(
             new Mutex<TargetState>(new TargetState())
         );
     }
@@ -264,9 +266,9 @@ export class EventTarget implements Copyable {
     dispatchEvent(this: mut<EventTarget>, event: mut<Event>): boolean {
         let items: DispatchItem[] = [];
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             for (const entry of guard.value.entries.entries) {
-                if (entry.value.handler.type === event.type) items.add(copy(entry.value.handler.item));
+                if (entry.value.handler.type === event.type) items.push(entry.value.handler.item.clone());
             }
         }
         const delivery = new Delivery(this, move(items));

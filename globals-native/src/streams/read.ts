@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { ByteQueue } from "common:streams/bytes";
 import type { NativeWritableStreamDefaultController } from "./write";
 import { Monitor, Waiters } from "./wait";
@@ -32,7 +34,7 @@ export class ReadState {
 
     constructor(capacity: int64, changed: Waiters) {
         this.capacity = capacity;
-        this.changed = copy(changed);
+        this.changed = changed.clone();
         this.queue = new ByteQueue();
         this.waiting = 0;
         this.ending = false;
@@ -76,68 +78,68 @@ export class ReadState {
     }
 }
 
-export class NativeReadableStreamDefaultController implements Copyable {
-    readonly state: Shared<Mutex<ReadState>>;
+export class NativeReadableStreamDefaultController implements Clone {
+    readonly state: Rc<Mutex<ReadState>>;
 
     constructor(capacity: int64) {
-        this.state = new Shared<Mutex<ReadState>>(new Mutex<ReadState>(new ReadState(capacity, new Waiters())));
+        this.state = new Rc<Mutex<ReadState>>(new Mutex<ReadState>(new ReadState(capacity, new Waiters())));
     }
 
     constructor(capacity: int64, changed: Waiters) {
-        this.state = new Shared<Mutex<ReadState>>(new Mutex<ReadState>(new ReadState(capacity, changed)));
+        this.state = new Rc<Mutex<ReadState>>(new Mutex<ReadState>(new ReadState(capacity, changed)));
     }
 }
 
-export class ReadableStreamDefaultController implements Copyable {
+export class ReadableStreamDefaultController implements Clone {
     private readonly handle: NativeReadableStreamDefaultController;
-    constructor(handle: NativeReadableStreamDefaultController) { this.handle = copy(handle); }
+    constructor(handle: NativeReadableStreamDefaultController) { this.handle = handle.clone(); }
 
     enqueue(chunk: owned<uint8[]>): void {
-        using guard = this.handle.state.value.lock();
+        let guard = this.handle.state.value.lock();
         if (guard.value.ending) throw new Error("ERR_INVALID_STATE: stream has ended");
         guard.value.queue.push(move(chunk));
         guard.value.notify();
     }
 
     close(): void {
-        using guard = this.handle.state.value.lock();
+        let guard = this.handle.state.value.lock();
         if (guard.value.ending) throw new Error("ERR_INVALID_STATE: stream has ended");
         guard.value.close();
     }
 
     error(message: string): void {
-        using guard = this.handle.state.value.lock();
+        let guard = this.handle.state.value.lock();
         guard.value.fail(message);
     }
 
     desiredSize(): int64 | null {
-        using guard = this.handle.state.value.lock();
+        let guard = this.handle.state.value.lock();
         if (guard.value.error !== null) return null;
         if (guard.value.ending && guard.value.queue.isEmpty()) return 0;
         return guard.value.queue.spare(guard.value.capacity);
     }
 }
 
-export class NativeReadableStream implements Copyable {
+export class NativeReadableStream implements Clone {
     readonly controller: NativeReadableStreamDefaultController;
-    readonly driver: Shared<Driver>;
+    readonly driver: Rc<Driver>;
     readonly input: NativeWritableStreamDefaultController | null;
 
     constructor(controller: NativeReadableStreamDefaultController, work: owned<Task<void> | null>) {
-        this.controller = copy(controller);
-        this.driver = new Shared<Driver>(new Driver(move(work)));
+        this.controller = controller.clone();
+        this.driver = new Rc<Driver>(new Driver(move(work)));
         this.input = null;
     }
 
-    constructor(controller: NativeReadableStreamDefaultController, driver: Shared<Driver>, input: NativeWritableStreamDefaultController | null) {
-        this.controller = copy(controller);
-        this.driver = copy(driver);
-        this.input = copy(input);
+    constructor(controller: NativeReadableStreamDefaultController, driver: Rc<Driver>, input: NativeWritableStreamDefaultController | null) {
+        this.controller = controller.clone();
+        this.driver = driver.clone();
+        this.input = input.clone();
     }
 
     cancel(id: uint64, reason: string): void {
         {
-            using guard = this.controller.state.value.lock();
+            let guard = this.controller.state.value.lock();
             if (guard.value.lock !== id) throw new Error("ERR_STREAM_LOCKED: reader is not active");
             const error = guard.value.error;
             if (error !== null) throw new Error(error);
@@ -147,18 +149,18 @@ export class NativeReadableStream implements Copyable {
     }
 
     locked(): boolean {
-        using guard = this.controller.state.value.lock();
+        let guard = this.controller.state.value.lock();
         return guard.value.lock !== 0;
     }
 }
 
-export class NativeReadableStreamDefaultReader implements Copyable {
+export class NativeReadableStreamDefaultReader implements Clone {
     readonly source: NativeReadableStream;
     readonly id: uint64;
 
     constructor(source: NativeReadableStream) {
-        this.source = copy(source);
-        using guard = source.controller.state.value.lock();
+        this.source = source.clone();
+        let guard = source.controller.state.value.lock();
         if (guard.value.lock !== 0) throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");
         this.id = guard.value.next;
         guard.value.lock = guard.value.next;
@@ -166,7 +168,7 @@ export class NativeReadableStreamDefaultReader implements Copyable {
     }
 
     release(): void {
-        using guard = this.source.controller.state.value.lock();
+        let guard = this.source.controller.state.value.lock();
         if (guard.value.lock !== this.id) return;
         guard.value.lock = 0;
         guard.value.notify();
@@ -174,7 +176,7 @@ export class NativeReadableStreamDefaultReader implements Copyable {
 
     stop(reason: string): void {
         {
-            using guard = this.source.controller.state.value.lock();
+            let guard = this.source.controller.state.value.lock();
             if (guard.value.lock !== this.id || guard.value.ending) return;
         }
         this.source.cancel(this.id, reason);
@@ -183,7 +185,7 @@ export class NativeReadableStreamDefaultReader implements Copyable {
 
 export async function take(
     reader: owned<NativeReadableStreamDefaultReader>,
-    lease: owned<Shared<StreamLifetime> | null>, monitor: owned<Monitor | null>
+    lease: owned<Rc<StreamLifetime> | null>, monitor: owned<Monitor | null>
 ): Task<ReadableStreamReadResult> {
     let waiting = false;
     try {
@@ -191,7 +193,7 @@ export async function take(
             if (monitor !== null) monitor.check();
             let next: Task<void>;
             {
-                using guard = reader.source.controller.state.value.lock();
+                let guard = reader.source.controller.state.value.lock();
                 if (guard.value.lock !== reader.id) throw new Error("ERR_INVALID_STATE: reader released");
                 const error = guard.value.error;
                 if (error !== null) throw new Error(error);
@@ -213,7 +215,7 @@ export async function take(
         }
     } finally {
         if (waiting) {
-            using guard = reader.source.controller.state.value.lock();
+            let guard = reader.source.controller.state.value.lock();
             guard.value.waiting -= 1;
             guard.value.notify();
         }
@@ -225,7 +227,7 @@ export async function cancelRead(source: owned<NativeReadableStream>, id: uint64
     while (true) {
         let next: Task<void>;
         {
-            using guard = source.controller.state.value.lock();
+            let guard = source.controller.state.value.lock();
             if (!guard.value.running) {
                 const failure = guard.value.cancelError;
                 if (failure !== null) throw new Error(failure);
@@ -241,7 +243,7 @@ async function ended(reader: owned<NativeReadableStreamDefaultReader>): Task<voi
     while (true) {
         let next: Task<void>;
         {
-            using guard = reader.source.controller.state.value.lock();
+            let guard = reader.source.controller.state.value.lock();
             if (guard.value.lock !== reader.id) throw new Error("ERR_INVALID_STATE: reader released");
             const error = guard.value.error;
             if (error !== null) throw new Error(error);
@@ -252,23 +254,23 @@ async function ended(reader: owned<NativeReadableStreamDefaultReader>): Task<voi
     }
 }
 
-export class ReadableStreamDefaultReader implements Copyable {
+export class ReadableStreamDefaultReader implements Clone {
     private readonly handle: NativeReadableStreamDefaultReader;
-    private readonly lease: Shared<StreamLifetime> | null;
+    private readonly lease: Rc<StreamLifetime> | null;
 
-    constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Shared<StreamLifetime> | null>) {
-        this.handle = copy(handle);
+    constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Rc<StreamLifetime> | null>) {
+        this.handle = handle.clone();
         this.lease = move(lease);
     }
 
     read(): Task<ReadableStreamReadResult> {
-        return take(copy(this.handle), copy(this.lease), null);
+        return take(this.handle.clone(), this.lease.clone(), null);
     }
 
     cancel(reason: string): Task<void> {
-        return cancelRead(copy(this.handle.source), this.handle.id, reason);
+        return cancelRead(this.handle.source.clone(), this.handle.id, reason);
     }
 
     releaseLock(): void { this.handle.release(); }
-    closed(): Task<void> { return ended(copy(this.handle)); }
+    closed(): Task<void> { return ended(this.handle.clone()); }
 }

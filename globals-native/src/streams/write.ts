@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import { ByteQueue, capacityLeft } from "common:streams/bytes";
 import { AbortController, AbortSignal } from "../abort";
 import { Driver, NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";
@@ -51,55 +53,55 @@ export class WriteState {
     }
 }
 
-export class NativeWritableStreamDefaultController implements Copyable {
-    readonly state: Shared<Mutex<WriteState>>;
+export class NativeWritableStreamDefaultController implements Clone {
+    readonly state: Rc<Mutex<WriteState>>;
 
     constructor(capacity: int64) {
-        this.state = new Shared<Mutex<WriteState>>(new Mutex<WriteState>(new WriteState(capacity)));
+        this.state = new Rc<Mutex<WriteState>>(new Mutex<WriteState>(new WriteState(capacity)));
     }
 
     fail(message: string): void {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         guard.value.fail(message);
     }
 }
 
-export class WritableStreamDefaultController implements Copyable {
+export class WritableStreamDefaultController implements Clone {
     private readonly handle: NativeWritableStreamDefaultController;
 
-    constructor(handle: NativeWritableStreamDefaultController) { this.handle = copy(handle); }
+    constructor(handle: NativeWritableStreamDefaultController) { this.handle = handle.clone(); }
     error(message: string): void { this.handle.fail(message); }
 
     signal(): AbortSignal {
-        using guard = this.handle.state.value.lock();
-        return copy(guard.value.abort.signal);
+        let guard = this.handle.state.value.lock();
+        return guard.value.abort.signal.clone();
     }
 }
 
-export class NativeWritableStream implements Copyable {
+export class NativeWritableStream implements Clone {
     readonly controller: NativeWritableStreamDefaultController;
-    readonly driver: Shared<Driver>;
+    readonly driver: Rc<Driver>;
     readonly output: NativeReadableStreamDefaultController | null;
 
     constructor(controller: NativeWritableStreamDefaultController, work: owned<Task<void>>, output: NativeReadableStreamDefaultController | null) {
-        this.controller = copy(controller);
-        this.driver = new Shared<Driver>(new Driver(move(work)));
-        this.output = copy(output);
+        this.controller = controller.clone();
+        this.driver = new Rc<Driver>(new Driver(move(work)));
+        this.output = output.clone();
     }
 
     locked(): boolean {
-        using guard = this.controller.state.value.lock();
+        let guard = this.controller.state.value.lock();
         return guard.value.lock !== 0;
     }
 }
 
-export class NativeWritableStreamDefaultWriter implements Copyable {
+export class NativeWritableStreamDefaultWriter implements Clone {
     readonly target: NativeWritableStream;
     readonly id: uint64;
 
     constructor(target: NativeWritableStream) {
-        this.target = copy(target);
-        using guard = target.controller.state.value.lock();
+        this.target = target.clone();
+        let guard = target.controller.state.value.lock();
         if (guard.value.lock !== 0) throw new Error("ERR_STREAM_LOCKED: WritableStream is locked");
         this.id = guard.value.next;
         guard.value.lock = guard.value.next;
@@ -108,7 +110,7 @@ export class NativeWritableStreamDefaultWriter implements Copyable {
 }
 
 function requestWrite(handle: NativeWritableStreamDefaultWriter, chunk: owned<uint8[]>): uint64 {
-    using guard = handle.target.controller.state.value.lock();
+    let guard = handle.target.controller.state.value.lock();
     if (guard.value.lock !== handle.id) throw new Error("ERR_INVALID_STATE: writer released");
     const error = guard.value.error;
     if (error !== null) throw new Error(error);
@@ -124,7 +126,7 @@ async function write(handle: owned<NativeWritableStreamDefaultWriter>, chunk: ow
     while (true) {
         let wait: Task<void>;
         {
-            using guard = handle.target.controller.state.value.lock();
+            let guard = handle.target.controller.state.value.lock();
             if (guard.value.accepted >= ticket) return;
             const error = guard.value.error;
             if (error !== null && (!guard.value.writing || guard.value.accepted + 1 !== ticket)) throw new Error(error);
@@ -139,7 +141,7 @@ export async function status(handle: owned<NativeWritableStreamDefaultWriter>, r
         if (monitor !== null) monitor.check();
         let wait: Task<void>;
         {
-            using guard = handle.target.controller.state.value.lock();
+            let guard = handle.target.controller.state.value.lock();
             if (guard.value.lock !== handle.id) throw new Error("ERR_INVALID_STATE: writer released");
             const error = guard.value.error;
             if (error !== null) throw new Error(error);
@@ -154,7 +156,7 @@ export async function status(handle: owned<NativeWritableStreamDefaultWriter>, r
 function requestEnd(target: NativeWritableStream, id: uint64, reason: string | null): void {
     let controller: AbortController;
     {
-        using guard = target.controller.state.value.lock();
+        let guard = target.controller.state.value.lock();
         if (guard.value.lock !== id) throw new Error("ERR_STREAM_LOCKED: writer is not active");
         if (reason === null) {
             const error = guard.value.error;
@@ -167,7 +169,7 @@ function requestEnd(target: NativeWritableStream, id: uint64, reason: string | n
         if (guard.value.finished || guard.value.error !== null) return;
         guard.value.abortReason = reason;
         guard.value.fail(reason);
-        controller = copy(guard.value.abort);
+        controller = guard.value.abort.clone();
     }
     if (target.output !== null) new ReadableStreamDefaultController(target.output).error(reason);
     controller.abort(reason);
@@ -178,7 +180,7 @@ export async function endWrite(target: owned<NativeWritableStream>, id: uint64, 
     while (true) {
         let wait: Task<void>;
         {
-            using guard = target.controller.state.value.lock();
+            let guard = target.controller.state.value.lock();
             if (guard.value.finished) {
                 const error = reason === null ? guard.value.error : guard.value.abortError;
                 if (error !== null) throw new Error(error);
@@ -190,25 +192,25 @@ export async function endWrite(target: owned<NativeWritableStream>, id: uint64, 
     }
 }
 
-export class WritableStreamDefaultWriter implements Copyable {
+export class WritableStreamDefaultWriter implements Clone {
     private readonly handle: NativeWritableStreamDefaultWriter;
 
-    constructor(handle: NativeWritableStreamDefaultWriter) { this.handle = copy(handle); }
-    write(chunk: owned<uint8[]>): Task<void> { return write(copy(this.handle), move(chunk)); }
-    close(): Task<void> { return endWrite(copy(this.handle.target), this.handle.id, null); }
-    abort(reason: string): Task<void> { return endWrite(copy(this.handle.target), this.handle.id, reason); }
-    closed(): Task<void> { return status(copy(this.handle), false, null); }
-    ready(): Task<void> { return status(copy(this.handle), true, null); }
+    constructor(handle: NativeWritableStreamDefaultWriter) { this.handle = handle.clone(); }
+    write(chunk: owned<uint8[]>): Task<void> { return write(this.handle.clone(), move(chunk)); }
+    close(): Task<void> { return endWrite(this.handle.target.clone(), this.handle.id, null); }
+    abort(reason: string): Task<void> { return endWrite(this.handle.target.clone(), this.handle.id, reason); }
+    closed(): Task<void> { return status(this.handle.clone(), false, null); }
+    ready(): Task<void> { return status(this.handle.clone(), true, null); }
 
     releaseLock(): void {
-        using guard = this.handle.target.controller.state.value.lock();
+        let guard = this.handle.target.controller.state.value.lock();
         if (guard.value.lock !== this.handle.id) return;
         guard.value.lock = 0;
         guard.value.changed.wake();
     }
 
     desiredSize(): int64 | null {
-        using guard = this.handle.target.controller.state.value.lock();
+        let guard = this.handle.target.controller.state.value.lock();
         if (guard.value.lock !== this.handle.id) throw new Error("ERR_INVALID_STATE: writer released");
         if (guard.value.error !== null) return null;
         return guard.value.size();

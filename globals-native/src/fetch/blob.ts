@@ -1,25 +1,27 @@
-import { Copyable } from "lang:capabilities";
+import { toBytes } from "common:text";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import { ReadableStream } from "../streams";
 import { FetchInput } from "./handles";
 import { decodeUtf8, normalizeMediaType, sliceBounds } from "./validation";
 
-class ByteRange implements Copyable {
-    private readonly data: Shared<uint8[]>;
+class ByteRange implements Clone {
+    private readonly data: Rc<uint8[]>;
     readonly start: uint32;
     readonly end: uint32;
 
     constructor(bytes: owned<uint8[]>) {
         this.start = 0;
-        this.end = bytes.count;
-        this.data = new Shared<uint8[]>(move(bytes));
+        this.end = bytes.len();
+        this.data = new Rc<uint8[]>(move(bytes));
     }
 
     constructor(parent: ByteRange, start: int64, end: int64) {
         const range = sliceBounds(int64(parent.end - parent.start), start, end);
         this.start = parent.start + uint32(range.start);
         this.end = parent.start + uint32(range.end);
-        this.data = copy(parent.data);
+        this.data = parent.data.clone();
     }
 
     bytes(): uint8[] { return [...this.data.value.slice(this.start, this.end)]; }
@@ -29,21 +31,21 @@ async function* chunks(range: owned<ByteRange>): AsyncSequence<uint8[]> {
     if (range.start !== range.end) yield range.bytes();
 }
 
-export class Blob implements Copyable {
+export class Blob implements Clone {
     private readonly range: ByteRange;
     readonly size: int64;
     readonly type: string;
 
     constructor(data: Slice<uint8>, mediaType: string) {
         this.type = normalizeMediaType(mediaType);
-        this.size = int64(data.count);
+        this.size = int64(data.len());
         this.range = new ByteRange([...data]);
     }
 
     constructor(text: string, mediaType: string) {
         const data = text.toBytes();
         this.type = normalizeMediaType(mediaType);
-        this.size = int64(data.count);
+        this.size = int64(data.len());
         this.range = new ByteRange(move(data));
     }
 
@@ -55,7 +57,7 @@ export class Blob implements Copyable {
 
     async bytes(): Task<uint8[]> { return this.range.bytes(); }
     async text(): Task<string> { return decodeUtf8(this.range.bytes()); }
-    stream(): ReadableStream { return ReadableStream.from(chunks(copy(this.range))); }
+    stream(): ReadableStream { return ReadableStream.from(chunks(this.range.clone())); }
 
     slice(start: int64): Blob { return this.slice(start, this.size, ""); }
     slice(start: int64, end: int64): Blob { return this.slice(start, end, ""); }
@@ -63,7 +65,7 @@ export class Blob implements Copyable {
         return new Blob(new ByteRange(this.range, start, end), mediaType);
     }
 
-    prepare(target: mut<FetchInput<ByteRange>>): void { target.value = copy(this.range); }
+    prepare(target: mut<FetchInput<ByteRange>>): void { target.value = this.range.clone(); }
 }
 
 export function blobFromBytes(data: owned<uint8[]>, media: string): Blob {
@@ -76,7 +78,7 @@ export function bytesOf(blob: Blob): uint8[] {
     return slot.get().bytes();
 }
 
-export class File implements Copyable {
+export class File implements Clone {
     private readonly data: Blob;
     readonly name: string;
     readonly lastModified: int64;
@@ -97,5 +99,5 @@ export class File implements Copyable {
     slice(start: int64): Blob { return this.data.slice(start); }
     slice(start: int64, end: int64): Blob { return this.data.slice(start, end); }
     slice(start: int64, end: int64, mediaType: string): Blob { return this.data.slice(start, end, mediaType); }
-    blob(): Blob { return copy(this.data); }
+    blob(): Blob { return this.data.clone(); }
 }

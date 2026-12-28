@@ -1,4 +1,5 @@
-import { Copyable } from "lang:capabilities";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { Piping, pipe, retain } from "./pipe";
 import { PipeToOptions, StreamStrategy, TransformStreamTransformer } from "./model";
 import { NativeReadableStream, StreamLifetime } from "./read";
@@ -9,19 +10,19 @@ import { Sink, WritableStream, done, serve } from "./writable";
 import { NativeReadableStreamDefaultController, ReadableStreamDefaultController } from "./read";
 import { NativeWritableStreamDefaultController } from "./write";
 
-export class NativeTransformStreamDefaultController implements Copyable {
+export class NativeTransformStreamDefaultController implements Clone {
     readonly input: NativeWritableStreamDefaultController;
     readonly output: NativeReadableStreamDefaultController;
 
     constructor(input: NativeWritableStreamDefaultController, output: NativeReadableStreamDefaultController) {
-        this.input = copy(input);
-        this.output = copy(output);
+        this.input = input.clone();
+        this.output = output.clone();
     }
 }
 
-export class TransformStreamDefaultController implements Copyable {
+export class TransformStreamDefaultController implements Clone {
     private readonly handle: NativeTransformStreamDefaultController;
-    constructor(handle: NativeTransformStreamDefaultController) { this.handle = copy(handle); }
+    constructor(handle: NativeTransformStreamDefaultController) { this.handle = handle.clone(); }
     enqueue(chunk: owned<uint8[]>): void {
         new ReadableStreamDefaultController(this.handle.output).enqueue(move(chunk));
     }
@@ -39,30 +40,30 @@ export class TransformStreamDefaultController implements Copyable {
 }
 
 async function convert(
-    handle: owned<NativeTransformStreamDefaultController>, callbacks: owned<Shared<TransformStreamTransformer>>,
+    handle: owned<NativeTransformStreamDefaultController>, callbacks: owned<Rc<TransformStreamTransformer>>,
     chunk: owned<uint8[]>
 ): Task<void> {
-    if (await demand(copy(handle.output), null, true) === null) throw new Error("The transform has ended");
+    if (await demand(handle.output.clone(), null, true) === null) throw new Error("The transform has ended");
     const controller = new TransformStreamDefaultController(handle);
     if (callbacks.value.transform === null) controller.enqueue(move(chunk));
     else await callbacks.value.transform(move(chunk), controller);
 }
 
 async function flush(
-    handle: owned<NativeTransformStreamDefaultController>, callbacks: owned<Shared<TransformStreamTransformer>>
+    handle: owned<NativeTransformStreamDefaultController>, callbacks: owned<Rc<TransformStreamTransformer>>
 ): Task<void> {
     if (callbacks.value.flush !== null) await callbacks.value.flush(new TransformStreamDefaultController(handle));
-    using guard = handle.output.state.value.lock();
+    let guard = handle.output.state.value.lock();
     guard.value.close();
 }
 
 class Transform implements Sink {
     readonly handle: NativeTransformStreamDefaultController;
-    readonly callbacks: Shared<TransformStreamTransformer>;
+    readonly callbacks: Rc<TransformStreamTransformer>;
 
     constructor(handle: NativeTransformStreamDefaultController, callbacks: owned<TransformStreamTransformer>) {
-        this.handle = copy(handle);
-        this.callbacks = new Shared<TransformStreamTransformer>(move(callbacks));
+        this.handle = handle.clone();
+        this.callbacks = new Rc<TransformStreamTransformer>(move(callbacks));
     }
 
     start(): Task<void> {
@@ -72,10 +73,10 @@ class Transform implements Sink {
     }
 
     write(chunk: owned<uint8[]>, controller: WritableStreamDefaultController): Task<void> {
-        return convert(copy(this.handle), copy(this.callbacks), move(chunk));
+        return convert(this.handle.clone(), this.callbacks.clone(), move(chunk));
     }
 
-    close(): Task<void> { return flush(copy(this.handle), copy(this.callbacks)); }
+    close(): Task<void> { return flush(this.handle.clone(), this.callbacks.clone()); }
 
     abort(reason: string): Task<void> {
         this.fail(reason);
@@ -87,7 +88,7 @@ class Transform implements Sink {
     }
 }
 
-export class NativeTransformStream implements Copyable {
+export class NativeTransformStream implements Clone {
     readonly input: NativeWritableStream;
     readonly output: NativeReadableStream;
 
@@ -99,7 +100,7 @@ export class NativeTransformStream implements Copyable {
     }
 }
 
-export class TransformStream implements Copyable {
+export class TransformStream implements Clone {
     private readonly handle: NativeTransformStream;
     constructor() {
         this.handle = new NativeTransformStream(new TransformStreamTransformer(), 1, new NativeReadableStreamDefaultController(0));
@@ -118,9 +119,9 @@ export class TransformStream implements Copyable {
     readable(): ReadableStream { return new ReadableStream(this.handle.output); }
     writable(): WritableStream { return new WritableStream(this.handle.input); }
 
-    pipeFrom(source: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>): ReadableStream {
+    pipeFrom(source: NativeReadableStream, lease: owned<Rc<StreamLifetime> | null>): ReadableStream {
         const task = pipe(source, this.handle.input, new PipeToOptions());
         const owner = new Piping(retain(move(task), move(lease)));
-        return new ReadableStream(this.handle.output, new Shared<StreamLifetime>(move(owner)));
+        return new ReadableStream(this.handle.output, new Rc<StreamLifetime>(move(owner)));
     }
 }

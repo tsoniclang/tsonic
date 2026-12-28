@@ -1,6 +1,10 @@
-import { Copyable } from "lang:capabilities";
+import { toBytes } from "common:text";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
-import { Mutex } from "lang:threads";
+
 import { joinBytes } from "../text/join";
 import { ReadableStream, ReadableStreamDefaultReader } from "../streams";
 import { Blob } from "./blob";
@@ -36,26 +40,26 @@ class BodyState {
             this.chunked = true;
             if (stream !== null) this.reader = stream.getReader();
         }
-        return copy(this.reader);
+        return this.reader.clone();
     }
 }
 
-function store(stream: owned<ReadableStream | null>): Shared<Mutex<BodyState>> {
-    return new Shared<Mutex<BodyState>>(new Mutex<BodyState>(new BodyState(move(stream))));
+function store(stream: owned<ReadableStream | null>): Rc<Mutex<BodyState>> {
+    return new Rc<Mutex<BodyState>>(new Mutex<BodyState>(new BodyState(move(stream))));
 }
 
 async function collect(stream: owned<ReadableStream | null>): Task<uint8[]> {
     if (stream === null) return [];
     let chunks: uint8[][] = [];
     for await (const chunk of stream.values()) {
-        if (chunk.count > 0) chunks.add(move(chunk));
+        if (chunk.len() > 0) chunks.push(move(chunk));
     }
-    if (chunks.count === 1) return chunks.remove(0);
+    if (chunks.len() === 1) return chunks.remove(0);
     return joinBytes(chunks);
 }
 
 async function read(
-    state: owned<Shared<Mutex<BodyState>>>, reader: owned<ReadableStreamDefaultReader | null>
+    state: owned<Rc<Mutex<BodyState>>>, reader: owned<ReadableStreamDefaultReader | null>
 ): Task<uint8[] | null> {
     if (reader === null) return null;
     const result = await reader.read();
@@ -64,13 +68,13 @@ async function read(
         return move(value);
     }
     reader.releaseLock();
-    using guard = state.value.lock();
+    let guard = state.value.lock();
     guard.value.reader = null;
     return null;
 }
 
-export class BodyHold implements Copyable {
-    private readonly state: Shared<Mutex<BodyState>>;
+export class BodyHold implements Clone {
+    private readonly state: Rc<Mutex<BodyState>>;
     readonly type: string;
     readonly present: boolean;
 
@@ -112,12 +116,12 @@ export class BodyHold implements Copyable {
     }
 
     used(): boolean {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.used;
     }
 
     private take(): ReadableStream | null {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         return guard.value.take();
     }
 
@@ -135,26 +139,26 @@ export class BodyHold implements Copyable {
     readChunk(): Task<uint8[] | null> {
         let reader: ReadableStreamDefaultReader | null;
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             reader = guard.value.next();
         }
-        return read(copy(this.state), move(reader));
+        return read(this.state.clone(), move(reader));
     }
 
     clone(): BodyHold {
-        using guard = this.state.value.lock();
+        let guard = this.state.value.lock();
         if (guard.value.used) consumed();
         if (guard.value.stream === null) return new BodyHold();
         const branches = guard.value.stream.tee();
-        guard.value.stream = copy(branches[0]);
-        return new BodyHold(copy(branches[1]), this.type);
+        guard.value.stream = (branches[0]).clone();
+        return new BodyHold((branches[1]).clone(), this.type);
     }
 
     cancel(): void {
         let stream: ReadableStream | null;
         let reader: ReadableStreamDefaultReader | null;
         {
-            using guard = this.state.value.lock();
+            let guard = this.state.value.lock();
             stream = replace(guard.value.stream, null);
             reader = replace(guard.value.reader, null);
             guard.value.used = true;

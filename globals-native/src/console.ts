@@ -1,3 +1,4 @@
+import { join } from "common:text";
 import { defaultState, traceText } from "common:console/program";
 import { indentConsoleText, quoteText, assertion, missingCounter, duplicateTimer, missingTimer } from "common:console/format";
 import { writeStandard } from "common:process/output";
@@ -25,7 +26,7 @@ export class console {
     static debug(...parts: Slice<string>): void { line(1, parts.join(" ")); }
 
     static trace(...parts: Slice<string>): void {
-        line(2, traceText(parts.count === 0 ? null : parts.join(" ")));
+        line(2, traceText(parts.len() === 0 ? null : parts.join(" ")));
     }
 
     static assert(condition: boolean): void {
@@ -55,7 +56,7 @@ export class console {
     static timeEnd(label: string): void { elapsed(label, true); }
 
     static group(...parts: Slice<string>): void {
-        if (parts.count !== 0) line(1, parts.join(" "));
+        if (parts.len() !== 0) line(1, parts.join(" "));
         defaultState().enter();
     }
 
