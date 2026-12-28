@@ -367,3 +367,27 @@ different turns identify different resources, even if an operating
 system descriptor was reused. Comparison takes no lease and can
 also compare a retired endpoint. Check copies, distinct slots and
 different turns for one slot.
+
+### 9.7. Terminal state, mask and child handles
+
+Keep one `TerminalState` per executor in `platform:loop.slot`.
+Use `service:process/native.terminalState` as the factory. Lend the
+stored value to `updateRawMode` for the duration of each `rawMode`
+call. Pass null for a read and the requested boolean for a change.
+The service owns the terminal settings and restoration. The token
+cannot be copied. Releasing the last owner ends it once. This is
+independent of the descriptor inquiry in §3.1.
+
+Re-export `fileMask` directly. A null argument observes the mask.
+A number installs a new mask and returns the old one. Preserve
+§§9.2–9.3 for signal registration and release.
+
+Pass the entire owned child plan once to `startChild`. The service
+keeps any channel lease through startup. Use its `Launch`, `Handle`,
+signal and reap operations unchanged. The result carries the handle,
+process id, exit endpoint and three optional endpoints. Keep all
+endpoints in the service's domain. Check all names and ownership
+against the installed reader even when its archive is absent.
+Check repeated reads and changes on one executor, separate executors,
+registration and release, mask restoration and a child with a channel
+against the matching native archive.
