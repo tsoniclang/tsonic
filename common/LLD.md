@@ -1030,3 +1030,12 @@ release order. Send drain only after waiting for write readiness.
 After an opening wait, end the same write side once. Check a delayed
 open, a failed open, close while waiting, a blocked write and a file
 worker failure. The read wait still uses its input only before waiting.
+
+### Program failure entry
+
+Use common:events/program.offer(error: owned<Error>, task: boolean): void
+for the CLR executor and the common loop. Pass the whole input to the
+owning registry. Return on acceptance. Let the unaccepted original or
+the replacement escape with the mark already set. No separate listener,
+offer bit or thread state in this entry. Check task fallback, refusal
+and a handler throwing through the entry.
