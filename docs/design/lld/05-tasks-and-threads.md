@@ -4,6 +4,13 @@
 
 ## 1. Files
 
+The shared language names the built-in computation `Task<T>`. Use that
+name for an asynchronous result and for a synchronous return of a task.
+A nested `Task<Task<T>>` requires two distinct joins. The C# target
+consumes the selected type and introduces no source alias. A user type
+keeps its own declaration and identity.
+
+
 Use .NET 11 runtime async, as in [the trial](https://github.com/tsoniclang/tsonic-csharp/blob/ceb9e2594b5fdc7941916e919cee83bf6cc019dd/docs/design/measurements.md#13-tasks).
 A thread needing dispatch has one dispatcher. Use an awaitable at a pending
 operation, ownership of the outcome and a way to close. The C# compiler and
