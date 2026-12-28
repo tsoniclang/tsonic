@@ -151,9 +151,9 @@ rule keeps the ordinary callback convention. Keep the current executor
 for an ordinary callback that needs it. For receiver entry the native
 enter call passes the evaluated receiver to the once-only body. Ignore
 this hidden input only if the body has no demand. For fresh entry pass
-a plain job through directly. A job with executor demand instead goes
-through the selected closed launch wrapper once. Never capture the
-submitting executor in that job or call the program start as launch.
+the selected supplier unchanged. Shared has already wrapped a job
+with executor demand in a closed launch call. Never wrap it again,
+capture the submitting executor or call the program start as launch.
 Rejection retains the submitter’s original cleanup. These rules are
 independent of the bounded region tokens of part 6.
 
