@@ -56,7 +56,7 @@ class Candidates {
         this.deliveries = createList<Delivery>();
     }
 
-    inspect(this: mut<Candidates>, program: Program, selected: Selection, caller: uint32, indirect: PairIndex): void {
+    inspect(this: mut<Candidates>, program: Program, selected: Selection, caller: uint32): void {
         const code: borrow<Verified> = selected.bodies.code(program, caller);
         const fillers = new Fillers(code.body);
         const body: borrow<Body> = code.body;
@@ -70,7 +70,7 @@ class Candidates {
             const target = call.target;
             if (!is<Id<InstanceKey>>(target)) continue;
             const callee = selected.bodies.instance(target);
-            if (indirect.lookup(callee, 0) !== null) continue;
+            if (selected.indirectCaller(callee) || selected.index.entry(target) || program.runtimeSource(target)) continue;
             const instance: borrow<Instance> = program.instance(target);
             if (instance.form.waits || instance.form.yields) continue;
             const to: borrow<Body> = instance.code.body;
@@ -100,11 +100,9 @@ class Candidates {
 
 export function wholeLoans(program: Program, selected: Selection): PairIndex {
     if (program.main === null) return new PairIndex();
-    let indirect = new PairIndex();
-    for (let i: uint32 = 0; i < selected.dispatch.count(); i += 1) indirect.insert(selected.dispatch.source(i), 0, 1);
     let rows = new Candidates();
     for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
-        if (selected.index.body(i)) rows.inspect(program, selected, i, indirect);
+        if (selected.index.body(i)) rows.inspect(program, selected, i);
     }
     return rows.slots();
 }

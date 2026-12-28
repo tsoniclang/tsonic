@@ -134,7 +134,7 @@ function releaseProblem(position: uint32): string {
 
 function problem(program: Program, layout: Layout, type: TypeId | null, bound: TypeBound, bounds: Bounds): string | null {
     if (type === null) return concat("Missing native parameter ", decimal(bound.position));
-    if (bound.actual && layout.selection.ends.visible(type)) return releaseProblem(bound.position);
+    if (bound.actual && layout.selection.endWork(type)) return releaseProblem(bound.position);
     if (satisfies(program, layout, type, bound.trait, bounds)) return null;
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const name = row === null ? concat("argument ", decimal(bound.position)) : row.name;
@@ -147,7 +147,7 @@ function retained(layout: Layout, type: TypeId): boolean {
     const contents: borrow<TypeContents> = layout.selection.contents;
     for (let i = contents.first(type); i !== 0; i = contents.next(i)) {
         const edge = contents.edge(i);
-        if (edge.owned && layout.selection.ends.visible(edge.type)) return true;
+        if (edge.owned && layout.selection.endWork(edge.type)) return true;
     }
     return false;
 }
