@@ -295,3 +295,30 @@ result rules. A static str reference therefore produces Text. Never
 call the path or copy the target's value from the reading machine.
 Check a native integer and std::env::consts::ARCH through the reader,
 including Rust compilation of the platform getter.
+
+## 15. Raw pointer aliases and platform-width elements
+
+In libraries/document.ts follow a chain of local aliases without
+parameters to a raw pointer. Stop at an unavailable definition, a
+parameterized alias, a cycle or a different type. Do not unwrap a
+nominal record. Use the same operation for the argument, its pointee,
+the alternative forms and their write facts in forms.ts, shapes.ts
+and overloads.ts. Choose a projection per occurrence of the type in
+the signature. Two inputs naming one alias may require different
+forms. Preserve mutability at each pointer level. An output pointer
+to a pointer uses the same checked output cell as its direct spelling.
+Keep the original Rust symbol and caller premise.
+
+On the admitted 64-bit platforms a raw pointer to usize or isize has
+the same element size, alignment and bit representation as a pointer
+to uint64 or int64. In addresses.ts and forms.ts allow that storage
+for an initialized slice and an explicit pointer. The raw cast is
+at the existing boundary. Never allocate an element buffer, change
+an address, broaden the borrowed Rust container rules or apply this
+rule to a non-integer conversion.
+
+Check the actual Darwin libc reader on sysctlbyname, thread_info,
+host_statistics64 and host_processor_info. Check both pointer and
+initialized range forms where valid, the nested output cell and the
+record/function collisions of kevent and statfs. Keep the Linux
+address and variadic cases in the reader tests.
