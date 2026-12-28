@@ -29,11 +29,14 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const site = siteOf(forms.program, row.origin);
     if (role === null) return internal("missing runtime role", site);
     const raw = addresses(role);
-    if (!raw && role !== "process.slot" && role !== "target.linux" && role !== "diagnostics.stack") {
+    if (!raw && role !== "pointer.cast" && role !== "process.slot" && role !== "target.linux" && role !== "diagnostics.stack") {
         return new Refusal("RUST_LINK", concat("Unavailable Rust runtime operation ", role), site);
     }
     let element: Type | null = null;
-    if (role === "pointer.heapAllocate" || role === "pointer.freeBlock") {
+    if (role === "pointer.cast") {
+        element = valueType(tree, forms, forms.program.types.argument(row.signature.result, 0));
+        if (element === null) return internal("pointer cast result element", site);
+    } else if (role === "pointer.heapAllocate" || role === "pointer.freeBlock") {
         const actuals = row.application.actuals;
         if (actuals.count !== 1) return internal("pointer element argument", site);
         element = valueType(tree, forms, forms.program.at(actuals, 0));

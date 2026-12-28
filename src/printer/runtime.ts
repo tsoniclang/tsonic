@@ -108,7 +108,14 @@ export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOper
     if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
     else if (row.key === "diagnostics.stack") out.text("tsonic_runtime::Text::from(std::backtrace::Backtrace::force_capture().to_string())");
     else if (row.key === "pointer.heapAllocate" || row.key === "pointer.freeBlock") allocation(out, tree, row);
-    else address(out, tree, row);
+    else if (row.key === "pointer.cast") {
+        const element = row.element;
+        if (element === null) throw new Error("Missing pointer cast element");
+        out.text(argument(tree, row, 0));
+        out.text(".cast::<");
+        printType(out, tree, element);
+        out.text(">()");
+    } else address(out, tree, row);
 }
 
 export function processStart(out: mut<Writer>, tree: Tree, row: ProcessSlot): void {

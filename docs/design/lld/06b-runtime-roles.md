@@ -130,3 +130,43 @@ the address, provenance and restrictions of the original pointer. The
 caller must establish validity and alignment for each subsequent unsafe
 access. Check a cast in both directions and an unrelated method of the
 same spelling. Shared enforces the Plain bounds.
+
+## 7. Endpoint storage and leases
+
+For Rust, shared part 14 has one owned payload, std::fs::File. A socket,
+pipe and the reader of a signal subscription all arrive as File. The
+owner of a signal subscription restores its disposition with a separate
+fallible operation. No lease restores it. A borrowed standard descriptor
+is a different case inside a registration and can never supply a File.
+
+In selection/structs bind one nominal endpoint and one nominal lease to
+the roles io.endpoint and io.lease. Check the native identity of the
+owned input to io.adopt and of the loan from io.file against the class
+links. Reject an unrelated file, another role identity, a payload union
+or a user link replacing a runtime role. The role selects the operation
+regardless of the spelling of the declaration.
+
+In emit/types/struct and printer/module write the selected storage once
+in the types module. An endpoint copies an Arc to a Mutex containing the
+optional open payload. Equality is Arc identity. The payload is an Arc
+to File or a borrowed standard number. A lease owns a copy of that
+payload through the usual native owner path. The types need neither
+a new runtime file nor an unchecked access.
+
+Use emit/adapters/runtime and printer/runtime for these operations.
+
+- io.adopt moves the owned File into the inner Arc. io.standard accepts
+  only 0, 1 or 2. Both create a fresh open registration.
+- io.acquire locks only for the check and clone. A retired registration
+  fails. io.close takes the payload under the same lock, fails on a
+  second close and releases the claim outside the lock.
+- io.file borrows the File held by a lease or fails for a standard
+  stream. io.descriptor uses AsRawFd on that File or returns the borrowed
+  number. It transfers no ownership. The last claim releases the File
+  through normal Rust destruction. As with other File owners, destructor
+  errors cannot be observed. A borrowed number is never closed.
+
+Keep polling, wakeup and task lifetime accounting out of these operations.
+Exercise acquire across close, duplicate close, two copies, last release,
+standard numbers, a renamed role and rejection of a substituted payload.
+Compile the five endpoint filesystem operations together.

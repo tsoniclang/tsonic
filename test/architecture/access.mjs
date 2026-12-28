@@ -56,6 +56,8 @@ const runtimeCasts = new Set([
     ".as_ptr().cast(), layout) } } }",
     "core::ptr::NonNull::new(unsafe { std::alloc::alloc(layout) }.cast())",
     ").cast()",
+    ".cast::<",
+    "pointer.cast",
 ]);
 
 function inspect(tree) {

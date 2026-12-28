@@ -375,7 +375,7 @@ Use the published Program and its selection for the checked interface.
 | `linkValue(options, conversion)` | one for each input and one for the result, by a name of the table in section 5 |
 | `linkCallback(options, input, bound)` | the selected native function trait at that position, with its checked callback effects |
 | `linkNeeds(options, error, completion, close, safety)` | Bind entry and completion conversions and call safety. A close path names the immediate adapter returning Result<(), Failure> with provider errors converted. Null selects ordinary destruction for native futures and iterators. For an iterator conversion bind the close function to the iterator itself. It takes a mutable reference and returns its result before guarded destruction. Bind no close adapter to an unrelated conversion. A runtime producer already has its own close. |
-| `linkField(options, id, source, native)` | a public field of an external value class, with both its source and Rust names |
+| `linkField(options, id, source, native, storage)` | a public external value field with source and Rust names and its direct, mutable pointer or const pointer storage form |
 | `linkCloneOn(options, id, position)` | Each listed type argument must provide Clone for a conditional Clone implementation. Check the closed application. A specialized impl proves nothing about other applications. |
 | `linkClass(options, id, path)`, `linkTrait(options, id, trait)`, `linkBound(options, id, position, trait)`, `linkParameter(…)` | the same |
 | `emitRust(program, options)` | a project with the generated files and a manifest, or a diagnostic with a code of the [HLD](../HLD.md#5-limits-and-refusals) |
@@ -418,13 +418,10 @@ The reader publishes declarations and link recipes in one traversal. The command
 
 ### Resolution and native comparisons
 
-A member keeps its exact native name. The member positions in
-`File.from(fd)`, `value.delete()` and `item.type` need no escape. For
-module bindings, type names and parameters, append a trailing underscore
-only for a word reserved in a binding by the shared grammar. Contextual
-names such as from, of, as, type, async, abstract, get and set are ordinary
-bindings. Keep the Rust spelling in the path. A constructor projected from
-the native new method still uses the language constructor syntax. A collision leaves both choices out. A method from a trait needs
+Keep native member names, including `File.from`, `value.delete` and `item.type`.
+Escape only reserved bindings, types and parameters with a trailing underscore.
+Contextual words stay unchanged, as do native paths. Project the constructor
+from new with constructor syntax. Omit both sides of a collision. A trait method needs
 the qualified path of its implementation. A trait name used in a path
 must itself be public. A private type behind a public alias can use the
 alias. Keep the id of the aliased item when looking up the type.

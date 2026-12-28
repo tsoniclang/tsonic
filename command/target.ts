@@ -52,6 +52,7 @@ export class Rust implements Target {
         else if (triple === "aarch64-apple-darwin") plan.system("macos");
         else throw new Error("Unsupported Rust output system " + triple);
         plan.runtime("@tsonic/rust");
+        plan.provider("@tsonic/rust", "common:pointers");
     }
 
     installed(folder: string, application: boolean): Installed[] { return installed(folder, application); }

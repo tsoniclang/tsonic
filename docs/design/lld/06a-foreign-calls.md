@@ -174,3 +174,21 @@ const pointer, extend a lifetime or change an allocation.
 Check distinct overloads, independent choices at multiple positions,
 a record address with larger backing storage, an absent return and
 success and failure of an output. Check that a missing role is diagnosed.
+
+In libraries/signatures.ts keep the source type, conversion and required
+declarations together. In libraries/addresses.ts derive Plain storage
+from the complete public record and its Copy implementation. A raw address
+field has pointer storage. Following its pointee to classify the record
+would loop on a linked list. Check the pointee separately when exposing
+that field. In libraries/forms.ts use the same element decision for the
+loan, raw address, result and field. In libraries/shapes.ts enumerate
+choices once. In libraries/overloads.ts carry the conversion and its
+effects. A direct pointer input never claims to replace its own slot.
+
+In command/target.ts request common:pointers and in command/describe.ts
+introduce its runtime role only for modules which use that form. Carry
+the field conversion through the same class link as its Rust name. Use
+the storage conversion at the native field boundary in emit/values and
+emit/operations and at a call boundary in emit/adapters. A raw field
+remains a place up to a write. Its value, including absence, is converted
+once at the read or write. Keep these conversions in printer/runtime.ts.

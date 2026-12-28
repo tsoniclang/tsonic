@@ -1,28 +1,13 @@
+import { AddressChoice, implementsTrait, plainRecord } from "./addresses";
 import { family, traitOf } from "./bounds";
 import { Document } from "./document";
-import { Forms, Form, inputText, wrapperName } from "./forms";
+import { Forms, inputText, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
 import { Json } from "./json";
 import { Fact, Item, Library, Reference } from "./links";
 import { ioError, standardMembers } from "./standard";
 import { overload } from "./overloads";
-import { argumentsOf, nativePath, onType, parameter, qualifiedTrait, scalar, spelling } from "./signatures";
-
-function implementsTrait(doc: Document, owner: uint32, trait: string): string {
-    const j: borrow<Json> = doc.json;
-    for (const id of j.children(j.get(doc.inner(owner), "impls"))) {
-        const impl = doc.inner(doc.item(j.text(id)));
-        if (!onType(doc, impl, owner) || nativePath(doc, j.get(impl, "trait")) !== trait) { continue; }
-        if (j.field(impl, "is_negative") === "true") { return "no"; }
-        const generics = j.get(impl, "generics");
-        if (j.first(j.get(generics, "where_predicates")) !== 0) { return "if"; }
-        for (const param of j.children(j.get(generics, "params"))) {
-            if (j.first(j.get(j.first(j.get(param, "kind")), "bounds")) !== 0) { return "if"; }
-        }
-        return "yes";
-    }
-    return "no";
-}
+import { argumentsOf, nativePath, onType, parameter, qualifiedTrait, Form, spelling } from "./signatures";
 
 function availableTrait(doc: Document, homes: Homes, trait: uint32): boolean {
     const j: borrow<Json> = doc.json;
@@ -109,34 +94,6 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
     }
 }
 
-// A Copy handle may still hide a loan. Inspect every declared field,
-// including those outside the requested set of member names.
-function plainRecord(forms: Forms, inner: uint32): boolean {
-    const j: borrow<Json> = forms.doc.json;
-    const record = j.get(j.get(inner, "kind"), "plain");
-    if (j.field(record, "has_stripped_fields") !== "false") return false;
-    if (j.first(j.get(j.get(inner, "generics"), "params")) !== 0) return false;
-    for (const id of j.children(j.get(record, "fields"))) {
-        const row = forms.doc.item(j.text(id));
-        if (j.field(row, "visibility") !== "public" || !plainField(forms, forms.doc.inner(row))) return false;
-    }
-    return true;
-}
-
-function plainField(forms: Forms, type: uint32): boolean {
-    const j: borrow<Json> = forms.doc.json;
-    const row = j.first(type);
-    const kind = j.key(row);
-    if (kind === "primitive") return !scalar(j.text(row)).isEmpty;
-    if (kind === "array") return uint32.parse(j.field(row, "len")) !== null && plainField(forms, j.get(row, "type"));
-    if (kind !== "resolved_path") return false;
-    const id = j.field(row, "id");
-    const alias = forms.doc.primitive(id, forms.homes.aliases);
-    if (!alias.isEmpty) return !scalar(alias).isEmpty;
-    const inner = forms.doc.inner(forms.doc.item(id));
-    return j.key(inner) === "struct" && implementsTrait(forms.doc, forms.doc.item(id), "core::marker::Copy") === "yes" && plainRecord(forms, inner);
-}
-
 function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy: boolean): void {
     const j: borrow<Json> = forms.doc.json;
     const kind = j.get(forms.doc.inner(home.item), "kind");
@@ -148,8 +105,9 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
         const name = j.field(row, "name");
         const form = forms.read(forms.doc.inner(row), "inner");
         let field = new Item(lib.instance, name, home.path + "::" + name, owner);
-        field.requiresTypes(form.dependencies);
+        field.requiresForm(form);
         field.field = form.text;
+        field.fieldForm = form.conversion;
         if (!form.error.isEmpty) { field.reason = form.error; }
         else if (copy) { field.text = field.name + ": " + form.text + ";"; }
         else {
@@ -173,7 +131,7 @@ function fields(lib: mut<Library>, forms: Forms, home: Home, type: string, copy:
 function setter(lib: mut<Library>, home: Home, type: string, name: string, form: Form): void {
     const path = home.path + "::" + name;
     let item = new Item(lib.instance, name, path + "#write", lib.instance + "::" + home.path);
-    item.requiresTypes(form.dependencies);
+    item.requiresForm(form);
     const input = inputText(form);
     item.text = item.name + "(this: mut<" + type + ">, value: " + input + "): void;";
     item.link.path = path;
@@ -260,7 +218,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.equality = implementsTrait(doc, home.item, "core::cmp::PartialEq") === "yes";
     item.requiresTypes(forms.bounds.dependencies);
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
-    if (copy && plainRecord(forms, inner)) item.text += ", Plain";
+    if (copy && plainRecord(doc, homes, inner)) item.text += ", Plain";
     if (ioError(lib, doc, home)) item.whole("nativeError", "yes");
     item.whole("category", copy ? "value" : "owner");
     if (!copy) { item.whole("release", "platform"); }
@@ -306,7 +264,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
 function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     const j: borrow<Json> = forms.doc.json;
     const value = forms.read(j.get(row, "type"), "result");
-    item.requiresTypes(value.dependencies);
+    item.requiresForm(value);
     const constantRow = j.get(row, "const");
     let literal = j.field(constantRow, "value").split("_").join("");
     if (literal.isEmpty && j.field(constantRow, "is_literal") === "true") literal = j.field(constantRow, "expr");
@@ -326,37 +284,34 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     item.operation(false);
 }
 
-// One native path may admit a single record and a contiguous array at
-// the same position. Use the source positions in the declaration identity.
-function recordRanges(lib: mut<Library>, forms: mut<Forms>, home: Home, id: string, name: string): void {
+// Extend each existing choice independently. A single argument can take
+// either alternative, never both at the same time.
+function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: string, name: string): void {
     const j: borrow<Json> = forms.doc.json;
     const sig = j.get(forms.doc.inner(home.item), "sig");
-    let inputs: uint32[] = [];
-    let choices: uint32[][] = [];
+    let choices: AddressChoice[] = [new AddressChoice("")];
+    let position: uint32 = 0;
     for (const pair of j.children(j.get(sig, "inputs"))) {
         const type = parameter(j, pair);
-        const index = inputs.count;
-        inputs.add(j.get(type, "raw_pointer"));
-        if (!forms.recordRange(type)) continue;
-        const count = choices.count;
-        choices.add([index]);
-        for (let i: uint32 = 0; i < count; i += 1) {
-            let combined: uint32[] = [];
-            for (const position of choices[i]) combined.add(position);
-            combined.add(index);
-            choices.add(move(combined));
+        const row = j.get(type, "raw_pointer");
+        if (row !== 0) {
+            const range = forms.recordRange(type);
+            const address = forms.directAddress(row);
+            const count = choices.count;
+            for (let i: uint32 = 0; i < count; i += 1) {
+                if (range) choices.add(choices[i].withInput(row, position, false));
+                if (address) choices.add(choices[i].withInput(row, position, true));
+            }
         }
+        position += 1;
     }
     const variadic = j.field(sig, "is_c_variadic") === "true";
-    if (variadic) choices.add([]);
-    for (const positions of choices) {
-        forms.ranges = new Set<uint32>();
-        let suffix = positions.count === 0 ? "" : "#range";
-        for (const position of positions) {
-            forms.ranges.add(inputs[position]);
-            suffix += "." + `${position}`;
-        }
-        if (positions.count !== 0) {
+    while (choices.count > 0) {
+        let choice = choices.pop();
+        if (choice === null) break;
+        forms.choice = move(choice);
+        const suffix = forms.choice.suffix;
+        if (!suffix.isEmpty) {
             let variant = new Item(lib.instance, name, id + suffix, "");
             variant.link.path = home.path;
             overload(variant, forms, home.item, "");
@@ -387,13 +342,13 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
         overload(item, forms, home.item, "");
         const valid = item.reason.isEmpty;
         lib.add(move(item));
-        if (valid) recordRanges(lib, forms, home, id, name);
+        if (valid) addressChoices(lib, forms, home, id, name);
         return;
     }
     else if (kind === "type_alias") {
         const form = forms.read(doc.json.get(inner, "type"), "inner");
         item.requiresTypes(forms.bounds.dependencies);
-        item.requiresTypes(form.dependencies);
+        item.requiresForm(form);
         item.reason = form.error.isEmpty ? forms.bounds.error : form.error;
         item.text = "export type " + item.name + forms.bounds.declaration + " = " + form.text + ";";
     }
@@ -489,7 +444,7 @@ function payloadFields(lib: mut<Library>, forms: Forms, row: uint32, owner: stri
         const name = tuple === 0 ? j.field(field, "name") : "item" + `${position}`;
         let item = new Item(lib.instance, name, path + "::" + name, owner);
         item.text = name + ": " + value.text + ";";
-        item.requiresTypes(value.dependencies);
+        item.requiresForm(value);
         item.field = value.text;
         item.reason = value.error;
         lib.add(move(item));
