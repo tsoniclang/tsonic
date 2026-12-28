@@ -119,7 +119,7 @@ test("at most twenty direct units per folder and five inputs and sixty lines per
     const files = (await Promise.all(folders.map(filesOf))).flat();
     directUnits(files);
     const limit = Array.from({ length: 20 }, (_, i) => "src/f" + i + ".ts");
-    directUnits([...limit, "src/f1.mojo", "src/f1.rules.json", "src/f1.test.mjs", "src/a/f20.ts"]);
+    directUnits([...limit, "src/f1.mojo", "src/f1.test.mjs", "src/a/f20.ts"]);
     assert.throws(() => directUnits([...limit, "src/f20.ts"]), /21 units/);
     for (const file of files) {
         if (/\.(mjs|ts|js)$/.test(file)) checkFunctions(file, await readFile(file, "utf8"));

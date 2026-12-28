@@ -15,8 +15,9 @@ export function write(folder, path, content) {
     writeFileSync(join(folder, path), content);
 }
 
-// `functions` has the functions without a body: { module, id, name, facts, link: [module, owner, name], looped }. The native files of
-// the folder are copied to the top of the output, so `link` names them as they are.
+// A described function carries reader facts and its ID. For an authored
+// declaration, match its source and exported name and bind the checked ID.
+// Native files are copied into the top of the output.
 export function checkedProgram(source, { library = false, functions = [] } = {}) {
     const files = readdirSync(source);
     const modules = files.filter(file => file.endsWith(".ts")).map(file => {
@@ -33,8 +34,8 @@ export function compileFolder(source, { library = false, functions = [] } = {}) 
     const program = checkedProgram(source, { library, functions });
     const options = api.createOptions();
     if (library) api.programEntries(program).forEach((_, position) => api.selectEntry(options, position));
-    for (const { id } of api.externals(program)) {
-        const { link, looped } = functions.find(row => row.id === id);
+    for (const { id, source, name } of api.externals(program)) {
+        const { link, looped } = functions.find(row => row.id === id || (row.source === source && row.name === name));
         api.linkFunction(options, id, ...link);
         api.linkNeeds(options, false, looped, "");
     }

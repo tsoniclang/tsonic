@@ -42,10 +42,10 @@ test("a package is checked, built, and the printed line builds its program", () 
 
 test("only the active system needs a native name", () => {
     const at = placed("system-choice", "test/command/hello", []);
-    writeFileSync(join(at, "src/platform.ts"), "export declare function linux(): boolean;\n");
-    writeFileSync(join(at, "src/platform.rules.json"), JSON.stringify({
-        linux: { runtime: "target.linux", fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [] }
-    }));
+    writeFileSync(join(at, "src/platform.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ runtime: "target.linux", fails: false, reenters: false, thread: "any", requires: "nothing" }));
+export declare function linux(): boolean;
+`);
     const check = negative => {
         const body = [
             'import { linux } from "./platform";',
@@ -322,10 +322,12 @@ test("a native callback owning a drop cannot be abandoned by the native file", (
 
 test("a native callback cannot require a generated class in the native trait", () => {
     const at = placed("program-input", "test/command/callbacks", []);
-    const rules = join(at, "src/edge.rules.json");
-    const { cancel } = JSON.parse(readFileSync(rules, "utf8"));
-    writeFileSync(rules, JSON.stringify({ cancel }));
-    writeFileSync(join(at, "src/edge.ts"), "export class Box {}\nexport declare function cancel(f: owned<(b: Box) => void>): void;\n");
+    writeFileSync(join(at, "src/edge.ts"), `import { attr, native } from "lang:attributes";
+export class Box {}
+attr(native({ fails: false, reenters: false, thread: "program", requires: "nothing" }),
+    { f: native({ keeps: true, calls: ["later"], accepts: "native" }) });
+export declare function cancel(f: owned<(b: Box) => void>): void;
+`);
     writeFileSync(join(at, "src/main.ts"), 'import { Box, cancel } from "./edge";\nexport function main(): void { cancel(move((b: Box): void => {})); }\n');
     const { code, errors } = run(at, "build");
     assert.notEqual(code, 0);
@@ -347,9 +349,11 @@ test("a native generic class keeps its parameters across modules, method argumen
 
 test("a native generic can return the caller's records inside an asynchronous list", () => {
     const at = placed("pending-list", "test/command/types", []);
-    const back = { types: [{ takes: "any" }], fails: false, thread: "program", requires: "nothing", inputs: [{ keeps: true }] };
-    writeFileSync(join(at, "src/box.rules.json"), JSON.stringify({ back }));
-    writeFileSync(join(at, "src/box.ts"), "export declare function back<T>(items: owned<T[]>): Task<T[]>;\n");
+    writeFileSync(join(at, "src/box.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ types: [{ takes: "any" }], fails: false, thread: "program", requires: "nothing" }),
+    { items: native({ keeps: true }) });
+export declare function back<T>(items: owned<T[]>): Task<T[]>;
+`);
     writeFileSync(join(at, "src/box.mojo"), `from tsonic_runtime.task import Pending
 
 def back[T: Movable & Deinitable, //](var items: List[T]) -> Pending[List[T]]:
@@ -399,10 +403,11 @@ for (const [what, declaration, call, column, advice] of [
     ["list", "(items: owned<(() => void)[]>): void", "request([(): void => {}]);", 32, "list of functions"],
 ]) test("a native " + what + " signature with no Mojo form points to the target file", () => {
     const at = placed(what, "test/command/callbacks", []);
-    const inputs = what === "list" ? [{ keeps: false, calls: ["during"], accepts: "native", escapes: "no" }] : [];
-    const request = { fails: false, requires: "nothing", thread: "program", inputs };
-    writeFileSync(join(at, "src/edge.rules.json"), JSON.stringify({ request }));
-    writeFileSync(join(at, "src/edge.ts"), "export declare function request" + declaration + ";\n");
+    const inputs = what === "list" ? ', { items: native({ keeps: false, calls: ["during"], accepts: "native", escapes: "no" }) }' : "";
+    writeFileSync(join(at, "src/edge.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, requires: "nothing", thread: "program" })${inputs});
+export declare function request${declaration};
+`);
     writeFileSync(join(at, "src/main.ts"), 'import { request } from "./edge";\nexport function main(): void { ' + call + ' }\n');
     const { code, errors } = run(at, "build");
     assert.notEqual(code, 0);
@@ -435,10 +440,10 @@ test("the compiler platform checks row positions before growing the list and end
 function genericFunction(name, bound, definition, body) {
     const at = placed("bound-" + name, "test/command/callbacks", []);
     const put = (name, text) => writeFileSync(join(at, "src", name), text + "\n");
-    put("edge.ts", "export declare function inspect<T>(items: T[]): uint32;");
-    put("edge.rules.json", JSON.stringify({ inspect: {
-        fails: false, requires: "nothing", thread: "program", inputs: [{ escapes: "no", calls: [] }],
-    } }));
+    put("edge.ts", `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, requires: "nothing", thread: "program" }),
+    { items: native({ escapes: "no", calls: [] }) });
+export declare function inspect<T>(items: T[]): uint32;`);
     put("edge.mojo", "def inspect[U: " + bound + ", //](items: List[U]) -> UInt32:\n    return UInt32(len(items))");
     put("main.ts", ['import { inspect } from "./edge";', definition, "export function main(): void {",
         '    if (inspect<string>(["one"]) !== 1) throw new Error("wrong count");', "    " + body, "}"].join("\n"));
@@ -506,8 +511,10 @@ for (const [title, present, diagnostic] of [
     ["missing native file", false, /MOJO_LINK .*no native file .*twice\.mojo for twice/],
     ["native file outside a package", true, /MOJO_LINK .*needs a file __init__\.mojo/],
 ]) test(title, () => {
-    const at = placed(title, "test/command/hello", [], "src/twice.ts", () => "export declare function twice(n: int32): int32;\n");
-    writeFileSync(join(at, "src/twice.rules.json"), JSON.stringify({ twice: { fails: false, inputs: [{}], requires: "nothing", thread: "program" } }));
+    const at = placed(title, "test/command/hello", [], "src/twice.ts", () => `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, requires: "nothing", thread: "program" }));
+export declare function twice(n: int32): int32;
+`);
     if (present) writeFileSync(join(at, "src/twice.mojo"), "def twice(n: Int32) -> Int32:\n    return n * 2\n");
     const { code, errors } = run(at, "check");
     assert.equal(code, 1, errors);
@@ -564,7 +571,7 @@ test("a library manifest preserves a quote and control codes in a file name", ()
 test("a native class outside a Mojo package names the missing package file", () => {
     const at = placed("no-type-package", "test/command/hello", [], "src/main.ts",
         () => 'import { Meter } from "./clock";\nexport function main(): void { const m = new Meter(1); }\n');
-    for (const name of ["clock.ts", "clock.rules.json", "clock.mojo"]) cpSync(join("test/command/natives/src", name), join(at, "src", name));
+    for (const name of ["clock.ts", "clock.mojo"]) cpSync(join("test/command/natives/src", name), join(at, "src", name));
     const { code, errors } = run(at, "check");
     assert.equal(code, 1, errors);
     assert.match(errors, /MOJO_LINK .*clock\.mojo.*needs a file __init__\.mojo/);
@@ -633,15 +640,13 @@ entryTests();
 
 test("a selected process slot reports the missing process owner at its use", () => {
     const at = placed("process-slot", "test/command/hello", []);
-    writeFileSync(join(at, "src/store.ts"),
-        "export declare function keep<T extends Sendable & Shareable>(make: owned<() => T>): Shared<T>;\n");
-    writeFileSync(join(at, "src/store.rules.json"), JSON.stringify({
-        keep: {
-            runtime: "process.slot", callsThroughResult: "none", types: [{ takes: "any" }],
-            fails: true, reenters: true, thread: "any", requires: "nothing",
-            inputs: [{ keeps: false, calls: ["during"], accepts: "passes" }]
-        }
-    }));
+    writeFileSync(join(at, "src/store.ts"), `import { attr, native } from "lang:attributes";
+import { Sendable, Shareable } from "lang:capabilities";
+attr(native({ runtime: "process.slot", callsThroughResult: "none", types: [{ takes: "any" }],
+    fails: true, reenters: true, thread: "any", requires: "nothing" }),
+    { make: native({ keeps: false, calls: ["during"], accepts: "passes" }) });
+export declare function keep<T extends Sendable & Shareable>(make: owned<() => T>): Shared<T>;
+`);
     const check = active => {
         const source = `import { keep } from "./store";
 class State { readonly index: int32; constructor() { this.index = 1; } }
@@ -662,20 +667,22 @@ export function main(): void { ${active ? "value();" : ""} }
 
 test("a checked pointer cast uses the closed element and preserves the address", () => {
     const at = placed("address-cast", "test/command/hello", []);
-    writeFileSync(join(at, "src/address.ts"), `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+    writeFileSync(join(at, "src/address.ts"), `import { attr, native } from "lang:attributes";
+import { Plain, ImplicitlyCopyable } from "lang:capabilities";
+attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] }), {
+    asType: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.cast",
+        types: [{ takes: "any" }], requires: "nothing" }),
+    next: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.offset",
+        requires: { text: "Stay within one block or at its end." } }),
+    fetch: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.read",
+        requires: { text: "Read one aligned live initialized element." } })
+});
+export declare class Address<T extends Plain> implements ImplicitlyCopyable {
     asType<U extends Plain>(): Address<U>;
     next(n: int64): Address<T>;
     fetch(): T;
 }
 `);
-    const operation = { fails: false, reenters: false, thread: "any", receiver: {}, inputs: [] };
-    const types = [{ takes: "any" }];
-    writeFileSync(join(at, "src/address.rules.json"), JSON.stringify({
-        Address: { runtime: "pointer.Pointer", category: "handle", identity: true, sendable: false, shareable: false, types },
-        "Address.asType": { ...operation, runtime: "pointer.cast", types, requires: "nothing" },
-        "Address.next": { ...operation, runtime: "pointer.offset", inputs: [{}], requires: { text: "Stay within one block or at its end." } },
-        "Address.fetch": { ...operation, runtime: "pointer.read", requires: { text: "Read one aligned live initialized element." } }
-    }));
     const source = `import { Address } from "./address";
 function end(first: Address<uint32> | null): Address<uint32> | null {
     if (first === null) return null;
@@ -701,23 +708,27 @@ export function main(): void { if (end(null) !== null) throw new Error("unexpect
 
 test("slice addresses keep the offset, the original storage and the access premise", () => {
     const at = placed("slice-address", "test/command/hello", []);
-    writeFileSync(join(at, "src/address.ts"), `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+    writeFileSync(join(at, "src/address.ts"), `import { attr, native } from "lang:attributes";
+import { Plain, ImplicitlyCopyable } from "lang:capabilities";
+attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] }), {
+    fetch: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.read",
+        requires: { text: "Read an initialized element." } }),
+    store: [native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.write",
+        requires: { text: "Write one live element exclusively." } }), { value: native({ escapes: "no" }) }]
+});
+export declare class Address<T extends Plain> implements ImplicitlyCopyable {
     fetch(): T;
     store(value: T): void;
 }
+attr(native({ fails: false, reenters: false, thread: "any", types: [{ takes: "any" }],
+    runtime: "pointer.address", requires: { text: "Keep the view live and read only." } }),
+    { view: native({ escapes: "no" }) });
 export declare function first<T extends Plain>(view: Slice<T>): Address<T>;
+attr(native({ fails: false, reenters: false, thread: "any", types: [{ takes: "any" }],
+    runtime: "pointer.address", requires: { text: "Keep the view live and respect its bounds." } }),
+    { view: native({ escapes: "no", writes: ["none", "none"] }) });
 export declare function edit<T extends Plain>(view: mut<Slice<T>>): Address<T>;
 `);
-    const operation = { fails: false, reenters: false, thread: "any" };
-    const types = [{ takes: "any" }];
-    const span = { ...operation, types, runtime: "pointer.address" };
-    writeFileSync(join(at, "src/address.rules.json"), JSON.stringify({
-        Address: { runtime: "pointer.Pointer", category: "handle", identity: true, sendable: false, shareable: false, types },
-        "Address.fetch": { ...operation, receiver: {}, runtime: "pointer.read", inputs: [], requires: { text: "Read an initialized element." } },
-        "Address.store": { ...operation, receiver: {}, runtime: "pointer.write", inputs: [{ escapes: "no" }], requires: { text: "Write one live element exclusively." } },
-        first: { ...span, inputs: [{ escapes: "no" }], requires: { text: "Keep the view live and read only." } },
-        edit: { ...span, inputs: [{ escapes: "no", writes: ["none", "none"] }], requires: { text: "Keep the view live and respect its bounds." } }
-    }));
     const source = `import { first, edit } from "./address";
 function read(xs: Slice<int32>): int32 {
     const at = unsafe(() => first<int32>(xs));
@@ -770,21 +781,16 @@ export async function main(): Task<void> {
 
 test("a checked subscription carries its own answer through the private entry driver", () => {
     const at = placed("private-subscription", "test/command/hello", []);
-    writeFileSync(join(at, "src/wait.ts"), `
+    writeFileSync(join(at, "src/wait.ts"), `import { attr, native } from "lang:attributes";
 type Delivered = (error: owned<Error | null>) => void;
 type Register = (resume: owned<Delivered>) => void;
+attr(native({ runtime: "task.suspend", thread: "program", requires: "nothing",
+    reenters: true, fails: true, failslater: true, failsclose: true }), {
+    register: native({ keeps: false, calls: ["during"], accepts: "native" }),
+    detach: native({ keeps: true, calls: ["later"], accepts: "native" })
+});
 export declare function wait(register: owned<Register>, detach: owned<() => void>): Task<void>;
 `);
-    writeFileSync(join(at, "src/wait.rules.json"), JSON.stringify({
-        wait: {
-            runtime: "task.suspend", thread: "program", requires: "nothing",
-            reenters: true, fails: true, failslater: true, failsclose: true,
-            inputs: [
-                { keeps: false, calls: ["during"], accepts: "native" },
-                { keeps: true, calls: ["later"], accepts: "native" }
-            ]
-        }
-    }));
     writeFileSync(join(at, "src/main.ts"), `
 import { wait } from "./wait.js";
 function register(resume: owned<(error: owned<Error | null>) => void>): void { resume(null); }
@@ -809,11 +815,11 @@ export async function main(): Task<void> {
 
 test("claim marks a complete caught failure once and the mark survives a rethrow", () => {
     const at = placed("claim-report", "test/command/hello", []);
-    writeFileSync(join(at, "src/offers.ts"), "export declare function mark(report: mut<Error>): boolean;\n");
-    writeFileSync(join(at, "src/offers.rules.json"), JSON.stringify({
-        mark: { runtime: "failure.claim", fails: false, reenters: false, thread: "any",
-            requires: "nothing", inputs: [{ escapes: "no", writes: ["contents", "none"] }] }
-    }));
+    writeFileSync(join(at, "src/offers.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ runtime: "failure.claim", fails: false, reenters: false, thread: "any", requires: "nothing" }),
+    { report: native({ escapes: "no", writes: ["contents", "none"] }) });
+export declare function mark(report: mut<Error>): boolean;
+`);
     writeFileSync(join(at, "src/main.ts"), `import { mark } from "./offers";
 function first(problem: owned<Error>): void {
     let report = move(problem);
@@ -834,10 +840,10 @@ export function main(): void {
 
 test("the idle role selects the broker function without a separate native counter", () => {
     const at = placed("idle-broker", "test/command/hello", []);
-    writeFileSync(join(at, "src/timing.ts"), "export declare function count(): int64;\n");
-    writeFileSync(join(at, "src/timing.rules.json"), JSON.stringify({
-        count: { runtime: "loop.idle", fails: true, reenters: false, thread: "program", requires: "nothing", inputs: [] }
-    }));
+    writeFileSync(join(at, "src/timing.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ runtime: "loop.idle", fails: true, reenters: false, thread: "program", requires: "nothing" }));
+export declare function count(): int64;
+`);
     writeFileSync(join(at, "src/main.ts"), `import { count } from "./timing";
 export function main(): void { if (count() !== 73) throw new Error("counter"); }
 `);
@@ -901,14 +907,12 @@ export function main(): void {
 
 function slotClient(name) {
     const at = placed(name, "test/command/callbacks", []);
-    writeFileSync(join(at, "src/store.ts"), "export declare function slot<T>(make: owned<() => T>): Shared<T>;\n");
-    writeFileSync(join(at, "src/store.rules.json"), JSON.stringify({
-        slot: {
-            runtime: "loop.slot", callsThroughResult: "none", types: [{ takes: "any" }],
-            fails: true, reenters: true, thread: "program", requires: "nothing",
-            inputs: [{ keeps: false, calls: ["during"], accepts: "passes" }]
-        }
-    }));
+    writeFileSync(join(at, "src/store.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ runtime: "loop.slot", callsThroughResult: "none", types: [{ takes: "any" }],
+    fails: true, reenters: true, thread: "program", requires: "nothing" }),
+    { make: native({ keeps: false, calls: ["during"], accepts: "passes" }) });
+export declare function slot<T>(make: owned<() => T>): Shared<T>;
+`);
     return at;
 }
 
@@ -941,7 +945,7 @@ export function main(): void {
 
 test("an executor retires every live slot once and reports the last failure", () => {
     const at = slotClient("slot-ends");
-    for (const file of ["clock.ts", "clock.rules.json", "clock.mojo", "marks.mojo"]) {
+    for (const file of ["clock.ts", "clock.mojo", "marks.mojo"]) {
         cpSync(join("test/command/natives/src", file), join(at, "src", file));
     }
     writeFileSync(join(at, "src/main.ts"), `import { slot } from "./store";
@@ -1026,10 +1030,11 @@ export function main(): void {
 test("the reviewed scalar math overloads work on another thread and retain their preconditions", () => {
     const at = placed("math-worker", "test/command/callbacks", []);
     const entry = join(at, "src/main.ts");
-    const rules = join(at, "src/listener.rules.json");
-    const contract = JSON.parse(readFileSync(rules, "utf8"));
-    contract.listen.inputs[0].calls = ["during", "foreign"];
-    writeFileSync(rules, JSON.stringify(contract));
+    writeFileSync(join(at, "src/listener.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ fails: true, reenters: true, thread: "program", requires: "nothing" }),
+    { f: native({ keeps: true, calls: ["during", "foreign"], accepts: "native" }) });
+export declare function listen(f: owned<() => void>): void;
+`);
     const functions = ["sqrt", "cbrt", "exp", "log", "log2", "log10", "sin", "cos", "tan", "asin",
         "acos", "atan", "atan2", "sinh", "cosh", "tanh", "acosh", "asinh", "atanh", "expm1", "log1p"];
     const check = (module, names, body) => {
@@ -1061,8 +1066,8 @@ async function compilerSources(at) {
     const src = join(at, "src");
     const files = ["strings", "units", "ieee", "bitcast", "core", "bits", "wide"].map(name => "frontend/platform/" + name + ".ts");
     for (const path of [...files, "backend/src/platform/format.ts"]) {
-        const { text, rules } = sources.get(path);
-        assert.equal(rules, null, path);
+        const { text } = sources.get(path);
+        assert.doesNotMatch(text, /\bdeclare\s+function\b/, path);
         mkdirSync(dirname(join(src, path)), { recursive: true });
         writeFileSync(join(src, path), text);
     }

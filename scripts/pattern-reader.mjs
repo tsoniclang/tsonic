@@ -32,19 +32,9 @@ function checked(api, sources) {
         offset = end + 1;
     }
     for (const path of paths) {
-        const { text, rules } = sources.get(path);
+        const { text } = sources.get(path);
         api.addModule(project, instance, path, Buffer.from(text));
         for (const [, name] of text.matchAll(/ from "(\.[^"]+?)(?:\.js)?";$/gm)) paths.add(posix.join(posix.dirname(path), name) + ".ts");
-        if (rules === null) continue;
-        api.nameItems(project, instance, path, text);
-        for (const [name, { fails, requires, thread, inputs }] of Object.entries(rules)) {
-            const id = path + "#" + name;
-            api.nameItem(project, name, id);
-            api.stateFact(project, id, "whole", 0, "fails", fails ? "yes" : "no");
-            api.stateRequires(project, id, "whole", 0, requires, null);
-            api.stateThread(project, id, thread, 0);
-            if (inputs.some(input => Object.keys(input).length > 0)) throw new Error("A fact of an input that nobody states: " + id);
-        }
     }
     api.addRoot(project, instance, start);
     const { program, issue, limit, diagnostics } = api.checkSource(project);
@@ -91,7 +81,7 @@ function joined(texts) {
 export async function patternReader(api) {
     const sources = await commandSources();
     await onMojo(sources);
-    sources.set(start, { text, rules: null });
+    sources.set(start, { text });
     const program = checked(api, sources), options = api.createOptions();
     api.programEntries(program).forEach((_, position) => api.selectEntry(options, position));
     const { project, diagnostic } = api.emitMojo(program, options);

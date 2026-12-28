@@ -33,7 +33,7 @@ sources.get(main.slice(4)).text = await readFile(join(root, main), "utf8");
 const { source, library, requests } = installedSources(new Map([[node, join(root, "node_modules", node)]]), (instance, module) => {
     const row = sources.get(module.slice(4));
     if (!row) return null;
-    return { instance, module, bytes: Buffer.from(row.text), autoImport, named: row.rules === null ? null : row };
+    return { instance, module, bytes: Buffer.from(row.text), autoImport };
 });
 let modules = [], uses = [];
 const project = await collect(api, false, entries.map(([path]) => source(program, path)), {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, readdirSync } from "node:fs";
 import { join as pathOf } from "node:path";
 import test from "node:test";
 import { buildMojo, join, limited, scratch } from "../support/build.mjs";
@@ -17,8 +17,7 @@ export function pair(group) {
     const functions = [];
     if (group === "waits") {
         cpSync(new URL("clock.ts", source), pathOf(folder, "clock.ts"));
-        const facts = JSON.parse(readFileSync(new URL("clock.rules.json", source), "utf8")).tick;
-        functions.push({ module: "clock", id: "clock#tick", name: "tick", link: ["clock_turn", "", "tick"], looped: true, facts });
+        functions.push({ source: "clock.ts", name: "tick", link: ["clock_turn", "", "tick"], looped: true });
     }
     return compileFolder(folder, { library: true, functions });
 }
