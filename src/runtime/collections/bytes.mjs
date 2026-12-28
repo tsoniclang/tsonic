@@ -90,3 +90,11 @@ export function bytesFrom(data) { return makeBytes(copyPart(data, 0, data.length
 // The same for a library that has a list of any type. It knows an array of numbers and no bytes.
 export function copyNumbers(data, start, end) { return Array.from(data.subarray(start, end)); }
 export function bytesOfNumbers(list) { return makeBytes(Uint8Array.from(list)); }
+
+export function liveCount(sequence) { return sequence.count; }
+
+export function reserveAdditional(list, additional) {
+    const size = list.count + additional;
+    if (size > 0xffffffff) process.exit(1);
+    reserveBytes(list, size);
+}

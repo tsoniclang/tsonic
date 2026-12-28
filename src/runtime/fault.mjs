@@ -70,3 +70,18 @@ export function group(operation, site, start, end) { fault("Group", "The pattern
 // A copy of a member that has none. The compiler has excluded it, so this is a mistake in the output.
 export function uncopied() { throw new Error("Internal error: this member of a union has no copy"); }
 export function reentry(operation, site, start, end) { fault("LockReentry", "The lock is already held", operation, site, start, end); }
+
+export function code8(code, ...site) {
+    if (code > 0x7f) conversion(...site);
+    return code;
+}
+
+export function code16(code, ...site) {
+    if (code > 0xffff) conversion(...site);
+    return code;
+}
+
+export function character(code, ...site) {
+    if (code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) conversion(...site);
+    return code;
+}
