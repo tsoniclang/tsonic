@@ -71,14 +71,23 @@ export class ClassType {
     readonly hidden: boolean;
     readonly drop: boolean;
     readonly finish: boolean;
+    readonly arguments: (TypeReference | null)[];
+    private readonly declaration: uint32;
 
     private constructor(fields: owned<FieldAst[]>, construction: owned<ConstructorAst | null>,
-        hidden: boolean, drop: boolean, finish: boolean) {
+        hidden: boolean, drop: boolean, finish: boolean,
+        args: owned<(TypeReference | null)[]>, declaration: uint32) {
         this.fields = move(fields);
         this.construction = move(construction);
         this.hidden = hidden;
         this.drop = drop;
         this.finish = finish;
+        this.arguments = move(args);
+        this.declaration = declaration;
+    }
+
+    sameDeclaration(other: ClassType): boolean {
+        return this.declaration === other.declaration;
     }
 }
 
