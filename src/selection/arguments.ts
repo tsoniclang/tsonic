@@ -64,7 +64,7 @@ function missing(program: Program, layout: Layout, row: ClassLayout, id: string,
     const count = program.types.argumentCount(row.type);
     for (let i: uint32 = 0; i < count; i += 1) {
         const type = program.types.argument(row.type, i);
-        if (layout.releasing.requiresPlan(type)) {
+        if (links.stores(id) && layout.releasing.requiresPlan(type)) {
             return concat(concat(row.name, " cannot hold "), concat(shown(program, type), " with a planned release. Keep the owner in Tsonic"));
         }
     }
@@ -100,7 +100,7 @@ function functionProblem(program: Program, layout: Layout, position: uint32, sit
     const role = site.rules.effects.runtime;
     if (role !== null && (role === "task.spawn" || role === "thread.spawn")) return workerProblem(program, layout, site);
     if (site.signature.receiver && site.signature.inputs.count === 2) {
-        const grant = site.rules.input(0).bound;
+        const grant = site.rules.input(1).bound;
         if (grant !== null && grant.same(boundReceiver)) return workerProblem(program, layout, site);
     }
     for (let i: uint32 = 0; i < rowCount(links.required); i += 1) {

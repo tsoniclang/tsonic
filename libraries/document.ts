@@ -9,6 +9,7 @@ import { ObjectValue, Value, jsonOf } from "@command/package/metadata";
 export class DocInput {
     readonly name: string;
     readonly type: string;
+    readonly path: string;
     readonly convention: string;
     readonly passing: string;
     // Whether a call can leave it out.
@@ -17,6 +18,7 @@ export class DocInput {
     constructor(row: ObjectValue) {
         this.name = row.text("name");
         this.type = row.text("type");
+        this.path = row.text("path");
         this.convention = row.text("convention");
         this.passing = row.text("passingKind");
         this.given = row.text("default") !== "";
@@ -83,9 +85,11 @@ export class DocFunction {
 }
 
 export class DocField {
+    readonly path: string;
     readonly name: string;
     readonly type: string;
     constructor(row: ObjectValue) {
+        this.path = row.text("path");
         this.name = row.text("name");
         this.type = row.text("type");
     }
@@ -131,11 +135,27 @@ export class DocModule {
     readonly path: string;
     // Local type references in the document use the original module name.
     readonly declared: string;
+    readonly tokens: Map<string, string>;
     readonly functions: DocFunction[];
     readonly structs: DocStruct[];
 
     constructor(path: string, row: ObjectValue, callbacks: Set<string>, source: string) {
         this.declared = path;
+        let tokens = new Map<string, string>();
+        for (const trait of row.list("traits")) {
+            if (!is<ObjectValue>(trait)) continue;
+            const key = `/${path}/${trait.text("name")}`;
+            if (!callbacks.has(key)) continue;
+            const methods = functionsOf(trait, callbacks);
+            if (methods.count !== 1) continue;
+            const method: borrow<DocFunction> = methods[0];
+            if (method.name !== "invoke" || !method.raises || method.waits || method.fixed
+                || method.inputs.count !== 3 || method.result !== "" || method.inputs[0].name !== "self") continue;
+            if (method.inputs[1].path !== "/tsonic_runtime/loop/Loop" || method.inputs[1].convention !== "mut") continue;
+            const token: borrow<DocInput> = method.inputs[2];
+            if (token.convention === "imm" && token.path === `/${path}/${token.type}`) tokens.set(key, token.type);
+        }
+        this.tokens = move(tokens);
         this.path = source.isEmpty ? path : source;
         this.functions = functionsOf(row, callbacks);
         let structs: DocStruct[] = [];

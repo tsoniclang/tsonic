@@ -2,11 +2,11 @@
 // Not here: the calls of the shared command (`command/describe`), what one overload is in Tsonic (`overloads`).
 // Design: LLD 06 sections 4 to 6 and 14.
 import { dirname } from "node:path";
-import { DocFunction, DocModule, DocStruct, documentOf } from "./document";
+import { DocFunction, DocInput, DocModule, DocParameter, DocStruct, documentOf } from "./document";
 import { find, Installation } from "./find";
 import { Omission } from "./forms";
 import { freeName, functionId, modulePath } from "./homes";
-import { Before, NativeLink, Requirement } from "./links";
+import { Before, CallbackLink, NativeLink, Requirement } from "./links";
 import { CallForm, Overload, overloadsOf, scalarCasts, scalarKeeps } from "./overloads";
 import { independent, needsNothing, pinned, scalarCast, scalarKeep } from "./standard";
 import { contentOf, runtime, searched } from "./tool";
@@ -22,10 +22,12 @@ export class DescribedFunction {
     readonly condition: string | null;
     readonly anyThread: boolean;
     readonly resultKind: boolean;
+    boundary: string;
 
     constructor(home: string, row: DocFunction, overload: Overload, version: string, method: boolean) {
         this.id = functionId(home, row.signature, overload.form);
         this.resultKind = overload.resultKind;
+        this.boundary = "";
         this.name = freeName(row.name);
         this.native = `${home}.${row.name}`;
         const prefix = !method ? "export declare function " : row.fixed ? "static " : "";
@@ -58,8 +60,10 @@ export class HandleLink implements ImplicitlyCopyable {
     readonly id: string;
     readonly module: string;
     readonly name: string;
+    phantom: boolean;
 
     constructor(module: string, name: string) {
+        this.phantom = false;
         this.id = `${module}#type#${name}`;
         this.module = module;
         this.name = name;
@@ -282,7 +286,9 @@ export class Descriptions {
             if (file.count !== 1) return new NotFound(`Mojo did not describe ${specifier} as a module`);
             const library = new Library(identity, move(file));
             this.modules.set(module, new DescribedModule(instance, module, identity, specifier));
-            for (const name of names) describe(library, module, name, this.modules, reader);
+            for (const name of names) {
+                if (!boundedSource(library.modules[0], name, this.modules[module], reader)) describe(library, module, name, this.modules, reader);
+            }
             return instance;
         } catch (error) {
             return new NotFound(`Mojo cannot read ${specifier}. ${error.message}`);
@@ -425,4 +431,100 @@ function describeFunctions(specifier: string, home: DocModule, name: string, mod
             }
         }
     }
+}
+
+// §37. Match the documented calling convention. Only the checked declaration can grant a region.
+function boundedMethod(row: DocFunction, generic: boolean): string {
+    if (row.fixed || row.waits || row.inputs.count === 0 || row.inputs[0].name !== "self" || row.result !== "") return "";
+    if (generic && row.inputs.count === 1 && row.parameters.count === 0 && !row.raises) return "notify";
+    if (row.inputs.count !== 2 || !row.raises || row.inputs[1].given || row.parameters.count !== 1) return "";
+    const parameter: borrow<DocParameter> = row.parameters[0];
+    if (!parameter.inferred) return "";
+    const value: borrow<DocInput> = row.inputs[1];
+    if (!generic && parameter.path === "/tsonic_runtime/task/Transfer" && value.type === parameter.name && value.convention === "var") return "receiver";
+    if (!generic || parameter.bound !== "Bool" || value.path !== "/tsonic_runtime/mutex/Guard" || value.convention !== "mut") return "";
+    const form = value.type.split(" ").join("");
+    return form === `Guard[Self.T,Read,${parameter.name}]` || form === `Guard[T,Read,${parameter.name}]` ? "exclusive" : "";
+}
+
+function boundedHandle(home: DocModule, row: DocStruct, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
+    if (!row.movable || !row.deinitable || row.parameters.count > 1) return false;
+    const generic = row.parameters.count === 1;
+    if (generic && (row.parameters[0].name !== "T" || row.parameters[0].bound !== "Movable" || row.fields.count !== 1
+        || row.fields[0].path !== "/tsonic_runtime/mutex/WaitSet")) return false;
+    let names = new Set<string>();
+    let matched = false;
+    for (const method of row.functions) {
+        if (method.name.startsWith("_")) continue;
+        const form = boundedMethod(method, generic);
+        if (form === "" || !names.add(method.name)) return false;
+        if (form !== "notify") matched = true;
+    }
+    if (!matched) return false;
+    let link = new HandleLink(home.path, row.name);
+    link.phantom = generic;
+    let item = new DescribedHandle(link);
+    for (const method of row.functions) {
+        if (method.name.startsWith("_")) continue;
+        const form = boundedMethod(method, generic);
+        const text = form === "receiver" ? "(job: owned<() => void>): void" : form === "exclusive" ? "(g: mut<Guard<T>>): void" : "(): void";
+        const overload = new Overload(text, form, [], [], false);
+        let described = new DescribedFunction(`${home.path}.${row.name}`, method, overload, "", true);
+        described.boundary = form;
+        let native = linked(described.id, home.path, method, row.name, overload);
+        native.boundary = form;
+        for (const input of method.inputs) native.conversions.add("");
+        native.conversions.add("");
+        reader.links.add(move(native));
+        item.methods.add(move(described));
+    }
+    reader.handles.add(link);
+    module.first.set(row.name, link.id);
+    module.handles.set(row.name, move(item));
+    return true;
+}
+
+function boundedFunction(home: DocModule, row: DocFunction, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
+    if (!row.raises || row.waits || row.parameters.count === 0 || !row.parameters[0].inferred || row.inputs.count === 0) return false;
+    const trait = row.parameters[0].callback;
+    const fresh = home.tokens.has(trait);
+    const first: borrow<DocInput> = row.inputs[0];
+    let text: string;
+    if (fresh) {
+        if (row.parameters.count !== 1 || row.inputs.count !== 2 || row.result !== "" || first.path !== "/tsonic_runtime/loop/Loop"
+            || first.convention !== "mut" || row.inputs[1].convention !== "imm" || row.inputs[1].type !== row.parameters[0].name) return false;
+        text = `(body: (s: ${freeName(home.tokens[trait])}) => void): void`;
+    } else {
+        if (row.parameters.count !== 2 || row.inputs.count !== 1 || first.path !== "/tsonic_runtime/mutex/Mutex" || first.convention !== "ref"
+            || row.parameters[0].bound !== "Movable" || !row.parameters[1].inferred || row.parameters[1].bound !== "Bool") return false;
+        const payload = row.parameters[0].name;
+        if (first.type.split(" ").join("") !== `Mutex[${payload},${row.parameters[1].name}]`) return false;
+        const result = row.result.split("[")[0];
+        if (row.resultPath !== `/${home.declared}/${result}` || row.result !== `${result}[${payload}]`) return false;
+        text = `<T>(mutex: Mutex<T>): ${freeName(result)}<T>`;
+    }
+    const form = fresh ? "fresh" : "mutex";
+    const overload = new Overload(text, form, [], [], false);
+    let described = new DescribedFunction(home.path, row, overload, "", false);
+    described.boundary = form;
+    let link = new NativeLink(described.id, home.path, "", row, new Before(fresh ? 1 : 0, fresh, ""));
+    link.boundary = form;
+    link.conversions.add("");
+    link.conversions.add("");
+    if (fresh) link.callbacks.add(new CallbackLink(0, home.path, row.parameters[0].bound));
+    reader.links.add(move(link));
+    module.first.set(row.name, described.id);
+    module.functions.add(move(described));
+    return true;
+}
+
+function boundedSource(home: DocModule, name: string, module: mut<DescribedModule>, reader: mut<Reader>): boolean {
+    if (name.isEmpty || name.startsWith("_")) return false;
+    let matches: uint32 = 0;
+    for (const row of home.structs) if (row.name === name) matches += 1;
+    for (const row of home.functions) if (row.name === name) matches += 1;
+    if (matches !== 1) return false;
+    for (const row of home.structs) if (row.name === name) return boundedHandle(home, row, module, reader);
+    for (const row of home.functions) if (row.name === name) return boundedFunction(home, row, module, reader);
+    return false;
 }

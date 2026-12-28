@@ -66,7 +66,9 @@ function module(row: DescribedModule, answer: mut<Answer>): void {
         const handle: borrow<DescribedHandle> = entry.value;
         const id = handle.link.id;
         const native = `${row.module}.${handle.link.name}`;
-        answer.type(id, handle.name, native, `export declare class ${handle.name}`);
+        const parameters = handle.link.phantom ? "<T>" : "";
+        answer.type(id, handle.name, native, `export declare class ${handle.name}${parameters}`);
+        if (handle.link.phantom) answer.fact(id, "type", 0, "takes", "any");
         answer.fact(id, "whole", 0, "category", "owner");
         answer.fact(id, "whole", 0, "release", "platform");
         for (const item of handle.methods) declare(item, true, answer);
@@ -89,6 +91,8 @@ function declare(row: DescribedFunction, method: boolean, answer: mut<Answer>): 
     else answer.item(row.id, row.name, row.native, row.text);
     answer.fact(row.id, "whole", 0, "fails", row.fails ? "yes" : "no");
     answer.thread(row.id, row.anyThread ? "any" : "program", 0);
+    // A native signature constrains a binding. The trusted marker alone supplies its grants.
+    if (row.boundary === "mutex") answer.fact(row.id, "type", 0, "takes", "any");
     if (row.resultKind) answer.fact(row.id, "type", 0, "takes", "plain");
     if (row.condition === null) answer.requires(row.id, "whole", 0, "nothing", null);
     else answer.requires(row.id, "whole", 0, "text", row.condition);

@@ -20,6 +20,7 @@ function supply(options: mut<MojoOptions>, row: NativeLink): void {
     for (const conversion of row.conversions) linkValue(options, conversion);
     for (const callback of row.callbacks) linkCallback(options, callback.input, callback.module, callback.trait);
     linkNeeds(options, row.raises, row.looped, row.state);
+    if (!row.boundary.isEmpty) options.links.boundary(row.boundary);
 }
 
 // One declaration may have several applications with distinct result types.
@@ -33,7 +34,10 @@ function parameters(options: mut<MojoOptions>, found: NativeLink, position: uint
 }
 
 export function supplied(program: Program, order: OutputOrder, options: mut<MojoOptions>, reader: Reader): void {
-    for (const row of reader.handles) linkClass(options, row.id, row.module, row.name);
+    for (const row of reader.handles) {
+        linkClass(options, row.id, row.module, row.name);
+        if (row.phantom) options.links.unstored(row.id);
+    }
     let needed = new Map<string, uint32>();
     for (let i: uint32 = 0; i < reader.links.count; i += 1) {
         const row: borrow<NativeLink> = reader.links[i];

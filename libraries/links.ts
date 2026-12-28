@@ -46,6 +46,7 @@ export class Requirement {
 
 export class NativeLink {
     required: Requirement[];
+    boundary: string;
     callbacks: CallbackLink[];
     readonly id: string;
     // The module that defines it, for example `std.math.math`.
@@ -62,6 +63,7 @@ export class NativeLink {
     readonly state: string;
 
     constructor(id: string, module: string, owner: string, row: DocFunction, before: Before) {
+        this.boundary = "";
         this.callbacks = [];
         this.required = [];
         this.id = id;

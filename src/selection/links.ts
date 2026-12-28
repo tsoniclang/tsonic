@@ -11,6 +11,7 @@ import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type o
 import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
+import { boundExclusiveGuard, boundFresh, boundReceiver } from "@source/external";
 import { Supply } from "@program/targets/supply";
 import { kindAsyncSequence, kindCallable } from "@types/domains/domains";
 import type { External } from "@program/rows/boundary";
@@ -166,6 +167,8 @@ export function argument(program: Program, site: External, bound: TypeBound): Ty
 // The links that the caller gives, each with the id of its function or class.
 export class SuppliedLinks {
     private archives: PairIndex;
+    private signatures: List<string>;
+    private phantom: TextIndex;
     bounds: List<Bound>;
     required: List<TypeBound>;
     explicit: PairIndex;
@@ -178,6 +181,8 @@ export class SuppliedLinks {
 
     constructor() {
         this.archives = new PairIndex();
+        this.signatures = createList<string>();
+        this.phantom = new TextIndex(0xffff_fff0);
         this.bounds = createList<Bound>();
         this.required = createList<TypeBound>();
         this.explicit = new PairIndex();
@@ -208,6 +213,7 @@ export class SuppliedLinks {
     }
 
     add(this: mut<SuppliedLinks>, id: string, module: string, owner: string | null, name: string): void {
+        appendRow(this.signatures, "");
         appendRow(this.ids, id);
         appendRow(this.rows, new FunctionLink(module, owner, name, this.conversions.count(), nothing));
     }
@@ -216,6 +222,28 @@ export class SuppliedLinks {
         const count = rowCount(this.rows);
         if (count === 0) throw new Error("A callback needs a function link");
         appendRow(this.bounds, new Bound(count - 1, input, trait));
+    }
+
+    // A documented wait set has only the runtime set. The type parameter has no stored value.
+    unstored(this: mut<SuppliedLinks>, id: string): void {
+        if (this.phantom.intern(id) === null) throw new Error("Too many native wait sets");
+    }
+
+    stores(id: string): boolean { return this.phantom.lookup(id) === null; }
+
+    boundary(this: mut<SuppliedLinks>, form: string): void {
+        replaceRow(this.signatures, rowCount(this.signatures) - 1, form);
+    }
+
+    compatible(position: uint32, site: External): boolean {
+        const form = rowAt(this.signatures, position);
+        const first: uint32 = site.signature.receiver ? 1 : 0;
+        if (site.signature.inputs.count === first) return form === "" || form === "notify";
+        const grant = site.rules.input(first).bound;
+        if (grant === null) return form === "" || form === "mutex";
+        if (grant.same(boundFresh)) return form === "fresh";
+        if (grant.same(boundReceiver)) return form === "receiver";
+        return grant.same(boundExclusiveGuard) && form === "exclusive";
     }
 
     // The next conversion of the last function: one for each input, then one for the result.
@@ -542,6 +570,9 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
         if (supply.repeated(position)) return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, use.origin));
         if (program.types.kind(program.external(id).signature.result).same(kindAsyncSequence)) {
             return new Refusal("MOJO_LINK", "A native AsyncSequence result needs a pending item and a close protocol", siteOf(program, use.origin));
+        }
+        if (!supplied.compatible(found, program.external(id))) {
+            return new Refusal("MOJO_LINK", "The checked input grant and the native signature disagree", siteOf(program, use.origin));
         }
         result.add(id, rowAt(supplied.rows, found));
         if (!result.parameters(program, id, supplied)) {
