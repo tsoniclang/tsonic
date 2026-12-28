@@ -214,7 +214,7 @@ export class Writer {
         const action = is<Call>(op) ? launch(tree, this.ending, program, id, filled) : filled;
         const errors = is<Call>(op) && this.ending.inputs.at(id.position) === 2 && !code.fails(id)
             ? this.ending.shortened(id) : starts(code, id, wayFailed);
-        if (errors.count() !== 0) {
+        if (errors.count() !== 0 && !(is<Call>(op) && this.frame.layout.deliveries.plain(program, code, op))) {
             const completes = starts(code, id, wayCompleted).count() !== 0;
             const failed = completes && this.ending.propagates(errors) ? null : this.ending.block(tree, errors, false);
             const output = tree.addStatement(action);

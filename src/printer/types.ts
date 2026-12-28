@@ -72,9 +72,9 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(", ");
         printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
     }
-    out.text(") -> Result<");
+    out.text(row.plain ? ") -> " : ") -> Result<");
     printType(out, tree, row.result);
-    out.text(", tsonic_runtime::Failure>>;");
+    out.text(row.plain ? ">;" : ", tsonic_runtime::Failure>>;");
 }
 
 // The API describes a type by its public alias, even when the internal

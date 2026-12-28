@@ -336,8 +336,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text(decimal(i));
     }
     out.text("| ");
-    const effect = row.effect;
-    openCall(out, effect);
+    if (!row.plain) openCall(out, row.effect);
     out.text(row.path);
     out.text("(");
     if (capture !== null) out.text("_env.cast()");
@@ -347,7 +346,7 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text(decimal(i));
     }
     out.text(")");
-    closeCall(out, effect);
+    if (!row.plain) closeCall(out, row.effect);
     out.text(", release: tsonic_runtime::function::");
     if (capture === null) out.text("nothing");
     else {
@@ -357,6 +356,11 @@ function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture
         out.text(">");
     }
     out.text(" }) }");
+}
+function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
+    if (fails === null) return;
+    if (!fails) out.text(".expect(\"verified infallible call\")");
+    else if (propagate) out.text("?");
 }
 function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolean): void {
     const raw = rawPlace(tree, row.callee);
@@ -369,8 +373,7 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
     out.text(") } }");
-    if (!row.fails) out.text(".expect(\"verified infallible call\")");
-    else if (propagate) out.text("?");
+    callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
     out.text("(");
@@ -383,8 +386,7 @@ function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolea
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
     out.text(")");
-    if (!row.fails) out.text(".expect(\"verified infallible call\")");
-    else if (propagate) out.text("?");
+    callResult(out, row.fails, propagate);
 }
 function common(out: mut<Writer>, tree: Tree, row: Common): void {
     // A loan enum already holds pointers to the original payloads.

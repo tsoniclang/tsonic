@@ -106,9 +106,9 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         out.text(": ");
         printType(out, tree, tree.types.at(tree.types.item(item.inputs, n)));
     }
-    out.text(") -> Result<");
+    out.text(item.plain ? ") -> " : ") -> Result<");
     printType(out, tree, item.result);
-    out.text(", tsonic_runtime::Failure>");
+    if (!item.plain) out.text(", tsonic_runtime::Failure>");
     if (dispatch) {
         out.text(" { match *self { ");
         for (let arm: uint32 = 0; arm < 2; arm += 1) {
@@ -132,7 +132,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
         return;
     }
     out.text(" { ");
-    openCall(out, call.effect);
+    if (!item.plain) openCall(out, call.effect);
     if (call.contract) out.text("unsafe { ");
     out.text(call.path);
     out.text(item.receiver === "owned" ? "(*self" : "(self");
@@ -142,7 +142,7 @@ function method(out: mut<Writer>, tree: Tree, row: Trait, i: uint32, dispatch: b
     }
     out.text(")");
     if (call.contract) out.text(" }");
-    closeCall(out, call.effect);
+    if (!item.plain) closeCall(out, call.effect);
     out.text(" }");
 }
 

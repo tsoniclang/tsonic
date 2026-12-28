@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { application, build, execute } from "../support/build.mjs";
+import { emit } from "./source.mjs";
+
+function checked(source, executable = true) {
+    const { project, diagnostic } = emit(source, executable);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    return { types, project, code: project.files.map(file => file.text).join("\n") };
+}
+
+function run(project) {
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+}
+
+test("private deliveries keep arrows and each method independent", () => {
+    const { project, types, code } = checked(`
+interface Source { read(): int32; fail(): int32; }
+class First implements Source {
+    read(): int32 { return 3; }
+    fail(): int32 { throw new Error("first"); }
+}
+class Second implements Source {
+    read(): int32 { return 4; }
+    fail(): int32 { return 5; }
+}
+function apply(f: () => int32): int32 { return f(); }
+function read(x: Source): int32 { return x.read(); }
+function fail(x: Source): int32 { return x.fail(); }
+function plain(): int32 { return 6; }
+export function main(): void {
+    const n = read(new First());
+    const capture = (): int32 => n;
+    if (apply(capture) !== 3 || apply(plain) !== 6 || read(new Second()) !== 4) throw new Error("plain");
+    if (fail(new Second()) !== 5) throw new Error("second");
+    try { fail(new First()); } catch (error) { return; }
+    throw new Error("missed failure");
+}`);
+    assert.match(types, /Function<unsafe fn\(\*mut \(\)\) -> i32>;/);
+    assert.match(types, /fn call_0\(&self\) -> i32;/);
+    assert.match(types, /fn call_1\(&self\) -> Result<i32,/);
+    assert.doesNotMatch(code, /expect\("verified infallible call"\)/);
+    run(project);
+});
+
+for (const order of ["plain, fails", "fails, plain"]) {
+    test("mixed private deliveries in order " + order, () => {
+        const { types } = checked(`
+function plain(): int32 { return 6; }
+function fails(): int32 { throw new Error("failed"); }
+function both(x: () => int32, y: () => int32): void { x(); y(); }
+export function main(): void { both(` + order + `); }`);
+        assert.match(types, /Function<unsafe fn\(\*mut \(\)\) -> Result<i32,/);
+    });
+}
+
+test("boundary deliveries and task starts retain the failure convention", () => {
+    for (const entry of [
+        "export function take(f: () => int32): int32 { return f(); } export function run(): int32 { return take(one); }",
+        "export function give(): () => int32 { return one; }"
+    ]) {
+        const arrow = checked("function one(): int32 { return 1; } " + entry, false);
+        assert.match(arrow.types, /Function<unsafe fn\(\*mut \(\)\) -> Result<i32,/);
+    }
+    const boundary = checked(`
+export interface Source { read(): int32; }
+class First implements Source { read(): int32 { return 1; } }
+export function read(x: Source): int32 { return x.read(); }
+export function run(): int32 { return read(new First()); }`, false);
+    assert.match(boundary.types, /fn call_0\(&self\) -> Result<i32,/);
+    const task = checked(`
+async function start(): Task<int32> { return 3; }
+export function run(): Task<int32> {
+    const f: () => Task<int32> = start;
+    return f();
+}`, false);
+    assert.match(task.types, /Function<unsafe fn\(\*mut \(\)\) -> Result</);
+    assert.match(task.code, /call: \|_env\| tsonic_runtime::task::begin/);
+});
+
+test("a private call keeps a failure from release at the end of its scope", () => {
+    const { project, types } = checked(`
+function* numbers(fail: owned<boolean>): Sequence<int32> {
+    try { yield 2; yield 3; }
+    finally { if (fail) throw new Error("end"); }
+}
+function read(f: () => int32): int32 {
+    for (const n of numbers(true)) { if (n === 2) return f(); }
+    return 0;
+}
+export function main(): void {
+    try { read((): int32 => 4); } catch (error) { return; }
+    throw new Error("missed release");
+}`);
+    assert.match(types, /Function<unsafe fn\(\*mut \(\)\) -> i32>;/);
+    run(project);
+});

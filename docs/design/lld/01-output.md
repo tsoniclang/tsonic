@@ -51,6 +51,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         attributes.ts         resolve requested markers by identity
         box.ts                types that contain themselves, and which arm of a union is in a block
         class.ts              the struct of a class or a record: fields, what is derived
+        deliveries.ts         result convention of each selected callable type and interface requirement
         environment.ts        the environment of each closure: in the frame or in a block
         layout.ts             the answers of all files
         loan.ts               choose the form under the checked access and support
@@ -290,6 +291,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         prefix.test.mjs       explicit copies and permitted reuse
         propagation.test.mjs  bare errors, handlers and cleanup from part 4 section 5
         members.test.mjs      local constructors, method placement, loans and indirect delivery
+        deliveries.test.mjs   plain and fallible private tables, public contracts and release
         output.test.mjs
         spelling.test.mjs     reserved names, nested operators and exact literals
         source.mjs            shared source to Rust output helper

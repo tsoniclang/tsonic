@@ -26,13 +26,14 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     const program: borrow<Program> = forms.program;
     const target = row.target;
     const count = program.types.parameterCount(row.type);
+    const direct = forms.layout.deliveries.arrow(row.type);
     if (is<Id<InstanceKey>>(target)) {
         const instance: borrow<Instance> = program.instance(target);
         const path = routinePath(forms.layout.routines.at(target));
-        return new FunctionValue(arrowPath(row.type), path, count, invocationEffect(forms, instance));
+        return new FunctionValue(arrowPath(row.type), path, count, invocationEffect(forms, instance), direct);
     }
     const external = program.external(target);
-    return new FunctionValue(arrowPath(row.type), concat("crate::", externalName(target)), count, external.rules.effects.mayFail);
+    return new FunctionValue(arrowPath(row.type), concat("crate::", externalName(target)), count, external.rules.effects.mayFail, direct);
 }
 
 function effect(forms: Forms, form: BodyForm, fails: boolean, result: TypeId, origin: Origin): TaskStart | boolean {

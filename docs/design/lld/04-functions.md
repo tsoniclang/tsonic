@@ -220,7 +220,7 @@ Each function type of the output has a name in `tsonic_types.rs`:
     each(rows, &add)?;
 
 - Rust promotes each constant `&Code { … }` to static storage. Use the runtime's borrowed `call()` and `environment()` accessors for indirect calls.
-- Erased adapters may always return Result. Use `fails(operation)` at the call. An end proof does not prove call success.
+- Use the table convention below. On a fallible table use `fails(operation)` at the call. An end proof does not prove call success.
 - `dyn FnMut` would require exclusive access to the handle on every call. Borrow the handle and use the checked access to each capture.
 - **A declared function as a value** gets a small function with the environment as an input that it does not use. `emit/adapters/plain` writes the adapter in the promoted table. That of a function of a library has the conversions of a direct call.
   A declared function or a captureless arrow uses `Function::plain`.
@@ -236,13 +236,39 @@ Each function type of the output has a name in `tsonic_types.rs`:
 - Build environment fields from Capture.value in order. Capture.source provides provenance only. For `let f=move(()=>n); n=9` transfer the prepared old n. Use the closure owner's module. Keep fields addressable while active, with part 3's storage for partial moves and replacements.
 - Use local capture storage only with part 24 `inside` and a stable Rust lifetime through every use. Otherwise allocate. In `for(const n of rows) last=()=>n` preserve both environments until Install. End captures last first and free storage, queuing recursive ends on the current stack.
 
+### R2. Private call tables
+
+In `layout/deliveries` choose a single result convention for each closed
+callable type and for each requirement of a closed interface. Use the
+selected bodies, reached closure builds, selected callable constants
+and selected deliveries. Require at least one producer. A fallible
+producer rules out a plain result regardless of visitation order. A
+synchronous body contributes its verified effect, an external its checked
+call rule. Starting a task can fail. Creating a sequence does not step it.
+Keep `Result` for every type crossing the program boundary in either
+direction and every callback passed to a runtime builtin expecting it.
+An absent producer or unknown origin cannot prove a plain result.
+
+In `layout/layout` keep this decision for the whole emission. Use it
+for the type, each adapter, and each indirect call. In `emit/types/arrow`
+and `interface`, `emit/adapters/plain`, `emit/operations/closure` and
+`call`, pass the same answer through `tree/item` and `tree/expression`
+to `printer/types`, `struct` and `code`. Use a plain result without
+`Ok` or an unwrap for an infallible table. In `emit/body` omit only the
+impossible invocation failure branch of a plain table. Keep the call at
+its checked position, all normal transfers, shortened input ends, release
+failures and later task and sequence effects. The shared verifier owns body
+effects. Do not narrow a body, direct call, export or manifest on the
+strength of a Rust table decision. Test mixed deliveries in either order,
+private and external types, captures, slots with different effects, task
+starts, and failure during release in `test/output/deliveries.test.mjs`.
+
 ## 7. Interface values
 
 A reachable interface has a Rust trait in `tsonic_types`. A reachable
 `Delivery` supplies one implementation per concrete type. Its functions
 are in slot order. Each slot takes its closed signature from the requirement, including the receiver mode and origins. The adapters
-accept references for borrowed receivers. An owned slot takes `self: Box<Self>` and moves `*self` into the implementation once. The box then releases its allocation. Adapters wrap infallible
-results in `Ok`. The implementation selects the call convention for its slot, just as a function value does. An async implementation starts its task on the current loop with the release policy of its output. A generator hands back its sequence without stepping it. In either case the body can fail later, at the wait or step. A synchronous function returning the same task type already supplies the task and starts nothing in the adapter. The following example uses an infallible cleanup.
+accept references for borrowed receivers. An owned slot takes `self: Box<Self>` and moves `*self` into the implementation once. The box then releases its allocation. Only a slot returning `Result` wraps an infallible implementation in `Ok`. Use the convention in section 6 for declarations, concrete deliveries and slice dispatch alike. An async implementation starts its task on the current loop with the release policy of its output. A generator hands back its sequence without stepping it. In either case the body can fail later, at the wait or step. A synchronous function returning the same task type already supplies the task and starts nothing in the adapter. The following example uses a public trait and an infallible cleanup.
 
     pub trait View_1 {
         fn call_0(&self) -> Result<f64, Failure>;
