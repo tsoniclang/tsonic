@@ -1840,6 +1840,20 @@ where all such classes remain nominal.
 
 ### Service demand evidence
 
+Files below are relative to `common/src`. The Rust service producer
+uses the same owners as Rust callers. Its platform exposes individual
+OS operations. The managed and Mojo clients can instead call the
+assembled service through the ordinary re-export.
+
+| Ordinary file and operation | Rust file and reason for the difference |
+| --- | --- |
+| `child_process/system.ts` forwards launch, signal and reap. | `child_process/system.rust.ts` combines the Rust provider’s PID, separate pipe files and exit monitor. Serialize status collection and signalling, reap an abandoned PID once, and expose the files before endpoint adoption for the service. |
+| `fs/source.ts` forwards watch creation and polling. | `fs/source.rust.ts` owns the notification file, subscriptions, paths and pending removals. The Rust provider returns individual inotify or kqueue events. Track reused identifiers, scan changed directories and translate events to relative names under the watch lock. |
+| `os/host.ts` forwards VM, CPU and interface samples. | `os/host.rust.ts` keeps one Mach host port per process for the Rust sampling calls. The Rust interface walker yields an address at a time. Assign one index to each interface name in that snapshot. |
+| `process/host.ts` forwards mask access and signal subscription and release. | `process/host.rust.ts` serializes process-wide mask changes and reads Linux status without changing the mask. The Rust provider exposes signal slots and raw files. Keep the slots alive across handler restoration and return a descriptor for the service or an endpoint for local callers. |
+| `collections/seed.ts` uses a fixed seed and scalar iteration during evaluation. | `collections/seed.rust.ts` obtains a process seed from the Rust host and delegates mixing to the shared block reader over UTF-8 bytes. Evaluation has no host randomness. |
+| `text/units.ts` walks scalar boundaries using UTF-16 source units in evaluation. | `text/units.rust.ts` re-exports native access, slicing and scalar construction and selects UTF-8 byte offsets because Rust strings use UTF-8. |
+
 For process masks and signals, machine samples, child processes and
 filesystem watches, the C# and Mojo callers import one relative owner.
 Record both targets and that exact relative path in each demand. Resolve
