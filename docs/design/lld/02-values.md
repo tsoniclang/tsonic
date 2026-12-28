@@ -201,7 +201,7 @@ For `s=s+s` perform the second read at its checked cut. Take `canGive` as suppli
 
 **`Position`** has the text and the offset in bytes. A position is at a character boundary. Before the end of a valid text, the first byte alone gives the width of that character. `nextplace`, `offset16` and `place16` use that width. Only a four-byte character takes two units of UTF-16, and the offset between those units gives no position. Reading the code still decodes the character. A position of an unequal text fails with the fault of the language. Mojo `String` equality checks the two lengths and accepts the same address immediately. At equal lengths but different addresses it compares the bytes.
 
-| Operation | Form, all in `runtime/text/position` |
+| Operation | Form in `runtime/text/position` or the typed text writer |
 | --- | --- |
 | `start`, `end` | the text with the offset 0 or its count of bytes |
 | `find`, `findLast` | Use `String.find` with the starting byte for a forward search. Inline the conversion of its result into an optional position so that a following slice can see its text. Check the starting position first when supplied. Search backward for `findLast`. Both give a position or `None`. |
@@ -209,6 +209,19 @@ For `s=s+s` perform the second read at its checked cut. Take `canGive` as suppli
 | `next`, `previous` | the offset moves by the bytes of one character; `None` at the end or the start |
 | `code` | the character at the offset, or `None` at the end |
 | `offset16`, `at16` | a count from the beginning of the text |
+| `offset8` | Check `ownplace` at the original call first. Return the stored byte index as a `UInt32`. |
+| `at8` | At a UTF-8 boundary return the original string and its byte index as an optional position. Else return absence. |
+
+For shared part 18 the typed writer uses
+`StringSpan.is_codepoint_boundary` on the existing text and the
+index converted to `Int`. On the supported 64-bit targets this
+conversion preserves every `UInt32`. The pinned library accepts
+both ends and rejects a continuation byte or an index past the end.
+Read no byte before checking the bound. Neither operation counts
+characters, allocates an index or copies the bytes. Keep evaluation
+and the checked failure edge of `offset8` at the call. In `a😀b`
+test 0, 1, 5 and 6, absence at 2, 3, 4 and past the end, a different
+text and a distinct equal text.
 
 Keep the backing through every position use. Implement the origin check of shared part 24, Runtime checks. Test both slice origins before order.
 
