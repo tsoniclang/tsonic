@@ -173,7 +173,7 @@ NumericOperator = Add | Subtract | Multiply | Divide | Remainder | Power
 ArithmeticPolicy = Exact | Wrapping | Checked | IEEE
 ConversionRule  = Preserve | IntegerModulo | RoundInteger | TruncateOrFault | RoundFloat
 Relation        = Equal | NotEqual | Less | LessEqual | Greater | GreaterEqual
-CompareSubject  = NumericDomain | Truth | Text | Position | Identity
+CompareSubject  = NumericDomain | Truth | Text | Position | Identity | ExternalValue
 Comparison      = Below | Through
 PrimitiveKind   = NumericDomain | Boolean | String | Never | Absence | Void | Entry
 LibraryFamily   = Array | List | Slice | Index | Shared | Weak | Atomic | Mutex | Guard
@@ -198,7 +198,7 @@ The slot name can be absent. A present name can lack text for an input taken apa
 
 ### Scalar operations
 
-Positive, Negate and Complement are unary. The other NumericOperator alternatives are binary. The four ordering operators Less, LessEqual, Greater and GreaterEqual occur as Relation in Compare. Compare selects numeric order, truth equality, text equality, position order in equal texts or identity equality. Truth, text and identity admit only Equal and NotEqual.
+Positive, Negate and Complement are unary. The other NumericOperator alternatives are binary. The four ordering operators Less, LessEqual, Greater and GreaterEqual occur as Relation in Compare. Compare selects numeric order, truth equality, text equality, position order in equal texts, identity equality or [external value equality](../14-descriptions.md#5-three-categories-of-a-class). Truth, text, identity and ExternalValue admit only Equal and NotEqual. ExternalValue uses two values of one checked closed external type. Its comparison subject is `compareExternal`. The identity flag of a class retains its original meaning.
 
 Exact preserves the mathematical result at the selected width. Wrapping reduces to the low W bits of a W-bit integer. Checked faults on an unrepresentable result. Integer division truncates toward zero. A zero divisor faults for both division and remainder. The signed minimum divided by minus one wraps to the minimum or faults under Checked. Its remainder is zero in both cases. Integer power uses a uint32 exponent, giving one at zero. Complement and the three binary bit operations act on W bits. Shift counts are uint32 and fault at or above W. Checked left shift checks the product by the power of two. Right shift extends the sign of signed inputs. ShiftRightUnsigned supplies zeros and retains the input width and type. On an unsigned input the selected row uses ShiftRight.
 

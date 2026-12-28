@@ -111,6 +111,7 @@ Preserve the receiver separately from numbered inputs through verification. Appl
 | `accepts` | an error of the function that is passed: `no`; `native`: the platform handles it in some way, and it can be lost; `kernel`: prepare a [device function](25-kernels.md); `passes`: it comes out of this operation | no: the function must not fail |
 | `reenters` | `no`, `yes` | yes |
 | `sendable`, `shareable` | `no`, `yes`, `if`: its fields and type arguments decide, as for a class of the program | no |
+| `equality` of a value | `yes` when the reader proves native equality for every value of this exact nominal type (section 5) | no |
 | `identity` of a handle | `yes`: every copy of the handle names the same object, so `===` compares objects; `no` | no |
 | `takes` of a type parameter | `plain`: numbers, truth values, texts, handles, functions and values made of these; `any`: every type whose values nobody has to finish. The library moves each value and releases it once, as its owner. | `plain` |
 
@@ -210,6 +211,10 @@ The command that reads the file refuses another field or another value. Everythi
 - In `Program` the fields of an owner say what it contains. They are no layout: the category says that the form belongs to the target.
 
 **Release and copy of an owner.** The release cannot fail, and it may read every loan inside. A library that can fail there has an ordinary method for it. `implements Copyable` says that `copy(x)` calls the library and gives an independent value. The platform copies a list in a private field, so there `Copyable` is asked of its items. A clone that can see the same object is no copy: it is a method, or it is left out. Neither the release nor the copy can be acknowledged, so a condition leaves the class or its `Copyable` out.
+
+**Native value equality.** The reader may state `equality: true` for a described `value` when its platform supplies total value equality on that exact type. It must read two values of the type and return a Boolean without mutation, retention, failure, reentry, thread restriction or precondition. A platform enum whose native comparison compares the underlying values qualifies, including aliases and unnamed values. No fact follows from the absence of fields or the existence of a method or operator with a particular name. Reject the positive fact for an owner or handle with EXTERNAL02.
+
+For `===` and `!==` require the same closed nominal type on both sides. Without the fact, keep BODY03 for external values. Publish [ExternalValue](program/checked-program.md#7-declarations-values-and-entry-points) in the comparison. The writer uses the proved primitive once on the two values in source order and negates the answer for `!==`. Do not box, compare fields or use object identity. A target without that primitive refuses the use. Evaluation during compilation has no native comparison. This fact gives no ordering, map key permission, switch constant or operator declaration.
 
 **Handles.** `let b = a` gives two names for one object, and the library can have more. So:
 - a handle has no visible fields, and nothing gives out a loan of the inside of its object. A method that returns a reference to the inside is left out.
