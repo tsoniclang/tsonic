@@ -282,6 +282,20 @@ Evaluation of the call can fail before transfer. After transfer apply the Backgr
 
 **Shared tests.** Check output before and after the caller returns, normal entry completion before the task, an uncaught failure, release of a result, an escaping loan, a mandatory result and 10,000 starts from one loop. Include a method, a library call, an arrow, a parenthesized call, the arms of a conditional and a plain read. Test unused and moved names in the targets. End an idle handler whose captured owner starts save() on drop. Require the delayed mark on normal shutdown and closure of that work on entry failure. Repeat with a handler registered during that end.
 
+### A stop function for background work
+
+A library that needs to stop its own background operation uses one private declaration from `common:tasks`.
+
+```ts
+export declare function background(task: owned<Task<void>>): () => void;
+```
+
+Evaluate the argument once. The operation consumes this already started task. On failure before transfer end the input and propagate the failure with ordinary cleanup precedence. On success use the same thread owner, lifetime and uncaught failure route as [Background](program/checked-program.md#results). This declaration adds no core operation. The writer returns an independent function that identifies just this registration. It holds no loan, keeps no completed frame alive and confers no right to take the outcome. Releasing the function leaves the task running.
+
+Calling the function requests immediate close on the owning executor. Retire the stop right before starting close. If the task is executing its own callback, record the request and close at the first safe boundary without reentering that frame. A second invocation, a late invocation and shutdown cannot close it again or affect another registration. Once completion has won, finish reporting its outcome even if a stop arrives before reporting. A failure of background cleanup follows the same thread listener route as any other background end. Preserve the [target task disposal rules](#ending-ownership-of-a-task) for pending host operations. Never claim cancellation of a host action that can still complete.
+
+Check dropping the stop function, stopping before the first wake, stopping from the current callback, stopping twice, stopping after a failure, failure while closing, concurrent shutdown and delivery to an installed listener. Include a reused slot and an unrelated operation that must keep running.
+
 ### A completion on the same executor
 
 The private runtime module `common:tasks` supplies one declared operation for code that must wait for a notification from another task on the same executor.
