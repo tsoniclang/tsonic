@@ -329,6 +329,22 @@ aggregates and unsupported layouts. Check resulting Mojo and the
 shared command together. A successful source read is insufficient.
 
 
+### 22.1.1. Change the element type of an address (21)
+
+Only the checked `pointer.cast` method selects this conversion. Use
+the element type of its closed result `Pointer<U>`. Evaluate the read
+receiver once. Apply Mojo's `unsafe_bitcast` with that element type,
+without a load, store, copy of the element, integer or change of origin.
+
+Mojo 1.3 declares this operation with no access to the origin. Its
+result retains the address space and origin. Therefore the conversion
+itself needs no claim of size, alignment or initialization, including
+at the end of storage. It grants no access. Each later operation still
+requires its own [part 30](https://github.com/tsoniclang/tsonic/blob/4ac2a7dd5/spec/current/lld/target-access/30-memory.md)
+acknowledgement and facts for the new element type. Free only through
+the original allocation contract. Check a round trip, a changed
+element stride and conversion without access at the end of storage.
+
 ## 23. System calls from checked archive declarations
 
 ### 23.1. A call to the checked symbol
