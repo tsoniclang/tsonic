@@ -41,10 +41,6 @@ export function closeWatchNative(handle) {
     handle.watcher.close();
 }
 
-export function closedWatchNative(handle) {
-    return handle.closed;
-}
-
 export function watchIterableNative(path, persistent, recursive) {
     const controller = new AbortController();
     const events = watchFiles(path, { persistent, recursive, signal: controller.signal });

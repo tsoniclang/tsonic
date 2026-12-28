@@ -143,9 +143,6 @@ export function onWorkerOnline(handle, listener) {
     return subscribe(handle.worker, "online", listener, undefined, "exit");
 }
 
-export function workerRef(handle) { handle.worker.ref(); }
-export function workerUnref(handle) { handle.worker.unref(); }
-export function workerThreadId(handle) { return handle.worker.threadId; }
 export function workerThreadName(handle) { return handle.worker.threadName ?? null; }
 
 export function workerResourceLimits(handle) {
@@ -174,13 +171,11 @@ export function portPostMessage(handle, data, port) {
     send(handle.port, data, port);
 }
 
-export function portStart(handle) { handle.port.start(); }
 export function portClose(handle) {
     if (handle.closed) return;
     handle.closed = true;
     handle.port.close();
 }
-export function portIsClosed(handle) { return handle.closed; }
 
 export function onPortMessage(handle, listener) {
     if (handle.closed) { keep(listener).end(); return () => {}; }
@@ -219,9 +214,6 @@ export function channelClose(handle) {
     handle.closed = true;
     handle.group.end();
 }
-
-export function channelIsClosed(handle) { return handle.closed; }
-export function channelName(handle) { return handle.channel.name; }
 
 export function onChannelMessage(handle, listener) {
     if (handle.closed) { keep(listener).end(); return () => {}; }

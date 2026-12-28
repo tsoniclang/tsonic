@@ -16,10 +16,6 @@ export class NativePort {
     }
 }
 
-export function hostAdopt(stream, owns) {
-    return new NativePort(stream, owns);
-}
-
 export function hostTake(port) {
     const stream = port.stream;
     if (port.error) throw port.error;
@@ -28,10 +24,6 @@ export function hostTake(port) {
     if (port.paused) return null;
     const chunk = stream.read();
     return chunk === null ? null : new Uint8Array(chunk);
-}
-
-export function hostEnded(port) {
-    return port.stream.readableEnded;
 }
 
 export function hostPause(port, paused) {

@@ -17,14 +17,11 @@ import {
     portPostMessage as jsPortPostMessage,
     postWorkerMessage as jsPostWorkerMessage,
     terminateWorker as jsTerminateWorker,
-    workerResourceLimits as jsWorkerResourceLimits,
-    workerThreadId as jsWorkerThreadId
+    workerResourceLimits as jsWorkerResourceLimits
 } from "./platform-host.js";
 export {
     HostPayload,
     channelClose,
-    channelIsClosed,
-    channelName,
     createBroadcastChannel,
     onChannelMessage,
     onChannelMessageError,
@@ -37,12 +34,8 @@ export {
     onWorkerOnline,
     parentPortHandle,
     portClose,
-    portIsClosed,
-    portStart,
     workerDataPayload,
-    workerRef,
-    workerThreadName,
-    workerUnref
+    workerThreadName
 } from "./platform-host.js";
 import type {
     BroadcastChannelHandle,
@@ -75,7 +68,7 @@ export function onWorkerExit(handle: WorkerHandle, listener: owned<(code: int32)
 }
 
 export function workerThreadId(handle: WorkerHandle): int32 {
-    return int32From(jsWorkerThreadId(handle));
+    return int32From(handle.worker().threadId());
 }
 export function workerResourceLimits(handle: WorkerHandle): WorkerLimits {
     return readWorkerLimits(jsWorkerResourceLimits(handle));

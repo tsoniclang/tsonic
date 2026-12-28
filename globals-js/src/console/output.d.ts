@@ -17,4 +17,4 @@ export interface Output {
     dir(text: string): void;
 }
 
-export function output(): Output;
+export const output: Output;

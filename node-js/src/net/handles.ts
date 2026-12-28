@@ -4,7 +4,6 @@ import {
     HostAddressFields_Object, HostConnectFields, connectNode as jsConnectNode,
     connectSocketNode as jsConnectSocketNode, createServerNode as jsCreateServerNode,
     getConnectionsNative as jsGetConnectionsNative, serverAddressFields as jsServerAddressFields,
-    setServerMaxConnections as jsSetServerMaxConnections,
     socketLocalFields as jsSocketLocalFields, socketRemoteFields as jsSocketRemoteFields
 } from "./host.js";
 import { BlockListHandle as HostBlockListHandle } from "./handles-host.js";
@@ -104,7 +103,7 @@ export async function getConnectionsNative(server: NodeServer): Task<uint32> {
 }
 
 export function setServerMaxConnections(server: NodeServer, value: int32): void {
-    jsSetServerMaxConnections(server, float64(value));
+    server.maxConnections(float64(value));
 }
 export function serverAddressFields(server: NodeServer): AddressFields | null {
     return readAddressFieldsOrNull(jsServerAddressFields(server));

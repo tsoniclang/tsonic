@@ -43,10 +43,6 @@ export function connectNode(fields) {
     }
 }
 
-export function connectPathNode(path) {
-    return nodeConnect({ path });
-}
-
 export function connectSocketNode(socket, fields) {
     try {
         socket.connect(connectOptions(fields));
@@ -144,14 +140,6 @@ export function getConnectionsNative(server) {
             else resolve(count);
         });
     });
-}
-
-export function serverMaxConnections(server) {
-    return server.maxConnections ?? 0;
-}
-
-export function setServerMaxConnections(server, value) {
-    server.maxConnections = value;
 }
 
 export function serverAddressFields(server) {

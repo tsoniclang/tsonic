@@ -2,7 +2,7 @@ import { trackCompletion } from "../events/transport.mjs";
 export { observeSource as observeRequest } from "../events/transport.mjs";
 export { observeSource as observeServer } from "../events/transport.mjs";
 export { Agent as NativeAgent } from "http";
-export { globalAgentInstance } from "./host.js";
+export { globalAgent as globalAgentInstance } from "http";
 export * from "./messages-native.mjs";
 export * from "./events-native.mjs";
 export * from "./stream-native.mjs";

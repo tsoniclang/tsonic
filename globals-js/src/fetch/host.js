@@ -17,9 +17,7 @@ import {
 
 // Headers
 
-export function nativeHeadersEmpty() {
-    return new Headers();
-}
+export const NativeHeaders = Headers;
 
 export function nativeHeadersFromPairs(pairs) {
     try {
@@ -27,54 +25,6 @@ export function nativeHeadersFromPairs(pairs) {
     } catch (error) {
         throw invalidValue(error, "Invalid header");
     }
-}
-
-export function nativeHeadersClone(headers) {
-    return new Headers(headers);
-}
-
-export function nativeHeadersAppend(headers, name, value) {
-    try {
-        headers.append(name, value);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersSet(headers, name, value) {
-    try {
-        headers.set(name, value);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersDelete(headers, name) {
-    try {
-        headers.delete(name);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersGet(headers, name) {
-    try {
-        return headers.get(name);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersHas(headers, name) {
-    try {
-        return headers.has(name);
-    } catch (error) {
-        throw invalidValue(error, "Invalid header");
-    }
-}
-
-export function nativeHeadersGetSetCookie(headers) {
-    return headers.getSetCookie();
 }
 
 export function nativeHeadersEntries(headers) {
@@ -89,10 +39,6 @@ export function nativeBlobCreateBytes(data, mediaType) {
 
 export function nativeBlobSize(blob) {
     return String(blob.bytes.length);
-}
-
-export function nativeBlobType(blob) {
-    return blob.type;
 }
 
 export function nativeBlobStream(blob) {

@@ -1,5 +1,5 @@
 import { FSWatcherHandle, watchChanges, watchErrors, watchIterableNative } from "./watch-host.js";
-export { closeWatchNative, closedWatchNative, startWatchNative } from "./watch-host.js";
+export { closeWatchNative, startWatchNative } from "./watch-host.js";
 import { EventSubscription } from "../events";
 import { WatchEvent } from "./stats";
 

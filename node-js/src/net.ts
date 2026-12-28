@@ -1,15 +1,16 @@
 import {
-    closeServer, connectPathNode, connectSocketPathNode, listenPath, emitServerError,
+    closeServer, connectSocketPathNode, listenPath, emitServerError,
     emitSocketError, endSocket, finishedSocket, guardConnections, guardServer, observeServer,
     observeSocket, onConnection, onServerClose, onServerError, onServerListening, onSocketClose,
     onSocketConnect, onSocketDrain, onSocketError, onSocketTimeout, resetSocket,
-    serverMaxConnections, socketIsConnected,
+    socketIsConnected,
     socketStream, waitConnect, waitListening, writeSocketBytes,
     writeSocketString
 } from "./net/host.js";
 import { CloseWait } from "./net/closed";
 import { ListenerHold } from "./events/transport";
 import {
+    connect as openPath, PathOptions,
     getDefaultAutoSelectFamily as nodeGetDefaultAutoSelectFamily,
     setDefaultAutoSelectFamily as nodeSetDefaultAutoSelectFamily,
     getDefaultAutoSelectFamilyAttemptTimeout as nodeGetDefaultAutoSelectFamilyAttemptTimeout,
@@ -75,7 +76,7 @@ export class Server {
         return count;
     }
 
-    maxConnections(): int32 { return int32(serverMaxConnections(this.handle.native())); }
+    maxConnections(): int32 { return int32(this.handle.native().maxConnections() ?? 0.0); }
 
     setMaxConnections(value: int32): void {
         setServerMaxConnections(this.handle.native(), value);
@@ -494,7 +495,7 @@ async function connectHostTask(port: uint32, host: string): Task<Socket> {
 
 async function connectPathTask(path: string): Task<Socket> {
     checkPath(path);
-    const native = connectPathNode(path);
+    const native = openPath(new PathOptions(path));
     const socket = new Socket(new SocketHandle(native));
     try {
         await waitConnect(native);

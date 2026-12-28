@@ -14,12 +14,12 @@ export { ResourceLimits, WorkerOptions } from "./worker_threads/options";
 import {
     HostPayload, createWorker, terminateWorker, postWorkerMessage, onWorkerMessage,
     onWorkerMessageError, onWorkerError, onWorkerExit, onWorkerOnline,
-    workerRef, workerUnref, workerThreadId, workerResourceLimits,
+    workerThreadId, workerResourceLimits,
     workerThreadName, mainThread, currentThreadId, parentPortHandle,
-    workerDataPayload, createMessageChannel, portPostMessage, portStart,
-    portClose, portIsClosed, onPortMessage, onPortMessageError,
+    workerDataPayload, createMessageChannel, portPostMessage,
+    portClose, onPortMessage, onPortMessageError,
     onPortClose, createBroadcastChannel, channelPost, channelClose,
-    channelIsClosed, channelName, onChannelMessage, onChannelMessageError
+    onChannelMessage, onChannelMessageError
 } from "./worker_threads/platform";
 
 function startWorker(filename: string, options: WorkerOptions): WorkerStart {
@@ -61,11 +61,11 @@ export class Worker {
     }
 
     ref(): void {
-        workerRef(this.handle);
+        this.handle.worker().ref();
     }
 
     unref(): void {
-        workerUnref(this.handle);
+        this.handle.worker().unref();
     }
 
     threadId(): int32 {
@@ -142,11 +142,11 @@ export class MessagePort {
     }
 
     isClosed(): boolean {
-        return portIsClosed(this.handle);
+        return this.handle.closed();
     }
 
     start(): void {
-        portStart(this.handle);
+        this.handle.port().start();
     }
 
     onMessage(
@@ -191,7 +191,7 @@ export class BroadcastChannel {
     }
 
     name(): string {
-        return channelName(this.handle);
+        return this.handle.channel().name();
     }
 
     postMessage(data: string | uint8[]): void {
@@ -203,7 +203,7 @@ export class BroadcastChannel {
     }
 
     isClosed(): boolean {
-        return channelIsClosed(this.handle);
+        return this.handle.closed();
     }
 
     onMessage(

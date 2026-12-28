@@ -67,7 +67,7 @@ export declare class NativeAgent {
 }
 export declare function observeRequest(source: NodeClientRequest, task: Promise<void>, onFailure: (error: Error) => void): void;
 export declare function observeServer(source: NodeServer, task: Promise<void>, onFailure: (error: Error) => void): void;
-export declare function globalAgentInstance(): NativeAgent;
+export declare const globalAgentInstance: NativeAgent;
 export declare function methodsNative(): string[];
 export declare function statusCodesNative(): HostHttpStatusCodeEntry[];
 export declare function createServerNative(keepAliveTimeout: number | null, headersTimeout: number | null, requestTimeout: number | null): NodeServer;

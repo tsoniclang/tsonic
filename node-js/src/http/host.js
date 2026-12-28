@@ -1,4 +1,4 @@
-import { Agent as NodeAgent, globalAgent as nodeGlobalAgent } from "http";
+import { Agent as NodeAgent } from "http";
 import { coded } from "./base-native.mjs";
 
 export function createAgent(options) {
@@ -11,8 +11,4 @@ export function createAgent(options) {
     } catch (error) {
         throw coded(error);
     }
-}
-
-export function globalAgentInstance() {
-    return nodeGlobalAgent;
 }

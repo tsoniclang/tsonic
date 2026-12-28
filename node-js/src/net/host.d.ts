@@ -21,15 +21,12 @@ export declare function observeSocket(source: NodeSocket, task: Promise<void>, o
 export declare function observeServer(source: NodeServer, task: Promise<void>, onFailure: (error: Error) => void): void;
 export declare function createServerNode(allowHalfOpen: boolean | null, pauseOnConnect: boolean | null, keepAlive: boolean | null, keepAliveInitialDelay: number | null): NodeServer;
 export declare function connectNode(fields: HostConnectFields): NodeSocket;
-export declare function connectPathNode(path: string): NodeSocket;
 export declare function connectSocketNode(socket: NodeSocket, fields: HostConnectFields): void;
 export declare function connectSocketPathNode(socket: NodeSocket, path: string): void;
 export declare function waitConnect(socket: NodeSocket): Promise<void>;
 export declare function waitListening(server: NodeServer): Promise<void>;
 export declare function closeServer(server: NodeServer): Promise<void>;
 export declare function getConnectionsNative(server: NodeServer): Promise<number>;
-export declare function serverMaxConnections(server: NodeServer): number;
-export declare function setServerMaxConnections(server: NodeServer, value: number): void;
 export declare function serverAddressFields(server: NodeServer): HostAddressFields | null;
 export declare function socketRemoteFields(socket: NodeSocket): HostAddressFields | null;
 export declare function socketLocalFields(socket: NodeSocket): HostAddressFields | null;
