@@ -273,7 +273,7 @@ Stage every compiler wrapper with its own target key and the matching direct dep
 ```json
 "broker": {
     "module": "common:executor/broker",
-    "ready": "ready", "handle": "handle", "wake": "wake",
+    "readyWhile": "readyWhile", "handle": "handle", "wake": "wake",
     "wait": "wait", "cancel": "cancel", "shutdown": "shutdown"
 }
 ```
