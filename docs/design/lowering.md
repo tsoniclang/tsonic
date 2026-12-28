@@ -54,8 +54,8 @@ Use the projected actions from part 3. If no end remains, emit the body. If ther
 
 ## Dependencies and library calls
 
-Use Node built-ins and our own code for the compiler, runtime, generated projects and libraries. No third-party npm package may enter directly or through another dependency. A user can choose packages for their own program. Those choices add no dependencies to the target.
+Use Node built-ins and our own code for the compiler, runtime, generated projects and libraries. The compiler uses Microsoft TypeScript to read declarations and join its build. No other third-party implementation may enter directly or through another dependency. A user can choose packages for their own program. Those choices add no dependencies to the target.
 
 Use a native Node operation first. Write a missing pure calculation once in ets and compile it for each target. If the target cannot perform the operation, use a single common library written in ets, compiled to Rust by Tsonic and delivered for Linux x64 and Apple silicon. Each fixed entry name and its boundary conditions need individual review by core, including any Node addon. Report any required handwritten Rust as a gap in ets. No C.
 
-Check the manifest and every package and dependency edge in the lock, including local links and transitive packages. List every name. Refuse unknown packages, aliases to outside packages and missing dependency information. Count only Node built-ins and explicitly identified project packages as internal.
+Check the manifest and every package and dependency edge in the lock, including local links and transitive packages. List every name. Refuse unknown packages, aliases to outside packages and missing dependency information. Check local project links and the locked Microsoft package separately. List the declaration-only packages `@types/node` and `undici-types` as open entries pending the owner’s decision. Neither grants permission for executable dependencies.
