@@ -200,6 +200,11 @@ allow("program/targets/refusal", "unsupported siteOf Refusal SourceSite");
 allow("program/targets/shared-owners", "SharedOwners");
 allow("program/targets/releasing", "Releasing");
 
+// The command has its own roots. The platform declarations come from the host.
+export function targetSources() {
+    return [...modules.keys()].map(path => path + ".ts").filter(path => existsSync(resolve(shared, path)));
+}
+
 const constructible = words("ById ByName Supply Refusal SourceSite SlotAccess Releasing SharedOwners LoanSources Callers Stays Frames Operands Fillers Outline Cursor SlotNumbers");
 // Part 24 also grants read-only field types. Use the declaring path here.
 // This gives no additional imports from the modules behind a selection.

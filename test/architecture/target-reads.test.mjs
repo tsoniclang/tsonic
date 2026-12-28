@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkTargetReads } from "./target-reads.mjs";
+import { sources } from "../../bootstrap/sources.mjs";
+import { checkTargetReads, targetSources } from "./target-reads.mjs";
 
 function check(text, dependencies = []) {
     checkTargetReads(new Map([["emit/reader.ts", text], ...dependencies]));
 }
+
+test("the bootstrap includes every shared source that a target may import", () => {
+    const roots = new Set(sources);
+    assert.deepEqual(targetSources().filter(path => !roots.has(path)), []);
+});
 
 test("part 24 permits reading the shared answers and writing target-owned data", () => {
     check(`
