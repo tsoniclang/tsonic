@@ -1684,13 +1684,19 @@ spelling and a privileged version of a public operation play no role.
   an instruction. mutex.ts exposes Mutex, MutexGuard and Condvar.
   sync/lock.ts keeps ownership of the protected allocation through
   guard end. sync/wait.ts keeps the stable lock identity with each
-  independent wait set. Check identity before relinquishing exclusion.
+  independent wait set. A separate Arc owns the native Lock so a wait
+  set never retains T. Lock.enter returns false on owner reentry. Only
+  the guard calls raw leave and WaitSet.wait. A fresh WaitSet receives
+  no stored signal. Check identity before relinquishing exclusion.
   A condition always returns or fails with the guard held.
 * threads.ts, threads/channel.ts, threads/inbox.ts, threads/notice.ts,
   threads/notice.js.ts and collections/queue.ts keep the channel contract
   in LLD-channels. A send owns T up to admission. Release only after
   unlocking. A wait never suspends with a guard. Process slots return
-  Arc. Executor and thread slots return Rc. Use exactly one owner per
+  Arc. Executor and thread slots return Rc. Keep common types out of
+  platform:loop. A slot there stores a generic clonable owner, serializes
+  its factory, then clones after publication and release of the registry
+  lock. threads.ts chooses the owner at each public scope overload. Use exactly one owner per
   delivery and per registration in tasks.ts, tasks.rust.ts, tasks.mojo.ts,
   tasks/subscription.ts, tasks/completion.ts, timers.ts, timers/handles.ts,
   timers/wait.ts and timers/wait.csharp.ts. The executor files broker.ts,
