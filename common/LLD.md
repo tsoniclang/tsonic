@@ -1504,6 +1504,15 @@ Nested tasks retain both waits.
 
 ## Volatile words and thread fences
 
+Keep size, alignment and fences in `platform:words` and its ordinary
+native file. Only `platform:volatile` imports the file that recovers
+raw addresses and performs exact-width loads and stores. The thread
+library imports only the former. The pointer library uses both.
+JavaScript continues to provide only the unavailable fence declarations.
+In C# use the managed byte span length of one reference-free value
+for size. The size increase for a sequential wrapper with a preceding
+byte gives the alignment. Only the volatile file requires unsafe C#.
+
 Use ordinary libraries and the imported native declaration rules of parts
 9, 14 and 30. The platform supplies typed operations. Keep the existing
 raw pointer identity. The provider never maps device memory, changes
