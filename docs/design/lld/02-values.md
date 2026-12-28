@@ -479,7 +479,13 @@ or reject before a runtime branch can be taken.
 
 Use the CLR's field layout and typed access. For explicit alignment
 see part 10. Reject unresolved physical cycles as compiler defects.
-A managed link cuts inline recursion. Budget 256 inline places per
+A managed link cuts inline recursion. CLR loading also follows the
+arguments of generic value fields. For `Rows { items: Value[] }` with
+`Value = Leaf | Rows`, the array inside ListBlock ends the size walk,
+but its closed type still needs Value. Follow these type arguments for
+load dependencies only. Cut each cycle at a product by storing its
+fields behind a managed reference. Prefer the record carrying the
+container so scalar alternatives stay inline. Budget 256 inline places per
 closed product. Count repeated fields independently. Sum all inline
 arms and a tag for unions. Stop at references, loan descriptors, managed arrays
 and independently backed children. Count inline arrays under §5. Compute bottom up on an explicit
