@@ -318,20 +318,22 @@ Use the runtime tagged value for `builtUnknown`. Store numeric bits inline and b
 ## 13. Selected archive calls
 
 Use shared part 14 §4, Linking a symbol from an archive. The ordinary
-typed declaration carries the symbol, system calling convention, selected
-package-relative archive and any byte-count input positions. The shared
+typed declaration carries a symbol, a key into the declaring library's
+archive table and any byte-count input positions. The table supplies
+the system calling convention and the path for each supported target. The shared
 checker owns the declaration restrictions and caller acknowledgement.
 A checked reader in the provider owns status dispatch, ranges, failure
 take and release under shared part 16 §5. It is an ordinary program body
 and participates in normal reachability. Neither the callee name nor a
 particular host operation chooses an implementation.
 
-The command checks only reached dependencies. Resolve the selected
+The shared command in part 21 §6 checks only reached dependencies. Resolve the selected
 target archive under the actual declaring package, including the real
 path after links. Require the target architecture and the exact exported
 symbol. Reject conflicting providers and a missing or unsupported target
 at the use. Associate the verified archive with the external identity
-before emission. Include each selected archive once as a distinct
+before emission. Mojo accepts this association once and never opens the
+archive a second time. Include each selected archive once as a distinct
 linker argument in the build command and as a build dependency.
 Keep a program without these calls independent of the service.
 

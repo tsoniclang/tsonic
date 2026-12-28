@@ -353,3 +353,20 @@ for zero length. Keep the owners live and the mutable loans exclusive
 until return. No pointer escapes and no copy or added byte is needed.
 This is the single declared C call of exception 21. An unsupported
 projection is a source refusal before writing any output.
+
+### 23.2. The shared command and damaged installations
+
+Consume the archive identity and symbol supplied by shared part 21 §6
+for the checked declaration. Never open a local companion file or use
+a module binding to satisfy a missing archive. Pass each verified path
+once to the Mojo driver as a separate -Xlinker argument. Use the normal
+argument quoting for the whole command. A missing selection stops at
+the original use. Leave applications without an archive unchanged.
+
+Use the checked failure.damaged role for the reader's explicit stop.
+Also use this stop when an argument count disagrees with a span length.
+The ordinary std.os.abort overload taking a String reports the reason
+and traps on the CPU. Never raise a catchable error or substitute a
+default value. This call terminates and cannot acquire a failure handler
+even when called through a function value. Check a corrupted count and
+a reader rejection inside a catch. Neither may reach the catch body.
