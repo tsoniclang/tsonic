@@ -178,7 +178,9 @@ inside the typed function with its exact arguments. No pointer is
 retained. On the documented failure return capture last_os_error
 immediately and throw that native error. Preserve kind and number.
 
-* clock_gettime writes one initialized timespec. Use CLOCK_REALTIME
+* clock_gettime writes one initialized timespec. Both fields are
+  integers and zero is valid on both targets. Construct the native
+  value with zeroed before passing its exclusive loan. Use CLOCK_REALTIME
   for epoch time, CLOCK_MONOTONIC for intervals. Check §2 bounds.
 * kill takes an exact pid and signal including zero. Return true on
   success. A failed call is an error. Keep user validation in common.
@@ -305,7 +307,8 @@ In date.ts convert signed milliseconds to floor seconds. For an instant
 use the host's reentrant local time conversion with one initialized
 record. Use its actual offset and its abbreviation for that instant.
 Keep any returned view within its lifetime. Format the zone abbreviation
-with a literal prefix so an empty abbreviation differs from an insufficient
+with a literal prefix. Pass the UTF-8 bytes of _%Z to CString.new
+without a terminator. An empty abbreviation differs from an insufficient
 buffer. For a wall clock evaluate the possible offsets on either side
 of the local transition. Check each by converting the candidate instant
 back to the requested wall time. Use the earlier instant for a repeated
