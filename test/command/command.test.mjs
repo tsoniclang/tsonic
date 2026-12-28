@@ -818,11 +818,11 @@ test("written module signatures cover the declared numeric bound before speciali
     const source = join(at, "src/roots.ts");
     writeFileSync(join(at, "src/main.ts"), `import { root } from "./roots";
 export function main(): void {
-    if (root<float64>(9.0) !== 3.0 || root<float32>(4.0) !== 2.0) throw new Error("bound");
+    if (root<float64>(0.0) !== 1.0 || root<float32>(0.0) !== 1.0) throw new Error("bound");
 }
 `);
     writeFileSync(join(at, "src/roots.rules.json"), JSON.stringify({
-        root: { foreign: { module: "std.math", name: "sqrt" }, types: [{ takes: "any" }], fails: false,
+        root: { foreign: { module: "std.math", name: "exp" }, types: [{ takes: "any" }], fails: false,
             reenters: false, thread: "any", requires: "nothing", inputs: [{}] }
     }));
     const valid = "export declare function root<T extends float32 | float64>(x: T): T;\n";
