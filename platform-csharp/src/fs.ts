@@ -1,5 +1,6 @@
 import { Directory, DirectoryInfo, File, FileAccess, FileInfo, FileMode, UnixFileMode } from "System.IO";
-import { DateTime } from "System";
+import { DateTime, DateTimeOffset } from "System";
+import { validatePairs } from "common:fs/times";
 import { RandomNumberGenerator } from "System.Security.Cryptography";
 import { AlreadyExists, NotFound } from "common:failure";
 import { hostFailure } from "common:host-failure";
@@ -160,14 +161,17 @@ export function changeMode(path: string, mode: uint32): void {
     File.SetUnixFileMode(path, new UnixFileMode(int32(mode)));
 }
 
-function utc(seconds: float64): DateTime {
-    return DateTime.UnixEpoch().AddTicks(int64(seconds * 10000000));
+function utc(seconds: int64, nanos: int64, sample: int64): DateTime {
+    if (nanos === -1) return DateTimeOffset.FromUnixTimeMilliseconds(sample).UtcDateTime();
+    return DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime().AddTicks(nanos / 100);
 }
 
-export function changeTimes(path: string, atime: float64, mtime: float64, follow: boolean): void {
+export function changeTimes(path: string, times: int64[4], follow: boolean): void {
+    validatePairs(times);
     if (!follow) throw new Error("Setting times without following the final link is unavailable");
-    const access = utc(atime);
-    const write = utc(mtime);
+    const sample: int64 = times[1] === -1 || times[3] === -1 ? DateTimeOffset.UtcNow().ToUnixTimeMilliseconds() : 0;
+    const access = utc(times[0], times[1], sample);
+    const write = utc(times[2], times[3], sample);
     File.SetLastAccessTimeUtc(path, access);
     File.SetLastWriteTimeUtc(path, write);
 }
