@@ -23,7 +23,6 @@ import type { RegionId } from "../../flow/regions.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { type Kind, kindNever, kindVoid } from "../../types/domains/domains.js";
-import type { BuiltIn } from "../../types/builtins/operations.js";
 import { type PassingMode, type TypeId, type Input } from "../../types/rows/type-rows.js";
 import { BodyResult, TypedBody } from "../../typing/rows/body.js";
 import type { ExpressionId } from "../../typing/rows/expressions.js";
@@ -96,7 +95,6 @@ export interface Targets {
     access(target: Selected, position: uint32): PassingMode;
     primitive(kind: Kind): TypeId;
     // How an operation on a value of this type gets the input at this position.
-    passing(operation: BuiltIn, type: TypeId, position: uint32): PassingMode;
     // The inputs and the result of a function type.
     convertsContract(from: TypeId, to: TypeId): boolean;
     callableOnce(type: TypeId): boolean;
@@ -104,7 +102,6 @@ export interface Targets {
     output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;
     // The type of the values of a map.
-    inside(type: TypeId): TypeId;
     kind(type: TypeId): Kind;
     open(type: TypeId): boolean;
     delivery(from: TypeId, seen: TypeId): DeliveryId;

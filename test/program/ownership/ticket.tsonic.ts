@@ -2,7 +2,7 @@ import { EntryPoints, noDriver } from "../../../src/program/rows/driver.js";
 import { Id } from "../../../src/base/identity/id.js";
 import { resultOf, returnedTo } from "../../../src/core/bodies/inputs.js";
 import { Body, BodyRows } from "../../../src/core/bodies/body.js";
-import { Advance, Element, Entry, Produce, Scalar, Await, BreakExit, Choose, Finalizer, Leave, Loop, Protect, Scope } from "../../../src/core/operations/control.js";
+import { Advance, Element, Produce, Scalar, Await, BreakExit, Choose, Finalizer, Leave, Loop, Protect, Scope } from "../../../src/core/operations/control.js";
 import { type Operation, OperationRow } from "../../../src/core/operations/operation.js";
 import { blockOccurrences, suspends } from "../../../src/core/bodies/walk.js";
 import { below, through } from "../../../src/core/operations/compute.js";
@@ -55,7 +55,6 @@ export function traversalForms(): boolean {
     const item = new Id<Slot>(4);
     const end = new Block(8, 1);
     return request(new Advance(source, new Element(item), end), false, false)
-        && request(new Advance(source, new Entry(item), end), false, false)
         && request(new Advance(source, new Scalar(item), end), false, false)
         && request(new Advance(source, new Produce(item, false), end), false, true)
         && request(new Advance(source, new Produce(item, true), end), true, true);

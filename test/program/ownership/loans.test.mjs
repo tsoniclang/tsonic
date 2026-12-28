@@ -271,16 +271,16 @@ export function run(): int32 {
     assert.deepEqual(["set.part", "first.part", "run.other"].map(flow.changed), [true, false, false]);
 });
 
-test("a value of a map is in another object than the map", () => {
+test("a list owns its elements across lookup, iteration and clear", () => {
     const flow = flowOf(`
+import { drop } from "lang:classes";
 class Item { n: int32; constructor() { this.n = 1; } @drop close(this: mut<Item>): void {} }
 function read(item: Item): int32 { return item.n; }
-function forget(items: mut<Map<string, Item>>): void { items.clear(); }
+function forget(items: mut<Item[]>): void { items.clear(); }
 export function run(): int32 {
-    let all = new Map<string, Item>();
-    all.set("a", new Item());
-    let sum = read(all["a"]);
-    for (const entry of all) sum += read(entry.value);
+    let all: Item[] = [new Item()];
+    let sum = read(all[0]);
+    for (const entry of all) sum += read(entry);
     forget(all);
     return sum;
 }
@@ -325,9 +325,6 @@ const edges = [
     ["an operation that releases elements",
         file + "export function run(files: mut<File[]>): void { files.clear(); }",
         { "released File[]": ["same a temporary"], "released File": ["crossing part released File[]"] }],
-    ["a map clearing a range",
-        file + "export function run(files: mut<Map<string, File>>): void { files.clear(); }",
-        { "released Map<string, File>": ["same a temporary"], "released File": ["crossing part released Map<string, File>"] }],
     ["the hook of a type",
         file + "export function run(): void { const f = new File(); }",
         { "File.drop.this": ["same released File"] }],

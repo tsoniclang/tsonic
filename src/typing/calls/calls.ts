@@ -19,7 +19,7 @@ import { Call, Construct, Member, Spread } from "../../syntax/nodes/expression.j
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import { ArrayType } from "../../syntax/nodes/type-syntax.js";
-import { scalarDomain, hasEntries, libraryKind } from "../../types/domains/domains.js";
+import { scalarDomain } from "../../types/domains/domains.js";
 import type { TypeId, TypeRange, TypeRow } from "../../types/rows/type-rows.js";
 import { type Collection, factory, zeros } from "../collections/arrays.js";
 import type { SpreadList } from "../collections/spread.js";
@@ -408,9 +408,7 @@ export class Invocation implements ImplicitlyCopyable {
     private resource(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
         if (!constructorArity(syntax, target, value.arity(), reports)) return null;
-        const empty = hasEntries(libraryKind(value));
-        if (!this.arity(syntax, target, empty ? 0 : 1, reports)) return null;
-        if (empty) return ResourceUse.collection(context, target, value, reports);
+        if (!this.arity(syntax, target, 1, reports)) return null;
         return ResourceUse.construct(context, target, value, reports);
     }
 

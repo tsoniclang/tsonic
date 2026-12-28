@@ -13,7 +13,7 @@ import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { TypeBounds } from "./bounds.js";
 import { kindChar, kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal, kindStaticValue, kindString,
-    kindUInt32, kindVoid, kindWildcard, type Kind, numeric, kindEntry, kindUnion } from "../domains/domains.js";
+    kindUInt32, kindVoid, kindWildcard, type Kind, numeric, kindUnion } from "../domains/domains.js";
 import { Carrier, carrierKind } from "../rows/carrier.js";
 import { Calculations, Environments, type Environment } from "../rows/environments.js";
 import { ScalarSet } from "../builtins/open-numbers.js";
@@ -168,7 +168,7 @@ export class Types {
 
     primitive(this: mut<Types>, kind: Kind): TypeId {
         if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindChar) && !kind.same(kindString) && !kind.same(kindAbsence)
-            && !kind.same(kindVoid) && !kind.same(kindNever) && !kind.same(kindEntry)) throw new Error("Expected primitive");
+            && !kind.same(kindVoid) && !kind.same(kindNever)) throw new Error("Expected primitive");
         const known = this.knownPrimitive(kind);
         if (known !== null) return known;
         const id = this.rows.add(new TypeRow(new Primitive(kind), false, false, null));

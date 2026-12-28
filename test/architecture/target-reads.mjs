@@ -38,32 +38,29 @@ allow("patterns/pattern", `PatternFlags PatternText PatternMistake`);
 allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domainInt32 domainInt64 domainInt128 domainUInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt128
     domainFloat16 domainBFloat16 domainFloat32 domainFloat64 numericTypes domainAt Library libraryArray libraryList
     librarySlice libraryIndex libraryShared libraryWeak libraryAtomic libraryMutex libraryGuard libraryTask
-    librarySequence libraryAsyncSequence libraryError libraryMap librarySet libraryPosition libraryRegExp
+    librarySequence libraryAsyncSequence libraryError libraryPosition libraryRegExp
     libraryMatch libraryUnknown standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
     shareable TransferCapability copyable implicitlyCopyable`);
 allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
     kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindShared kindWeak kindAtomic kindMutex
-    kindGuard kindTask kindSequence kindAsyncSequence kindError kindMap kindSet kindPosition kindRegExp kindMatch
-    kindUnknown kindBoolean kindString kindNever kindAbsence kindVoid kindEntry kindStaticValue kindCallable
-    kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements hasEntries grows steps
+    kindGuard kindTask kindSequence kindAsyncSequence kindError kindPosition kindRegExp kindMatch
+    kindUnknown kindBoolean kindString kindNever kindAbsence kindVoid kindStaticValue kindCallable
+    kindUnion kindRecord kindNominal kindInterface numeric labelOf lengthVaries hasElements grows steps
     produces insideAt scalarDomain libraryKind atomicDomain convertPreserve convertIntegerModulo convertRoundInteger
     convertTruncateOrFault convertRoundFloat floating conversionRule ConversionRule`);
 allow("types/domains/integers", "whole");
 allow("types/domains/numbers", `widthOf signedInteger within fractionOf biasOf widen16 narrow16 floatBits encodeLiteral numberIn`);
-allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultKey faultForeign faultOrder
+allow("types/domains/operators", `faultOverflow faultZeroDivisor faultShiftRange faultConversionRange faultBounds faultForeign faultOrder
     faultThrow faultReentry faultGroup modeExact modeWrapping modeChecked modeIEEE policy
     NumericOperation platformPower NumericConversion convertingTo relationEqual relationNotEqual relationLess
     relationLessEqual relationGreater relationGreaterEqual compareTruth compareText compareIdentity compareExternal comparePosition
     CompareSubject positions orderOf Fault ArithmeticPolicy PlainSubject Relation`);
 allow("types/domains/value", `Scalar zeroBits truth`);
 allow("types/builtins/orders", "AtomicOrders MemoryOrder Order relaxed acquire release acquireRelease sequential");
-allow("types/builtins/operations", `Family Inputs familyList familyText familyMap familyPlace builtShared builtAtomic builtMutex builtErrorText
+allow("types/builtins/operations", `Family Inputs familyList familyText familyPlace builtShared builtAtomic builtMutex builtErrorText
     builtWeaken builtUpgrade builtLoad builtStore builtAtomicExchange builtFetchAdd builtCompareExchange builtLock builtCount builtAdd builtInsert
     builtPop builtRemove builtExchange builtClear builtReserve builtResize builtPart
-    builtPartToChange builtHalves builtHalvesToChange builtMap builtSet builtHas builtGet builtLook builtPut
-    builtReplace builtTake builtInclude builtExclude builtFound
-
-
+    builtPartToChange builtHalves builtHalvesToChange
     builtCharacter builtCharCode builtCode8 builtCode16
     builtRegExp builtTest builtMatch builtMatches
     builtMatchText builtMatchStart builtMatchEnd builtGroup builtGroupStart builtGroupEnd builtNamed builtNamedStart
@@ -81,7 +78,7 @@ allow("core/storage/layout", `hidden resource laidOut FieldDeclaration Field Cla
 allow("core/storage/marks", `ScopeMark LoopMark ScopeId LoopId rootScope`);
 allow("core/storage/origin", `roleAcknowledged roleWritten roleTransfer roleImplicitCopy roleTemporary roleArgument roleReceiver roleResult
     roleClosing roleCondition roleOmitted roleSuspension Origin OriginRole`);
-allow("core/storage/place", `FieldStep ElementStep EntryStep ArmStep TargetStep PayloadStep MemberField SharedStep Step stepType selector
+allow("core/storage/place", `FieldStep ElementStep ArmStep TargetStep PayloadStep MemberField SharedStep Step stepType selector
     PlaceRoot Place PlaceId Operand Taken`);
 allow("core/storage/run", `Run`);
 allow("core/storage/signature", `Definition Input CallSignature`);
@@ -94,7 +91,7 @@ allow("core/operations/operation", `Operation OperationRow OperationId`);
 allow("core/operations/parts", `Unpack NamedElement OtherElements UnpackList Parts partsOf`);
 allow("core/operations/split", `Split`);
 allow("core/operations/transfer", `Move Copy Borrow Write Pin Unpin Transfer`);
-allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Find Compute`);
+allow("core/operations/compute", `Arithmetic Unary Compare Not Convert Bound Test Compute`);
 allow("core/operations/machine", `MachineTarget MachineOp ReplaceValue
     Storage StorageKind Allocate Capacity Put Read Edit Take End Transfer Slide Free
     Interior InteriorKind Enclose Open Exclusive Access Inspect
@@ -161,7 +158,7 @@ allow("source/facts", `Write writesNothing writesContents writesWhole Subject su
     calledForeign calledOverlapping Requires AnyThread ProgramThread InputThread ThreadFact Category
     categoryValue categoryOwner categoryHandle Identity Equality Crossing Released Takes ClassFact AllowedText AllowedNumber AllowedTruth
     AllowedValue DeviceFact AttributePlace attrFunction attrClass attrRecord attrMethod attrField attrConstructor attrParameter MarkerFact Fact`);
-allow("core/operations/control", "Item Element Entry Scalar Produce");
+allow("core/operations/control", "Item Element Scalar Produce");
 allow("core/operations/compute", "Comparison below through");
 allow("core/bodies/function", "Constructor constructorForm");
 allow("core/bodies/body", "Body Result");

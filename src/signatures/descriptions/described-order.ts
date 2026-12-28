@@ -12,9 +12,9 @@ import { type borrow, Error, type ImplicitlyCopyable, type int32, is, move, type
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
 import type { Span } from "../../source/span.js";
 import { Calculation } from "../../types/domains/arithmetic.js";
-import { type Kind, kindAbsence, kindArray, kindBoolean, kindChar, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindInt16, kindInt32, kindInt64, kindInt8, kindList,
-    kindMap, kindNominal, kindRecord, kindStaticValue, kindString, kindUInt16, kindUInt32, kindUInt64, kindUInt8, kindUnion,
-    numeric } from "../../types/domains/domains.js";
+import { type Kind, kindAbsence, kindArray, kindBoolean, kindChar, kindFloat16, kindBFloat16, kindFloat32, kindFloat64, kindInt16,
+    kindInt32, kindInt64, kindInt8, kindList, kindNominal, kindRecord, kindStaticValue, kindString, kindUInt16, kindUInt32, kindUInt64,
+    kindUInt8, kindUnion, numeric } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { orderOf, relationLess } from "../../types/domains/operators.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -48,10 +48,9 @@ function rankOf(kind: Kind): uint32 | null {
     if (basic(kind)) return 0;
     if (kind.same(kindArray)) return 1;
     if (kind.same(kindList)) return 2;
-    if (kind.same(kindMap)) return 3;
-    if (kind.same(kindRecord)) return 4;
-    if (kind.same(kindNominal)) return 5;
-    return kind.same(kindUnion) ? 6 : null;
+    if (kind.same(kindRecord)) return 3;
+    if (kind.same(kindNominal)) return 4;
+    return kind.same(kindUnion) ? 5 : null;
 }
 
 // Whether the kind has a place in the order.

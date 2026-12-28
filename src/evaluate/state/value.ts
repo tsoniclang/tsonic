@@ -86,13 +86,6 @@ export class PositionValue implements ImplicitlyCopyable {
     }
 }
 
-// The entry of a map or a set at this position, or none.
-export class EntryValue implements ImplicitlyCopyable {
-    readonly position: uint32 | null;
-
-    constructor(position: uint32 | null) { this.position = position; }
-}
-
 export class FunctionValue implements ImplicitlyCopyable {
     readonly target: InstanceId | ClosureId | ExternalId;
     // The captures of a closure, in their order.
@@ -130,7 +123,7 @@ export class ErrorValue implements ImplicitlyCopyable {
     }
 }
 
-export type Value = Scalar | TextValue | PatternValue | PositionValue | EntryValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+export type Value = Scalar | TextValue | PatternValue | PositionValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
 
 // What a loan refers to, or null if the value is no loan.
 export function placeOf(value: Value | null): Location | null {

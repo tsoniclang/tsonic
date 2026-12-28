@@ -7,9 +7,7 @@ import { Error, type borrow, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import type { Span } from "../../source/span.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
-import { insideAt, type Kind, kindInterface } from "../../types/domains/domains.js";
-import { passing } from "../../types/relations/keys.js";
-import type { BuiltIn } from "../../types/builtins/operations.js";
+import { type Kind, kindInterface } from "../../types/domains/domains.js";
 import { type Input, PassingMode, type TypeId } from "../../types/rows/type-rows.js";
 import type { Selected } from "../../typing/rows/targets.js";
 import { selectedKey } from "../projection/applications.js";
@@ -86,10 +84,6 @@ export class ResolvedTargets implements Targets {
 
     primitive(kind: Kind): TypeId { return this.headers.types().existingPrimitive(kind); }
 
-    passing(operation: BuiltIn, type: TypeId, position: uint32): PassingMode {
-        return passing(this.headers.types(), operation, type, position);
-    }
-
     convertsContract(from: TypeId, to: TypeId): boolean { return contractConversion(this.headers.types(), to, from); }
     callableOnce(type: TypeId): boolean { return this.headers.types().callableOnce(type); }
     input(type: TypeId, position: uint32): Input { return this.headers.types().input(type, position); }
@@ -99,12 +93,6 @@ export class ResolvedTargets implements Targets {
         const size = this.headers.types().size(extent);
         if (size === null) throw new Error("Missing closed extent");
         return size;
-    }
-
-    inside(type: TypeId): TypeId {
-        const position = insideAt(this.kind(type));
-        if (position === null) throw new Error("Expected a type with values inside");
-        return this.headers.types().argument(type, position);
     }
 
     open(type: TypeId): boolean { return this.headers.types().open(type); }

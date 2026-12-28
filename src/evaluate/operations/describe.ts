@@ -7,7 +7,7 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../../platf
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { unitLength } from "../../platform/strings.js";
 import { type Construction, type DescribedClass, DescribedField, type DescribedInput, type DescribedUnion } from "../../types/rows/described.js";
-import { type Kind, kindAbsence, kindArray, kindBoolean, kindList, kindMap, kindNominal, kindRecord, kindString, kindUnion, numeric } from "../../types/domains/domains.js";
+import { type Kind, kindAbsence, kindArray, kindBoolean, kindList, kindNominal, kindRecord, kindString, kindUnion, numeric } from "../../types/domains/domains.js";
 import { OpenNumber } from "../../types/builtins/open-numbers.js";
 import { Named, type Quotation, type Quotations, ReadField, ReadInput, type Term, type TermId, termType, Written } from "../../types/formation/quotations.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -214,12 +214,6 @@ function sequence(machine: mut<Machine>, source: Source, account: mut<Account>, 
     return move(node);
 }
 
-function map(machine: mut<Machine>, source: Source, account: mut<Account>, result: TypeId, subject: TypeId): Node | null {
-    const node = arm(machine, source, account, result, "MapType");
-    return node !== null && node.reference(machine, source, account, "key", source.types().argument(subject, 0))
-        && node.reference(machine, source, account, "value", source.types().argument(subject, 1)) ? move(node) : null;
-}
-
 function shown(machine: mut<Machine>, source: Source, account: mut<Account>, result: TypeId, subject: TypeId): Node | null {
     const kind = source.types().kind(subject);
     if (kind.same(kindNominal)) {
@@ -234,7 +228,6 @@ function shown(machine: mut<Machine>, source: Source, account: mut<Account>, res
         const node = arm(machine, source, account, result, "RecordType");
         return node !== null && record(machine, source, account, node, subject) ? move(node) : null;
     }
-    if (kind.same(kindMap)) return map(machine, source, account, result, subject);
     if (kind.same(kindList) || kind.same(kindArray)) return sequence(machine, source, account, result, subject);
     const node = arm(machine, source, account, result, "BasicType");
     return node !== null && node.text(machine, source, account, "name", basicName(kind)) ? move(node) : null;

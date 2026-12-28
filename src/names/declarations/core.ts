@@ -2,15 +2,12 @@ import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
 import { TextIndex } from "../../base/text/text-index.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
-import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
-    Primitive, libraryBlock, libraryUnsafeCell, libraryWord,
-    primAllocate, primCapacity, primPut, primRead, primEdit, primTake,
-    primEnd, primTransfer, primSlide, primFree, primEnclose, primOpen,
-    primExclusive, primAccess, primInspect, primInit, primLoad, primStore,
-    primExchange, primCompareExchange, primFetchAdd,
-    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
-    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
+import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domainUInt8, domainUInt16, domainUInt32, domainUInt64,
+    domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
+    Primitive, libraryBlock, libraryUnsafeCell, libraryWord, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd,
+    primTransfer, primSlide, primFree, primEnclose, primOpen, primExclusive, primAccess, primInspect, primInit, primLoad, primStore,
+    primExchange, primCompareExchange, primFetchAdd, libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence,
+    libraryAsyncSequence, libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, NumericDomain, Library,
     ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
@@ -258,8 +255,6 @@ export class CoreCatalog {
         this.declare(libraryRegExp, "lang:text");
         this.declare(libraryUnknown, "lang:interop");
         this.declare(libraryMatch, "lang:text");
-        this.declare(libraryMap, "lang:collections");
-        this.declare(librarySet, "lang:collections");
         this.declare(character, "lang:basics");
         this.declare(sendable, "lang:capabilities");
         this.declare(shareable, "lang:capabilities");

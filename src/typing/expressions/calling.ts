@@ -388,11 +388,6 @@ export class Calls {
         const value: TypedExpression = rows.expressions.at(receiver);
         const written = spelling(context.bindings.syntax(), task.name);
         const selection = new SelectField(task.callee, task.name);
-        const part = selection.entry(context, rows, value, written, reports);
-        if (part !== null) {
-            this.stored(context, rows, task, part, reports);
-            return;
-        }
         const faulted = is<Faulty>(value.meaning);
         const offer = faulted ? null : offered(context.headers.types(), value.type, written);
         if (offer !== null && !offer.property) {

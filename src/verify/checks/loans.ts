@@ -7,7 +7,7 @@ import { ordinaryForm } from "../../core/bodies/function.js";
 import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../../core/operations/build.js";
 import { Call, type ElementAccess, elementUse } from "../../core/operations/call.js";
 import { MachineTarget, ReplaceValue } from "../../core/operations/machine.js";
-import { Arithmetic, Bound, Compare, Convert, Find, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
+import { Arithmetic, Bound, Compare, Convert, Not, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import { Background, Start, Yield } from "../../core/operations/control.js";
 import type { Edge } from "../../core/bodies/edge.js";
 import { type OperationInputs, resultOf } from "../../core/bodies/inputs.js";
@@ -128,7 +128,6 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             else this.pair(held, row.left, right, operation);
         }
         else if (is<Bound>(row)) this.pair(held, row.index, row.length, operation);
-        else if (is<Find>(row)) this.pair(held, row.map, row.key, operation);
         else if (is<Unary>(row)) this.operand(held, row.operand, operation);
         else if (is<Not>(row)) this.operand(held, row.operand, operation);
         else if (is<Convert>(row)) this.operand(held, row.operand, operation);

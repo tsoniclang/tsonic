@@ -17,8 +17,7 @@ import type { Block } from "../../core/storage/block.js";
 import { roleImplicitCopy } from "../../core/storage/origin.js";
 import { Edge, wayClosed, wayFailed, wayLeft } from "../../core/bodies/edge.js";
 import { appendRow, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, selector,
-    SharedStep, type Step, TargetStep, type Taken } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, selector, SharedStep, type Step, TargetStep, type Taken } from "../../core/storage/place.js";
 import { Run } from "../../core/storage/run.js";
 import { isTemporary, type Slot, type SlotId } from "../../core/storage/slot.js";
 import { is, type mut, type uint32 } from "../../platform/core.js";
@@ -76,7 +75,6 @@ export function equalStep(a: Step, b: Step): boolean {
     if (is<ArmStep>(a)) return is<ArmStep>(b) && a.type.same(b.type);
     if (is<PayloadStep>(a)) return is<PayloadStep>(b);
     if (is<TargetStep>(a)) return is<TargetStep>(b);
-    if (is<EntryStep>(a)) return is<EntryStep>(b) && a.entry.same(b.entry) && a.key === b.key;
     if (!is<ElementStep>(b)) return false;
     const left = a.index;
     const right = b.index;
@@ -102,7 +100,7 @@ function sameStorage(body: Body, source: PlaceId, target: PlaceId): boolean {
     return true;
 }
 
-// A saved index or entry is part of the address. An unrelated field
+// A saved index is part of the address. An unrelated field
 // of the same root is not. A possible alias is enough to prevent reuse.
 function touches(body: Body, source: PlaceId, changed: Subject): boolean {
     const from = body.place(source);

@@ -263,7 +263,7 @@ class Walk {
     i: uint32;
     constructor(values: int32[]) { this.values = values; this.i = 0; }
     [operators.next](this: mut<Walk>): borrow<int32 | null, this.values> {
-        if (this.i === this.values.count) return null;
+        if (this.i === this.values.len()) return null;
         const position = this.i;
         this.i += 1;
         return this.values[position];
@@ -275,16 +275,15 @@ class Bag {
     [operators.iterate](this: Bag): origins<Walk, this> { return new Walk(this.items); }
 }
         function* steps(): Sequence<int32> { yield 1; }
-        export function run(xs: int32[], m: Map<int32, int32>, s: string, bag: Bag): void {
+        export function run(xs: int32[], s: string, bag: Bag): void {
             for (const x of xs) {}
-            for (const e of m) {}
             for (const ch of s) {}
             for (const x of steps()) {}
             for (const x of bag) {}
         }
     `);
     assert.deepEqual([...api.traversals(program)].filter(t => t.body === "run").map(t => t.item),
-        ["Element", "Entry", "Scalar", "Produce"]);
+        ["Element", "Scalar", "Produce"]);
     const names = selected(program, "run");
     for (const method of ["iterate", "next"]) assert.ok(names.includes(method), method);
 });

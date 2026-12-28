@@ -1,7 +1,7 @@
 import type { ImplicitlyCopyable, uint32 } from "../../platform/core.js";
 import { mutablePassing, ownedPassing, type PassingMode, readPassing } from "../rows/type-rows.js";
 
-// What an operation does with the elements of the list, or with the values of the map, that is its first input.
+// What an operation does with the elements of the list that is its first input.
 class ElementUse implements ImplicitlyCopyable {
     // The last input goes into an element.
     readonly adds: boolean;
@@ -81,8 +81,6 @@ const given = new Inputs(ownedPassing, ownedPassing, ownedPassing);
 const reading = new Inputs(readPassing, readPassing, readPassing);
 const readingValue = new Inputs(readPassing, ownedPassing, ownedPassing);
 const changing = new Inputs(mutablePassing, ownedPassing, ownedPassing);
-// The key of a map is only read.
-const searching = new Inputs(mutablePassing, readPassing, ownedPassing);
 const filling = new Inputs(mutablePassing, ownedPassing, readPassing);
 
 class Family implements ImplicitlyCopyable {
@@ -95,7 +93,6 @@ class Family implements ImplicitlyCopyable {
 const familyResource = new Family("resource");
 export const familyList = new Family("list");
 export const familyText = new Family("text");
-export const familyMap = new Family("map");
 const familyPattern = new Family("pattern");
 const familyUnknown = new Family("unknown");
 export const familyPlace = new Family("place");
@@ -180,21 +177,6 @@ export const builtPartToChange = new BuiltIn("part to change", familyList, chang
 // Only typing has these two. In core they are a `Split`, which has two results.
 export const builtHalves = new BuiltIn("halves", familyList, readingValue, lending);
 export const builtHalvesToChange = new BuiltIn("halves to change", familyList, changing, lending);
-
-export const builtMap = new BuiltIn("create Map", familyMap, given, harmless);
-export const builtSet = new BuiltIn("create Set", familyMap, given, harmless);
-// Only typing has this one. In core it is a `Find` and `found`.
-export const builtHas = new BuiltIn("has", familyMap, reading, harmless);
-export const builtGet = new BuiltIn("get", familyMap, reading, new Effect(0, false, false, new ElementUse(false, false, false, true, false)));
-// Only typing has this one: the `get` of a value that is not copied by itself. In core it is a `Find` and a loan of the entry.
-export const builtLook = new BuiltIn("look", familyMap, reading, new Effect(0, false, true, new ElementUse(false, false, false, true, false)));
-export const builtPut = new BuiltIn("put", familyMap, changing, new Effect(0, false, false, resizeElements));
-export const builtReplace = new BuiltIn("replace", familyMap, changing, new Effect(0, false, false, new ElementUse(true, true, false, true, false)));
-export const builtTake = new BuiltIn("take", familyMap, searching, new Effect(0, false, false, popElement));
-export const builtInclude = new BuiltIn("include", familyMap, changing, harmless);
-export const builtExclude = new BuiltIn("exclude", familyMap, searching, harmless);
-// Test the position returned by Find.
-export const builtFound = new BuiltIn("found", familyMap, given, harmless);
 
 export const builtCharacter = new BuiltIn("character", familyText, given, fallible);
 export const builtCharCode = new BuiltIn("char code", familyText, reading, harmless);

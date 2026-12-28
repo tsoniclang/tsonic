@@ -13,7 +13,7 @@ import { Fillers } from "../core/bodies/fillers.js";
 import { InputRun, type Inputs, resultOf } from "../core/bodies/inputs.js";
 import type { Operation } from "../core/operations/operation.js";
 import type { Parts } from "../core/operations/parts.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType } from "../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType } from "../core/storage/place.js";
 import { Slot, type SlotId } from "../core/storage/slot.js";
 import { type Borrow, Copy, Move, type Pin, type Unpin, Write } from "../core/operations/transfer.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -119,7 +119,7 @@ export class Members {
             const known = is<Id<Slot>>(index) ? null : indexOf(question, this.constants.at(index), reports);
             return this.regions.element(parent, known);
         }
-        return is<EntryStep>(step) ? this.regions.element(parent, null) : this.regions.target(parent);
+        return this.regions.target(parent);
     }
 
     place<Q extends Question>(this: mut<Members>, question: mut<Q>, id: PlaceId, reports: mut<Reports>): RegionId {

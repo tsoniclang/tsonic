@@ -4,7 +4,7 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Body } from "../../core/bodies/body.js";
 import { type ArrayBuild, type ArrayFill, type Begin, ClosureBuild, type Complete, InterfaceBuild, type Join, type Quoted, Widen } from "../../core/operations/build.js";
 import { BuiltInTarget, Call, elementUse, SlotTarget, ValueTarget } from "../../core/operations/call.js";
-import { type Arithmetic, type Bound, Compare, type Convert, type Find, type Not, type OpenCompute, type Test, type Unary } from "../../core/operations/compute.js";
+import { type Arithmetic, type Bound, Compare, type Convert, type Not, type OpenCompute, type Test, type Unary } from "../../core/operations/compute.js";
 import { CallableConstant, type Constant } from "../../core/storage/constant.js";
 import type { Background, Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../../core/operations/control.js";
 import { partSlots, resultOf } from "../../core/bodies/inputs.js";
@@ -215,7 +215,7 @@ function scanOperation(table: mut<LoanTable>, at: LoanBody, operation: Operation
 }
 
 // A new operation needs a decision here even if no test uses it to pass on a loan.
-function withoutLoan(_operation: Pin | Unpin | Arithmetic | Unary | Not | Convert | OpenCompute | Bound | Test | Find
+function withoutLoan(_operation: Pin | Unpin | Arithmetic | Unary | Not | Convert | OpenCompute | Bound | Test
     | Begin | Complete | ArrayBuild | ArrayFill | Join | Quoted | Unpack | UnpackList
     | Scope | Choose | Loop | Protect | Leave | Start | Background | Await | Yield | Advance): void {}
 

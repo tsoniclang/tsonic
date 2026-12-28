@@ -19,8 +19,7 @@ import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { Span } from "../../source/span.js";
 import { Constructor, Field, Parameter } from "../../syntax/nodes/declaration.js";
 import { ClassFlags, Construction, DescribedClass, DescribedField, DescribedInput, DescribedUnion, type Descriptions } from "../../types/rows/described.js";
-import { type Kind, kindArray, kindCallable, kindInterface, kindList, kindMap, kindNominal, kindRecord, kindSlice, kindUnion,
-    kindVoid, kindNever } from "../../types/domains/domains.js";
+import { type Kind, kindArray, kindCallable, kindInterface, kindList, kindNominal, kindRecord, kindSlice, kindUnion, kindVoid, kindNever } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { expandOrigins } from "../../types/relations/origin-projection.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -362,10 +361,6 @@ export class TypeSearch {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 appendRow(inside, new Visit(types.argument(type, slot), position, joined("field ", types.fieldName(type, slot)), false));
             }
-        } else if (kind.same(kindMap)) {
-            if (!reports.admitWork(chargeSpecialization, 2, this.asked.site)) return false;
-            appendRow(inside, new Visit(types.argument(type, 0), position, "key", false));
-            appendRow(inside, new Visit(types.argument(type, 1), position, "value", false));
         } else if (kind.same(kindList) || kind.same(kindArray)) {
             if (!reports.admitWork(chargeSpecialization, 1, this.asked.site)) return false;
             appendRow(inside, new Visit(types.argument(type, 0), position, "element", false));

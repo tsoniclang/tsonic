@@ -6,7 +6,7 @@ import type { Block } from "../../core/storage/block.js";
 import type { Taken } from "../../core/storage/place.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../../platform/list.js";
-import { kindAbsence, kindNever, lengthVaries, hasEntries } from "../../types/domains/domains.js";
+import { kindAbsence, kindNever, lengthVaries } from "../../types/domains/domains.js";
 import { type PassingMode, mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../../typing/rows/body.js";
 import { Element, Payload, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../../typing/rows/expressions.js";
@@ -203,7 +203,7 @@ export function scheduleIndices(frame: Frame, rows: TypedRows, segments: mut<Are
             else if (is<Element>(op)) {
                 let pin: ArrayPin | null = null;
                 const kind = frame.targets.kind(rows.expressions.at(op.base).type);
-                if (needsPin(rows, op.index) || lengthVaries(kind) || hasEntries(kind)) {
+                if (needsPin(rows, op.index) || lengthVaries(kind)) {
                     const site = leaves.count() === 0 ? row.node : rows.expressions.at(leaves.at(0)).node;
                     pin = new ArrayPin(site, arrayPath(segments, leaves, op.base));
                 }

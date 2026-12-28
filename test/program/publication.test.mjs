@@ -351,7 +351,6 @@ test("P1 validates every step from the type of its parent", () => {
         export function both(x: A | B): int32 { return x.a; }
         export function arm(x: A | null): int32 { return x === null ? 0 : x.a; }
         export function payload(x: Shared<A>): int32 { return x.value.a; }
-        export function maps(x: Map<string, int32>, y: Map<string, int32>): int32 { return x["a"] + y["b"]; }
     `);
     damage(program, "field", rows => {
         rows.steps.rows.find(s => s.value.position === 0).value.position = 1;
@@ -371,10 +370,4 @@ test("P1 validates every step from the type of its parent", () => {
             prior.type = path.type;
         });
     }
-    damage(program, "maps", rows => {
-        // Retain the entry and all use ids. Change only the map being indexed.
-        const [first, second] = rows.places.rows.filter(p => p.steps.count === 2);
-        assert.notDeepEqual(first.root, second.root);
-        second.root = first.root;
-    });
 });

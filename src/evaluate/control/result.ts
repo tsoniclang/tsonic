@@ -7,7 +7,7 @@ import type { Field } from "../../core/storage/layout.js";
 import type { Run } from "../../core/storage/run.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../../platform/list.js";
-import { kindAbsence, kindArray, kindList, hasEntries } from "../../types/domains/domains.js";
+import { kindAbsence, kindArray, kindList } from "../../types/domains/domains.js";
 import { sameTypeId, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
 import type { Account } from "../state/account.js";
@@ -139,7 +139,6 @@ class Storing {
             this.array(rows, memory, object, type);
             return true;
         }
-        if (hasEntries(rows.types().kind(type))) return false;
         const fields = rows.fieldsOf(type);
         if (fields === null) throw new Error("An object without fields");
         const cleanup = rows.cleanup(type);

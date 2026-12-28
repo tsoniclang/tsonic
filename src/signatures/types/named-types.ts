@@ -8,11 +8,10 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import { type TypeId, type TypeList } from "../../types/rows/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../../platform/core.js";
 import { type TypeBinding, type TypeBinder, typeSource } from "../../names/declarations/symbol.js";
-import { kindChar, Kind, libraryKind, scalarDomain, kindCallable, kindVoid, kindWildcard, hasEntries } from "../../types/domains/domains.js";
+import { kindChar, Kind, libraryKind, scalarDomain, kindCallable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
 import { libraryAtomic, libraryGuard, libraryTask } from "../../names/declarations/standard.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
-import { issueLOCK01, issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08,
-    issueAST05, issueMAP01 } from "../../diagnostics/codes.js";
+import { issueLOCK01, issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08, issueAST05 } from "../../diagnostics/codes.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { type NodeId } from "../../syntax/nodes/node.js";
@@ -20,7 +19,6 @@ import { Finding } from "../../diagnostics/finding.js";
 import { type Reports } from "../../diagnostics/reports.js";
 import type { Types } from "../../types/formation/formation.js";
 import { Kinds } from "../inputs/kinds.js";
-import { isKey } from "../../types/relations/keys.js";
 import { inputPosition, lentPosition, sized } from "../../types/relations/requirements.js";
 import { Substitutions } from "../../types/relations/substitution.js";
 import { closeOrigins } from "../inputs/origin-paths.js";
@@ -140,10 +138,6 @@ export class NamedTypes {
             }
             if (target.denotes(libraryAtomic) && !types.kind(actual).same(kindWildcard) && !atomicPayload(this.bindings, types, actual)) {
                 reports.report(Finding.hinted(issueRESOURCE01, syntax.span(argument), syntax.span(head), "Use Mutex<T> for a payload without atomic operations"));
-                return null;
-            }
-            if (index === 1 && hasEntries(libraryKind(target)) && !isKey(types.kind(actual))) {
-                reports.report(Finding.plain(issueMAP01, syntax.span(argument), syntax.span(head)));
                 return null;
             }
             if (target.denotes(libraryTask) && !sized(types, actual, reports, syntax.span(argument))) return null;

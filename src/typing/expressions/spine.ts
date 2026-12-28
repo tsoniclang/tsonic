@@ -20,7 +20,7 @@ import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGro
     unaryLogicalNot } from "../../syntax/tokens/operation-roles.js";
 import type { Node, NodeId } from "../../syntax/nodes/node.js";
 import { bits, comparison, opPower, shift } from "../../syntax/tokens/operators.js";
-import { kindFloat64, kindInt32, kindNever, kindUInt32, kindMap } from "../../types/domains/domains.js";
+import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import { modeChecked } from "../../types/domains/operators.js";
@@ -45,7 +45,7 @@ import { fixedInput, operatorOverloads } from "../inference/overloads.js";
 import { Apply } from "../calls/application.js";
 import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, FirstInput, Require, Settle, Then, Through, Weave,
     Selector, Sources } from "./tasks.js";
-import { SelectField, entryName } from "../collections/members.js";
+import { SelectField } from "../collections/members.js";
 import { domainFloat64 } from "../../names/declarations/standard.js";
 import { woven } from "../branches/joining.js";
 import { LiteralInput, writtenNumber } from "../values/literals.js";
@@ -222,12 +222,9 @@ class Spine {
         this.calls.stack.push(new Apply(use.invocation(), use.overloads, prior));
     }
 
-    // The index of an element, or the key of an entry. The receiver says which type it has.
-    private select(this: mut<Spine>, context: Context, rows: TypedRows, task: Selector): void {
+    private select(this: mut<Spine>, context: Context, task: Selector): void {
         const types = context.headers.types();
-        const receiver = rows.expressions.at(this.calls.stack.results.at(this.calls.stack.results.count() - 1)).type;
-        const key = types.kind(receiver).same(kindMap);
-        this.calls.stack.push(task.request.child(task.index, key ? types.argument(receiver, 0) : types.existingPrimitive(kindUInt32)));
+        this.calls.stack.push(task.request.child(task.index, types.existingPrimitive(kindUInt32)));
     }
 
     private visit(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
@@ -301,8 +298,7 @@ class Spine {
             return;
         }
         const guard = guardName(context, rows, name, this.calls.stack.base, reports);
-        const value = entryName(context, rows, guard, this.calls.stack.base, reports);
-        const refined = refine(context, rows, value, reports);
+        const refined = refine(context, rows, guard, reports);
         this.calls.stack.results.append(noteFunction(context, rows, refined));
     }
 
@@ -423,7 +419,7 @@ class Spine {
             else if (is<Apply>(task) && task.open()) this.calls.solve(context, rows, task, reports);
             else if (is<Sources>(task)) this.records.learn(context, rows, this.calls.stack, task.literal, reports);
             else if (is<Contest>(task)) this.records.judge(context, rows, this.calls.stack, task, reports);
-            else if (is<Selector>(task)) this.select(context, rows, task);
+            else if (is<Selector>(task)) this.select(context, task);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);
             else if (is<Through>(task)) this.calls.through(context, rows, task, reports);
             else if (is<FirstInput>(task)) this.calls.firstInput(context, rows, task, reports);

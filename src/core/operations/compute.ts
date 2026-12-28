@@ -166,23 +166,4 @@ export class Test implements ImplicitlyCopyable {
     }
 }
 
-// Searches a map or a set. The result is the entry, or none.
-export class Find implements ImplicitlyCopyable {
-    readonly result: SlotId;
-    readonly map: PlaceId;
-    readonly key: Operand;
-    // It fails if there is none.
-    readonly fails: boolean;
-    // A missing entry becomes `null`, so an instance is refused if a value can be `null` itself.
-    readonly misses: boolean;
-
-    constructor(result: SlotId, map: PlaceId, key: Operand, fails: boolean, misses: boolean) {
-        this.result = result;
-        this.map = map;
-        this.key = key;
-        this.fails = fails;
-        this.misses = misses;
-    }
-}
-
-export type Compute = Arithmetic | Unary | Compare | Not | Convert | OpenCompute | Bound | Test | Find;
+export type Compute = Arithmetic | Unary | Compare | Not | Convert | OpenCompute | Bound | Test;

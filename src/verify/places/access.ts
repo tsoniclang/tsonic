@@ -8,7 +8,7 @@ import type { OperationInputs } from "../../core/bodies/inputs.js";
 import type { Course } from "../effects/course.js";
 import type { Constant } from "../../core/storage/constant.js";
 import type { OperationId, OperationRow } from "../../core/operations/operation.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
+import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../../core/storage/place.js";
 import { isLoop, Slot, type SlotId } from "../../core/storage/slot.js";
 import type { Region, RegionId } from "../../flow/regions.js";
 import { type borrow, is, move, type mut, type origins, type uint32 } from "../../platform/core.js";
@@ -32,8 +32,6 @@ import { type Lending, noSupport, type SupportId, Supports } from "../state/supp
 export function independent(entry: Entry): boolean {
     return !entry.access.changes && !entry.access.pins && !entry.access.cleans;
 }
-
-
 
 // All loans of a body, and which of them an access breaks.
 export class Ledger {
@@ -322,8 +320,6 @@ export class Ledger {
             const known = !shifted && is<Id<Constant>>(index) ? this.evidence.index(index) : null;
             return this.storage.element(region, owner, known, step.type);
         }
-        // The key of an entry is apart from its value, but not from the key of another one.
-        if (is<EntryStep>(step) && step.key) return this.storage.field(region, 0, step.type, true);
         return is<ArmStep>(step) ? region : this.storage.element(region, owner, null, stepType(step));
     }
 

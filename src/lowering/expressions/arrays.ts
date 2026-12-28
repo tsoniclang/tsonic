@@ -3,18 +3,18 @@ import { IdList } from "../../base/identity/list.js";
 import { ArrayBuild, ArrayFill } from "../../core/operations/build.js";
 import { Call } from "../../core/operations/call.js";
 import { Append, AppendOwned, Len, ListAction, type ListActionKind, MachineTarget, Push } from "../../core/operations/machine.js";
-import { below, Bound, Compare, Convert, Find } from "../../core/operations/compute.js";
+import { below, Bound, Compare, Convert } from "../../core/operations/compute.js";
 import { StaticConstant } from "../../core/storage/constant.js";
 import { Choose } from "../../core/operations/control.js";
 import { Origin, patternOrigin, roleCondition, roleResult, roleWritten } from "../../core/storage/origin.js";
-import { ElementStep, type Operand, type PlaceId, type Taken, EntryStep } from "../../core/storage/place.js";
+import { ElementStep, type PlaceId, type Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { domainUInt32 } from "../../names/declarations/standard.js";
 import { NumericBits } from "../../platform/bits.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { type List, popRow } from "../../platform/list.js";
-import { kindAbsence, kindBoolean, kindSlice, kindUInt32, lengthVaries, kindEntry, hasEntries } from "../../types/domains/domains.js";
+import { kindAbsence, kindBoolean, kindSlice, kindUInt32, lengthVaries } from "../../types/domains/domains.js";
 import { relationLess } from "../../types/domains/operators.js";
 import { mutablePassing, readPassing, type TypeId } from "../../types/rows/type-rows.js";
 import { Scalar } from "../../types/domains/value.js";
@@ -23,7 +23,6 @@ import { type Element, type ExpressionId, type IndexFrom, ListSource, type ListV
 import { argumentsOf } from "../calls/calls.js";
 import type { Frame } from "../frame/frame.js";
 import { unpin } from "../places/pins.js";
-import { through } from "../places/places.js";
 import { read } from "../places/transfers.js";
 import { widen } from "../places/unions.js";
 import { constant, install, operand } from "../values/values.js";
@@ -59,18 +58,6 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
 export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound: TypeId): Taken {
     const kind = frame.targets.kind(bound);
     return lengthVaries(kind) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
-}
-
-// The key is a loan or a value of its own.
-export function wanted(frame: mut<Frame>, key: Taken): Operand { return is<Id<Slot>>(key) ? through(frame, key) : key; }
-
-// Searches the entry of a key.
-export function found(frame: mut<Frame>, node: NodeId, map: PlaceId, key: Taken, fails: boolean): SlotId {
-    const type = frame.targets.primitive(kindEntry);
-    const entry = frame.temporary(type);
-    const operand = wanted(frame, key);
-    frame.emit(new Origin(node, roleWritten), new Find(entry, map, operand, fails, false));
-    return entry;
 }
 
 export function buildArray(frame: mut<Frame>, row: TypedExpression, count: uint32, fill: boolean,
@@ -153,13 +140,6 @@ export class Snapshot implements ImplicitlyCopyable {
         const index = part.known === null || !is<Id<Slot>>(value) ? value : unsigned(frame, part.known);
         const bound = part.bound;
         const list = this.place;
-        if (bound !== null && hasEntries(frame.targets.kind(bound))) {
-            if (list === null) return;
-            const entry = found(frame, row.node, list, index, true);
-            const inside = frame.builder.rows.steps.add(new EntryStep(entry, false, row.type));
-            frame.remember(this.id, inside);
-            return;
-        }
         let check: uint32 | null = null;
         if (bound !== null) {
             const growing = lengthVaries(frame.targets.kind(bound));

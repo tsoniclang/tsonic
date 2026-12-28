@@ -7,8 +7,8 @@ import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeSubstitution } from "../../diagnostics/dimensions.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { Span } from "../../source/span.js";
-import { kindChar, kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord,
-    kindString, kindUnion, kindVoid, insideAt, kindEntry } from "../domains/domains.js";
+import { kindChar, kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindRecord, kindString, kindUnion,
+    kindVoid, insideAt } from "../domains/domains.js";
 import { type borrow, move, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../../platform/list.js";
 import { editLast } from "../../base/order/stack.js";
@@ -145,7 +145,7 @@ function bare(types: Types, type: TypeId, open: boolean): boolean {
     if (kind.library()) return insideAt(kind) === null;
     if (kind.open()) return !open || !types.arbitrary(type);
     return kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindChar) || kind.same(kindString) || kind.same(kindVoid)
-        || kind.same(kindNever) || kind.same(kindEntry);
+        || kind.same(kindNever);
 }
 
 // Whether a loan can be in a value of this type. A record can name one type in many fields, and each type is asked once. Null if

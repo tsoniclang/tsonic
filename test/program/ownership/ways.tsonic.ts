@@ -9,7 +9,7 @@ import { BlockWalk } from "../../../src/core/bodies/walk.js";
 import { Call } from "../../../src/core/operations/call.js";
 import { jointActivation, stableArm, wholeBacking } from "../../../src/program/targets/control/storage.js";
 import { Bound } from "../../../src/core/operations/compute.js";
-import { Advance, Element, Entry, Produce } from "../../../src/core/operations/control.js";
+import { Advance, Element, Produce } from "../../../src/core/operations/control.js";
 import type { ExternalKey, InstanceKey } from "../../../src/core/storage/key.js";
 import type { Slot } from "../../../src/core/storage/slot.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../../../src/platform/core.js";
@@ -303,7 +303,7 @@ export function traversals(program: Program): List<Traversal> {
             const op = body.row(order.at(j)).operation;
             if (!is<Advance>(op)) continue;
             const item = op.item;
-            const name = is<Element>(item) ? "Element" : is<Entry>(item) ? "Entry" : is<Produce>(item) ? "Produce" : "Scalar";
+            const name = is<Element>(item) ? "Element" : is<Produce>(item) ? "Produce" : "Scalar";
             appendRow(result, new Traversal(row.name, name));
         }
     }

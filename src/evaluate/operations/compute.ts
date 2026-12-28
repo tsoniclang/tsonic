@@ -1,4 +1,4 @@
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import type { Operand } from "../../core/storage/place.js";
 import type { SlotId } from "../../core/storage/slot.js";
 import type { Verified } from "../../core/bodies/verified.js";
@@ -6,14 +6,14 @@ import { Id } from "../../base/identity/id.js";
 import { domainUInt32, type NumericDomain } from "../../names/declarations/standard.js";
 import { Error, is, type mut, type uint32 } from "../../platform/core.js";
 import { NumericBits } from "../../platform/bits.js";
-import { orderOf, compareIdentity, compareText, type Fault, faultBounds, faultForeign, faultKey, PlainSubject,
-    positions, relationEqual, relationNotEqual } from "../../types/domains/operators.js";
+import { orderOf, compareIdentity, compareText, type Fault, faultBounds, faultForeign, PlainSubject, positions, relationEqual,
+    relationNotEqual } from "../../types/domains/operators.js";
 import { Scalar, truth } from "../../types/domains/value.js";
 import { isUnion } from "../state/constants.js";
-import { armAt, give, owned, resolve, scalarAt, valueAt } from "../state/location.js";
+import { armAt, give, resolve, scalarAt, valueAt } from "../state/location.js";
 import type { Machine } from "../state/machine.js";
 import type { Source } from "../state/source.js";
-import { CellPlace, EntryValue, type ObjectId, ObjectMark, plainCell, PositionValue, ShownValue, TextValue, type Value } from "../state/value.js";
+import { CellPlace, type ObjectId, ObjectMark, plainCell, PositionValue, ShownValue, TextValue, type Value } from "../state/value.js";
 
 // `fails` is what the body says about the operation. A fault that it excludes is a mistake of the compiler.
 function number(machine: mut<Machine>, slot: SlotId, domain: NumericDomain, bits: NumericBits | null, fails: boolean): Fault | null {
@@ -126,16 +126,6 @@ function answer(machine: mut<Machine>, slot: SlotId, value: boolean): null {
     return null;
 }
 
-function find(machine: mut<Machine>, source: Source, code: Verified, operation: Find): Fault | null {
-    const place = owned(resolve(machine, source, code, operation.map));
-    const map = objectOf(machine, place);
-    const key = valueAt(machine, source, code, operation.key);
-    const position = machine.memory.entries.find(map, key);
-    if (position === null && operation.fails) return faultKey;
-    give(machine, operation.result, plainCell(new EntryValue(position)));
-    return null;
-}
-
 export function compute(machine: mut<Machine>, source: Source, code: Verified, operation: Compute): Fault | null {
     if (is<Arithmetic>(operation)) return arithmetic(machine, source, code, operation);
     if (is<Unary>(operation)) return unary(machine, source, code, operation);
@@ -147,7 +137,6 @@ export function compute(machine: mut<Machine>, source: Source, code: Verified, o
         const same = compare(machine, source, code, operation);
         return answer(machine, operation.result, same);
     }
-    if (is<Find>(operation)) return find(machine, source, code, operation);
     if (is<Test>(operation)) {
         const active = test(machine, source, code, operation);
         return answer(machine, operation.result, active);

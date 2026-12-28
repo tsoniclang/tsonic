@@ -80,18 +80,16 @@ export const libraryTask = new Library(23);
 export const librarySequence = new Library(24);
 export const libraryAsyncSequence = new Library(25);
 export const libraryError = new Library(26);
-export const libraryMap = new Library(27);
-export const librarySet = new Library(28);
 // A place in a text.
-export const libraryPosition = new Library(29);
-export const libraryRegExp = new Library(30);
+export const libraryPosition = new Library(27);
+export const libraryRegExp = new Library(28);
 // What a pattern has found in a text.
-export const libraryMatch = new Library(31);
+export const libraryMatch = new Library(29);
 // A value of a library whose type the library does not say.
-export const libraryUnknown = new Library(32);
-export const libraryBlock = new Library(33);
-export const libraryUnsafeCell = new Library(34);
-export const libraryWord = new Library(35);
+export const libraryUnknown = new Library(30);
+export const libraryBlock = new Library(31);
+export const libraryUnsafeCell = new Library(32);
+export const libraryWord = new Library(33);
 
 // Carrier operations have one declaration each, shared by aliases and re-exports.
 export class Primitive implements ImplicitlyCopyable {
@@ -131,7 +129,7 @@ export const primStore = new Primitive("store", libraryWord, 2, false);
 export const primExchange = new Primitive("exchange", libraryWord, 2, false);
 export const primCompareExchange = new Primitive("compareExchange", libraryWord, 3, false);
 export const primFetchAdd = new Primitive("fetchAdd", libraryWord, 2, false);
-export const standardTypes: uint32 = 36;
+export const standardTypes: uint32 = 34;
 
 export function libraryAt(position: uint32): Library {
     if (position < numericTypes || position >= standardTypes) throw new Error("Expected a library type");
@@ -163,8 +161,6 @@ function libraryInfo(family: Library): LibraryInfo {
     if (family.same(librarySequence)) return new LibraryInfo("Sequence", false, 1);
     if (family.same(libraryAsyncSequence)) return new LibraryInfo("AsyncSequence", false, 1);
     if (family.same(libraryError)) return new LibraryInfo("Error", true, 0);
-    if (family.same(libraryMap)) return new LibraryInfo("Map", true, 2);
-    if (family.same(librarySet)) return new LibraryInfo("Set", true, 1);
     if (family.same(libraryPosition)) return new LibraryInfo("Position", false, 0);
     if (family.same(libraryRegExp)) return new LibraryInfo("RegExp", true, 0);
     if (family.same(libraryMatch)) return new LibraryInfo("Match", false, 0);

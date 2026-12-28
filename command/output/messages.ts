@@ -120,8 +120,6 @@ const sentences = [
     "SWITCH04", "A case that tests a type, fields or null needs a variable, a field or an element with a known index behind switch. Store the value in a const first.",
     "SWITCH05", "A case is is<T>, has<…>, null, or a number or a text that the compiler knows: a literal, a constant, or a calculation with them. Use if for another test.",
     "TEXT01", "Use one Unicode scalar that fits in the requested character unit.",
-    "MAP01", "A key is a string, a boolean or an integer.",
-    "MAP02", "Write `.key` or `.value` after the name of an entry.",
     "CONST01", "Constant type inference depends on itself.",
     "CONST02", "Evaluating this constant requires its own unfinished value.",
     "CONST03", "This cannot be worked out while the program is compiled, or the result cannot be a constant.",

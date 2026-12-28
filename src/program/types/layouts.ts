@@ -17,8 +17,8 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { kindBlock, kindUnsafeCell, kindAtomic, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
-    kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
+import { kindBlock, kindUnsafeCell, kindAtomic, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal, kindShared,
+    kindRecord, kindUnion, kindWeak, grows, insideAt, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../../verify/state/evidence.js";
@@ -334,8 +334,6 @@ export class Layouts {
         const at = insideAt(kind);
         if (at !== null) {
             const element = types.argument(type, at);
-            // A live entry owns the retained key as well as the value.
-            if (kind.same(kindMap)) this.contain(headers, type, types.argument(type, 0));
             if (grows(kind)) this.contain(headers, type, element);
             else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);

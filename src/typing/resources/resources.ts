@@ -2,26 +2,22 @@ import { atomicPayload } from "../../signatures/inputs/atomic.js";
 import { atomicValues, type OrderChoice } from "../../types/builtins/orders.js";
 import { orderDestination, orders } from "./orders.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueCAP04, issueRESOURCE01, issueSIG01, issueMAP01, issuePATTERN04 } from "../../diagnostics/codes.js";
+import { issueCAP04, issueRESOURCE01, issueSIG01, issuePATTERN04 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { CoreDeclaration } from "../../names/declarations/core.js";
-import { type Primitive, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd,
-    primTransfer, primSlide, primFree, primEnclose, primOpen, primExclusive, primAccess,
-    primInspect,
-    libraryAtomic, libraryMutex, libraryShared, libraryMap, librarySet } from "../../names/declarations/standard.js";
+import { type Primitive, primAllocate, primCapacity, primPut, primRead, primEdit, primTake, primEnd, primTransfer, primSlide, primFree,
+    primEnclose, primOpen, primExclusive, primAccess, primInspect, libraryAtomic, libraryMutex, libraryShared } from "../../names/declarations/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { Kind, kindAbsence, kindBoolean, kindGuard, kindPosition, kindShared, kindString, kindRegExp, kindMatch, kindSequence, kindUInt8,
-    kindUInt16, kindUInt32, kindVoid, kindWeak, libraryKind, kindSlice, insideAt } from "../../types/domains/domains.js";
+    kindUInt16, kindUInt32, kindVoid, kindWeak, libraryKind, kindSlice } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
-import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit,
-    builtBlockTake, builtBlockEnd, builtBlockTransfer, builtBlockSlide, builtBlockFree,
-    builtCellEnclose, builtCellOpen, builtCellExclusive, builtCellAccess, builtCellInspect,
-    type BuiltIn, builtAtomic, builtWordInit, builtMutex, builtResize, builtShared, builtMap, builtSet, builtRegExp,
-    builtGet, builtHalves, builtReplaceValue } from "../../types/builtins/operations.js";
-import { isKey, passing } from "../../types/relations/keys.js";
-import { explicitCopy, supportsCopy, implicitCopy } from "../../types/relations/relations.js";
+import { builtBlockAllocate, builtBlockCapacity, builtBlockPut, builtBlockRead, builtBlockEdit, builtBlockTake, builtBlockEnd,
+    builtBlockTransfer, builtBlockSlide, builtBlockFree, builtCellEnclose, builtCellOpen, builtCellExclusive, builtCellAccess,
+    builtCellInspect, type BuiltIn, builtAtomic, builtWordInit, builtMutex, builtResize, builtShared, builtRegExp, builtHalves,
+    builtReplaceValue } from "../../types/builtins/operations.js";
+import { explicitCopy, supportsCopy } from "../../types/relations/relations.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import type { TypedRows } from "../rows/body.js";
 import { settled } from "../closures/callables.js";
@@ -29,9 +25,8 @@ import type { Context } from "../context/context.js";
 import { Arrival, type ExpressionId, Faulty, Payload, type TypedExpression } from "../rows/expressions.js";
 import { Rights } from "../rows/field-rows.js";
 import { Destination } from "../places/findings.js";
-import { type Form, looking, type Offer, type Result, type Shape, shapeCount, shapeCode8, shapeCode16, shapeGuard, shapeInside,
-    shapeNothing, shapeNumber, shapeObserver, shapeOwner, shapePosition, shapeText, shapeTruth, shapeSlice, shapeKey, shapeMatch,
-    shapeMatches } from "../rows/offers.js";
+import { type Form, type Offer, type Result, type Shape, shapeCount, shapeCode8, shapeCode16, shapeGuard, shapeInside, shapeNothing,
+    shapeNumber, shapeObserver, shapeOwner, shapePosition, shapeText, shapeTruth, shapeSlice, shapeMatch, shapeMatches } from "../rows/offers.js";
 import { writtenType } from "../inputs/static.js";
 import { Grant } from "../places/transfers.js";
 import { shown } from "../inference/interfaces.js";
@@ -54,8 +49,6 @@ export function payload(context: Context, rows: mut<TypedRows>, node: NodeId, na
 function creation(value: CoreDeclaration): BuiltIn | null {
     if (value.denotes(libraryShared)) return builtShared;
     if (value.denotes(libraryMutex)) return builtMutex;
-    if (value.denotes(libraryMap)) return builtMap;
-    if (value.denotes(librarySet)) return builtSet;
     return value.denotes(libraryAtomic) ? builtAtomic : null;
 }
 
@@ -86,7 +79,6 @@ function plainKind(shape: Shape): Kind | null {
 }
 
 // The type of what is inside of a value of this type.
-function valueIn(types: Types, type: TypeId): TypeId { return types.argument(type, insideAt(types.kind(type)) ?? 0); }
 
 function namedKind(shape: Shape): Kind | null {
     if (shape.same(shapePosition)) return kindPosition;
@@ -107,8 +99,7 @@ function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
         return applied(context, kindSequence, match);
     }
     const inside = context.headers.types().argument(base, 0);
-    if (shape.same(shapeKey)) return inside;
-    if (shape.same(shapeInside)) return valueIn(context.headers.types(), base);
+    if (shape.same(shapeInside)) return inside;
     if (shape.same(shapeSlice)) return applied(context, kindSlice, inside);
     if (shape.same(shapeOwner)) return applied(context, kindShared, inside);
     if (shape.same(shapeObserver)) return applied(context, kindWeak, inside);
@@ -314,27 +305,6 @@ export class ResourceUse implements ImplicitlyCopyable {
         return new ResourceUse(Works.one(builtRegExp, new Expected(text, text, null)), type, type, null, null);
     }
 
-    // A new map or a new set is empty. `target` is the name with its type arguments.
-    static collection(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
-        const operation = creation(value);
-        if (operation === null) throw new Error("Expected a map or a set");
-        const head = context.bindings.syntax().child(target, 0);
-        let actuals = new IdList<TypeRow>();
-        for (let position: uint32 = 1; position <= value.arity(); position += 1) {
-            const argument = context.bindings.syntax().child(target, position);
-            const inside = argumentAt(context, argument, head, reports);
-            if (inside === null) return null;
-            if (position === 1 && !isKey(context.headers.types().kind(inside))) {
-                const syntax = context.bindings.syntax();
-                reports.report(Finding.plain(issueMAP01, syntax.span(argument), syntax.span(head)));
-                return null;
-            }
-            actuals.append(inside);
-        }
-        const type = context.headers.editTypes().library(libraryKind(value), actuals);
-        return new ResourceUse(Works.one(operation, new Expected(null, null, null)), type, type, null, null);
-    }
-
     // `target` is the name with its one type argument.
     static construct(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
         const operation = creation(value);
@@ -358,14 +328,15 @@ export class ResourceUse implements ImplicitlyCopyable {
         const types = context.headers.types();
         const site = context.bindings.syntax().span(base.node);
         const operation = target.offer.form.operation;
-        const copying = operation.same(builtResize) ? explicitCopy : operation.same(builtGet) ? implicitCopy : null;
-        const copies = copying === null || supportsCopy(types, valueIn(types, base.type), copying, reports, site);
-        if (reports.stopped()) return null;
-        if (!copies && operation.same(builtResize)) {
-            reports.report(Finding.plain(issueCAP04, site, null));
-            return null;
+        if (operation.same(builtResize)) {
+            const copies = supportsCopy(types, types.argument(base.type, 0), explicitCopy, reports, site);
+            if (reports.stopped()) return null;
+            if (!copies) {
+                reports.report(Finding.plain(issueCAP04, site, null));
+                return null;
+            }
         }
-        return ResourceUse.of(context, copies ? target.offer : looking, new Subject(base.type, base.node, target.receiver), reports);
+        return ResourceUse.of(context, target.offer, new Subject(base.type, base.node, target.receiver), reports);
     }
 
     // A member of a value whose call names a number type.
@@ -429,7 +400,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         const position = place.position;
         const input = inputAt(work, position);
         const slot = this.receiver === null ? position : position + 1;
-        const mode = passing(context.headers.types(), work.operation, this.type, slot);
+        const mode = work.operation.inputs.at(slot);
         const grant = mode.owned() ? Grant.binding(mode, input.type) : Grant.argument(mode, input.type, null);
         const id = shown(context, rows, grant, place.value, reports);
         const value: TypedExpression = rows.expressions.at(id);

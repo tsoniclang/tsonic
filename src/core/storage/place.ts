@@ -34,19 +34,6 @@ export class ElementStep implements ImplicitlyCopyable {
     }
 }
 
-// The key or the value of an entry of a map. `Find` or a loop has found the entry.
-export class EntryStep implements ImplicitlyCopyable {
-    readonly entry: SlotId;
-    readonly key: boolean;
-    readonly type: TypeId;
-
-    constructor(entry: SlotId, key: boolean, type: TypeId) {
-        this.entry = entry;
-        this.key = key;
-        this.type = type;
-    }
-}
-
 // The payload of the arm with this type. The arm is known to be active.
 export class ArmStep implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -92,20 +79,18 @@ export class SharedStep implements ImplicitlyCopyable {
     }
 }
 
-export type Step = FieldStep | SharedStep | ElementStep | EntryStep | ArmStep | TargetStep | PayloadStep;
+export type Step = FieldStep | SharedStep | ElementStep | ArmStep | TargetStep | PayloadStep;
 
 export function stepType(step: Step): TypeId {
     if (is<FieldStep>(step)) return step.type;
     if (is<SharedStep>(step)) return step.type;
     if (is<ElementStep>(step)) return step.type;
     if (is<ArmStep>(step)) return step.type;
-    if (is<EntryStep>(step)) return step.type;
     return is<TargetStep>(step) ? step.type : step.type;
 }
 
 // The slot that says which part of the place it is.
 export function selector(step: Step): SlotId | null {
-    if (is<EntryStep>(step)) return step.entry;
     if (!is<ElementStep>(step)) return null;
     const index = step.index;
     return is<Id<Slot>>(index) ? index : null;

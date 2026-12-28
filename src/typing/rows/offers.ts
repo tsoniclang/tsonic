@@ -1,15 +1,14 @@
 import { atomicInteger, atomicValues } from "../../types/builtins/orders.js";
 import { type ImplicitlyCopyable, type uint32 } from "../../platform/core.js";
 import { kindChar, type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindRegExp, kindMatch, kindShared, kindUnknown,
-    kindWeak, lengthVaries, hasElements, hasEntries, kindMap } from "../../types/domains/domains.js";
+    kindWeak, lengthVaries, hasElements } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { allowed } from "../../types/relations/keys.js";
 import { type BuiltIn, builtAdd, builtInsert, builtClear, builtCharCode, builtCode8, builtCode16, builtCount, builtErrorText,
     builtAtomicExchange, builtFetchAdd, builtCompareExchange, builtLoad, builtLock, builtPop, builtRemove, builtReserve, builtResize,
-    builtStore, builtExchange, builtUpgrade, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas, builtHalves,
-    builtLook, builtInclude, builtExclude, builtTest, builtMatch, builtMatches, builtMatchText, builtMatchStart, builtMatchEnd,
-    builtGroup, builtGroupStart, builtGroupEnd, builtNamed, builtNamedStart, builtNamedEnd, builtAsNumber, builtAsText, builtAsTruth,
-    builtIsAbsent } from "../../types/builtins/operations.js";
+    builtStore, builtExchange, builtUpgrade, builtWeaken, builtPart, builtHalves, builtTest, builtMatch, builtMatches, builtMatchText,
+    builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed, builtNamedStart, builtNamedEnd,
+    builtAsNumber, builtAsText, builtAsTruth, builtIsAbsent } from "../../types/builtins/operations.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -23,10 +22,8 @@ class Shape implements ImplicitlyCopyable {
 export type { Shape };
 
 export const shapeNothing = new Shape("nothing");
-// What is inside of the receiver: the element of a list, the value in a map, the payload of a `Shared`.
+// What is inside of the receiver: the element of a list or the payload of a `Shared`.
 export const shapeInside = new Shape("inside");
-// The key of a map or a set.
-export const shapeKey = new Shape("key");
 // The number type named in the call.
 export const shapeNumber = new Shape("number");
 export const shapeCount = new Shape("count");
@@ -79,8 +76,6 @@ const none = new Takes(0, null, null);
 const element = new Takes(1, shapeInside, null);
 const twoElements = new Takes(2, shapeInside, shapeInside);
 const number = new Takes(1, shapeCount, null);
-const key = new Takes(1, shapeKey, null);
-const entry = new Takes(2, shapeKey, shapeInside);
 const inserting = new Takes(2, shapeCount, shapeInside);
 const texts = new Takes(1, shapeText, null);
 
@@ -150,26 +145,6 @@ function ofElements(types: Types, type: TypeId, name: string): Offer | null {
     return kind.same(kindList) ? ofList(name) : null;
 }
 
-function ofMap(name: string): Offer | null {
-    if (name === "set") return method(builtPut, entry, nothing);
-    if (name === "get") return method(builtGet, key, new Result(shapeInside, true));
-    if (name === "replace") return method(builtReplace, entry, new Result(shapeInside, true));
-    return name === "remove" ? method(builtTake, key, new Result(shapeInside, true)) : null;
-}
-
-// The `get` whose result is a loan.
-export const looking: Offer = method(builtLook, key, new Result(shapeInside, true));
-
-function ofEntries(kind: Kind, name: string): Offer | null {
-    if (name === "count") return property(builtCount, count);
-    if (name === "has") return method(builtHas, key, truth);
-    if (name === "clear") return method(builtClear, none, nothing);
-    if (name === "reserve") return method(builtReserve, number, nothing);
-    if (kind.same(kindMap)) return ofMap(name);
-    if (name === "add") return method(builtInclude, key, truth);
-    return name === "remove" ? method(builtExclude, key, truth) : null;
-}
-
 function ofPattern(name: string): Offer | null {
     if (name === "test") return method(builtTest, texts, truth);
     if (name === "find") return method(builtMatch, new Takes(1, shapeText, shapePosition), new Result(shapeMatch, true));
@@ -222,7 +197,6 @@ function named(types: Types, type: TypeId, name: string): Offer | null {
     if (kind.same(kindMatch)) return ofMatch(name);
     if (kind.same(kindUnknown)) return ofUnknown(name);
     if (hasElements(kind)) return ofElements(types, type, name);
-    if (hasEntries(kind)) return ofEntries(kind, name);
     if (kind.same(kindAtomic) && name === "fetchAdd") {
         const payload = types.kind(types.argument(type, 0));
         if (!atomicInteger(payload)) return null;

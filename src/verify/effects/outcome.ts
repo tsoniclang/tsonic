@@ -2,7 +2,7 @@ import { machineFails, MachineTarget } from "../../core/operations/machine.js";
 import { Outcome } from "../../core/bodies/verified.js";
 import { Id } from "../../base/identity/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../../core/operations/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Find, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, OpenCompute, Test, Unary } from "../../core/operations/compute.js";
 import { Advance, Await, Produce } from "../../core/operations/control.js";
 import type { Operation } from "../../core/operations/operation.js";
 import { Borrow, Copy, Move } from "../../core/operations/transfer.js";
@@ -29,7 +29,6 @@ export function computeFails(operation: Compute): boolean {
     if (is<OpenCompute>(operation)) return operation.fails;
     // The texts of two positions can be different.
     if (is<Compare>(operation)) return positions(operation.subject);
-    if (is<Find>(operation)) return operation.fails;
     return is<Bound>(operation) && operation.fails;
 }
 
@@ -56,7 +55,6 @@ export function readPlace(operation: Operation): PlaceId | null {
     if (is<Copy>(operation)) return operation.place;
     if (is<Move>(operation)) return operation.place;
     if (is<Borrow>(operation)) return operation.place;
-    if (is<Find>(operation)) return operation.map;
     return is<Test>(operation) ? operation.place : null;
 }
 

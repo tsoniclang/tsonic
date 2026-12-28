@@ -6,7 +6,7 @@ import { acquire, acquireRelease, relaxed, release, sequential } from "../../../
 import { IdList } from "../../../src/base/identity/list.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../../src/core/operations/build.js";
 import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../../src/core/operations/call.js";
-import { builtAtomic, builtCompareExchange, builtClear, type BuiltIn, builtLoad, builtLock, builtMap, builtMutex, builtPut, builtShared, builtStore,
+import { builtAtomic, builtCompareExchange, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore,
     builtUpgrade, builtWeaken } from "../../../src/types/builtins/operations.js";
 import { Arithmetic, below, Bound, Compare, Convert, Not, Test, Unary } from "../../../src/core/operations/compute.js";
 import type { Constant } from "../../../src/core/storage/constant.js";
@@ -185,9 +185,6 @@ export function callsConstant(draft: mut<Draft>, result: uint32, callee: uint32)
     calls(draft, result, new ValueTarget(new Id<Constant>(callee), null, false));
 }
 function builtIn(name: string): BuiltIn {
-    if (name === "map") return builtMap;
-    if (name === "put") return builtPut;
-    if (name === "clear") return builtClear;
     if (name === "shared") return builtShared;
     if (name === "atomic") return builtAtomic;
     if (name === "mutex") return builtMutex;
