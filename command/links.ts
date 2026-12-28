@@ -1,6 +1,7 @@
 // The functions and structs of Mojo behind the declarations without a body, as links of the backend.
 // Not here: the comparison of one declaration (`libraries/native`), whether each function has one link (`src/selection/links`).
 // Design: LLD 07 section 4, LLD 06 sections 7 and 8.
+import { arch, platform } from "node:os";
 import { appendRow, createList, List, rowAt, rowCount } from "@platform/list";
 import type { Program } from "@program/rows/program";
 import { Output } from "@command/output/output";
@@ -37,8 +38,10 @@ export function supplied(options: mut<MojoOptions>, reader: Reader): void {
     for (const row of reader.links) supply(options, row);
 }
 
-export function link(program: Program, order: OutputOrder, plan: Plan, options: mut<MojoOptions>, output: mut<Output>): void {
+export function link(program: Program, order: OutputOrder, plan: Plan, options: mut<MojoOptions>, output: mut<Output>): string[] {
     let files = new Natives();
+    let archives: string[] = [];
+    let included = new Set<string>();
     for (let i: uint32 = 0; i < order.providers.count(); i += 1) {
         const use = rowAt(order.selection.demand, order.providers.at(i));
         const at = siteOf(program, use.origin);
@@ -50,15 +53,38 @@ export function link(program: Program, order: OutputOrder, plan: Plan, options: 
             files.type(new ExternalType(program, layout.form.external, layout), plan, options, output, at);
         } else if (is<Id<ExternalKey>>(key)) {
             const external = program.external(key);
-            // Checked declarations have no companion file. Selection requires a verified archive for a symbol.
-            if (external.rules.effects.runtime !== null || external.rules.effects.foreign !== null) continue;
+            if (external.rules.effects.runtime !== null) continue;
+            const foreign = external.rules.effects.foreign;
+            if (foreign !== null) {
+                // The build line targets the current CPU. One verified real path can supply several symbols.
+                const system = archiveSystem();
+                if (system === null) {
+                    output.refuseAt(at.instance, at.source, at.start, code, "No archive target for this Mojo installation");
+                    return [];
+                }
+                const owner = program.module(external.module).packageInstance;
+                const path = output.archive(owner, foreign.archive, system, foreign.symbol);
+                if (path === null) return [];
+                options.links.archive(key);
+                if (!included.has(path)) { included.add(path); archives.add(path); }
+                continue;
+            }
             const site = new ExternalSite(program, external);
             if (site.intrinsic) continue;
             const found = files.site(site, plan, output, at);
             if (found !== null) files.supply(found, key.position, options);
         }
-        if (output.refusals.count > 0) return;
+        if (output.refusals.count > 0) return [];
     }
+    return move(archives);
+}
+
+function archiveSystem(): string | null {
+    const target = platform();
+    const cpu = arch();
+    if (target === "linux" && cpu === "x64") return "linux";
+    if (target === "darwin" && cpu === "arm64") return "macos";
+    return null;
 }
 
 // The native files of one package, as `mojo doc` describes them.

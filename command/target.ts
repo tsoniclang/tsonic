@@ -57,7 +57,7 @@ export class Mojo implements Target {
         if (is<Refusal>(selection)) return output.refuse(selection.code, selection.message);
         const order = new OutputOrder(program, selection);
         supplied(options, this.reader);
-        link(program, order, plan, options, output);
+        const archives = link(program, order, plan, options, output);
         if (output.refusals.count > 0) return;
         const emission = emitSelected(program, order, options);
         const refused = emission.diagnostic;
@@ -67,7 +67,7 @@ export class Mojo implements Target {
             else output.refuseAt(site.instance, site.source, site.start, refused.code, refused.message);
         }
         const project: borrow<MojoProject | null> = emission.project;
-        if (project !== null) write(project, output, plan.output, this.reader.packages);
+        if (project !== null) write(project, output, plan.output, this.reader.packages, archives);
     }
 
     setup(): string {
@@ -82,7 +82,7 @@ npx tsonic new mojo`;
     handbook(): string { return "mojo"; }
 }
 
-function write(project: MojoProject, output: mut<Output>, folder: string, packages: Slice<PackageIdentity>): void {
+function write(project: MojoProject, output: mut<Output>, folder: string, packages: Slice<PackageIdentity>, archives: Slice<string>): void {
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
         const file = rowAt(project.files, position);
         output.text(file.path, file.text);
@@ -93,7 +93,7 @@ function write(project: MojoProject, output: mut<Output>, folder: string, packag
     }
     output.text("manifest.json", manifestText(project.manifest, program(), pinned, packages));
     if (!project.manifest.start) return;
-    output.next(buildLine(shown(folder)));
+    output.next(buildLine(shown(folder), archives));
 }
 
 // Resolve the project module. Shared resolves and validates every name in request order.

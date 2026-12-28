@@ -346,7 +346,7 @@ export class FunctionLinks {
         const effects = program.external(id).rules.effects;
         const foreign = effects.foreign;
         if (foreign !== null) {
-            if (foreign.abi !== "system" || !supplied.verified(id)) return concat("Unverified archive for ", foreign.symbol);
+            if (!supplied.verified(id)) return concat("Unverified archive for ", foreign.symbol);
             this.add(id, new ArchiveLink(foreign.symbol));
             return null;
         }
