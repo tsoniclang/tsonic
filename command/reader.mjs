@@ -218,6 +218,7 @@ export class Reader {
     #uses = [];
     #members = [];
     #sites = [];
+    #bindings = [];
     #modules = [];
     #steps = [];
     #at = -1;
@@ -234,16 +235,31 @@ export class Reader {
         this.#start(answerSteps(this.#modules, found));
     }
 
+    bind(id, root, folder, specifier, name, shape) {
+        this.#bindings.push({ id, root, folder, specifier, name, signature: JSON.parse(shape) });
+    }
+
     site(id, instance, module, name) { this.#sites.push({ id, instance, module, name }); }
 
     link(folder) {
+        if (this.#bindings.length > 0) {
+            const { resolveRequests } = load("../libraries/requests.mjs");
+            const result = resolveRequests(this.#bindings, this.#members, this.#modules, rows => supported(rows, support));
+            if (result.refusal) return this.#start([result.refusal]);
+            return this.#links(folder, result.bindings, result.data);
+        }
         if (this.#modules.length === 0) return this.#start([]);
+        this.#links(folder, new Map(), []);
+    }
+
+    #links(folder, bindings, data) {
         const { loadsFrom } = load("../libraries/find.mjs"), { contentOf } = load("../libraries/homes.mjs");
         const selected = new Set(this.#sites.map(site => site.id)), imports = [];
         for (const row of this.#modules) for (const link of row.links) {
             if (selected.has(link.id) && link.access != null) imports.push(link.access.module);
         }
-        this.#start(linkSteps(this.#sites, this.#modules, { loads: loadsFrom(folder, imports), contentOf }));
+        for (const [id, { link }] of bindings) if (selected.has(id)) imports.push(link.access.module);
+        this.#start(linkSteps(this.#sites, this.#modules, { loads: loadsFrom(folder, imports), contentOf, bindings, data }));
     }
 
     #start(steps) {

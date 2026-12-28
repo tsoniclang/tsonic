@@ -9,7 +9,7 @@ function answer([question, file, rows]) {
     if (question === "exported") return exported(file);
     if (question === "named") return { names: named(file, rows) };
     for (const [method, ...args] of rows) {
-        if (!["use", "name", "member", "site"].includes(method)) throw new Error("Unknown reader method " + method);
+        if (!["use", "name", "member", "bind", "site"].includes(method)) throw new Error("Unknown reader method " + method);
         reader[method](...args);
     }
     if (question === "read") reader.read(file);
