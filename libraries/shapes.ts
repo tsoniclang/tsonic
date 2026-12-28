@@ -6,7 +6,7 @@ import { Json } from "./json";
 import { Fact, Item, Library, Reference } from "./links";
 import { ioError, standardMembers } from "./standard";
 import { overload } from "./overloads";
-import { nativePath, spelling } from "./signatures";
+import { nativePath, parameter, spelling } from "./signatures";
 
 function implementsTrait(doc: Document, row: uint32, trait: string): string {
     const j: borrow<Json> = doc.json;
@@ -266,7 +266,7 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     const value = forms.read(j.get(row, "type"), "result");
     item.requiresTypes(value.dependencies);
     const constantRow = j.get(row, "const");
-    let literal = j.field(constantRow, "value");
+    let literal = j.field(constantRow, "value").split("_").join("");
     if (literal.isEmpty && j.field(constantRow, "is_literal") === "true") literal = j.field(constantRow, "expr");
     const type = j.get(row, "type");
     let suffix = j.field(type, "primitive");
@@ -284,6 +284,41 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     item.operation(false);
 }
 
+// One native path may admit a single record and a contiguous array at
+// the same position. Use the source positions in the declaration identity.
+function recordRanges(lib: mut<Library>, forms: mut<Forms>, home: Home, id: string, name: string): void {
+    const j: borrow<Json> = forms.doc.json;
+    const sig = j.get(forms.doc.inner(home.item), "sig");
+    let inputs: uint32[] = [];
+    let choices: uint32[][] = [];
+    for (const pair of j.children(j.get(sig, "inputs"))) {
+        const type = parameter(j, pair);
+        const index = inputs.count;
+        inputs.add(j.get(type, "raw_pointer"));
+        if (!forms.recordRange(type)) continue;
+        const count = choices.count;
+        choices.add([index]);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            let combined: uint32[] = [];
+            for (const position of choices[i]) combined.add(position);
+            combined.add(index);
+            choices.add(move(combined));
+        }
+    }
+    for (const positions of choices) {
+        forms.ranges = new Set<uint32>();
+        let suffix = "#range";
+        for (const position of positions) {
+            forms.ranges.add(inputs[position]);
+            suffix += "." + `${position}`;
+        }
+        let variant = new Item(lib.instance, name, id + suffix, "");
+        variant.link.path = home.path;
+        overload(variant, forms, home.item);
+        lib.add(move(variant));
+    }
+}
+
 export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, home: Home, name: string): void {
     const inner = doc.inner(home.item);
     const kind = doc.json.key(inner);
@@ -294,8 +329,14 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     const id = name === spelling(home.name) ? home.path : home.path + "#value";
     let item = new Item(lib.instance, name, id, "");
     item.link.path = home.path;
-    const forms = new Forms(doc, homes, inner, "", 0);
-    if (kind === "function") { overload(item, forms, home.item); }
+    let forms = new Forms(doc, homes, inner, "", 0);
+    if (kind === "function") {
+        overload(item, forms, home.item);
+        const valid = item.reason.isEmpty;
+        lib.add(move(item));
+        if (valid) recordRanges(lib, forms, home, id, name);
+        return;
+    }
     else if (kind === "type_alias") {
         const form = forms.read(doc.json.get(inner, "type"), "inner");
         item.requiresTypes(forms.bounds.dependencies);

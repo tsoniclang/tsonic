@@ -67,8 +67,10 @@ export class Forms {
     readonly owner: string;
     private readonly parent: uint32;
     readonly implicit: Set<string>;
+    ranges: Set<uint32>;
 
     constructor(doc: Document, homes: Homes, fn: uint32, owner: string, parent: uint32) {
+        this.ranges = new Set<uint32>();
         this.implicit = defaults(doc, doc.json.get(parent, "generics"));
         this.doc = doc;
         this.homes = homes;
@@ -166,6 +168,14 @@ export class Forms {
         return missing("unbound implementation type " + name);
     }
 
+    recordRange(type: uint32): boolean {
+        const j: borrow<Json> = this.doc.json;
+        const raw = j.get(type, "raw_pointer");
+        if (raw === 0) return false;
+        const target = j.get(raw, "type");
+        return this.doc.kind(j.field(j.get(target, "resolved_path"), "id")) === "struct" && this.copyable(target);
+    }
+
     private rawInput(row: uint32): Form {
         const j: borrow<Json> = this.doc.json;
         const target = j.get(row, "type");
@@ -182,10 +192,11 @@ export class Forms {
         if (!value.error.isEmpty) return move(value);
         if (value.conversion !== "direct" || value.text === "void") return missing("no exact pointer element for " + actual);
         const record = this.doc.kind(j.field(path, "id")) === "struct";
+        const range = !record || this.ranges.has(row);
         if (!record && !value.copy) return missing("no initialized pointer range for " + actual);
-        if (!record) value.text = "Slice<" + value.text + ">";
+        if (range) value.text = "Slice<" + value.text + ">";
         if (write) value.text = "mut<" + value.text + ">";
-        value.conversion = record ? (write ? "&mut" : "&") : (write ? "raw-write" : "raw-read");
+        value.conversion = range ? (write ? "raw-write" : "raw-read") : (write ? "&mut" : "&");
         return move(value);
     }
 

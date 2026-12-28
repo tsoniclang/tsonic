@@ -14,6 +14,7 @@ pub struct Measure { pub width: i32 }
 pub fn Measure(width: i32) -> Measure { Measure { width } }
 pub type Flags = i16;
 pub const BIT: Flags = 0x40;
+pub const MAXIMUM: u64 = u64::MAX;
 pub fn twice(value: i32) -> i32 { value * 2 }
 pub use twice as double;
 pub use Pair as Also;
@@ -251,6 +252,7 @@ function checkDeclarations(declarations: Set<string>): void {
         "export declare function missing(): void;",
         "export declare function Measure_(width: int32): Measure;",
         "export const BIT: int16 = 64;",
+        "export const MAXIMUM: uint64 = 18446744073709551615;",
         "export declare function wrong(_x: Slice<int32>): void;",
         "export declare function twice(value: int32): int32;",
         "export declare function double(value: int32): int32;",
