@@ -37,6 +37,7 @@ For an element request, use the evaluated backing, offset and logical limit. Emi
 ## 6. Expressions and names
 
 Use the source name for each surviving binding, subject to part 1 §6. Reuse a stable binding for an unchanged temporary. Use the actual expression at the granted P24 site. Keep the original mark, exact receiver and order of operands. Save an input if the callee, another read, a fault, a pending transfer or a live owner needs it. Give a return its expression directly where delivery has no intervening action. A native transfer needs no route or waiting variable whose value no handler reads.
+Take a direct return through the same frame operation as other nested inputs. Take both base and key for an address, in order. A scope opened after the producer can consume a value prepared outside it. Adjust the scope boundary before emitting its transfer.
 
 ## 7. Choices
 
