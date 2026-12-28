@@ -2,7 +2,7 @@ import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { RandomAccess } from "System.IO";
 import { Socket, SocketFlags } from "System.Net.Sockets";
 import { selectSockets } from "./network/select";
-import { readSome, writeSome, readAt, writeAt, waitReady as hostWait } from "service:descriptor";
+import { readSome, writeSome, readAt, writeAt, waitReady as hostWait } from "./descriptor";
 
 export declare function standard(fd: int32): Endpoint;
 
