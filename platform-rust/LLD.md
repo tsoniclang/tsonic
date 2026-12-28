@@ -718,3 +718,19 @@ Require both Sendable and Shareable on T. A process slot can outlive
 its creator and lend the shared value to another thread. Initialize
 synchronously on the winning thread. Reject recursion on that thread
 before waiting. Drop a failed attempt and permit a later retry.
+
+### S2.5. Socket address extent and storage
+
+Use sun_path.slice(0).count for the fixed array extent in both
+directions. It comes from the selected libc declaration. Keep the
+header separate from the pathname and preserve a full abstract name.
+Check the terminator before copying a filesystem name.
+
+Give name lookup and socket calls the same initialized sockaddr_storage
+and exact family length. Copy the initialized family record into it
+only after checking capacity. Lend that storage through one call. An
+IPv6 or Unix address will not fit in a standalone sockaddr. A language
+union also has no C address layout. For disconnect use the same storage
+with AF_UNSPEC and the size of the empty base record. Keep the existing
+status and errno checks. Selection requires a compatible call-only
+projection by the reader. No truncated record or unchecked alias.
