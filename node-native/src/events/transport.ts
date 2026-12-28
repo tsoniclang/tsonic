@@ -52,13 +52,13 @@ export function emitError(list: Listeners<(error: Error) => void>, error: Error)
         if (entry.value.id.load() === 0) continue;
         delivered = true;
         try { entry.value.handler(error); }
-        catch (failure) { uncaught(failure); }
+        catch (failure) { uncaught(move(failure)); }
     }
     return delivered;
 }
 
-export function emitUncaught(list: Listeners<(error: Error) => void>, error: Error): void {
-    if (!emitError(list, error)) uncaught(error);
+export function emitUncaught(list: Listeners<(error: Error) => void>, error: owned<Error>): void {
+    if (!emitError(list, error)) uncaught(move(error));
 }
 
 export async function dispatch(

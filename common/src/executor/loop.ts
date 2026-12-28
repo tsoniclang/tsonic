@@ -29,7 +29,7 @@ class Loop {
         return guard.value.failure !== null;
     }
 
-    private report(error: owned<Error>, task: boolean): void {
+    report(error: owned<Error>, task: boolean): void {
         try { eventOwner().offer(move(error), task); }
         catch (failure) {
             using guard = this.state.lock();
@@ -279,6 +279,11 @@ export function worker(): void {
 export function stop(ticket: uint64): void {
     const owner = slot<Loop>(create);
     owner.value.stop(ticket);
+}
+
+export function uncaught(error: owned<Error>): void {
+    const owner = slot<Loop>(create);
+    owner.value.report(move(error), false);
 }
 
 export function microtask(action: owned<Action>): void {

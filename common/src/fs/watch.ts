@@ -45,7 +45,7 @@ class Registration {
 
     @drop
     release(this: mut<Registration>): void {
-        try { this.close(); } catch (error) { uncaught(error); }
+        try { this.close(); } catch (error) { uncaught(move(error)); }
     }
 }
 

@@ -1,5 +1,5 @@
 import { uncaught } from "common:tasks";
 
 export function reportError(error: owned<Error>): void {
-    uncaught(error);
+    uncaught(move(error));
 }

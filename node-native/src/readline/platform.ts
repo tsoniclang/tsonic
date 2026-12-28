@@ -24,7 +24,7 @@ export function invokeLater(callback: owned<(answer: string) => void>, answer: s
     const data = copy(answer);
     setImmediate(move((): void => {
         try { callback(data); }
-        catch (error) { uncaught(error); }
+        catch (error) { uncaught(move(error)); }
     }));
 }
 

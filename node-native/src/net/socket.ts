@@ -181,7 +181,7 @@ function fire(endpoint: Shared<Endpoint>, wire: Shared<Wire>, list: Listeners<Ca
             }));
         } catch (error) {
             wire.value.remember(error);
-            try { emitUncaught(endpoint.value.errors, error); }
+            try { emitUncaught(endpoint.value.errors, move(error)); }
             finally { endpoint.value.finish(wire, true); }
         }
     }

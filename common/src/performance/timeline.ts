@@ -230,6 +230,6 @@ export class Observer {
     @drop
     release(this: mut<Observer>): void {
         try { this.disconnect(); }
-        catch (error) { uncaught(error); }
+        catch (error) { uncaught(move(error)); }
     }
 }

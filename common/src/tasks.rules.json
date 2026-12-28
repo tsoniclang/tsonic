@@ -43,7 +43,7 @@
         "reenters": true,
         "fails": false,
         "inputs": [
-            {"escapes": "no"}
+            {"keeps": true}
         ]
     },
     "microtask": {

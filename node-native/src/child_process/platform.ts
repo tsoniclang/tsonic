@@ -80,7 +80,7 @@ class Completion {
         for (const entry of list.snapshot()) {
             if (entry.value.id.load() === 0) continue;
             try { entry.value.handler(code, signal); }
-            catch (failure) { uncaught(failure); }
+            catch (failure) { uncaught(move(failure)); }
         }
     }
 }
@@ -96,7 +96,7 @@ async function monitor(
         for (const entry of owner.value.spawn.snapshot()) {
             if (entry.value.id.load() === 0) continue;
             try { entry.value.handler(); }
-            catch (failure) { uncaught(failure); }
+            catch (failure) { uncaught(move(failure)); }
         }
         await reap(child, timeout);
         owner.value.notify(owner.value.exit);

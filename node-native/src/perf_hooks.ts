@@ -109,7 +109,7 @@ export class IntervalHistogram {
     @drop
     private release(this: mut<IntervalHistogram>): void {
         try { this.handle.disable(); }
-        catch (error) { uncaught(error); }
+        catch (error) { uncaught(move(error)); }
     }
 
     enable(): boolean { return this.handle.enable(); }

@@ -18,14 +18,14 @@ function deliver(owner: Weak<Source>, event: WatchEvent): void {
     for (const entry of live.value.changes.snapshot()) {
         if (entry.value.id.load() === 0) continue;
         try { entry.value.handler(event); }
-        catch (error) { uncaught(error); }
+        catch (error) { uncaught(move(error)); }
     }
 }
 
-function fail(owner: Weak<Source>, error: Error): void {
+function fail(owner: Weak<Source>, error: owned<Error>): void {
     const live = owner.upgrade();
     if (live === null || live.value.watch.closed()) return;
-    try { emitUncaught(live.value.errors, error); }
+    try { emitUncaught(live.value.errors, move(error)); }
     finally { live.value.close(); }
 }
 
@@ -35,7 +35,7 @@ async function receive(owner: owned<Weak<Source>>, watch: owned<Watch>): Task<vo
         let observation: Observation | null = null;
         try { observation = await watch.next(); }
         catch (error) {
-            fail(owner, error);
+            fail(owner, move(error));
             return;
         }
         if (observation === null || watch.closed()) return;
