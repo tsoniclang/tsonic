@@ -10,6 +10,19 @@ test("the ordinary printer and runtime have no native access sites", () => {
     assert.deepEqual(remaining(), []);
 });
 
+test("only the checked lease may access a borrowed descriptor", () => {
+    const file = "runtime/storage/Endpoint.cs";
+    const source = readFileSync(new URL("../../src/" + file, import.meta.url), "utf8");
+    inspectOutput(file, source);
+    assert.throws(() => inspectOutput("generated/Endpoint.cs", source), /forbidden/);
+    for (const name of ["DangerousAddRef", "DangerousGetHandle", "DangerousRelease"]) {
+        const call = "handle." + name + "();";
+        assert.throws(() => inspectManaged("M0.cs", call), /forbidden/);
+        assert.throws(() => inspectOutput(file, source + call), /altered/);
+        assert.throws(() => inspectOutput(file, source.replace(name, "Other")), /altered/);
+    }
+});
+
 test("ordinary output rejects raw C# and library access even when the compiler allows it", () => {
     const reject = [
         "unsafe { }", "fixed (int* p = &n) {}", "delegate *<int> f;",

@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 
 const restricted = [
     "ImmutableCollectionsMarshal", "Unsafe", "MemoryMarshal", "CollectionsMarshal", "Marshal", "GCHandle", "NativeMemory",
+    "DangerousAddRef", "DangerousGetHandle", "DangerousRelease",
     "NativeLibrary", "DllImport", "LibraryImport", "UnmanagedCallersOnly", "UnscopedRef"
 ];
 const names = new RegExp("\\b(?:" + restricted.join("|") + ")(?:Attribute)?\\b", "u");
@@ -20,10 +21,23 @@ const search = "    [global::System.Runtime.InteropServices.DefaultDllImportSear
 const attribute = 'lines.add(`    [global::System.Runtime.InteropServices.DllImport("${row.image}", EntryPoint = "${row.name}", ExactSpelling = true, CallingConvention = global::System.Runtime.InteropServices.CallingConvention.Winapi)]`);';
 const declaration = 'lines.add(`    private static extern ${typeName(row.result.type)} Foreign${row.id}(${parameters.join(", ")});`);';
 
-function template(path, rows) {
-    const lines = readFileSync(path, "utf8").split(/\r?\n/);
+const endpoint = "runtime/storage/Endpoint.cs";
+const lease = [
+    "try { handle.DangerousAddRef(ref acquired); }",
+    "if (acquired) handle.DangerousRelease();",
+    "return handle.DangerousGetHandle().ToInt32();",
+    "try { handle.DangerousRelease(); }"
+];
+
+function template(path, rows, source = readFileSync(path, "utf8")) {
+    let admitted = 0;
+    const lines = source.split(/\r?\n/);
     for (const [i,line] of lines.entries()) {
         const body = line.trim();
+        if (path === "src/" + endpoint && body === lease[admitted]) {
+            ++admitted;
+            continue;
+        }
         if (path === "src/printer/symbol.ts" && body === "lines.add(`    [global::System.Runtime.InteropServices.UnmanagedCallersOnly(EntryPoint = ${quoted(name)},`);"
             && lines[i+1]?.trim() === "lines.add(\"        CallConvs = new[] { typeof(global::System.Runtime.CompilerServices.CallConvCdecl) })]\");") continue;
         if (path === "src/printer/foreign.ts" && body === attribute &&
@@ -32,6 +46,7 @@ function template(path, rows) {
         const text = decode(body);
         if (names.test(text) || raw.test(text)) rows.push(path + "\t" + body);
     }
+    if (path === "src/" + endpoint && admitted !== lease.length) rows.push(path + " incomplete lease");
 }
 
 export function remaining() {
@@ -102,6 +117,14 @@ function checkedImports(source) {
 }
 
 export function inspectOutput(file, source) {
+    if (file === endpoint) {
+        const original = readFileSync(new URL("../../src/" + endpoint, import.meta.url), "utf8");
+        if (source !== original) throw new Error(file + " altered endpoint implementation");
+        const failures = [];
+        template("src/" + file, failures, source);
+        if (failures.length) throw new Error(file + " forbidden lease operation");
+        return;
+    }
     if (file === "generated/ForeignCalls.cs") {
         if (checkedImports(source)) return;
         throw new Error(file + " forbidden managed import declaration");
