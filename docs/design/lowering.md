@@ -194,7 +194,7 @@ This rule does not bind a reference for a value representation, a result handed 
 
 ## 13. One package set for both inventories
 
-The dependency and unchecked-operation tests use the same roots. Require the two target packages and examine every immediate library directory. A package manifest or a source tree requires both. Report a missing half. A directory for repository checks with neither is outside the package set. Keep the two checks independent after discovery. A new package must be scanned before the dependency rule can accept it.
+The dependency and unchecked-operation tests use the same roots. Require the two target packages and examine every immediate library directory. For a package, a manifest or a source tree requires both. Report a missing half. The shared private implementation at `libs/common/src` is a source root even without an npm manifest. Report its source and any package or native dependency metadata to both readers through the same root list. No other source-only tree is admitted. A directory for repository checks with neither is outside the package set. Keep the two checks independent after discovery. A new package must be scanned before the dependency rule can accept it.
 
 ## 14. Two distinct elements at a known call (8)
 

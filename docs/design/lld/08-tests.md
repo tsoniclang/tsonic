@@ -311,3 +311,5 @@ different storage layouts over the pairs and the lifetime tests.
 Run the accepted cases as in section 3 and the programs as in section 4.
 A diagnostic, an exact release trace and the count of live blocks cover
 errors the address checker alone can miss, in particular P18 and P32.
+
+**Library checks.** [Lowering §13](../lowering.md#13-one-package-set-for-both-inventories) includes the private common source in the dependency and unsafe checks. Test this root with and without a manifest. Require a source tree for every manifest and reject any other half package.
