@@ -102,6 +102,15 @@ or incompatible callee ABI. For a direct result, the call occupies its
 original evaluation position and a failure enters the wait's failure path.
 Keep the Job entry for any call used as a task. A CLR implementation
 without the direct result entry must use that Job entry everywhere.
+Compute frame locations for task bodies only after completion selection
+has propagated through the callers. An immediate task uses its ordinary
+synchronous inputs through both the Job entry and the direct entry.
+For `async function set(x: mut<int32>): Task<void> { x = 31; }` both
+entries accept the caller's actual ref. No frame exists to require a
+managed loan. A separately proven retained use still needs its stable
+place under part 3 §3. Keep producer frame selection before deciding
+whether a CLR iterator can carry its locations. Check updates through a
+public ref before consuming the returned task and a suspending control.
 For any wait inside a traversal store each live source and its progress
 in the frame. Save current positions separately with LivePlace.indices,
 their paths and backing for both continuation and disposal. Restore outer
