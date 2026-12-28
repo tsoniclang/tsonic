@@ -66,7 +66,6 @@
         "http2/sessions",
         "http2/state",
         "http2/streams",
-        "intl/icu",
         "net/addresses",
         "net/blocklist",
         "net/blocks",

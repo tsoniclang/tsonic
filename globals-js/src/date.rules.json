@@ -47,26 +47,5 @@
     "thread": "program",
     "requires": "nothing",
     "inputs": [{}]
-  },
-  "nativeLocaleString": {
-    "fails": true,
-    "reenters": false,
-    "thread": "program",
-    "requires": "nothing",
-    "inputs": [{}, {}, { "escapes": "no" }]
-  },
-  "nativeLocaleDateString": {
-    "fails": true,
-    "reenters": false,
-    "thread": "program",
-    "requires": "nothing",
-    "inputs": [{}, {}, { "escapes": "no" }]
-  },
-  "nativeLocaleTimeString": {
-    "fails": true,
-    "reenters": false,
-    "thread": "program",
-    "requires": "nothing",
-    "inputs": [{}, {}, { "escapes": "no" }]
   }
 }

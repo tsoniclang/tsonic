@@ -73,12 +73,12 @@ function boundaryCases() {
     put("platform-rust/src/other.ts", "export function available(): void {}");
     put("node-native/src/crypto/native.ts", request);
     put("globals-native/src/crypto.ts", request);
-    put("globals-native/src/intl/dates.ts", request);
-    put("node-native/src/intl/icu.ts", request);
     assert.equal(checkDemand(root).supplied, 2);
-    put("node-native/src/intl.ts", request);
-    assert.throws(() => checkDemand(root), /imports platform directly/);
-    put("node-native/src/intl.ts", "");
+    for (const file of ["globals-native/src/intl/dates.ts", "node-native/src/intl/icu.ts", "node-native/src/intl.ts"]) {
+        put(file, request);
+        assert.throws(() => checkDemand(root), /imports platform directly/);
+        put(file, "");
+    }
     put("node-native/src/crypto-extra.ts", request);
     assert.throws(() => checkDemand(root), /imports platform directly/);
     put("node-native/src/crypto-extra.ts", "");

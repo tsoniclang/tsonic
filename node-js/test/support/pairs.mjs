@@ -30,7 +30,6 @@ const groups = {
     web: {
         encode: standard,
         decode: standard,
-        intl: { js: 1.1, mojo: 1.5 }, // Handle versioned ICU calls and arbitrary output scripts.
     },
     memory: {
         unfilled: { js: 1.1, mojo: 1.5 }, // Loop placement affects the same byte instructions on Mojo. See libs/memory/docs/design.md.

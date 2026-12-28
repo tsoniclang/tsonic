@@ -3,8 +3,6 @@ import {
     nativeLocalInstant, nativeNow, nativeLocalOffset, nativeToString, nativeToDateString,
     nativeToTimeString
 } from "common:date/zone";
-import { DateTimeFormatOptions, localDate } from "./intl/dates";
-import { emptyLocales, oneLocale } from "./intl/options";
 // Owns the Date API: range checks, construction, accessors, and ISO conversion.
 import { inRange } from "common:date/range";
 import { daysFrom, Moment, momentOf, millisecondsOf, weekday } from "common:date/calendar";
@@ -182,41 +180,5 @@ export class Date {
 
     toTimeString(): string {
         return nativeToTimeString(this.milliseconds);
-    }
-
-    toLocaleString(): string {
-        return localDate(this.milliseconds, emptyLocales(), new DateTimeFormatOptions(), "both");
-    }
-
-    toLocaleString(locales: string): string {
-        return localDate(this.milliseconds, oneLocale(locales), new DateTimeFormatOptions(), "both");
-    }
-
-    toLocaleString(locales: string, options: DateTimeFormatOptions): string {
-        return localDate(this.milliseconds, oneLocale(locales), options, "both");
-    }
-
-    toLocaleDateString(): string {
-        return localDate(this.milliseconds, emptyLocales(), new DateTimeFormatOptions(), "date");
-    }
-
-    toLocaleDateString(locales: string): string {
-        return localDate(this.milliseconds, oneLocale(locales), new DateTimeFormatOptions(), "date");
-    }
-
-    toLocaleDateString(locales: string, options: DateTimeFormatOptions): string {
-        return localDate(this.milliseconds, oneLocale(locales), options, "date");
-    }
-
-    toLocaleTimeString(): string {
-        return localDate(this.milliseconds, emptyLocales(), new DateTimeFormatOptions(), "time");
-    }
-
-    toLocaleTimeString(locales: string): string {
-        return localDate(this.milliseconds, oneLocale(locales), new DateTimeFormatOptions(), "time");
-    }
-
-    toLocaleTimeString(locales: string, options: DateTimeFormatOptions): string {
-        return localDate(this.milliseconds, oneLocale(locales), options, "time");
     }
 }

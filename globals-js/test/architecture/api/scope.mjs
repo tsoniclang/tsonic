@@ -133,17 +133,14 @@ function compare(path, wanted) {
     assert.deepEqual(actual.sort(), wanted.toSorted(), path + " exports and docs/scope.md");
 }
 for (const [path, wanted] of groups) compare(path, wanted);
-const globals = [...groups].filter(([path]) => path !== "intl").flatMap(([, members]) => members);
-if (groups.has("intl")) console.log(groups.get("intl").length + " public signatures and members in js:intl");
+const globals = [...groups.values()].flat();
 compare("globals", globals);
 console.log(globals.length + " public signatures and members in js:globals");
 
 // Multiple names for one declaration share its test.
 export function checkUses(rows) {
     const declarations = new Map();
-    for (const path of ["globals", "intl"]) {
-        for (const row of publicRows(path, root)) if (row.id !== null) declarations.set(row.id, row);
-    }
+    for (const row of publicRows("globals", root)) if (row.id !== null) declarations.set(row.id, row);
     const used = new Set(rows.filter(row => row.instance === installed.name).map(row => key(row.module, row.start, row.slot)));
     const outstanding = new Map();
     let covered = 0;

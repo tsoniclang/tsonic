@@ -1,4 +1,3 @@
-import { platformOptions, invalidValueFailure } from "./intl/options.mjs";
 // Owns the native clock, local-time conversion and platform Date text helpers.
 
 function platformDate(milliseconds) {
@@ -32,28 +31,6 @@ export function nativeToDateString(milliseconds) {
 
 export function nativeToTimeString(milliseconds) {
     return platformDate(milliseconds).toTimeString();
-}
-
-function formatLocal(milliseconds, locale, options, method) {
-    const date = platformDate(milliseconds);
-    if (locale !== null) Intl.getCanonicalLocales(locale);
-    try {
-        return method.call(date, locale ?? undefined, platformOptions(options));
-    } catch (error) {
-        throw invalidValueFailure(error);
-    }
-}
-
-export function nativeLocaleString(milliseconds, locale, options) {
-    return formatLocal(milliseconds, locale, options, Date.prototype.toLocaleString);
-}
-
-export function nativeLocaleDateString(milliseconds, locale, options) {
-    return formatLocal(milliseconds, locale, options, Date.prototype.toLocaleDateString);
-}
-
-export function nativeLocaleTimeString(milliseconds, locale, options) {
-    return formatLocal(milliseconds, locale, options, Date.prototype.toLocaleTimeString);
 }
 
 export function nativeLocalInstant(localMilliseconds) {
