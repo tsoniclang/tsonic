@@ -46,3 +46,21 @@ the slice conversion and compare the outputs outside the measured calls.
 `src/threads.ts` and its rules provide the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
 Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). JavaScript accepts the declarations. The writer refuses a reachable spawn, join or pooled handoff at selection.
+
+## Scoped work, conditions and storage
+
+Publish the Group, scope, Condition and condition declarations in
+platform:threads. Use the bounded input contracts in shared part 14 §4.
+The `scope.run` body has a fresh region. The `scope.spawn` job is
+owned and stays within the receiver region. The `condition.create`
+factory binds the mutex identity. The exclusive guard of
+`condition.wait` cannot carry a surviving payload loan.
+`condition.signal` and `condition.signalAll` notify only current waiters.
+
+Follow [the common slot and channel contract](../common/LLD-channels.md).
+Expose process, thread and executor constants with the three slot
+overloads in platform:loop. Bind process.slot, thread.slot and loop.slot
+by checked role. Never equate an isolate with the whole process. Refuse
+an unavailable lifetime, scoped parallel start or blocking wait only at
+a reached use. A single executor uses local task completion for channel
+notifications. The async path must not reach a blocking call.
