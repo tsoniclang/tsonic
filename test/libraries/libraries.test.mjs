@@ -72,7 +72,7 @@ export function main(): void {
     let found = false;
     for (const item of library.items) {
         if (item.name !== "Exists") { continue; }
-        found = item.text === "static Exists(path: string | null): boolean;"
+        found = item.text === "static Exists(arg0: string | null): boolean;"
             && item.link.method !== 0 && item.link.conversions[0] === "text";
     }
     if (!found || library.references.count === 0) { throw new Error("missing method or array"); }
@@ -329,4 +329,43 @@ test("native and bootstrap hosts pass the same current and restored package requ
         "runtime","Keep/2",realpathSync(join(fixture,"lib/runtime.dll"))];
     assert.deepEqual(assets(app,"net11.0",query),expected);
     assert.deepEqual(nativeAssets(app,query),expected);
+});
+
+test("socket signatures keep both IList identities and generic parameters", () => {
+    const paths = pack(join(process.env.DOTNET_ROOT || join(process.env.HOME,".dotnet"),"packs"), "11.0.0", "net11.0");
+    const selected = ["System.Runtime.dll", "System.Collections.dll", "System.Net.Sockets.dll"].map(name => {
+        const file = paths.find(path => path.endsWith("/" + name));
+        assert.ok(file, name);
+        return file;
+    });
+    runReader(project().folder, selected, `
+import { Reader } from "./describe";
+import { files } from "./paths";
+
+export function main(): void {
+    let reader = new Reader(50000000, 1000000);
+    for (const file of files) reader.assemblies.add(file, true);
+    const surface = reader.read("System.Net.Sockets", ["Socket"], ["Receive", "Select"]);
+    if (!surface.error.isEmpty) throw new Error(surface.error);
+    let lists = "";
+    let buffers = "";
+    for (const ref of surface.references) {
+        if (ref.link.owner === "System.Collections.IList") lists = ref.name;
+        if (ref.link.owner === "System.Collections.Generic.IList\\u00601") buffers = ref.name;
+    }
+    if (lists.isEmpty || buffers.isEmpty || lists === buffers) throw new Error("IList identities");
+    let selected = false;
+    let received = false;
+    for (const item of surface.items) {
+        if (item.name === "Select" && item.text.contains(lists + " | null")) selected = true;
+        if (item.name === "Receive" && item.text.contains(buffers + "<")) received = true;
+    }
+    if (!selected || !received) throw new Error("inconsistent use of aliases");
+    const generic = reader.read("System.Collections.Generic", ["List"], ["Add"]);
+    for (const item of generic.items) {
+        if (item.name === "Add" && item.text.contains("T0")) return;
+    }
+    throw new Error("type variable projected as metadata name");
+}
+`);
 });

@@ -48,6 +48,7 @@ export function annotated(type: Type, output: boolean, flags: mut<Nulls>, return
 }
 
 function plain(type: Type, output: boolean, flags: mut<Nulls>, names: Spellings): Form {
+    if (type.parameter) return new Form(type.name, "handle", true);
     const name = type.name;
     const basic = scalar(name);
     if (!basic.isEmpty) {

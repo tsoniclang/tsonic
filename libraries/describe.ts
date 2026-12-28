@@ -1,3 +1,4 @@
+import { Spellings } from "./packages/identity";
 import { Marker, constructors } from "./markers";
 import { Assemblies, Assembly, Stamp } from "./packages/assemblies";
 import { Inputs } from "./packages/record";
@@ -152,6 +153,7 @@ export class Library {
     }
 
     close(this: mut<Library>, set: Assemblies): void {
+        const names = new Spellings(set.spellings, this.module);
         let keep: Item[] = [];
         while (this.items.count > 0) {
             let item = this.items.pop();
@@ -177,7 +179,7 @@ export class Library {
                     arrayItems(this.references);
                 } else {
                     const index = this.dependency(set, path);
-                    this.references.add(head(set.rows[index], path, set.spellings));
+                    this.references.add(head(set.rows[index], path, names));
                     this.content += set.rows[index].content;
                 }
                 this.known.add(path);
@@ -225,9 +227,10 @@ export class Reader {
         const owner = this.assemblies.rows[index].id + "::" + path;
         let at = index;
         let current = path;
+        const names = new Spellings(this.assemblies.spellings, lib.module);
         let seen = new Set<string>();
         while (seen.add(current)) {
-            lib.include(new Scope(this.assemblies.rows[at], this.assemblies.spellings), current, members, owner);
+            lib.include(new Scope(this.assemblies.rows[at], names), current, members, owner);
             const row = this.assemblies.rows[at].members.names.get(current) ?? 0;
             current = base(this.assemblies.rows[at].doc, row);
             if (current.isEmpty || current === "System.Object" || current === "System.ValueType" || current === "System.Enum") { break; }
