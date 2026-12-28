@@ -1065,7 +1065,8 @@ an owned callback, a lock failure and removal during delivery.
 
 Use one start(delay, referenced) in common:timers/wait for timers,
 connection races and idle expiry. The C# file calls platform:timer.start.
-Only C# demands that contract. The default exports executor/timer.start.
+Only C# demands that contract. The default calls executor/timer.start.
+Declare start here so part 13 §4 compares function signatures.
 
 Reserve the next ordinary loop ticket before suspend. This consumes
 only the number. Both callbacks capture it by value. During registration
@@ -1088,6 +1089,8 @@ On Rust and Mojo re-export microtask and uncaught from executor/loop.
 They enqueue an owned action or offer the original error on this
 executor. Even a synchronous main calling only microtask needs the
 loop to drain it. Select the exact operations by the executor binding.
-Keep the checked target operations for JavaScript and C# in tasks/host.
+Declare microtask and uncaught directly in tasks.ts for JavaScript
+and C#. Put their rules beside them. A re-export in the default file
+would require all targets to use that exact declaration under part 13 §4.
 Do not expose loop internals through the public entry. Check a lone
 microtask, a thrown callback and the subscription cases on both paths.
