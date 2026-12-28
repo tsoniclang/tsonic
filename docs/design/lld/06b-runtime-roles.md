@@ -41,7 +41,7 @@ ordinary list, allocator policy and ownership protocol in source.
 
 | Role | Rust operation and proof |
 | --- | --- |
-| pointer.address | Take the mutable slice's first address directly, retaining its aligned non-null empty address. The source condition covers the entire use interval. |
+| pointer.address | Use NonNull::from on the actual read or mutable slice, then cast to its element pointer. Preserve the offset and the aligned non-null empty address. A read view gives no write permission through the pointer, casts or forwarded views. Keep the source alive and stable throughout use. |
 | pointer.view | Build a raw read slice with the initialized count and the checked origin. |
 | pointer.edit | Displace by the checked element start and form a raw writable slice of the requested count. Preserve the original pointer field. |
 | pointer.heapAllocate | Compute `Layout::array::<T>` before calling the global allocator. Return an aligned dangling value for zero bytes. Map an impossible extent or null allocation to program failure. |
@@ -146,6 +146,12 @@ links. Reject an unrelated file, another role identity, a payload union
 or a user link replacing a runtime role. The role selects the operation
 regardless of the spelling of the declaration.
 
+Keep the two payload operations as free platform functions. io.adopt
+takes an owned File and returns Endpoint. io.file takes a read Lease
+and returns a loan of File with that input as its only origin. No
+constructor or member of either portable handle exposes a native
+payload. Both functions use their ordinary input at position zero.
+
 In emit/types/struct and printer/module write the selected storage once
 in the types module. An endpoint copies an Arc to a Mutex containing the
 optional open payload. Equality is Arc identity. The payload is an Arc
@@ -169,7 +175,10 @@ Use emit/adapters/runtime and printer/runtime for these operations.
 Keep polling, wakeup and task lifetime accounting out of these operations.
 Exercise acquire across close, duplicate close, two copies, last release,
 standard numbers, a renamed role and rejection of a substituted payload.
-Compile the five endpoint filesystem operations together.
+Compile the five endpoint filesystem operations together. In
+test/selection/runtime.test.mjs check both free functions with renamed
+inputs and symbols. Exercise the address of an offset read view in
+addition to the writable path, with no intermediate owned buffer.
 
 ## 8. Executor storage and idle time
 
