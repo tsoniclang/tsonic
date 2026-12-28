@@ -7,6 +7,8 @@ function owner(module, name) {
         case "bridge/options": return ["network/socket", "setOption"];
         case "bridge/mode": return ["fs", "changeMode"];
         case "bridge/rights": return ["worker_threads/native", name];
+        case "bridge/child":
+            return ["child_process/system", name === "signalChild" || name === "reapChild" ? name : "startChild"];
         case "bridge/watch": return ["fs/watch", name === "watchNext" ? name : "watchOpen"];
         case "bridge/transfer":
             if (name === "watchPort") return ["fs/watch", "watchOpen"];

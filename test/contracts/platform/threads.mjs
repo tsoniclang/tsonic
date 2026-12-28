@@ -54,7 +54,7 @@ function check(call, expected) {
         if (!module.endsWith(".ts")) continue;
         const text = readFileSync(join(root, module), "utf8");
         api.addModule(project, "service", module, Buffer.from(text));
-        if (["fs/watch.ts", "transfer.ts", "system/context.ts", "worker_threads/native.ts"].includes(module)) {
+        if (["fs/watch.ts", "transfer.ts", "system/context.ts", "child_process/system.ts", "worker_threads/native.ts"].includes(module)) {
             api.addRoot(project, "service", module);
         }
         const path = join(root, module.slice(0, -3) + ".rules.json");

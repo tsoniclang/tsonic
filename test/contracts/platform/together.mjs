@@ -14,6 +14,7 @@ import { checkReaders } from "./readers.mjs";
 import { checkChannels, channelEntries } from "./channels.mjs";
 import { checkWatch, watchEntries } from "./watch.mjs";
 import { checkOS, osEntries } from "./os.mjs";
+import { childEntries, checkChildren } from "./children.mjs";
 import { checkNetwork, networkEntries } from "./loopback.mjs";
 import { settings } from "../../../host/examples/outside/build.mjs";
 
@@ -145,6 +146,7 @@ function together(platform, outside, linked, path) {
         ...(withNetwork ? [...networkEntries, ...channelEntries] : []),
         ...(withWatch ? watchEntries : []),
         ...(withOS ? osEntries : []),
+        ...(withChildren ? childEntries : []),
         ...(withProcess ? [transferEntry] : []),
         ...(withDirectory ? [directoryEntry] : []),
         ...(withTerminal ? [["process/native", "terminal", ["int32", ...span]]] : [])
@@ -174,6 +176,7 @@ function together(platform, outside, linked, path) {
     }
     if (withEndpoints) checkEndpoints(host, first, ticket => claim(host, first, ticket), path + "-endpoint");
     if (withOS) checkOS(host, first, ticket => claim(host, first, ticket));
+    if (withChildren) checkChildren(host, first, ticket => claim(host, first, ticket));
     if (withWatch) {
         checkWatch(host, first, ticket => claim(host, first, ticket), path);
     }
@@ -191,11 +194,12 @@ const withFiles = flags.includes("--with-files") || withDirectory;
 const withTerminal = flags.includes("--with-terminal");
 const withProcess = flags.includes("--with-process");
 const withWatch = flags.includes("--with-watch");
-const withNetwork = flags.includes("--with-network") || withWatch;
+const withChildren = flags.includes("--with-children");
+const withNetwork = flags.includes("--with-network") || withWatch || withChildren;
 const withOS = flags.includes("--with-os");
 const withEndpoints = flags.includes("--with-endpoints") || withNetwork;
 const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints", "--with-network"];
-options.push("--with-watch", "--with-os");
+options.push("--with-watch", "--with-os", "--with-children");
 if (process.argv.length < 5 || flags.some(name => !options.includes(name))) {
     throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY " + options.map(flag => "[" + flag + "]").join(" "));
 }

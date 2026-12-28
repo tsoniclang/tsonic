@@ -7,6 +7,7 @@ const records = {
     "bridge/socket": ["PacketData"],
     "bridge/rights": ["Packet"],
     "bridge/watch": ["WatchRecord"],
+    "bridge/child": ["Request", "Ports", "Numbers"],
     "bridge/queries": ["Capacity", "BootTime", "Load", "MachineReply"],
     "os": ["VmPages", "Account", "CpuSample", "InterfaceAddress", "Interfaces"],
     "worker_threads/native": ["Packet"],
