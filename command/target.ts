@@ -83,12 +83,15 @@ npx tsonic new mojo`;
 }
 
 function write(project: MojoProject, output: mut<Output>, folder: string, packages: Slice<PackageIdentity>, archives: Slice<string>): void {
+    let writtenFault = false;
     for (let position: uint32 = 0; position < rowCount(project.files); position += 1) {
         const file = rowAt(project.files, position);
+        if (file.path === "tsonic_runtime/fault.mojo") writtenFault = true;
         output.text(file.path, file.text);
     }
     const source = join(runtime(), "tsonic_runtime");
     for (const name of readdirSync(source)) {
+        if (writtenFault && name === "fault.mojo") continue;
         if (name.endsWith(".mojo")) output.copy(`tsonic_runtime/${name}`, join(source, name));
     }
     output.text("manifest.json", manifestText(project.manifest, program(), pinned, packages));

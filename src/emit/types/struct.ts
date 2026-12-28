@@ -16,6 +16,7 @@ import { copyNever, copyWritten, Method, StructField, StructItem, StructLabels }
 import { Deprecation, Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, type Statement } from "../../tree/statement.js";
 import { Parameter, conventionEnd, conventionMake, conventionOwn, conventionRead, Outcome, type Type } from "../../tree/type.js";
+import { reportConstructor } from "../adapters/fault.js";
 import { applied } from "../adapters/apply.js";
 import { endField, Endings, hooked, structForm } from "../releases/ending.js";
 import { type ExpressionId, integer, member, reference } from "../frame/expression.js";
@@ -141,6 +142,11 @@ export function writeStruct(link: mut<Link>, program: Program, layout: Layout, t
     let methods = new IdList<Method>();
     for (let next = link.names.constructors.first(type); next !== null; next = link.names.constructors.after(next)) {
         const method = making(link, program, layout, next, type);
+        methods.append(link.tree.methods.add(method));
+    }
+    const factory = link.names.report;
+    if (factory !== null && program.instance(factory).signature.result.same(type)) {
+        const method = reportConstructor(link, factory);
         methods.append(link.tree.methods.add(method));
     }
     const whole = link.names.constructors.whole(type);

@@ -47,6 +47,8 @@ export const intrinsicNoneType = new Intrinsic("NoneType");
 export const intrinsicSelf = new Intrinsic("Self");
 // An input of a type that Mojo finds itself.
 export const intrinsicAny = new Intrinsic("_");
+export const intrinsicPrint = new Intrinsic("print");
+export const intrinsicAnyType = new Intrinsic("AnyType");
 export const intrinsicLen = new Intrinsic("len");
 export const intrinsicInt = new Intrinsic("Int");
 export const intrinsicUInt = new Intrinsic("UInt");
@@ -70,7 +72,7 @@ export const numberFloat64 = new NumberName("float64");
 
 // Whether a binding with this name hides the one of Mojo.
 export function intrinsicName(name: string): boolean {
-    return name === "Bool" || name === "Int8" || name === "Int16" || name === "Int32" || name === "Int64" || name === "UInt8"
+    return name === "print" || name === "AnyType" || name === "Bool" || name === "Int8" || name === "Int16" || name === "Int32" || name === "Int64" || name === "UInt8"
         || name === "UInt16" || name === "UInt32" || name === "UInt64"
         || name === "Float16" || name === "BFloat16" || name === "Float32" || name === "Float64"
         || name === "String" || name === "StaticString" || name === "Error" || name === "Never" || name === "DType"

@@ -87,6 +87,7 @@ export class ArchiveLink implements ImplicitlyCopyable {
 }
 
 function operation(role: string): RuntimeLink | null {
+    if (role === "failure.host") return new RuntimeLink(role, new Needs(true, false, null));
     if (role === "failure.damaged") return new RuntimeLink(role, nothing);
     if (role === "target.linux" || role === "pointer.read" || role === "pointer.write" || role === "pointer.offset") {
         return new RuntimeLink(role, nothing);
@@ -252,6 +253,7 @@ export class Edge implements ImplicitlyCopyable {
 
 // The link of each external function that the output uses.
 export class FunctionLinks {
+    host: ExternalId | null;
     private rows: List<FunctionLink | RuntimeLink | ArchiveLink>;
     // By external function: the position of its row plus one.
     private positions: Uint32Vector;
@@ -266,6 +268,7 @@ export class FunctionLinks {
     private written: PairIndex;
 
     constructor(program: Program, supplied: SuppliedLinks) {
+        this.host = null;
         this.rows = createList<FunctionLink | RuntimeLink | ArchiveLink>();
         this.positions = zeros(program.externals());
         this.conversions = new Uint32Vector(0xffff_ffff);
@@ -354,6 +357,7 @@ export class FunctionLinks {
         if (role === null) throw new Error("Expected a runtime role or archive symbol");
         const selected = operation(role);
         if (selected === null) return concat("No Mojo runtime operation for ", role);
+        if (role === "failure.host") this.host = id;
         this.add(id, selected);
         return null;
     }
@@ -376,6 +380,12 @@ export class FunctionLinks {
     addType(this: mut<FunctionLinks>, type: uint32, link: TypeLink): void {
         appendRow(this.types, link);
         this.classes.replace(type, rowCount(this.types));
+    }
+
+    // A runtime raise already has the selected report. Only foreign errors need a translation.
+    translates(id: ExternalId): boolean {
+        const row = this.binding(id);
+        return is<FunctionLink>(row) && row.needs.raises;
     }
 
     needs(id: ExternalId): Needs {
@@ -453,6 +463,10 @@ export function selectLinks(program: Program, order: OutputOrder, supplied: Supp
         const found = supply.at(position);
         const effects = program.external(id).rules.effects;
         if (effects.foreign !== null || effects.runtime !== null) {
+            const role = effects.runtime;
+            if (role !== null && role === "failure.host" && order.selection.providers.count() === 0) {
+                return new Refusal("MOJO_LINK", "A host failure needs the selected report factory", siteOf(program, use.origin));
+            }
             if (found !== null) return new Refusal("MOJO_LINK", concat("Two links for ", rules), siteOf(program, use.origin));
             const problem = result.special(program, id, supplied);
             if (problem !== null) return new Refusal("MOJO_LINK", problem, siteOf(program, use.origin));

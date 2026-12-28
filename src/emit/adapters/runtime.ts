@@ -2,10 +2,11 @@
 import type { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { Error, type mut } from "@platform/core";
+import { faultFile } from "../../runtime/files.js";
 import type { Expression } from "../../tree/expression.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { plainType } from "../../layout/shape.js";
-import { type ExpressionId, invoke1, load, method0, method1, reference, typeValue } from "../frame/expression.js";
+import { type ExpressionId, invoke, invoke1, load, method0, method1, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 // Lowering §23.2. A damaged installation is outside the catchable failure route.
@@ -16,6 +17,11 @@ export function damaged(link: mut<Link>, message: ExpressionId): ExpressionId {
 }
 
 export function runtimeExpression(link: mut<Link>, id: ExternalId, role: string, given: IdList<Expression>): ExpressionId {
+    if (role === "failure.host") {
+        const name = link.library(faultFile, "raiseHost");
+        const callee = reference(link.tree, name);
+        return invoke(link.tree, callee, given);
+    }
     if (role === "failure.damaged") return damaged(link, given.at(0));
     if (role === "target.linux") {
         const target = link.library("std.sys.info", "CompilationTarget");

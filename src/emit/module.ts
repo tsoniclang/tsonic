@@ -19,6 +19,8 @@ import { rowAt, rowCount } from "@platform/list";
 import { AliasItem, ConstantItem, FunctionItem } from "../tree/item.js";
 import { Deprecation } from "../tree/routine.js";
 import { concat } from "../platform/format.js";
+import { faultFile } from "../runtime/files.js";
+import { writeFault } from "./adapters/fault.js";
 import { Tree } from "../tree/tree.js";
 import { activation, frameOrigins } from "./types/activation.js";
 import { writeSubmissions } from "./adapters/kernel.js";
@@ -130,6 +132,12 @@ function finished(link: owned<Link>): Tree {
     const tree = move(link.tree);
     link.tree = move(empty);
     return move(tree);
+}
+
+export function emitFault(program: Program, layout: Layout, names: OutputNames, factory: InstanceId): Tree {
+    let link = new Link(program, layout, names, faultFile, false);
+    writeFault(link, factory);
+    return finished(move(link));
 }
 
 export function prepareFrames(program: Program, layout: Layout, names: mut<OutputNames>, test: boolean): void {

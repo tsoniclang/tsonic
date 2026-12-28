@@ -79,7 +79,7 @@ function adapter(link: mut<Link>, id: ExternalId, symbol: string): Id<Binding> {
     else statements.append(link.tree.addStatement(new Return(call)));
     const body = link.tree.block(statements);
     const form = link.tree.parameters.run(parameters);
-    const name = link.tree.bindings.add(new Binding("archive_call"));
+    const name = link.tree.bindings.add(new Binding(concat("archive_call_", decimal(id.position))));
     link.item(new FunctionItem(name, new Routine(form, new Outcome(result, null), body, false, null)));
     return name;
 }

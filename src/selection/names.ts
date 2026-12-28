@@ -26,6 +26,7 @@ export class OutputNames {
     readonly modules: OutputModules;
     readonly functions: FunctionLinks;
     readonly structs: origins<OutputStructs, order>;
+    readonly report: InstanceId | null;
     readonly constructors: Constructors;
     readonly closures: ClosureNames;
     readonly callables: Callables;
@@ -38,6 +39,7 @@ export class OutputNames {
     private constants: List<string | null>;
 
     constructor(program: Program, order: OutputOrder, layout: Layout, functions: owned<FunctionLinks>, entries: List<Entry>) {
+        this.report = order.selection.providers.count() === 0 ? null : order.selection.providers.at(0).source;
         this.functions = move(functions);
         this.instances = createList<string | null>();
         this.constants = createList<string | null>();

@@ -117,7 +117,7 @@ class Dispatch {
         const target = row.target;
         let inside = new IdList<Statement>();
         inside.append(this.link.tree.addStatement(gives.same(givesValue) ? new Return(value) : new Evaluate(value, true)));
-        if (is<Id<ExternalKey>>(target) && this.link.names.functions.needs(target).raises) {
+        if (is<Id<ExternalKey>>(target) && this.link.names.functions.translates(target)) {
             const place = foreignPlace(this.link, target);
             const statement = caught(this.link, move(inside), place);
             inside = new IdList<Statement>();

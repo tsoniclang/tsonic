@@ -13,7 +13,8 @@ import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
 import { kindCallable, kindTask, kindUnion, labelOf } from "@types/domains/domains";
 import { placeText } from "../emit/frame/link.js";
-import { Descriptors, emitFrames, emitModule, emitTypes, prepareFrames } from "../emit/module.js";
+import { faultFile } from "../runtime/files.js";
+import { Descriptors, emitFault, emitFrames, emitModule, emitTypes, prepareFrames } from "../emit/module.js";
 import { Layout } from "../layout/layout.js";
 import { printModule } from "../printer/module.js";
 import { checkAttributes } from "../selection/attributes.js";
@@ -148,6 +149,11 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     for (let file: uint32 = 0; file < names.modules.count(); file += 1) {
         const tree = emitModule(program, layout, names, file, descriptors);
         appendRow(files, new MojoFile(filePath(names.modules.at(file).path), printModule(tree)));
+    }
+    const factory = names.report;
+    if (factory !== null) {
+        const tree = emitFault(program, layout, names, factory);
+        appendRow(files, new MojoFile(filePath(faultFile), printModule(tree)));
     }
     const steps = names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0;
     const frames = steps ? printModule(emitFrames(program, layout, names, descriptors)) : null;
