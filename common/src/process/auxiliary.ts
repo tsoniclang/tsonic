@@ -37,7 +37,8 @@ function layout(data: Slice<uint8>, width: uint32, little: boolean): Scales | nu
         const n = word(data, at + width, width, little);
         if (n === 0 || n > 9223372036854775807) return null;
         if (tag === 4) {
-            if (header || n !== (width === 8 ? 56 : 32)) return null;
+            const expected: uint64 = width === 8 ? 56 : 32;
+            if (header || n !== expected) return null;
             header = true;
         } else if (tag === 6) {
             if (page !== 0) return null;

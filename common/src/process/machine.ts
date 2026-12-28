@@ -16,7 +16,8 @@ function physical(reclaim: boolean): int64 {
     const info = vmPages();
     let count = info.free;
     if (reclaim) count = checkedAdd(checkedAdd(count, info.inactive), info.purgeable);
-    if (count < 0 || info.size <= 0 || count > 9223372036854775807 / info.size) invalid();
+    const maximum: int64 = 9223372036854775807;
+    if (count < 0 || info.size <= 0 || count > maximum / info.size) invalid();
     return count * info.size;
 }
 
