@@ -147,7 +147,7 @@ export class WaitSet implements Clone {
 
     private constructor(state: owned<Arc<State>>) {
         this.state = move(state);
-}
+    }
 
     [operators.clone](this: WaitSet): WaitSet {
         return new WaitSet(this.state.clone());

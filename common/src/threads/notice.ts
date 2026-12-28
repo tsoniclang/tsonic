@@ -1,8 +1,7 @@
 import { Arc } from "../arc";
 import { operators } from "lang:arithmetic";
 import { Clone } from "lang:capabilities";
-import { Mutex } from "../mutex";
-import { Condvar, condition } from "../mutex";
+import { Mutex, Condvar, condition } from "../mutex";
 import type { Port } from "../executor/posts";
 import { posted } from "../executor/broker";
 

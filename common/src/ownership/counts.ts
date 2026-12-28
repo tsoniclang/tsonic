@@ -1,5 +1,5 @@
 import { Word, init, load, compareExchange, fetchAdd } from "lang:atomic";
-import { UnsafeCell, access, enclose } from "lang:cell";
+import { UnsafeCell, inspect, access, enclose } from "lang:cell";
 import { ThreadBound } from "lang:capabilities";
 import { unsafe } from "lang:unsafe";
 import { replace } from "../ownership";
@@ -17,7 +17,7 @@ export class LocalCount implements ThreadBound {
     constructor() { this.count = enclose<uint32>(1); }
 
     retain(): boolean {
-        const n: uint32 = unsafe(() => access(this.count));
+        const n: uint32 = unsafe(() => inspect(this.count));
         if (n === 0) return false;
         const next = successor(n);
         replace(unsafe(() => access(this.count)), next);
@@ -25,7 +25,7 @@ export class LocalCount implements ThreadBound {
     }
 
     release(): boolean {
-        const n: uint32 = unsafe(() => access(this.count));
+        const n: uint32 = unsafe(() => inspect(this.count));
         replace(unsafe(() => access(this.count)), n - 1);
         return n === 1;
     }

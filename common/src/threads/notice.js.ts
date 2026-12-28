@@ -1,14 +1,21 @@
 import { Arc } from "../arc";
 import { operators } from "lang:arithmetic";
 import { Clone } from "lang:capabilities";
-import { Mutex } from "../mutex";
-import { Condvar, condition } from "../mutex";
+import { Mutex, Condvar, condition } from "../mutex";
 import { Wake } from "../tasks/completion";
 
 export type Pending = { notice: Notice, task: Task<void> };
 
 export class Notice implements Clone {
     private readonly signal: Wake;
+
+    private constructor(signal: owned<Wake>) {
+        this.signal = move(signal);
+    }
+
+    [operators.clone](this: Notice): Notice {
+        return new Notice(this.signal.clone());
+    }
 
     private constructor() { this.signal = new Wake(); }
 
@@ -24,14 +31,6 @@ export class Notice implements Clone {
 // The local executor needs no native wait set. Only the blocking
 // operations reach the unsupported provider. No blocking wait can enroll.
 export class Gate<T> {
-    private constructor(signal: owned<Wake>) {
-        this.signal = move(signal);
-}
-
-    [operators.clone](this: Notice): Notice {
-        return new Notice(this.signal.clone());
-    }
-
     constructor(mutex: Mutex<T>) {}
 
     waitSet(mutex: Mutex<T>): Arc<Condvar<T>> {

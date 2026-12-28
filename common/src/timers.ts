@@ -122,7 +122,7 @@ export class TimerHandle implements Clone {
     private constructor(alarm: owned<Weak<Alarm>>, life: owned<Registration>) {
         this.alarm = move(alarm);
         this.life = move(life);
-}
+    }
 
     [operators.clone](this: TimerHandle): TimerHandle {
         return new TimerHandle(this.alarm.clone(), this.life.clone());

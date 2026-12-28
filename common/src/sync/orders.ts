@@ -2,7 +2,7 @@ import { Word, init, load, store, exchange, fetchAdd, compareExchange } from "la
 import { Copy } from "lang:capabilities";
 import { acquireFence, releaseFence, acqRelFence, seqCstFence } from "platform:words";
 
-type Integer = int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64;
+export type AtomicInteger = int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64;
 
 class RelaxedOrder implements Copy {
     private constructor() {}
@@ -102,27 +102,27 @@ export class Atomic<T extends Copy> {
         return exchange<T, 4>(this.word, v);
     }
 
-    fetchAdd<I extends Integer>(this: Atomic<I>, v: I): I {
+    fetchAdd<I extends AtomicInteger>(this: Atomic<I>, v: I): I {
         return fetchAdd<I, 4>(this.word, v);
     }
 
-    fetchAdd<I extends Integer>(this: Atomic<I>, v: I, order: Relaxed): I {
+    fetchAdd<I extends AtomicInteger>(this: Atomic<I>, v: I, order: Relaxed): I {
         return fetchAdd<I, 0>(this.word, v);
     }
 
-    fetchAdd<I extends Integer>(this: Atomic<I>, v: I, order: Acquire): I {
+    fetchAdd<I extends AtomicInteger>(this: Atomic<I>, v: I, order: Acquire): I {
         return fetchAdd<I, 1>(this.word, v);
     }
 
-    fetchAdd<I extends Integer>(this: Atomic<I>, v: I, order: Release): I {
+    fetchAdd<I extends AtomicInteger>(this: Atomic<I>, v: I, order: Release): I {
         return fetchAdd<I, 2>(this.word, v);
     }
 
-    fetchAdd<I extends Integer>(this: Atomic<I>, v: I, order: AcqRel): I {
+    fetchAdd<I extends AtomicInteger>(this: Atomic<I>, v: I, order: AcqRel): I {
         return fetchAdd<I, 3>(this.word, v);
     }
 
-    fetchAdd<I extends Integer>(this: Atomic<I>, v: I, order: SeqCst): I {
+    fetchAdd<I extends AtomicInteger>(this: Atomic<I>, v: I, order: SeqCst): I {
         return fetchAdd<I, 4>(this.word, v);
     }
 

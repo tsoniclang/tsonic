@@ -12,7 +12,7 @@ export class Registration implements Clone {
     private constructor(active: owned<Rc<Atomic<boolean>>>, cancelled: owned<Rc<Atomic<boolean>>>) {
         this.active = move(active);
         this.cancelled = move(cancelled);
-}
+    }
 
     [operators.clone](this: Registration): Registration {
         return new Registration(this.active.clone(), this.cancelled.clone());
@@ -61,7 +61,7 @@ export class Ticks implements Clone {
 
     private constructor(state: owned<Rc<Mutex<Pending>>>) {
         this.state = move(state);
-}
+    }
 
     [operators.clone](this: Ticks): Ticks {
         return new Ticks(this.state.clone());

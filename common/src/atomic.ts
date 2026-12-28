@@ -1,1 +1,1 @@
-export { Atomic, Relaxed, Acquire, Release, AcqRel, SeqCst, fence } from "./sync/orders";
+export { type AtomicInteger, Atomic, Relaxed, Acquire, Release, AcqRel, SeqCst, fence } from "./sync/orders";

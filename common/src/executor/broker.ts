@@ -1,4 +1,5 @@
-import { Arc, Weak } from "../arc";
+import { Arc } from "../arc";
+import { Weak } from "../rc";
 import { replace } from "../ownership";
 import { Map, Set } from "../collections";
 import { operators } from "lang:arithmetic";

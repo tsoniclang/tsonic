@@ -46,7 +46,7 @@ export class Wake implements Clone {
 
     private constructor(cell: owned<Rc<Mutex<Cell>>>) {
         this.cell = move(cell);
-}
+    }
 
     [operators.clone](this: Wake): Wake {
         return new Wake(this.cell.clone());

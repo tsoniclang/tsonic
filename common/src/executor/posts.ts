@@ -14,7 +14,7 @@ export class Port implements Clone {
     private constructor(inbox: owned<Arc<Mutex<Inbox<uint64>>>>, writer: owned<Wake>) {
         this.inbox = move(inbox);
         this.writer = move(writer);
-}
+    }
 
     [operators.clone](this: Port): Port {
         return new Port(this.inbox.clone(), this.writer.clone());
