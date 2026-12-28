@@ -165,3 +165,39 @@ test("a live endpoint lease delays retirement and projects only its exact closed
     assert.equal(bad.status, 1);
     assert.match(bad.stderr + bad.stdout, /CSHARP_LINK.*leased resource differs/);
 });
+
+test("io.ready selects one private wait implementation and releases both directions", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "checked wait "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "package.json"), '{"private":true}');
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    const main = join(cwd, "src/main.ts");
+    writeFileSync(main, "export function main(): void {}");
+    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    const build = () => execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    const holder = join(cwd, "out/csharp/generated/InstalledWait.cs");
+    const runtime = join(cwd, "out/csharp/runtime/async/Readiness.cs");
+    execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+    build();
+    assert.equal(existsSync(holder), false);
+    assert.equal(existsSync(runtime), false);
+    writeFileSync(join(cwd, "src/io.ts"), endpointTypes +
+        "export declare function next(port: Endpoint, writing: boolean): Task<void>;\n");
+    writeFileSync(join(cwd, "src/io.rules.json"), JSON.stringify({
+        ...endpointRules, next: { ...wait, runtime: "io.ready", inputs: [{}, {}] }
+    }));
+    writeFileSync(main, `import { next, standard, close } from "./io";
+export async function main(): Task<void> {
+    const port = standard(1);
+    try {
+        await next(port, true);
+        await next(port, false);
+    } finally { close(port); }
+}`);
+    build();
+    assert.equal(existsSync(holder), true);
+    assert.equal(existsSync(runtime), true);
+    assert.match(moduleSource(cwd), /Events\.Ready\(/);
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--no-restore", "--disable-build-servers"], {cwd, timeout: 60000});
+});

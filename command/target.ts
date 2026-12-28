@@ -1,3 +1,5 @@
+import type { WaitPlan } from "@program/targets/selection/wait";
+import { WaitEntries } from "../src/selection/executor";
 import { internalCode } from "../src/selection/diagnostic";
 import { manifestText } from "./manifest";
 import type { InputBytes } from "@platform/input";
@@ -49,6 +51,8 @@ export class CSharp implements Target {
     emit(this: mut<CSharp>, program: Program, plan: Plan, output: mut<Output>): void {
         if (!projectReady(plan.folder, this.classLibrary, this.references.providers, output)) return;
         let options = createOptions();
+        const wait: borrow<WaitPlan | null> = plan.wait;
+        if (wait !== null) options.wait = new WaitEntries(wait);
         options.test = plan.test;
         options.sourceRoot = relative(join(plan.output, "generated"), plan.folder).replaceAll("\\", "/") + "/";
         if (!readerFiles(options.reader, output)) return;

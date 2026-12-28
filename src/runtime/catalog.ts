@@ -21,6 +21,7 @@ export class Runtime {
     matches: boolean;
     patterns: Map<uint32, PatternLiteral>;
     tasks: boolean;
+    readiness: boolean;
     endpoints: boolean;
     registrations: boolean;
     alarms: boolean;
@@ -65,6 +66,7 @@ export class Runtime {
         this.matches = false;
         this.patterns = new Map<uint32, PatternLiteral>();
         this.tasks = false;
+        this.readiness = false;
         this.endpoints = false;
         this.registrations = false;
         this.alarms = false;
@@ -265,6 +267,12 @@ export class Runtime {
                 if (item.transport.scalar.keyword === "Text") this.boundary = true;
             }
             if (row.access === "runtime") {
+                if (row.name === "io.ready") {
+                    this.readiness = true;
+                    this.tasks = true;
+                    this.registrations = true;
+                    this.collections = true;
+                }
                 if (row.name.startsWith("io.")) {
                     this.endpoints = true;
                     this.managed = true;

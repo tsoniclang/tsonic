@@ -1,7 +1,9 @@
+import { ProviderIssue } from "@program/targets/selection/cycles";
+import { checkRequests, providerProblem, requests } from "./executor.js";
 import { appendRow } from "@platform/list";
 import { Id } from "@base/identity/id";
 import type { ModuleKey } from "@source/project";
-import { ByName, select, SelectionIssue, type Selection, type Choice } from "@program/targets/selection/selection";
+import { ByName, selectWithProviders, SelectionIssue, type Selection, type Choice } from "@program/targets/selection/selection";
 import type { Program } from "@program/rows/program";
 import { Refusal } from "@program/targets/refusal";
 import type { CSharpOptions } from "./options.js";
@@ -19,8 +21,14 @@ export function selectName(program: Program, options: mut<CSharpOptions>, module
 }
 
 export function selectExports(program: Program, options: CSharpOptions): Selection | Refusal {
-    const result = select(program, options.entries);
-    if (!is<SelectionIssue>(result)) return move(result);
+    const providers = requests(program, options.wait);
+    const result = selectWithProviders(program, options.entries, providers);
+    if (is<ProviderIssue>(result)) return providerProblem(program, result);
+    if (!is<SelectionIssue>(result)) {
+        const problem = checkRequests(program, result, providers);
+        if (problem !== null) return problem;
+        return move(result);
+    }
     const position = result.position;
     const where = position === null ? "" : ` at entry ${position}`;
     return new Refusal("CSHARP_EXPORT", result.reason + where, null);

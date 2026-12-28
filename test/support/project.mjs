@@ -1,9 +1,11 @@
+import { installExecutor } from "./executor.mjs";
 import { inspectOutput } from "../architecture/managed.mjs";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export function application(cwd) {
+    installExecutor(cwd);
     writeFileSync(join(cwd, "Example.csproj"), `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
