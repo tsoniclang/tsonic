@@ -319,7 +319,7 @@ A field, element, arm, owned capture, delivery or described owned part contribut
 | Mark | Seed and propagation |
 | --- | --- |
 | Finish | Declared explicit finish. Follow every possible owned part including captures. A handle finalizer cannot finish an owned `Box<Ticket>`. |
-| Visible | A language end with work or possible observation. Include last strong release when a Weak upgrade could distinguish its timing, including outside observers. Propagate through ownership. In `const w=x.weak(); return w.upgrade()!==null;` keep the last strong end after the upgrade. |
+| Visible | A language end with work or possible observation. A hook of a class is such work, also that of a library class such as `Rc`. Propagate through ownership. In `const w = x.downgrade(); return w.upgrade() !== null;` keep the end of `x` after the upgrade. |
 | Hook failure, end failure | Use checked hook effects for the first. Include all direct end failures, close effects and failing owned parts for the second. Preserve the supplier proof at an individual action. Storage cannot add failure. |
 | Contains loan | Take the disjunction of the part 0 read and change marks. Follow owned parts and dependencies through loans and described dependencies to a fixed point for representation. Exposure can follow signatures too. These edges never transfer ownership. For a read of a View containing a loan of n, keep the backing of n through actual use. The reader owes no end of View. |
 | Native storage | The writer may spread a private set of required part types to all owning containers. A private mark cannot change any language mark. |
@@ -334,7 +334,7 @@ Resolve a constant against its stored component type or matching text arm. Requi
 
 In a two-member union with null the other member is the payload, independent of order. For `let x:string | null=null` the payload type is string. With two non-null alternatives there is no unique payload.
 
-Possible inline edges include fixed array elements, Atomic and Mutex contents, record and union parts and owned class fields. Stop at list storage. In `class Node { children: Node[]; constructor() { this.children = []; } }` no inline cycle follows.
+Possible inline edges include fixed array elements, the element of an UnsafeCell, record and union parts and owned class fields. Stop at list storage. In `class Node { children: Node[]; constructor() { this.children = []; } }` no inline cycle follows.
 
 An empty binding path names the root. Each further index follows an in-range argument of an application or zero for the unique optional payload. Other steps have no answer. Never index a union by its arm order. For `function f(xs:string[] | null):void {}` path [0,0] selects string.
 ## 5. Control
