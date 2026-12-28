@@ -259,3 +259,34 @@ test("pointer-sized fields preserve their width and sign in both directions", ()
         assert.ok(code.includes(" as " + storage[0] + "64"));
     }
 });
+
+test("public bindings identify foreign owners independently of class names", () => {
+    const edge = input("edge", `
+        export declare class Token {}
+        export declare class Counter implements ImplicitlyCopyable { n: int32; }
+    `);
+    edge.named = [
+        { name: "Token", id: "edge#Token", facts: { category: "owner", release: "platform" } },
+        { name: "Counter", id: "edge#Counter", facts: { category: "value" } },
+    ];
+    const entry = input("entry", `
+        import { Token, Counter } from "./edge";
+        export type Ticket = Token;
+        export function transfer(x: owned<Ticket>, c: Counter): Token { return move(x); }
+    `);
+    const checked = api.checkSource(build(api, { modules: [entry, edge], roots: [["app", "entry"]], library: true, maps: [], limits }));
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    api.linkClass(options, "edge#Token", "native::Token");
+    api.linkClass(options, "edge#Counter", "native::Counter");
+    api.linkTrait(options, "edge#Counter", "core::marker::Copy");
+    api.linkField(options, "edge#Counter", "n", "n", "direct");
+    const { project, diagnostic } = api.emitRust(checked.program, options);
+    assert.equal(diagnostic, null, JSON.stringify(diagnostic));
+    const token = project.manifest.types.find(row => row.name === "Token");
+    assert.equal(token.nativeOwner, true);
+    assert.ok(token.aliases.includes("Ticket"));
+    assert.equal(project.manifest.types.find(row => row.name === "Counter").nativeOwner, false);
+    assert.match(project.manifest.exports[0].types[0], /Owned<tsonic_runtime::Native</);
+});

@@ -46,12 +46,14 @@ export class RustPublicType {
     parts: List<string>;
     aliases: List<string>;
     extended: boolean;
+    nativeOwner: boolean;
     constructor(name: string, category: string, origin: string) {
         this.name = name;
         this.category = category;
         this.origin = origin;
         this.parts = createList<string>();
         this.extended = false;
+        this.nativeOwner = false;
         this.aliases = createList<string>();
     }
 }

@@ -11,7 +11,7 @@ import { Forms, valueType } from "../emit/types/typing.js";
 import { kindSequence, kindAsyncSequence, kindCallable, kindMap } from "@types/domains/domains";
 import type { ClassLayout, InterfaceLayout } from "@core/storage/layout";
 import { concat, decimal } from "../platform/format.js";
-import { structName } from "../layout/class.js";
+import { nativeOwner, structName } from "../layout/class.js";
 import { viewName } from "../layout/view.js";
 import { tagged, unionName, loanName, partName } from "../layout/union.js";
 import type { Layout } from "../layout/layout.js";
@@ -163,6 +163,7 @@ export function exposeTypes(root: mut<Tree>, program: Program, structs: OutputSt
         root.publicNames.add(new PublicName(row.target, name, representation));
         const home = row.home;
         let item = new RustPublicType(name, row.category, home === null ? "" : home.name);
+        item.nativeOwner = nativeOwner(program, row.type);
         item.extended = names.collided(row.type);
         parts(program, names, row.type, item);
         for (let j: uint32 = 0; j < counts.at(row.type.position); j += 1) {

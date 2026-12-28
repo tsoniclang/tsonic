@@ -18,6 +18,7 @@ export interface RustPublicType {
     readonly origin: string;
     readonly parts: readonly string[];
     readonly aliases: readonly string[];
+    readonly nativeOwner: boolean;
     readonly extended: boolean;
 }
 export interface RustManifest {
