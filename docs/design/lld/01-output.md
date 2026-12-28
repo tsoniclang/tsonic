@@ -365,6 +365,8 @@ Use the supplied cross-module links for calls, constants and ends. Choose ES imp
 | `member` | `import m from "m"` | `m.f` |
 | `object` | none | `a.f`, where `a` is the first input. It has no conversion, and the inputs behind it are those of the call. |
 
+Group compatible requests in first-load order under [§30](../lowering.md#30-imports).
+
 A static function has a second name behind the access: the class is reached as above, and the function is a member of it.
 
 | Conversion | Parts | Meaning ([part 6](06-libraries.md#7-links-and-calls)) |

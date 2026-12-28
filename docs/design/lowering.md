@@ -109,3 +109,7 @@ Emit `m.set(k, v)`, `m.get(k) ?? null`, `m.has(k)`, `m.size` and `m.clear()` wit
 ## 29. Local Shared
 
 Use one ordinary `{ value: x }` handle for an unobserved local Shared. Copy the handle by identity, never its payload. Keep the same value location. Remove the unconditional physical count seed only for a closed handle whose payload does not cross by SharedOwners and whose handle has no external use. Read the final Releasing result after propagation through owned parts. Any visible or physical work retains the count, including Weak observation, a payload hook, a releasable child, a provider or a worker. Use one decision at construction, every copy and every end.
+
+## 30. Imports
+
+Group named imports with the same module request and attributes at their first occurrence. The current link emits named requests with no attributes. Preserve the order of first requests and the order of names within each request. Keep all distinct local bindings, aliases and live imports, including a named default. Leave reexports and incompatible requests separate. For example two requests for `a` and `b as c` from m give `import { a, b as c } from "m"`. Assign names in module scope as before. The printer can join adjacent equal requests. It must never reorder them.

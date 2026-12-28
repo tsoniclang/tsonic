@@ -14,6 +14,7 @@ Keep tests under their subject. Group generated code under `output/` and complet
 | test/architecture/structure.test.mjs | folders, imports, sizes, and the files of the designs | |
 | test/architecture/dependencies.test.mjs | direct and indirect dependency inventory and enforcement from [lowering](../lowering.md#dependencies-and-library-calls) | user package choices |
 | test/architecture/native.test.mjs | approved files and shrinking list of unapproved native files, including tests | generated output outside the repository |
+| test/output/emit/lowering.test.mjs | signed lowering forms, checks, native calls and private representations | |
 | test/output/printer/output.test.mjs, with `output/` | the printer: generated trees, names including names of typed arrays the emitter never uses, parentheses, numbers, texts | |
 | test/runtime/runtime.test.mjs, with `runtime/thread.mjs` | exact error texts of P0 “Language faults” and immutable delivery | |
 | test/selection/project.test.mjs, with `support/build.mjs` | published entries, links, manifest and messages | |
