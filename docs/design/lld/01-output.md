@@ -17,8 +17,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         item.ts               items of a module: use, struct, enum, trait, impl, function, constant, static
         literal.ts            numbers, texts, truth values
         operator.ts           operators
-        report.ts             selected record, detail arms and native error mappings
-        service.ts            admitted file service signatures
+        report.ts             selected record, detail arms and native error mappings (not written yet)
+        service.ts            admitted file service signatures (not written yet)
         routine.ts            inputs, result, error, body, whether it is async
         rows.ts               rows of one type with lists of them
         run.ts                a list in the pool of one row type
@@ -37,8 +37,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         loop.ts               loop opening, condition and jump spelling
         numbers.ts            numeric literals
         parts.ts              binding patterns for records and sequences
-        report.ts             failure module of a project-local runtime
-        service.ts            private file boundary and result delivery
+        report.ts             failure module of a project-local runtime (not written yet)
+        service.ts            private file boundary and result delivery (not written yet)
         statement.ts          statements, with the labels of blocks and loops
         step.ts               iterative release of structs and enums
         struct.ts             structs, traits and their impl blocks
@@ -133,8 +133,8 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         emission.ts           the order of the steps, and the result
         files.ts              a generated file
         manifest.ts           the data of manifest.json
-        report.ts             checked report types and native kind cases
-        service.ts            checked file entries and manifest signatures
+        report.ts             checked report types and native kind cases (not written yet)
+        service.ts            checked file entries and manifest signatures (not written yet)
         start.ts              startModule for main.rs or lib.rs
     runtime/                the crate tsonic_runtime
       Cargo.toml            its name, version and the one crate that it needs, libc
