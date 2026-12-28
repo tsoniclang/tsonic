@@ -33,6 +33,7 @@ export class Nodes implements ImplicitlyCopyable {
     private readonly constants: uint32;
     private readonly externals: uint32;
     private readonly perType: uint32;
+    readonly native: uint32;
     readonly count: uint32;
 
     constructor(program: Program, bodies: BodyList) {
@@ -42,7 +43,8 @@ export class Nodes implements ImplicitlyCopyable {
         this.types = bodies.count + types * 2;
         this.constants = this.types + program.values();
         this.externals = this.constants + program.externals();
-        this.count = this.externals + program.rows.requirements.count();
+        this.native = this.externals + program.rows.requirements.count();
+        this.count = this.native + 1;
     }
 
     release(type: TypeId): uint32 { return this.bodies + type.position; }
@@ -127,7 +129,10 @@ export class Callers {
         for (let row: uint32 = 0; row < constants.count(); row += 1) if (constants.at(row) !== 0) begins.replace(this.nodes.constant(new Id<Constant>(row)), 1);
         for (let row: uint32 = 0; row < externals.count(); row += 1) if (externals.at(row) !== 0) begins.replace(this.nodes.external(new Id<ExternalKey>(row)), 1);
         for (let i: uint32 = 0; i < begins.count(); i += 1) {
-            if (begins.at(i) !== 0) return this.reached(begins, this.unknown);
+            if (begins.at(i) === 0) continue;
+            // Native code can use native objects without calling a program body.
+            begins.replace(this.nodes.native, 1);
+            return this.reached(begins, this.unknown);
         }
         return new Reached(move(begins), this.nodes);
     }
@@ -148,9 +153,11 @@ export class Callers {
         }
         for (let position: uint32 = 0; position < program.rows.classes.count(); position += 1) {
             const layout = program.rows.classes.at(new Id<ClassLayout>(position));
-            // What a library does when it releases its value is not known.
             if (selected !== null && !selected.release(layout.type)) continue;
-            if (layout.form.category !== null) this.unknown.replace(this.nodes.release(layout.type), 1);
+            if (layout.form.category === null) continue;
+            const release = this.nodes.release(layout.type);
+            if (layout.form.external === null) this.unknown.replace(release, 1);
+            else this.graph.connect(this.nodes.native, release);
         }
         for (let position: uint32 = 0; position < program.rows.cleanups.count(); position += 1) {
             const cleanup = program.rows.cleanups.at(new Id<Cleanup>(position));
@@ -201,16 +208,24 @@ export class Callers {
     private unknowns(this: mut<Callers>, program: Program, outside: Outside): void {
         for (let position: uint32 = 0; position < program.types.count(); position += 1) {
             const type = new Id<TypeRow>(position);
+            if (outside.retained(type)) {
+                this.graph.connect(this.nodes.release(type), this.nodes.native);
+                if (program.types.kind(type).same(kindCallable)) this.graph.connect(this.nodes.value(type), this.nodes.native);
+            }
             if (!outside.gives(type) || !program.types.kind(type).same(kindCallable)) continue;
             this.unknown.replace(this.nodes.value(type), 1);
             this.unknown.replace(this.nodes.release(type), 1);
         }
         for (let position: uint32 = 0; position < program.rows.interfaces.count(); position += 1) {
             const layout = program.rows.interfaces.at(new Id<InterfaceLayout>(position));
-            if (!outside.gives(layout.type)) continue;
-            this.unknown.replace(this.nodes.release(layout.type), 1);
+            const received = outside.gives(layout.type);
+            const kept = outside.retained(layout.type);
+            if (!received && !kept) continue;
+            if (received) this.unknown.replace(this.nodes.release(layout.type), 1);
             for (let slot: uint32 = 0; slot < layout.requirements.count; slot += 1) {
-                this.unknown.replace(this.nodes.requirement(program.at(layout.requirements, slot)), 1);
+                const node = this.nodes.requirement(program.at(layout.requirements, slot));
+                if (received) this.unknown.replace(node, 1);
+                if (kept) this.graph.connect(node, this.nodes.native);
             }
         }
     }

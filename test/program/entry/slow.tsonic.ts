@@ -39,15 +39,27 @@ class SlowOutside {
     private got: Uint32Vector;
     private grows: boolean;
 
-    constructor(program: Program) {
+    constructor(program: Program, all: SlowOutside | null) {
         this.given = zeros(program.types.count());
         this.got = zeros(program.types.count());
         this.grows = true;
         const contents = new TypeContents(program);
+        if (all !== null) {
+            for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+                const type = new Id<TypeRow>(i);
+                if (all.gives(type)) this.mark(type, false);
+                if (all.supplies(type) && program.types.kind(type).same(kindCallable)) this.mark(program.types.resultType(type), true);
+            }
+        }
         while (this.grows) {
             this.grows = false;
             for (let row: uint32 = 0; row < program.rows.externals.count(); row += 1) {
-                this.passes(program, program.rows.externals.at(new Id<ExternalKey>(row)).signature, 0, true);
+                const external = program.rows.externals.at(new Id<ExternalKey>(row));
+                if (all === null) this.passes(program, external.signature, 0, true);
+                else for (let i: uint32 = 0; i < external.signature.inputs.count; i += 1) {
+                    const input = program.rows.inputs.at(program.rows.pool.at(external.signature.inputs, i));
+                    if (external.rules.input(i).retained) this.mark(input.type, true);
+                }
             }
             for (let row: uint32 = 0; row < program.rows.entries.count(); row += 1) {
                 const entry = program.rows.entries.at(new Id<Entry>(row));
@@ -55,10 +67,11 @@ class SlowOutside {
             }
             for (let row: uint32 = 0; row < program.rows.interfaces.count(); row += 1) {
                 const layout = program.rows.interfaces.at(new Id<InterfaceLayout>(row));
-                if (this.given.at(layout.type.position) === 0) continue;
+                if (this.given.at(layout.type.position) === 0 && (all === null || !all.supplies(layout.type))) continue;
                 for (let slot: uint32 = 0; slot < layout.requirements.count; slot += 1) {
                     const requirement = program.rows.requirements.at(program.rows.pool.at(layout.requirements, slot));
-                    this.passes(program, requirement.signature, 1, false);
+                    if (this.given.at(layout.type.position) !== 0) this.passes(program, requirement.signature, 1, false);
+                    else this.mark(requirement.signature.result, true);
                 }
             }
             this.calls(program);
@@ -66,6 +79,7 @@ class SlowOutside {
         }
     }
 
+    supplies(type: TypeId): boolean { return this.given.at(type.position) !== 0; }
     gives(type: TypeId): boolean { return this.got.at(type.position) !== 0; }
 
     private mark(this: mut<SlowOutside>, type: TypeId, given: boolean): void {
@@ -144,7 +158,7 @@ class SlowSearch {
         this.seenTypes = zeros(program.types.count());
         this.seenValues = zeros(program.types.count());
         this.contents = new TypeContents(program);
-        this.known = new SlowOutside(program);
+        this.known = new SlowOutside(program, null);
     }
 
     body(this: mut<SlowSearch>, program: Program, body: uint32): boolean {
@@ -179,13 +193,29 @@ class SlowSearch {
         if (kind.same(kindTask) || kind.same(kindSequence) || kind.same(kindAsyncSequence)) return true;
         if (kind.same(kindCallable) || kind.same(kindInterface)) return this.held(program, type);
         const layout = program.rows.classLayout(type);
-        if (layout !== null && layout.form.category !== null) return true;
+        if (layout !== null && layout.form.category !== null && (layout.form.external === null || this.nativeRelease(program))) return true;
         for (let position: uint32 = 0; position < program.rows.cleanups.count(); position += 1) {
             const cleanup = program.rows.cleanups.at(new Id<Cleanup>(position));
             if (!cleanup.type.same(type)) continue;
             if (cleanup.hook !== null && this.body(program, new BodyList(program).instance(cleanup.hook))) return true;
             for (let part: uint32 = 0; part < cleanup.parts.count; part += 1) {
                 if (this.release(program, partType(program.rows.parts.at(program.rows.pool.at(cleanup.parts, part))))) return true;
+            }
+        }
+        return false;
+    }
+
+    private nativeRelease(this: mut<SlowSearch>, program: Program): boolean {
+        const kept = new SlowOutside(program, this.known);
+        for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+            const type = new Id<TypeRow>(i);
+            if (!kept.supplies(type)) continue;
+            if (this.release(program, type)) return true;
+            if (program.types.kind(type).same(kindCallable) && this.value(program, type)) return true;
+            const layout = program.rows.interfaceLayout(type);
+            if (layout === null) continue;
+            for (let slot: uint32 = 0; slot < layout.requirements.count; slot += 1) {
+                if (this.requirement(program, type, slot)) return true;
             }
         }
         return false;
