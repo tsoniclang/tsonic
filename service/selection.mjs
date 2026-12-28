@@ -5,6 +5,7 @@ export const roots = {
     "src/fs.ts": [
         "statNumbers", "readLink", "removeFile", "removeFolder",
         "removeTree", "rename", "createLink", "createDirectory",
-        "changeOwner", "directoryEntries", "accessPath", "changeTimes", "fileSystemNumbers"
-    ]
+        "changeOwner", "accessPath", "changeTimes", "fileSystemNumbers"
+    ],
+    "src/process/native.ts": ["terminal"]
 };

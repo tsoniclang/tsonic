@@ -13,7 +13,6 @@ export const fileEntries = [
     ["fs", "createLink", [...span, ...span, "uint8", ...span]],
     ["fs", "createDirectory", [...span, "uint32", ...span]],
     ["fs", "changeOwner", [...span, "int32", "int32", "uint8", ...span]],
-    ["fs", "directoryEntries", [...span, ...span]],
     ["fs", "accessPath", [...span, "uint32", ...span]],
     ["fs", "changeTimes", [...span, ...span, "uint8", ...span]],
     ["fs", "fileSystemNumbers", [...span, ...span]]
@@ -57,6 +56,8 @@ function properties(calls, path) {
     assert(fields[6] <= fields[5]);
 }
 
+export const directoryEntry = ["fs", "directoryEntries", [...span, ...span]];
+
 function entries(call, path, claim) {
     const reply = Buffer.alloc(24);
     const status = call(...text(path), reply, 24n);
@@ -78,7 +79,7 @@ function entries(call, path, claim) {
     assert.deepEqual(found.sort(), [["link", 10], ["renamed", 8], ["ü-猫", 8]]);
 }
 
-export function checkFiles(handle, names, claim, fresh) {
+export function checkFiles(handle, names, claim, fresh, directory) {
     const calls = Object.fromEntries(fileEntries.map(([module, name]) =>
         [name, handle.functions[names.entry([module, name])]]));
     const reply = Buffer.alloc(24, 61);
@@ -109,5 +110,5 @@ export function checkFiles(handle, names, claim, fresh) {
         assert.equal(claim(reply).readInt32LE(8), 2);
     }
     properties(calls, source);
-    entries(calls.directoryEntries, fresh, claim);
+    if (directory) entries(handle.functions[names.entry(["fs", "directoryEntries"])], fresh, claim);
 }

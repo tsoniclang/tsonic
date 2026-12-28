@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { symbols, verify } from "../../../host/scripts/archive.mjs";
 import { configuration } from "../../../host/scripts/configuration.mjs";
 import { descriptorEntries, checkDescriptors } from "./descriptors.mjs";
-import { fileEntries, checkFiles } from "./files.mjs";
+import { fileEntries, directoryEntry, checkFiles } from "./files.mjs";
 import { settings } from "../../../host/examples/outside/build.mjs";
 
 const mac = process.platform === "darwin";
@@ -46,7 +46,7 @@ function link(first, second, fresh) {
 }
 
 function open(file, names, entries) {
-    const operations = entries.map(([module, name, args]) => [names.entry([module, name]), call(...args)]);
+    const operations = entries.map(([module, name, args]) => [names.entry([...module.split("/"), name]), call(...args)]);
     return dlopen(file, {
         ...Object.fromEntries(operations),
         [names.take]: call("uint64", "uint64", ...span),
@@ -93,11 +93,42 @@ function fileFields(stat) {
     }
 }
 
+function terminal(read) {
+    const result = Buffer.alloc(24, 61);
+    const fd = openSync(new URL(import.meta.url), "r");
+    try {
+        for (const descriptor of [-1, fd]) {
+            result.fill(61);
+            assert.equal(read(descriptor, result, 24n), 0);
+            assert.deepEqual(result, Buffer.alloc(24));
+        }
+    } finally {
+        closeSync(fd);
+    }
+    const dimensions = process.env.TSONIC_TEST_TERMINAL;
+    if (dimensions === undefined) return;
+    assert.equal(process.stdin.isTTY, true);
+    assert.match(dimensions, /^\d+x\d+$/);
+    const [columns, rows] = dimensions.split("x").map(Number);
+    const expected = Buffer.alloc(24);
+    expected.writeUInt32LE(1);
+    if (columns && rows) {
+        expected.writeUInt32LE(1, 4);
+        expected.writeUInt16LE(columns, 8);
+        expected.writeUInt16LE(rows, 10);
+    }
+    result.fill(61);
+    assert.equal(read(0, result, 24n), 0);
+    assert.deepEqual(result, expected);
+}
+
 function together(platform, outside, linked, path) {
     const first = platform.names, second = outside.names;
     using host = open(linked ?? platform.shared, first, [
         ["clock", "now", ["uint8", ...span]], ["descriptor", "statFile", ["int32", ...span]], ...descriptorEntries,
-        ...(withFiles ? fileEntries : [])
+        ...(withFiles ? fileEntries : []),
+        ...(withDirectory ? [directoryEntry] : []),
+        ...(withTerminal ? [["process/native", "terminal", ["int32", ...span]]] : [])
     ]);
     using client = open(linked ?? outside.shared, second, [["items", "requireName", [...span, ...span]]]);
     const stat = host.functions[first.entry(["descriptor", "statFile"])];
@@ -118,11 +149,17 @@ function together(platform, outside, linked, path) {
         };
         for (const read of order ? [readError, readText] : [readText, readError]) read();
     }
-    if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files");
+    if (withTerminal) terminal(host.functions[first.entry(["process", "native", "terminal"])]);
+    if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);
 }
 
-const withFiles = process.argv[5] === "--with-files";
-if (process.argv.length !== (withFiles ? 6 : 5)) throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY [--with-files]");
+const flags = process.argv.slice(5);
+const withDirectory = flags.includes("--with-directory");
+const withFiles = flags.includes("--with-files") || withDirectory;
+const withTerminal = flags.includes("--with-terminal");
+if (process.argv.length < 5 || flags.some(name => !["--with-files", "--with-directory", "--with-terminal"].includes(name))) {
+    throw Error("Usage: node together.mjs SERVICE OUTSIDE NEW_DIRECTORY [--with-files] [--with-directory] [--with-terminal]");
+}
 const platform = library(process.argv[2], "../../../platform-rust/package.json");
 const outside = library(process.argv[3], "../../../host/examples/outside/package.json");
 const linked = link(platform, outside, process.argv[4]);
