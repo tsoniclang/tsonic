@@ -52,6 +52,13 @@ export async function commandSources(further = []) {
     return sources;
 }
 
+export const rulesText = rules => JSON.stringify(rules, null, 4) + "\n";
+export function hostRole(row) {
+    if (row.native === platform) return "platform";
+    if (row.native === join(root, "command/reader.mjs")) return "reader";
+    throw new Error("Unrecognized compiler input " + row.native);
+}
+
 export async function commandPackage(directory) {
     await mkdir(directory, { recursive: true });
     const output = await realpath(directory);
@@ -59,13 +66,16 @@ export async function commandPackage(directory) {
         await mkdir(dirname(join(output, path)), { recursive: true });
         await writeFile(join(output, path), content, { flag: "wx" });
     };
-    for (const [path, { text, rules }] of await commandSources()) {
+    const tsonicCompilerHosts = {};
+    for (const [path, row] of await commandSources()) {
+        const { text, rules, native } = row;
         await write("src/" + path, text);
         if (rules === null) continue;
-        await write("src/" + path.replace(/ts$/, "rules.json"), JSON.stringify(rules, null, 4) + "\n");
+        await write("src/" + path.replace(/ts$/, "rules.json"), rulesText(rules));
+        if (native) tsonicCompilerHosts[path] = hostRole(row);
     }
     const { version, dependencies, devDependencies } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-    await write("package.json", JSON.stringify({ name: "tsonic-js", version, private: true, type: "module", dependencies, devDependencies }, null, 4) + "\n");
+    await write("package.json", JSON.stringify({ name: "tsonic-js", version, private: true, type: "module", dependencies, devDependencies, tsonicCompilerHosts }, null, 4) + "\n");
     const exports = Object.fromEntries(Object.entries(await commandExports()).map(([path, names]) => ["src/" + path, names]));
     await write("tsonic.json", JSON.stringify({ autoImport: compilerImports, targets: { js: { exports } } }, null, 4) + "\n");
     const modules = join(output, "node_modules");

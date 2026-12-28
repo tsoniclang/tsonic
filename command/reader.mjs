@@ -1,4 +1,5 @@
-import { readFileSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -267,7 +268,63 @@ export function libraryLinks(folder, requests, sites, modules, inputs = new Set(
     return linkSteps(sites, modules, { loads, path, contentOf });
 }
 
+// Only the installed compiler can supply the operations of its own source package.
+export function hostFingerprint(source, rules) {
+    return createHash("sha256").update(source).update("\0").update(rules).digest("hex");
+}
+
+export function* hostSteps(row, from) {
+    const { id, name, declaringClass, constructs, method, plain } = row;
+    if (method && !plain) {
+        yield ["function", id, "native", "", "object", name];
+        return;
+    }
+    yield ["function", id, constructs ? "native new" : "native", from, "named", declaringClass ?? name];
+    if (declaringClass !== null && !constructs) yield ["static", name];
+}
+
+function compilerAssignments(folder, inputs) {
+    const file = join(folder, "package.json");
+    if (!existsSync(file)) return null;
+    inputs.add(file);
+    const pkg = JSON.parse(readFileSync(file, "utf8"));
+    if (pkg.name !== "tsonic-js" || pkg.private !== true) return null;
+    const assigned = pkg.tsonicCompilerHosts;
+    if (assigned === null || typeof assigned !== "object") return null;
+    return assigned;
+}
+
+function verifiedHost(folder, module, host, inputs) {
+    const source = join(folder, "src", module), rules = source.replace(/\.ts$/, ".rules.json");
+    inputs.add(source);
+    inputs.add(rules);
+    if (!existsSync(source) || !existsSync(rules)) return false;
+    return hostFingerprint(readFileSync(source), readFileSync(rules)) === host.fingerprint;
+}
+
+function* compilerLinks(folder, output, sites, inputs) {
+    if (!folder || !sites.some(site => site.instance === "project")) return;
+    const assigned = compilerAssignments(folder, inputs);
+    if (!assigned) return;
+    const record = fileURLToPath(new URL("dist/compiler/hosts.json", root));
+    inputs.add(record);
+    const hosts = new Map(JSON.parse(readFileSync(record, "utf8")));
+    const verified = new Map();
+    for (const { id, instance, module, name } of sites) {
+        const host = hosts.get(module);
+        if (instance !== "project" || !host || assigned[module] !== host.role) continue;
+        if (!verified.has(module)) verified.set(module, verifiedHost(folder, module, host, inputs));
+        if (!verified.get(module)) continue;
+        const row = host.operations.find(item => item.id === id && item.name === name);
+        if (!row) continue;
+        const file = fileURLToPath(new URL(host.role === "platform" ? "dist/compiler/platform.mjs" : "command/reader.mjs", root));
+        inputs.add(file);
+        yield* hostSteps(row, pathTo(output, file));
+    }
+}
+
 export class Reader {
+    #project;
     #uses = [];
     #inputs = new Set();
     #members = [];
@@ -281,6 +338,7 @@ export class Reader {
     member(name) { this.#members.push(name); }
 
     read(folder) {
+        this.#project = folder;
         const { modules, found } = readLibraries(folder, this.#uses, this.#members, this.#inputs);
         this.#modules = modules;
         this.#start(answerSteps(this.#modules, found));
@@ -291,6 +349,7 @@ export class Reader {
     link(folder) {
         this.#start(libraryLinks(folder, this.#uses, this.#sites, this.#modules, this.#inputs));
         if (this.#steps.at(-1)?.[0] === "refuse") return;
+        this.#steps.push(...compilerLinks(this.#project, folder, this.#sites, this.#inputs));
         for (const input of this.#inputs) this.#steps.push(["inputFile", input]);
     }
 

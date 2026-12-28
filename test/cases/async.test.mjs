@@ -32,12 +32,12 @@ test("ordinary exits must not discard a live task", () => {
     ]) build(plain + source, { reject: /JS_ASYNC01/ });
 });
 
-test("a Promise alias does not make a nested task a JavaScript result", () => {
-    build(`async function inner(): Promise<int32> { return 7; }
-async function outer(): Task<Promise<int32>> { return inner(); }
+test("a nested task cannot be a JavaScript result", () => {
+    build(`async function inner(): Task<int32> { return 7; }
+async function outer(): Task<Task<int32>> { return inner(); }
 export async function run(): Task<int32> {
     const pair: Task<Task<int32>> = outer();
-    const item: Promise<int32> = await move(pair);
+    const item: Task<int32> = await move(pair);
     return await move(item);
 }`, { reject: /JS_ASYNC02/ });
 });

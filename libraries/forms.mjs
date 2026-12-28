@@ -25,7 +25,8 @@ export const nothing = primitive("void", "void");
 export function nullable(form, empty) {
     if (form.convert.kind === "nullable") return form;
     if (form.kind === "never" || form.kind === "void") reject("a nullable result without a value");
-    const own = form.text.startsWith("owned<"), inner = own ? held(form) : form.text;
+    // A union arm must have a size. Only a direct input may borrow a slice.
+    const own = form.text.startsWith("owned<"), inner = held(form);
     const made = { ...form, text: group(form, inner) + " | null", held: form.held && group(form, held(form)) + " | null",
         convert: { kind: "nullable", empty, of: form.convert } };
     return own ? owned(made) : made;

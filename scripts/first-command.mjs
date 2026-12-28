@@ -1,16 +1,17 @@
 // The first build of the command and the programming interface. The released compiler cannot compile them, so this compiler
 // does it, with the list of files from `command-package`. The command itself builds the same package afterwards.
 import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { libraryLinks, pathTo, planned, readLibraries } from "../command/reader.mjs";
-import { commandExports, commandSources, platform, root } from "./command-package.mjs";
+import { hostFingerprint, hostSteps, libraryLinks, pathTo, planned, readLibraries } from "../command/reader.mjs";
+import { commandExports, commandSources, hostRole, root, rulesText } from "./command-package.mjs";
 import { accepted, collect, compilerImports, emitted, prepared, providers, position, write } from "./project.mjs";
 
 const { state } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
 
 // As in the package that the command builds, so that both have the same modules.
-const program = "project", inside = "src/", node = "@tsonic/node-js", common = "@tsonic/common";
+const program = "project", node = "@tsonic/node-js", common = "@tsonic/common";
 
 // The same installed package source is used for the first build and the reference clients.
 export function installedSources(packages, projectSource = () => null) {
@@ -99,13 +100,25 @@ function step(api, options, [name, ...values]) {
     else api[fixed[typeof values[1]]](options, ...values);
 }
 
-// A function of a native file, or a member of its class.
-function linkNative(api, options, { id, name, method, plain }, from) {
-    const [owner, member] = id.slice(id.indexOf("#") + 1).split("(")[0].split(".");
-    if (method && !plain) return api.linkFunction(options, id, "native", "", "object", member);
-    const made = member === "constructor";
-    api.linkFunction(options, id, made ? "native new" : "native", from, "named", member === undefined ? name : owner);
-    if (member !== undefined && !made) api.linkStatic(options, member);
+// Command sources and ordinary packages have the same logical module names.
+function linkHosts(api, options, project, sites, supplied) {
+    const { sources, place } = project, hosts = new Map();
+    for (const site of sites) {
+        if (site.runtime !== null || supplied.has(site.id) || site.instance !== program) continue;
+        const row = sources.get(site.source);
+        if (!row?.native || row.rules === null) continue;
+        const role = hostRole(row);
+        if (!hosts.has(site.source)) {
+            const fingerprint = hostFingerprint(row.text, rulesText(row.rules));
+            hosts.set(site.source, { role, fingerprint, operations: [] });
+        }
+        const { id, name, declaringClass, constructs, method, plain } = site;
+        const operation = { id, name, declaringClass, constructs, method, plain };
+        hosts.get(site.source).operations.push(operation);
+        const from = role === "platform" ? planned(place, row.native) : pathTo(place, row.native);
+        for (const action of hostSteps(operation, from)) step(api, options, action);
+    }
+    return hosts;
 }
 
 // The text of a file that starts the command, as this compiler writes it for a program. `folder` is the way to the output.
@@ -122,29 +135,25 @@ export async function firstCommand(api, directory, place, { exports, further = [
     const sources = await commandSources(further), selected = Object.entries(exports ?? await commandExports());
     const packages = new Map([[node, installed]]);
     const { source, library: imported, requests } = installedSources(packages, (instance, module) => {
-        const row = sources.get(module.slice(inside.length));
+        const row = sources.get(module);
         return row === undefined ? null : { instance, module, bytes: Buffer.from(row.text), autoImport: compilerImports, named: row.rules === null ? null : row };
     });
     let modules = [], uses = [];
-    const project = await collect(api, false, selected.map(([path]) => source(program, inside + path)), {
+    const project = await collect(api, false, selected.map(([path]) => source(program, path)), {
         source, library: imported,
         others: (project, rows) => { uses = requests(rows); modules = described(api, project, uses); },
     });
     const checked = accepted(api, project), choices = api.createChoices(), options = api.createOptions(false);
-    for (const [path, names] of selected) for (const name of names) api.selectName(choices, position(api, checked, program, inside + path), name);
+    for (const [path, names] of selected) for (const name of names) api.selectName(choices, position(api, checked, program, path), name);
     const request = prepared(api, checked, choices), sites = providers(api, request);
-    const ownPath = native => native === platform ? planned(place, native) : pathTo(place, native);
     const supplied = new Set();
     for (const row of libraryLinks(place, uses, sites.map(site => ({ ...site, module: site.source })), modules)) {
         if (row[0] === "function") supplied.add(row[1]);
         step(api, options, row);
     }
-    for (const site of sites) {
-        if (site.runtime != null || supplied.has(site.id) || site.instance !== program) continue;
-        const host = sources.get(site.source.slice(inside.length))?.native;
-        if (host) linkNative(api, options, site, ownPath(host));
-    }
+    const hosts = linkHosts(api, options, { sources, place }, sites, supplied);
     const made = emitted(api, request, options);
     await write(directory, made);
+    await writeFile(join(directory, "hosts.json"), JSON.stringify([...hosts]) + "\n");
     return made.exports;
 }

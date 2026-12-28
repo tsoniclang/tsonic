@@ -80,7 +80,7 @@ function selected(program, names) {
 // A TypeScript reader can simplify a union with unknown before the link is made. Supply the two links explicitly.
 test("the link distinguishes absence from a present Unknown holding null", async () => {
     const types = ["Unknown", "string[]"];
-    const text = types.flatMap((type, i) => ["wide", "thin"].flatMap(name => [
+    const text = 'import { Unknown } from "lang:interop";\n' + types.flatMap((type, i) => ["wide", "thin"].flatMap(name => [
         `export declare function ${name}${i}(take: boolean): ${type} | null;`,
         `export declare function see${name}${i}(v: ${type} | null): string;`,
     ])).join("\n");

@@ -108,6 +108,7 @@ test("a function of a library gets functions of the program", () => {
             }`,
     };
     const output = built({ layers }, `
+        import { Atomic } from "lang:threads";
         import { Router, chain, cors, many, twice } from "layers";
         export function counted(): int32 {
             const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));

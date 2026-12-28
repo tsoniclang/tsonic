@@ -47,3 +47,29 @@ test("a simple export stays available beside an unsupported declaration", () => 
     } }, 'import { size } from "mixed"; export function go(): float64 { return size(["a", "b"]); }', ["go"]);
     exercise(output, "assert.equal(api.go(), 2);");
 });
+
+test("nullable array inputs have sized arms and preserve absence at a setter and a call", () => {
+    const output = built({ lists: {
+        types: `export class Sample { constructor(); bytes: Uint8Array | null; }
+            export function count(items: string[] | undefined): number;`,
+        code: `export class Sample {
+                set bytes(input) {
+                    if (input !== null && !(input instanceof Uint8Array)) throw new Error("expected bytes");
+                    this.data = input;
+                }
+                get bytes() { return this.data; }
+            }
+            export function count(items) { return items === undefined ? -1 : items.length; }`,
+    } }, `import { Sample, count } from "lists";
+        export function run(): boolean {
+            const sample = new Sample();
+            const data: uint8[] = [3, 7];
+            sample.bytes(data);
+            const got = sample.bytes();
+            if (got === null || got.count !== 2 || got[1] !== 7) return false;
+            sample.bytes(null);
+            const words: string[] = ["a", "b"];
+            return sample.bytes() === null && count(null) === -1 && count(words) === 2;
+        }`, ["run"]);
+    exercise(output, "assert.equal(api.run(), true);");
+});

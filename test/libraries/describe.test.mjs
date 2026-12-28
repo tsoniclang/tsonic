@@ -198,3 +198,19 @@ test("reader refusals keep the first selected provider even when a declaration h
     const rows = [...linkSteps(sites, modules, { loads: () => false, contentOf })];
     assert.deepEqual(rows, [["refuse", sites[0].name + " of " + instance + " is in a copy of sample that the output cannot load.", sites[0].id]]);
 });
+
+test("a compiler host assignment cannot authorize a changed source or changed rules", () => {
+    const folder = installed(), path = "frontend/platform/list.ts";
+    const base = join(folder, "src/frontend/platform");
+    mkdirSync(base, { recursive: true });
+    writeFileSync(join(folder, "package.json"), JSON.stringify({
+        name: "tsonic-js", private: true, type: "module", tsonicCompilerHosts: { [path]: "platform" },
+    }));
+    writeFileSync(join(base, "list.ts"), "export declare function appendRow(): void;");
+    writeFileSync(join(base, "list.rules.json"), "{}");
+    const reader = new Reader();
+    reader.read(folder);
+    reader.site("project/" + path + "#appendRow", "project", path, "appendRow");
+    reader.link(folder);
+    assert.ok(!reader.steps().some(([action]) => action === "function"));
+});
