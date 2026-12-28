@@ -755,3 +755,16 @@ to the batch after unlocking. Pass the lease to detach by read from
 its owned capture. At first open keep one copy behind the writer
 guard and return the just opened set. Read a later set only from the
 present arm. Exercise both arms and a callback that enters ready.
+
+#### Broker retirement with two failures
+
+Keep the original registration, detach or cancellation error at the
+call boundary. Hand a separate report to stranded waiters. If closing
+the failed driver also fails, keep the original for that call and
+still attempt both ends. On poll failure give the original to the
+first waiter and the message to peers. Only an ordinary shutdown has
+no prior failure and must surface a close error. Check failed change
+A plus failed writer close B during both register and detach. Require
+identity A, both closes attempted, one completion per surviving waiter,
+no notification of the caller being closed and a fresh pair on reuse.
+Also check A during poll and B alone at shutdown.
