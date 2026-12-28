@@ -215,6 +215,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       markers.ts              imported Rust attributes and derives
       native.ts               a native file against its declarations
       shapes.ts               structs, enums, traits and constants of a crate in Tsonic
+      standard.ts             pinned public methods omitted by Rust documentation
       tool.ts                 what the reader needs from the computer: Cargo, rustdoc, cached signatures and files
       tool.mjs                the same functions on Node, only for building
       workspace.rs            inherited Cargo fields and dependencies for the native probe
@@ -309,6 +310,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         memory.test.mjs
       libraries/
         libraries.test.mjs
+        standard.test.mjs     Rust source and signature proof for the pinned standard methods
         client.mjs             installed Tsonic library client driver
       command/
         cli.mjs                 stage the command and run the same inputs on each host

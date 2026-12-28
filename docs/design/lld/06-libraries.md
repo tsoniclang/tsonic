@@ -2,6 +2,7 @@
 
 How Rust provider tooling obtains declarations before checking and how the native writer binds the published external rows.
 See [runtime bindings](06b-runtime-roles.md) for checked operations and type roles.
+See [native identities and omitted methods](06c-rustdoc.md) for publication of checked native members.
 
 ## 1. Files
 
