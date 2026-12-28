@@ -1,6 +1,6 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/68109a17d/spec/current/lld/program/writers.md)
+This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/329b9bdb1/spec/current/lld/program/writers.md)
 and parts 0, 3, 8, 9 and 26. The earlier chapters describe the old producer until
 it switches. The two producers never have discretion over the same call.
 Use program.types.carrier(id) for both the type of a value and the
