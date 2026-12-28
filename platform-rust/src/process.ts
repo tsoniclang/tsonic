@@ -1,4 +1,5 @@
 import { Endpoint } from "./io";
+import { processSlot } from "./loop";
 import { register as registerSignal } from "./process/signals";
 import { EINVAL } from "libc";
 import { read_to_string } from "std::fs";
@@ -182,7 +183,15 @@ function linuxMask(): uint32 {
     throw new Error("Missing Linux file mask");
 }
 
+class MaskLock {}
+
+function createMaskLock(): Mutex<MaskLock> {
+    return new Mutex<MaskLock>(new MaskLock());
+}
+
 export function fileMask(mask: uint32 | null): uint32 {
+    const lock = processSlot<Mutex<MaskLock>>(createMaskLock);
+    using guard = lock.value.lock();
     if (mask !== null) {
         const bits = mask & 0o777;
         if (linux()) return unsafe(() => umask(bits));
