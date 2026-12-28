@@ -374,3 +374,7 @@ For part 2 §3 inspect the generated two-text record in the safety inventory and
 
 
 In `output/places.test.mjs` check part 4 §10 with two fixed values and a record. Require a pattern without an iterator or individual projections. Include a dynamic list with a missing position and a fixed pattern with a gap. Check all observed values and the count of the remaining elements.
+
+## Dependency inventory
+
+`architecture/dependencies.test.mjs` enforces [part 1 §7](01-output.md#7-runtime). Match its table against every Rust source of the runtime and the generated reader. Resolve the locked runtime, an emitted project using that runtime, the staged native compiler and the distributed providers. Use Cargo metadata offline across target conditions with all features. Keep build scripts, proc macros and indirect packages in the inventory. Check local package paths by identity. Check every external package against the explicit Rust project list and registry source. Record exact versions and report all failures, including missing or unresolved graphs. Read the npm lock and project declarations including tooling and linked package edges. Ignore a user project’s additional dependencies. Prove that an indirect package, a renamed dependency and a path posing as a shipped package cannot pass by name.

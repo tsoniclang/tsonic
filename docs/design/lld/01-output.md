@@ -256,6 +256,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       target.ts               the class that implements Target
     test/                     part 8, section 1
       architecture/
+        dependencies.test.mjs resolved Rust and npm graphs and runtime file inventory
         safety.test.mjs       precise sites, approved cases, emitted examples and forbidden trees
         approved.tsv          isolated sites and their exact decisions
         remaining.tsv         outstanding sites during conversion, deletions only
@@ -414,54 +415,61 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 
 **Why no copy in the output.** The types of the runtime stand in the signatures of native files. With a copy in each output, a library would have the text of another crate than the program.
 
-| File | Owns | Main dependencies |
-| --- | --- | --- |
-| `fault` | `Failure` holds report, source site and reporting status. Close belongs to the frame and route in part 5. | `text` for its text |
-| `place` | borrow checked elements and Option payloads directly | |
-| `space` | incomplete Space and Fields, Borrowed views, Fixed storage and empty arrays | releases, fault |
-| `function` | Function, Code and Held for the native ownership interval | releases, steps, fault |
-| `guard` | guard native calls, future polls, iterator steps and destruction against panic | task, sequence, releases |
-| `unknown` | Unknown and its questions | text, small |
-| `number` | conversions with a check, checked arithmetic, powers, shifts | `fault` |
-| `small` | scalar formats with 16 bits | |
-| `number_text` | format floats and parse numbers | small, text |
-| `unicode` | tables of Unicode 17.0: white space, case, properties | |
-| `text` | static or counted UTF-8, comparison, join and extension | |
-| `needle` | search by one scalar or a text | text |
-| `words` | trim, case, comparison, bytes and characters | text, unicode, list |
-| `split` | split, separated join and text replacement | text, needle, list, fault |
-| `position` | source-relative Position and search | text, needle, list, fault |
-| `pattern`, `pattern_steps`, `pattern_search` | [part 4](04-functions.md#13-regular-expressions) | `text`, `position`, `unicode`, `fault` |
-| `pattern_matches` | the match cursor of findAll | pattern, sequence |
-| `pattern_create` | `new RegExp` | `pattern`, `pattern_reader` |
-| `pattern_reader` | This backend compiles the shared pattern reader into the only added file, `pattern_reader.rs`. The build and archive checker use the same pure function `stagedRoot` in `scripts/pattern-reader.mjs` to derive the exact staged `lib.rs` from its source. All other Rust sources and `Cargo.toml` stay byte-identical. | the crate itself |
-| `block` | one allocation with a stable payload address | releases, steps |
-| `steps` | nonrecursive release work stack | releases, fault |
-| `releases` | Release, TryRelease, Owned and release error precedence | fault, start |
-| `atomic` | native integer and boolean atomics, sequentially consistent load and store | |
-| `count` | plain or atomic strong and weak counts | |
-| `shared` | Shared and Weak, last strong and last weak release | count, releases, steps |
-| `mutex` | a lock, its guard and the failure on recursive acquisition | fault, releases, steps |
-| `list` | length, append, remove, resize, spread and planned ends | slice, releases |
-| `slice` | checked index, part, split and exchange | list, space, fault |
-| `map` | Map, Set and live entry iterators | fault, place, list, releases, steps |
-| `task` | task frame, first poll, delivery, wait and close | turns, releases, fault |
-| `sequence` | producer frames, request and item handoff, AsyncSequence | task, releases |
-| `traversal` | direct traversals, unopened inputs and per-request cursors | sequence, task |
-| `turns` | thread loop, ready queue, outstanding work and shutdown | inbox, poller, times, events |
-| `inbox` | cross-thread wake queue | poller |
-| `poller` | readiness on Linux and macOS | turns, fault |
-| `times` | heap of timer deadlines | fault |
-| `pool` | worker threads for blocking jobs | turns, guard |
-| `wait` | native readiness, sleep, timer, Signal and blocking work interface | turns, poller, times, pool |
-| `events` | provider events, exit status and unhandled reports | guard, start, turns |
-| `start` | application entry to exit code and hosted entry | task, turns, events |
+**Dependency policy.** The compiler, runtime, generated projects and distributed libraries may use Rust std and crates maintained by the Rust project at `github.com/rust-lang`. Node hosts use Node itself. Check each direct, indirect, build, platform, optional and proc macro dependency. A dependency of an approved crate needs its own decision. No third-party packages, C implementation or assembly wrapper. A user's independent dependencies belong to the user. Do not impose this distribution rule on their project.
+
+Call the platform directly first. Write missing pure calculations once in ets. For facilities a target lacks, use the common ets library built for Rust with fixed exports on Linux x64 and Apple silicon. Each boundary needs its own approved operation and premise. Report any ets gap to core before choosing handwritten Rust. Remove obsolete helpers with their last use. A current need for an operation does not approve its existing implementation.
+
+| Runtime file | Why a plain call is insufficient, or what replaces this file |
+| --- | --- |
+| `lib.rs` | The generated program and native providers need one crate root and the same types and traits. |
+| `fault.rs` | Rust errors carry neither a checked Tsonic site nor the report and delivery states of that failure. |
+| `async/events.rs` | Exit status and uncaught and ending hooks belong to one program entry, independent of a library host. |
+| `async/inbox.rs` | A Rust waker needs to schedule a token on its owning loop without sharing the local task. |
+| `async/poller.rs` | std has no descriptor wait set with an interrupt and independent read and write tokens. Use the approved common boundary for the kernel operations. |
+| `async/pool.rs` | Blocking work transfers one owned outcome to a particular loop, including shutdown and abandoned results. |
+| `async/sequence.rs` | Native futures have no request, item, close and error handoff. Retain only those operations. |
+| `async/start.rs` | Program and hosted Rust entries differ in how they create a loop and deliver outstanding failures. |
+| `async/task.rs` | Native futures are lazy. Start at Call and retain the outcome until wait or close. |
+| `async/times.rs` | Deadlines need registration, cancellation and ordered delivery on the owning loop. |
+| `async/traversal.rs` | A consumer exit has to close the producer before the checked destination resumes. |
+| `async/turns.rs` | Ready order, pending close, shutdown and host reentry require a per-thread executor. |
+| `async/wait.rs` | Readiness, timeouts and signals share the checked wait and cancellation protocol. |
+| `collections/list.rs` | Keep only size checks, controlled allocation, and ordered or failing ends missing from Vec. |
+| `collections/map.rs` | Insertion order, holes, checked positions and destruction order differ from HashMap. |
+| `collections/slice.rs` | Translate bounds and split failures at their original sites. Direct Rust slices replace unchecked projections. |
+| `numbers/number.rs` | Built-in conversions and arithmetic do not record Tsonic fault sites or all domain checks. |
+| `numbers/number_text.rs` | Numeric syntax and shortest spelling have cross-target rules. Move pure conversion logic to shared ets. |
+| `numbers/small.rs` | Both 16-bit formats require specified rounding. Move pure bit operations to shared ets. |
+| `sharing/atomic.rs` | Type selection binds closed scalar types to their native atomic widths. Prefer direct sequentially consistent operations. |
+| `sharing/block.rs` | A recursive payload needs finite size and a consuming end. Box replaces hand-managed storage. |
+| `sharing/count.rs` | No independent count implementation is needed once Rc and Arc own all counts. |
+| `sharing/mutex.rs` | Recursive locking reports a failure before blocking. The last guard clears thread ownership before unlock. |
+| `sharing/releases.rs` | A Rust destructor cannot return a failure. Keep explicit end order and precedence for these duties. |
+| `sharing/shared.rs` | The last strong owner must run the checked hook after upgrades cease and report its error. |
+| `sharing/steps.rs` | Deep recursive ends need bounded native stack use and the last failure. Use typed owned work. |
+| `storage/function.rs` | A stored heterogeneous callable can owe an explicit capture end. Direct function items and closures need no handle. |
+| `storage/guard.rs` | Native panic containment covers entry, suspension and destruction at the host boundary. |
+| `storage/place.rs` | Direct projections, split borrows and checked saved indices replace this address helper. |
+| `storage/space.rs` | Replace manual storage with field locals or conditional options. Keep only required ABI representations. |
+| `storage/unknown.rs` | Native erased values lack the exact numeric tag, full unsigned range and external handle identity. |
+| `text/needle.rs` | Rust does not expose a stable common Pattern bound for scalar and text arguments to retained searches. |
+| `text/pattern.rs` | std provides no regular expression result or capture contract. Keep native text and cursor integration. |
+| `text/pattern_create.rs` | Connect runtime compilation to the same checked grammar as source literals. |
+| `text/pattern_matches.rs` | Iteration must preserve progress at empty matches, source retention and early close. |
+| `text/pattern_search.rs` | The matching machine implements ordered alternatives and capture rollback. Move pure execution to shared ets. |
+| `text/pattern_steps.rs` | The checked pattern needs executable instructions. Move this pure translation to shared ets. |
+| `text/position.rs` | A retained position needs text identity and a scalar boundary. Ephemeral searches can use byte offsets. |
+| `text/split.rs` | Empty separators, bounded counts and checked outputs differ from ordinary string splitting. |
+| `text/text.rs` | Static literals and retained ranges share a backing without copying. Prefer str for transient reads. |
+| `text/unicode.rs` | Generated data pins Unicode properties and case mappings independently of the host version. |
+| `text/words.rs` | Keep exact scalar, conversion and Unicode semantics. Plain searches and lengths use str directly. |
+| `pattern_reader.rs` | This backend compiles the shared pattern reader into the only added file, `pattern_reader.rs`. The build and archive checker use the same pure function `stagedRoot` in `scripts/pattern-reader.mjs` to derive the exact staged `lib.rs` from its source. All other Rust sources and `Cargo.toml` stay byte-identical. |
 
 - A file knows no type of a program. Functions that depend on a type get it as a parameter.
 - Not in the runtime: files, output, time as a date, starting a thread for a program. A program gets them from a library.
 - Emit qualified paths to the runtime crate.
 - An operation originating a fault has `place: &'static str` as its last input and gives `Result<T, Failure>` with a text of `fault`. Operations such as `clear_try` forward an existing failure without a new site. Counts and positions of the language are `u32`.
-- `libc` is the only crate that it needs: `epoll` and `eventfd` on Linux, `kqueue` on macOS, with the types of each system.
+- The current kernel bindings use the Rust project’s `libc` crate. The package decision alone grants no unsafe site.
 - The linker leaves out what a program does not use, so the reader of patterns costs nothing in a program without `new RegExp`.
 
 ## 8. Selection

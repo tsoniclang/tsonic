@@ -195,4 +195,4 @@ The [selection rules](lowering.md#selection-rules) apply in generated code. A na
 | Inline | User requests a hint | `#[inline]` |
 | SIMD | User selects packed lanes, compiler uses safe array operations | `[f32; 4]` with fixed lane order |
 
-Prefer the standard library. A dependency needs a pure Rust implementation throughout its resolved graph including build scripts and linked code. A wrapper around C or assembly requires a separate core decision. No TLS provider is selected.
+Apply the [dependency policy](lld/01-output.md#7-runtime) to every shipped graph, including build scripts and linked code. No TLS provider is selected.
