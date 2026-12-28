@@ -1,6 +1,7 @@
 import {
-    byteLengthText, encodeText, transcodeBytes, isAsciiBytes, isUtf8Bytes, maxLengthNative, stringMaxLengthNative
-} from "platform:buffer";
+    byteLengthText, encodeText, transcodeBytes, isAsciiBytes, isUtf8Bytes
+} from "common:buffer";
+import { maxLengthNative, stringMaxLengthNative } from "platform:buffer";
 import { joinBytes } from "./text/join";
 import { normalizeEncoding } from "./buffer/encoding";
 

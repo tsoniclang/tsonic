@@ -1,1 +1,1 @@
-export { encodeBytes, decodeText } from "platform:text/base64";
+export { encodeBytes, decodeText } from "common:text/base64";

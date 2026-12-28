@@ -1,4 +1,4 @@
-import { NativeDecoder } from "platform:string_decoder";
+import { NativeDecoder } from "common:buffer";
 import { normalizeEncoding } from "./buffer/encoding";
 
 export class StringDecoder {
