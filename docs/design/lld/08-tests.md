@@ -38,6 +38,7 @@ For retained text test nested non-ASCII ranges, empty and full ranges, compariso
 | `<subject>/<group>.test.mjs` | the group in section 2 in its subject folder in part 1, with its programs, expected results and packages | |
 | `architecture/rules.ts` | the order of the folders and the reading of the list in [part 1](01-output.md#1-directory-structure) | the disk |
 | `architecture/safety.test.mjs` | exact site comparison, emitted examples, lint coverage and negative controls | contract approval |
+| `architecture/approved.tsv` | isolated sites grouped by the exact row in [approved cases](../lowering.md#approved-cases) | new decisions |
 | `architecture/remaining.tsv` | outstanding source sites during conversion | approved cases |
 | `output/places.test.mjs` | exact arguments and direct updates from [part 3](03-loans-and-releases.md#3-which-form-a-loan-gets) | |
 | `architecture/access.mjs` | inspect tree constructors, reference marks and raw pointer spellings with the shared test parser | loan proofs |
@@ -96,6 +97,7 @@ Run the same generator with a throwing inner finalizer and an enclosing catch tw
   thread handle and emitted lazy statics outside the count. The file
   metadata lists these statics directly from the output tree. The cost
   timing client uses the ordinary allocator.
+- **Allocator isolation.** Only measurement and correctness clients import `test/support/heap.rs` as a separate module. Use the module declaration from `support/build.mjs` for standalone clients. Keep it outside all product, runtime and package inputs. Pin the exact sites to the tests-only decision. Compile its own tests with rustc. Record size and alignment on the allocation path and compare both before deriving the base address for System. Test rejection of an incorrect size and an incorrect alignment by passing synthetic metadata to the very same predicate. Never invoke a deallocator with the wrong layout. Verify a real over-aligned object with matching deallocation.
 - Match Mojo seeds for closures, nested releases, chains, generics and combinations. Aim below 25 minutes. Use `TSONIC_FULL=1` for all seeds.
 - Check late provider messages, power and ready order under that section. Test Parse, Join, AsNumber, literal `$1`, split with captures and empty hits against Results.
 

@@ -23,6 +23,7 @@ These are the Rust decisions in the common register `12-lowering/unsafe-exceptio
 | Rust | row 24: fixed C name, attr(cname("score")) | one attribute on an isolated entry, only scalars, cannot fail |
 | Rust | row 24: unsafe(() => host()) for a native unsafe fn | the user writes unsafe around exactly this call, the linked declaration carries its safety premise, only the invocation stands inside; Ada A-2221, Claude, Jeswin by the standing yes for deliberate unsafe |
 | Rust | row 25: unsafe(() => xs[i]) | exactly this index, ordinary build only |
+| Rust, tests only | test/support/heap.rs, allocator that finds memory errors | one file, never in a product or package, layout proof and negative tests; Ada A-2227, Claude, Jeswin by the standing yes for what Rust itself requires |
 
 ## Selection rules
 
