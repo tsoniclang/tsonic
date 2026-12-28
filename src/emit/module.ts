@@ -39,6 +39,15 @@ function writeFunction(link: mut<Link>, program: Program, layout: Layout, id: In
     const body = layout.bodies.instance(id);
     const waits = link.names.frames.has(body);
     for (let i: uint32 = 0; ; i += 1) {
+        const index = link.names.elements.at(id, i);
+        if (index === null) break;
+        const name = link.elementFunction(id, index);
+        const form = link.names.elements.form(index);
+        const code = instanceBody(link, program, layout, id, form);
+        link.item(new FunctionItem(name, code));
+    }
+    if (!link.names.elements.ordinary(id)) return;
+    for (let i: uint32 = 0; ; i += 1) {
         const host = link.names.variants.at(body, i);
         if (host === null && i !== 0) break;
         link.gpu.host = host;

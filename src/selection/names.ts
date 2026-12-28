@@ -9,6 +9,7 @@ import type { OutputOrder } from "./exports.js";
 import type { Layout } from "../layout/layout.js";
 import { homeOf, HostInstances } from "./kernels.js";
 import { concat } from "../platform/format.js";
+import { ElementCalls } from "./elements.js";
 import { Callables } from "./callables.js";
 import { ClosureNames } from "./closures.js";
 import { Constructors } from "./constructors.js";
@@ -28,6 +29,7 @@ export class OutputNames {
     readonly constructors: Constructors;
     readonly closures: ClosureNames;
     readonly callables: Callables;
+    readonly elements: ElementCalls;
     frames: FrameNames;
     readonly variants: HostInstances;
     // By instance and by module constant. Null if the output does not have it.
@@ -73,6 +75,7 @@ export class OutputNames {
             const body = rowAt(program.kernels.hosts, i).body;
             appendRow(this.hosts, names.free(homeOf(program, body).position, "launch"));
         }
+        this.elements = new ElementCalls(program, order, names, this.variants);
         this.constructors = move(constructors);
     }
 

@@ -59,6 +59,7 @@ export class Link {
     private runtimeBindings: IdList<Binding>;
     // By row: one more than its binding, or zero.
     private instances: Uint32Vector;
+    private elements: Uint32Vector;
     private constants: Uint32Vector;
     private values: Uint32Vector;
     // By binding: one if it is a constant text, which has a type of its own in Mojo.
@@ -95,6 +96,7 @@ export class Link {
         this.runtimeNames = new TextIndex(0xffff_fff0);
         this.runtimeBindings = new IdList<Binding>();
         this.instances = zeros(program.instances());
+        this.elements = zeros(names.elements.count());
         this.constants = zeros(program.constants());
         this.texts = new Uint32Vector(0xffff_ffff);
         this.values = zeros(program.values());
@@ -170,6 +172,18 @@ export class Link {
         const name = this.names.host(index);
         const binding = this.own(module, name);
         this.gpu.hosts.replace(index, binding.position + 1);
+        return binding;
+    }
+
+    elementFunction(this: mut<Link>, id: InstanceId, index: uint32): Id<Binding> {
+        const first = this.names.elements.at(id, 0);
+        if (first !== null && first === index && !this.names.elements.ordinary(id)) return this.instance(id);
+        const known = this.elements.at(index);
+        if (known !== 0) return new Id<Binding>(known - 1);
+        const module = this.program.instance(id).module;
+        const name = this.names.elements.form(index).name;
+        const binding = this.own(module, name);
+        this.elements.replace(index, binding.position + 1);
         return binding;
     }
 

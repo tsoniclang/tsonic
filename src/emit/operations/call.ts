@@ -7,7 +7,7 @@ import type { OperationId } from "@core/operations/operation";
 import { Error, is, move, type mut, type uint32 } from "@platform/core";
 import { builtError, builtRegExp, builtUnknown, familyList, familyMap, familyPlace, familyText } from "@types/builtins/operations";
 import { runtimeExchangeplace, runtimeLendmut, runtimeMakefailure } from "../../runtime/catalog.js";
-import { type Expression, Reference } from "../../tree/expression.js";
+import { type Expression, Reference, Subscript } from "../../tree/expression.js";
 import { runtimeCall, runtimeCall2, whichConstructor } from "../adapters/apply.js";
 import { deviceCall } from "../adapters/device.js";
 import { valueCall } from "./closure.js";
@@ -70,7 +70,11 @@ function specialized(link: mut<Link>, index: uint32): ExpressionId {
 function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<InstanceKey>): ExpressionId {
     const object = frame.link.names.constructors.type(id);
     const selected = frame.link.gpu.selected(source.program, source.body, frame.current);
-    const callee = selected === null ? calledInstance(frame.link, id) : specialized(frame.link, selected);
+    const elements = frame.link.names.elements.selected(source.body, frame.current);
+    const form = elements === null ? null : frame.link.names.elements.form(elements);
+    const binding = elements !== null ? frame.link.elementFunction(id, elements) : null;
+    const callee = binding !== null ? reference(frame.link.tree, binding)
+        : selected === null ? calledInstance(frame.link, id) : specialized(frame.link, selected);
     let inputs = new IdList<Expression>();
     const number: uint32 = object === null ? 0 : frame.link.names.constructors.number(id);
     if (number !== 0) inputs.append(whichConstructor(frame.link, number));
@@ -86,7 +90,19 @@ function direct(frame: mut<Frame>, source: Source, operation: Call, id: Id<Insta
     for (let position: uint32 = 0; position < operation.inputs.count; position += 1) {
         const value = source.code.body.taken(source.code.body.at(operation.inputs, position));
         const row = source.program.input(source.program.at(rows, position));
-        inputs.append(passed(frame, source, value, row.type, row.content));
+        const given = passed(frame, source, value, row.type, row.content);
+        if (form !== null && form.projects(position)) {
+            const part = frame.link.tree.expressions.at(given);
+            if (!is<Subscript>(part)) throw new Error("Expected a direct element of the selected collection");
+            if (position === form.first) {
+                inputs.append(part.value);
+                changes.append(1);
+            }
+            inputs.append(part.index);
+            changes.append(0);
+            continue;
+        }
+        inputs.append(given);
         changes.append(row.content.mutable() ? 1 : 0);
     }
     let given = apart(frame, inputs, changes);

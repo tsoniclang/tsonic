@@ -133,6 +133,7 @@ export function transfer(frame: mut<Frame>, source: Source, variables: Variables
     if (is<Copy>(operation)) return copy(frame, source, variables, operation);
     if (!is<Borrow>(operation) || source.named(operation.result) !== null) return;
     const value = lend(frame, source, operation);
+    if (frame.link.names.elements.loan(source.body, operation.result)) return frame.settle(operation.result, value);
     const late = frame.late;
     give(frame, source, variables, operation.result, new Result(value, late));
 }

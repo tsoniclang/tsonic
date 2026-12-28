@@ -3,14 +3,16 @@ import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import type { Verified } from "@core/bodies/verified";
-import type { borrow, mut, uint32 } from "@platform/core";
+import { type borrow, is, type mut, type uint32 } from "@platform/core";
 import { attrCname, attrDeprecated, attrInline } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
 import { kindNever } from "@types/domains/domains";
 import { ownedPassing, type TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../layout/layout.js";
 import { runtimeFailure } from "../runtime/catalog.js";
-import { receiver } from "../tree/expression.js";
+import { ElementForm } from "../selection/elements.js";
+import { reference } from "./frame/expression.js";
+import { receiver, Subscript } from "../tree/expression.js";
 import type { Block } from "../tree/block.js";
 import type { Run } from "../tree/run.js";
 import { Deprecation, Routine, RoutineLabels } from "../tree/routine.js";
@@ -43,11 +45,15 @@ export function writeStatements(frame: mut<Frame>, source: Source, plan: Plan): 
 }
 
 // The function of the output for a function of the program. `extra` are the inputs that the source does not have.
-export function instanceBody(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, extra: IdList<Parameter>): Routine {
+export function instanceBody(link: mut<Link>, program: Program, layout: Layout, id: InstanceId, extra: IdList<Parameter> | ElementForm): Routine {
     const code: borrow<Verified> = program.instance(id).code;
     let source = new Source(program, layout, code, layout.bodies.instance(id));
     const result = program.instance(id).signature.result;
     let frame = new Frame(link, code.body.slotCount());
+    if (is<ElementForm>(extra)) {
+        source.elements = extra;
+        return writeBody(frame, source, result, new IdList<Parameter>());
+    }
     return writeBody(frame, source, result, extra);
 }
 
@@ -60,7 +66,13 @@ export function bindInputs(frame: mut<Frame>, source: Source, incoming: Incoming
         const held = inputHeld(frame.link, row.type, row.content);
         const name = incoming.bindings.at(position);
         if (frame.link.tree.bindings.at(name).capture) frame.reads.append(name);
-        frame.bind(slot, name, held);
+        const owner = incoming.owner;
+        const elements = source.elements;
+        if (owner !== null && elements !== null && elements.projects(position)) {
+            const index = reference(frame.link.tree, name);
+            const value = frame.link.tree.expressions.add(new Subscript(owner, index));
+            frame.settle(slot, value);
+        } else frame.bind(slot, name, held);
     }
 }
 

@@ -103,6 +103,12 @@ function captures(source: mut<Source>, link: mut<Link>, plan: Plan): void {
 export type { Plan };
 
 export function planBody(source: mut<Source>, link: mut<Link>): Plan {
+    if (link.names.elements.count() !== 0) {
+        for (let i: uint32 = 0; i < source.code.body.slotCount(); i += 1) {
+            const slot = new Id<Slot>(i);
+            if (link.names.elements.loan(source.body, slot)) source.hold(slot);
+        }
+    }
     const plan = new Plan(source);
     if (source.visits) captures(source, link, plan);
     return move(plan);

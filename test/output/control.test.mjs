@@ -202,3 +202,44 @@ export function main(): void {
     assert.doesNotMatch(entry, /Pointer\[|UnsafeAnyOrigin|lend(?:mut)?\(|ref \w+ = p\b/);
     assert.equal(runOutput(files, "references"), "");
 });
+
+test("two disjoint mutable elements keep one owner across modules and on failure", () => {
+    const moduleOf = (module, text) => ({ instance: "app", module, logical: module + ".ts", path: "src/" + module + ".ts", text });
+    const helpers = `
+export function pair(a: mut<int32>, b: mut<int32>): void { a += 1; b += a; }
+export function fail(a: mut<int32>, b: mut<int32>, n: mut<int32>): void {
+    n += 1;
+    a += b;
+    throw new Error("reported");
+}
+`;
+    const entry = `
+import { pair, fail } from "./helpers.js";
+function fixed(xs: mut<int32[]>): void { pair(xs[0], xs[1]); pair(xs[1], xs[0]); }
+export function main(): void {
+    let xs: int32[] = [5,6];
+    fixed(xs);
+    if (xs[0] !== 19 || xs[1] !== 13) throw new Error("order");
+    let x: int32 = 5; let y: int32 = 6;
+    pair(x,y);
+    if (x !== 6 || y !== 12) throw new Error("ordinary");
+    let array: int32[2] = [2, 7];
+    pair(array[0], array[1]);
+    if (array[0] !== 3 || array[1] !== 10) throw new Error("array");
+    let count: int32 = 0;
+    try { fail(xs[0], xs[3], count); } catch (e) { }
+    if (count !== 0 || xs[0] !== 19) throw new Error("before failure");
+    try { fail(xs[0], xs[1], count); } catch (e) { }
+    if (count !== 1 || xs[0] !== 32) throw new Error("in call");
+}
+`;
+    const modules = [moduleOf("entry", entry), moduleOf("helpers", helpers)];
+    const { files } = projectsOf({ modules }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /(pair_elements(?:_\d+)?)\(xs, 0, 1\)[\s\S]*\1\(xs, 1, 0\)/);
+    assert.match(code, /def pair\(mut a: Int32, mut b: Int32\)/);
+    assert.match(code, /def fail\(mut items: List\[Int32\], a_index: Int, b_index: Int, mut n: Int32\)/);
+    assert.equal(code.match(/def fail\(/g).length, 1);
+    assert.doesNotMatch(code, /Pointer\[|UnsafeAnyOrigin|lend(?:mut)?\(/);
+    assert.equal(runOutput(files, "elements"), "");
+});

@@ -25,6 +25,7 @@ import { LoopBody } from "@core/bodies/release";
 import { late, nesting, type Nesting, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import { kindArray, kindCallable, kindList, kindSequence } from "@types/domains/domains";
+import type { ElementForm } from "../../selection/elements.js";
 import type { Layout } from "../../layout/layout.js";
 import { plainType } from "../../layout/shape.js";
 
@@ -94,6 +95,7 @@ export class Source {
     private kept: Uint32Vector;
     // Temporaries that a union takes over.
     private arms: Uint32Vector;
+    elements: ElementForm | null;
     // Results of a `Pin`. They hold nothing.
     private pins: Uint32Vector;
     // Results that are `null` and become a union. What gives them is a statement, and the union needs no value.
@@ -115,6 +117,7 @@ export class Source {
         this.names = zeros(count);
         this.kept = zeros(count);
         this.arms = zeros(count);
+        this.elements = null;
         this.pins = zeros(count);
         this.nulls = zeros(count);
         this.localRecords = zeros(0);
