@@ -100,8 +100,9 @@ Carried loans follow the result slot through every move and exchange.
 Consume selection.driver by id. Start the selected zero-argument synchronous
 wrapper once for an application requiring it. Otherwise enter synchronous main
 directly. Library entries retain the caller's executor and never start a loop.
-Use the selected suspend external to consume registration and install the stop
-function on the frame. Route an unhandled failure to uncaught. Use host and
+Both suspension overloads consume registration and install the stop
+function on the frame. Read effects.needsExecutor on the called external
+to pass the current executor. A driver id cannot distinguish the overloads. Route an unhandled failure to uncaught. Use host and
 claim for native failure conversion. Reject a missing required id. Pass the
 current executor exactly for a selected body or closed external needing it,
 including a zero-argument call. Preserve it through callbacks and returns.
