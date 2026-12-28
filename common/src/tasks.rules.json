@@ -7,7 +7,8 @@
         "failslater": true,
         "failsclose": true,
         "inputs": [
-            {"keeps": true, "calls": ["during", "later"], "accepts": "native"}
+            {"keeps": false, "calls": ["during"], "accepts": "native"},
+            {"keeps": true, "calls": ["later"], "accepts": "native"}
         ]
     }
 }

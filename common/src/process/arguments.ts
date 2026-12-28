@@ -10,7 +10,7 @@ export function invalid(file: string, args: Slice<string>, cwd: string | null): 
 export function validateEnvironment(entries: Slice<string>): void {
     for (const entry of entries) {
         if (entry.contains("\x00")) throw new Error("ERR_INVALID_ARG_VALUE: Null byte");
-        if (!entry.contains("=")) throw new Error("ERR_INVALID_ARG_VALUE: Invalid environment");
+        if (entry.startsWith("=") || !entry.contains("=")) throw new Error("ERR_INVALID_ARG_VALUE: Invalid environment");
     }
 }
 

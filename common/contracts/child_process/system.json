@@ -1,0 +1,33 @@
+{
+    "startChild": {
+        "inputs": [{"name": "plan", "type": "Plan", "mode": "owned", "escapes": false}],
+        "result": "Launch",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Only the host can launch an executable with file actions, credentials, an environment and an optional inherited worker channel.",
+        "behavior": "Consume the plan once. Return a live handle, pid, exit notification and requested pipe endpoints, or a startup problem without live resources. Omit reserved worker names on inheritance. Reap an abandoned child.",
+        "demand": "common/src/process/launch.ts#launch"
+    },
+    "signalChild": {
+        "inputs": [{"name": "handle", "type": "Handle", "mode": "read", "escapes": false}, {"name": "number", "type": "int32", "mode": "read", "escapes": false}],
+        "result": "boolean",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Signal this exact child while the kernel identity is valid and report whether delivery was accepted.",
+        "demand": "common/src/process/operations.ts#signalChild"
+    },
+    "reapChild": {
+        "inputs": [{"name": "handle", "type": "Handle", "mode": "read", "escapes": false}],
+        "result": "int32",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Collect a ready kernel child once and return the exit code or negative terminating signal.",
+        "demand": "common/src/process/operations.ts#reapChild"
+    }
+}

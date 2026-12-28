@@ -1,4 +1,5 @@
-import type { Child, ChildIO } from "./child";
+import type { Child } from "./child";
+import type { ChildIO } from "./operations";
 
 export function remaining(timeout: uint32, elapsed: uint64): int32 {
     if (timeout === 0) return -1;

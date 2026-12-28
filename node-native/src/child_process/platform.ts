@@ -8,7 +8,7 @@ import { Waiters } from "../streams/wait";
 import { setImmediate } from "../timers/promises";
 import { ChildExit } from "./native";
 import { ChildProcessHandle, exitCodeOf, exitSignalOf, signalNumber, reap } from "./bindings";
-import { NativeChild, childPipe, endUnread, killed, processId, problem, sendSignal } from "./system";
+import { NativeChild, referenceChild, childPipe, endUnread, killed, processId, problem, sendSignal } from "./system";
 
 type StatusHandler = (code: int32 | null, signal: string | null) => void;
 
@@ -17,7 +17,7 @@ class Output {
     readonly stream: Readable | null;
 
     constructor(pipe: NativeStream | null) {
-        this.pipe = pipe;
+        this.pipe = copy(pipe);
         this.stream = pipe === null ? null : readableFromNative(pipe);
     }
 
@@ -45,6 +45,7 @@ class Pipes {
 class Completion {
     readonly child: NativeChild;
     readonly done: Atomic<boolean>;
+    readonly failure: Mutex<string | null>;
     readonly wait: Waiters;
     readonly spawn: Listeners<() => void>;
     readonly exit: Listeners<StatusHandler>;
@@ -52,13 +53,25 @@ class Completion {
     readonly errors: Listeners<(error: Error) => void>;
 
     constructor(child: NativeChild) {
-        this.child = child;
+        this.child = copy(child);
         this.done = new Atomic<boolean>(false);
+        this.failure = new Mutex<string | null>(null);
         this.wait = new Waiters();
         this.spawn = new Listeners<() => void>();
         this.exit = new Listeners<StatusHandler>();
         this.close = new Listeners<StatusHandler>();
         this.errors = new Listeners<(error: Error) => void>();
+    }
+
+    failed(message: string): void {
+        using guard = this.failure.lock();
+        guard.value = message;
+    }
+
+    check(): void {
+        using guard = this.failure.lock();
+        const message = guard.value;
+        if (message !== null) throw new Error(message);
     }
 
     notify(list: Listeners<StatusHandler>): void {
@@ -75,12 +88,11 @@ class Completion {
 async function monitor(
     owner: owned<Shared<Completion>>, pipes: owned<Weak<Pipes>>, timeout: uint32
 ): Task<void> {
-    await setImmediate();
-    const child = owner.value.child;
-    const error = problem(child);
-    if (error !== null) {
-        emitError(owner.value.errors, new Error(error + ": Child process failed"));
-    } else {
+    const child = copy(owner.value.child);
+    try {
+        await setImmediate();
+        const error = problem(child);
+        if (error !== null) throw new Error(error + ": Child process failed");
         for (const entry of owner.value.spawn.snapshot()) {
             if (entry.value.id.load() === 0) continue;
             try { entry.value.handler(); }
@@ -88,9 +100,13 @@ async function monitor(
         }
         await reap(child, timeout);
         owner.value.notify(owner.value.exit);
+    } catch (error) {
+        owner.value.failed(error.message);
+        emitError(owner.value.errors, move(error));
+    } finally {
+        owner.value.done.store(true);
+        owner.value.wait.wake();
     }
-    owner.value.done.store(true);
-    owner.value.wait.wake();
     const active = pipes.upgrade();
     if (active !== null) {
         active.value.output.endIfIdle();
@@ -110,7 +126,7 @@ export class ChildProcess {
     readonly pid: int32 | null;
 
     constructor(handle: owned<ChildProcessHandle>) {
-        const child = handle.child;
+        const child = copy(handle.child);
         const input = childPipe(child, 0);
         this.stdin = input === null ? null : writableFromNative(input);
         this.pid = processId(child);
@@ -131,15 +147,14 @@ export class ChildProcess {
 
     kill(signal: string): boolean { return sendSignal(this.state.value.child, signalNumber(signal)); }
 
-    ref(): void { }
+    ref(): void { referenceChild(this.state.value.child, true); }
 
-    unref(): void { }
+    unref(): void { referenceChild(this.state.value.child, false); }
 
     async wait(): Task<ChildExit> {
         const state = copy(this.state);
         if (!state.value.done.load()) await state.value.wait.next();
-        const error = problem(state.value.child);
-        if (error !== null) throw new Error(error + ": Child process failed");
+        state.value.check();
         return new ChildExit(exitCodeOf(state.value.child), exitSignalOf(state.value.child));
     }
 
