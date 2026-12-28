@@ -128,7 +128,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const missing = addModules(new Forms(program, layout), modules.files, root, manifest, files);
     if (missing !== null) return refused(missing);
     if (structs.exposed !== 0 || structs.sequences.count() !== 0) manifest.types = exposeTypes(root, program, structs, layout, layout.selection.names);
-    types.application = program.main !== null;
+    types.usage.privateTypes = program.main !== null;
     types.usage.include(root.usage);
     patterns(root, types, program);
     if (types.items.count() !== 0) addTypes(root, types, manifest, files);

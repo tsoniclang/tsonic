@@ -1,7 +1,7 @@
 import { Uint32Vector } from "@base/identity/uint32-vector";
 import { Usage } from "./usage.js";
 import { PairIndex } from "@base/identity/pair-index";
-import type { Driver, DriverCall } from "./item.js";
+import type { ThreadBound, Driver, DriverCall } from "./item.js";
 import type { Fault } from "./report.js";
 import type { Mark } from "./attribute.js";
 import { Id } from "@base/identity/id";
@@ -26,6 +26,8 @@ export class Tree {
     unicodeModule: boolean;
     endpoints: boolean;
     usage: Usage;
+    activeArm: Id<Expression> | null;
+    joint: PairIndex;
     publicNames: Rows<PublicName>;
     getters: Rows<string>;
     fields: Rows<string>;
@@ -39,6 +41,7 @@ export class Tree {
     parameters: Rows<Parameter>;
     private statements: Rows<Statement>;
     items: Rows<Item>;
+    predicates: Rows<ThreadBound>;
     destinations: Rows<Destination>;
     methods: Rows<TraitMethod>;
     variants: Rows<Variant>;
@@ -115,6 +118,7 @@ export class Tree {
     // Step state is per label. A new function can reuse the same numbers.
     directLoop: uint32;
     repeating: boolean;
+    loopDepth: uint32;
     private exits: Uint32Vector;
     private continues: Uint32Vector;
 
@@ -217,7 +221,7 @@ export class Tree {
                 const place = this.expressions.at(store.place);
                 if (!is<Variable>(place)) continue;
                 const role = this.bindings.at(place.name).wanted;
-                if (role === null || role !== "part") continue;
+                if (this.bindings.at(place.name).local === null && (role === null || role !== "part")) continue;
                 const at = place.name.position;
                 if (side === 0) first.insert(at, 0, 1);
                 else if (first.lookup(at, 0) !== null && this.placeWrites.at(at) === 2) this.placeWrites.replace(at, 1);
@@ -235,10 +239,18 @@ export class Tree {
         return failed === null || this.returns(failed);
     }
 
+    private exitsLoop(body: Block): boolean {
+        if (body.count === 0 || this.loopDepth !== 1) return false;
+        const last = this.statement(body, body.count - 1);
+        return is<Jump>(last) && (last.target === "break" || last.target === "break 'outer");
+    }
+
     private straightArm(body: Block): boolean {
         for (let i: uint32 = 0; i < body.count; i += 1) {
             const row = this.statement(body, i);
-            if (!this.straight(row) && !is<Return>(row)) return false;
+            if (is<Branch>(row)) {
+                if (!this.straightArm(row.yes) || !this.straightArm(row.no)) return false;
+            } else if (!this.straight(row) && !is<Return>(row)) return false;
         }
         return true;
     }
@@ -246,7 +258,7 @@ export class Tree {
     // No statement in the suffix can transfer control back to the loop.
     // A loop store contributes two writes, one of which is the possible repeat.
     private terminal(this: mut<Tree>, body: Block): void {
-        if (!this.returns(body)) return;
+        if (!this.returns(body) && !this.exitsLoop(body)) return;
         for (let i = body.count - 1; i > 0; i -= 1) {
             const row = this.statement(body, i - 1);
             if (is<Branch>(row)) {
@@ -288,7 +300,7 @@ export class Tree {
         if (is<Store>(row)) this.remember(row);
         else if (!loop && is<Cases>(row)) this.routes(row);
         else if (!loop && is<Branch>(row)) this.parts(row);
-        else if (is<Handled>(row)) this.assigned(row.error, loop);
+        else if (is<Handled>(row)) this.assigned(row.error, loop && !this.exitsLoop(row.handler));
         else if (is<Assign>(row)) this.assigned(row.target, loop);
         else if (is<ReadNext>(row)) this.assigned(row.target, loop);
         else if (is<Delivery>(row)) this.assigned(row.target, loop);
@@ -389,6 +401,8 @@ export class Tree {
         this.unicodeModule = false;
         this.endpoints = false;
         this.usage = new Usage();
+        this.activeArm = null;
+        this.joint = new PairIndex();
         this.requests = new Rows<Request>();
         this.relay = null;
         this.active = new Uint32Vector(0xffff_ffff);
@@ -400,6 +414,7 @@ export class Tree {
         this.declarations = new IdList<Statement>();
         this.directLoop = 0;
         this.repeating = false;
+        this.loopDepth = 0;
         this.exits = new Uint32Vector(0xffff_ffff);
         this.continues = new Uint32Vector(0xffff_ffff);
         this.patterns = new PairIndex();
@@ -424,6 +439,7 @@ export class Tree {
         this.parameters = new Rows<Parameter>();
         this.statements = new Rows<Statement>();
         this.items = new Rows<Item>();
+        this.predicates = new Rows<ThreadBound>();
         this.destinations = new Rows<Destination>();
         this.methods = new Rows<TraitMethod>();
         this.variants = new Rows<Variant>();

@@ -32,7 +32,26 @@ export function structure(out: mut<Writer>, tree: Tree, row: Struct): void {
     else fields(out, tree, row);
     const access = row.form.access;
     if (access !== null) record(out, tree, row, access);
+    marker(out, tree, row, true);
+    marker(out, tree, row, false);
     releaseImpl(out, tree, row.name, row.release);
+}
+
+function marker(out: mut<Writer>, tree: Tree, row: Struct, send: boolean): void {
+    const conditions = send ? row.send : row.sync;
+    if (conditions === null) return;
+    out.line();
+    out.text("// SAFETY: the class author guarantees this capability under the stated conditions.");
+    out.line();
+    out.text(send ? "unsafe impl core::marker::Send for " : "unsafe impl core::marker::Sync for ");
+    out.text(row.name);
+    for (let i: uint32 = 0; i < conditions.count; i += 1) {
+        const bound = tree.predicates.at(tree.predicates.item(conditions, i));
+        out.text(i === 0 ? " where " : ", ");
+        printType(out, tree, bound.type);
+        out.text(bound.send ? ": core::marker::Send" : ": core::marker::Sync");
+    }
+    out.text(" {}");
 }
 
 function fieldWord(tree: Tree, row: Struct, index: uint32): string {

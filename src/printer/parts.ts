@@ -115,7 +115,13 @@ export function hold(out: mut<Writer>, tree: Tree, row: Hold): void {
     out.text("let ");
     out.text(binding(tree, row.target));
     out.text(" = ");
+    const arm = row.variant;
+    if (arm === null) return expression(out, tree, row.value);
+    out.text("match &mut ");
     expression(out, tree, row.value);
+    out.text(" { ");
+    variantPattern(out, arm, true);
+    out.text(" => payload, _ => unreachable!() }");
 }
 
 function destroy(out: mut<Writer>, tree: Tree, row: Destroy): void {

@@ -2,6 +2,7 @@ import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
 import { IdList } from "@base/identity/list";
 import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
+import type { ThreadPromise } from "@types/formation/bounds";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
 import { Cleanup, NativeDrop, Descent } from "../../tree/item.js";
@@ -14,7 +15,8 @@ import { fieldName, identity } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
 import { descendingField, schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
-import { CopyForm, NativeAlias, Struct, StructForm } from "../../tree/item.js";
+import { sendable, shareable, type ThreadCapability } from "@names/declarations/standard";
+import { ThreadBound, CopyForm, NativeAlias, Struct, StructForm } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
 import type { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
@@ -23,17 +25,38 @@ import { trait } from "./interface.js";
 import { kindRecord, kindInterface, kindCallable, kindMap, kindList } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
-import { Forms, contentType, nativeArgument } from "./typing.js";
+import { Forms, valueType, contentType, nativeArgument } from "./typing.js";
 
 function ioType(layout: ClassLayout): boolean {
     const role = layout.form.runtime ?? "";
     return role === "io.endpoint" || role === "io.lease";
 }
 
+function promise(tree: mut<Tree>, forms: Forms, type: TypeId, row: mut<Struct>, capability: ThreadCapability): boolean {
+    const program: borrow<Program> = forms.program;
+    const claim: borrow<ThreadPromise | null> = program.threadPromise(type, capability);
+    if (claim === null || !(capability.send ? program.sendable(type) : program.shareable(type))) return true;
+    let bounds = new IdList<ThreadBound>();
+    for (let i: uint32 = 0; i < claim.count(); i += 1) {
+        const actual = valueType(tree, forms, program.types.argument(type, claim.parameter(i)));
+        if (actual === null) return false;
+        bounds.append(tree.predicates.add(new ThreadBound(actual, claim.capability(i).send)));
+    }
+    const predicates = tree.predicates.run(bounds);
+    if (capability.send) row.send = predicates;
+    else row.sync = predicates;
+    return true;
+}
+
 export function emitTypes(program: Program, forms: Layout, structs: OutputStructs): Tree | Refusal {
-    const typesOf = new Forms(program, forms);
     let tree = new Tree();
     tree.application = forms.application;
+    const reason = declarations(tree, program, forms, structs);
+    return reason === null ? move(tree) : reason;
+}
+
+function declarations(tree: mut<Tree>, program: Program, forms: Layout, structs: OutputStructs): Refusal | null {
+    const typesOf = new Forms(program, forms);
     for (let i: uint32 = 0; i < structs.types.count(); i += 1) {
         const type = structs.types.at(i);
         if (program.types.kind(type).same(kindInterface)) {
@@ -85,10 +108,11 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
         const attributes = layout === null ? null : marks(tree, program, forms, layout.origin, type);
         const copies = new CopyForm(program.copies(type), forms.bitwise(type));
         const form = new StructForm(copies, identity(program, type), access, forms.selection.contents.finish(type), tree.fields.count() - fields.count);
-        tree.items.add(new Struct(forms.structs.name(type), run, form, method, attributes));
+        let row = new Struct(forms.structs.name(type), run, form, method, attributes);
+        if (!promise(tree, typesOf, type, row, sendable) || !promise(tree, typesOf, type, row, shareable)) return internal("thread promise argument", site);
+        tree.items.add(row);
     }
-    const reason = globals(tree, typesOf);
-    return reason === null ? move(tree) : reason;
+    return globals(tree, typesOf);
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.

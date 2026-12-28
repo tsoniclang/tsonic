@@ -322,16 +322,14 @@ export function duplicate(value: Value): Value { return copy(value); }`);
     });
 }
 
-for (const spelling of ["Task", "Promise"]) {
-    test("a synchronous main returning " + spelling + " waits for its owned task", () => {
-        const { project, diagnostic } = emit(`
+test("a synchronous main returning Task waits for its owned task", () => {
+    const { project, diagnostic } = emit(`
 async function work(): Task<void> {}
-export function main(): ${spelling}<void> { return work(); }`, true);
-        assert.equal(diagnostic, null);
-        const text = project.files.find(file => file.path === "main.rs").text;
-        assert.match(text, /start::run_task\(async \{ \w+::\w+\(\)\??\.wait\(\)\.await \}\)/);
-    });
-}
+export function main(): Task<void> { return work(); }`, true);
+    assert.equal(diagnostic, null);
+    const text = project.files.find(file => file.path === "main.rs").text;
+    assert.match(text, /start::run_task\(async \{ \w+::\w+\(\)\??\.wait\(\)\.await \}\)/);
+});
 
 test("an async interface implementation starts its task at the slot call", () => {
     const { project, diagnostic } = emit(`

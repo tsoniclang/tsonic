@@ -7,6 +7,8 @@ import { Boxes, needsClone, placesOf } from "./box.js";
 import type { Mark } from "../tree/attribute.js";
 import { type FieldName, FieldNames, type StructNames, nativeOwner } from "./class.js";
 import { type List, rowAt, rowCount } from "@platform/list";
+import { wholeLoans } from "./whole.js";
+import type { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
@@ -67,6 +69,7 @@ export class EntryContext {
 // Native Rust fields and buffers destroy themselves. The shared graph adds
 // hooks, their owning aggregates, hidden owners and recursive groups.
 export class Layout {
+    readonly whole: PairIndex;
     application: boolean;
     private readonly clones: Uint32Vector;
     bitwise(type: TypeId): boolean { return this.clones.at(type.position) === 0; }
@@ -198,6 +201,7 @@ export class Layout {
         this.releasing = new Releasing(program, selection, native);
         this.environments = new Environments(program, selection, this.releasing);
         this.selection = selection;
+        this.whole = wholeLoans(program, selection);
     }
 
     // The result stays in the task until claimed or released on close.

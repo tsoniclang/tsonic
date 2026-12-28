@@ -21,7 +21,7 @@ import { CaptureSlot, InputSlot, isLocal, isLoop, isResult, type Slot } from "@c
 import { is, move, type borrow, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import { Forms, contentType } from "./types/typing.js";
+import { Forms, contentType, valueRow } from "./types/typing.js";
 import type { Layout } from "../layout/layout.js";
 import { guardedFields, keptStorage, manualSlots } from "./slots/space.js";
 import { Ending } from "./releases/ending.js";
@@ -142,6 +142,11 @@ class SlotWords {
     }
 }
 
+function wholeReference(tree: mut<Tree>, forms: Forms, slot: Slot): Type | null {
+    const storage = valueRow(tree, forms, slot.type);
+    return storage === null ? null : new Type("&", storage, null, null);
+}
+
 function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, bodyId: uint32): Refusal | null {
     const place = siteOf(program, instance.origin);
     const forms = new Forms(program, layout);
@@ -166,9 +171,10 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const slot = body.slot(new Id<Slot>(i));
         const mode = uses.original(i) ? readPassing : slot.content;
         const physical = layout.environments.transferred(bodyId, i) ? new Type("_", null, null, null) : physicalLocal(tree, program, uses, slot, i);
-        const reference = physical === null && references !== null && references.at(i) !== 0 && pointer(program, slot.type, mode, layout);
+        const whole = layout.whole.lookup(bodyId, i) !== null;
+        const reference = whole || physical === null && references !== null && references.at(i) !== 0 && pointer(program, slot.type, mode, layout);
         const local = uses.localFrame(i);
-        const type = physical === null ? contentType(tree, forms, slot.type, mode, reference) : physical;
+        const type = whole ? wholeReference(tree, forms, slot) : physical === null ? contentType(tree, forms, slot.type, mode, reference) : physical;
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;
@@ -269,7 +275,8 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         const slot = body.at(body.inputs, i);
         const input = body.slot(slot);
-        const type = contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
+        const type = frame.layout.whole.lookup(frame.uses.body, slot.position) !== null
+            ? wholeReference(tree, forms, input) : contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
         if (type === null) return false;
         if (type.name === "&" || type.name === "&mut") tree.markReference(frame.name(slot));
         if (i === 0 && !frame.yields && !tree.bindings.at(frame.name(slot)).manual && receiverOf(tree, instance, type)) {

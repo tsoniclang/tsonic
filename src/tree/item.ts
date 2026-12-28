@@ -132,7 +132,18 @@ export class StructForm implements ImplicitlyCopyable {
     }
 }
 
+export class ThreadBound implements ImplicitlyCopyable {
+    readonly type: Type;
+    readonly send: boolean;
+    constructor(type: Type, send: boolean) {
+        this.type = type;
+        this.send = send;
+    }
+}
+
 export class Struct implements ImplicitlyCopyable {
+    send: Run<ThreadBound> | null;
+    sync: Run<ThreadBound> | null;
     readonly name: string;
     readonly fields: Run<Type>;
     readonly attributes: Run<Mark> | null;
@@ -140,6 +151,8 @@ export class Struct implements ImplicitlyCopyable {
     readonly release: Cleanup | NativeDrop | Descent | null;
 
     constructor(name: string, fields: Run<Type>, form: StructForm, release: Cleanup | NativeDrop | Descent | null, attributes: Run<Mark> | null) {
+        this.send = null;
+        this.sync = null;
         this.attributes = attributes;
         this.release = release;
         this.name = name;

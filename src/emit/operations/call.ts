@@ -144,7 +144,9 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
                 args.append(sliceBase(tree, program, slot, value));
             } else if (!waits && frame.uses.walks.source(input) === null && pointer(program, slot.type, slot.content, frame.layout)) {
                 const place = tree.dereference(value);
-                args.append(tree.expressions.add(new Address(place, slot.content.mutable(), !returnsInput(program, code, row, i))));
+                const address = tree.expressions.add(new Address(place, slot.content.mutable(), !returnsInput(program, code, row, i)));
+                if (frame.uses.joint.lookup(input.position, 0) !== null) tree.joint.insert(address.position, 0, 1);
+                args.append(address);
             } else args.append(value);
         } else {
             const value = argument(tree, frame, program, code, new Position(row, i, input, waits || returnsInput(program, code, row, i)));

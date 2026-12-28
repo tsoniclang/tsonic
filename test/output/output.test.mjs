@@ -351,7 +351,7 @@ export function size(row: A | B): int32 { return row.count; }`);
 test("an immediate wait uses the caller frame and propagates the result", () => {
     const { project, diagnostic } = emit(`
         async function first(n: int32): Task<int32> { return n; }
-        export async function next(n: int32): Promise<int32> { return await first(n); }
+        export async function next(n: int32): Task<int32> { return await first(n); }
     `);
     assert.equal(diagnostic, null);
     assert.equal(project.manifest.exports[0].waits, true);

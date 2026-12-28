@@ -75,7 +75,8 @@ function fixedElement(tree: Tree, run: Run<Expression>, i: uint32): Element | nu
     const input = tree.expressions.at(tree.expressions.item(run, i));
     if (!is<Address>(input) || !input.mutable || !input.reference) return null;
     const item = tree.expressions.at(input.place);
-    if (!is<Element>(item) || !item.fixed || !is<Literal>(tree.expressions.at(item.index))) return null;
+    if (!is<Element>(item) || item.premise !== null || !is<Literal>(tree.expressions.at(item.index))) return null;
+    if (!item.fixed && tree.joint.lookup(tree.expressions.item(run, i).position, 0) === null) return null;
     return item;
 }
 
@@ -149,7 +150,7 @@ export function groupedElement(out: mut<Writer>, tree: Tree, run: Run<Expression
         out.text(decimal(index.low));
         out.text("usize");
     }
-    out.text("]).expect(\"verified fixed indices\"); ");
+    out.text("]).expect(\"verified disjoint indices\"); ");
     argumentName(out, i);
     out.text(" }");
 }

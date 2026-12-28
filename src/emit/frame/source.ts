@@ -1,3 +1,4 @@
+import { jointActivation } from "@program/targets/control/storage";
 import { textWalks, type TextWalks } from "@program/reads/text-walks";
 import { Choices } from "./choices.js";
 import { PairIndex } from "@base/identity/pair-index";
@@ -291,7 +292,44 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
     return move(slots);
 }
 
+// The bounds stay at their original operations. Only the two literal
+// addresses of a single owned list are formed together at the call.
+function directElement(code: Verified, fillers: Fillers, input: Id<Slot>): Id<Slot> | null {
+    const borrow = fillers.waitingLoan(input);
+    if (borrow === null) return null;
+    const path = code.body.place(borrow.place);
+    const root = path.root;
+    if (!is<Id<Slot>>(root) || !isLocal(code.body.slot(root)) || path.steps.count !== 1) return null;
+    const step = code.body.step(code.body.at(path.steps, 0));
+    if (!is<ElementStep>(step) || is<Id<Slot>>(step.index)) return null;
+    const position = step.bound;
+    if (position !== null) {
+        const bound = code.body.row(new Id<OperationRow>(position)).operation;
+        if (!is<Bound>(bound) || bound.acknowledged || !bound.comparison.same(below)) return null;
+    }
+    return root;
+}
+
+function jointOperands(program: Program, code: Verified, fillers: Fillers, id: OperationId, pairs: mut<PairIndex>): void {
+    const call = code.body.row(id).operation;
+    if (!is<Call>(call) || call.inputs.count !== 2) return;
+    const target = call.target;
+    if (!is<Id<InstanceKey>>(target) || !jointActivation(code, fillers, id, 0, 1)) return;
+    const form = program.instance(target).form;
+    const signature = program.instance(target).signature;
+    if (form.waits || form.yields || lendsInput(program, signature, 0) || lendsInput(program, signature, 1)) return;
+    const a = code.body.taken(code.body.at(call.inputs, 0));
+    const b = code.body.taken(code.body.at(call.inputs, 1));
+    if (!is<Id<Slot>>(a) || !is<Id<Slot>>(b)) return;
+    const first = directElement(code, fillers, a);
+    const second = directElement(code, fillers, b);
+    if (first === null || second === null || !first.same(second)) return;
+    pairs.insert(a.position, 0, first.position);
+    pairs.insert(b.position, 0, second.position);
+}
+
 export class Uses {
+    readonly joint: PairIndex;
     readonly body: uint32;
     readonly choices: Choices;
     readonly walks: TextWalks;
@@ -314,8 +352,10 @@ export class Uses {
         const placement = nesting(code, late);
         let presence = zeros(code.body.slotCount());
         let runs = new PairIndex();
+        let joint = new PairIndex();
         for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
             const op = code.body.row(id).operation;
+            if (is<Call>(op)) jointOperands(program, code, fillers, id, joint);
             if (is<Find>(op) || (is<Call>(op) && is<BuiltInTarget>(op.target))) {
                 const observer = placement.presence(program, code, id);
                 const result = is<Find>(op) ? op.result : is<Call>(op) ? op.result : null;
@@ -337,6 +377,7 @@ export class Uses {
                 runs.insert(store.operation.position, 1, store.field);
             }
         }
+        this.joint = move(joint);
         this.runs = move(runs);
         this.stays = move(stays);
         this.fillers = fillers;
@@ -415,6 +456,8 @@ export class Uses {
     fixed(program: Program, code: Verified, id: OperationId): Id<Slot> | null {
         const row = code.body.row(id).operation;
         if (is<Borrow>(row)) {
+            const owner = this.joint.lookup(row.result.position, 0);
+            if (owner !== null) return new Id<Slot>(owner);
             if (this.slots.addresses.at(row.result.position) !== 0 || !this.fillers.waits(row.result)) return null;
         } else if (is<Copy>(row)) {
             if (!this.original(row.result.position) || !this.nested(id)) return null;

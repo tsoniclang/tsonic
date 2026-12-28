@@ -1,3 +1,4 @@
+import { bindArm } from "./values/stable.js";
 import { Access, place } from "./values/place.js";
 import { placeText } from "./frame/link.js";
 import type { ExternalKey } from "@core/storage/key";
@@ -108,7 +109,13 @@ export class Writer {
     private rows(tree: mut<Tree>, block: Block, first: uint32, end: uint32, out: mut<IdList<Statement>>): Refusal | null {
         const program: borrow<Program> = this.ending.program;
         const code: borrow<Verified> = this.ending.code;
+        const outer = tree.activeArm;
+        let next = first;
         for (let i = first; i < end; i += 1) {
+            if (i >= next && outer === null) {
+                tree.activeArm = null;
+                next = bindArm(tree, this.ending, block, i, out);
+            }
             const id = code.body.operation(block, i);
             if (!code.reached(id) || this.frame.uses.choices.prepared(id)) continue;
             const row = code.body.row(id);
@@ -140,13 +147,8 @@ export class Writer {
                 const count = this.frame.uses.fieldsAt(id);
                 if (count !== null && count > 0) {
                     this.ending.paths(tree, starts(code, id, wayCompleted), false, out);
-                    let fields = new Fields();
-                    for (let j: uint32 = 1; j <= count; j += 1) {
-                        const write = code.body.operation(block, i + j);
-                        const reason = this.field(tree, write, fields);
-                        if (reason !== null) return reason;
-                    }
-                    fields.assemble(tree, program, this.frame, op, out);
+                    const reason = this.assemble(tree, block, i, count, out);
+                    if (reason !== null) return reason;
                     i += count;
                     continue;
                 }
@@ -162,6 +164,21 @@ export class Writer {
             }
             this.ending.paths(tree, starts(code, id, wayCompleted), false, out);
         }
+        tree.activeArm = outer;
+        return null;
+    }
+
+    private assemble(tree: mut<Tree>, block: Block, first: uint32, count: uint32, out: mut<IdList<Statement>>): Refusal | null {
+        const code: borrow<Verified> = this.ending.code;
+        const op = code.body.row(code.body.operation(block, first)).operation;
+        if (!is<Begin>(op)) return internal("a construction start", null);
+        let fields = new Fields();
+        for (let j: uint32 = 1; j <= count; j += 1) {
+            const write = code.body.operation(block, first + j);
+            const reason = this.field(tree, write, fields);
+            if (reason !== null) return reason;
+        }
+        fields.assemble(tree, this.ending.program, this.frame, op, out);
         return null;
     }
 
@@ -301,6 +318,7 @@ export class Writer {
         const repeating = tree.repeating;
         const source = this.frame.layout.rounds.source(this.frame.uses.body, id);
         tree.repeating = source === 0;
+        tree.loopDepth += 1;
         const grant = this.frame.uses.condition(code, id);
         let prepare = new IdList<Statement>();
         let condition: Id<Expression> | null = null;
@@ -329,6 +347,7 @@ export class Writer {
         tree.directLoop = enclosing;
         const a = tree.block(first);
         const b = tree.block(second);
+        tree.loopDepth -= 1;
         tree.repeating = repeating;
         const head = new LoopHead(tree.block(prepare), condition, tree.outer(label), tree.step(label));
         const loop = new Repeat(label, a, b, traversal(tree, this.frame, program, code, id), head);

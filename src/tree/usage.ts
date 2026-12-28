@@ -3,6 +3,7 @@ import { type mut, type uint32 } from "@platform/core";
 
 // Uses of generated items, recorded where their calls and constructors are made.
 export class Usage {
+    privateTypes: boolean;
     wait: boolean;
     launch: boolean;
     background: boolean;
@@ -14,6 +15,7 @@ export class Usage {
     private calls: TextIndex;
 
     constructor() {
+        this.privateTypes = false;
         this.wait = false;
         this.launch = false;
         this.background = false;

@@ -210,7 +210,7 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
     if (row.form.typed && !row.form.pointer) return storedArrow(out, tree, row);
-    if (tree.application && !tree.usage.names(concat("crate::tsonic_types::", row.name))) return;
+    if (tree.usage.privateTypes && !tree.usage.names(concat("crate::tsonic_types::", row.name))) return;
     typeSpelling(out, row.name);
     out.text("pub type ");
     out.text(row.name);

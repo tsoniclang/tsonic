@@ -15,10 +15,12 @@ export class Declare implements ImplicitlyCopyable {
 }
 
 export class Hold implements ImplicitlyCopyable {
+    variant: VariantPath | null;
     readonly target: Id<Binding>;
     readonly value: Id<Expression>;
 
     constructor(target: Id<Binding>, value: Id<Expression>) {
+        this.variant = null;
         this.target = target;
         this.value = value;
     }

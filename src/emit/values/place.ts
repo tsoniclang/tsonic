@@ -61,14 +61,16 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         const step = code.body.step(code.body.at(path.steps, i));
         if (is<TargetStep>(step)) {
             erased = access.view && i + 1 === path.steps.count && content.read();
-            if (content.read() && program.types.kind(type).same(kindUnion)) value = tree.expressions.add(new Lent(value));
+            const whole = i === 0 && is<Id<Slot>>(root) && frame.layout.whole.lookup(frame.uses.body, root.position) !== null;
+            if (whole) value = tree.dereference(value);
+            else if (content.read() && program.types.kind(type).same(kindUnion)) value = tree.expressions.add(new Lent(value));
             else if (pointer(program, type, content, frame.layout)) value = tree.dereference(value);
         } else if (is<PayloadStep>(step)) {
             const address = tree.expressions.add(new Method(value, access.write ? "payload_mut" : "payload"));
             value = tree.expressions.add(new Load(address, true));
         } else if (is<ArmStep>(step)) {
             const owner = new ArmSource(type, value, is<Lent>(tree.expressions.at(value)), access.write);
-            const arm = selectArm(tree, new Forms(program, frame.layout), owner, step.type);
+            const arm = i === 0 && tree.activeArm !== null ? tree.activeArm : selectArm(tree, new Forms(program, frame.layout), owner, step.type);
             if (arm === null) return null;
             value = arm;
             erased = owner.loan && program.types.kind(step.type).same(kindInterface);
