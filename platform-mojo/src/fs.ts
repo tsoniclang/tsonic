@@ -175,6 +175,6 @@ export function changeOwner(path: string, uid: int32, gid: int32, follow: boolea
     hostChangeOwner(path, uid, gid, follow);
 }
 
-export function changeTimes(path: string, atime: float64, mtime: float64, follow: boolean): void {
-    hostChangeTimes(path, atime, mtime, follow);
+export function changeTimes(path: string, times: int64[4], follow: boolean): void {
+    hostChangeTimes(path, times, follow);
 }
