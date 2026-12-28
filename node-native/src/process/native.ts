@@ -4,7 +4,6 @@ import { terminalSize, writeStandard, isTerminal } from "common:process/terminal
 import type { NativeStream } from "../stream/native";
 import { signals } from "../os/constants";
 import { variable } from "../system/context";
-import { watchSource } from "../events/transport";
 import {
     streamListener, signalListener, dispatchSignal, removal, reportStream
 } from "../events/registry";
@@ -45,7 +44,7 @@ export function onSignalNative(signal: string, listener: owned<() => void>): ori
     const source = prepareSignal(number);
     try {
         const ticket = signalListener(number, move((n: int32): void => { listener(); }));
-        if (source !== null) watchSource(watch(move(source)));
+        if (source !== null) watch(move(source));
         return removal(ticket);
     } catch (error) {
         releaseSignal(number);

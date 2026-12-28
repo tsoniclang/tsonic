@@ -1,5 +1,5 @@
 import { EventSubscription } from "../events";
-import { watchSource, Listeners, emitError, uncaught } from "../events/transport";
+import { Listeners, emitError, uncaught } from "../events/transport";
 import { Readable } from "../stream/readable";
 import { Writable } from "../stream/writable";
 import type { NativeStream } from "../stream/native";
@@ -134,7 +134,7 @@ export class ChildProcess {
         this.stdout = copy(pipes.value.output.stream);
         this.stderr = copy(pipes.value.errors.stream);
         const state = new Shared<Completion>(new Completion(child));
-        watchSource(monitor(copy(state), pipes.weak(), handle.timeout));
+        monitor(copy(state), pipes.weak(), handle.timeout);
         this.pipes = move(pipes);
         this.state = move(state);
     }

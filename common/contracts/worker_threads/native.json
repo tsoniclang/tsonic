@@ -1,0 +1,32 @@
+{
+    "channelPair": {
+        "inputs": [],
+        "result": "Endpoint[2]",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Create two connected full-duplex local channels capable of transferring endpoint rights.",
+        "demand": "common/src/process/ports.ts#channelPair"
+    },
+    "sendHandles": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "data", "type": "Slice<uint8>", "mode": "read", "escapes": false}, {"name": "handles", "type": "Slice<Endpoint>", "mode": "read", "escapes": false}],
+        "result": "uint32 | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Attach endpoint rights atomically to the first accepted byte. Retry with zero, report a broken pipe with null and keep any required receipt at the host.",
+        "demand": "common/src/process/frames.ts#sendHandles"
+    },
+    "receiveHandles": {
+        "inputs": [{"name": "port", "type": "Endpoint", "mode": "read", "escapes": false}, {"name": "count", "type": "uint32", "mode": "read", "escapes": false}],
+        "result": "Packet | null",
+        "fails": true,
+        "reenters": false,
+        "thread": "program",
+        "requires": "nothing",
+        "reason": "Receive at most the requested bytes and attached endpoints together, rejecting truncated control data. Null retries and an empty packet ends input.",
+        "demand": "common/src/process/frames.ts#receiveHandles"
+    }
+}
