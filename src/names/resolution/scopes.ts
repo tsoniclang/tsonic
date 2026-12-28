@@ -1,3 +1,4 @@
+import type { SlashBinding } from "../bindings/ambient.js";
 import type { Item } from "../../source/items.js";
 import { Member } from "../../syntax/nodes/expression.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -166,6 +167,9 @@ export class Bindings {
     }
 
     syntax(): borrow<Syntax> { return this.tree; }
+    slash(site: NodeId): SlashBinding | null { return this.symbols.slash(this.tree.fileOf(site).parsed.unit().key().instance); }
+    slashCount(): uint32 { return this.symbols.slashCount(); }
+    slashAt(position: uint32): SlashBinding { return this.symbols.slashAt(position); }
     captureCount(arrow: NodeId): uint32 { return this.rows.captures.count(arrow); }
     capture(arrow: NodeId, index: uint32): CaptureUse { return this.rows.captures.at(arrow, index); }
 

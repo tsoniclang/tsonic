@@ -68,7 +68,7 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);
     const late = fault(collection.admitted, bindings.syntax(), reports);
     if (late !== null) return move(late);
-    if (reports.hasErrors()) return reports.rejection(new Places(bindings.syntax(), input.ambients));
+    if (reports.hasErrors()) return reports.rejection(new Places(bindings.syntax(), input));
     if (program === null) throw new Error("No program and no finding");
     return move(program);
 }

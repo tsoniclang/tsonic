@@ -1,3 +1,4 @@
+import { SlashSetting } from "../names/bindings/ambient.js";
 import type { Problems } from "../diagnostics/admission.js";
 import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -29,6 +30,12 @@ export class Collection {
     advance(this: mut<Collection>, input: mut<ProjectInput>, problems: mut<Problems>, last: boolean, reports: mut<Reports>): void {
         if (reports.stopped() || !this.admitted.admit(input, last, problems, reports)) return;
         if (input.settle()) {
+            for (let position: uint32 = 0; position < rowCount(input.slashes); position += 1) {
+                const row = rowAt(input.slashes, position);
+                const moduleSpan = new Span(row.settings, row.moduleSpan.start, row.moduleSpan.end);
+                const nameSpan = new Span(row.settings, row.nameSpan.start, row.nameSpan.end);
+                this.discovery.slash(new SlashSetting(row.specifier, row.exported, moduleSpan, nameSpan));
+            }
             for (let position: uint32 = 0; position < this.admitted.roots.count(); position += 1) {
                 this.discovery.begin(this.admitted.roots.at(position));
             }

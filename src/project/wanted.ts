@@ -171,6 +171,7 @@ export class Requests {
     // For each package with ambient modules. `ambients` of them were read, and `searched` files.
     private candidates: List<Candidates>;
     private ambients: uint32;
+    private slashes: uint32;
     private searched: uint32;
 
     constructor() {
@@ -180,6 +181,7 @@ export class Requests {
         this.members = new TextIndex(0xffff_ffff);
         this.candidates = createList<Candidates>();
         this.ambients = 0;
+        this.slashes = 0;
         this.searched = 0;
     }
 
@@ -188,6 +190,15 @@ export class Requests {
             const position = this.read;
             this.scan(discovery, position);
             this.read = position + 1;
+        }
+        while (this.slashes < discovery.slashCount()) {
+            const request = discovery.slashAt(this.slashes);
+            this.slashes += 1;
+            const address = request.address;
+            if (address === null) continue;
+            const setting = request.setting;
+            const row = this.slot(address, setting.moduleSpan, setting.specifier);
+            this.use(row, setting.exported);
         }
         this.collectAmbients(discovery);
     }
