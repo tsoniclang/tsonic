@@ -21,8 +21,8 @@ class Checks {
         while (left ? i !== 0 : i + 1 < label.count) {
             i = left ? i - 1 : i + 1;
             const kind = lookup(this.joining, label[i], 0);
-            if (kind === "T".code) continue;
-            return kind === "D".code || kind === (left ? "L".code : "R".code);
+            if (kind === char("T").code) continue;
+            return kind === char("D").code || kind === (left ? char("L").code : char("R").code);
         }
         return false;
     }
@@ -32,7 +32,7 @@ class Checks {
         if (lookup(this.mark, text.start.code ?? 0, 0) !== 0 || text.startsWith("xn--")) return false;
         let label: uint32[] = [];
         for (const c of text) {
-            if (c.code === ".".code || !this.normalization.valid(c.code)) return false;
+            if (c.code === char(".").code || !this.normalization.valid(c.code)) return false;
             label.add(c.code);
         }
         for (let i: uint32 = 0; i < label.count; i += 1) {

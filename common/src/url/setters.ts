@@ -36,7 +36,7 @@ export function setPassword(url: mut<UrlRecord>, value: string): void {
 // The leading digits of a port. Without digits, or with a number that is too large, nothing changes.
 function setPortDigits(url: mut<UrlRecord>, input: Slice<uint32>): void {
     let end: uint32 = 0;
-    while (end < input.count && input[end] >= "0".code && input[end] <= "9".code) end += 1;
+    while (end < input.count && input[end] >= char("0").code && input[end] <= char("9").code) end += 1;
     if (end === 0) return;
     const port = portNumber(input.slice(0, end));
     if (port < 0) return;
@@ -53,8 +53,8 @@ export function setPort(url: mut<UrlRecord>, value: string): void {
 function hostEnd(url: UrlRecord, input: Slice<uint32>): uint32 {
     const special = isSpecial(url.scheme);
     let end: uint32 = 0;
-    while (end < input.count && input[end] !== "/".code && input[end] !== "?".code && input[end] !== "#".code
-        && !(special && input[end] === "\\".code)) {
+    while (end < input.count && input[end] !== char("/").code && input[end] !== char("?").code && input[end] !== char("#").code
+        && !(special && input[end] === char("\\").code)) {
         end += 1;
     }
     return end;
@@ -102,7 +102,7 @@ export function setPathname(url: mut<UrlRecord>, value: string): void {
         if (special || url.host === null) url.segments.add(47);
         return;
     }
-    const slash = input[0] === "/".code || (special && input[0] === "\\".code);
+    const slash = input[0] === char("/").code || (special && input[0] === char("\\").code);
     parsePath(url, input, slash ? 1 : 0, true);
 }
 
@@ -112,7 +112,7 @@ export function setHash(url: mut<UrlRecord>, value: string): void {
         return;
     }
     const input = cleaned(value, false);
-    const start: uint32 = input.count > 0 && input[0] === "#".code ? 1 : 0;
+    const start: uint32 = input.count > 0 && input[0] === char("#").code ? 1 : 0;
     parseFragment(url, input, start);
 }
 

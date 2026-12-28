@@ -1,7 +1,7 @@
 {
     "Thread": {
         "runtime": "thread.handle", "category": "owner", "release": "platform",
-        "sendable": true, "shareable": false, "types": [{"takes": "any"}]
+        "types": [{"takes": "any"}]
     },
     "spawn": {
         "runtime": "thread.spawn",

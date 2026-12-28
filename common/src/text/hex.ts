@@ -6,9 +6,9 @@ export function hexDigit(value: uint32): uint8 {
 }
 
 export function hexValue(c: uint32): int32 {
-    if (c >= "0".code && c <= "9".code) return int32(c - "0".code);
-    if (c >= "A".code && c <= "F".code) return int32(c - "A".code) + 10;
-    if (c >= "a".code && c <= "f".code) return int32(c - "a".code) + 10;
+    if (c >= char("0").code && c <= char("9").code) return int32(c - char("0").code);
+    if (c >= char("A").code && c <= char("F").code) return int32(c - char("A").code) + 10;
+    if (c >= char("a").code && c <= char("f").code) return int32(c - char("a").code) + 10;
     return -1;
 }
 

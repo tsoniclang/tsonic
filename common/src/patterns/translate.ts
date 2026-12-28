@@ -2,22 +2,22 @@ import { Alternative, Assertion, Atom, Boundary, Dot, Group, Pattern, Reference,
 import { Cursor } from "./characters";
 
 function repetition(source: mut<Cursor>): Repeat | null {
-    if (source.take("*".code)) return new Repeat("0", null, source.take("?".code));
-    if (source.take("+".code)) return new Repeat("1", null, source.take("?".code));
-    if (source.take("?".code)) return new Repeat("0", "1", source.take("?".code));
-    if (!source.take("{".code)) return null;
+    if (source.take(char("*").code)) return new Repeat("0", null, source.take(char("?").code));
+    if (source.take(char("+").code)) return new Repeat("1", null, source.take(char("?").code));
+    if (source.take(char("?").code)) return new Repeat("0", "1", source.take(char("?").code));
+    if (!source.take(char("{").code)) return null;
     const low = source.decimal();
     let high: string | null = low;
-    if (source.take(",".code)) high = source.peek() === "}".code ? null : source.decimal();
+    if (source.take(char(",").code)) high = source.peek() === char("}").code ? null : source.decimal();
     source.read();
-    return new Repeat(low, high, source.take("?".code));
+    return new Repeat(low, high, source.take(char("?").code));
 }
 
 function group(source: mut<Cursor>, pattern: mut<Pattern>): Atom {
-    const special = source.take("?".code);
-    const named = special && source.take("<".code);
-    if (special && (source.peek() === "=".code || source.peek() === "!".code)) {
-        const negative = source.read() === "!".code;
+    const special = source.take(char("?").code);
+    const named = special && source.take(char("<").code);
+    if (special && (source.peek() === char("=").code || source.peek() === char("!").code)) {
+        const negative = source.read() === char("!").code;
         const inner = alternatives(source, pattern);
         source.read();
         return new Assertion(inner, named, negative);
@@ -36,23 +36,23 @@ function group(source: mut<Cursor>, pattern: mut<Pattern>): Atom {
 }
 
 function atom(source: mut<Cursor>, pattern: mut<Pattern>): Atom {
-    if (source.take("(".code)) return group(source, pattern);
-    if (source.take("[".code)) return source.set();
-    if (source.take(".".code)) return new Dot();
-    if (source.peek() === "^".code || source.peek() === "$".code) return new Boundary(source.read());
-    if (source.peek() === "\\".code) {
+    if (source.take(char("(").code)) return group(source, pattern);
+    if (source.take(char("[").code)) return source.set();
+    if (source.take(char(".").code)) return new Dot();
+    if (source.peek() === char("^").code || source.peek() === char("$").code) return new Boundary(source.read());
+    if (source.peek() === char("\\").code) {
         const start = source.at;
         source.read();
         const code = source.peek();
-        if (code === "b".code || code === "B".code) return new Boundary(source.read());
-        if (code === "k".code) {
+        if (code === char("b").code || code === char("B").code) return new Boundary(source.read());
+        if (code === char("k").code) {
             source.read();
             source.read();
             return new Reference(source.name());
         }
-        if (code >= "1".code && code <= "9".code) {
+        if (code >= char("1").code && code <= char("9").code) {
             let index: uint32 = 0;
-            while (source.peek() >= "0".code && source.peek() <= "9".code) index = index * 10 + source.read() - "0".code;
+            while (source.peek() >= char("0").code && source.peek() <= char("9").code) index = index * 10 + source.read() - char("0").code;
             return new Reference(index);
         }
         source.at = start;
@@ -64,8 +64,8 @@ function alternatives(source: mut<Cursor>, pattern: mut<Pattern>): uint32 {
     const first = pattern.choices.count;
     let current = first;
     pattern.choices.add(new Alternative());
-    while (source.at !== source.text.end && source.peek() !== ")".code) {
-        if (source.take("|".code)) {
+    while (source.at !== source.text.end && source.peek() !== char(")").code) {
+        if (source.take(char("|").code)) {
             const next = pattern.choices.count;
             pattern.choices[current].next = next;
             pattern.choices.add(new Alternative());

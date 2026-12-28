@@ -20,14 +20,14 @@ function code(text: Slice<uint32>, at: uint32): uint32 {
 }
 
 function isDecimal(c: uint32): boolean {
-    return c >= "0".code && c <= "9".code;
+    return c >= char("0").code && c <= char("9").code;
 }
 
 // One number of the IPv4 tail, without leading zeros, or -1.
 function decimal(text: Slice<uint32>, reader: mut<Reader>): int32 {
     let value: int32 = -1;
     while (reader.at < text.count && isDecimal(text[reader.at])) {
-        const digit = int32(text[reader.at] - "0".code);
+        const digit = int32(text[reader.at] - char("0").code);
         if (value === 0) return -1;
         value = value < 0 ? digit : value * 10 + digit;
         if (value > 255) return -1;
@@ -41,7 +41,7 @@ function tail(text: Slice<uint32>, reader: mut<Reader>): boolean {
     let seen: uint32 = 0;
     while (reader.at < text.count) {
         if (seen > 0) {
-            if (text[reader.at] !== ".".code || seen >= 4) return false;
+            if (text[reader.at] !== char(".").code || seen >= 4) return false;
             reader.at += 1;
         }
         const value = decimal(text, reader);
@@ -61,12 +61,12 @@ function piece(text: Slice<uint32>, reader: mut<Reader>): boolean {
         value = value * 16 + uint32(hexValue(text[reader.at]));
         reader.at += 1;
     }
-    if (code(text, reader.at) === ".".code) {
+    if (code(text, reader.at) === char(".").code) {
         if (reader.at === start) return false;
         reader.at = start;
         return tail(text, reader);
     }
-    if (code(text, reader.at) === ":".code) {
+    if (code(text, reader.at) === char(":").code) {
         reader.at += 1;
         if (reader.at >= text.count) return false;
     } else if (reader.at < text.count) {
@@ -78,15 +78,15 @@ function piece(text: Slice<uint32>, reader: mut<Reader>): boolean {
 }
 
 function read(text: Slice<uint32>, reader: mut<Reader>): boolean {
-    if (code(text, 0) === ":".code) {
-        if (code(text, 1) !== ":".code) return false;
+    if (code(text, 0) === char(":").code) {
+        if (code(text, 1) !== char(":").code) return false;
         reader.at = 2;
         reader.piece = 1;
         reader.compress = 1;
     }
     while (reader.at < text.count) {
         if (reader.piece === 8) return false;
-        if (text[reader.at] === ":".code) {
+        if (text[reader.at] === char(":").code) {
             if (reader.compress >= 0) return false;
             reader.at += 1;
             reader.piece += 1;

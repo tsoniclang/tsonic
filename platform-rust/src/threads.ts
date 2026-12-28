@@ -1,7 +1,8 @@
 import { Sendable } from "lang:capabilities";
 import { once } from "lang:ownership";
+import { Unsafe } from "lang:unsafe";
 
-export declare class Thread<T extends Sendable> {
+export declare class Thread<T extends Sendable> implements Unsafe<Sendable> {
     join(this: owned<Thread<T>>): T;
 }
 

@@ -28,9 +28,9 @@ class Place {
     digit(this: mut<Place>): int32 | null {
         const c = this.pos.code;
         const next = this.pos.next();
-        if (c === null || next === null || c < "0".code || c > "9".code) return null;
+        if (c === null || next === null || c < char("0").code || c > char("9").code) return null;
         this.pos = next;
-        return int32(c - "0".code);
+        return int32(c - char("0").code);
     }
 }
 

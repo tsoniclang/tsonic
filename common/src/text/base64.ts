@@ -1,7 +1,7 @@
 function symbol(digit: uint32, url: boolean): uint8 {
-    if (digit < 26) return uint8("A".code + digit);
-    if (digit < 52) return uint8("a".code + digit - 26);
-    if (digit < 62) return uint8("0".code + digit - 52);
+    if (digit < 26) return uint8(char("A").code + digit);
+    if (digit < 52) return uint8(char("a").code + digit - 26);
+    if (digit < 62) return uint8(char("0").code + digit - 52);
     if (digit === 62) return url ? 45 : 43;
     return url ? 95 : 47;
 }
@@ -27,8 +27,8 @@ function digit(code: uint32, url: boolean, forgiving: boolean): uint32 {
     if (code >= 65 && code <= 90) return code - 65;
     if (code >= 97 && code <= 122) return code - 97 + 26;
     if (code >= 48 && code <= 57) return code - 48 + 52;
-    if ((!url || forgiving) && code === "+".code || (url || forgiving) && code === "-".code) return 62;
-    if ((!url || forgiving) && code === "/".code || (url || forgiving) && code === "_".code) return 63;
+    if ((!url || forgiving) && code === char("+").code || (url || forgiving) && code === char("-").code) return 62;
+    if ((!url || forgiving) && code === char("/").code || (url || forgiving) && code === char("_").code) return 63;
     return 64;
 }
 
@@ -39,7 +39,7 @@ function decode(text: string, url: boolean, forgiving: boolean): uint8[] | null 
     let pad: uint32 = 0;
     for (const code of text) {
         if (!url && (code.code === 9 || code.code === 10 || code.code === 12 || code.code === 13 || code.code === 32)) continue;
-        if (code.code === "=".code) {
+        if (code.code === char("=").code) {
             if (forgiving) break;
             if (url || pad === 2) return null;
             pad += 1;
