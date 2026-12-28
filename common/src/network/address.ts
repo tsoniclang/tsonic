@@ -1,4 +1,4 @@
-import { blocking } from "../tasks/blocking";
+import { pooled } from "../threads";
 import { parseIPv4, parseIPv6, formatIPv6 } from "./ip";
 
 import { Address } from "platform:network/types";
@@ -47,7 +47,7 @@ export async function lookup(
     const known = literal(host, port);
     if (known !== null && (family === 0 || known.family === family)) return [known];
     const query: Query = { host, port, family, datagram, flags };
-    const answers = await blocking(move(query), resolve);
+    const answers = await pooled<Address[]>(() => resolve(move(query)));
     if (answers.count === 0) throw new Error("ENOTFOUND: No matching address");
     return move(answers);
 }
@@ -56,5 +56,6 @@ export function service(host: string, port: uint32): Task<string[2]> {
     if (port > 65535) throw new Error("ERR_SOCKET_BAD_PORT: Invalid service port");
     const value = literal(host, uint16(port));
     if (value === null) throw new Error("ERR_INVALID_ARG_VALUE: Expected an IP address");
-    return blocking(value, reverse);
+    const address: Address = value;
+    return pooled<string[2]>(() => reverse(address));
 }

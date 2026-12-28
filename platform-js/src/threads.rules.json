@@ -1,0 +1,19 @@
+{
+    "Thread": {
+        "runtime": "thread.handle", "category": "owner", "release": "platform",
+        "sendable": true, "shareable": false, "types": [{"takes": "any"}]
+    },
+    "spawn": {
+        "runtime": "thread.spawn",
+        "thread": "any", "requires": "nothing", "fails": true, "reenters": false,
+        "types": [{"takes": "any"}],
+        "inputs": [
+            {"keeps": true, "calls": ["during", "later", "foreign"], "accepts": "native"}
+        ]
+    },
+    "Thread.join": {
+        "runtime": "thread.join",
+        "thread": "any", "requires": "nothing", "fails": true, "reenters": false,
+        "receiver": {}, "inputs": []
+    }
+}
