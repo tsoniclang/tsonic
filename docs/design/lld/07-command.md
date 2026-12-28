@@ -402,3 +402,27 @@ errors are launcher errors before Tsonic checks source.
 Follow [HLD §9](../HLD.md#9-dependencies) on both Linux x64 and Apple
 silicon. Inventory the exact provider projects and their assets before
 publication. A missing platform operation has no implicit binary fallback.
+
+### Installed executor requests (shared 21 §6 and 24 §2)
+
+Request plan.executor("@tsonic/csharp") during configure. The shared
+command owns installed identity, version, private export lookup and
+signature validation. Leave system unset for the portable backend. Pass
+the checked wait plan through target options for this program only.
+A direct writer supplies the same checked plan for a program using
+io.ready. An unused plan adds no code or native dependency.
+
+Register open, change, sleep, wake and close from that plan on every
+external with the checked io.ready role. Close application and provider
+demand together with selectWithProviders. Do not add public exports.
+Preserve every selected request and its requesting site in a failure,
+including the edge closing a cycle. Refuse a selected readiness adapter
+without a checked plan. Bind only activated identities. The generated
+set holder uses the selected open result type, passes it by read, and
+ends owned storage even on close failure. Sleep transfers the owned
+UInt64 list directly to Events. A provider may rename any export.
+Only the descriptor runtime and the generated holder require one
+another. No handwritten platform bridge or implicit search is involved.
+
+Check an unused installation, renamed provider, incomplete selection,
+cycle, close after failed change and a real wake through both packages.
