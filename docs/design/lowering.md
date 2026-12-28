@@ -99,3 +99,13 @@ Allocate each ordinary outer array at its closed extent. Initialize each row by 
 ## Native files
 
 C is forbidden. Handwritten C#, Mojo and Rust need the explicit approval of Jeswin, Claude and Ada for every file and new function, including tests. List approved files and existing unapproved files separately. The second list may only shrink. Use the shared host checkNativeFiles with a literal path, line count and SHA-256 for each file. Reject unlisted files and changed contents. The approved list also names the decision. Exclude generated output outside the repository. Do not ship a package containing an unapproved file.
+
+## 11. Private maps
+
+Choose once per closed map type over the selected bodies. Permit native values when keys and values are ordinary number, bigint, boolean or text scalars, lookup cannot confuse a value with absence, and there is no crossing or release work. Keep cells throughout the type if any selected use needs an entry, traversal, borrowed key or value, checked subscript, replacement returning the old value, removal or any unrecognized operation. A presence-only Find needs no cell. Find and entry traversal are the checked suppliers of entry places. Never decide from one get.
+
+Emit `m.set(k, v)`, `m.get(k) ?? null`, `m.has(k)`, `m.size` and `m.clear()` with the usual operand and result rules. Preserve the native order of insertion, including replacement. Retain the entered key and failed replacement rules of part 2 wherever a cell is needed.
+
+## 29. Local Shared
+
+Use one ordinary `{ value: x }` handle for an unobserved local Shared. Copy the handle by identity, never its payload. Keep the same value location. Remove the unconditional physical count seed only for a closed handle whose payload does not cross by SharedOwners and whose handle has no external use. Read the final Releasing result after propagation through owned parts. Any visible or physical work retains the count, including Weak observation, a payload hook, a releasable child, a provider or a worker. Use one decision at construction, every copy and every end.

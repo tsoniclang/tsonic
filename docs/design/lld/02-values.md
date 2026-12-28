@@ -9,6 +9,7 @@ Numbers with an id such as J1 are in the [measurements](https://github.com/tsoni
 | File | Owns | Excludes |
 | --- | --- | --- |
 | layout/layout | `Layout`, which holds the answers of the files above | |
+| layout/maps | scalar map layout for all selected uses of a closed type under [§11](../lowering.md#11-private-maps) | entry and traversal proofs |
 | layout/classes | closed native constructor and method bindings, compatible interface slots ([lowering §§1–4](../lowering.md#1-private-classes)) | selection of instances and deliveries |
 | layout/model/shape | the JavaScript form of a closed type, and whether two forms can be told apart by `typeof` | |
 | layout/model/union | which unions carry a tag, the tag of each arm | tests as code |
@@ -222,7 +223,7 @@ on either side of the threshold.
 
 | | Form |
 | --- | --- |
-| `Map<K, V>` | a `Map` from the key to an entry `{ key, value }` |
+| `Map<K, V>` | a `Map` from the key to the value under [§11](../lowering.md#11-private-maps), otherwise to `{ key, value }` |
 | `Set<K>` | a `Set` |
 
 - **Reason for the entry:** the value has a place. A loan for change of a whole value is the entry with the key `"value"`, like every other loan with an address. `entry.key` and `entry.value` of a loop are read from it, and no pair is made. A change of a value looks the key up once.
@@ -244,7 +245,7 @@ on either side of the threshold.
 | `m.clear()` | `m.clear()`, or `clearMap(m, release)` if the values have something to release. A map releases itself in the same way. |
 | `m.reserve(n)` | Evaluate the receiver and n in order including effects, failures and ends. No capacity call. |
 
-On a hit keep the original cell. Implement P0 `builtPut` with the old end in `try` and assignment in `finally`. Propagate its saved failure after installation. Use the checked key claims of P0 map and set calls for replacement, removal and set membership. For visible ends, clear and whole-map disposal use the same reverse traversal as [part 3](03-loans-and-releases.md#9-deep-structures). Save the keys once. Detach one cell at a time. Retain its key until its full value has ended, even on failure.
+The table describes the cell form. On a hit keep the original cell. Implement P0 `builtPut` with the old end in `try` and assignment in `finally`. Propagate its saved failure after installation. Use the checked key claims of P0 map and set calls for replacement, removal and set membership. For visible ends, clear and whole-map disposal use the same reverse traversal as [part 3](03-loans-and-releases.md#9-deep-structures). Save the keys once. Detach one cell at a time. Retain its key until its full value has ended, even on failure.
 
 The loop over a map or a set is in [part 4](04-functions.md#9-loops-over-values).
 
@@ -254,7 +255,7 @@ Read P24 `SharedOwners.reached` and `cross` for exposure. Seed JS storage exclus
 
 | Way | When | Shared | Atomic | Mutex |
 | --- | --- | --- | --- | --- |
-| simple | no workers or unexposed | `share(value)` | `{value}` | `{value, held}` |
+| simple | no workers or unexposed | `{value}` under [§29](../lowering.md#29-local-shared), otherwise `share(value)` | `{value}` | `{value, held}` |
 | across | exposed transferable representation in a worker build | `shareAcross(value)` | typed shared word | shared lock and fixed payload |
 | local | workers, exposed but confined by payload or JS layout | local count | local word | local lock |
 
