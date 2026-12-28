@@ -1,6 +1,11 @@
-import { utf8Width } from "./units";
-export { utf8Width } from "./units";
 // Owns UTF-8: the bytes of a character, and reading bytes that may not be valid.
+
+export function utf8Width(code: uint32): uint32 {
+    if (code < 0x80) return 1;
+    if (code < 0x800) return 2;
+    if (code < 0x10000) return 3;
+    return 4;
+}
 
 export const replacement: uint32 = 0xFFFD;
 

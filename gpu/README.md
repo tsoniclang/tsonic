@@ -5,7 +5,7 @@ Use Node 26.13.1 or later in the 26 series on Linux x64 with glibc 2.38 or later
 `npm install @tsonic/gpu`
 
 `gpu:core` supplies queues, buffers, grids and the operations of a thread.
-`gpu:core` also exports `Vector` and `Mask` from `@tsonic/simd`.
+For vectors run `npm install @tsonic/simd`. Import `Vector` and `Mask` from that package.
 `gpu:math` supplies scalar operations. `gpu:algorithms` supplies
 map, zip, reduce, sum, min, max, scan, filter, sort, transpose and multiply.
 

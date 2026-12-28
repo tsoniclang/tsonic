@@ -1,4 +1,14 @@
 {
     "name": "common:",
-    "targets": ["csharp", "rust", "mojo", "js"]
+    "targets": [
+        "csharp",
+        "rust",
+        "mojo",
+        "js"
+    ],
+    "internal": [
+        "text/letters",
+        "text/scalars",
+        "text/search"
+    ]
 }

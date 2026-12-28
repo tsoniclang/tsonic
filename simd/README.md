@@ -35,7 +35,7 @@ return masks. `a.choose(mask, b)` keeps the lanes of `a` with a true mask.
 `sum` and `dot` accumulate in increasing lane order. `min` and `max` need
 a nonempty vector. `cast<T>` applies the ordinary conversion to every lane.
 
-The GPU package re-exports these same types in `gpu:core`. A program using
+Use the same import in a GPU kernel. A program using
 only this package needs no GPU or MAX.
 
 [Vectors on the CPU](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/collections/simd.md).

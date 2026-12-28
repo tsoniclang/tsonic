@@ -18,7 +18,7 @@ The [inventory](LLD-one-way.md) names each operation and the capability it provi
 | node:events | Register a callback at the emitter. Keep sequence subscription and one-shot delivery when they have different owners or cancellation. |
 | common:text/builder | Construct a Builder, append scalars and consume it in finish. No second read of the finalized builder. Select private text code only for a consumer that requires the implementation. |
 | Common streams | A suspending completion owns its endpoint until delivery. Call an existing completion method directly only when the caller retains a live owner across the await. |
-| GPU | Use the selected SIMD declaration in a kernel. Validate the exact identity used by the kernel before changing an import path. |
+| GPU | Use the selected SIMD declaration in a kernel. The host and the kernel refer to the same vector declaration in `@tsonic/simd`. |
 
 Use the pinned matching globals provider from the Node package. A native provider needs its matching native globals implementation. Keep the JavaScript code under the same contract. For example, a node:http request accepts a js:url value and the URL has no dependency on HTTP.
 
@@ -94,7 +94,7 @@ These private parts live in common/src. They use ordinary ets and no new primiti
 
 ### Scalar text
 
-In text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside part 0's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use retained positions and the platform scalar step. Record each result boundary as a Position. Keep the input when unchanged. Only trim the ends.
+In private text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside part 0's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use retained positions and the platform scalar step. Record each result boundary as a Position. Keep the input when unchanged. Only trim the ends.
 
 Use the language characterCount and byteCount properties, at16 and offset16. Retain utf8Width for a scalar. Test first, last and invalid positions including the middle of a surrogate pair.
 
@@ -136,9 +136,9 @@ In patterns/search.ts search from a checked position without slicing away prior 
 
 ### Letter case and text search
 
-In text/letters.ts apply Unicode 17 full default casing to the original scalar stream. Generate the changed characters, Cased and Case_Ignorable ranges from the compiler's scripts/unicode.mjs using common/scripts/unicode.mjs. Keep letter data separate from pattern data. Text/tables.ts reads the shared four-digit base-36 format and tests inclusive range rows for both. Do not use locale or normalization. For capital sigma on lowercasing, skip case-ignorable characters on both sides. Write final sigma only after a cased character with no following cased character. One input scalar may yield several output scalars. Select a complete native operation where available.
+In private text/letters.ts apply Unicode 17 full default casing to the original scalar stream. Generate the changed characters, Cased and Case_Ignorable ranges from the compiler's scripts/unicode.mjs using common/scripts/unicode.mjs. Keep letter data separate from pattern data. Text/tables.ts reads the shared four-digit base-36 format and tests inclusive range rows for both. Do not use locale or normalization. For capital sigma on lowercasing, skip case-ignorable characters on both sides. Write final sigma only after a cased character with no following cased character. One input scalar may yield several output scalars. Select a complete native operation where available.
 
-In text/search.ts keep source boundaries as Position. Check a supplied starting position even for an empty needle. After matches the prefix at a position. StartsWith and endsWith compare a prefix and suffix by scalar. For substring search prepare only the needle as scalars and lengths of proper prefix suffixes. Follow those lengths on mismatch. A hit records both native boundaries. The next overlapping candidate is needed for findLast. Empty text matches immediately and last at end. Split and replaceAll consume a nonempty separator from left to right without overlap. Keep empty pieces at both ends and between neighbors. Insert the replacement literally. An empty separator raises the language error. No search here calls a built-in substring search.
+In private text/search.ts keep source boundaries as Position. Check a supplied starting position even for an empty needle. After matches the prefix at a position. StartsWith and endsWith compare a prefix and suffix by scalar. For substring search prepare only the needle as scalars and lengths of proper prefix suffixes. Follow those lengths on mismatch. A hit records both native boundaries. The next overlapping candidate is needed for findLast. Empty text matches immediately and last at end. Split and replaceAll consume a nonempty separator from left to right without overlap. Keep empty pieces at both ends and between neighbors. Insert the replacement literally. An empty separator raises the language error. No search here calls a built-in substring search.
 
 Check scalar expansion, supplementary case, final sigma across ignorable marks, canonical differences, overlapping hits, an empty needle, a foreign position, empty ends, repeated separators and a literal dollar in a replacement.
 

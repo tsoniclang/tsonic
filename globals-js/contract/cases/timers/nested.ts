@@ -86,7 +86,7 @@ function nested(done: ReadableStreamDefaultController): void {
                 const fired = copy(lock.value.timer);
                 if (fired === null) throw new Error("missing timeout");
                 fired.refresh();
-                if (fired.hasRef() || fired.cancelled()) throw new Error("refreshed completed timeout");
+                if (fired.hasRef() || fired.cancelled() || !fired.isClosed()) throw new Error("refreshed completed timeout");
             }
             console.log("inner timeout");
             rearm(finish, 2);

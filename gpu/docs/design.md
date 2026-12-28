@@ -9,7 +9,7 @@ never owns host storage and never unwinds. This package owns the device
 operations, all feature and launch checks, queue order and resource lifetime.
 The [kernel side](kernel.md) describes the operations of a thread.
 
-The npm dependency `@tsonic/simd` supplies the vector and mask re-exports of `gpu:core`.
+Vector clients depend on `@tsonic/simd` directly. The host and kernel use the same declarations.
 The npm package installs `src`, `tsonic.json` and `pixi.toml`. Both targets
 read the same `gpu:` modules, declaration rules and private module list.
 The Mojo target checks the selected device dependencies against the

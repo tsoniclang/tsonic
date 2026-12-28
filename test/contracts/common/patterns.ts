@@ -86,7 +86,7 @@ function characters(): void {
     const boundary: borrow<Atom> = p.choices[0].terms[1].atom;
     switch (boundary) {
         case is<Boundary>:
-            if (boundary.kind !== "b".code) throw new Error("word");
+            if (boundary.kind !== char("b").code) throw new Error("word");
         default: throw new Error("boundary");
     }
 }

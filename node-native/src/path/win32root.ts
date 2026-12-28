@@ -31,19 +31,19 @@ export class Share {
 
 export function isSeparator(code: uint32 | null): boolean {
     const found = code ?? 0;
-    return found === "/".code || found === "\\".code;
+    return found === char("/").code || found === char("\\").code;
 }
 
 export function isDriveLetter(code: uint32 | null): boolean {
     const found = code ?? 0;
-    return (found >= "A".code && found <= "Z".code) || (found >= "a".code && found <= "z".code);
+    return (found >= char("A").code && found <= char("Z").code) || (found >= char("a").code && found <= char("z").code);
 }
 
 // The place behind the first character, or the end.
 export function after(path: string, place: Position): Position { return place.next() ?? path.end; }
 
 export function startsWithDrive(path: string): boolean {
-    return isDriveLetter(path.start.code) && (after(path, path.start).code ?? 0) === ":".code;
+    return isDriveLetter(path.start.code) && (after(path, path.start).code ?? 0) === char(":").code;
 }
 
 export function shareOf(path: string): Share | null {

@@ -34,7 +34,7 @@ export class Walk {
         let end = pattern.end;
         while (end !== start) {
             const before = end.previous() ?? start;
-            if ((before.code ?? 0) !== "/".code) break;
+            if ((before.code ?? 0) !== char("/").code) break;
             end = before;
         }
         this.foldersOnly = end !== pattern.end;

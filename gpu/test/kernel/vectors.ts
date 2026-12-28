@@ -1,6 +1,6 @@
 import { bfloat16 } from "lang:numbers";
-import { Gpu, Vector } from "gpu:core";
-import { Vector as CpuVector } from "@tsonic/simd";
+import { Gpu } from "gpu:core";
+import { Vector } from "@tsonic/simd";
 
 function host(): void {
     let input: float32[4] = [1, 2, 3, 4];
@@ -24,7 +24,7 @@ export async function main(): Task<void> {
     host();
     const gpu = await Gpu.first();
     if (gpu === null) return;
-    const a = CpuVector.load<float32, 4>([1, 2, 3, 4], 0);
+    const a = Vector.load<float32, 4>([1, 2, 3, 4], 0);
     const b = new Vector<float32, 4>(2);
     const input = gpu.buffer<Vector<float32, 4>>([a, b]);
     const output = gpu.empty<float32>(2);

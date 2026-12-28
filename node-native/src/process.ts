@@ -15,7 +15,8 @@ import { endProgram } from "common:process/status";
 import { eventOwner, endingListener, failureListener, warningListener, removal } from "./events/registry";
 import { queueWarning } from "./events/warning";
 export { ReadStream, WriteStream } from "./process/streams";
-import { arch as architecture, platform as systemPlatform } from "./os";
+import { arch as architecture } from "common:process/machine";
+import { platformName as systemPlatform } from "./system/host";
 import { CpuUsage, ResourceUsage, WarningOptions } from "./process/values";
 export { CpuUsage, ResourceUsage, WarningOptions } from "./process/values";
 

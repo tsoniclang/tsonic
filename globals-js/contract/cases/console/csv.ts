@@ -43,16 +43,16 @@ function parse(text: string): Table {
         at = at.next() ?? text.end;
         if (code === null) break;
         if (quoted) {
-            if (code !== "\"".code) cell += string.fromCode(code) ?? "";
+            if (code !== char("\"").code) cell += string.fromCode(code) ?? "";
             else if (at.after("\"") !== null) {
                 cell += "\"";
                 at = at.next() ?? text.end;
             } else quoted = false;
-        } else if (code === "\"".code) quoted = true;
-        else if (code === ",".code) {
+        } else if (code === char("\"").code) quoted = true;
+        else if (code === char(",").code) {
             row.add(cell);
             cell = "";
-        } else if (code === "\n".code) {
+        } else if (code === char("\n").code) {
             row.add(cell);
             cell = "";
             rows.add(move(row));

@@ -152,19 +152,19 @@ export function toNamespacedPath(path: string): string {
     if (path.isEmpty) return path;
     const resolved = resolve(path);
     const first = resolved.start.code ?? 0;
-    if (first === "\\".code) {
+    if (first === char("\\").code) {
         const second = after(resolved, resolved.start);
-        if ((second.code ?? 0) === "\\".code) {
+        if ((second.code ?? 0) === char("\\").code) {
             const third = after(resolved, second);
             const code = third.code;
-            if (code !== null && code !== "?".code && code !== ".".code) {
+            if (code !== null && code !== char("?").code && code !== char(".").code) {
                 return "\\\\?\\UNC\\" + resolved.slice(third);
             }
         }
     } else if (startsWithDrive(resolved)) {
         const second = after(resolved, resolved.start);
         const third = after(resolved, second);
-        if ((third.code ?? 0) === "\\".code) return "\\\\?\\" + resolved;
+        if ((third.code ?? 0) === char("\\").code) return "\\\\?\\" + resolved;
     }
     return resolved;
 }
@@ -188,7 +188,7 @@ function driveFolder(device: string): string {
     const second = after(folder, folder.start);
     const third = after(folder, second);
     const start = folder.slice(folder.start, third);
-    if (start.lower() !== device.lower() && (third.code ?? 0) === "\\".code) return device + "\\";
+    if (start.lower() !== device.lower() && (third.code ?? 0) === char("\\").code) return device + "\\";
     return folder;
 }
 

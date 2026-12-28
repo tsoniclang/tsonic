@@ -62,7 +62,7 @@ function protocolEnd(text: string): Position {
     let at = text.start;
     while (at !== text.end) {
         const c = at.code ?? 0;
-        if (c === ":".code && at !== text.start) return at.next() ?? text.end;
+        if (c === char(":").code && at !== text.start) return at.next() ?? text.end;
         if (!(c >= 65 && c <= 90) && !(c >= 97 && c <= 122) && !(c >= 48 && c <= 57)
             && c !== 43 && c !== 45 && c !== 46) break;
         at = at.next() ?? text.end;

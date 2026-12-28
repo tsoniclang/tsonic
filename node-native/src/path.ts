@@ -110,7 +110,7 @@ function partStart(path: string, end: Position): Position {
     let place = end;
     while (true) {
         const before = place.previous();
-        if (before === null || (before.code ?? 0) === "/".code) return place;
+        if (before === null || (before.code ?? 0) === char("/").code) return place;
         place = before;
     }
 }
@@ -143,7 +143,7 @@ function trimmed(path: string): Position {
     let place = path.end;
     while (true) {
         const before = place.previous();
-        if (before === null || (before.code ?? 0) !== "/".code) return place;
+        if (before === null || (before.code ?? 0) !== char("/").code) return place;
         place = before;
     }
 }

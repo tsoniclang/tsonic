@@ -1,6 +1,12 @@
 import { URL, URLSearchParams, URLSearchParamsEntry } from "js:url";
 import { console } from "js:console";
 export function main(): void {
+    const owner = new URL("https://example.org/?a=1&a=2", null);
+    const view = owner.searchParams();
+    view.delete("a", "1");
+    if (view.has("a", "1") || !view.has("a", "2") || owner.search() !== "?a=2") throw new Error("live delete");
+    owner.setSearch("?b=3");
+    if (view.get("b") !== "3") throw new Error("live assignment");
     let url = new URL("../here?a=0", "https://example.org/start/");
     url.searchParams().append("a", "two words");
     console.log(url.href());

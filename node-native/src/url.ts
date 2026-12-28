@@ -11,8 +11,8 @@ export { HttpUrlOptions, LegacyUrl } from "./url/parts";
 export function domainToASCII(domain: string): string {
     const input = cleaned(domain, false);
     let end: uint32 = 0;
-    while (end < input.count && input[end] !== "/".code && input[end] !== "\\".code &&
-        input[end] !== "?".code && input[end] !== "#".code) end += 1;
+    while (end < input.count && input[end] !== char("/").code && input[end] !== char("\\").code &&
+        input[end] !== char("?").code && input[end] !== char("#").code) end += 1;
     return parseHost(input.slice(0, end), false) ?? "";
 }
 

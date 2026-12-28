@@ -3,7 +3,7 @@
 [Part 29](https://github.com/tsoniclang/tsonic/blob/main/spec/current/lld/target-access/29-simd.md)
 owns the public contract. The ordinary package `@tsonic/simd` exports
 Vector, Mask and nine whole-number functions from `src/index.ts`.
-`gpu:core` re-exports the same two types. CPU use requires no GPU or
+A GPU kernel uses these same two types. CPU use requires no GPU or
 MAX library. Both classes are Plain and ImplicitlyCopyable.
 
 ## 1. Operations over lane snapshots
