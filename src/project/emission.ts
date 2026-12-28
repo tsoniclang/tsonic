@@ -31,12 +31,15 @@ import { filePath, moduleName, modules } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
 import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
-import { Module, Notice } from "../tree/item.js";
+import { Driver, DriverCall, DriverEntries, Module, Notice } from "../tree/item.js";
 import { Tree } from "../tree/tree.js";
 import { RustFile } from "./files.js";
 import { RustExport, RustManifest } from "./manifest.js";
 import { startModule } from "./start.js";
-import { routineNames } from "../selection/members.js";
+import type { InstanceId } from "@core/storage/key";
+import type { ExecutorPlan } from "@program/targets/selection/executor";
+import { arrowPath } from "../selection/names.js";
+import { routinePath, routineNames } from "../selection/members.js";
 
 export class RustProject {
     readonly files: List<RustFile>;
@@ -87,7 +90,6 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     let types = emitTypes(program, layout, structs);
     if (is<Refusal>(types)) return refused(types);
     recordLazy(layout, types);
-    const selected = modules(program, layout.selection);
     let files = createList<RustFile>();
     let paths = createList<string>();
     let manifest = new RustManifest(program.main !== null, move(paths), createList<RustExport>());
@@ -100,21 +102,18 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         appendRow(manifest.files, "fault.rs");
         types.fault = move(fault);
     }
+    if (executor !== null) {
+        const driver = driverOf(layout, executor);
+        if (driver === null) return refused(new Refusal("RUST_LINK", "Incompatible executor callback representation", null));
+        root.driver = driver;
+    }
     notices(root, program, layout);
     for (let i: uint32 = 0; i < providers.externals.count(); i += 1) {
         const reason = foreign(root, new Forms(program, layout), providers.externals.at(i), options.links, rowAt(links, i));
         if (reason !== null) return refused(reason);
     }
-    for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
-        const file = rowAt(selected, i);
-        const tree = emitModule(program, file, layout);
-        if (is<Refusal>(tree)) return refused(tree);
-        patterns(root, tree, program);
-        const path = filePath(file.id);
-        root.items.add(new Module(moduleName(file.id), path));
-        appendRow(manifest.files, path);
-        appendRow(files, new RustFile(path, printModule(tree, null), concat(moduleName(file.id), "::"), tree, root));
-    }
+    const missing = addModules(program, layout, root, manifest, files);
+    if (missing !== null) return refused(missing);
     if (structs.exposed !== 0 || structs.sequences.count() !== 0) manifest.types = exposeTypes(root, program, structs, layout, layout.selection.names);
     patterns(root, types, program);
     if (types.items.count() !== 0) {
@@ -128,6 +127,34 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     appendRow(manifest.files, start);
     appendRow(files, new RustFile(start, printModule(root, types), "", root, root));
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
+}
+
+function addModules(program: Program, layout: Layout, root: mut<Tree>, manifest: mut<RustManifest>,
+    files: mut<List<RustFile>>): Refusal | null {
+    const selected = modules(program, layout.selection);
+    for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
+        const file = rowAt(selected, i);
+        const tree = emitModule(program, file, layout);
+        if (is<Refusal>(tree)) return tree;
+        patterns(root, tree, program);
+        const path = filePath(file.id);
+        root.items.add(new Module(moduleName(file.id), path));
+        appendRow(manifest.files, path);
+        appendRow(files, new RustFile(path, printModule(tree, null), concat(moduleName(file.id), "::"), tree, root));
+    }
+    return null;
+}
+
+function driverCall(layout: Layout, id: InstanceId): DriverCall {
+    return new DriverCall(routinePath(layout.routines.at(id)), layout.selection.failures.body(layout.selection.bodies.instance(id)));
+}
+
+function driverOf(layout: Layout, plan: ExecutorPlan): Driver | null {
+    if (!layout.environments.typed(plan.resumeType) || !layout.environments.typed(plan.endType)
+        || !layout.environments.typed(plan.offerType)) return null;
+    const entries = new DriverEntries(driverCall(layout, plan.enter), driverCall(layout, plan.stop),
+        driverCall(layout, plan.port), driverCall(layout, plan.post), driverCall(layout, plan.run));
+    return new Driver(entries, structPath(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType), arrowPath(plan.offerType));
 }
 
 function notices(root: mut<Tree>, program: Program, layout: Layout): void {

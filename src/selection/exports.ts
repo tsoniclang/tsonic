@@ -26,10 +26,8 @@ export class Selected {
 
 export function selectExports(program: Program, options: RustOptions): Selected | Refusal {
     let reports = new Reports();
-    let requests = reports.request(program, options.report);
+    const requests = reports.request(program, options.report, options.executor);
     if (is<Refusal>(requests)) return requests;
-    const executor = options.executor;
-    if (executor !== null) requests.executor(executor);
     const result = selectWithProviders(program, options.entries, requests);
     if (is<ProviderIssue>(result)) return new Refusal("RUST_LINK", result.reason, null);
     if (is<SelectionIssue>(result)) {

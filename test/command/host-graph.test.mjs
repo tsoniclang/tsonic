@@ -45,6 +45,11 @@ function supplier(dir) {
         } },
         dependencies: { "@tsonic/common": "0.3.0" }
     }));
+    sourceFiles(write);
+    run(dir, "cargo", "generate-lockfile", "--offline");
+}
+
+function sourceFiles(write) {
     const exports = { "src/main.ts": ["pair", "guard", "architecture", "stamp"] };
     if (process.platform === "linux" && process.arch === "x64") {
         exports["src/priority.ts"] = ["priority"];
@@ -79,7 +84,6 @@ export type Pair = { owner: uint32, pid: uint32 };
 export function pair(): Pair { return { owner: unsafe(() => getuid()), pid: id() }; }
 export function guard(n: uint32): uint32 { if (n === 0) throw new Error("zero"); return n; }
 `);
-    run(dir, "cargo", "generate-lockfile", "--offline");
 }
 
 test("the reader sees native signatures and shared type ids in the emitting compiler", {
@@ -103,6 +107,10 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
     assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
     assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
+    assert.match(emitted, /#\[forbid\(unsafe_code\)\]\s+mod tsonic_driver \{/);
+    assert.match(emitted, /impl Wake for Right/);
+    assert.match(emitted, /close_frame\(Pin::as_mut\(&mut future\), release\)/);
+    assert.ok(!operations.some(row => ["enter", "stop", "port", "post", "run"].includes(row.name)));
     const pair = operations.find(row => row.name === "pair");
     const guard = operations.find(row => row.name === "guard");
     assert.equal(guard.fails, true);

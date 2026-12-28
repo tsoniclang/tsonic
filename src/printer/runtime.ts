@@ -154,8 +154,15 @@ function endpoint(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     }
 }
 
+export function damaged(out: mut<Writer>, message: string): void {
+    out.text("{ use std::io::Write; let _ = writeln!(std::io::stderr(), \"{}\", ");
+    out.text(message);
+    out.text("); std::process::abort() }");
+}
+
 export function runtimeExpression(out: mut<Writer>, tree: Tree, row: RuntimeOperation): void {
     if (row.key === "target.linux") out.text("cfg!(target_os = \"linux\")");
+    else if (row.key === "failure.damaged") damaged(out, concat(argument(tree, row, 0), ".as_str()"));
     else if (row.key === "loop.idle") {
         out.text("{ tsonic_runtime::start::require(");
         quote(out, row.site);
