@@ -658,3 +658,42 @@ export function main(): void { ${active ? "value();" : ""} }
     assert.match(used.errors, /src\/main\.ts:4:\d+ MOJO_LINK this target has no safe value for the whole process/);
     assert.equal(existsSync(join(at, "out/mojo/start.mojo")), false);
 });
+
+test("a checked pointer cast uses the closed element and preserves the address", () => {
+    const at = placed("address-cast", "test/command/hello", []);
+    writeFileSync(join(at, "src/address.ts"), `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+    asType<U extends Plain>(): Address<U>;
+    next(n: int64): Address<T>;
+    fetch(): T;
+}
+`);
+    const operation = { fails: false, reenters: false, thread: "any", receiver: {}, inputs: [] };
+    const types = [{ takes: "any" }];
+    writeFileSync(join(at, "src/address.rules.json"), JSON.stringify({
+        Address: { runtime: "pointer.Pointer", category: "handle", identity: true, sendable: false, shareable: false, types },
+        "Address.asType": { ...operation, runtime: "pointer.cast", types, requires: "nothing" },
+        "Address.next": { ...operation, runtime: "pointer.offset", inputs: [{}], requires: { text: "Stay within one block or at its end." } },
+        "Address.fetch": { ...operation, runtime: "pointer.read", requires: { text: "Read one aligned live initialized element." } }
+    }));
+    const source = `import { Address } from "./address";
+function end(first: Address<uint32> | null): Address<uint32> | null {
+    if (first === null) return null;
+    const bytes = first.asType<uint8>();
+    const past = unsafe(() => bytes.next(4));
+    return past.asType<uint32>();
+}
+export function main(): void { if (end(null) !== null) throw new Error("unexpected address"); }
+`;
+    const entry = join(at, "src/main.ts");
+    writeFileSync(entry, source);
+    const result = builtBy(at);
+    assert.equal(result.code, 0, result.errors);
+    const output = readFileSync(join(at, "out/mojo/tsonic_program/project/main.mojo"), "utf8");
+    assert.deepEqual([...output.matchAll(/\.unsafe_bitcast\[(\w+)\]\(\)|\.unsafe_offset\(/g)].map(m => m[1] ?? "offset"),
+        ["UInt8", "offset", "UInt32"]);
+    assert.doesNotMatch(output, /unsafe_origin_cast|unsafe_from_address|unsafe_take_pointee|unsafe_write/);
+    writeFileSync(entry, source.replace("return past.asType<uint32>();", "past.fetch(); return past.asType<uint32>();"));
+    const denied = run(at, "check");
+    assert.notEqual(denied.code, 0);
+    assert.match(denied.errors, /UNSAFE01/);
+});

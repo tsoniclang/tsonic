@@ -1,12 +1,14 @@
 // Lowering §22. Only shared, checked runtime roles arrive here.
-import type { IdList } from "@base/identity/list";
+import { IdList } from "@base/identity/list";
 import type { ExternalId } from "@core/storage/key";
 import { Error, type mut } from "@platform/core";
 import { faultFile } from "../../runtime/files.js";
-import type { Expression } from "../../tree/expression.js";
+import { type Expression, Member } from "../../tree/expression.js";
+import type { Type } from "../../tree/type.js";
+import { valueType } from "../types/typing.js";
 import { intrinsicInt } from "../../tree/intrinsic.js";
 import { plainType } from "../../layout/shape.js";
-import { type ExpressionId, invoke, invoke1, load, method0, method1, reference, typeValue } from "../frame/expression.js";
+import { type ExpressionId, invoke, invoke0, invoke1, load, method0, method1, reference, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 
 // Lowering §23.2. A damaged installation is outside the catchable failure route.
@@ -29,6 +31,16 @@ export function runtimeExpression(link: mut<Link>, id: ExternalId, role: string,
         return method0(link.tree, name, "is_linux");
     }
     const signature = link.program.external(id).signature;
+    if (role === "pointer.cast") {
+        // §22.1.1. The closed return type fixes the new element. The native operation
+        // changes neither address nor origin and makes no access to the pointee.
+        const element = link.program.types.argument(signature.result, 0);
+        let argumentsList = new IdList<Type>();
+        argumentsList.append(valueType(link, element));
+        const types = link.tree.types.run(argumentsList);
+        const method = link.tree.expressions.add(new Member(given.at(0), "unsafe_bitcast", types));
+        return invoke0(link.tree, method);
+    }
     if (role === "pointer.read") {
         const element = load(link.tree, given.at(0), false);
         if (plainType(link.program, signature.result)) return element;
