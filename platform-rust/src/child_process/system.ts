@@ -27,7 +27,9 @@ function collect(pid: int32, blocking: boolean): int32 | null {
         if (result === 0) return null;
         if (result < 0) {
             const error = IoError.last_os_error();
-            if (error.raw_os_error() === EINTR) continue;
+            const code = error.raw_os_error();
+            if (code === null) throw move(error);
+            if (code === EINTR) continue;
             throw move(error);
         }
         if (WIFEXITED(status)) return WEXITSTATUS(status);
@@ -56,7 +58,9 @@ class Child {
         const pid = this.pid;
         if (unsafe(() => kill(pid, number)) === 0) return true;
         const error = IoError.last_os_error();
-        if (error.raw_os_error() === ESRCH) return false;
+        const code = error.raw_os_error();
+        if (code === null) throw move(error);
+        if (code === ESRCH) return false;
         throw move(error);
     }
 
@@ -110,7 +114,9 @@ function monitor(pid: int32, child: mut<Child>): File {
         const result = unsafe(() => syscall(SYS_pidfd_open, pid, 0));
         if (result < 0) {
             const error = IoError.last_os_error();
-            if (error.raw_os_error() === ESRCH && child.finished()) return exited();
+            const code = error.raw_os_error();
+            if (code === null) throw move(error);
+            if (code === ESRCH && child.finished()) return exited();
             throw move(error);
         }
         return unsafe(() => File.from_raw_fd(int32(result)));
@@ -126,7 +132,9 @@ function monitor(pid: int32, child: mut<Child>): File {
         event.fflags = NOTE_EXIT;
         if (unsafe(() => kevent(fd, event, 1, null, 0, null)) < 0) {
             const error = IoError.last_os_error();
-            if (error.raw_os_error() === ESRCH && child.finished()) return exited();
+            const code = error.raw_os_error();
+            if (code === null) throw move(error);
+            if (code === ESRCH && child.finished()) return exited();
             throw move(error);
         }
         if (child.finished()) return exited();

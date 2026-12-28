@@ -63,6 +63,7 @@ export function listen(port: Endpoint, backlog: int32): void {
 
 function blocked(error: IoError): boolean {
     const code = error.raw_os_error();
+    if (code === null) return false;
     return code === EAGAIN || code === EWOULDBLOCK;
 }
 
@@ -86,6 +87,7 @@ export function connect(port: Endpoint, address: Address): boolean {
     if (unsafe(() => connectFd(fd, native.value, native.length)) === 0) return true;
     const error = IoError.last_os_error();
     const code = error.raw_os_error();
+    if (code === null) throw move(error);
     if (code === EINPROGRESS || code === EALREADY) return false;
     throw move(error);
 }

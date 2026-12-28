@@ -77,6 +77,7 @@ function sendRights(port: Lease, data: Slice<uint8>, rights: Slice<Lease>): uint
         if (result >= 0) return uint32(result);
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
+        if (code === null) throw move(error);
         if (code === EINTR) continue;
         if (code === EAGAIN || code === EWOULDBLOCK) return 0;
         if (code === EPIPE) return null;
@@ -97,7 +98,8 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
     if (count === 0) throw new Error("EINVAL: Empty worker receive request");
     const fd = port.descriptor();
     const width = uint32(size_of<int32>());
-    const space: uint32 = linux() ? unsafe(() => CMSG_SPACE(253 * width)) : 65536;
+    let space: uint32 = 65536;
+    if (linux()) space = unsafe(() => CMSG_SPACE(253 * width));
     let control = controlArea(space);
     let descriptors: int32[] = [];
     descriptors.resize(space / width, 0);
@@ -111,7 +113,8 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
     message.msg_iov = payload;
     message.msg_iovlen = 1;
     message.msg_control = control.slice(0);
-    const flags = linux() ? MSG_CMSG_CLOEXEC : 0;
+    let flags: int32 = 0;
+    if (linux()) flags = MSG_CMSG_CLOEXEC;
     while (true) {
         if (linux()) message.msg_controllen = uint64(space);
         else message.msg_controllen = space;
@@ -119,6 +122,7 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
         if (result < 0) {
             const error = IoError.last_os_error();
             const code = error.raw_os_error();
+            if (code === null) throw move(error);
             if (code === EINTR) continue;
             if (code === EAGAIN || code === EWOULDBLOCK) return null;
             throw move(error);

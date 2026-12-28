@@ -18,7 +18,9 @@ export type Event = {
 };
 
 export function notifications(): File {
-    const fd = linux() ? unsafe(() => inotify_init1(IN_NONBLOCK | IN_CLOEXEC)) : unsafe(() => kqueue());
+    let fd: int32;
+    if (linux()) fd = unsafe(() => inotify_init1(IN_NONBLOCK | IN_CLOEXEC));
+    else fd = unsafe(() => kqueue());
     if (fd < 0) throw IoError.last_os_error();
     const file = unsafe(() => File.from_raw_fd(fd));
     if (!linux()) {
@@ -57,7 +59,9 @@ export function unsubscribe(fd: int32, key: int32): void {
         if (unsafe(() => inotify_rm_watch(fd, key)) < 0) {
             const error = IoError.last_os_error();
             // A deleted inode can already have been removed by the kernel.
-            if (error.raw_os_error() !== EINVAL) throw move(error);
+            const code = error.raw_os_error();
+            if (code === null) throw move(error);
+            if (code !== EINVAL) throw move(error);
         }
     }
 }
@@ -84,6 +88,7 @@ export function nextEvent(fd: int32): Event | null {
             if (count < 0) {
                 const error = IoError.last_os_error();
                 const code = error.raw_os_error();
+                if (code === null) throw move(error);
                 if (code === EAGAIN || code === EWOULDBLOCK) return null;
                 if (code === EINTR) continue;
                 if (code !== EINVAL || capacity === maximum) throw move(error);
@@ -112,7 +117,9 @@ export function nextEvent(fd: int32): Event | null {
             const count = unsafe(() => kevent(fd, null, 0, item, 1, zero));
             if (count < 0) {
                 const error = IoError.last_os_error();
-                if (error.raw_os_error() === EINTR) continue;
+                const code = error.raw_os_error();
+                if (code === null) throw move(error);
+                if (code === EINTR) continue;
                 throw move(error);
             }
             if (count === 0) return null;

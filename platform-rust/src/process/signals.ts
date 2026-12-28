@@ -68,6 +68,7 @@ function drain(fd: int32): void {
         if (count === 0) throw new Error("Signal pipe closed");
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
+        if (code === null) throw move(error);
         if (code === EINTR) continue;
         if (code === EAGAIN || code === EWOULDBLOCK) return;
         throw move(error);

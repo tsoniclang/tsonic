@@ -71,7 +71,9 @@ export function priority(pid: int32, value: int32 | null): int32 {
     const result = unsafe(() => getpriority(PRIO_PROCESS, process));
     if (result === -1) {
         const error = IoError.last_os_error();
-        if (error.raw_os_error() !== 0) throw move(error);
+        const code = error.raw_os_error();
+        if (code === null) throw move(error);
+        if (code !== 0) throw move(error);
     }
     return result;
 }
