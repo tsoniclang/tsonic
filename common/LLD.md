@@ -114,6 +114,14 @@ In text/search.ts keep source boundaries as Position. Check a supplied starting 
 
 Check scalar expansion, supplementary case, final sigma across ignorable marks, canonical differences, overlapping hits, an empty needle, a foreign position, empty ends, repeated separators and a literal dollar in a replacement.
 
+### Sequence requests
+
+In sequences/requests.ts one Requests belongs to the owner of one producer. It starts available, before the first request. Admit only one outstanding request. A busy result leaves further requests to the caller's queue. A terminal producer reports exhaustion. A successful item answer consumes the request and admits a later one. Exhaustion or failure consumes the request and the producer. Closing consumes the producer once even before first request. Commit the terminal state before any cleanup, including one that fails. A repeated close does no work. A delivery after close belongs to the closing path and may never reach a consumer. Give each admitted request one physical completion.
+
+The gate owns admission and disposal only. The checked frame owns the continuation, the value, its ready place and the selected close route. Do not track a second presence flag, program counter, task queue or list of cleanup actions. A request enters the existing Request edge at Start or Yield. While a producer waits internally its request stays outstanding. The producer stores an item before notification. The winner takes that ready item once. Closing enters the current closed edge, including Start.closed on a cold producer. Yield.closed tests Frame.ready and ends any unread item before continuing the original cleanup. The frame handles failures through its recorded edges. Use a target's own protocol where complete.
+
+Exercise the common gate with the same events for a synchronous and a suspended reply. Check no advance on construction or cold close, no second request while busy, no prefetch, repeated close including after a failed end, exhaustion, failure, unread and delivered items and a late answer. Test the JavaScript cold close with the emitted iterator as well.
+
 ### Proof
 
 Test independent expected answers at the boundaries and their immediate neighbors, exact signs, significant leading zeroes, supplementary characters, whitespace exceptions, empty strings and foreign positions. Run the same ets inputs through the source checker and selected target. The source checker executes the compile-time assertions. A failed target case or missing paired measurement keeps the previous implementation in place. No new handwritten native test code.
