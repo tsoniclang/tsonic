@@ -499,8 +499,14 @@ on every exit including registration failure.
 * task.background transfers the same Flow into the existing background
   listener. A returned stop function targets just that live work. Calling
   it closes once. Discarding it does nothing. Completed failures go to
-  Loop.Reject. task.uncaught and task.microtask use this listener and the
-  existing owner queue respectively.
+  Loop.Reject. task.microtask uses the existing owner queue.
+* task.uncaught transfers the owned fault to the current Loop. Before
+  lending it to a listener use the same exclusive mark as failure.claim
+  (part 6 §18). Offer once with the task flag clear. Preserve an already
+  offered or refused report for the thread exit. A handler failure takes
+  its place without a recursive offer. Return to the calling listener
+  dispatch on all three paths. Keep the original origin and detail when
+  the report escapes.
 * task.spawn moves the input and operation into one worker. Deliver the
   answer to one dispatcher recipient. Closing the wait revokes delivery
   without waiting for the worker. End a late output once with its policy.

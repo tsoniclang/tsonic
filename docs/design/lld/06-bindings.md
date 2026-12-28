@@ -231,6 +231,16 @@ absent. Use field positions from shared 24 §2 and the emitted names.
 Check a renamed provider, non-source union order, absence, integer
 zero, empty string, rethrow, and a real failed service operation.
 
+Bind failure.claim under the same runtime selection rule (§16). Use
+the checked mutable input to set the offered field at position 2 on
+the saved report itself. For a fault without a saved report the mark
+lives directly on the fault. Emit the mark access for a claim even in
+a program without a host failure factory. Select exactly one location
+per instance. Exclusive access makes an ordinary Boolean sufficient.
+Return true exactly on the transition from clear to set. Neither invoke
+a handler nor replace the fault. Check a fresh ordinary error, repeated
+access, rethrow, preserved host detail and independent equal messages.
+
 ## 19. Local endpoint and lease
 
 Bind checked roles on nominal handle and platform owner declarations.
