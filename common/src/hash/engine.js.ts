@@ -1,1 +1,1 @@
-export { Engine, equal } from "platform:hash";
+export { Engine } from "platform:hash";
