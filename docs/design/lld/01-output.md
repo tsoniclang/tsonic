@@ -424,7 +424,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | `unicode` | tables of Unicode 17.0: white space, case, properties | |
 | `text` | static or counted UTF-8, comparison, join and extension | |
 | `needle` | search by one scalar or a text | text |
-| `words` | trim, case, counts, bytes and characters | text, needle, unicode, list |
+| `words` | trim, case, comparison, bytes and characters | text, unicode, list |
 | `split` | split, separated join and text replacement | text, needle, list, fault |
 | `position` | source-relative Position and search | text, needle, list, fault |
 | `pattern`, `pattern_steps`, `pattern_search` | [part 4](04-functions.md#13-regular-expressions) | `text`, `position`, `unicode`, `fault` |

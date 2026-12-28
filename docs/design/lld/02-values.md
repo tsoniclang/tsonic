@@ -161,14 +161,18 @@ For positive N use `[T; N]` in place.
 
 ## 6. Lists and slices
 
-A list is a Vec. A slice uses the loan forms of part 3. No element borrow grants ownership of a Vec header. Preserve the checked backing, live range and permissions when the slice is stored. For `save(xs.slice(i,j))` a tied argument may use `save(&xs[i..j])` after the checks if xs survives every retained access. An adapter-local copy is invalid if the receiver can see later writes. A foreign length does not authorize access to spare capacity. A transfer ends the old claim once.
+Choose the list representation once in layout. Use shared part 24 §3, `storage(program, selected)`. For a whole list obtain the node with `selected.loans.nodes.slot(body, slot)`, its group with `group(node)`, then its requirements with `needs(group)`. No answer, or null for Unknown, needs a general Vec. Never repeat the group analysis in Rust.
+
+Only a known group without lengthChange, capacity or removal can use a fixed representation. Require an exact extent uniform across all constructions for an array. For a borrowed input with a matching interval use a slice with the read or change right of that input. Respect both readProjection and changeProjection in every member. The group grants no access, reuse, or change in ABI. Whole transfers and direct calls use the same selected representation. Maps, sets and text retain the general representation in the absence of specific evidence.
+
+A slice uses the loan forms of part 3. No element borrow grants ownership of a Vec header. Preserve the checked backing, live range and permissions when the slice is stored. For `save(xs.slice(i,j))` a tied argument may use `save(&xs[i..j])` after the checks if xs survives every retained access. An adapter-local copy is invalid if the receiver can see later writes. A foreign length does not authorize access to spare capacity. A transfer ends the old claim once.
 
 | Operation | Output |
 | --- | --- |
-| `count` | `list.len() as u32` |
-| `add` | `list::add` checks growth before `push` |
+| `count` | Use `list.len() as u32` under the count invariant. Where native lengths can enter unchecked, use `list::count(list.len())` to enforce the limit. |
+| `add` | `push` with a proved growth bound and sufficient room. Otherwise `list::add` checks for terminal exhaustion before push, including zero-sized elements. |
 | `reserve(n)` | For `n > capacity` call `reserve(n - len)` once. The request is total room and the count does not change. |
-| `insert(i, x)` | `insert`. Core has the check `i <= count` before it. |
+| `insert(i, x)` | `insert`. Preserve the earlier Core check `i <= count` and enforce the same growth limit as add. |
 | append of a `Slice<T>` | `spread_slice` of the runtime: `extend_from_slice` |
 | owned append | `spread_list` moves the Vec into an empty, unallocated destination. `[...move(xs)]` keeps the allocation. Otherwise append elements. |
 | fresh allocation for a literal | For a single leading spread request exactly `extent + extra` slots per part 0, Capacity and cost. Keep spare capacity on reuse. |
@@ -176,7 +180,7 @@ A list is a Vec. A slice uses the loan forms of part 3. No element borrow grants
 | `remove(i)` | the check, then `remove(i)`, which moves the later elements down |
 | exchange(i,j) | both checks in order, then `xs.swap(i,j)` only for unequal indices |
 | `replace(place,value)` | `std::mem::replace` on the selected writable place, returning the displaced value |
-| clear, smaller resize | detach all removed elements first. Retain capacity. End them backwards via part 3, even after error. |
+| clear, smaller resize | Use `clear()` when there is no end to observe. Otherwise detach all removed elements first. Retain capacity. End them backwards via part 3, even after error. |
 | larger `resize` | borrow the fill value once, copy it once per new element, leave the old prefix in place |
 | `part`, `partToChange` | check both bounds before ordering, then borrow the selected slice |
 | an array or a list as a slice | `as_slice` on the place |
@@ -189,6 +193,8 @@ A list is a Vec. A slice uses the loan forms of part 3. No element borrow grants
 ## 7. Text and positions
 
 Use `&str` for a temporary observation, `String` for owned data and static text for literals. A retained range carries its original text and UTF-8 byte boundaries. Validate bytes once at ingress. Use a shared backing only for outstanding claims that need it. Use std storage and typed slices.
+
+Use the ordinary methods `is_empty`, `contains`, `starts_with` and `ends_with` on a borrowed receiver. A single literal scalar is a char. Borrow any other needle as `&str`, including a combining sequence or the empty text. Use the generic Needle trait only for operations that must also keep positions, split or replace. Use `len()` for bytes and `chars().count()` for scalar count with the same checked width conversion as a list. Keep the language whitespace predicate for trim and preserve the owner when the full text survives.
 
 For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Preserve input rights through the last read.
 

@@ -25,6 +25,8 @@ During conversion, list outstanding occurrences by file in the writer and runtim
 
 In the task cases check that the first poll occurs at Call, a retained failure reaches its later wait and an unread success ends once. Check selection with and without a shared immediate grant. A contained frame uses a local pin when no grant is available. Exercise a recursive wait, handoff, pending close and a move through a loop.
 
+Check direct methods for list count, pop and emptying storage against a client, including an empty pop. A releasing clear still visits every element in reverse order. For the direct text predicates cover both char and string arguments, including empty, combining and astral inputs. Retain source identity checks on count of a selected range.
+
 ## 1. Files
 
 | File | Owns | Excludes |
