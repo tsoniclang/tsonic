@@ -191,3 +191,24 @@ Keep each existing route until shared produces its replacement. Remove
 only the superseded responsibilities in mixed files. The SA gate exercises
 the closed fixtures and their malformed neighbors. The 1.10 cost gate
 belongs to the later class move with real producers.
+
+## S6. Library types and machine operations
+
+Shared build S6 replaces the special forms in parts 2 through 6. A
+package class uses its checked fields, variants, calls, loops, loans
+and release plan. Apply this rule to aliases and exports too. The
+following table replaces the corresponding entries above.
+
+| Library responsibility | Rust writer responsibility |
+| --- | --- |
+| Map, Set, Entry, Find, cursors and Index | Ordinary types, checked uint32 offsets, list and slice actions, Split and whole-place replacement |
+| Shared, Weak, Mutex, Guard and Atomic | Block, UnsafeCell, Word actions, static order, fence, ordinary drops and signed native calls |
+| Unknown | Normal variants and ordinary calls |
+| Position, string methods and properties | String storage and constants, comparisons, Join, character iteration, scalar codes, numeric formatting and Error |
+| RegExp, Match and groups | Ordinary calls to the factory selected by shared |
+
+Remove the corresponding representation, observation, call, loan,
+release, constant, export and runtime cases together. No writer test
+selects the old forms. Retain the independent task, worker, sequence,
+failure and native services and all runtime dependencies named by
+signed native files. List order remains a runtime check.
