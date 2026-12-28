@@ -351,21 +351,21 @@ For a loan, distinguish the cell holding the loan from the place it denotes. Ins
 
 ### Selecting the action
 
-Resolve the callee before deciding the input modes. Each argument, including an instance receiver, carries its selected use. `supportsCopy` checks implicit and explicit copies separately. The core declarations for `move` and `copy` determine their meaning, including through imports. Neither a method name nor a spelling in the backend makes that choice.
+Resolve the callee before deciding the input modes. Each argument, including an instance receiver, carries its selected use. `supportsCopy` checks implicit and explicit copies separately. The core declarations for `move` and `clone` determine their meaning, including through imports. Neither a method name nor a spelling in the backend makes that choice.
 
-An `@reference` object has one owner. A claim of `Copyable` or `ImplicitlyCopyable` gives CAP02 at the claim, related to `@reference`. The object cannot be copied implicitly. An explicit `copy` gives CAP04 at the operand, related to the callee.
+An `@reference` object has one owner. A claim of `Clone` or `Copy` gives CAP02 at the claim, related to `@reference`. The object cannot be copied implicitly. An explicit `clone` gives CAP04 at the operand, related to the callee.
 
 ```ts
 @reference class File {}
 function duplicate(x: File): File {
-    return copy(x);  // CAP04 at x, related to copy
+    return x.clone();  // CAP04 at x, related to copy
 }
 ```
 
 | Use | Action |
 | --- | --- |
 | Value of a named place in arithmetic, a return by value, an owned argument or an ordinary initializer | Copy when implicitly copyable. Require an explicit transfer otherwise |
-| Written `copy(p)` | Check explicit copy permission and emit `Copy` with the explicit transfer origin, distinct from an implicit copy |
+| Written `p.clone()` | Use the [selected copy](26-public-contracts.md#3-explicit-copy) and its actual effects. Only representation duplication is a simple `Copy` |
 | Written `move(p)` | Check that this place can be taken and use `Move` with the explicit transfer origin, even for a scalar |
 | Written `replace(p, v)` | Check `p` as for an input `mut<T>` and `v` as for `owned<T>`, and call `replace value` |
 | Fresh owned value | Hand over its temporary once |

@@ -6,8 +6,8 @@ The facts are shortened to what is special.
 
 **.NET.** The program uses `Write` and `Flush`:
 
-    export declare class Stream implements ImplicitlyCopyable { private constructor(); }
-    export declare class StreamWriter implements ImplicitlyCopyable {
+    export declare class Stream implements Copy { private constructor(); }
+    export declare class StreamWriter implements Copy {
         constructor(stream: Stream);
         constructor(path: string);
         Write(value: string): void;
@@ -28,15 +28,15 @@ The facts are shortened to what is special.
               slot: escapes result
     omitted   save: a loan goes to another input
 
-**Mojo.** `def each[T: Copyable, //, N: Int](items: List[T], mut count: Int64, var last: T)`:
+**Mojo.** `def each[T: Clone, //, N: Int](items: List[T], mut count: Int64, var last: T)`:
 
-    export declare function each<T extends Copyable, N extends comptime<int64>>(items: T[], count: mut<int64>, last: owned<T>): void;
+    export declare function each<T extends Clone, N extends comptime<int64>>(items: T[], count: mut<int64>, last: owned<T>): void;
     facts     fails no; count writes replace on success, none on failure; items and count escape no
 
 **JavaScript.** `statSync` of `"fs"`:
 
     export declare function statSync(path: string): Stats;
-    export declare class Stats implements ImplicitlyCopyable {
+    export declare class Stats implements Copy {
         private constructor();
         size(): float64;
     }

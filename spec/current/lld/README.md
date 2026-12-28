@@ -28,7 +28,7 @@ A promise or an answer read by another stage belongs to the contract even when i
 | 6 | closures, retention | [06-closures.md](06-closures.md) |
 | 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) |
 | 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) |
-| 9 | tasks, sequences, locks, `using`, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) |
+| 9 | tasks, sequences, suspension, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) |
 | 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) |
 | 11 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) |
 | 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) · [case format](details/12-case-format.md) |
@@ -45,6 +45,7 @@ A promise or an answer read by another stage belongs to the contract even when i
 | 23 | code from a text: `code`, rounds, made functions | [23-code.md](23-code.md) |
 | 24 | what a native target gets: answers about a program | [24-native-targets.md](24-native-targets.md) |
 | 25 | kernels and device instances | [25-kernels.md](25-kernels.md) |
+| 26 | public abilities, names, profile and slash binding | [26-public-contracts.md](26-public-contracts.md) |
 | 27 | declaration and member attributes | [27-attributes.md](target-access/27-attributes.md) |
 | 28 | one access without a bounds check | [28-access.md](target-access/28-access.md) |
 | 29 | vectors on the processor | [29-simd.md](target-access/29-simd.md) |

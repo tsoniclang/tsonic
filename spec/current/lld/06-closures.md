@@ -206,7 +206,7 @@ A function **keeps** an input if loans inside it can get to a place that outlive
 
 A kept value must not depend on anything:
 
-    function store(v: owned<View>): View { new Box(copy(v)); return move(v); }    // keeps v
+    function store(v: owned<View>): View { new Box(v.clone()); return move(v); }    // keeps v
     store(new View(x));                                  // ORIGIN02 at the argument, with x
     const f: (v: owned<View>) => View = store;           // ORIGIN02 at store, with v
 

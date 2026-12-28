@@ -661,7 +661,7 @@ Read with [scalar operations](#scalar-operations), [text, patterns and faults](#
 | Compare, Find, map and set keys | Signed zeros compare equal. Order positions by boundary in equal texts. Identity compares the same object or payload. Keys use exact integer, truth or scalar sequence equality. |
 | ArrayFill | Zero extent needs no default. Otherwise initialize each element independently to numeric zero (positive for floats), false, null for nullable types or a filled array recursively. |
 | Part, PartToChange, Split, Exchange | Use source-relative half-open ranges. Split at i yields [0,i) then [i,count), including empty halves. Exchange checks i before j even when equal. |
-| Reserve | Request total capacity without changing count or order. Grow once if short and capacity is controlled. Otherwise only evaluate inputs. |
+| Reserve | Request capacity for the current length plus the additional count without changing length or order. Use checked size arithmetic. Grow once if short and capacity is controlled. Otherwise only evaluate inputs. |
 | Shared, Atomic, Mutex, Weaken, Upgrade, Load, Store, AtomicExchange, CompareExchange, FetchAdd, Lock | Close upgrades atomically at the last strong release before ending the payload once. Apply the [atomic call facts](#atomic-call-facts) to each ordered operation. Unlock releases to the next acquisition. Other owners wait. Same-execution reentry including callbacks fails before waiting. No poisoning or rollback. |
 | Background, entry | End the result once. Report task or result-end failure as uncaught on that thread, subject to its listener, even after main returns. Bypass the caller’s catch. Uncaught program failure exits with status 1 and a line `Error: <text>` on standard error. Library errors may retain the platform name. Location and trace may surround the line. In `function main(): void { failLater(); }`, a later unhandled failure of `failLater()`, or of `send()` in its place, is reported and exits 1. |
 | Join, builtJoin | Concatenate in order. No parts give `""`. Only builtJoin inserts separators, exactly between neighbors. Spell `true`, `false` and unpadded decimal integers without leading plus. |
@@ -1064,7 +1064,7 @@ A copied id, position or `Run` still refers to the same program.
 | `threadQualified(type, capability)` | Whether an interface or callable retains this capability at every delivery, independent of a particular native request. |
 | `threadPromise(type, capability)` | For a nominal type, the selected declaration's [trusted promise](../09-concurrency.md#class-claims) or null. Other types give null. Read the condition count with `count()`, and the zero-based class parameter position and required capability with `parameter(i)` and `capability(i)`. Empty means unconditional. The conditions are obligations, independent of native proof requests. Open and closed applications expose the same declaration. |
 | `sendable(type)`, `shareable(type)` | whether an explicit native bound required and obtained this proof for this closed type. An absent proof answers false. |
-| `copies(type)` | whether `copy(x)` is allowed for a value of a closed type. An implicit copy needs more, so a type with an implicit copy answers yes too. It is the rule of the check, recorded when the type gets its layout. A target never works it out from the fields: a class without `Copyable` has no copy, whatever stands in it. How a copy is made stays with the target. The table below has the answers |
+| `copies(type)` | whether `x.clone()` is allowed for a value of a closed type. An implicit copy needs more, so a type with an implicit copy answers yes too. It is the rule of the check, recorded when the type gets its layout. A target never works it out from the fields: a class without `Clone` has no copy, whatever stands in it. How a copy is made stays with the target. The table below has the answers |
 | `constants()`, `constant(id)` | module, `owner`, name, type and value of a module constant. `owner` is the declaration of the class in which it stands, as in the key of an instance, and null for one of the module itself. Two of one module can have the same name if their owners differ |
 | `value(id)` | scalar with domain and bits, text, pattern with its text and its flags, absence, aggregate with components, filled array, or the target of a function |
 | `instances()`, `instance(id)` | `Instance { origin, module, name, application, form, signature, code: Verified }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form fixes entry, suspension and result delivery. Only Constructor carries the construction slot. |
@@ -1085,7 +1085,7 @@ A copied id, position or `Run` still refers to the same program.
 | Type | `copies(type)` |
 | --- | --- |
 | number, `boolean`, `string`, absence, `RegExp` | yes |
-| class | yes if it is `Copyable` or `ImplicitlyCopyable`. The check of the declaration has looked at the fields: a loan for reading can be in such a class, a loan for change cannot |
+| class | yes if it is `Clone` or `Copy`. The check of the declaration has looked at the fields: a loan for reading can be in such a class, a loan for change cannot |
 | record, union | yes if each field or member has a copy. A program can still copy the active member of a union without one, after a test has excluded the others. The place then has the type that is left |
 | `Shared`, `Weak` | yes: a further owner or a further observer |
 | array, slice, view, list, map, set, function, interface value, `Mutex`, `Atomic`, `Guard`, task, sequence, `Error` | no |
@@ -1138,7 +1138,7 @@ ResultBinding = (access, [ResultOrigin])
 ResultOrigin = (resultPath, access, input, carried, extent: OriginExtent, inputDepth?)
 TypeEvidence = (type, copies, requiresFinish, sendable, shareable)
 EndKind      = NoEnd | Storage | Cleanup(type: TypeId, hook: InstanceId?, parts: Run<CleanupPart>)
-ThreadPromise = [(parameter position, Sendable or Shareable)]
+ThreadPromise = [(parameter position, Send or Sync)]
 ClassForm    = (reference, category: Category?, compares, external?, device, encoded, deviceFeature?, runtime?)
 Field        = (name, type, content, declaration: (origin,frozen,restricted)?)
 CleanupPart  = FieldPart(position,type) | ArmPart(type) | ElementsPart(type) | PayloadPart(type)

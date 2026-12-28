@@ -16,6 +16,39 @@ The checker propagates facts for individual places, including a pair where the r
 
 **Equal treatment of libraries.** Every facility used by a distributed library is available to any author under the same conditions. The compiler, target, launcher and generator use checked declarations and installed metadata. No decision depends on our package names, prefixes, paths or the origin of the author. A new project can supply replaceable defaults. A distribution build can identify its own inputs. Neither establishes a privilege. The release proof covers [renamed libraries](lld/16-our-libraries.md#5-common-source).
 
+## Boundary between compiler and library
+
+Use a primitive only for a representation, proof or instruction which
+ordinary code cannot express. The language surface is the [closed
+catalog](LANGUAGE.md#names-of-the-language). [Part 26](lld/26-public-contracts.md)
+owns the eight public abilities, including their refusals. A package writes
+its algorithms in ets and binds only the necessary machine operations.
+The shared compiler checks those bindings exactly as it checks a stranger's.
+It resolves the package profile before typing a use. Each writer consumes
+the checked result. A name in a project template carries no authority.
+
+These are the exceptions retained beyond the corresponding Rust mechanisms.
+Each row gives the guarantee that would be lost with an ordinary call.
+
+| Feature | Reason |
+| --- | --- |
+| `Error`, throw and catch | One failure route handles source, native and cleanup failures, including uncaught delivery and a single successful claim. |
+| `Task` | Immediate start and ordered early close preserve the work and the failure owed to the caller. |
+| Sequences | Leaving iteration early closes its producer even when close waits or fails. |
+| `@finish` | Reject any exit leaving an explicit completion duty unsettled, whether commit or rollback could have settled it. |
+| `typefn` | Pass and apply a type constructor under its checked kind. |
+| `ast`, `code`, `has` | Observe the checked typed graph, check generated bodies at specialization and narrow open types structurally. |
+| `Plain` | Every bit pattern is valid with no hidden loan or cleanup. It supplies neither copying nor portable file encoding. |
+| `T[]` | Literals, rest and spread need one cross-package owner with ordered transfer and partial construction cleanup. |
+| Slash literals | Check even an unused literal at its source through a selectable compile-time factory. |
+| Kernels | Specialize and check another execution domain including memory, uniformity and argument encoding. |
+| `bfloat16` | Context determines literal typing, with one rounding step and identical compile-time and target conversion. |
+| Selected native files | Select before looking up symbols and prove one portable header including private native state. |
+| `MustNotSuspend` | Reject every live marked owner at suspension, including during cleanup. A lint cannot enforce this. |
+| Scalar units and unfilled memory | Check constant one-unit conversions early and prove fill before observation. |
+| Native effects | Even bodyless calls require checked retention, callback, thread, failure and safety contracts. |
+| Place transfer | Exchange preserves separate old and new loan origins. A split grants disjoint mutable halves without general alias permission. |
+
 ## Level of the checked program
 
 The shared compiler chooses the meaning and order of operations and proves the obligations of each departure. The target chooses a native representation and executes those answers. A target does not recover a traversal, a place relationship or a cleanup decision from a pattern of smaller operations.
@@ -76,7 +109,7 @@ This is no promise about any particular package or what its code does while load
 | P5. Order | Compute each selected operand and place once in order. Preserve completed transfers on failure. | `save(load(a),parse(b))` keeps the first result with the caller if parse fails. |
 | P6. Ways out | Each departure runs the right remaining cleanup in order and delivers the right value or error to its recipient. | `try { return open(); } finally { fail(); }` ends the displaced result. |
 | P7. Suspension | Each wait has the live state, backing and rights needed for either resumption or disposal. Transfer a delivered value once. | `const t=work(); await move(t); await move(t)` cannot consume t twice. |
-| P8. Threads | A transfer, lock or callback respects its thread, synchronization, capture and result requirements. | `using g=m.lock(); await tick()` cannot suspend with this synchronous guard. |
+| P8. Threads | A transfer, lock or callback respects its thread, synchronization, capture and result requirements. | `let g =m.lock(); await tick()` cannot suspend with this synchronous guard. |
 
 Before the first stage, the sources are collected:
 
@@ -145,7 +178,7 @@ Beside `src`, in the same repository:
 
 **Identity.** One phantom type for every id, one store for every tree:
 
-    export class Id<K> implements ImplicitlyCopyable { readonly position: uint32; ... }
+    export class Id<K> implements Copy { readonly position: uint32; ... }
     export class Arena<T> {
         add(this: mut<Arena<T>>, row: owned<T>): Id<T>;
         at(id: Id<T>): borrow<T, this>;
@@ -254,7 +287,7 @@ The position of the current element or entry remains valid through cleanup of th
 
 The loan of an item ends before the loop goes on. The cursor belongs to the loop. A loop over what the function owns can wait inside: the loans of its source and its item are places in the frame, and are made again after a suspension ([part 9](lld/09-concurrency.md#loops-that-wait)).
 
-Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, constructors and field initialization are finished in lowering. A new language feature normally adds syntax, one typing file and one lowering file.
+Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, constructors and field initialization are finished in lowering. A new language feature normally adds syntax, one typing file and one lowering file.
 
 ## 6. Verification
 
@@ -263,7 +296,7 @@ Verification checks every reachable use, transfer, suspension and way out agains
 | Owner | Decides | Codes |
 | --- | --- | --- |
 | `verify/checks/ownership`, a rule | ready, empty, holes, constructor fields | LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05 |
-| `verify/checks/loans`, a rule, with `verify/releases/retention` and `verify/obligations/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, LOCK02, SUSPEND03 |
+| `verify/checks/loans`, a rule, with `verify/releases/retention` and `verify/obligations/blame` | overlapping access while a borrow is live; what a result or a stored view may refer to | LOAN02, ACCESS03, ORIGIN02, SUSPEND03 |
 | `verify/releases/suspension`, a rule | what may live across await and yield, and what a sequence or a task may do while it is closed | SUSPEND03, CLOSE01 |
 | `verify/releases/release` | the final decision for each Release, and values that must be finished at a way out | FINISH02, MOVE02 |
 | `verify/obligations/unfinished`, `verify/releases/handover` | values that are put where nobody can finish them; hooks that hand their receiver on | FINISH02, FINISH03, ARROW02, DROP03 |

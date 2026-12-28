@@ -8,7 +8,7 @@ The JavaScript packages define the public contracts of `js:` and `node:` modules
 
 | Layer | Contents | How a program gets it |
 | --- | --- | --- |
-| language | what the syntax needs, and what must have the full speed of the platform ([part 13](13-modules.md), section 6) | imports from `lang:` modules, including the default list |
+| language | syntax, proofs and primitive operations ([part 13](13-modules.md), section 6) | imports from `lang:` modules, including the default list |
 | convenience libraries of ours | `node:…` and `js:…` | an import, or ambient |
 | other libraries, including our separate packages | any library API, including JSON, GPU kernels, CPU vectors, storage and pointers | an import, or ambient |
 
@@ -55,7 +55,7 @@ invalid. No list changes syntax, ownership, type inference or the meaning
 of a declaration. With an empty list one may still write `string`, `T[]`
 and an array literal. To spell `owned` one must bring its declaration into scope.
 
-    { "main": "src/main.ts", "targets": ["js"], "autoImport": ["lang:defaults", "lang:text", "acme/globals"] }
+    { "main": "src/main.ts", "targets": ["js"], "autoImport": ["lang:defaults", "common:prelude", "acme/globals"] }
 
 | Rule | |
 | --- | --- |
@@ -73,8 +73,9 @@ and an array literal. To spell `owned` one must bring its declaration into scope
 **Collection.** Resolve every listed module. The compiler answers `lang:`
 itself. Ask each other module for the types and values the package uses
 without a declaration or explicit import, including local export lists.
-A local name may be among the candidates until binding. Never ask for a
-member after a point or for the catalog merely to check for collisions.
+A local name may be among the candidates until binding. For a member call collect its local name as a potential imported receiver
+under [part 26](26-public-contracts.md#7-imported-receivers). A declared
+member suppresses that demand. Do not fetch the entire catalog.
 A missing candidate in one module is allowed. Report an unknown name only
 when all available answers are in. Follow the same rules for names in
 generated text within the already collected set.
@@ -147,8 +148,8 @@ A target may refuse a requested runtime role for which it has no safe implementa
 | `failure.claim` | [Mark a report offered](14-descriptions.md#offering-a-failure) under exclusive access. Only the first claim succeeds. |
 | `failure.detail` | Read the [optional host detail](14-descriptions.md#reading-failure-detail) of an error without consuming or altering it. |
 | `failure.host` | Construct and raise the original checked failure with optional detail under [part 14](14-descriptions.md#constructing-a-failure). |
-| `thread.handle` | One externally released, transferable, unshared owner with one `Sendable` result parameter and no public constructor. |
-| `thread.spawn` | Take one owned `once<() => T> & Sendable` job at input zero. Start a dedicated thread and return its `thread.handle` of T. On a refused start release the unstarted job and fail synchronously. |
+| `thread.handle` | One externally released, transferable, unshared owner with one `Send` result parameter and no public constructor. |
+| `thread.spawn` | Take one owned `once<() => T> & Send` job at input zero. Start a dedicated thread and return its `thread.handle` of T. On a refused start release the unstarted job and fail synchronously. |
 | `thread.join` | Consume the receiver, with no arguments. Wait for completion and return T or raise the original worker failure. Dropping the handle without joining detaches the worker. Settle an unclaimed result exactly once. |
 | `task.spawn` | Take the same job as `thread.spawn` into the executor pool and deliver `Task<T>`. Account for start, delivery and close failure under part 9. |
 | `process.slot` | Share one owner per closed type across the process under [process storage](#process-storage). Require both transfer bounds. |
@@ -180,7 +181,7 @@ Refuse reached unsupported handoffs at selection.
 An executor slot cannot serialize the installation of a process signal handler by two executors. A process slot holds a single strongly owned value of a checked closed state type for the entire process. The type gives the identity, regardless of source alias or supplier spelling. Use a distinct state type for independent slots. Process shutdown never releases the value while another executor or handler can still use it.
 
 ```ts
-export declare function processSlot<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
+export declare function processSlot<T extends Send & Sync>(create: owned<() => T>): Shared<T>;
 ```
 
 ```json

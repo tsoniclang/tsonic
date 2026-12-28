@@ -329,7 +329,7 @@ the right, so parentheses enclose a function before a qualifier. Keep
 the existing separate list for bounds on type parameters. Resolve
 the markers by declaration identity. Apply [part 9](09-concurrency.md#qualified-values)
 to the resolved operands. Report BOUND01 on an invalid qualifier or base
-including `void & Sendable`. In the latter case explain how to parenthesize
+including `void & Send`. In the latter case explain how to parenthesize
 the function. Resolve `ThreadBound` only as a class marker from `lang:capabilities`.
 
 **Thread claims.** Resolve `Unsafe` as a type-only marker of `lang:unsafe`

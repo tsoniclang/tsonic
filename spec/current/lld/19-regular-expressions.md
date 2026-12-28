@@ -36,7 +36,7 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 - Reject `u` as already active, `v` as a different meaning and `d` because positions are always available. Refuse `g` and `y` with a reason naming `findAll`, `replaceAll` and `find(text, from)`. For sticky matching compare `m.start` with the position from which the search began.
 - Use the [results in part 0](program/checked-program.md#results) for search positions, empty matches, captures, replacement and division. For example, `/(?<=(a))b/` can capture before the start of the whole match.
 
-- **The type.** Import `RegExp` and `Match` from `lang:text`. A regular expression literal needs no name in scope. A `RegExp` can be copied by itself, stored, given to another thread and lent to several at once. It has no `===` and is no key of a map. A `Match` keeps the text that was searched, the ranges of the groups and their names, holds no loan, and can be stored. The text of a group is made when it is asked for. A stored `Match` keeps the whole text in memory, as a `Position` does.
+- **The type.** Import `RegExp` and `Match` from `common:pattern`. A regular expression literal needs no name in scope. A `RegExp` can be copied by itself, stored, given to another thread and lent to several at once. It has no `===` and is no key of a map. A `Match` keeps the text that was searched, the ranges of the groups and their names, holds no loan, and can be stored. The text of a group is made when it is asked for. A stored `Match` keeps the whole text in memory, as a `Position` does.
 - **Time.** As in JavaScript, some patterns need very long for some texts. A program that takes patterns or texts from others has to know this. The handbook says it.
 - Update the Unicode data only with a language version.
 - **JavaScript** uses Node's own engine. Node 26.13.1 has Unicode 17.0. A different Unicode version fails the checks of the platform before a new Node release can be supported.
@@ -48,12 +48,12 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 - **Where it ends.** The scanner knows whether it is inside of `[…]`. A backslash and the character behind it are one unit, also inside of `[…]`, so `/\\/` ends at its last `/`. A `/` outside of `[…]` ends the pattern. A line feed, a carriage return, U+2028 or U+2029 is an error, also behind a backslash. All characters behind it that can be a part of a name are read as flags, so `/a/i2` and `/a/_` report the first wrong one.
 - **Templates.** The scanner reads one piece of text at the parser’s request. The ordinary expression parser reads the substitution before the scanner resumes after its closing `}`. The first `}` in `${/[}]/.test(t) ? "y" : "n"}` belongs to the pattern. The ordinary nesting and work limits apply ([part 18](18-text-and-maps.md), section 5).
 - **Looking ahead.** The attempt to read type arguments after `<` ends at `/` and `/=`, because no type goes on with them. The preview that looks for the `:` of a conditional expression with an arrow function, and the way on after a mistake, go over source without a tree. They know where a pattern can begin from the token in front of it: not behind a name, a number, a text, `this`, a postfix `++` or `--`, `]`, or a `)`, except the `)` of `if`, `while` or `for`; behind everything else, also behind `}`, because no value of Tsonic ends with one. A word that is reserved is no name, except `this`, `super`, `true`, `false` and `null`, and every word behind a dot is one. `of` directly behind a name is the word of a loop. A preview that is given up reports nothing, and moves no mark past source that it has not read.
-- The [dynamic reader](program/checked-program.md#language-faults) receives text without literal delimiters.
-- **The pattern is checked** by one reader, written in Tsonic, for the grammar of the edition with `u`. The compiler uses it for literals. A program that calls `new RegExp` contains it, and it decides before the engine sees the pattern, so an engine that accepts more changes nothing. It gives the place of the first mistake and its reason. It counts groups and records their names to resolve references in the pattern. Typing checks the type of a group argument. The running program checks whether the group exists.
-- **Typing.** `RegExp` and `Match` are types of the language like `Position`, and their members stand in the one list of offers (part 18, section 5). A number or name in `group` that the pattern does not have throws “The pattern has no such group” when the program runs. The compiler does not check the group, even for a literal pattern.
-- **One member with two forms.** `replaceAll` takes a pattern or a text to look for ([part 18](18-text-and-maps.md#1-text)). After a text it takes a text and no function. After a pattern, `replace` and `replaceAll` take a text or a function, `split` a text or a pattern, `group` a number or a name. An offer names the other forms of its operation, and the form is chosen whose types all inputs have. An arrow function gets the type of the form with a function. For every other argument its own type says which form it is, and a bare number is a number of a group.
-- **Core.** A pattern is a `PatternConstant` with its type, its text and its flags. The text is that of the source, and not decoded. Several rows can be equal, as with texts, so a target compares them before it makes an object. A pattern can be the value of a constant of a module.
-- **Evaluation while building** does not run patterns. A constant that needs a match is CONST03.
+- Apply [the package binding](26-public-contracts.md#package-profile-and-slash-literals).
+  The following diagnostics describe the default factory. It shares one
+  grammar with the library's dynamic constructor. The compiler has no
+  regular expression parser beyond recognition of the token. Use an
+  ordinary checked constant and normal member calls. Execution of a
+  platform matcher during evaluation gives CONST03.
 
 | Mistake | Report |
 | --- | --- |
@@ -61,40 +61,8 @@ Every engine uses the grammar in section 3. See [target coverage](../../../docs/
 | a mistake in the pattern | REG01 at the place in the pattern, with the reason. The parser goes on, so the other mistakes of the file are found. |
 | a flag | REG02 at the letter, with the reason |
 
-**Files**
-
-| File in tsonic/src | Owns | Excludes |
-| --- | --- | --- |
-| patterns/characters | which characters a name and a class of characters can have | the source of a program |
-| patterns/properties | whether a name for `\p{…}` belongs to the edition | the characters that have it |
-| patterns/property-names | the names themselves, one text for each kind, without an import | |
-| patterns/name-rows | which characters begin a name and which go on with it, for Unicode 15.1. `scripts/letters.mjs` writes this file. | |
-| patterns/pattern | the text and the flags of a pattern, and a mistake with its place and reason, as data | whether a pattern is right |
-| patterns/flags | the flags and what is wrong with a letter | the pattern |
-| patterns/reader | the grammar of a pattern, and the first mistake with its place | matching |
-| syntax/grammar/skim | going over source without a tree, for a preview and after a mistake: where a pattern can begin, and where a template ends | the tree |
-| syntax/nodes/pattern | a literal of the source: its token, and the report of a mistake | the grammar of a pattern |
-
-**Operations.** They are constants of `types/builtins/operations` with the family `pattern`. The first input is what stands in front of the member. `create RegExp` has none.
-
-| Constant | Inputs | Result | Can fail |
-| --- | --- | --- | --- |
-| `builtRegExp` | text, or text and flags | `RegExp` | yes: a wrong pattern or a wrong flag |
-| `builtTest` | `RegExp`, text | `boolean` | no |
-| `builtMatch` | `RegExp`, text, or with a position | `Match` or `null` | with a position: it can belong to another text |
-| `builtMatches` | `RegExp`, text | `Sequence<Match>` | no |
-| `builtSwap`, `builtSwapAll` | text, `RegExp`, text | text | no |
-| `builtRewrite`, `builtRewriteAll` | text, `RegExp`, function from `Match` to text | text | yes: if the function fails |
-| `builtDivide` | text, `RegExp` | `string[]` | no |
-| `builtMatchText`, `builtMatchStart`, `builtMatchEnd` | `Match` | text, position, position | no |
-| `builtGroup`, `builtGroupStart`, `builtGroupEnd` | `Match`, number | text, position, position, or `null` | yes: there is no such group |
-| `builtNamed`, `builtNamedStart`, `builtNamedEnd` | `Match`, name | the same | yes |
-
-All inputs are lent for reading, except the number of a group, which is given. The function of `builtRewrite` is called during the operation, on the same thread, and is not kept. The effect `calls` of the constant says it, and only the check of threads needs it: the operation runs what the function runs. What it calls can change nothing that the operation has lent, by the rules for every call. The result of `builtMatches` owns its text and its pattern, so it holds no loan. It is an ordinary sequence, and `Advance` with Produce asks it for the next match.
-
-**How a program gets the reader.** The reader is `src/patterns`, a part of the compiler that knows nothing of the rest of it: a text goes in, and a mistake or nothing comes out. The compiler calls it for a literal. For `new RegExp` the core has the operation `builtRegExp`, and what it does is work of the target. A target compiles `src/patterns` with itself, once, when the target is built, and delivers the result as a module of its runtime. That module is linked only into a program that contains `builtRegExp`. So the text of the reader exists once, no target writes its own, and a program with literals alone has no reader. The messages of the mistakes are those of the reader.
-
-**Reader limits.** Enforce [the shared limits](program/checked-program.md#language-faults) in the reader so that a native engine cannot reject an accepted pattern later.
+The library owns grammar, Unicode tables, matching and engine selection.
+The following platform rules apply to the distributed library.
 
 ## 4. JavaScript
 

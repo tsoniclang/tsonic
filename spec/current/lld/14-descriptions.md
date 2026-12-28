@@ -286,7 +286,7 @@ Read the pointer value without retaining the parameter. A write through the addr
 
 ### Native value storage
 
-A platform reader can attest a native record has no hidden owner, cleanup or reference state and can be copied by value. Describe a complete such record as a value implementing `ImplicitlyCopyable, Plain` only if every field is checked plain storage or a raw address. Nested native values must independently satisfy their own claims. Require owned fields and reject hooks, a library owner, loans and arbitrary handles. A statement for an ordinary source declaration cannot attest the hidden layout. Preserve the separate device rules. The reader must omit the claim if it cannot establish the full native representation.
+A platform reader can attest a native record has no hidden owner, cleanup or reference state and can be copied by value. Describe a complete such record as a value implementing `Copy, Plain` only if every field is checked plain storage or a raw address. Nested native values must independently satisfy their own claims. Require owned fields and reject hooks, a library owner, loans and arbitrary handles. A statement for an ordinary source declaration cannot attest the hidden layout. Preserve the separate device rules. The reader must omit the claim if it cannot establish the full native representation.
 
 A fixed array in an external class is checked like its element at every dimension, for both admission and the copy and Plain claims. For example `sin_zero: uint8[8]` needs one check of `uint8`. Do not extend this to a growable collection. Bind the existing pointer class through [the role of the source type](11-interface.md#3-input) even when a public name re-exports it.
 
@@ -360,7 +360,7 @@ has exactly one supplier. A source marker cannot amend a reader contract.
 ```ts
 import { attr, native } from "lang:attributes";
 import { Unsafe } from "lang:unsafe";
-import { Sendable } from "lang:capabilities";
+import { Send } from "lang:capabilities";
 
 attr(native({ category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing" }),
@@ -369,7 +369,7 @@ attr(native({ category: "owner", release: "platform" }), {
     "read(uint8[])": [native({ thread: "any", requires: "nothing",
         receiver: { escapes: "no" } }), { bytes: native({ escapes: "no" }) }]
 });
-export declare class Port implements Unsafe<Sendable> {
+export declare class Port implements Unsafe<Send> {
     constructor();
     read(index: uint32): uint8;
     read(bytes: uint8[]): uint32;
@@ -471,7 +471,6 @@ signature with EXTERNAL02. Existing ordinary contracts retain their rules.
 
 ```ts
 import { attr, native } from "lang:attributes";
-import { Guard } from "lang:threads";
 import { owned, mut } from "lang:ownership";
 
 attr(native({ category: "owner", release: "platform" }), {
@@ -511,47 +510,8 @@ export declare function scope(body: (s: Group) => void): void;
   loan and a later call. The provider implements launch and join. The
   checker proves that their declared boundary suffices.
 
-```ts
-import { Unsafe } from "lang:unsafe";
-import { Sendable, Shareable } from "lang:capabilities";
-import { Mutex } from "lang:threads";
-
-attr(native({ category: "owner", release: "platform", types: [{ takes: "any" }] }), {
-    wait: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
-        { g: native({ guard: "exclusive", escapes: "no" }) }],
-    signal: native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
-    signalAll: native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } })
-});
-export declare class Condition<T> implements Unsafe<Sendable>, Unsafe<Shareable> {
-    wait(g: mut<Guard<T>>): void;
-    signal(): void;
-    signalAll(): void;
-}
-
-attr(native({ thread: "any", requires: "nothing", types: [{ takes: "any" }] }),
-    { mutex: native({ escapes: "no" }) });
-export declare function condition<T>(mutex: Mutex<T>): Condition<T>;
-```
-
-* `guard: "exclusive"` marks one direct `mut<Guard<T>>` parameter of a
-  synchronous operation returning `void`. Require `escapes: "no"`.
-  This fact excludes callback, reentry, transfer, replacement and suspension. The provider
-  may relinquish protection temporarily. It restores the very same locked
-  guard with refreshed payload before every return or failure. It cannot
-  call user code while unlocked. The caller grants exclusive access and
-  loses facts for all of the payload on both edges, even on an early error.
-* `Guard` in `lang:threads` denotes the existing implicit lock result.
-  Permit its spelling only at this parameter, including through import
-  aliases. No construction, storage, generic escape or use in another
-  signature. At the call require the live local in the same body. Apply
-  [part 9](09-concurrency.md#predicate-waits) and the ordinary exact type
-  check. The provider owns mutex identity and notification policy.
-
-Rust's [scope](https://doc.rust-lang.org/std/thread/fn.scope.html) uses
-a fresh lifetime and an outlives bound. Its [wait](https://doc.rust-lang.org/std/sync/struct.Condvar.html)
-consumes and returns an ordinary guard. Here those proofs need the two
-bounded input rules because the caller has neither explicit lifetime
-binders nor a transferable guard. Any library may supply the same contracts.
+An exclusive loan of a library guard is an ordinary mutable input.
+There is no native guard parameter fact.
 
 ## 5. Three categories of a class
 
@@ -580,7 +540,7 @@ binders nor a transferable guard. Any library may supply the same contracts.
 - No program can use a private field. Its name is free, as long as no member has it. If the class has constructors, the origin of a loan follows from their inputs, as in every class. Without one it needs no name.
 - In `Program` the fields of an owner say what it contains. They are no layout: the category says that the form belongs to the target.
 
-**Release and copy of an owner.** The release cannot fail, and it may read every loan inside. A library that can fail there has an ordinary method for it. `implements Copyable` says that `copy(x)` calls the library and gives an independent value. The platform copies a list in a private field, so there `Copyable` is asked of its items. A clone that can see the same object is no copy: it is a method, or it is left out. Neither the release nor the copy can be acknowledged, so a condition leaves the class or its `Copyable` out.
+**Release and copy of an owner.** The release cannot fail, and it may read every loan inside. A library that can fail there has an ordinary method for it. `implements Clone` says that `x.clone()` calls the library and gives an independent value. The platform copies a list in a private field, so there `Clone` is asked of its items. A clone that can see the same object is no copy: it is a method, or it is left out. Neither the release nor the copy can be acknowledged, so a condition leaves the class or its `Clone` out.
 
 **Boundary of a library.** Use platform values inside the implementation and convert them before exposing a [shared form](13-modules.md#4-the-file-of-a-module). For example, compare a native socket error with the platform's WouldBlock value and return the library's WouldBlock or Other case. A native failure keeps its kind, native code, text and place in the common failure report. An alias for a platform type is still that type.
 
@@ -601,7 +561,7 @@ For `===` and `!==` require the same closed nominal type on both sides. Without 
 
 The same holds for `T` of a library type with `takes: plain`: its argument has to be one of these, after all type arguments are put in, also inside fields, captures and interface values. It has no loan and no duty. So a `List<T>` of .NET takes numbers, texts, handles and plain values, but no owner. This is the careful value for a description. In a file of a program the author sees the `T` and answers for it, so there only a `takes` that is written restricts something.
 
-**On a platform with owners**, as Rust and Mojo, the reader states `takes: any`. The library then owns what it gets, as a function of the program does, and its bounds stand in the text: a library that copies a `T` has `T extends Copyable`. Only a value that somebody has to finish is refused, because the library would drop it. An item that goes into the receiver, as in `push`, is kept: `keeps` is `yes`. So a call is refused for an item with a loan exactly where it is refused for a method with a body that stores its input. What the platform asks of a type beyond that, such as a release that cannot fail, the target compares with its link. For a retained list the target must perform each item’s [checked end](program/checked-program.md#5-control-releases-and-failure) once, last live item first, hook before parts, continuing after failure and delivering the last error, or refuse that closed use before output with its own link diagnostic.
+**On a platform with owners**, as Rust and Mojo, the reader states `takes: any`. The library then owns what it gets, as a function of the program does, and its bounds stand in the text: a library that copies a `T` has `T extends Clone`. Only a value that somebody has to finish is refused, because the library would drop it. An item that goes into the receiver, as in `push`, is kept: `keeps` is `yes`. So a call is refused for an item with a loan exactly where it is refused for a method with a body that stores its input. What the platform asks of a type beyond that, such as a release that cannot fail, the target compares with its link. For a retained list the target must perform each item’s [checked end](program/checked-program.md#5-control-releases-and-failure) once, last live item first, hook before parts, continuing after failure and delivering the last error, or refuse that closed use before output with its own link diagnostic.
 
 ### Fixed native values
 
@@ -760,7 +720,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 
 **One owned foreign call.** Require an explicit `foreign` time with `during` or `later`, no `repeated` or `overlapping`, and `accepts: native`. These are the maximum calls allowed by the library contract. In addition the writer must implement the single transfer described in [part 9](09-concurrency.md#6-threads). It cannot rely on absence of reentry for any ownership decision.
 
-The parameter itself must be an owned synchronous function. Its inputs cross by ownership with `Sendable` proof. Its result crosses as an owned `Sendable` value or no value. Reject loans, hidden callbacks, unproved methods, an unsupported failure policy and foreign calls through a returned value. Preserve the fact on the closed parameter rule for the checker and the writer. Taking the external as a value would erase the condition, so apply EXTERNAL03. A direct call requires the body and capture proof of part 9. No library or function name confers this permission.
+The parameter itself must be an owned synchronous function. Its inputs cross by ownership with `Send` proof. Its result crosses as an owned `Send` value or no value. Reject loans, hidden callbacks, unproved methods, an unsupported failure policy and foreign calls through a returned value. Preserve the fact on the closed parameter rule for the checker and the writer. Taking the external as a value would erase the condition, so apply EXTERNAL03. A direct call requires the body and capture proof of part 9. No library or function name confers this permission.
 
 **Calls that overlap.** Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. A call on another thread requires the independent transfer proof above. Missing information does not establish that proof.
 
@@ -894,7 +854,7 @@ The third one is right if the handle has a variable. The language has no signatu
 1. *Text.* `declareType` gives the head, `declareMember` the members. `project/descriptions` writes `head { members }`. A member has its own `Item`, and its place is the beginning of its text, as for a function.
 2. *Syntax.* `declare class` is a `Contract` with the role `contractExternalClass`. Its methods, static methods and constructors have no body and end with `;`. `body` of a `Constructor` can be null. A member with a body, a decorator, or `private` on anything but a constructor or a field is a finding of the grammar. In a file of a program it needs statements, as a function without a body does; otherwise it is EXTERNAL01.
 3. *What is external.* A routine without a body that is no requirement of an interface, and a constructor without a body. One question answers it, `externalOperation` in `syntax/nodes/declaration`. The declaration needs no separate flag for this.
-4. *Header.* `ClassHeader` has the `Category` of the class or null for a class of the program. The category is stated, and the head has to agree: `implements ImplicitlyCopyable` for a handle and a value, not for an owner. Otherwise the declaration is EXTERNAL02, which is IN10 for a library.
+4. *Header.* `ClassHeader` has the `Category` of the class or null for a class of the program. The category is stated, and the head has to agree: `implements Copy` for a handle and a value, not for an owner. Otherwise the declaration is EXTERNAL02, which is IN10 for a library.
 5. *Contract.* `signatures/inputs/external` makes it as for a function. The receiver has a rule of its own (`subject` is `"receiver"`). It is lent, so it is never kept, and it can be changed only if it is `mut`. A constructor has no receiver, and its result is a new value.
 6. *Overloads.* Several constructors, methods or static methods of one name are a `Family`, and one is chosen as for a function. `names/bindings/members` finds the family from its first member, so everything that asks for a member by name is unchanged. Those with a body are the same kind of family. `Overloads` in `typing` holds the receiver or the constructed type for all its candidates.
 7. *Use.* `new C(…)` without a body is a `Call` of the external operation and no construction in core. `x.m(…)` is a `Call` with the receiver as first input. Both ask the one contract, also for a condition and for what is not supported yet.
@@ -953,7 +913,7 @@ A reader can also describe a class for the types that the library names, as one 
 
 **Shared checks.** The frontend checks the identities, declarations and facts above. This includes owners, generic classes, closed and static arguments, `takes`, interface suppliers and the callback rules of section 9. The presence of a form in the contract does not imply that every platform reader produces it.
 
-**Limits.** An input-thread requirement and a foreign callback outside the single owned case in section 9 give LINK10 at use. This includes a missing call policy. Transferring a value under a `Sendable` bound does not prove that a callback can run on the receiving thread ([part 9](09-concurrency.md#6-threads)).
+**Limits.** An input-thread requirement and a foreign callback outside the single owned case in section 9 give LINK10 at use. This includes a missing call policy. Transferring a value under a `Send` bound does not prove that a callback can run on the receiving thread ([part 9](09-concurrency.md#6-threads)).
 
 | Reader | Scope |
 | --- | --- |

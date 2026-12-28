@@ -132,35 +132,33 @@ list or claim one of its roles.
 | Kind and home module | Canonical spelling and meaning |
 | --- | --- |
 | `lang:numbers` | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `int128`, `uint128`, `float16`, `bfloat16`, `float32`, `float64` |
-| `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace`, `once` |
+| `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `clone`, `once` |
 | `lang:basics` | `char`, `is`, `Task`, `Error` |
-| `lang:collections` | `Slice`, `Map`, `Set` |
-| `lang:sharing` | `Shared`, `Weak` |
-| `lang:capabilities` | `Movable`, `Copyable`, `ImplicitlyCopyable`, `Sendable`, `Shareable`, `ThreadBound`, `Plain` |
+| `lang:collections` | `Slice` |
+| `lang:capabilities` | `Clone`, `Copy`, `Send`, `Sync`, `ThreadBound`, `Plain`, `MustNotSuspend` |
 | `lang:classes` | `reference`, `drop`, `finish` |
-| `lang:sequences` | `Sequence`, `AsyncSequence`, `Index`, `Indexed` |
-| `lang:text` | `RegExp`, `Match`, `Position` |
-| `lang:arithmetic` | `checked`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
-| `lang:threads` | `Mutex`, `Atomic`, `Guard` (only for a checked [guard input](lld/14-descriptions.md#bounded-native-inputs)) |
+| `lang:sequences` | `Sequence`, `AsyncSequence` |
+| `lang:arithmetic` | `operators` with arithmetic and [public protocol keys](lld/26-public-contracts.md) |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `packed`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
-| [`lang:ast`](lld/22-ast.md) | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
-| `lang:interop` | `Unknown` |
+| [`lang:ast`](lld/22-ast.md) | `ast` |
 
-`lang:defaults` re-exports the first five modules except `bfloat16`.
-These names are in scope when the package leaves out `autoImport`.
-Import other names where needed. `lang:all` re-exports every module listed above.
-Both use ordinary exports and introduce no identities. Numeric names
-also supply the conversion functions. Write `@reference`, `@drop` and
-`@finish` with the imported decorators. The names in `lang:ast` describe
-code during compilation. Examples of individual features assume their
-named imports unless the example shows how names are resolved.
+These are 52 retained declarations after renaming and one new marker.
+`lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
+and collections. `lang:all` re-exports the whole catalog. Neither creates
+an identity. Compiler exports exclude collection algorithms, pattern
+types, graph records, synchronization and ownership libraries.
+[Package settings](lld/26-public-contracts.md#package-profile-and-slash-literals)
+supply additional bindings. Examples assume the corresponding imports.
+A name in the old surface which has no binding fails ordinary resolution.
+Use ordinary movement under the rules of part 3. No capability filters a
+generic argument solely by movability.
 
 ```ts
-import { uint32 as Word, bfloat16 } from "lang:numbers";
-import { checked } from "lang:arithmetic";
-export function next(n: Word): Word { return checked(n + 1); }
+import { uint32 as Word } from "lang:numbers";
+import { add } from "common:checked";
+export function next(n: Word): Word { return add(n, 1); }
 ```
 
 `Task<T>` represents an asynchronous result. Write an `async` function
@@ -168,18 +166,14 @@ and use `await` to read the result. A task has no public constructor or
 static methods.
 
 `boolean`, `string`, `void`, `never` and `null` are syntax.
-Use `null` for absence, both as a type and as a value. As a value,
-`string` has only members, such as
-`string.fromCode`.
+Use `null` for absence, both as a type and as a value. Use a named function such as `fromCode` for text construction.
 
 `_` is syntax **only** in a type pattern at the selected intrinsic; it is
 not a universal local discard convention. Compiler-defined convention names
 are lowercase with no separators. Ordinary class, trait and library type
 names use PascalCase. Preserve user names and actual native import names;
 do not normalize them to detect compiler meanings. The operations of a type
-require its definition and contract, not spelling recognition. The
-type of a held lock has no name (`BIND02`): a guard is a local that `using`
-introduces.
+require its definition and contract, not spelling recognition.
 
 The types `T[N]` and `T[]`, their literal and `new T[N]()` are syntax and lead to
 their role directly. They do not depend on what a name in the file means.
@@ -251,9 +245,9 @@ export type * from "./shapes.ts";
 export const limit: uint32 = 1_000;
 const { low, high: top } = bounds;
 type Table<T> = Map<string, T[]>;
-type Mobile = Shape & Sendable;
+type Mobile = Shape & Send;
 type Pairs<K, V = K, N extends comptime<uint32> = 4> = Map<K, V[N]>;
-type Ranks<F extends typefn<[Shape & Copyable, _]>> = F<Row, int32>;
+type Ranks<F extends typefn<[Shape & Clone, _]>> = F<Row, int32>;
 type Scales<F extends typefn<[int32 | float64]>> = F<int32>;
 export type Row = { name: string, sizes: int32[2][], next: Row | null };
 export declare function open(path: string): Handle;
@@ -316,7 +310,7 @@ function statements(x: Cat | Row | null): void {
     for (;;) { }
     for (const { key, value } of map) print(key);
     for await (const line of lines()) { }
-    try { using guard = lock.lock(); } catch (error) { throw move(error); } finally { }
+    try { let guard = lock.lock(); } catch (error) { throw move(error); } finally { }
     try { } catch { }
     switch (x) {
         case is<Cat>:
@@ -447,7 +441,7 @@ const a = import("./a.ts");
 | Type | Named types, applications, aliases, [default types](GENERICS.md#default-types) of the last type parameters, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, [record types](lld/20-records-and-patterns.md) `{ name: string }`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. `&` only between the requirements of a type parameter, and `\|` in a requirement only between [numeric types](GENERICS.md#bounds-of-numeric-types). |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver of a method where applicable; fixed positional arity, except that the last input can [take the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments) as an array. An input of a function with a body can be a pattern. All parameters annotated except in contextually typed arrows. An arrow in the place of a function type may leave out the last parameters ([part 5](lld/05-generics.md#arrows-that-leave-out-inputs)). A result is written, or it is the union of the types that the reachable `return` expressions have. It has to be written for exported functions, public methods, requirements of interfaces, functions without a body, functions with several declarations, generators, `main`, and if it is a loan or holds one. |
 | Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]` and records `{ name, size: 1 }`, both also with [parts of another value](lld/17-arrays.md#11-elements-of-another-list) after `...`, calls with optional type/static arguments, arrows, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
-| Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([part 20](lld/20-records-and-patterns.md#7-destructuring)), scoped `using` guard, assignment, also to several places by a pattern, compound assignment, `++` and `--`, expression, `if`/`else`, `while`, `do`, classic `for`, `for (const item of source)`, whose item can be a pattern, `for await`, `switch` over the members of a union with `is<T>`, `has<{…}>` and `null`, or over numbers and texts ([part 20](lld/20-records-and-patterns.md)), `break` and `continue`, also with the label of a loop, `return`, `throw`, `try`/`catch`/`finally`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
+| Statement | Block, `let` and `const` with one name or with a pattern of names, fields and positions ([part 20](lld/20-records-and-patterns.md#7-destructuring)), assignment, also to several places by a pattern, compound assignment, `++` and `--`, expression, `if`/`else`, `while`, `do`, classic `for`, `for (const item of source)`, whose item can be a pattern, `for await`, `switch` over the members of a union with `is<T>`, `has<{…}>` and `null`, or over numbers and texts ([part 20](lld/20-records-and-patterns.md)), `break` and `continue`, also with the label of a loop, `return`, `throw`, `try`/`catch`/`finally`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
 | Operators | Arithmetic `+ - * / % **`, unary `+ - ! ~`, bitwise `& \| ^ << >> >>>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
 
 Use a constructor with an explicit body for field initialization. A class with
@@ -484,9 +478,9 @@ semantics and study. No grammar-compliance service in the compiler.
 
 ### Thread capabilities on a class
 
-Import `Sendable` and `Shareable` from `lang:capabilities` and `Unsafe` from `lang:unsafe`.
-`Sendable` covers moving ownership to another thread, including release there.
-`Shareable` covers simultaneous shared access. Ask for either or both independently.
+Import `Send` and `Sync` from `lang:capabilities` and `Unsafe` from `lang:unsafe`.
+`Send` covers moving ownership to another thread, including release there.
+`Sync` covers simultaneous shared access. Ask for either or both independently.
 
 A function value is normally repeatable. `once<() => T>` from
 `lang:ownership` is a function that its owner may call at most once.
@@ -496,11 +490,11 @@ Its body may consume the captures. A repeatable function can supply a
 See [closures](OWNERSHIP.md#closures).
 
 An interface or function value can carry either guarantee through erasure.
-Write `const s: Shape & Sendable = new Square();` or
-`const jobs: ((() => void) & Sendable)[] = [];`. Write both requirements
+Write `const s: Shape & Send = new Square();` or
+`const jobs: ((() => void) & Send)[] = [];`. Write both requirements
 in either order when both are needed. The supplier has to prove each one
 before the concrete type or the function environment becomes hidden.
-`() => void & Sendable` would qualify the result. Parenthesize the function
+`() => void & Send` would qualify the result. Parenthesize the function
 to qualify the function itself. An unqualified interface or function does
 not promise either capability. A bound on a generic parameter keeps its
 existing meaning.
@@ -512,16 +506,16 @@ claim either permission, checked or trusted. See the
 [transfer rules](lld/09-concurrency.md#qualified-values).
 
 ```ts
-import { Sendable, Shareable } from "lang:capabilities";
+import { Send, Sync } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";
 import { owned, move } from "lang:ownership";
 import { int32 } from "lang:numbers";
 
-class Job implements Sendable, Shareable {
+class Job implements Send, Sync {
     count: int32;
     constructor() { this.count = 7; }
 }
-class Packet<T extends Sendable> implements Sendable {
+class Packet<T extends Send> implements Send {
     value: T;
     constructor(value: owned<T>) { this.value = move(value); }
 }
@@ -534,12 +528,12 @@ the bound and claim a packet can hold a local value and qualifies for transfer
 only when its contents and operations allow it.
 
 A `declare class` has no body the compiler can check. Its author must
-use `Unsafe<Sendable>` or `Unsafe<Shareable>` for each guarantee the
+use `Unsafe<Send>` or `Unsafe<Sync>` for each guarantee the
 platform supplies. Without a guarantee, keep the object on its own thread.
 
-`class State implements Unsafe<Sendable> { /* ... */ }` makes the author
+`class State implements Unsafe<Send> { /* ... */ }` makes the author
 responsible for the entire class, including aliases, hidden state and cleanup.
-Use `Unsafe<Shareable>` for the corresponding promise about shared access.
+Use `Unsafe<Sync>` for the corresponding promise about shared access.
 The compiler trusts that unconditional promise for every legal application, even with fields
 it would otherwise reject for this capability. An incorrect promise can make
 the program unsafe. The promise changes no other class or capability.
@@ -550,14 +544,14 @@ A trusted claim can depend on the class's type parameters.
 
 ```ts
 class Wrapper<K, V> implements
-    Unsafe<Sendable, Sendable<K>, Shareable<V>>,
-    Unsafe<Shareable, Shareable<K>, Shareable<V>> {
+    Unsafe<Send, Send<K>, Sync<V>>,
+    Unsafe<Sync, Sync<K>, Sync<V>> {
     // The author is responsible for the representation and operations.
 }
 ```
 
 The first argument names the promised capability. Each following argument
-requires `Sendable<T>` or `Shareable<T>` for one ordinary type parameter of
+requires `Send<T>` or `Sync<T>` for one ordinary type parameter of
 this class. All the conditions of that claim must hold. They govern only
 the capability. `Wrapper<Local, int32>` remains a legal type when `Local`
 cannot be sent. Conditions are allowed only inside `Unsafe` in a class
@@ -598,17 +592,17 @@ when testing the predicate. A wait returns with that guard locked again,
 possibly before the predicate is true. Use a loop.
 
 ```ts
-import { Mutex } from "lang:threads";
-import { Condition, condition } from "common:threads";
+import { Mutex } from "common:mutex";
+import { Condvar, condition } from "common:mutex";
 
 type State = { ready: boolean };
-function receive(state: Mutex<State>, changed: Condition<State>): void {
-    using g = state.lock();
-    while (!g.value.ready) { changed.wait(g); }
+function receive(state: Mutex<State>, changed: Condvar<State>): void {
+    let g = state.lock();
+    while (!g.value().ready) { changed.wait(g); }
 }
-function publish(state: Mutex<State>, changed: Condition<State>): void {
-    using g = state.lock();
-    g.value.ready = true;
+function publish(state: Mutex<State>, changed: Condvar<State>): void {
+    let g = state.lock();
+    g.value().ready = true;
     changed.signalAll();
 }
 ```
@@ -620,40 +614,12 @@ fails before unlock. No loan into the protected value may span a wait.
 
 ### Atomic access
 
-An `Atomic<T>` holds a boolean, an integer through 64 bits or a raw `Pointer<U>`.
-Use `Mutex<int128>` or `Mutex<uint128>` for 128-bit integers. Each
-operation acts on one cell. Omitting order arguments gives sequential
-consistency. For [explicit ordering](lld/09-concurrency.md#ordered-atomic-access)
-use ordinary constants. These examples declare them locally to show
-their values. An imported constant of the same value works identically.
-
-```ts
-import { Atomic } from "lang:threads";
-
-const Relaxed: uint8 = 0;
-const Acquire: uint8 = 1;
-const Release: uint8 = 2;
-const AcqRel: uint8 = 3;
-const SeqCst: uint8 = 4;
-
-function claim(hits: Atomic<uint32>): uint32 {
-    return hits.fetchAdd(1, Relaxed);
-}
-function publish(ready: Atomic<boolean>): void {
-    ready.store(true, Release);
-}
-function observe(ready: Atomic<boolean>): boolean {
-    return ready.load(Acquire);
-}
-function change(state: Atomic<int32>): boolean {
-    return state.compareExchange(0, 1, AcqRel, Acquire) === 0;
-}
-```
-
-`exchange`, `compareExchange` and `fetchAdd` return the old
-value. A failed comparison leaves the cell alone. Integer addition wraps at
-the width of T. Publishing an address cannot keep an allocation alive.
-Access through it still requires the [raw address obligations](lld/target-access/30-memory.md#3-raw-addresses).
+Import `Atomic` and its order tags from `common:atomic`. For instance,
+`hits.fetchAdd(1, Relaxed)` returns the old integer. A compare and
+exchange such as `state.compareExchange(0, 1, AcqRel, Acquire)` requires
+a [valid pair](lld/26-public-contracts.md#6-atomic-operations).
+Each argument has one fixed order type. Omission selects sequential
+consistency for success and its read component for failure.
 
 ### Return boundaries
 
@@ -663,9 +629,7 @@ followed by an expression starter is an error (`SYN12`) at that token.
 The decision uses tokens alone, even in a `void` function.
 
 Expression starters are names, string and numeric literals, templates, regular expressions, `true`, `false`,
-`null`, `this`, `new`, `await`, `(`, `[`, `{`, `!`, `~`, `+` and `-`. Apply the usual
-contextual declaration rule first. Plain `using` followed on the same line
-by a binding name begins a declaration, while `using(` starts an expression.
+`null`, `this`, `new`, `await`, `(`, `[`, `{`, `!`, `~`, `+` and `-`. The word `using` is an ordinary identifier.
 
 A bare `return` may end before `}` or on a line break before another
 statement such as `const` or `if`. An explicit `return;` ends the statement
@@ -752,33 +716,22 @@ file has.
   Every read requires initialization on **all** incoming paths. An owned
   value not moved remains subject to cleanup. `var` is illegal. No implicit
   mutable variable for a borrowed argument.
-- `for (const item of source)` evaluates the source once. It is an array, a
-  list, a slice, a `string`, a `Map`, a `Set`, an owned `Sequence<T>`, or a
-  value of a class, an interface type or a type parameter with exactly one
-  `Indexed<T>`; anything else is LOOP03. All but a sequence are lent for reading until the
-  loop is left, so a change inside is LOAN02. An `await` or a `yield` inside
-  requires proof for each live loan, with SUSPEND03 on failure
-  ([part 9](lld/09-concurrency.md#loops-that-wait)). Each item is a loan of the element or of the key of a set, a
-  character of a text as a `char`, or an entry of a map: `item.key` and
-  `item.value` are loans, and `item` alone is no value (MAP02). A map and a
-  set give their entries in the order in which the keys were added. The items
-  of a sequence are owned, and leaving the loop early closes the sequence once. The item is a new `const` in each
-  round. For `Indexed<T>` the loop calls `count()` once before the first
-  round and `at(position)` in each round, for the positions from 0. Both can
-  fail like every call. `yield* source` passes on every item of a sequence with the same
-  item type.
-- `interface Indexed<T> { count(): uint32; at(position: uint32): borrow<T, this>; }`
-  is an interface of the language. Arrays, lists and slices implement it for
-  their element type, and a class does with `implements`. As a name it has the
-  low rank of every name of the language. The members of an array, a list and
-  a slice stay what they are: `count()` and `at` are found only through the
-  interface or a bound.
+- `for (const item of source)` evaluates the source once. Lend an array,
+  list, slice or text for reading. A text yields scalar characters. A
+  user container, including a map or set, supplies [borrowed iteration](lld/26-public-contracts.md#5-borrowed-iteration).
+  A map entry carries loans of key and value. Pass a `Slice<T>` to process
+  arrays, lists and slices together. No common interface is synthesized
+  for these and a user class. Use an overload or an explicit wrapper.
+  A `Sequence<T>` gives owned items and closes on early departure.
+  `yield*` forwards items of the same type. A suspension requires the
+  proof of [part 9](lld/09-concurrency.md#loops-that-wait). Other sources
+  give LOOP03.
 - `Unknown` is a value of a library whose type the library does not say. It is held, copied and
   passed, and has only `asString()`, `asBoolean()`, `asNumber<N>()`, which give the value or
   `null`, and `isAbsent()`. Apply the [numeric projection rule](lld/program/checked-program.md#results).
   `Unknown.from(x)` makes one from a text, a truth value, a number, `null` or a handle
-  whose class is `Shareable`; anything else is UNKNOWN01. Nothing becomes `Unknown` by itself. It
-  is never `Sendable` or `Shareable`, is not compared (BODY03) and is no constant (CONST03).
+  whose class is `Sync`; anything else is UNKNOWN01. Nothing becomes `Unknown` by itself. It
+  is never `Send` or `Sync`, is not compared (BODY03) and is no constant (CONST03).
 - `for await (const item of source)` stands only in a function with `async`, else SUSPEND02.
   The source is an owned `AsyncSequence<T>`, which `for` without `await` does not take (LOOP03).
   Each round asks for one item, and each request is a suspension. In all else it is the loop over a

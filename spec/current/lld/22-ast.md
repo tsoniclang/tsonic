@@ -39,7 +39,7 @@ They are ordinary classes of the inner source. So `is`, `switch`, loops and list
 
 **A type**
 
-    class TypeReference implements ImplicitlyCopyable {
+    class TypeReference implements Copy {
         same(other: TypeReference): boolean;
     }
 

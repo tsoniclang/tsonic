@@ -136,9 +136,9 @@ A program that waits for something begins with a `main` that gives a task:
 **Captures.** An arrow owns or borrows what it has captured. A borrowed capture is a loan, which ends at the first suspension. An owned one stays in the arrow, and the task does not have it. So `verify/releases/suspension` follows each capture as it follows an input. A use after a suspension is SUSPEND03 at the use with the declaration. A write is a use too. At the first suspension every capture is whole again, which is the rule for each way out of an arrow (ARROW02). So a second call finds all of them.
 
     const greet = move(async (): Task<string> => {
-        const own = copy(name);         // before the first await
+        const own = name.clone();         // before the first await
         await pause();
-        return own;                     // `return copy(name)` is SUSPEND03
+        return own;                     // `return name.clone()` is SUSPEND03
     });
 
 ## 3. Async generators
@@ -182,7 +182,7 @@ Expose the before-first-step disposition, yielded ownership and each resume or c
 
 **`yield*`** in an async generator takes both kinds of sequence with the same item type. The operand has no expected type then, because two are possible. An operand of any other type is BODY02 with the type of the body's own sequence.
 
-**Work held at suspension.** Use the outstanding and ready homes of the [checked frame](program/checked-program.md#6-verified-bodies). Neither is a second owner in the live list. An item with a duty still held at Yield is ended only under IfReady. Claiming it first clears that occupancy. These operations alone do not change threads or require Sendable.
+**Work held at suspension.** Use the outstanding and ready homes of the [checked frame](program/checked-program.md#6-verified-bodies). Neither is a second owner in the live list. An item with a duty still held at Yield is ended only under IfReady. Claiming it first clears that occupancy. These operations alone do not change threads or require Send.
 
 **Items that must be finished.** The item between a `yield` and the one who takes it has no owner who could finish it. FINISH02 is at the `yield` of an async generator, and at the step of a loop over an `AsyncSequence` from a library. For an item type that is not known yet the instance decides, as for a value in `Shared` ([part 5](05-generics.md#open-ownership)). With `yield* other()` this is one finding, at the statement and with the class. The other sequence is not reported as well, because it is lost for the same reason. In a loop that does `yield move(t)` both are reported: the loop over `plain()` can be closed at every `yield`, whatever is yielded there.
 
@@ -192,7 +192,7 @@ Expose the before-first-step disposition, yielded ownership and each resume or c
 
 Each with an accepted and a refused case, for a generic and for a closed item type, and with the recorded order of releases in the running program:
 
-1. items that must be finished; 2. a loan of an item, moving it out; 3. the array during the loop, also through closures and methods; 4. `await` and `yield` in such a loop; 5. a view as an item, also inside other types; 6. receivers, also used by `finally`, `using` and hooks; 7. two tasks of one arrow; 8. a later input that fails; closing before the first item; 9. `Shared` and `Mutex`; 10. threads; 11. an error or a result that waits while a sequence closes.
+1. items that must be finished; 2. a loan of an item, moving it out; 3. the array during the loop, also through closures and methods; 4. `await` and `yield` in such a loop; 5. a view as an item, also inside other types; 6. receivers, also used by `finally` and hooks; 7. two tasks of one arrow; 8. a later input that fails; closing before the first item; 9. `Shared` and `Mutex`; 10. threads; 11. an error or a result that waits while a sequence closes.
 
 And: 100,000 items that are ready at once need no growing stack and no growing memory, also through `yield*`. What is kept grows only with the depth of `yield*`.
 
@@ -227,7 +227,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 
 - An argument of type `never` is allowed under [the rule for abrupt evaluation](02-functions.md#5-verification). In `Unknown.from(fail())` the argument ends control before the call, so there is no value to wrap.
 - Nothing becomes `Unknown` without `Unknown.from(x)`. An object of a class of the program cannot, because the library could keep and change it.
-- It contains no loan and no duty. It has neither thread capability. A containing type cannot derive either through this field. A [trusted class promise](09-concurrency.md#class-claims) covers only the containing class. A handle can become an `Unknown` only if its class is `Shareable`. Ask the same thread proof and retain its method demands, including conditions on the class arguments. This is required because the library could use it on another thread while the program holds it. It cannot be a constant.
+- It contains no loan and no duty. It has neither thread capability. A containing type cannot derive either through this field. A [trusted class promise](09-concurrency.md#class-claims) covers only the containing class. A handle can become an `Unknown` only if its class is `Sync`. Ask the same thread proof and retain its method demands, including conditions on the class arguments. This is required because the library could use it on another thread while the program holds it. It cannot be a constant.
 - The checks ask only for the kinds of the table. There is no question for a class or for a field.
 - A program that never uses `Unknown` needs no operations for it.
 
@@ -259,7 +259,7 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 ## 7. Generic code
 
 1. **An arm without a value owes nothing.** After `if (row === null)` nothing is left to finish on that way, for every `T`. The place stays readable and is not treated as moved. The other way still owes the value.
-2. **A copyable value never has to be finished.** This is already true for every class that may be copied, and generic code can rely on it: with `T extends Copyable` or `ImplicitlyCopyable`, a value can be dropped and overwritten. Its release, its loans and its rules for threads stay. Another `T` has to be finished if its type argument has to.
+2. **A copyable value never has to be finished.** This is already true for every class that may be copied, and generic code can rely on it: with `T extends Clone` or `Copy`, a value can be dropped and overwritten. Its release, its loans and its rules for threads stay. Another `T` has to be finished if its type argument has to.
 
 The details of the first are in [part 3](03-ownership.md), section 2, those of the second in [part 5](05-generics.md#open-ownership). The first one holds for every arm that owes nothing, not only for `null`. An arm that only has a release is released.
 

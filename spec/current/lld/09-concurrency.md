@@ -1,6 +1,6 @@
 # Low-level design, part 9: tasks, sequences, locks, threads and external operations
 
-This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Shared`, `Weak`, `Atomic` and `Mutex`, `using`, the check of what may go to another thread, and calls of external operations with their contracts.
+This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `AsyncSequence`, the check of what may go to another thread, and calls of external operations with their contracts.
 
 See [target coverage](../../../docs/handbook/reference/targets.md#which-features-can-i-use) for platform support.
 
@@ -10,7 +10,6 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | --- | --- | --- |
 | typing/resources/suspension | Whether `await` and `yield` are allowed here, their operand and their type | What lives across them |
 | typing/resources/resources | Creating `Shared`, `Mutex` and `Atomic`, and the members of the library types | Loans, releases |
-| typing/branches/guards | The local of `using`, and where the name of a guard may be | Whether the lock is held already |
 | typing/calls/externals | `unsafe(() => …)`, and what a contract says about the inputs of a call | Choosing the overload |
 | lowering/expressions/suspension | `Start`, `Await`, `Yield` and the copies of inputs for an async body | Rules |
 | lowering/expressions/resources | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
@@ -26,17 +25,16 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | program/templates/bonds | Demands from definitions, templates, type arguments and transferred functions. Supply the solver with the exact arrow and capture position proved by search | What a body does |
 | program/targets/reliances | The methods that a type with a capability relies on, for the type arguments that need one | What a method does |
 
-`signatures/types/threads` derives `Sendable` and `Shareable` of a type and `signatures/inputs/external` checks a contract against its declaration. Both exist and stay.
+`signatures/types/threads` derives `Send` and `Sync` of a type and `signatures/inputs/external` checks a contract against its declaration. Both exist and stay.
 
 **Entry points in files of other parts**
 
 | What is added | Where |
 | --- | --- |
 | an `await` goes to `AwaitSite`, a call of the core operation `unsafe` to `acknowledged` | typing/choices/operands, typing/expressions/calling |
-| `yield` goes to `YieldSite`, `using` to `GuardSite`; the result of an async body is the argument of its `Task`, the one of a generator is void | typing/bodies/check, typing/statements/assignment |
+| `yield` goes to `YieldSite`; the result of an async body is the argument of its `Task`, the one of a generator is void | typing/bodies/check, typing/statements/assignment |
 | a member of a library type goes to `ResourceUse.member`, `new` of one to `ResourceUse.construct`; a chosen external operation goes through `ExternalUse` | typing/calls/calls, typing/calls/application |
 | the change of a `mut` input is that of the contract, at both ends of the call | typing/calls/externals, typing/expressions/spine |
-| `Payload` in each walk over places: what is known, narrowing, captures, coalescing, transfers | typing/rows/paths, typing/places/places, typing/rows/known, typing/closures/captures, typing/choices/coalesce, typing/places/transfers, typing/closures/callables |
 | the variants of section 2 | typing/rows/expressions, typing/rows/statements |
 | the thread bounds of a type argument, and the demands that follow from them | typing/inputs/callee, signatures/types/threads |
 | the new variants, the first operation of a generator, the step into a payload | lowering/expressions/expressions, lowering/statements/lower, lowering/places/places, lowering/places/pins |
@@ -50,15 +48,13 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | Type | Fields | Meaning |
 | --- | --- | --- |
 | `Awaiting` in typing/rows/expressions | task | The expression has the type of the result |
-| `ResourceCall` in typing/rows/expressions | operation, type, first, count, input | A built-in operation of this resource. A receiver is the first input. `input` is an optional Arrival with the type and optional view of the incoming value. |
-| `Payload` in typing/rows/expressions | base, rights | The value inside a `Shared`, read only, or inside a guard, which can be changed. Nothing can be moved out of either. |
 | `Yielding` in typing/rows/statements | value, element | The element type is that of the sequence |
 | `FunctionModifier` in syntax/tokens/modifier | word, star | The places of `async` and `*`. `program/types/declarations` computes the form from these marks and stores it in `Instance.form` or `Closure.form` ([part 15](15-iteration-and-async.md#2-async-methods-and-arrows)). |
 | `BuiltIn` in types/builtins/operations | label, family, inputs, effect | The built-in operation that was selected. Typing, core and the evaluator use the same constant ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). |
 | `Crossing` in verify/releases/suspension | point, earlier | This value was present at each suspension in the chain. Entries are sorted by point. Equal chains share a row, so paths meet by content. |
 | `Closing` in verify/releases/suspension | protect | On some path the body is being closed, and this is the region whose finalizer ran first |
 
-`Selected` stands for an external operation too: its header has the slot of the contract. A call that is acknowledged is the same `DirectCall`, with the whole `unsafe(…)` as its node. So there is no new expression for it, no closure and no operation in core. `using` is a `Declaration` of a local with the type `Guard<T>`.
+`Selected` stands for an external operation too: its header has the slot of the contract. A call that is acknowledged is the same `DirectCall`, with the whole `unsafe(…)` as its node. So there is no new expression for it, no closure and no operation in core.
 
 The checker projects the following questions from the selected bodies, types and contracts. Only the [checked program](program/checked-program.md) is delivered.
 
@@ -75,7 +71,6 @@ The checker projects the following questions from the selected bodies, types and
 | `hooks(type)` | the cleanup methods that its release runs |
 | `obliged(type)` | the class that somebody has to finish in a value of this type |
 | `stores(target)` | the call puts its inputs into new shared storage: the constructor of `Shared`, `Mutex`, `Atomic` or of a `@reference` class |
-| `guard(type)` | it is a `Guard` |
 
 **How the program answers.** `program/types/layouts` follows owned storage already for `finishes` and `releases`. It reads `unreliable` and `doubtful` from `signatures/relations/releases`. That search follows owned fields and nonempty elements, including owned type arguments. A local cleanup method has its own body effect. The separate fact `conceals` starts at a function or interface value. A `Shared`, a `Weak`, an `Atomic`, a `Mutex`, a `Guard`, a `Task` and a `Sequence` have a release of their own, and their payload is in the walk. A `Weak` and a `Guard` do not own the payload, so no fact goes from it to them. `hooks` collects the cleanup methods below a type along the same owned edges.
 
@@ -131,7 +126,7 @@ The errors of a task or a sequence stay inside of it, so nothing of this passes 
 
 The loan analysis establishes support and exclusion with the same simultaneous observations as for a call. The suspension walk keeps each crossing through its final use, including cleanup. Publish the saved paths, rights, live storage and actions for each outcome. A target chooses stable storage or reprojection using that evidence. It cannot grant another crossing.
 
-Keep the independent checks for guards, mandatory finish, close, escape, mutation and thread transfer. A synchronous guard always excludes suspension. A dead loan needs no crossing. Use the following sites when proof fails.
+Keep the independent checks for marked values, mandatory finish, close, escape, mutation and thread transfer. A synchronous guard always excludes suspension. A dead loan needs no crossing. Use the following sites when proof fails.
 
 | Held | Finding | Related |
 | --- | --- | --- |
@@ -143,7 +138,7 @@ Keep the independent checks for guards, mandatory finish, close, escape, mutatio
     async function f(x: int32): Task<int32> { const y = await pause(); return x + y; }     // accepted: x is a copy
     return add(n, await pause());                                                          // accepted for add(a: int32, b: int32)
     return read(new View(x), await pause());     // SUSPEND03 if x is an unsupported caller loan
-    using g = m.lock();  return await pause();                                             // SUSPEND03 at the await
+    let g = m.lock();  return await pause();                                             // SUSPEND03 at the await
     return use(new P(1), await pause());                                                   // accepted
     return use((): int32 => 1, await pause());                                             // accepted
     return use((): int32 => z, await pause());  // check the actual support for z
@@ -243,8 +238,8 @@ or passing it elsewhere is valid. Report an escaping token at the use
 A job is a synchronous function from no inputs to `void`. Give the worker
 exclusive use for one invocation. A plain arrow can borrow, including a
 write loan. `move` transfers its owned captures. For each captured path,
-prove the backing outlives the join, any borrowed read is `Shareable` and
-any exclusive access or transferred owner is `Sendable`. Apply these
+prove the backing outlives the join, any borrowed read is `Sync` and
+any exclusive access or transferred owner is `Send`. Apply these
 requirements to the referent of a slice, its element operations and
 cleanup. Check the reachable worker calls and releases. A guard, a
 thread-bound value or unproved worker operation gives SEND01. The scoped
@@ -315,7 +310,7 @@ groups. Check that all writes are visible and every owner ends once.
 ### Qualified values
 
 A qualified value has one interface or function type and a nonempty set
-drawn from `Sendable` and `Shareable`. Normalize order and repetition.
+drawn from `Send` and `Sync`. Normalize order and repetition.
 The set participates in type identity, substitution, inference, overload
 selection, union arms, aliases and published type queries. Preserve the
 underlying call signature, passing modes, result origins and interface
@@ -353,8 +348,8 @@ hidden calls, callback captures and disposal on every exit.
 
 ### Class claims
 
-The unit of a decision is a class declaration and one of `Sendable` and
-`Shareable`. Neither implies the other. Use the ordinary binder and the
+The unit of a decision is a class declaration and one of `Send` and
+`Sync`. Neither implies the other. Use the ordinary binder and the
 [capabilities pass](01-source-to-signatures.md). There are three cases.
 
 | Clause for C | Proof |
@@ -368,14 +363,14 @@ as `Unsafe<C>` with any conditions. Reject a checked thread claim on
 a declaration without a body with CAP03 and point to this form.
 The native reader supplies the facts for declarations it translates.
 
-A checked claim must hold for every legal application. `T extends Sendable`
+A checked claim must hold for every legal application. `T extends Send`
 can discharge a demand on T. Without the bound, storing T alone does not
-justify a checked `Sendable` claim. An unconditional promise also applies
+justify a checked `Send` claim. An unconditional promise also applies
 to every legal argument. Neither kind of claim imposes a new binder bound.
 
 The optional conditions are pairs (class parameter position, thread
-capability). For `Unsafe<Sendable, Shareable<T>>` demand shared access to
-the actual argument of T. For `Unsafe<Sendable, Sendable<K>, Sendable<V>>`
+capability). For `Unsafe<Send, Sync<T>>` demand shared access to
+the actual argument of T. For `Unsafe<Send, Send<K>, Send<V>>`
 demand transfer for both arguments. A second promise has its own set.
 Intern each set in first occurrence order. Empty means unconditional.
 A missing promise means normal derivation. When a condition fails the
@@ -417,12 +412,12 @@ A handler does not help, because the operation has run. A release runs the hooks
 
 **Demands.** A demand is a site and a body. It comes from a type argument or a bound that relies on methods. SEND01 is at the site, with the reason. Signatures and bodies put the type arguments that they accept in one list, so each place in the source asks once, however many instances there are. A closed type is answered by its own methods. `A<N>` is accepted if the methods of `A<N>` have no reason, also if those of another `A` have one. An open type, and a method with type parameters of its own, is answered by the definition: a reason in its template, or behind a call that the template makes, is a finding, whether somebody uses the generic function or not. `program/templates/bonds` adds these definitions to the graph of the closed program. They have no body there, only calls and reasons. The demands of a body come from its typed rows after the body was accepted. So an overload that was not chosen, a round of a loop and a trial of an arrow leave none.
 
-    function send<T extends Sendable>(x: T): void {}
+    function send<T extends Send>(x: T): void {}
     send<Handle>(h);       // SEND01 at Handle, with the call of the external operation in its hook
 
-**Process storage.** The [process slot](16-our-libraries.md#process-storage) passes the shared owner across threads. Require both `Sendable` and `Shareable` for the closed payload, including the methods on which these bounds depend. The factory is consumed synchronously by the caller and never sent to another thread. Executor shutdown cannot retire the process owner.
+**Process storage.** The [process slot](16-our-libraries.md#process-storage) passes the shared owner across threads. Require both `Send` and `Sync` for the closed payload, including the methods on which these bounds depend. The factory is consumed synchronously by the caller and never sent to another thread. Executor shutdown cannot retire the process owner.
 
-**Native bounds.** When publishing an external class or operation, record only the closed type arguments at positions with an explicit `Sendable` or `Shareable` bound. Keep the two requests independent. An implication from a numeric bound, a payload reached by the check, or an unselected operation adds no request. A forwarded parameter uses the actual in the closed application.
+**Native bounds.** When publishing an external class or operation, record only the closed type arguments at positions with an explicit `Send` or `Sync` bound. Keep the two requests independent. An implication from a numeric bound, a payload reached by the check, or an unselected operation adds no request. A forwarded parameter uses the actual in the closed application.
 
 The existing check proves the bound at the application or through the generic definition and its substitutions. Only after the final check of bodies and methods succeeds can `Program` answer yes for a recorded pair. An open type or missing proof answers no. This query starts no new checks. It gives no permission to transfer a loan and makes no claim about the platform representation.
 
@@ -437,7 +432,7 @@ The existing check proves the bound at the application or through the generic de
 | a method of a class from a library | what it does with threads is stated: about the class as a whole, and by `thread` at each operation for the body that calls it |
 | the methods of a type that has to be read only, and that change it | with a loan for reading nobody can call them. Behind `Shared`, `Weak` and `Mutex` all methods count |
 | the release of a sequence or a task that came from elsewhere | whoever made it called its body, on this thread, and counts as caller of it |
-| the release of a value of a type parameter, in the definition | a value of this type comes from an input, so the caller is on this thread and knows the type. Or it comes from the object, and then the type parameter has to be `Sendable` itself |
+| the release of a value of a type parameter, in the definition | a value of this type comes from an input, so the caller is on this thread and knows the type. Or it comes from the object, and then the type parameter has to be `Send` itself |
 | a call that is worked out while compiling | it does not run in the program |
 | an operation that is not reached | it does not run |
 
@@ -445,27 +440,27 @@ The existing check proves the bound at the application or through the generic de
 
 The frontend, JavaScript and [Mojo](https://github.com/tsoniclang/tsonic-mojo/blob/main/docs/design/lld/05-tasks-and-threads.md) implement this rule. The C# and Rust designs require the same scheduling and transfer checks. A callback invoked on another thread is a separate case covered by [part 14](14-descriptions.md#11-what-is-built-and-what-a-target-needs).
 
-**The rule.** A task runs on the thread that started it, from its first statement to its release. The same holds for the body of a `Sequence` and of an `AsyncSequence`: every step runs on the thread that made it. Whoever awaits, asks for an item or closes is on this thread too, because these three types are never `Sendable` or `Shareable`.
+**The rule.** A task runs on the thread that started it, from its first statement to its release. The same holds for the body of a `Sequence` and of an `AsyncSequence`: every step runs on the thread that made it. Whoever awaits, asks for an item or closes is on this thread too, because these three types are never `Send` or `Sync`.
 
 ```ts
 export async function size(path: owned<string>): Task<uint64> {
-    const stats = await stat(path);            // Stats is a native handle and not Sendable
+    const stats = await stat(path);            // Stats is a native handle and not Send
     await log(move(path));                     // the body owns `path`. A `path` that was lent would be SUSPEND03
     return stats.size();                       // the same thread
 }
 ```
 
-**What need not be `Sendable`:** what lives across an `await`, a `yield` or a step of `for await`, the result of a task, an item, and an error or a result that waits for a finalizer. A body with a task may use operations that are tied to the thread of the program before and after an `await`.
+**What need not be `Send`:** what lives across an `await`, a `yield` or a step of `for await`, the result of a task, an item, and an error or a result that waits for a finalizer. A body with a task may use operations that are tied to the thread of the program before and after an `await`.
 
 **Where something goes to another thread.** Core has no operation that starts a thread. So SEND01 is at exactly these places:
 
 | Place | Checked |
 | --- | --- |
-| a type argument for a bound `Sendable` or `Shareable`, also of a library that starts threads: `run<T extends Sendable>(input: owned<T>, …)` | the type and the methods that it relies on |
+| a type argument for a bound `Send` or `Sync`, also of a library that starts threads: `run<T extends Send>(input: owned<T>, …)` | the type and the methods that it relies on |
 | a claim or a type that asks for it, such as `Mutex<T>` in something that is shared | the same |
 | a single owned function a library can call on another thread ([part 14](14-descriptions.md#9-use-of-the-answer)) | every source of the callable, its captures, body and releases |
 
-**One transferred operation.** An owned callable is a value with a particular implementation. Its unqualified type alone gives no thread guarantee. For example, a helper can forward an owned `(x: owned<I>) => R` to a worker when `I` and `R` satisfy `Sendable`. A thread bound alone imposes no value use on a result parameter. Allow `void` there when no value crosses. Retain every independent value, transfer and method requirement.
+**One transferred operation.** An owned callable is a value with a particular implementation. Its unqualified type alone gives no thread guarantee. For example, a helper can forward an owned `(x: owned<I>) => R` to a worker when `I` and `R` satisfy `Send`. A thread bound alone imposes no value use on a result parameter. Allow `void` there when no value crosses. Retain every independent value, transfer and method requirement.
 
 In `program/search`, check the closed calls before solving thread demands. Start at the foreign input. Follow unique whole-value supplies through moves, copies and ordinary forwarding. For a forwarded input require proof at every incoming call, including recursive calls. A public entry, an escaping function with unknown callers or an indeterminate supplier is no proof. Record each body and input once. Use the same source information as for fixed function arguments. An unknown path is SEND01 at the transfer. Do not infer a property of unrelated calls from one successful transfer.
 
@@ -480,7 +475,7 @@ To do work on another thread, a program sends the inputs and starts the task the
 - **The thread.** Everything that the body of a task does, up to its closing and its release, happens on the thread that started it. What waits for something outside goes on there too, also if the result arrives on another thread.
 - **How it does this belongs to the design of the target**: whether the platform keeps a task on its thread by itself, or a queue does, who runs it, and what wakes it. A target uses what its platform has for this.
 - **The order** in which tasks go on is that of the platform, and a program must not rely on it. For example, an `await` of a task that has ended goes on at once on .NET, because .NET does so. JavaScript keeps its own order, in which other tasks can run in between.
-- **A result from another thread.** Only something for which the library says so changes the thread. A value of the language that is not `Sendable`, such as `Stats`, is made, used and released only on the thread of the task. If a target cannot do that for an operation, it leaves the operation out.
+- **A result from another thread.** Only something for which the library says so changes the thread. A value of the language that is not `Send`, such as `Stats`, is made, used and released only on the thread of the task. If a target cannot do that for an operation, it leaves the operation out.
 
 ### Background tasks
 
@@ -590,191 +585,28 @@ In the C# design, runtime async starts on the owning thread. A private exception
 - A function of the program that a library calls on a thread on which tasks cannot go on: such calls are LINK10. When they are supported, the library has to provide for it, or its contract has to say that the function must not start a task.
 - An exported async function that code of the platform calls needs a calling thread on which the target can go on with it. If there is none, the call ends with an error that says so, before anything of the body runs. It never goes on on another thread.
 
-**Not chosen.** (1) Tasks that can move, with everything across an `await` `Sendable`: most handles of native libraries, `Unknown` and unqualified values of an interface could not be used around an `await`. (2) A decision for each task by the types in its frame: a small change of a type in a library would change the order of effects in a program. (3) A function of a library, such as `spawn<T extends Sendable>(input: owned<T>, call: …)`, that starts work on another thread fits on top of the rule at any time.
+**Not chosen.** (1) Tasks that can move, with everything across an `await` `Send`: most handles of native libraries, `Unknown` and unqualified values of an interface could not be used around an `await`. (2) A decision for each task by the types in its frame: a small change of a type in a library would change the order of effects in a program. (3) A function of a library, such as `spawn<T extends Send>(input: owned<T>, call: …)`, that starts work on another thread fits on top of the rule at any time.
 
 ## 7. Shared ownership and locks
 
-| Written | Core | Can fail |
-| --- | --- | --- |
-| `new Shared<T>(v)`, `new Mutex<T>(v)`, `new Atomic<T>(v)` | `Call` of the built-in, the value is owned | no |
-| `s.value`, `g.value` | a place with a `PayloadStep` | |
-| `s.weak()`, `w.upgrade()` | `Call`, the receiver is read. The result of `upgrade` is `Shared<T> \| null`. | no |
-| `m.lock()` | `Call`, the receiver is read and the loan stays in the guard | yes, if this thread holds it already |
-| [Atomic operations](#ordered-atomic-access) | `Call` with checked order and operands | no |
-
-- A payload must not depend on anything: `keeps` is true for the input of all three constructors, so `verify/releases/retention` gives ORIGIN02. A store through `g.value` goes to a persistent place, by the same rule as a store into a `@reference` object.
-- A payload that has to be finished is FINISH02 at the `new` ([open ownership](05-generics.md#open-ownership)).
-- `s.value` is read only (FIELD06 for a store) and nothing can be moved out of it or out of `g.value` (MOVE01).
-- Another member is FIELD04. A member that is not called is BODY05. A wrong number of arguments is CALL02.
-- RESOURCE01 for `Atomic` is in signatures. The constructor asks the same function.
-
-The payload has the region of field 0 under the region of the `Shared` or the guard, so a test of `g.value` narrows it, and `g.value.n` lies below it. A store to a field below the payload leaves its fact, as in any object. A store to `g.value` itself leaves none.
-
-An arrow that does not move borrows the `Shared` and not a part of its payload: the captured path ends before the payload. An arrow that moves takes the `Shared` if it is owned. A parameter that was passed by read is ARROW02 at the whole path.
-
-**Guards.** `using g = m.lock();` is the only place where a lock can be taken. LOCK01 is at another initializer, with the declaration, and at any other call of `lock`. The walk over an expression keeps two nodes for this: the call that may take the lock, which only the initializer of `using` sets, and the receiver of the member that is being read. Use a guard name only before `.value` or as the direct [exclusive guard input](14-descriptions.md#bounded-native-inputs) in its declaring body. Otherwise report LOCK01 at the name with the declaration.
-
-The source of a loop is held in the same way until the loop is left ([part 15](15-iteration-and-async.md#how-the-frontend-does-it)): a change of it is LOAN02 at the change. A suspension is SUSPEND03 unless the loan satisfies [the rule for loops that wait](#loops-that-wait).
-
-A guard is a slot that is released at the end of its block. Its payload is storage of this slot. So a loan of `g.value` cannot leave the block: that is ORIGIN02 with the declaration, from the rules of part 3.
-
-While a guard lives, a change or a move of the mutex is LOAN02 at the change, with the declaration of the guard. It is not reported at the end of the block, because the release is certain. LOCK02 is at the declaration of the second guard, with that of the first: the loan of the new guard has one entry, and a guard that is held has the same region as its only entry. A copy of a Shared still reaches the same payload. Keep a known mutex identity through this copy and field projections, including field zero. In `function f(m: Shared<Mutex<int32>>): void { const q = copy(m); using a = m.value.lock(); using b = q.value.lock(); }` the second lock is LOCK02. Where equality is uncertain, check at run time and fail only on actual reentry.
+Use ordinary handle and guard classes. Check [explicit copy, interior
+access, atomic operations and suspension](26-public-contracts.md) at
+their normal sites. [Resources](../RESOURCES.md#transfer-sharing-and-suspension)
+gives the transfer requirements. No lock syntax or verifier tracking of
+lock identity is required.
 
 ### Predicate waits
 
-The library factory `condition<T>(mutex: Mutex<T>): Condition<T>` creates a fresh empty wait set tied
-to the mutex identity. Several predicates on one mutex can use separate
-sets. The condition is an owned synchronization object, usable by read
-loan or through `Shared`. It can be sent and shared. It has no public
-constructor, no access to T, and holds neither a payload loan nor an
-owner of T. Preserve the binding through a move of the mutex. A recycled
-address cannot identify a previous mutex. Use stable identity only where
-required. A mutex without a condition needs no extra wait set.
-Reserve zero as unbound. On first binding obtain a fresh nonzero 64-bit
-number and install it once by compare-exchange. Concurrent factories use
-the installed number. Never wrap to a used value. Fail before binding on
-exhaustion. Neither side retains the other object.
-
-`Condition<T>.wait(g): void` is synchronous. Its only argument is the live
-local guard of a `Mutex<T>` in this body. This is the sole extra use of
-the guard name under the exclusive input rule. Check the exact type, then check the actual mutex identity
-while the guard is still held. A wrong identity fails with the guard held.
-Evaluate the condition once before the argument. Refuse a non-guard or
-a guard from a different body with LOCK01 and a type mismatch with BODY02.
-Check an exclusive use of the whole guard payload, including implicit
-uses by cleanup. A surviving loan at the call is LOAN02. Invalidate
-narrowing and value facts under the payload on both continuations.
-
-Publish writes, register as a waiter and release the mutex atomically
-with respect to a notifier acquiring that mutex. A signal after registration
-and before the actual park must be observed. Sleep without polling. On
-wake, including spurious wake, remove the registration, reacquire the same
-mutex and refresh its payload before executing any continuation. Repeat
-an interrupted native wait or reacquire before propagating its failure.
-Do not run user code while unlocked. Retain the guard's original single
-unlock obligation throughout. A wait cannot suspend a task, transfer a
-guard, release another lock or permit recursive locking.
-
-`signal(): void` chooses at most one registered waiter, exactly one if
-there is one. `signalAll(): void` selects all waiters registered at the
-notification. Neither transfers the lock. A program changes the predicate
-under the mutex and rechecks after each wait. Keep the set alive through
-the last operation. The condition can outlive the mutex without granting
-access to dead storage.
-
-Exercise two conditions on one lock, notification at the release boundary,
-a late waiter, competing waiters, payload replacement, a mismatched guard
-caught while holding its original lock and one final unlock on every exit.
-Reject a live payload borrow and stale narrowing. JavaScript refuses
-a reached factory, wait or signal without a condition provider at target selection
-(`JS_PROVIDER`). Unused declarations need no provider.
+The caller needs the exclusive guard. Apply the ordinary loan check to
+every path into the call. The library checks mutex identity and reacquires
+the lock before leaving the wait. Test a stale read and a stale write,
+a mismatched guard, spurious wakeup and two independent wait sets.
 
 ### Ordered atomic access
 
-`Atomic<T>` accepts booleans, integers through 64 bits and the admitted `pointer.Pointer` role with one `Plain`
-element argument. Resolve aliases first. Test the registered declaration,
-never its spelling or representation. A raw pointer as payload does not
-make raw pointers static arguments. Use the same payload predicate for
-named types and construction. Keep the scalar static-bound check separate.
-Refuse floats, records, optional addresses, references and an unproved
-open type with RESOURCE01. Reject 128-bit integers on every target at
-compile time. Recommend `Mutex<int128>` or `Mutex<uint128>` respectively.
-A 16-byte layout alone supplies no portable indivisible operation. Never
-hide a blocking lock to emulate a wide integer cell.
-Moving a cell preserves identity. A read
-loan of the cell suffices for every operation. Copying the payload
-neither copies the cell nor shares ownership of any pointee.
-
-| Member | Values before the order | Result and effect |
-| --- | --- | --- |
-| `load` | none | T observed |
-| `store` | T | void, replace |
-| `exchange` | T | previous T, replace |
-| `compareExchange` | expected T, desired T | previous T, replace on equality |
-| `fetchAdd` | T, integers only | previous T, add modulo `2^width(T)` |
-
-Read the receiver and then each value once in source order, including
-desired on a mismatch. Use the ordinary conversions to T. Complete
-preparation before the effect. Failure leaves the cell unchanged and
-uses the existing release route. A read-modify-write observes the
-immediately preceding value in that cell's modification order, even
-when the result replaces it with equal bits. Comparison is strong.
-Mismatch is a load. There is no spurious failure. The observed value
-never narrows a later read. No intermediate read or write is visible.
-
-An order is an ordinary constant expression in the `uint8` domain.
-Use [static evaluation](07-evaluation.md#values-required-by-types).
-The names in the table are examples. Equal constant values have the
-same meaning regardless of name, qualification, import or alias. Resolve
-an open static term when its instance closes. Reject a dynamic expression
-and an unknown value at the order argument. Retain only the checked order
-in the call. A library can use the same constants as ordinary arguments.
-
-Omit the trailing order for sequential consistency. For compare-exchange
-the first order governs success. Derive an omitted failure order by
-dropping the release part (Release gives Relaxed, AcqRel gives Acquire,
-SeqCst stays SeqCst). A second explicit order must be in the last column.
-
-| Example constant | Value | Load | Store | Successful update | Failure orders allowed on comparison |
-| --- | --- | --- | --- | --- | --- |
-| `Relaxed` | 0 | yes | yes | yes | Relaxed |
-| `Acquire` | 1 | yes | no | yes | Relaxed, Acquire |
-| `Release` | 2 | no | yes | yes | Relaxed |
-| `AcqRel` | 3 | no | no | yes | Relaxed, Acquire |
-| `SeqCst` | 4 | yes | yes | yes | Relaxed, Acquire, SeqCst |
-
-A cell has a single coherent modification order consistent with
-happens-before. Relaxed gives atomicity and coherence alone. Release
-publishes preceding actions. Acquire observing that release, or a member
-of its release sequence of contiguous read-modify-writes, synchronizes
-with it. AcqRel combines both halves on an update. SeqCst accesses and
-library fences with that order additionally participate in a single total order consistent with
-strong happens-before and coherence, as in the C++20 atomic and fence
-rules. A release fence before a write can supply the release side and
-an acquire fence after the observing read can supply the acquire side,
-including when both sides use library fences. Two fences alone transfer nothing.
-A target may strengthen orders. It cannot split an update, invent a
-weaker order or implement a process-wide order with independent cell
-locks alone. No operation promises lock freedom. An exclusive implementation
-must synchronize all accesses to the same cell, preserve the total order
-and run no user code inside the operation. Only the [single-thread
-proof](24-native-targets.md#4-structure) permits ordinary storage when
-no externally observable synchronization remains.
-
-`Atomic<Pointer<U>>` synchronizes address values only. Compare by address
-within the target's address space and preserve the actual pointer read,
-including provenance. A target may carry the address as one word where
-public platform conversions preserve usable pointer identity and
-provenance. Refuse the reached operation if the representation cannot
-preserve these guarantees. No pointer arithmetic, implicit pin,
-dereference or new access rights. The cell can be sent and shared.
-This grants no independent transfer capability to Pointer. Allocate,
-publish, retire and reclaim under the obligations of [part 30](target-access/30-memory.md#3-raw-addresses).
-Equality cannot prove allocation identity after reuse.
-
-```ts
-import { Pointer } from "@tsonic/pointers";
-import { Atomic } from "lang:threads";
-const AcqRel: uint8 = 3;
-
-function detach(cell: Atomic<Pointer<uint8>>, empty: Pointer<uint8>): Pointer<uint8> {
-    return cell.exchange(empty, AcqRel);
-}
-```
-
-`types/builtins/operations` owns operation identities. `typing/rows/offers`
-selects the available family and `typing/resources` checks domain,
-operands and order once. Publish [checked call facts](program/checked-program.md#atomic-call-facts).
-No member for the domain gives FIELD04, wrong arity CALL02, wrong
-operand BODY02 and an illegal order ORDER01 at the argument. For example,
-with `a: Atomic<int32>`, reject `a.load(Release)`,
-`a.store(0, Acquire)`, `a.compareExchange(0, 1, Release,
-Acquire)` and `a.load(5)`. A constant alias of `Acquire` is valid for load.
-A runtime `uint8` parameter is invalid there. Reject `fetchAdd` on a
-boolean or pointer and `new Atomic<float32>(0)`. Test every row, default
-and explicit ordering, signed boundaries, failed preparation, one winner
-under contention, publication through a release sequence and fences,
-and address exchange without dereference.
+[Part 26](26-public-contracts.md#6-atomic-operations) owns the exact machine
+orders. A library implements the typed overloads. Test every allowed pair,
+invalid pairs, dynamic unions, aliases and omitted arguments.
 
 ## 8. External operations
 
@@ -835,13 +667,9 @@ UNSAFE03 uses the values that typing knows. If the value is only known in an ins
 | --- | --- | --- |
 | SUSPEND01 | the result type and the inputs of an `async` function or a generator | signatures/inputs/type-syntax, signatures/types/results, typing/closures/arrows |
 | SUSPEND02 | `await` and `yield` only in the function they belong to | typing/resources/suspension |
-| SUSPEND03 | no guard or loan across a suspension except the loans allowed by section 5 | verify/checks/loans, verify/releases/suspension, verify/obligations/blame |
+| SUSPEND03 | exclude live MustNotSuspend values and unsupported loans under section 5 | verify/checks/loans, verify/releases/suspension, verify/obligations/blame |
 | CLOSE01 | no suspension while a sequence or a task is closed | verify/releases/suspension |
-| LOCK01 | a lock is taken in a `using` | typing/branches/guards |
-| LOCK02 | no second lock of the same mutex | verify/checks/loans |
 | SEND01 | what goes to another thread can go there | signatures/types/threads, verify/obligations/threads |
-| ORDER01 | dynamic, unknown or incompatible memory order | typing/resources |
-| RESOURCE01 | the types that `Atomic`, `Shared` and `Mutex` accept | signatures/types/named-types, typing/resources/resources |
 | EXTERNAL01, EXTERNAL02 | a contract fits the declaration | signatures/inputs/external |
 | UNSAFE01 to UNSAFE03 | an acknowledgement stands at the call that needs it, and no condition is known to be false | typing/calls/externals, instances/checks |
 | FINISH02 | a value that has to be finished survives no closing | verify/releases/release, verify/obligations/unfinished |
@@ -851,9 +679,8 @@ Apply the following diagnostic rules.
 - The two programs above with `break` in a finalizer and with a yielded view are refused.
 - A value that has to be finished must not be lost if a release fails (section 4).
 - A local initialized with one function and then assigned another has no single known function, even if both are known. A `let` assigned just one known function in total has a known function.
-- What lives across a suspension need not be `Sendable`, and a task and a sequence never are (section 6).
+- What lives across a suspension need not be `Send`, and a task and a sequence never are (section 6).
 - An operation that ties a body to its thread is the one with the fewest calls between, not the last one found.
-- LOCK02 also holds for a lock through a local loan of the same mutex.
 - After an error, a local whose initializer failed is not LOCAL01 as well.
 
 ## 11. Tests
@@ -877,4 +704,4 @@ Methods and arrows with `async`, generators and `for … of` follow the same rul
 - If the result of an async function depends on a loan in one of its inputs, the finding is at the call that passes a loan of something that ends (ORIGIN02), as for any function that keeps an input.
 - A loan that a suspension has ended is SUSPEND03 at the use that needs it, with the whole place, for example `v.n`. If there is no such use, there is no finding.
 - An owner of an open type that lives across an `await` carries its [conditional duty](05-generics.md#open-ownership) onto the cancellation edge. For a finish owner still live on that edge, require FINISH02 at the closed application with the `await` as related site. For an ordinary owner check its release on cancellation. For `p.n = await load()` with an unsupported borrowed input p, SUSPEND03 is at the assignment.
-- `await` of something that is not a task is SUSPEND02, also if the operand could not be moved. Each lock call at a wrong place has its own LOCK01.
+- `await` of something that is not a task is SUSPEND02, also if the operand could not be moved.

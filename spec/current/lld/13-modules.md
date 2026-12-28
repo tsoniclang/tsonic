@@ -74,6 +74,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | `files` | `{path}.{target}` | where the file of a target for a module is. Another choice is `{target}/{path}`: `src/csharp/text/markdown.ts`. |
 | `output` | `out/{target}` | where a build writes |
 | `autoImport` | `["lang:defaults"]` | modules whose exports are in scope ([part 16](16-our-libraries.md), section 3) |
+| `slash` | omitted | [literal factory](26-public-contracts.md#package-profile-and-slash-literals) of this package |
 | `internal` | none | modules that only the package itself can import |
 
     {
@@ -286,7 +287,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 
 **The language.** [LANGUAGE.md](../LANGUAGE.md#names-of-the-language) defines the home of each name and the two re-export lists. Only the compiler can supply a `lang:` module. Resolve the exact specifier in the language catalog before asking for a library. An unknown `lang:` module gives LINK07 at the request. Reject a package claim, route or outside description for this prefix. Never ask the filesystem, the package manager or a target to satisfy it.
 
-- Treat the catalog as modules of exported bindings. The entry for a name points to the existing core identity or to its declaration in the private compiler source for `Indexed` and the code data types. That source remains private. Resolve explicit imports, type-only imports, aliases, namespace members, re-exports and [automatic imports](16-our-libraries.md#3-ambient-modules) through the same links as for other modules. A re-export preserves the type and value facets supplied by the edge. A package cannot alter the catalog.
+- Treat the catalog as modules of exported bindings. The entry for a name points to the existing core identity or to the public primitive or syntax contract it denotes. Resolve explicit imports, type-only imports, aliases, namespace members, re-exports and [automatic imports](16-our-libraries.md#3-ambient-modules) through the same links as for other modules. A re-export preserves the type and value facets supplied by the edge. A package cannot alter the catalog.
 - Establish the complete catalog once, independently of which names a file can see. A written name has no fallback to the catalog. Bind by identity in every position, including decorators, directives, access modes, capability bounds and generated text. A type-only link cannot grant a value operation. The private source resolves its own dependencies independently of the consumer's settings.
 - Build one export list per requested language module in the order of the specifiers. Its key has an empty instance and the specifier as module. These internal lists follow the forms, before the private definitions. They enter ordinary link and star resolution, with no runtime module, charged user source or filesystem request. Each listed name resolves to its catalog identity. An omitted package list supplies one edge to `lang:defaults`. Explicit lists including empty ones replace it.
 - A file may use `import { Task as LanguageTask } from "lang:basics"` alongside a class `Task` of its own. Both names keep their own meanings.

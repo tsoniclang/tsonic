@@ -10,7 +10,7 @@ Import `Vector` and `Mask` from `@tsonic/simd`. The package is an ordinary
 Tsonic library. It uses no new language syntax. The package has no GPU
 or MAX dependency. The kernel and host use the same declaration.
 A caller can pass a CPU vector to a GPU buffer without a conversion.
-Both types implement `Plain` and `ImplicitlyCopyable`.
+Both types implement `Plain` and `Copy`.
 
 `Vector<T, N>` has a numeric element type and a `comptime<uint32>` length.
 The ordinary rules for a fixed array of that length apply. Constructors

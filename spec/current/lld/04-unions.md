@@ -58,7 +58,7 @@ For `Test`, prepare a place once, including any computed root. Read the tag with
 
 After substitution allow a single remaining payload. Use the checked conversion of part 0 and preserve any nullable outer layer.
 
-When a transfer selects a place, apply only the projections written after the choice to each arm. With no projection, transfer from the storage of that arm and widen its value to the result type of the choice before the join. For example, `copy(b ? 1 : null)` needs the same two union arms as `b ? 1 : null`. A nested choice forms its own result first.
+When a transfer selects a place, apply only the projections written after the choice to each arm. With no projection, transfer from the storage of that arm and widen its value to the result type of the choice before the join. For example, `(b ? 1 : null).clone()` needs the same two union arms as `b ? 1 : null`. A nested choice forms its own result first.
 
 For `left ?? right`, evaluate the left once, test for presence and select the present value or evaluate the right. The right runs only on absence. When the left has a known scalar or text, its presence is known too, even if its type allows absence. Use this fact in the shared proof of conditions. The test still evaluates the left. Install each result with its selected grant and any widening before leaving the arm. If the test already holds a read loan of exactly the result type, the present arm can pass that loan directly. For example, `x ?? y` on two optional integers can keep the read loan of the whole optional integer. This avoids a chain of loans of payloads wrapped back into the same union. A fault or a return follows the existing edge rules. The same mechanism serves named places and computed values.
 

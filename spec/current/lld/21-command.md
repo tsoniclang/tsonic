@@ -203,6 +203,7 @@ The target writes the fields of its manifest in order. The helpers in `output/js
 | `main` | a path inside of the package that ends in `.ts` and lies in `source`. The path of the file for all targets is written, also if there is only one for the target. |
 | `source`, `output` | a folder inside of the package. `output` is not the package itself, does not contain the sources and does not lie in them. If the package itself is the folder of the sources, `output` lies in it. |
 | `files`, `output` | only the placeholders that the field allows, each once |
+| `slash` | [Package literal factory](26-public-contracts.md#package-profile-and-slash-literals). Pass module, export and both spans to the compiler with the package inputs. |
 | `autoImport` | an array of distinct module names. Omission means `["lang:defaults"]`. An empty array imports nothing automatically. Reject the old `ambient` setting. |
 | `internal` | a list of modules of the package, each once: the path in `source` without `.ts`. Each of them has a file, for all targets or for one of `targets`. Only a package with a `name` has the field. |
 

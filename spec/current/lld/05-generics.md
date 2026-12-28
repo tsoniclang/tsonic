@@ -168,7 +168,7 @@ A record literal does not wait either. In a call whose parameter is not known ye
 function each<T>(xs: T[], use: (value: T, index: uint32) => int32): int32
 each([1, 2, 3], (x, i) => x * 2);       // T = int32
 each(["a", "b"], (x, i) => 1);          // T = string
-function put<T extends ImplicitlyCopyable>(xs: T[], x: T): void
+function put<T extends Copy>(xs: T[], x: T): void
 put([1, 2], int64(3));                  // T = int64
 ```
 
@@ -464,7 +464,7 @@ Use the selected application key and the node together to identify an answer. In
 
 An owned input or local of type `T` or `F<T>` can have an end whose duty depends on the type arguments. Carry that duty through the template and discharge it at each closed application under [part 3](03-ownership.md). Preserve every edge where the owner might still be live, including exits through failure and cancellation. A known finish duty is checked in the template. A duty that becomes known only in an instance gives FINISH02 at the requesting application, related to the end in the body. Forwarding through another open application carries the same obligation until the type is closed.
 
-A class that may be copied never has to be finished. So with `T extends Copyable` a template can drop and overwrite a value of `T`. It still counts as a value that has to be released. A shared handle can be copied and each owner has to release its handle. A class with a cleanup hook cannot be copied ([ownership](../OWNERSHIP.md#capabilities)). With `T extends ImplicitlyCopyable` there is no release either. The loans and the rules for threads stay as they are for every `T`. An arm of a union without a value owes nothing for any `T` ([part 3](03-ownership.md), section 2).
+A class that may be copied never has to be finished. So with `T extends Clone` a template can drop and overwrite a value of `T`. It still counts as a value that has to be released. A shared handle can be copied and each owner has to release its handle. A class with a cleanup hook cannot be copied ([ownership](../OWNERSHIP.md#capabilities)). With `T extends Copy` there is no release either. The loans and the rules for threads stay as they are for every `T`. An arm of a union without a value owes nothing for any `T` ([part 3](03-ownership.md), section 2).
 
 A [reader-proven native value](14-descriptions.md#native-value-storage) may implement `Plain`. Check each field under the same storage requirement as an ordinary claim. In that native layout a raw address, including a nullable address, occupies plain storage. This exception neither makes arbitrary handles plain nor grants transfer to another thread. For a fixed array, check its element once, independent of length.
 

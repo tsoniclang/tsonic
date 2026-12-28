@@ -48,7 +48,7 @@ that needs no conversion and has only plain type parameters.
 
 `boolean`, an index with a bound, a union, a loan and a value with identity
 or cleanup do not satisfy this bound. A body that also copies its argument
-writes `T extends Plain & Copyable` or `T extends Plain & ImplicitlyCopyable`.
+writes `T extends Plain & Clone` or `T extends Plain & Copy`.
 
 ### Bounds of numeric types
 
@@ -247,7 +247,7 @@ interface Scale<F extends typefn<[int32 | float64]>> { }
   never from the uses in a program (KIND02, with the bound that asks for
   more). So a parameter
   `F extends typefn<[Ordered]>` can be given on for
-  `typefn<[Ordered & Copyable]>`, and not for `typefn<1>`. A method that
+  `typefn<[Ordered & Clone]>`, and not for `typefn<1>`. A method that
   implements another one accepts each `F` that the interface permits (IMPL02).
 
 ## Default types

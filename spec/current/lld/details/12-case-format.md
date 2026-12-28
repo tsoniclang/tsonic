@@ -174,14 +174,14 @@ For a row given to `check` in `outcomes.mjs`, the compiler must refuse the wrong
 | `Atomic` | integers and truth values only |
 | an error that is thrown | only `Error` can be thrown, and it holds a text |
 | a constant of a module | the compiler works out its value, so there is no local |
-| a value for another thread | a class with a loan, a function and an interface value are not `Sendable` (BOUND01, SEND01) |
-| the guard of a `Mutex` in a container | a lock is only taken with `using` (LOCK01) |
+| a value for another thread | a class with a loan, a function and an interface value are not `Send` (BOUND01, SEND01) |
+| a live MutexGuard inside a container across await | SUSPEND03 at the wait |
 | a pin | it has no name in the source and ends with the write that made it |
 | a name of a pattern for change | a pattern lends for reading only (PATTERN03), except the parts of a `split` |
 | an item of `for…of` for change | the loop owns the item or lends it for reading |
-| a function that goes to another thread, with what it has captured | no function type is `Sendable`. The work is a method of an object |
+| a function that goes to another thread, with what it has captured | no function type is `Send`. The work is a method of an object |
 | an error that goes to another thread with something inside | `Error` holds a text |
-| a class with a type parameter bounded by `Sendable`, as the input of a type function | the kinds do not fit (KIND02) |
+| a class with a type parameter bounded by `Send`, as the input of a type function | the kinds do not fit (KIND02) |
 | a function type whose result has a loan, for the result of a thread | it would have to name the origin (ORIGIN01) |
 | a value that is given away by a `throw` | `Error` holds a text. The programs give it away and throw afterwards |
 | a value that is given away by a `split` | a `split` only lends |
@@ -226,7 +226,7 @@ A synchronous guard cannot cross. In its accepted case end the first scope befor
 
 The task column has a different question. The task starts on this thread, suspends and then makes the holder in its own frame. Even a holder that cannot cross a suspension is allowed there. The shared caller awaits the result and checks acquisition, use and release. Targets with immediate close also test each holder with a caller that gives up the pending task before resumption. No holder has been made at that point. See [ending ownership of a task](../09-concurrency.md#ending-ownership-of-a-task). The task stays on the thread where it began ([part 9](../09-concurrency.md#a-task-stays-on-its-thread)).
 
-The language has no operation to start a thread. For this column the target runs the emitted body on another thread. The runner sends the inputs to the target's adapter. Never send an active task, a closure, an interface, a guard or a loan to that thread. The positive program demands a `Sendable` argument. It uses a concrete owner where one is transferable and otherwise a number from which it makes the holder locally. A second program for each forbidden transfer demands the capability of the holder itself. A function value, even with an owning capture, an interface value and an object containing a loan do not satisfy the bound (BOUND01). A guard cannot be passed as a value (LOCK01). A naked loan used as an ordinary input would just lend its referent to the call. Use a field holding the loan to test sending the loan itself. An adapter that cannot start a thread has no evidence for running this column. A call on the program thread alone cannot supply it.
+The language has no operation to start a thread. For this column the target runs the emitted body on another thread. The runner sends the inputs to the target's adapter. Never send an active task, a closure, an interface, a guard or a loan to that thread. The positive program demands a `Send` argument. It uses a concrete owner where one is transferable and otherwise a number from which it makes the holder locally. A second program for each forbidden transfer demands the capability of the holder itself. A function value, even with an owning capture, an interface value and an object containing a loan do not satisfy the bound (BOUND01). A naked loan used as an ordinary input would just lend its referent to the call. Use a field holding the loan to test sending the loan itself. An adapter that cannot start a thread has no evidence for running this column. A call on the program thread alone cannot supply it.
 
 #### Calculation and failures
 

@@ -282,7 +282,7 @@ Before it writes anything, the backend compares these ids with its own table: ev
     declareItem(p, "fs.statSync(string)", "statSync", "statSync", "export declare function statSync(path: string): Stats;")
     stateRequires(p, "fs.statSync(string)", "whole", 0, "nothing", null)
     stateThread(p, "fs.statSync(string)", "program", 0)
-    declareType(p, "fs.Stats", "Stats", "Stats", "export declare class Stats implements ImplicitlyCopyable")
+    declareType(p, "fs.Stats", "Stats", "Stats", "export declare class Stats implements Copy")
     stateFact(p, "fs.Stats", "whole", 0, "category", "handle")
     declareMember(p, "fs.Stats.size", "size", "size(): float64;")
     stateRequires(p, "fs.Stats.size", "whole", 0, "nothing", null)

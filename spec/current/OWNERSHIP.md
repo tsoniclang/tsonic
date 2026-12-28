@@ -9,7 +9,7 @@ garbage collector.
 ## Values and identity
 
 ```ts
-class Point implements ImplicitlyCopyable {
+class Point implements Copy {
     x: int32;
     constructor(x: int32) { this.x = x; }
 }
@@ -41,9 +41,8 @@ A movable owner cannot store a loan whose backing is within that owner, even in 
 
 | Capability | Meaning | Admission |
 | --- | --- | --- |
-| `Movable` | Transfer the sole responsibility. | Default for ordinary owned values. Not authority to move a referent out of a loan or a scoped guard. |
-| `Copyable` | `copy(x)` can construct an independent value; implies movable. | Opt-in for a value class, verified recursively. A standard shared handle explicitly copies ownership of the same payload. |
-| `ImplicitlyCopyable` | Ordinary value binding can copy. Implies both above. | Explicit opt-in for value classes with only implicitly copyable components, no exclusive loan, observable copy or cleanup, or outstanding obligation. Scalars qualify. |
+| `Clone` | `x.clone()` produces another owner. | Structural proof or a verified [explicit hook](lld/26-public-contracts.md#3-explicit-copy). |
+| `Copy` | Binding may duplicate without a call. Implies Clone. | Explicit opt-in with only Copy components, no exclusive loan, observable copy or cleanup, or outstanding obligation. Scalars qualify. |
 | `Plain` | Every bit pattern represents a valid value, including in device or unfilled storage. | Numbers, records and fixed arrays of plain components. A value class also needs an explicit claim and no identity, loans or cleanup. |
 
 `Plain` is independent of the transfer capabilities. It grants no copy operation.
@@ -85,7 +84,7 @@ have their actual inventoried operations, never a guessed capability.
 | --- | --- | --- |
 | `p: T` | Shared read access; no transfer. | [A copy](#inputs-that-are-copied) if `T` is copied implicitly, otherwise a readable place or temporary valid for the call. |
 | `p: mut<T>` | Exclusive access, may modify, must leave initialized even on error. | Ordinary expression naming a writable place. No extra marker or implicit copy. |
-| `p: owned<T>` | A new mutable owner. | Fresh owned value, implicit copy when allowed, `move(place)` or `copy(place)`. |
+| `p: owned<T>` | A new mutable owner. | Fresh owned value, implicit copy when allowed, `move(place)` or `place.clone()`. |
 | Result `T` | Caller owns the result. | Callee must produce it by the same ownership rules. |
 | Result `borrow<T>` / `mut<T>` | Caller borrows declared storage. | Callee returns a compatible place, not an owned copy. |
 
@@ -102,7 +101,7 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   an owner regardless of spelling. A mutable parameter can replace the
   whole initialized referent but cannot leave an empty slot. A receiver
   already undergoing [destruction](RESOURCES.md) has restricted access.
-- `move` consumes a live owned place, even for a scalar. `copy` requires a
+- `move` consumes a live owned place, even for a scalar. `clone` requires a
   readable source and the capability. Passing a bare named nonimplicit
   owner to an owned position is an error; returning it also requires
   `move`. A fresh temporary taken directly incurs no extra copy. Reassignment
@@ -115,7 +114,7 @@ loans and **can** be an ordinary type argument subject to its restrictions.
   part, and what has no name is released at the end of the declaration.
   A `const` binding to an exclusive result permits only read use through
   that name; it does not duplicate or downgrade the underlying exclusivity.
-  Use `let` for mutable access. Explicit `copy(...)` makes an owned value if
+  Use `let` for mutable access. Explicit `....clone()` makes an owned value if
   allowed. In a value destination, a readable ordinary place may supply
   an implicit copy; an exclusive result is never silently copied to end a
   conflict. A named local declared `borrow<T>` or `mut<T>` binds a place;
@@ -161,7 +160,7 @@ let c = new Counter();
 c.add(c.n);      // k is a copy of c.n
 ```
 
-An input `x: T` gets a copy if `T` is `ImplicitlyCopyable`: a number, a
+An input `x: T` gets a copy if `T` is `Copy`: a number, a
 `boolean`, a text, a record or a union of such types, a class that declares it.
 Every other input is lent.
 
