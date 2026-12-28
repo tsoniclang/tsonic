@@ -227,3 +227,12 @@ from the actual package dependencies. Resolve sibling checkouts by the
 lock's package paths and check their identities and exact versions.
 Pack each once. A missing transitive checkout fails the trial. Never
 use a fabricated package to make that trial pass.
+
+### 8.5. Counting the installed provider
+
+The installed command checks the starter and the installed common
+failure module. Assert the exact count of two source modules on check.
+The command fixture without runtime metadata keeps its own count.
+Collecting a provider does not make it reachable in emitted code.
+Verify the native file output and the set of imported packages after
+this check, then install and run the packed program separately.
