@@ -5,7 +5,8 @@ import { Unsafe } from "lang:unsafe";
 
 // A single allocation. Neither take nor release calls a user destructor.
 // Return each owner to ets. Copies of this handle carry no second owner.
-attr(native({ binds: Storage, category: "handle", identity: true, types: [{ takes: "any" }, { takes: "any" }] }), {
+attr(native({ binds: Storage, category: "handle", identity: true,
+    types: [{ takes: "any", storage: "stored" }, { takes: "any", storage: "stored" }] }), {
     constructor: native({ thread: "any", fails: true, reenters: false,
         requires: { text: "Arrange one take followed by one release. Keep both owners independently valid." } }),
     header: native({ thread: "any", fails: false, reenters: false,

@@ -10,7 +10,7 @@ that depend on a closed program type, the executor or a resource lifetime.
 The declarations in `src/` carry their native contracts. See [LLD.md](LLD.md) for
 the contracts and the division of work.
 
-Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the executor worker pool.
+Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. The CLR thread pool runs each submitted job. The common package owns its completion.
 
 The source provider in [Threads.cs](src/Threads.cs) starts bounded jobs
 with the runtime's managed thread entry. A scope joins every job in start

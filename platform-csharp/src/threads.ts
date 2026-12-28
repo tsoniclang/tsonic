@@ -17,13 +17,14 @@ export declare class Handle implements Unsafe<Send> {
 // Fail before acceptance or invoke the job once. On a failed handoff
 // the original ets cleanup runs. There is no retry after acceptance.
 attr(native({ binds: Threads.start, thread: "any", requires: "nothing", fails: true, reenters: false }),
-    { job: native({ keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
+    { job: native({ executor: "fresh", keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
 export declare function start(job: owned<once<() => void> & Send>): Handle;
 
-attr(native({ thread: "program", executor: "caller", requires: "nothing",
-    fails: true, reenters: false, failslater: true, failsclose: true }),
-    { job: native({ keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
-export declare function pooled(job: owned<once<() => void> & Send>): Task<void>;
+// Submission ends at acceptance. The pool receives neither a result
+// value nor the suspended callback of the submitting executor.
+attr(native({ binds: Threads.submit, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    { job: native({ executor: "fresh", keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
+export declare function submit(job: owned<once<() => void> & Send>): void;
 
 attr(native({ binds: NativeGroup, category: "owner", release: "platform" }), {
     spawn: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),

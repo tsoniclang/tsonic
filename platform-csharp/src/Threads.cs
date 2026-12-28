@@ -16,17 +16,9 @@ public static class Threads
         return worker;
     }
 
-    internal static void Run(Action job)
-    {
-        Exception? failure = null;
-        try { job(); }
-        catch (Exception error) { failure = error; throw; }
-        finally
-        {
-            try { Loop.endthread(); }
-            catch (Exception) when (failure != null) { /* Preserve the earlier job failure. */ }
-        }
-    }
+    // LLD §16. The submitted ets job owns completion and its fresh
+    // executor. A pool job cannot retire the worker thread's slots.
+    public static void submit(Action job) => _ = Task.Run(job);
 
     public static void scope(ScopeBody<Group> body)
     {
@@ -54,13 +46,13 @@ public sealed class Group : Owner
         var pending = joins;
         if (pending is null) return;
         joins = null;
-        Exception? first = null;
+        Exception? last = null;
         foreach (var join in pending)
         {
             try { join(); }
-            catch (Exception error) { first ??= error; }
+            catch (Exception error) { last = error; }
         }
-        if (first is not null) ExceptionDispatchInfo.Capture(first).Throw();
+        if (last is not null) ExceptionDispatchInfo.Capture(last).Throw();
     }
 }
 
@@ -119,7 +111,11 @@ public sealed class ThreadHandle : Owner
     {
         worker = new System.Threading.Thread(() =>
         {
-            try { Threads.Run(job); }
+            try
+            {
+                try { job(); }
+                finally { Loop.endthread(); }
+            }
             catch (Exception error) { failure = ExceptionDispatchInfo.Capture(error); }
         }) { IsBackground = true };
     }

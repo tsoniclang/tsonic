@@ -1,0 +1,156 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Net.Sockets;
+using System.Threading;
+using Tsonic.Platform;
+
+internal static class Services
+{
+    private static void Check(bool value, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
+    {
+        if (!value) throw new InvalidOperationException($"Service case at {line}");
+    }
+
+    private static void ProcessRoot()
+    {
+        using var reserved = Loop.process<int, string>(0);
+        Check(reserved.current() == null);
+        try
+        {
+            using var duplicate = Loop.process<int, string>(0);
+            throw new Exception("Recursive initializer returned");
+        }
+        catch (InvalidOperationException) { }
+        using var started = new ManualResetEventSlim();
+        var value = new Allocation<int, string>(3, "kept");
+        using var worker = Threads.start(() =>
+        {
+            started.Set();
+            using var retry = Loop.process<int, string>(0);
+            Check(retry.current() == null);
+            retry.publish(value);
+        });
+        started.Wait();
+        reserved.Dispose();
+        worker.join();
+        using var read = Loop.process<int, string>(0);
+        Check(ReferenceEquals(read.current(), value));
+        using var other = Loop.process<int, string>(uint.MaxValue);
+        Check(other.current() == null);
+        other.publish(new(4, "other"));
+        Loop.endthread();
+        using var later = Loop.process<int, string>(0);
+        Check(later.current()!.value() == "kept");
+    }
+
+    private static void LocalSlots()
+    {
+        var order = new List<int>();
+        using var worker = Threads.start(() =>
+        {
+            using var thread = Loop.thread<int, int>(1);
+            thread.publish(new(0, 1), () => order.Add(1));
+            using var owner = new Executor();
+            owner.enter(caller =>
+            {
+                Check(ReferenceEquals(caller, owner));
+                using var first = Loop.executor<int, int>(caller, 1);
+                first.publish(new(0, 2), () => { order.Add(2); throw new IOException("last"); });
+                using var second = Loop.executor<int, int>(caller, 2);
+                second.publish(new(0, 3), () => { order.Add(3); throw new IOException("retire"); });
+                using var existing = Loop.executor<int, int>(caller, 1);
+                Check(existing.current()!.value() == 2);
+            });
+            try { owner.close(); throw new Exception("Cleanup failure was lost"); }
+            catch (IOException error) when (error.Message == "last") { }
+            owner.close();
+            using var next = new Executor();
+            next.enter(caller =>
+            {
+                using var vacant = Loop.executor<int, int>(caller, 1);
+                Check(vacant.current() == null);
+                using var same = Loop.thread<int, int>(1);
+                Check(same.current()!.value() == 1);
+            });
+        });
+        worker.join();
+        Check(order.Count == 3 && order[0] == 3 && order[1] == 2 && order[2] == 1);
+        using var separate = Loop.thread<int, int>(1);
+        Check(separate.current() == null);
+        separate.Dispose();
+        Loop.endthread();
+    }
+
+    private static void ThrowingJob()
+    {
+        bool ended = false;
+        using var worker = Threads.start(() =>
+        {
+            using var entry = Loop.thread<int, int>(4);
+            entry.publish(new(0, 0), () => { ended = true; throw new Exception("cleanup"); });
+            throw new IOException("job");
+        });
+        try { worker.join(); throw new Exception("Thread cleanup failure was lost"); }
+        catch (Exception error) when (error.Message == "cleanup") { }
+        Check(ended);
+    }
+
+    private static void SubmittedJob()
+    {
+        using var done = new ManualResetEventSlim();
+        int calls = 0;
+        Threads.submit(() =>
+        {
+            if (Thread.CurrentThread.IsThreadPoolThread) Interlocked.Increment(ref calls);
+            done.Set();
+        });
+        Check(done.Wait(TimeSpan.FromSeconds(10)) && calls == 1);
+    }
+
+    private static void BoundedJoins()
+    {
+        var order = new List<int>();
+        using var group = new Group();
+        Func<Action>? first = () => () => { order.Add(1); throw new IOException("first"); };
+        Func<Action>? second = () => () => { order.Add(2); throw new IOException("second"); };
+        Func<Action>? third = () => () => order.Add(3);
+        group.spawn(new Tsonic.Native.BoundedJob(ref first));
+        group.spawn(new Tsonic.Native.BoundedJob(ref second));
+        group.spawn(new Tsonic.Native.BoundedJob(ref third));
+        try { group.Dispose(); throw new Exception("Join failure was lost"); }
+        catch (IOException error) when (error.Message == "second") { }
+        Check(order.Count == 3 && order[0] == 1 && order[1] == 2 && order[2] == 3);
+    }
+
+    private static void Faults()
+    {
+        Check(Diagnostics.fault(new Exception("plain")) == null);
+        var native = new SocketException((int)SocketError.ConnectionRefused);
+        var error = new Exception("preserved", native);
+        using var first = Diagnostics.fault(error);
+        using var again = Diagnostics.fault(error);
+        Check(first != null && first.kind() == 20 && first.code() == native.NativeErrorCode);
+        Check(again != null && again.kind() == 20 && again.name() == null);
+        using var zero = Diagnostics.fault(new Exception("plain", new Win32Exception(0)));
+        Check(zero != null && zero.code() == 0 && zero.kind() == 0);
+        using var other = Diagnostics.fault(new Exception("plain", new Exception("unknown")));
+        Check(other != null && other.code() == null && other.kind() == 0);
+        using var missing = Diagnostics.fault(new Exception("plain", new FileNotFoundException()));
+        Check(missing?.kind() == 1);
+        using var folder = Diagnostics.fault(new Exception("plain", new IOException("plain", 20)));
+        if (!OperatingSystem.IsWindows()) Check(folder?.kind() == 2 && folder.code() == 20);
+    }
+
+    internal static void Run()
+    {
+        ProcessRoot();
+        LocalSlots();
+        ThrowingJob();
+        SubmittedJob();
+        BoundedJoins();
+        Faults();
+    }
+}

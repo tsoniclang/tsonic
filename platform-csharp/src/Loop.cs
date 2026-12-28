@@ -132,7 +132,7 @@ internal sealed class ScopeSlots : IDisposable
             var entry = last;
             last = entry.Prior;
             try { entry.End!(); }
-            catch (Exception error) { failure ??= error; }
+            catch (Exception error) { failure = error; }
         }
         if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
     }
@@ -190,7 +190,6 @@ public sealed class Executor : Owner
 {
     private readonly int thread = Environment.CurrentManagedThreadId;
     private readonly ScopeSlots slots = new();
-    private readonly AutoResetEvent signal = new(false);
     private bool entered;
     private bool running;
     private bool closed;
@@ -211,16 +210,6 @@ public sealed class Executor : Owner
         }
     }
 
-    internal WaitHandle Signal => signal;
-
-    public void wake()
-    {
-        lock (signal)
-        {
-            if (!closed) signal.Set();
-        }
-    }
-
     public void enter(Action<Executor> body)
     {
         RequireOwner();
@@ -235,13 +224,9 @@ public sealed class Executor : Owner
     {
         RequireOwner();
         if (running) throw new InvalidOperationException("Executor is running");
-        lock (signal)
-        {
-            if (closed) return;
-            closed = true;
-        }
-        try { slots.Dispose(); }
-        finally { signal.Dispose(); }
+        if (closed) return;
+        closed = true;
+        slots.Dispose();
     }
 
     public override void Dispose() => close();
