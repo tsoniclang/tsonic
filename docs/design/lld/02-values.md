@@ -222,7 +222,7 @@ This grant never licenses a byte offset for a walk.
 
 For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Preserve input rights through the last read.
 
-For `text.slice(a, b).byteCount`, require both sole-use placement grants from part 0, from slice to the read loan and from that loan to byteCount. Keep the three checked inputs, both source checks, the order check and the failure route at slice. Save only the UTF-8 byte count from that checked range. No text or view survives the call. Otherwise keep the ordinary Text. Compare success and both failure kinds with an escaping slice and check allocations on a long input.
+For `text.slice(a, b).byteCount` or `text.slice(a, b).isEmpty`, require both sole-use placement grants from part 0, from slice to the read loan and from that loan to the observation. Keep the three checked inputs, both source checks, the order check and the failure route at slice. Save only the UTF-8 byte count from that checked range. For isEmpty compare it with zero at the observation. An empty UTF-8 string is exactly a range of zero bytes. No text or view survives the call. Otherwise keep the ordinary Text. Compare success and both failure kinds with an escaping slice and check allocations on a long input.
 
 ### Replacement of a prefix
 
