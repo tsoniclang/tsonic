@@ -144,3 +144,10 @@ fixtures establish no performance result.
 For a fresh job input, use the shared launch wrapper only when the job
 needs an executor. Pass the job unchanged otherwise. The child never
 inherits the parent's executor or ends thread slots between pool jobs.
+
+For a void pool submission, the native pool accepts ownership under its
+queue lock. It secures a worker before publishing the first job. On
+refusal, release the lock before dropping the unaccepted input. A live
+worker can still take the job if an additional worker cannot start.
+The shared driver owns delivery of results and its timer. Native executor
+storage contains only slots and their reverse publication order.
