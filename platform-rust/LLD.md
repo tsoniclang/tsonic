@@ -478,8 +478,7 @@ direct Rust path.
 Borrow a nonempty exclusive byte slice for one recvmsg iovec.
 Return only the initialized prefix count with the handles. No payload
 allocation or copy belongs here. Keep the suffix intact. Use initialized
-storage aligned for cmsghdr. Reserve room for [Linux's 253 descriptors](https://man7.org/linux/man-pages/man7/unix.7.html)
-or a full 64 KiB control area on Darwin. Check every returned length,
+storage aligned for cmsghdr. Reserve room for 253 descriptors on both hosts. Check every returned length,
 header and descriptor boundary before reading. Traverse with the system
 [control message operations](https://man7.org/linux/man-pages/man3/cmsg.3.html).
 Take ownership of all delivered rights before reporting truncation,
@@ -963,8 +962,7 @@ payload stationary through the last control access. No whole-buffer
 move from the caller. On direct reception remove the next file from
 the front of the bounded packet and adopt it once. Preserve order
 without a second reversal. Check partial writes, simultaneous handles
-and an untouched receive suffix. The reader must still project the
-iovec and cmsghdr pointer fields for the target.
+and an untouched receive suffix. Use the projected pointer fields in P4.4.
 
 ### S2.9. Socket lengths and family records
 
@@ -986,3 +984,21 @@ their sixteen octets without a wider integer type. Do not copy across
 a short Darwin interface record. Check loopback on both families,
 a multibyte path, abstract names, invalid extents and option size.
 Reader projection of native traits and pointer fields stays separate.
+
+### P4.4. One vector and bounded control records
+
+For network receive and both worker operations keep a single initialized
+iovec in a stationary one-element array. Its base points to the original
+nonempty byte slice. Use the full slice count. Reads into it need a write
+loan. Sending retains only a read loan. Give the address of element zero
+to msg_iov. No pointer escapes the operation.
+
+Send one complete zero-initialized cmsghdr through the first non-null
+header pointer. Use CMSG_LEN for its valid bytes. Receive by reading
+each present header before examining its fields. Validate against the
+remaining CMSG_SPACE. Require CMSG_DATA for every nonempty rights body.
+It starts at an int32 boundary on both hosts. Write each source descriptor
+once in order. Read each delivered int32 into an owner before reporting
+truncation. Reserve enough owners even for a full trailing alignment word.
+Enforce the 253 cap separately from aligned capacity. Test counts 0, 1,
+253 and overflow, short control, and datagram suffix preservation.
