@@ -154,6 +154,10 @@ export class Link implements ImplicitlyCopyable {
     }
 }
 
+function recordIo(index: mut<TextIndex>, id: string): void {
+    if (index.intern(id) === null) throw new Error("Too many native error bindings");
+}
+
 // A row becomes visible only once all its conversions and effects are present.
 export class Links {
     private io: TextIndex;
@@ -161,7 +165,7 @@ export class Links {
     ioError(id: string): boolean { return this.io.lookup(id) !== null; }
 
     nativeIo(this: mut<Links>, id: string): void {
-        if (this.io.intern(id) === null) throw new Error("Too many native error bindings");
+        recordIo(this.io, id);
     }
 
     ids: List<string>;
@@ -224,7 +228,7 @@ export class Links {
         if (!this.pending()) throw new Error("Missing linkFunction");
         if (this.applications.count() === 0 && (error === "io" || (completion !== null && completion === "io"))) {
             const id = rowAt(this.ids, rowCount(this.rows));
-            this.nativeIo(id);
+            recordIo(this.io, id);
         }
         const conversions = new Run<string>(rowCount(this.values) - this.count, this.count);
         appendRow(this.rows, new Link(this.path, conversions, new Effects(error, completion, close), safety));
