@@ -280,7 +280,7 @@ successful handle for signal and reap. Never duplicate it to call.
 Check a missing executable, denied access, unknown native error, success
 without pipes and a child that finishes before the first wait.
 
-
+Give each suspended reap or output drain its own NativeChild value. Copy only the reference to Running when callers still need it. Keep the one process handle in Running and borrow it for each operation.
 The NativeChild in common:process/launch holds the shared Running owner of Child and ChildIO. The platform supplies its live process handle and endpoints. Construct the state once after launch with the per-output byte limit, configured signal and a mask of owned pipes (1 input, 2 output, 4 error). A failed launch owns no live channels and retains its original code. Use the shared argument checks before acquiring an executable, argument list, cwd or environment. Keep the private provider signatures. In the synchronous API only an invalid argument becomes ERR_INVALID_ARG_VALUE. Propagate failures of preparation unrelated to validation.
 
 Take a pipe exactly once. Both transfer to a stream and local close retire its bit. A transfer gives its recipient sole responsibility including wait cancellation. A stale completion cannot read or close a transferred pipe. Serialize changes on the child's owner. Store the first observed exit status, negative for a signal. A successful signal marks killed. Never signal a reaped child. An exit closes remaining input. Drain output independently even when exit is already known. A descendant can still hold a writer. The platform retains responsibility for reaping on abandonment.
