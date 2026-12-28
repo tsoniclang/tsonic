@@ -17,3 +17,19 @@ or macOS 13.5 or later on Apple silicon. The launcher uses Node 26 from 26.13.1.
 Each README gives the [target-specific setup](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/reference/targets.md#which-features-can-i-use). For packages
 with native files, reference the installed project from the [C# application](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/csharp/libraries.md)
 or add the crate as a [Cargo path dependency](https://github.com/tsoniclang/tsonic/blob/main/docs/handbook/rust/libraries.md).
+
+## Native source review
+
+Keep handwritten C#, Rust and Mojo code out of new work unless the
+three core reviewers have explicitly approved the exact source.
+No C is permitted. The two lists in `test/architecture/native/` cover
+the repository, including tests. `approved.tsv` starts empty.
+`remaining.tsv` freezes existing unapproved files by path, line count
+and content digest. An unapproved file may disappear, never grow or
+be replaced with another implementation. Do not publish a package
+that contains an unapproved file.
+
+The shared check in `libs/test/architecture/native.mjs` compares the
+lists with the source tree and the history from the release baseline.
+It reports the file and reason on a mismatch. Run it with
+`npm run check:native`. Publication also checks the package file list.
