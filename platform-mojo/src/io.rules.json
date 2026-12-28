@@ -10,5 +10,13 @@
     "reference": {
         "runtime": "io.reference", "fails": false, "reenters": false,
         "thread": "program", "requires": "nothing", "inputs": [{}, {}]
+    },
+    "standard": {
+        "runtime": "io.standard", "fails": true, "reenters": false,
+        "thread": "any", "requires": "nothing", "inputs": [{}]
+    },
+    "close": {
+        "runtime": "io.close", "fails": true, "reenters": false,
+        "thread": "any", "requires": "nothing", "inputs": [{}]
     }
 }
