@@ -50,6 +50,19 @@ export function installed(start, name) {
     }
 }
 
+// Package identity includes the real installation path, even at equal versions.
+export function runtimeDependency(owner, name, previous) {
+    const dependency = installed(owner.folder, name);
+    const pin = owner.data.dependencies?.[name];
+    if (!dependency || pin !== owner.data.version || dependency.data.version !== pin) {
+        throw new Error(owner.data.name + " requires " + name + " at exactly " + owner.data.version + ".");
+    }
+    if (previous && previous.folder !== dependency.folder) {
+        throw new Error("Two installed instances of " + name + ". Check the lock file and deduplicate the dependencies.");
+    }
+    return dependency;
+}
+
 export function executable(backend, host) {
     const { data, folder } = backend;
     const name = data.name + "-" + suffix(host);

@@ -5,8 +5,8 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { executable, hosts, installed, machine, suffix, targets } from "./program.mjs";
-import { archiveName, packageNames, providerSuffix, readInventory } from "./release.mjs";
+import { executable, hosts, installed, machine, runtimeDependency, suffix, targets } from "./program.mjs";
+import { archiveName, packageNames, providerSuffix, readInventory, runtimePackages } from "./release.mjs";
 
 const [directory, target, lock] = process.argv.slice(2);
 const all = target === "all";
@@ -22,14 +22,16 @@ const inputs = join(work, "packages");
 mkdirSync(inputs);
 const packages = packageNames(platforms, keys);
 const optional = new Set(keys.flatMap(key => platforms.map(row => targets.get(key) + "-" + suffix(row))));
-const dependencies = {}, optionalDependencies = {};
+const dependencies = {}, optionalDependencies = {}, overrides = {};
 
 function prepare() {
     if (all) readInventory(archives, version, packages);
     for (const name of packages) {
         const filename = archiveName(name, version);
         copyFileSync(join(archives, filename), join(inputs, filename));
-        const group = optional.has(name) ? optionalDependencies : dependencies;
+        // The offline fixture redirects transitive dependencies to local archives.
+        // The application must still resolve them through the actual package edges.
+        const group = runtimePackages.includes(name) ? overrides : optional.has(name) ? optionalDependencies : dependencies;
         group[name] = "file:../packages/" + filename;
     }
 }
@@ -45,7 +47,7 @@ function run(folder, program, ...args) {
 function project(name) {
     const folder = join(work, name);
     mkdirSync(folder);
-    const data = { name: "app", private: true, dependencies, optionalDependencies };
+    const data = { name: "app", private: true, dependencies, optionalDependencies, overrides };
     writeFileSync(join(folder, "package.json"), JSON.stringify(data, null, 2) + "\n");
     return folder;
 }
@@ -64,7 +66,7 @@ function prepareLock() {
 
 function verifyLock(file) {
     const { packages: entries } = JSON.parse(readFileSync(file, "utf8"));
-    for (const [name, spec] of Object.entries({ ...dependencies, ...optionalDependencies })) {
+    for (const [name, spec] of Object.entries({ ...dependencies, ...optionalDependencies, ...overrides })) {
         const entry = entries["node_modules/" + name];
         assert.equal(entry?.resolved, spec, name);
         assert.equal(entry.version, version, name);
@@ -106,8 +108,14 @@ function verifyInstall(folder) {
             assert.ok(!existsSync(join(folder, "node_modules", name)), name);
         } else verifyPackage(folder, name);
     }
+    const common = installed(folder, "@tsonic/common");
+    for (const name of runtimePackages.slice(1)) runtimeDependency(common, name, installed(folder, name));
+    for (const name of ["@tsonic/node-native", "@tsonic/globals-native"]) {
+        if (packages.includes(name)) runtimeDependency(installed(folder, name), "@tsonic/common", common);
+    }
     for (const key of keys) {
         const backend = installed(folder, targets.get(key));
+        runtimeDependency(backend, "@tsonic/common", common);
         const table = Object.fromEntries(hosts.map(row => [targets.get(key) + "-" + suffix(row), version]));
         assert.deepEqual(backend.data.optionalDependencies, table);
         const binary = executable(backend, host);
