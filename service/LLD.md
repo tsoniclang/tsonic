@@ -214,3 +214,47 @@ tag from the ordered alternatives of that operation's checked parameter,
 result or field. The same source type can have a different tag in a
 different checked project. Never infer the expected tag from the result
 under test. Keep this test input outside the installed consumer package.
+
+## Child, watch and parent transfers
+
+The descriptor consumer imports these three operations from
+`service:transfer`. The public names Plan and Launch below belong to that
+module. Handle is the resource type used by signalChild and reapChild.
+WatchState is the live registration used by watchNext. Both resources
+stay in the service. A descriptor never identifies either resource.
+
+```ts
+export type Plan = {
+    file: string, args: string[], cwd: string | null, path: string, environment: string[] | null,
+    stdin: string, stdout: string, stderr: string, detached: boolean, channel: int32 | null
+};
+export type Launch = {
+    handle: Handle, pid: int32, exit: int32,
+    input: int32 | null, output: int32 | null, error: int32 | null
+};
+export type WatchTransfer = { state: WatchState, port: int32 };
+export function startChild(plan: owned<Plan>): Launch;
+export function watchOpen(path: string, name: string, recursive: boolean): WatchTransfer;
+export function adoptParent(parent: int32, fd: int32): int32 | null;
+```
+
+Hold the child's optional input channel lease through startChild. The
+service lends the number only long enough to make the child's own copy.
+The monitor and each requested pipe supply one fresh descriptor. Keep
+the child and every unpublished result under their original owners until
+the complete reply can be delivered. Never expose a partial launch.
+
+WatchState owns the notification queue and tree. A fresh readiness
+descriptor lets the descriptor consumer wait for that same queue. Its
+close must wake the waiter. Retire the state once the last user of the
+registration releases it, including a poll racing with close. The token
+consumer uses a service Endpoint for readiness. Both use the same poll
+operation and preserve the original event names and failure semantics.
+
+Check the candidate inherited channel and its parent before adopting it.
+On a mismatch return null and leave the candidate untouched. A successful
+adoption hands over a single owned descriptor with close-on-exec set.
+No borrowed input lease becomes an owning handle. On every successful
+transfer the consumer immediately protects all fresh numbers before
+installing any endpoint. On failure dispose every unpublished owner,
+including the service state. Never detach a service endpoint.
