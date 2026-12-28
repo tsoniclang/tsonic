@@ -1,8 +1,7 @@
 {
     "Engine.constructor": {
         "targets": [
-            "js",
-            "csharp"
+            "js"
         ],
         "inputs": [
             {
@@ -28,8 +27,7 @@
     },
     "Engine.update": {
         "targets": [
-            "js",
-            "csharp"
+            "js"
         ],
         "inputs": [
             {
@@ -55,8 +53,7 @@
     },
     "Engine.copy": {
         "targets": [
-            "js",
-            "csharp"
+            "js"
         ],
         "inputs": [],
         "result": "Engine",
@@ -75,8 +72,7 @@
     },
     "Engine.digest": {
         "targets": [
-            "js",
-            "csharp"
+            "js"
         ],
         "inputs": [],
         "result": "uint8[]",
@@ -119,7 +115,7 @@
         "requires": "nothing",
         "reason": "The host compares equal-length byte sequences with its fixed-time primitive.",
         "demand": "common/src/hash/compare.ts#equal",
-        "via": "./engine"
+        "via": "./equal"
     },
     "keep": {
         "targets": [
@@ -140,6 +136,6 @@
         "thread": "any",
         "requires": "nothing",
         "reason": "Preserve the comparison accumulator across a target optimization barrier.",
-        "demand": "common/src/hash/engine.ts#keep"
+        "demand": "common/src/hash/equal.ts#keep"
     }
 }
