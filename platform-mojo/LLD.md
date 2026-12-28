@@ -115,8 +115,7 @@ Each declaration has no body. Common owns the timer queue and cancellation.
 
 | Module and key | Result and responsibility |
 | --- | --- |
-| loop.slot | One Shared<T> per closed nominal T and executor. Call the owned factory only during first creation. Reject recursive initialization and roll back on failure. Never invoke a callback through the returned state. |
-| loop.idle | Count actual time spent waiting in the same monotonic nanoseconds as the executor. Never add overlapping waits. |
+| loop.slot | Use the typed executor reservation of §12. |
 | diagnostics.stack | Return the complete native stack display in one string. An empty display is valid. |
 
 Use the processor's own stack. A backtrace of the Rust service would
@@ -405,32 +404,95 @@ build provides a guarantee on timing.
 
 ## 11. Thread operations
 
-Use the checked external declarations in `src/threads.ts` through
-[common:threads](../common/README.md#running-work-on-another-thread).
-The marker on each declaration supplies the platform contract.
-The ordinary dedicated handle, start and consuming join use the
-[shared contract](../common/LLD-tasks.md#writer-contract). A pooled
-job runs on the executor worker pool.
+The package imports Mojo symbols by their actual names from `src/native`.
+The shared library owns mutex payloads, result posting and timers.
+The platform supplies one join right for a dedicated thread, acceptance
+of a void pool job and two synchronization primitives.
 
-Shared LLD 14 §4 binds the following contracts by ordinary module
-and export. Use `src/threads.mojo` for the provider and `src/__init__.mojo`
-for its package. Mojo LLD 5 §14 defines the calling conventions.
-The operations can run on any thread.
+Shared parts 9 and 14 keep the scoped callback and Group native.
+Only the invoking thread registers workers. Reserve their join rights
+before launch. Join every accepted worker before releasing any loan
+or parent environment, even on body failure. The first failed worker
+in registration order supplies the single group cleanup failure. It
+replaces a pending body failure. Without one, resume the body exit.
 
-* `scope` borrows a synchronous body for one fresh `Group`. Only the
-  invoking thread registers jobs. `Group.spawn` takes the owned job
-  with its loans intact. Reserve the join slot before starting the
-  existing dedicated worker. On refusal there is nothing to join in
-  that slot. On success store its one join right. On both exits of
-  the body join every accepted job in order before releasing the
-  environment. The first worker failure in registration order takes
-  precedence over a body failure.
-* `condition` borrows a mutex and returns a fresh, sendable and
-  shareable `Condition`. It delegates to the runtime wait set beside
-  the mutex and keeps no payload. Only `wait` gets the exclusive guard
-  grant. Return the same locked guard even on failure. `signal` and
-  `signalAll` wake current waiters without transferring the mutex.
-  The declaration has no public constructor.
+A Lock holds the platform gate inline. Test the calling thread for
+reentry and return false on a second entry. Release wakes only a
+registered waiter. No uncontended operation needs a system call.
+The identity word starts at zero. On first wait use the process
+counter and compare and exchange to install a permanent nonzero number.
+A counter that cannot advance must fail before releasing the grant.
 
-Check a payload reached only through a loan, independent predicates
-on one lock, wrong-guard failure and both exits of a scoped body.
+A WaitSet stores the number of the first lock under its enrollment
+lock. A wait on another lock returns false with its grant intact.
+Otherwise release the grant under the enrollment lock and wait
+atomically. Notifications take that same lock. Reacquire the grant
+before returning true or propagating a wait failure. No pointer to a
+movable lock survives a wait. Notifications carry no stored credit.
+
+Dedicated jobs use the native thread completion for void or failure.
+A detached worker retains its own completion. The process pool ensures
+there is a worker before making the first transfer visible. Failure
+before acceptance leaves cleanup to the caller. Additional workers
+are optional once another worker can drain the queue.
+
+## 12. Machine service bindings
+
+Use the section 8 companion modules at the ordinary native declaration.
+Source declarations own the closed types, permissions and calling thread.
+The target passes the selected caller executor. The native provider never
+creates a second executor. The following replaces the corresponding
+special cases in sections 4, 6 and 11 as their users migrate.
+
+| Module | What crosses the boundary |
+| --- | --- |
+| allocation | Allocation[H,T] is a copyable identity of one aligned block. A header and a value occupy separate fields. Each survives a move of the handle. Loan either in place. Take moves out T once. Release transfers H and frees the block. Neither runs a user end. Preserve a distinct address for empty payloads too. |
+| threads | Dedicated and pooled transfers own one void job. A handle has one join right. Jobs communicate results through ets storage. Preserve the original failure through join or ordinary ets completion. Use the grants and enrollment protocol in §11. |
+| loop | One slot per nominal closed type and actual scope. Only process slots need a shared grant. Thread and executor slots use a local initialization flag. A reservation serializes construction and rejects recursive initialization. Abandoning it permits a retry. Publish the allocation identity with its cleanup job for local slots. The scope runs those jobs in reverse publication order. Only ets may construct, clone or end the payload. The broker owns idle accounting. |
+| io | Keep the existing ets timer queue over monotonic waits. Keep service:io as the single owner of endpoint identities and leases. A wait uses the supplied executor. Never retain a descriptor without its live registration. |
+| words, pointers | Use the existing volatile and fence module. Check the allocation product and use a typed aligned sentinel for empty storage. A view is exactly the requested Span backed by the pointer, with the input grant and origin. |
+| diagnostics | Read the native cause and code without changing them. Claim a failure once under exclusive access. EMLINK gives 10, EBUSY and ETXTBSY give 11. ELOOP retains its code with kind zero. Stack and fatal exit are native. |
+| interop | One opaque identity holds a native retain and release pair. Clone retains the same identity. End releases one claim. |
+| text | UTF-8 byte lengths, scalar at a boundary, substrings between boundaries and construction of one scalar. Invalid or end offsets have no scalar. |
+| hash | Publish one random UInt64 from the operating system per process. A failed read is an error. Read at most four UTF-8 bytes, first byte low. Missing bytes give zero. Keep all bucket and ordering policy in ets. |
+
+Keep a missing provider capability unavailable. In particular, a target
+cannot substitute a printed type name for a closed identity, choose an
+executor state number locally or invent an idle time.
+
+The caller supplies the UInt32 key to reserve under a raw premise that
+one key denotes one closed H and T in that scope. Keep the addresses of
+entries stable as the registry grows. Reserve cleanup capacity before the
+initializer. Publish in completion order even for nested initializers.
+A driver owns one Executor with slot storage alone. Close its slots
+before retiring its thread. Foreign threads use the thread exit hook.
+Process roots have no cleanup job or shutdown. Detached threads may still
+clone their values after the driver returns. The caller’s ets broker
+accounts for idle time. Diagnostics projects only a native Fault with kind ordinal,
+numeric code and name. Use the shared ordinal table and preserve missing
+values, zero and empty names. Common owns the nominal HostFailure and HostKind.
+Executor.enter invokes the body once on this thread with the receiver as
+its executor. Close once after all work, including on failure. End the thread
+only in its outermost exit handler, never between jobs or on leaving an entry.
+
+Both start and submit request a fresh executor. The checked caller supplies the
+launch wrapper when needed. The native thread runs the supplied job once
+and retires thread slots at exit. It does not wrap or inspect the job.
+
+The process pool only accepts void jobs. Publish a job to the queue
+once a worker is available. On refusal the caller still owns cleanup.
+The ets broker owns result posting and the single shared timer. There
+is no native timer or executor wake. End all detached elements even on
+failure, after committing the smaller length. The last escaping error wins.
+Allocation stores both type arguments. A reservation can receive them at
+publication, so both are pending. A pointer holds no T.
+
+### Thread slot failure
+
+Register a consuming end with each thread cell. Keep release of the cell
+separate from reporting its outcome. Once admission closes, take cells
+in reverse publication order. Free the cell even when its job fails.
+Keep the last failure across the entire drain. After releasing the registry,
+end_thread raises that failure. A dedicated thread publishes its final
+outcome to join only after the drain. A foreign thread has no caller and
+reports an unhandled failure only after all ends have run.
