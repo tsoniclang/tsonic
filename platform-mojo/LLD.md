@@ -75,9 +75,6 @@ Each declaration has no body. There is no second scheduler.
 | loop.idle | Count actual time spent waiting in the same monotonic nanoseconds as the executor. Never add overlapping waits. |
 | timer.start | Start one referenced or unreferenced alarm. Zero still yields. Closing cancels it. |
 | diagnostics.stack | Return the complete native stack display in one string. An empty display is valid. |
-| io.endpoint | One opaque shared identity, with revocation and outstanding registration lifetime under part 16. |
-| io.ready | Wait for one direction. Closing cancels the interest. Stale turns cannot deliver a result. |
-| io.reference | Change only whether the interest keeps the executor alive. |
 
 Use the processor's own stack. A backtrace of the Rust service would
 observe the wrong execution. The optional trace on a Mojo Error also
@@ -230,8 +227,11 @@ before the epoch and an access error. Compare all eight words.
 
 ## 9. One service owner for all endpoints
 
-Pin `@tsonic/service` at 0.3.0. Import all endpoint operations except
-the executor's ready and reference from `service:io`. No open transfers
+Pin `@tsonic/service` at 0.3.0. Import all endpoint operations from
+`service:io`. The common broker owns readiness. The optional third
+input of `suspend` reads the current reference flag on the owner
+thread as shared part 9 specifies. Neither operation needs a native
+endpoint role or a second wait table. No open transfers
 a descriptor to the consumer. Standard streams and opened files use the
 same service as connections. Preserve one registration and retirement
 path, one kind of wait set and one ordering of ready indices.
