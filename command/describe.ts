@@ -194,6 +194,11 @@ class Sources {
             const lib: borrow<Library> = this.modules[index];
             answer.module(lib.instance, lib.module, lib.module, lib.content);
             for (const item of lib.items) {
+                if (!item.pointer || omissions.has(item.id) || omissions.has(item.owner)) continue;
+                answer.referRole("Pointer", "pointer.Pointer");
+                break;
+            }
+            for (const item of lib.items) {
                 if (!item.owner.isEmpty && omissions.has(item.owner)) continue;
                 const issue = omissions.get(item.id);
                 if (issue === null) declare(answer, item);

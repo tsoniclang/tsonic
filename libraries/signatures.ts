@@ -138,3 +138,49 @@ export function qualifiedTrait(j: Json, trait: uint32, name: string): string {
     }
     return parameters.count === 0 ? name : name + "<" + parameters.join(",") + ">";
 }
+
+export class Form {
+    dependencies: string[];
+    text: string;
+    conversion: string;
+    error: string;
+    immediate: string;
+    failure: string;
+    itemFailure: string;
+    origin: string;
+    payload: string;
+    waits: boolean;
+    copy: boolean;
+    callback: string;
+    staticBound: boolean;
+    pointer: boolean;
+
+    constructor(text: string, conversion: string) {
+        this.dependencies = [];
+        this.text = text;
+        this.conversion = conversion;
+        this.error = "";
+        this.immediate = "none";
+        this.failure = "none";
+        this.itemFailure = "";
+        this.origin = "";
+        this.payload = "";
+        this.waits = false;
+        this.copy = false;
+        this.callback = "";
+        this.staticBound = false;
+        this.pointer = false;
+    }
+}
+
+export function missing(reason: string): Form {
+    let form = new Form("", "");
+    form.error = reason;
+    return move(form);
+}
+
+export function direct(text: string, copy: boolean): Form {
+    let form = new Form(text, "direct");
+    form.copy = copy;
+    return move(form);
+}

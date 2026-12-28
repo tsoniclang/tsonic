@@ -1,7 +1,7 @@
 import { Fact, Item } from "./links";
-import { Forms, Form, inputText } from "./forms";
+import { Forms, inputText } from "./forms";
 import { Json } from "./json";
-import { nameOf, parameter, spelling } from "./signatures";
+import { Form, nameOf, parameter, spelling } from "./signatures";
 
 function effects(item: mut<Item>, input: Form, position: uint32, receiver: boolean, escapes: boolean): void {
     const subject = receiver ? "receiver" : "input";
@@ -47,7 +47,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
         if (!input.error.isEmpty) { item.reason = input.error; return ""; }
         if (input.text === "void") { item.reason = "unit input"; return ""; }
         if (receiver) { item.link.receiver = true; }
-        item.requiresTypes(input.dependencies);
+        item.requiresForm(input);
         const text = inputText(input);
         if (!receiver || text !== forms.owner) { args.add(name + ": " + text); }
         if (!input.callback.isEmpty && !input.staticBound) item.link.requiresDuring.add(item.link.inputs.count);
@@ -59,7 +59,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
         const raw = j.get(parameter(j, pair), "raw_pointer");
         if (raw !== 0) {
             if (!item.link.unsafe) safety(item, "The address is valid for the call only. Check count, layout and initialization on every exit.");
-            if (j.field(raw, "is_mutable") === "true") {
+            if (j.field(raw, "is_mutable") === "true" && input.conversion !== "raw-address") {
                 const mode = input.conversion === "raw-write" ? "contents" : "replace";
                 item.facts.add(new Fact(receiver ? "receiver" : "input", position, "writes", mode, item.link.immediate === "none" ? "none" : mode));
             }
@@ -142,7 +142,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
         if (line.trim() === "tsonic:loop") item.link.requiresLoop = true;
     }
     item.requiresTypes(forms.bounds.dependencies);
-    item.requiresTypes(result.dependencies);
+    item.requiresForm(result);
     item.link.result = result.text;
     const fixed = inputs(item, forms, j.get(sig, "inputs"), result.origin);
     const args = extra(item, fixed, tail);

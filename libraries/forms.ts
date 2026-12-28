@@ -1,53 +1,10 @@
+import { AddressChoice, addressable, addressForm } from "./addresses";
 import { Json } from "./json";
 import { Document } from "./document";
 import { Homes } from "./homes";
 import { Loans } from "./lifetimes";
 import { Bounds, defaults, family, traitOf } from "./bounds";
-import { argumentsOf, associated, nativePath, onType, projection, runtime, scalar, spelling } from "./signatures";
-
-export class Form {
-    dependencies: string[];
-    text: string;
-    conversion: string;
-    error: string;
-    immediate: string;
-    failure: string;
-    itemFailure: string;
-    origin: string;
-    payload: string;
-    waits: boolean;
-    copy: boolean;
-    callback: string;
-    staticBound: boolean;
-
-    constructor(text: string, conversion: string) {
-        this.dependencies = [];
-        this.text = text;
-        this.conversion = conversion;
-        this.error = "";
-        this.immediate = "none";
-        this.failure = "none";
-        this.itemFailure = "";
-        this.origin = "";
-        this.payload = "";
-        this.waits = false;
-        this.copy = false;
-        this.callback = "";
-        this.staticBound = false;
-    }
-}
-
-export function missing(reason: string): Form {
-    let form = new Form("", "");
-    form.error = reason;
-    return move(form);
-}
-
-function direct(text: string, copy: boolean): Form {
-    let form = new Form(text, "direct");
-    form.copy = copy;
-    return move(form);
-}
+import { Form, direct, missing, argumentsOf, associated, nativePath, onType, projection, runtime, scalar, spelling } from "./signatures";
 
 function converted(name: string, child: Form): string { return name + "(" + child.conversion + ")"; }
 
@@ -69,10 +26,10 @@ export class Forms {
     readonly owner: string;
     private readonly parent: uint32;
     readonly implicit: Set<string>;
-    ranges: Set<uint32>;
+    choice: AddressChoice;
 
     constructor(doc: Document, homes: Homes, fn: uint32, owner: string, parent: uint32) {
-        this.ranges = new Set<uint32>();
+        this.choice = new AddressChoice("");
         this.implicit = defaults(doc, doc.json.get(parent, "generics"));
         this.doc = doc;
         this.homes = homes;
@@ -94,7 +51,7 @@ export class Forms {
             if (actual === 0) { return missing("no unique associated type for " + j.field(row, "name")); }
             return this.read(actual, side);
         }
-        if (kind === "raw_pointer" && side === "input") return this.rawInput(row);
+        if (kind === "raw_pointer") return this.address(row, side);
         if (kind === "borrowed_ref") { return this.reference(row, side); }
         if (kind === "resolved_path") { return this.path(row, side); }
         if (kind === "tuple") { return this.tuple(row, side); }
@@ -178,24 +135,38 @@ export class Forms {
         return this.doc.kind(j.field(j.get(target, "resolved_path"), "id")) === "struct" && this.copyable(target);
     }
 
-    private rawInput(row: uint32): Form {
+    directAddress(row: uint32): boolean {
+        const target = this.doc.json.get(row, "type");
+        return row !== 0 && addressable(this.doc, this.homes, target);
+    }
+
+    private address(row: uint32, side: string): Form {
         const j: borrow<Json> = this.doc.json;
+        const input = side === "input";
         const target = j.get(row, "type");
+        const nested = j.get(target, "raw_pointer");
         const write = j.field(row, "is_mutable") === "true";
-        const path = j.get(target, "resolved_path");
-        const actual = nativePath(this.doc, path);
-        if (!write && actual === "core::ffi::primitives::c_char") {
+        if (nested !== 0 && (!write || !input)) return missing("unresolved pointer indirection");
+        const pointer = nested !== 0 || !input || this.choice.addresses.has(row);
+        const actual = nested === 0 ? row : nested;
+        if (pointer && !this.directAddress(actual)) return missing("no Plain pointer element");
+        const element = j.get(actual, "type");
+        const path = j.get(element, "resolved_path");
+        const name = nativePath(this.doc, path);
+        const character = name === "core::ffi::primitives::c_char";
+        if (!pointer && !write && character) {
             let value = new Form("CString", "raw-string");
             value.dependencies.add("alloc::ffi::c_str::CString");
             return move(value);
         }
-        const bytes = actual === "core::ffi::c_void" || actual === "core::ffi::primitives::c_char";
-        let value = bytes ? direct("uint8", true) : this.read(target, "inner");
+        const bytes = name === "core::ffi::c_void" || (!pointer && character);
+        let value = bytes ? direct("uint8", true) : this.read(element, "inner");
         if (!value.error.isEmpty) return move(value);
-        if (value.conversion !== "direct" || value.text === "void") return missing("no exact pointer element for " + actual);
+        if (value.conversion !== "direct" || value.text === "void") return missing("no exact pointer element for " + name);
+        if (pointer) return addressForm(move(value), write, input, nested !== 0);
         const record = this.doc.kind(j.field(path, "id")) === "struct";
-        const range = !record || this.ranges.has(row);
-        if (!record && !value.copy) return missing("no initialized pointer range for " + actual);
+        const range = !record || this.choice.ranges.has(row);
+        if (!record && !value.copy) return missing("no initialized pointer range for " + name);
         if (range) value.text = "Slice<" + value.text + ">";
         if (write) value.text = "mut<" + value.text + ">";
         value.conversion = range ? (write ? "raw-write" : "raw-read") : (write ? "&mut" : "&");

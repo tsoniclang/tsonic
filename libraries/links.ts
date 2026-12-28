@@ -1,3 +1,5 @@
+import type { Form } from "./signatures";
+
 export class Fact {
     readonly subject: string;
     readonly position: uint32;
@@ -90,6 +92,8 @@ export class Item {
     type: boolean;
     equality: boolean;
     field: string;
+    fieldForm: string;
+    pointer: boolean;
     dependencies: string[];
     facts: Fact[];
     link: Link;
@@ -105,11 +109,18 @@ export class Item {
         this.type = false;
         this.equality = false;
         this.field = "";
+        this.fieldForm = "direct";
+        this.pointer = false;
         this.dependencies = [];
         this.facts = [];
         this.link = new Link(path);
         this.reason = "";
         this.signature = null;
+    }
+
+    requiresForm(this: mut<Item>, form: Form): void {
+        if (form.pointer) this.pointer = true;
+        this.requiresTypes(form.dependencies);
     }
 
     requiresTypes(this: mut<Item>, paths: string[]): void {
