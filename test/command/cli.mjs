@@ -54,7 +54,7 @@ export function supplyRuntime(dir) {
             },
             executor: {
                 module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run",
-                current: "current", subscribe: "subscribe", cancel: "cancel", microtask: "microtask", uncaught: "uncaught"
+                current: "current", subscribe: "subscribe", cancel: "cancel", microtask: "microtask", uncaught: "uncaught", worker: "worker"
             }
         } },
         dependencies: { "@tsonic/common": "0.3.0" }

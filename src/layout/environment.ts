@@ -8,7 +8,7 @@ import { rowAt, rowCount } from "@platform/list";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { Selection } from "@program/targets/selection/selection";
 import { CapturePart, type TypeContents } from "@program/types/type-contents";
-import { kindAtomic, kindBoolean, kindCallable, kindShared, kindTask, steps } from "@types/domains/domains";
+import { kindWeak, kindBoolean, kindCallable, kindShared, kindTask, steps } from "@types/domains/domains";
 import { type TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
@@ -30,28 +30,33 @@ export function walks(program: Program, releasing: Releasing, id: ClosureId): bo
 
 // All uses of one arrow share its physical layout. A native link still
 // names the runtime handle. A read scalar is a value in the Rust record.
-function typed(program: Program, selected: Selection, type: TypeId, releasing: Releasing, driver: boolean): boolean {
-    if (selected.contents.group(type) !== null) return false;
+const simple: uint32 = 1;
+const external: uint32 = 2;
+const checked: uint32 = 3;
+
+function representation(program: Program, selected: Selection, type: TypeId, owner: Releasing, driver: boolean): uint32 {
+    let form: uint32 = simple;
+    if (selected.contents.group(type) !== null || !ordinary(program, type)) return 0;
     const parts: borrow<TypeContents> = selected.contents;
     for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
         const edge = parts.edge(cursor);
         const path = edge.path;
         if (!is<CapturePart>(path) || !selected.index.body(selected.bodies.closure(path.closure))) continue;
-        const form = program.closure(path.closure).form;
+        const body = program.closure(path.closure).form;
         const kind = program.types.kind(edge.type);
         const access = edge.access;
-        if (form.waits || form.yields || access === null) return false;
+        if (body.waits || body.yields || access === null) return 0;
         const scalar = kind.numeric() || kind.same(kindBoolean);
         if (access.read() && scalar) continue;
-        if (!access.owned() || parts.containsLoan(edge.type) || parts.finish(edge.type)) return false;
+        if (!access.owned() || owner.group(edge.type) !== null) return 0;
         if (!driver) {
-            if (releasing.has(edge.type)) return false;
+            if (parts.containsLoan(edge.type) || parts.finish(edge.type) || owner.has(edge.type)) return 0;
             continue;
         }
-        if (releasing.throws(edge.type) || releasing.group(edge.type) !== null) return false;
-        if (!scalar && !(kind.same(kindShared) && program.types.kind(program.types.argument(edge.type, 0)).same(kindAtomic))) return false;
+        if (!scalar && !kind.same(kindShared) && !kind.same(kindWeak)) return 0;
+        if (owner.has(edge.type)) form = checked;
     }
-    return true;
+    return form;
 }
 
 function ordinary(program: Program, type: TypeId): boolean {
@@ -64,9 +69,6 @@ function ordinary(program: Program, type: TypeId): boolean {
 export function functionStorage(program: Program, selected: Selection, type: TypeId): boolean {
     return !selected.environmentFree(type) || selected.outside.crosses(type) || !ordinary(program, type);
 }
-
-const storedForm: uint32 = 1;
-const nativeForm: uint32 = 2;
 
 export class Environments {
     private stored: Uint32Vector;
@@ -81,42 +83,42 @@ export class Environments {
             const id = new Id<Constant>(i);
             if (!selected.index.constant(id)) continue;
             const value = program.value(id);
-            if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) this.stored.replace(value.type.position, nativeForm);
+            if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) this.stored.replace(value.type.position, external);
         }
         for (let i: uint32 = 0; i < selected.bodies.count; i += 1) {
             if (!selected.index.body(i)) continue;
             const code = selected.bodies.code(program, i);
             for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
                 const op = code.body.row(id).operation;
-                if (is<ClosureBuild>(op) && op.exclusive) this.stored.replace(code.body.slot(op.result).type.position, nativeForm);
+                if (is<ClosureBuild>(op) && op.exclusive) this.stored.replace(code.body.slot(op.result).type.position, external);
             }
         }
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const row = rowAt(selected.demand, i);
             const type = row.subject;
             if (!is<Id<TypeRow>>(type) || row.reason !== "Type" || !program.types.kind(type).same(kindCallable)) continue;
-            if (!selected.outside.crosses(type) && typed(program, selected, type, releasing, false)) this.include(program, selected, type);
+            if (selected.outside.crosses(type)) continue;
+            this.include(program, selected, type, representation(program, selected, type, releasing, false));
         }
     }
 
     // These incoming roots use constructors emitted in the same crate.
     driver(this: mut<Environments>, program: Program, selected: Selection, plan: ExecutorPlan, owner: Releasing): void {
-        if (typed(program, selected, plan.resumeType, owner, true)) this.include(program, selected, plan.resumeType);
-        if (typed(program, selected, plan.endType, owner, true)) this.include(program, selected, plan.endType);
+        this.include(program, selected, plan.resumeType, representation(program, selected, plan.resumeType, owner, true));
+        this.include(program, selected, plan.endType, representation(program, selected, plan.endType, owner, true));
         if (selected.index.body(selected.bodies.instance(plan.subscribe))) {
-            if (typed(program, selected, plan.registerType, owner, true)) this.include(program, selected, plan.registerType);
-            if (typed(program, selected, plan.deliverType, owner, true)) this.include(program, selected, plan.deliverType);
+            this.include(program, selected, plan.registerType, representation(program, selected, plan.registerType, owner, true));
+            this.include(program, selected, plan.deliverType, representation(program, selected, plan.deliverType, owner, true));
         }
     }
 
-    private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId): void {
-        if (this.stored.at(type.position) !== 0) return;
-        if (!ordinary(program, type)) return;
-        this.stored.replace(type.position, storedForm);
+    private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId, form: uint32): void {
+        if (form === 0 || this.stored.at(type.position) !== 0) return;
+        this.stored.replace(type.position, form);
         const parts: borrow<TypeContents> = selected.contents;
         for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
             const path = parts.edge(cursor).path;
-            if (is<CapturePart>(path)) this.shared.replace(selected.bodies.closure(path.closure), 1);
+            if (is<CapturePart>(path)) this.shared.replace(selected.bodies.closure(path.closure), form);
         }
     }
 
@@ -127,6 +129,11 @@ export class Environments {
 
     transferred(body: uint32, slot: uint32): boolean { return this.transfers.lookup(body, slot) !== null; }
 
-    typed(type: TypeId): boolean { return this.stored.at(type.position) === storedForm; }
+    typed(type: TypeId): boolean {
+        const form = this.stored.at(type.position);
+        return form === simple || form === checked;
+    }
+    bound(type: TypeId): boolean { return this.stored.at(type.position) === checked; }
+    nativeEnd(body: uint32): boolean { return this.shared.at(body) === simple; }
     reference(body: uint32): boolean { return this.shared.at(body) !== 0; }
 }

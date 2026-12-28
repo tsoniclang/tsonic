@@ -103,23 +103,66 @@ function signature(out: mut<Writer>, tree: Tree, row: Arrow): void {
     result(out, tree, row);
 }
 
-function invoke(out: mut<Writer>, count: uint32): void {
-    out.text("f(");
+function invoke(out: mut<Writer>, count: uint32, start: string, bound: boolean): void {
+    out.text(start);
     for (let i: uint32 = 0; i < count; i += 1) {
-        if (i !== 0) out.text(", ");
+        if (bound || i !== 0) out.text(", ");
         out.text(concat("a", decimal(i)));
     }
     out.text(")");
 }
 
+function bindingSignature(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    out.text("Fn(&E");
+    if (row.inputs.count !== 0) out.text(", ");
+    signature(out, tree, row);
+}
+
+function bindingTrait(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    const name = concat("Bound_", row.name);
+    out.text(concat("pub trait ", name));
+    out.text(" { fn call(&self");
+    inputs(out, tree, row, true);
+    result(out, tree, row);
+    out.text("; fn end(self: Box<Self>) -> Result<(), tsonic_runtime::Failure>; }");
+    out.line();
+    out.text("impl<E: tsonic_runtime::TryRelease, F: ");
+    bindingSignature(out, tree, row);
+    out.text(concat("> ", name));
+    out.text(" for (E, F) { fn call(&self");
+    inputs(out, tree, row, true);
+    result(out, tree, row);
+    out.text(" { ");
+    invoke(out, row.inputs.count, "(self.1)(&self.0", true);
+    out.text(" } fn end(self: Box<Self>) -> Result<(), tsonic_runtime::Failure> { self.0.try_release() } }");
+    out.line();
+}
+
+function endArrow(out: mut<Writer>, row: Arrow): void {
+    out.text("impl tsonic_runtime::TryRelease for ");
+    out.text(row.name);
+    out.text(" { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { ");
+    if (row.form.bound) out.text("if let Self::Bound(f) = self { return f.end() } ");
+    out.text("Ok(()) } }");
+    out.line();
+    out.text("impl tsonic_runtime::Release for ");
+    out.text(row.name);
+    out.text(" { fn release(self) {");
+    if (row.form.bound) out.text("tsonic_runtime::TryRelease::try_release(self).expect(\"infallible environment release\")");
+    out.text("} }");
+}
+
 function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    if (row.form.bound) bindingTrait(out, tree, row);
     out.text("pub enum ");
     out.text(row.name);
     out.text(" { #[allow(dead_code)] Plain(fn(");
     signature(out, tree, row);
     out.text("), Stored(Box<dyn Fn(");
     signature(out, tree, row);
-    out.text(">) }");
+    out.text(">)");
+    if (row.form.bound) out.text(concat(", Bound(Box<dyn Bound_", concat(row.name, ">)")));
+    out.text(" }");
     out.line();
     out.text("impl ");
     out.text(row.name);
@@ -127,22 +170,23 @@ function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
     signature(out, tree, row);
     out.text(" + 'static) -> Self { Self::Stored(Box::new(call)) }");
     out.line();
+    if (row.form.bound) {
+        out.text("pub fn bind<E: tsonic_runtime::TryRelease + 'static>(owner: E, call: impl ");
+        bindingSignature(out, tree, row);
+        out.text(" + 'static) -> Self { Self::Bound(Box::new((owner, call))) }");
+        out.line();
+    }
     out.text("pub fn call(&self");
     inputs(out, tree, row, true);
     result(out, tree, row);
     out.text(" { match self { Self::Plain(f) => ");
-    invoke(out, row.inputs.count);
+    invoke(out, row.inputs.count, "f(", false);
     out.text(", Self::Stored(f) => ");
-    invoke(out, row.inputs.count);
+    invoke(out, row.inputs.count, "f(", false);
+    if (row.form.bound) invoke(out, row.inputs.count, ", Self::Bound(f) => f.call(", false);
     out.text(" } } }");
     out.line();
-    out.text("impl tsonic_runtime::TryRelease for ");
-    out.text(row.name);
-    out.text(" { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { Ok(()) } }");
-    out.line();
-    out.text("impl tsonic_runtime::Release for ");
-    out.text(row.name);
-    out.text(" { fn release(self) {} }");
+    endArrow(out, row);
 }
 
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
@@ -177,10 +221,10 @@ export function functionItem(out: mut<Writer>, row: FunctionValue): void {
 
 export function adapterInputs(out: mut<Writer>, row: FunctionValue, environment: boolean): void {
     const typed = row.form.typed;
-    if (typed) out.text(environment ? "; move |" : "|");
+    if (typed) out.text(!environment ? "|" : row.form.bound ? ", |environment" : "; move |");
     else out.text("&tsonic_runtime::function::Code { call: |_env");
     for (let i: uint32 = 0; i < row.count; i += 1) {
-        if (i !== 0 || !typed) out.text(", ");
+        if (i !== 0 || !typed || (environment && row.form.bound)) out.text(", ");
         out.text(concat("a", decimal(i)));
     }
     out.text("| ");
@@ -196,7 +240,7 @@ export function adapterArguments(out: mut<Writer>, row: FunctionValue, capture: 
 }
 
 export function adapterEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
-    if (row.form.typed) return out.text(capture === null ? ")" : " })");
+    if (row.form.typed) return out.text(capture === null || row.form.bound ? ")" : " })");
     out.text(", release: tsonic_runtime::function::");
     if (capture === null) out.text("nothing");
     else {

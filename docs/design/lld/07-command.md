@@ -390,10 +390,12 @@ Configuration and dormant work alone introduce no driver. Never
 infer use from the number of exports or the signature of main.
 
 Use the same complete wrapper, including the broker idle entry and
-the five additional loop identities current, subscribe, cancel,
-microtask and uncaught, for a scalar library and an async main.
+the six additional loop identities current, subscribe, cancel,
+microtask, uncaught and worker, for a scalar library and an async main.
 Part 24 selects each additional entry under its own role. Use no
-name lookup in the writer. Keep all ten out of the public operations.
+name lookup in the writer. Keep all eleven out of the public operations.
+Include worker in the installed test manifest in test/command/cli.mjs.
+Only a reached task.spawn requires both current and worker for its poll.
 Check absence of the private
 driver in the first output and presence in the second. A library
 never emits main. In test/command/host-graph.test.mjs include a

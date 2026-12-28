@@ -138,7 +138,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     assert.match(emitted, /Text::from\([^;]*std::env::consts::ARCH\b/);
     assert.doesNotMatch(emitted, /std::env::consts::ARCH\(/);
     assert.doesNotMatch(emitted, /mod tsonic_driver|tsonic_runtime::start::require\(/);
-    const privateNames = ["enter", "stop", "port", "post", "run", "current", "subscribe", "cancel", "microtask", "uncaught"];
+    const privateNames = ["enter", "stop", "port", "post", "run", "current", "subscribe", "cancel", "microtask", "uncaught", "worker"];
     assert.ok(!operations.some(row => privateNames.includes(row.name)));
     const pair = operations.find(row => row.name === "pair");
     const guard = operations.find(row => row.name === "guard");
@@ -220,6 +220,7 @@ export async function main(): Task<void> { elapsed(); }
 
 function suspension(dir, cli) {
     writeFileSync(join(dir, "src/main.ts"), `import { suspend, background } from "common:tasks";
+import { Wake } from "common:tasks/completion";
 type Resume = (error: owned<Error | null>) => void;
 function register(resume: owned<Resume>): void { resume(null); }
 function detach(): void {}
@@ -227,11 +228,20 @@ function live(): boolean { return true; }
 async function observe(): Task<void> {
     await suspend(register, detach);
     await suspend(register, detach, live);
+    const wake = new Wake();
+    wake.wake();
+    await wake.wait();
+    const pending = wake.wait();
+    wake.wake();
+    await pending;
 }
 export function main(): void { background(observe()); }
 `);
     run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
     const root = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
+    const types = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
+    assert.match(types, /fn end\(self: Box<Self>\)[^\n]+self\.0\.try_release\(\)/);
+    assert.match(types, /Self::Bound\(f\) = self \{ return f\.end\(\)/);
     assert.match(root, /fn suspend\(register: [^\n]+referenced: Option</);
     assert.match(root, /let ticket = crate::\w+::current\(\)/);
     assert.match(root, /let id = crate::\w+::subscribe\(register, detach, referenced, deliver\)/);
