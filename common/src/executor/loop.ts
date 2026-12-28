@@ -1,6 +1,6 @@
 import { slot } from "platform:loop";
 import { now } from "platform:clock";
-import { eventOwner } from "../events/program";
+import { eventOwner, offer } from "../events/program";
 import { notifyEnding } from "../process/status";
 import { arm, wait, shutdown } from "./broker";
 import { Port } from "./posts";
@@ -30,7 +30,7 @@ class Loop {
     }
 
     report(error: owned<Error>, task: boolean): void {
-        try { eventOwner().offer(move(error), task); }
+        try { offer(move(error), task); }
         catch (failure) {
             using guard = this.state.lock();
             guard.value.failure = move(failure);
