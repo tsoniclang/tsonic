@@ -18,12 +18,14 @@ export class OutOfMemory implements ImplicitlyCopyable {}
 export class FamilyUnsupported implements ImplicitlyCopyable {}
 export class AddressUnavailable implements ImplicitlyCopyable {}
 export class ConnectionRefused implements ImplicitlyCopyable {}
+export class WouldBlock implements ImplicitlyCopyable {}
+export class BrokenPipe implements ImplicitlyCopyable {}
 export class Other implements ImplicitlyCopyable {}
 
 export type HostKind = NotFound | NotDirectory | PermissionDenied | AlreadyExists | IsDirectory |
     DirectoryNotEmpty | InvalidInput | ReadOnlyFilesystem | CrossesDevices | TooManyLinks |
     Busy | NameTooLong | NoSpace | TooManyOpenFiles | SystemFileLimit | NoBuffers | OutOfMemory |
-    FamilyUnsupported | AddressUnavailable | ConnectionRefused | Other;
+    FamilyUnsupported | AddressUnavailable | ConnectionRefused | WouldBlock | BrokenPipe | Other;
 
 export class HostFailure implements ImplicitlyCopyable {
     readonly kind: HostKind;
@@ -70,6 +72,8 @@ function description(kind: HostKind): string {
     if (is<FamilyUnsupported>(kind)) return "Address family unsupported";
     if (is<AddressUnavailable>(kind)) return "Address unavailable";
     if (is<ConnectionRefused>(kind)) return "Connection refused";
+    if (is<WouldBlock>(kind)) return "Operation would block";
+    if (is<BrokenPipe>(kind)) return "Broken pipe";
     return "Host operation failed";
 }
 

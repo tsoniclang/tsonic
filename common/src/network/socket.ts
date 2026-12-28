@@ -1,4 +1,5 @@
-import { Endpoint, read, write, ready, close, waitReady } from "platform:io";
+import { Endpoint, ready, close, waitReady } from "platform:io";
+import { read, write, wouldBlock } from "../io";
 import {
     open, bind, listen, connect, accept, name, halfClose, datagramPeer,
     receive, send, setOption, bufferSize
@@ -50,7 +51,11 @@ export function selectPeer(socket: Port, peer: Address | null): void {
 }
 
 export function tryAccept(listener: Port): Port | null {
-    return accept(listener);
+    try { return accept(listener); }
+    catch (error) {
+        if (wouldBlock(error)) return null;
+        throw move(error);
+    }
 }
 
 export function waitPort(socket: Port, writing: boolean): Task<void> {
@@ -58,11 +63,19 @@ export function waitPort(socket: Port, writing: boolean): Task<void> {
 }
 
 export function receivePacket(socket: Port): Packet | null {
-    return receive(socket);
+    try { return receive(socket); }
+    catch (error) {
+        if (wouldBlock(error)) return null;
+        throw move(error);
+    }
 }
 
 export function sendPacket(socket: Port, data: Slice<uint8>, destination: Address | null): boolean {
-    return send(socket, data, destination);
+    try { return send(socket, data, destination); }
+    catch (error) {
+        if (wouldBlock(error)) return false;
+        throw move(error);
+    }
 }
 
 export function endWriting(socket: Port): void { halfClose(socket); }

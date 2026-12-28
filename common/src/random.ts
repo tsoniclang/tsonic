@@ -1,5 +1,6 @@
 import { open } from "platform:fs";
-import { close, read, waitReady } from "platform:io";
+import { close, waitReady } from "platform:io";
+import { read } from "./io";
 import { slot } from "platform:loop";
 
 export function fillRandom(bytes: mut<Slice<uint8>>): void {

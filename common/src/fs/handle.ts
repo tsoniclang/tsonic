@@ -1,5 +1,6 @@
 import { blocking } from "../tasks/blocking";
-import { close, type Endpoint, read, write } from "platform:io";
+import { close, type Endpoint } from "platform:io";
+import { read, write } from "../io";
 import { changeMode, open, statFile, syncFile, truncateOpen } from "platform:fs";
 import { checkPath } from "./validate";
 

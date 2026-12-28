@@ -1,0 +1,28 @@
+import { Endpoint, read as readPort, write as writePort } from "platform:io";
+import { hostFailure } from "./host-failure";
+import { BrokenPipe, WouldBlock } from "./failure";
+
+export function wouldBlock(error: Error): boolean {
+    const detail = hostFailure(error);
+    return detail !== null && is<WouldBlock>(detail.kind);
+}
+
+export function read(port: Endpoint, count: uint32, position: int64 | null): uint8[] | null {
+    try { return readPort(port, count, position); }
+    catch (error) {
+        if (wouldBlock(error)) return null;
+        throw move(error);
+    }
+}
+
+export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 | null {
+    try { return writePort(port, data, position); }
+    catch (error) {
+        const detail = hostFailure(error);
+        if (detail !== null) {
+            if (is<WouldBlock>(detail.kind)) return 0;
+            if (is<BrokenPipe>(detail.kind)) return null;
+        }
+        throw move(error);
+    }
+}

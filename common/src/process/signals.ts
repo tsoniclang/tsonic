@@ -1,5 +1,6 @@
 import { slot } from "platform:loop";
-import { Endpoint, close, read, ready } from "platform:io";
+import { Endpoint, close, ready } from "platform:io";
+import { read } from "../io";
 import { signalSource } from "platform:process";
 
 export class Signal {

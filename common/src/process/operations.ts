@@ -1,5 +1,6 @@
 import { now } from "platform:clock";
-import { Endpoint, read, write, close, ready, waitReady, reference } from "platform:io";
+import { Endpoint, close, ready, waitReady, reference } from "platform:io";
+import { read, write } from "../io";
 import { Launch, Handle, signalChild, reapChild } from "platform:child_process/system";
 
 // The first three bits and indices are stdin, stdout, stderr. The fourth is exit.

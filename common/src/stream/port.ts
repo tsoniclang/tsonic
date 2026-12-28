@@ -1,4 +1,5 @@
-import { Endpoint, read, write, ready, close, standard } from "platform:io";
+import { Endpoint, ready, close, standard } from "platform:io";
+import { read, write } from "../io";
 import { open } from "platform:fs";
 import { blocking } from "../tasks/blocking";
 import { Waiters } from "../streams/wait";

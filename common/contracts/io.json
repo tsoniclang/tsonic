@@ -25,8 +25,8 @@
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "reason": "Read a descriptor or an explicit file position. A retry returns null and end returns empty bytes.",
-        "demand": "common/src/stream/port.ts#read"
+        "reason": "Read a descriptor or an explicit file position. A retry returns null or raises WouldBlock. End returns empty bytes.",
+        "demand": "common/src/io.ts#readPort"
     },
     "write": {
         "inputs": [
@@ -54,8 +54,8 @@
         "reenters": false,
         "thread": "any",
         "requires": "nothing",
-        "reason": "Write to a descriptor or explicit file position. Return progress, zero on retry or null for a broken pipe.",
-        "demand": "common/src/stream/port.ts#write"
+        "reason": "Write to a descriptor or explicit file position. Return progress, zero or WouldBlock on retry, and null or BrokenPipe for a broken pipe.",
+        "demand": "common/src/io.ts#writePort"
     },
     "ready": {
         "inputs": [

@@ -1,4 +1,5 @@
-import { Endpoint, write } from "platform:io";
+import { Endpoint } from "platform:io";
+import { write } from "../io";
 import { receiveHandles, sendHandles } from "platform:worker_threads/native";
 
 const inputOffset: uint32 = 4294967295;
