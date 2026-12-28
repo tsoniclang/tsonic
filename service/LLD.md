@@ -186,3 +186,22 @@ group family for the membership rejection without joining a group.
 Make no external connections. Close every endpoint even on failure.
 Compare installed exports with the ordinary network modules. Retain the
 deterministic conversion tests for their independent edge cases.
+
+## Worker channel ownership
+
+Keep channelFiles and receiveFiles inside platform-rust. Their native
+File values never cross the library boundary. Select channelPair and
+receiveHandles from worker_threads/native and from bridge/rights. The
+former publishes two Endpoint tokens or an optional packet with a count
+and a list of guarded Endpoint tokens. The latter transfers two fresh
+descriptor numbers or a fixed optional packet of count, used and 253
+numbers with the unused suffix set to -1. Preserve the two Packet types
+in their own modules. Re-export the open and rights readers from the
+transfer consumer module. Forward only checked operations.
+
+Use a private channel pair for each form. Check no pending entry, the
+exact byte count, an empty handle set and all unused numbers. Deliver
+bytes by ordinary file or endpoint writes without invoking an unverified
+rights sender. A result carrying an unpublished set requires both take
+and finish. Close both endpoints even on failure. Do not transfer native
+File owners or treat a failed status as a descriptor.
