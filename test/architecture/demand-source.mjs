@@ -80,6 +80,12 @@ function calls(tokens, names) {
     return used;
 }
 
+export function usesPlatform(text) {
+    const tokens = read(text);
+    return tokens.some((token, i) => ["from", "import"].includes(token) &&
+        /^["'](platform:|@tsonic\/platform-)/.test(tokens[i + 1]));
+}
+
 export function consumer(text, local, module, key) {
     const tokens = read(text);
     const binding = imports(tokens).get(local);
