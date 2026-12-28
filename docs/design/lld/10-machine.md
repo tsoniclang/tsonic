@@ -73,8 +73,8 @@ whole place, returns the old view and never ends either input.
 Selection.driver supplies the only reached identities. Enter start
 directly when present. It is a synchronous void wrapper. Otherwise enter
 the synchronous main. A library exposes its exported signatures and
-takes the caller executor. Resolve suspend, uncaught, host and claim by
-their external ids to install the current stop, report an unobserved
+takes the caller executor. Resolve uncaught, host and claim by
+their external ids to report an unobserved
 failure, keep the original cause and consume an offer once respectively.
 Supply the hidden executor according to selection.needsExecutor on the
 body index, needsExecutorValue on a callable type, needsExecutorRequirement
