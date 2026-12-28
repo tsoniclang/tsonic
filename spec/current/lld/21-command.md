@@ -493,15 +493,27 @@ define the compiler packages for publication.
 Pass the JavaScript and Mojo installations, their runtime library and notice directories,
 then the C# and Rust installations. Use a fresh folder under `.temp` for each run.
 
-A full run prepares 18 archives per host at one version. The launcher, four backend
-wrappers, four provider packages and five shared libraries are identical on both hosts.
-Each host adds four native command packages, giving 22 distinct packages across both hosts.
+A full run prepares 23 archives per host at one version. The launcher, four backend
+wrappers, four public provider packages, five private runtime packages and five
+other shared libraries are identical on both hosts. Each host adds four native
+command packages, giving 27 distinct packages across both hosts.
 Use `@tsonic/node-js` and `@tsonic/globals-js` for JavaScript. C#, Rust and Mojo
 use `@tsonic/node-native` and `@tsonic/globals-native` from the libraries repository.
 Use `libs/<package>` for each library, where the folder name omits the npm scope. The common source is in `libs/common`. Include each package once even for several selected targets. Use the same names for
 the editor paths of a new project. Include bindings for both hosts.
 Pack JSON, SIMD, GPU, memory and pointers separately. GPU imports SIMD. A package can
 supply different targets, as in [part 30](target-access/30-memory.md).
+
+Each backend wrapper and both native providers depend on `@tsonic/common`.
+Common depends on `@tsonic/platform-js`, `@tsonic/platform-csharp`,
+`@tsonic/platform-rust` and `@tsonic/platform-mojo`. Each supplies `platform:`
+for exactly its own target. Pin every edge to the same exact release. Install
+these five packages transitively. The application neither names nor imports
+them. Share one installed instance for each name in the build. Separate
+bundles give different real paths and therefore different module identities
+under part 13. Refuse mismatched versions or split instances before emission.
+Verify each resolution from its importing package in the installation trial,
+including common reached through both the wrapper and the native libraries.
 
 The [build toolchain](10-self-build.md#native-commands) determines the native
 dependencies of a compiler. Both the JavaScript and Mojo commands are built
@@ -510,7 +522,7 @@ command uses Cargo. Neither links the Mojo runtime.
 
 Follow the [installed dependencies](13-modules.md#6-finding-a-library-name) when ordering
 the release. Prepare both native packages before their wrapper. The Rust
-libraries use the runtime crate in that wrapper. Release SIMD before GPU.
+libraries use the runtime crate in that wrapper. Release SIMD before GPU and the platform bindings before common. Release common before the backend wrappers and native providers.
 Use the selected target's links and assets. No compiler package, test installation
 or new project depends on external Node type declarations.
 Release the launcher last so every documented target can be installed.
@@ -519,14 +531,14 @@ Use `launcher/README.md` for `tsonic` and the files in `launcher/readmes` for
 each backend and its native commands. Each library supplies its own `README.md`.
 For a partial trial, use `-` for each missing installation. Include the launcher,
 the wrapper, native command, Node and globals libraries of each selected target,
-and all five shared libraries. For each selected target, run `launcher/starter.mjs`
+all five private runtime packages and all five other shared libraries. For each selected target, run `launcher/starter.mjs`
 in a fresh project using `npm install` from the local archives. A partial
 trial lacks the other host's optional binary and proves nothing about the
 shared lock file.
 
 Before publication, prepare all four installations on both hosts. Combine
 only complete host inventories whose common archives are byte-identical.
-Run `starter.mjs` with all 22 archives.
+Run `starter.mjs` with all 27 archives.
 Generate one lock file from this set and use it with `npm ci` on both hosts.
 For both partial and complete trials, disable network access and package
 scripts, compare every installed Tsonic file with its archive, and verify
