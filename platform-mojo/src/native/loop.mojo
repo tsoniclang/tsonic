@@ -75,10 +75,10 @@ struct _Registry(Movable):
         self.entries = {}
 
     def reserve[T: Defaultable & Movable & Deinitable](mut self, key: UInt32) -> Pointer[T, MutUntrackedOrigin]:
-        for entry in self.entries:
-            if entry.key == key:
+        for i in range(len(self.entries)):
+            if self.entries[i].key == key:
                 # The caller guarantees a single closed type per key and scope.
-                return entry.cell.at.unsafe_bitcast[T]()
+                return self.entries[i].cell.at.unsafe_bitcast[T]()
         var storage = Block(T())
         var result = storage.at.unsafe_bitcast[T]()
         self.entries.append(_Entry(key, storage^))
