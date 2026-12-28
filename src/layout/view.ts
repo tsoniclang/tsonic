@@ -16,11 +16,13 @@ import type { CallSignature } from "@core/storage/signature";
 export class Alternatives {
     readonly outside: borrow<Outside, selected>;
     readonly bodies: borrow<BodyList, selected>;
+    stack: Set<uint32>;
     functions: Map<uint32, Set<uint32>>;
     suppliers: Map<uint32, Set<uint32>>;
     deliveries: Map<uint32, Set<uint32>>;
 
     constructor(program: Program, selected: Selection) {
+        this.stack = new Set<uint32>();
         this.functions = new Map<uint32, Set<uint32>>();
         this.suppliers = new Map<uint32, Set<uint32>>();
         this.bodies = selected.bodies;

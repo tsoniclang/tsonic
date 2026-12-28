@@ -38,7 +38,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     let inputs = new Set<uint32>();
     if (row.captures.count !== 0) {
         environment(lines, row);
-        args.add("Binding context");
+        args.add(row.stackEnvironment ? `E${row.method} context` : "Binding context");
     }
     for (const id of row.inputs) {
         inputs.add(id);
@@ -94,6 +94,10 @@ function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Se
         const index = row.captures[i];
         const slot = row.slots[index];
         const access = slot.mode === "in " ? "ref readonly" : "ref";
+        if (row.stackEnvironment) {
+            lines.add(`        ${access} ${typeName(slot.type)} ${symbols.slots[index]} = ref context.f${i};`);
+            continue;
+        }
         const suffix = slot.mode === "" ? "" : ".Value";
         if (row.kept.has(index)) {
             const source = `context.Data<E${row.method}>().f${i}`;
@@ -318,12 +322,13 @@ function dispatch(symbols: Symbols, lines: mut<string[]>, row: Dispatch): void {
 
 function environment(lines: mut<string[]>, row: Routine): void {
     const name = `E${row.method}`;
-    lines.add(`    private partial struct ${name}`);
+    lines.add(row.stackEnvironment ? `    internal ref struct ${name}` : `    private partial struct ${name}`);
     lines.add("    {");
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const slot = row.slots[row.captures[i]];
         const type = typeName(slot.type);
-        const field = slot.mode === "" ? type : `Loan<${type}>`;
+        const byref = slot.mode === "in " ? "ref readonly " : "ref ";
+        const field = slot.mode === "" ? type : row.stackEnvironment ? byref + type : `Loan<${type}>`;
         lines.add(`        internal ${field} f${i};`);
     }
     lines.add("    }");

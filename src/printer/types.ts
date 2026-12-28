@@ -6,6 +6,7 @@ import type { Routine, Variable } from "../tree/routine.js";
 // Slot numbers restart at zero in every routine. Share their spellings
 // across this output without keeping any names alive between projects.
 export class Symbols {
+    stackProducts: Set<uint32>;
     readonly products: Map<uint32, string>;
     readonly fields: Map<string, string[]>;
     readonly constructors: Map<uint32, string>;
@@ -19,9 +20,11 @@ export class Symbols {
     private offsets: Map<uint32, uint32>;
 
     constructor(tree: Tree, types: Struct[]) {
+        this.stackProducts = new Set<uint32>();
         let products = new Map<uint32, string>();
         let fields = new Map<string, string[]>();
         for (const type of types) {
+            if (type.stack) this.stackProducts.add(type.id);
             products.set(type.id, type.type.keyword);
             let members: string[] = [];
             for (const name of type.names) members.add(name);
@@ -149,7 +152,8 @@ export function localsByType(symbols: Symbols, lines: mut<string[]>, row: Routin
             cell(symbols, lines, slot, type, "default!");
             continue;
         }
-        const binding = variable.type.view && !row.result.view && type.startsWith("global::System.") ? "scoped " + type : type;
+        const span = variable.type.view && !row.result.view && type.startsWith("global::System.");
+        const binding = variable.type.stackOnly || span ? "scoped " + type : type;
         const index = positions.get(binding);
         const name: borrow<string> = symbols.defaults[slot];
         if (index === null) {

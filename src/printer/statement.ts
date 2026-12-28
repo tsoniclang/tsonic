@@ -214,6 +214,9 @@ function guarded(assign: string, fault: string, site: string): string {
 function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolean): string {
     const target: borrow<Reference | null> = value.target;
     const site = symbols.site(row.method, value.site);
+    if (target !== null && target.address && !target.constant && row.slots[target.slot].type.stackOnly) {
+        return `${operand(symbols, target)} = ref ${expression(symbols, value.value, site)};`;
+    }
     if (target !== null && (target.address || (value.bind && row.kept.has(target.slot)))) {
         const source: borrow<Expression> = value.value;
         const next = is<Invoke>(source) ? invocation(symbols, source, "loan") : is<Reference>(source)

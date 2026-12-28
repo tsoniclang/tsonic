@@ -19,13 +19,15 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>): string 
     for (const item of declarations) {
         const stored = item.type.retained && item.type.copyMethod();
         const policy = stored ? ` : StoredValue<${item.type.keyword}>` : "";
-        lines.add(`${attributes(item.attributes, null)}internal partial struct ${item.type.keyword}${policy}`);
+        const modifier = item.stack ? "ref " : "";
+        lines.add(`${attributes(item.attributes, null)}internal ${modifier}partial struct ${item.type.keyword}${policy}`);
         lines.add("{");
         if (item.tags.count !== 0) variant(lines, item);
         else if (item.type.separate) backing(lines, item);
         else for (let i: uint32 = 0; i < item.fields.count; i += 1) {
             const prefix = "    " + attributes(item.attributes, i);
-            if (item.properties.has(i)) lines.add(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }`);
+            if (item.stack && item.fields[i].address) lines.add(`${prefix}internal ref ${item.fields[i].keyword} ${item.names[i]};`);
+            else if (item.properties.has(i)) lines.add(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]} { get; set; }`);
             else lines.add(`${prefix}internal ${typeName(item.fields[i])} ${item.names[i]};`);
         }
         if (!item.type.separate && item.alignment > 1) {

@@ -1,3 +1,4 @@
+import { localClosures } from "./slots/local-closure.js";
 import { Cleanup } from "@core/storage/layout";
 import { Assign } from "../tree/statement.js";
 import { Invoke } from "../tree/expression.js";
@@ -165,6 +166,7 @@ export function emitModule(program: Program, selected: Selection, layout: mut<La
     }
     const data = lentConstants(program, layout, tree);
     if (data !== null) return data;
+    localClosures(tree, choices);
     const missing = dispatch(program, layout, choices, tree);
     if (missing !== null) return missing;
     stepped(program, layout, tree);

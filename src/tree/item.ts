@@ -5,6 +5,7 @@ export class Struct {
     readonly type: Type;
     attributes: Attribute[];
     properties: Set<uint32>;
+    stack: boolean;
     alignment: uint32;
     fieldsOnly: Set<uint32>;
     id: uint32;
@@ -14,6 +15,7 @@ export class Struct {
 
     constructor(type: Type) {
         this.type = type;
+        this.stack = false;
         this.alignment = 1;
         this.attributes = [];
         this.fieldsOnly = new Set<uint32>();

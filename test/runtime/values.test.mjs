@@ -149,40 +149,6 @@ test("error and Unknown retain a text range and project only the tagged domain",
         "collections/Items.cs", "numbers/SmallFloat.cs"], probe);
 });
 
-test("the public ref fixture survives reentry and compaction with a fixed unmanaged address", async () => {
-    const { provider, client } = await import("../support/locations.mjs");
-    run([], `#nullable enable
-using System;
-${provider}
-static unsafe class Api {
-    public static void plain(ref int n) { locations.Events.pause(); n++; }
-    public static void closure(ref int n) {
-        fixed (int* p = &n) {
-            nint cell = (nint)p;
-            void Add() { ++*(int*)cell; }
-            locations.Events.pause();
-            Add();
-        }
-    }
-    private struct Cell { public int* n; public void Add() { (*n)++; } }
-    public static void field(ref int n) {
-        fixed (int* p = &n) {
-            var cell = new Cell { n = p };
-            locations.Events.pause();
-            cell.Add();
-        }
-    }
-    public static void cleanup(ref int n) {
-        fixed (int* p = &n) {
-            try { throw new Exception("mark"); }
-            finally { locations.Events.pause(); (*p)++; }
-        }
-    }
-    public static int read(int n) { locations.Events.pause(); return n; }
-}
-${client}`);
-});
-
 // Part 19. Compare execution separately from the shared grammar checks.
 function searches(seed) {
     const pick = items => {

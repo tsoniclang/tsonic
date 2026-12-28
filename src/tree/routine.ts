@@ -72,6 +72,7 @@ export class Routine {
     atBinding: Set<uint32>;
     captures: uint32[];
     cells: Map<uint32, Type>;
+    stackEnvironment: boolean;
     inputs: uint32[];
     slots: Variable[];
     sites: Line[];
@@ -193,6 +194,7 @@ export class Routine {
         this.omitted = new Set<uint32>();
         this.atBinding = new Set<uint32>();
         this.captures = [];
+        this.stackEnvironment = false;
         this.cells = new Map<uint32, Type>();
         this.slots = [];
         this.sites = [];

@@ -1,3 +1,6 @@
+import type { Program } from "@program/rows/program";
+import type { Struct } from "../../tree/item.js";
+import { recordCandidates, connectRecords, localRecords } from "./local-record.js";
 import { Refusal } from "@program/targets/refusal";
 import type { Publication } from "../../tree/publication.js";
 import { Type } from "../../tree/type.js";
@@ -15,6 +18,7 @@ function key(id: uint32, slot: uint32 | null): string {
 }
 
 class Nodes {
+    readonly products: Map<string, uint32>;
     readonly starts: uint32[];
     readonly inputs: Map<string, uint32[]>;
     readonly readLists: Map<uint32, string>;
@@ -25,7 +29,7 @@ class Nodes {
     edges: Graph;
     held: Uint32Vector;
 
-    constructor(tree: Tree) {
+    constructor(tree: Tree, names: Set<string>) {
         let starts: uint32[] = [];
         let inputs = new Map<string, uint32[]>();
         let results = new Map<string, uint32>();
@@ -70,6 +74,7 @@ class Nodes {
         this.ranges = new Graph(next);
         this.spans = zeros(next);
         this.edges = new Graph(next);
+        this.products = connectRecords(tree, names, this.starts, this.edges);
         this.held = zeros(next);
     }
 
@@ -132,6 +137,7 @@ class Nodes {
             const target: borrow<Reference | null> = item.target;
             const value: borrow<Expression> = item.value;
             if (is<Environment>(value)) {
+                if (value.stack) continue;
                 for (const cap of value.captures) if (cap.loan) this.held.replace(base + cap.source, 1);
             } else if (is<View>(value) && !value.own && !value.type.view) this.held.replace(base + value.source, 1);
             else if (is<Invoke>(value)) this.call(base, value, target);
@@ -144,7 +150,11 @@ class Nodes {
                 if (target !== null && value.fields.count === 0 && row.slots[target.slot].type.view) {
                     this.ranges.connect(base + value.slot, base + target.slot);
                 }
-                if (target !== null && target.address) this.held.replace(base + value.slot, 1);
+                if (target !== null && target.address) {
+                    if (!target.constant && this.products.has(row.slots[target.slot].type.keyword)) {
+                        this.edges.connect(base + target.slot, base + value.slot);
+                    } else this.held.replace(base + value.slot, 1);
+                }
                 if (target !== null && item.bind) this.edges.connect(base + target.slot, base + value.slot);
             } else if (is<Widening>(value)) this.argument(base, value.source, null);
         }
@@ -222,11 +232,13 @@ function stackView(type: Type): Type {
     return result;
 }
 
-export function retained(tree: mut<Tree>, exports: mut<Publication[]>): Refusal | null {
-    let nodes = new Nodes(tree);
+export function retained(program: Program, tree: mut<Tree>, types: mut<Struct[]>, exports: mut<Publication[]>): Refusal | null {
+    const names = recordCandidates(program, tree, types);
+    let nodes = new Nodes(tree, names);
     for (const table of tree.dispatches) nodes.join(table);
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) nodes.record(tree.methods[i], i);
     nodes.edges.spread(nodes.held);
+    localRecords(tree, types, nodes.products, nodes.held);
     nodes.exportInputs(exports);
     for (let i: uint32 = 0; i < tree.methods.count; i += 1) {
         const issue = nodes.install(tree.methods[i], i);

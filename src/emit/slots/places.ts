@@ -32,7 +32,7 @@ function read(last: mut<Map<uint32, uint32>>, index: uint32, value: Expression):
     }
 }
 
-function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statement): void {
+export function uses(last: mut<Map<uint32, uint32>>, index: uint32, item: Statement): void {
     if (is<Assign>(item)) {
         // Count the binding itself. Even without a later read its producer
         // can call, mutate or throw. Only a slot absent from the tree is dead.

@@ -111,6 +111,7 @@ function alternatives(program: Program, choices: Alternatives, row: mut<Dispatch
         for (const id of choices.suppliers[targetType]) row.adapters.add(id);
     }
     if (choices.functions.has(targetType)) for (const target of choices.functions[targetType]) {
+        if (choices.stack.has(target)) continue;
         if (bodies.code(program, target).body.captures.count !== 0) row.environments.add(target);
         row.targets.add(target);
     }

@@ -498,6 +498,10 @@ test("public ref arguments keep their original field and array element through c
     writeFileSync(join(cwd,"src/Events.rules.json"),JSON.stringify({pause}));
     writeFileSync(join(cwd,"src/Events.cs"), locations.provider);
     run(cwd, locations.client);
+    const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
+    assert.match(code, /internal ref struct E\d+/);
+    assert.match(code, /this\.n = ref /);
+    assert.doesNotMatch(code, /\b(?:unsafe|fixed|Unsafe|GCHandle|NativeMemory|AsPointer)\b/);
 });
 
 test("changing just an empty exit's destination breaks the client trace", () => {

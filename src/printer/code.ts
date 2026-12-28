@@ -38,7 +38,11 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
     const native = !value.constant && symbols.lists.has(value.slot);
     let name = base;
     let selection = "";
+    let stackField = false;
     for (const member of value.fields) {
+        const previous = stackField;
+        stackField = false;
+        if (previous && member.name === "Value") continue;
         if (member.name === "emptyArm") {
             name = "UnionLoan.Absent";
             continue;
@@ -77,6 +81,8 @@ export function projection(symbols: Symbols, base: string, value: Reference): st
             continue;
         }
         if (member.name === "f" && member.position !== null) {
+            const product = member.product;
+            stackField = product !== null && symbols.stackProducts.has(product);
             name += "." + symbols.member(member.product, member.position);
             continue;
         }
@@ -333,10 +339,11 @@ function environment(symbols: Symbols, value: Environment): string {
     for (let i: uint32 = 0; i < value.captures.count; i += 1) {
         const capture = value.captures[i];
         const slot = symbols.slots[capture.source];
-        const input = capture.loan ? `loan${capture.source}` : capture.take ? slot + ".Take()" : slot;
+        const input = capture.loan ? (value.stack ? "ref " + slot : `loan${capture.source}`) : capture.take ? slot + ".Take()" : slot;
         fields.add(`f${i} = ${input}`);
     }
     const data = `new E${value.method} { ${fields.join(", ")} }`;
+    if (value.stack) return data;
     const type = `E${value.method}`;
     if (value.releases) return binding(value.local, value.method, type, type, data);
     const local = value.local;

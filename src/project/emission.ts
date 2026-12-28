@@ -102,7 +102,7 @@ export function emitProject(program: Program, options: CSharpOptions, selection:
     const missing = emitModule(program, selected, layout, tree);
     if (missing !== null) return refused(missing);
     if (types.count !== layout.structs.count) return refused(internal("late aggregate layout", null));
-    const invalid = retained(tree, exports);
+    const invalid = retained(program, tree, types, exports);
     if (invalid !== null) return refused(invalid);
     const issue = applyAttributes(program, options, layout, tree, types);
     if (issue !== null) return refused(issue);

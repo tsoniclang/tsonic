@@ -102,7 +102,7 @@ export class Invoke {
     native: boolean;
     direct: boolean;
     callee: Operand | null;
-    readonly method: uint32;
+    method: uint32;
     arguments: Operand[];
     modes: string[];
     address: boolean;
@@ -329,6 +329,7 @@ export class CaptureValue implements ImplicitlyCopyable {
 }
 
 export class Environment {
+    stack: boolean;
     releases: boolean;
     readonly method: uint32;
     readonly local: uint32 | null;
@@ -336,6 +337,7 @@ export class Environment {
     constructor(method: uint32, local: uint32 | null) {
         this.method = method;
         this.local = local;
+        this.stack = false;
         this.releases = false;
         this.captures = [];
     }

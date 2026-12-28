@@ -5,6 +5,7 @@ export class Type implements ImplicitlyCopyable {
     runner: string;
     item: string;
     itemPolicy: string;
+    stackOnly: boolean;
     scalar: boolean;
     union: boolean;
     listForm: string;
@@ -47,6 +48,7 @@ export class Type implements ImplicitlyCopyable {
         this.textKey = false;
         this.retained = false;
         this.moveOnly = false;
+        this.stackOnly = false;
         this.scalar = false;
         this.union = false;
         this.listForm = "";
