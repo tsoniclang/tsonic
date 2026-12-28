@@ -1,6 +1,7 @@
 import { Id } from "@base/identity/id";
+import type { Body } from "@core/bodies/body";
 import { neverFails } from "@core/bodies/verified";
-import { type uint32, type owned, type mut, move, invalidRange, isUint32 } from "@platform/core";
+import { type uint32, type owned, type borrow, type mut, move, invalidRange, isUint32 } from "@platform/core";
 import { type List, appendRow, createList } from "@platform/list";
 import { failurePlan, type FailurePlan } from "@program/targets/selection/failure";
 import type { Program } from "@program/rows/program";
@@ -119,10 +120,13 @@ export class Operation {
         const root = program.module(entry.root);
         const body = program.instance(entry.instance);
         const signature = body.signature;
+        const slots: borrow<Body> = body.code.body;
         let inputs = createList<Part>();
         for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
             const input = program.input(program.at(signature.inputs, i));
-            appendRow(inputs, new Part("", input.type, mode(input.content), false));
+            const spelling = slots.slot(slots.at(slots.inputs, i)).name;
+            const name = spelling === null ? "" : (spelling.text ?? "");
+            appendRow(inputs, new Part(name, input.type, mode(input.content), false));
         }
         this.module = root.name;
         this.instance = root.packageInstance;

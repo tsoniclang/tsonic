@@ -8,7 +8,6 @@ import { AddressFields, addressInfo, checkPort } from "../net/addresses";
 import { ServerPlatform, ServerHandle as ServerRef, SessionPlatform, StreamPlatform, destroySession, destroyStream, setServerTimeout } from "./handles";
 import {
     ClientSessionOptions,
-    SecureServerOptions,
     ServerOptions,
     snapshot,
     SettingsSnapshot,
@@ -22,41 +21,13 @@ import {
     ServerHttp2Stream,
     headersFromNative
 } from "./streams";
-import type { SecureContext } from "../tls";
-
-type ServerFields = {
-    key: string,
-    cert: string,
-    ca: string | null,
-    passphrase: string | null,
-    minVersion: string | null,
-    maxVersion: string | null
-};
-type ClientFields = {
-    ca: string | null,
-    cert: string | null,
-    key: string | null,
-    passphrase: string | null,
-    rejectUnauthorized: boolean | null,
-    servername: string | null,
-    minVersion: string | null,
-    maxVersion: string | null
-};
 declare function observeServer(source: ServerPlatform, task: owned<Task<void>>, onFailure: owned<(error: Error) => void>): void;
 declare function createServerNode(
     settings: SettingsSnapshot | null,
     peerMaxConcurrentStreams: uint32 | null
 ): ServerPlatform;
-declare function createSecureServerNode(
-    fields: ServerFields,
-    alpnProtocols: string[] | null,
-    sniResolver: owned<((servername: string) => SecureContext | null) | null>,
-    settings: SettingsSnapshot | null,
-    peerMaxConcurrentStreams: uint32 | null
-): ServerPlatform;
 declare function connectNode(
     authority: string,
-    fields: ClientFields,
     settings: SettingsSnapshot | null,
     peerMaxConcurrentStreams: uint32 | null
 ): SessionPlatform;
@@ -66,7 +37,6 @@ declare function listenServer(server: ServerPlatform, port: uint32, host: string
 declare function closeServer(server: ServerPlatform): Task<void>;
 declare function serverAddressFields(server: ServerPlatform): AddressFields | null;
 declare function guardServer(server: ServerPlatform): void;
-declare function guardSecureServer(server: ServerPlatform): void;
 declare function emitServerError(server: ServerPlatform, error: Error): void;
 declare function onSession(
     server: ServerPlatform,
@@ -254,32 +224,9 @@ export function buildServer(options: ServerOptions): ServerHandle {
     return new ServerHandle(new ServerRef(native));
 }
 
-export function buildSecureServer(options: owned<SecureServerOptions>): ServerHandle {
-    const select = replace(options.sniCallback, null);
-    const native = createSecureServerNode({
-        key: options.key,
-        cert: options.cert,
-        ca: options.ca,
-        passphrase: options.passphrase,
-        minVersion: options.minVersion,
-        maxVersion: options.maxVersion
-    }, options.alpnProtocols, move(select), snapshot(options.settings), options.peerMaxConcurrentStreams);
-    guardSecureServer(native);
-    return new ServerHandle(new ServerRef(native));
-}
-
 export async function connectTask(authority: string, options: ClientSessionOptions): Task<ClientHttp2Session> {
     validateClientSessionOptions(options);
-    const native = connectNode(authority, {
-        ca: options.ca,
-        cert: options.cert,
-        key: options.key,
-        passphrase: options.passphrase,
-        rejectUnauthorized: options.rejectUnauthorized,
-        servername: options.servername,
-        minVersion: options.minVersion,
-        maxVersion: options.maxVersion
-    }, snapshot(options.settings), options.peerMaxConcurrentStreams);
+    const native = connectNode(authority, snapshot(options.settings), options.peerMaxConcurrentStreams);
     try {
         await waitConnectSession(native);
     } catch (error) {

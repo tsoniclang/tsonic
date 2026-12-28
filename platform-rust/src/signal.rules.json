@@ -1,0 +1,10 @@
+{
+    "install": {
+        "fails": true, "reenters": false, "thread": "any", "requires": "nothing",
+        "inputs": [{}, {}]
+    },
+    "restore": {
+        "fails": true, "reenters": false, "thread": "any", "requires": "nothing",
+        "inputs": [{}, {"escapes": "no"}]
+    }
+}

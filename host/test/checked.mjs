@@ -117,3 +117,43 @@ function checkPrivatePaths() {
     }
 }
 checkPrivatePaths();
+
+async function checkNames() {
+    const { nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
+    const names = "reply: string, reader: string, status: boolean, flag: boolean, error: string";
+    const body = "export function stop(" + names + "): string { return status ? reply : reader; }";
+    const p = example({ "local.ts": body });
+    const roots = api.checkedOperations(p);
+    const { manifest } = emit(p, roots, { "local.ts": ["stop"] });
+    const output = generateHost(p, manifest, { ...options, failure: source });
+    const locals = output.shared.get("src/local.ts");
+    assert(locals.includes("export function stop(" + names + ")"));
+    assert(locals.includes("stop as stop_1"));
+    assert(locals.includes("flag as flag_1"));
+    assert.match(locals, /let reply_1: uint8/);
+    assert.match(locals, /const status_1 = unsafe/);
+    assert.match(locals, /let reader_1 = response/);
+    assert.match(output.shared.get("src/credits.ts"), /function issuePair\(first: int64, second: int64\)/);
+    const project = api.createProject(false);
+    api.limitSource(project, 50, 1000000, 200000, 100);
+    api.limitAnalysis(project, 1000, 3000000, 1000);
+    api.limitEvaluation(project, 100000, 100, 500000);
+    for (const [path, text] of output.shared) {
+        if (!path.endsWith(".ts")) continue;
+        const module = path.slice(4);
+        api.addModule(project, "sample", module, Buffer.from(text));
+        const table = output.shared.get(path.slice(0, -3) + ".rules.json");
+        if (table) {
+            const rows = Object.entries(JSON.parse(table)).map(([name, facts]) => ({ name, facts, id: module + "#" + name }));
+            nameAll(api, project, { instance: "sample", module }, text, rows);
+        }
+        api.addRoot(project, "sample", module);
+    }
+    const main = readFileSync(new URL("../examples/consumer/src/main.ts", import.meta.url));
+    api.addModule(project, "app", "main.ts", main);
+    for (const file of ["credits", "items"]) api.mapModule(project, "app", "sample:" + file, "sample", file + ".ts");
+    api.addRoot(project, "app", "main.ts");
+    const result = api.checkSource(project);
+    assert(result.program, JSON.stringify(result.diagnostics[0] ?? result.issue ?? result.limit));
+}
+await checkNames();

@@ -27,14 +27,14 @@ export function padding(data: Slice<uint8>, first: uint32): void {
 }
 `;
 
-export function expression(result, at) {
+export function expression(result, at, source, local) {
     const read = result.kind.startsWith("int") ? "signed" : "unsigned";
-    const word = read + "(reply, " + at + ", " + result.width + ")";
+    const word = local(read) + "(" + source + ", " + at + ", " + result.width + ")";
     switch (result.kind) {
-        case "boolean": return "flag(reply, " + at + ")";
+        case "boolean": return local("flag") + "(" + source + ", " + at + ")";
         case "int64": case "uint64": return word;
-        case "float32": return "floatOf32(uint32(" + word + "))";
-        case "float64": return "floatOf64(" + word + ")";
+        case "float32": return local("floatOf32") + "(uint32(" + word + "))";
+        case "float64": return local("floatOf64") + "(" + word + ")";
         default: return result.kind + "(" + word + ")";
     }
 }

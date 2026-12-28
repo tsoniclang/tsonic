@@ -1,5 +1,4 @@
 import { invokeLater } from "../../src/readline/platform.mjs";
-import { withServerCallbacks } from "../../src/tls/context.mjs";
 import { watchErrors } from "../../src/fs/watch.mjs";
 import { channelClose, createBroadcastChannel, createMessageChannel, onChannelMessage, onPortMessage, portClose } from "../../src/worker_threads/platform.mjs";
 import assert from "node:assert/strict";
@@ -118,39 +117,15 @@ for (const reusable of [false, true]) {
     assert.deepEqual(target.eventNames(), []);
 }
 
-// globals-js 61e91bc31240d22fa9f3bc2799186f063a58f0a3
+// Pin the Node checker, including its host declaration and dependency checks.
 for (const [name, digest] of Object.entries({
     retention: "32c47ba51e1e892e0c26fa253dd9bec7393536471dfb2e69c694b20b9d76de3b",
-    structure: "f9f29e148038965b6619f989396dd48b8e0c6e21741f57290b1e35dd67649994",
+    structure: "3b471759f351957f5ef458f984cce11796e0094be2f5508567d9c76733e8bb0b",
     mojo: "600f04aee311a308150197b9301243fbbca27e9638b0dae1b894538b00519240"
 })) {
     const folder = name === "mojo" ? "support" : "architecture";
     const checker = readFileSync(new URL(`../${folder}/${name}.mjs`, import.meta.url));
     assert.equal(createHash("sha256").update(checker).digest("hex"), digest, name);
-}
-
-for (const fails of [true, false]) {
-    const sni = capture(), alpn = capture();
-    if (fails) {
-        assert.throws(() => withServerCallbacks(sni.listener, alpn.listener, () => { throw new Error("options"); }), /options/);
-    } else {
-        const server = withServerCallbacks(sni.listener, alpn.listener, (first, second) => {
-            const target = new EventEmitter();
-            target.on("select", first);
-            target.on("negotiate", second);
-            return target;
-        });
-        const first = holdListeners(server), second = holdListeners(server);
-        server.emit("close");
-        first.end();
-        assert.deepEqual(sni.events, []);
-        assert.deepEqual(alpn.events, []);
-        server.emit("select");
-        server.emit("negotiate");
-        second.end();
-    }
-    assert.deepEqual(sni.events, fails ? ["end"] : called);
-    assert.deepEqual(alpn.events, fails ? ["end"] : called);
 }
 
 for (const fails of [true, false]) {

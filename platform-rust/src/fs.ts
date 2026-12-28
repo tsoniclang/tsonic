@@ -7,7 +7,7 @@ import { chown, lchown, symlink } from "std::os::unix::fs";
 import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
-import { access, statfs, timespec, utimensat, AT_FDCWD, AT_SYMLINK_NOFOLLOW, O_SYNC } from "libc";
+import { access, statfs, statfs_, timespec, utimensat, AT_FDCWD, AT_SYMLINK_NOFOLLOW, O_SYNC } from "libc";
 import { Endpoint } from "./io";
 import { now } from "./clock";
 
@@ -155,7 +155,7 @@ export function fileSystemNumbers(path: string): int64[7] {
     const name = new CString(path.toBytes());
     // The statfs output contains only integer fields and fixed buffers.
     let value = unsafe(() => zeroed<statfs>());
-    if (unsafe(() => statfs(name, value)) < 0) throw IoError.last_os_error();
+    if (unsafe(() => statfs_(name, value)) < 0) throw IoError.last_os_error();
     return [
         int64(value.f_type), int64(value.f_bsize), int64(value.f_blocks), int64(value.f_bfree),
         int64(value.f_bavail), int64(value.f_files), int64(value.f_ffree)

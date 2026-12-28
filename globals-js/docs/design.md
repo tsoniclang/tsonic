@@ -366,3 +366,15 @@ publication. Resolve the compiler and test reader beside libs.
 
 - `test/cost/web.ts`
 - `test/cost/web.mjs`
+
+### Provider dependency check
+
+Use the same strict first-party lock check as node-js for the
+common:url/endpoint interface. Only the sibling common package at the
+matching version may appear as a direct dependency. Its lock entry
+lists only the four matching platform packages. Reject extra packages
+and extra dependency sections. Keep the source extension checks.
+
+Only test/architecture/native-files.test.mjs imports the shared
+libs test/architecture/js-dependencies.mjs. Check its exact path and
+continue to enforce the ordinary owner of every other import.

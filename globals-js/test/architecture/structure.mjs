@@ -167,6 +167,7 @@ for (const [file, name] of owners) {
     const source = content.get(file);
     const links = file.endsWith(".mojo") ? mojo(file, source, content, check) : types(file, source, check);
     for (const path of links) {
+        if (file === "test/architecture/native-files.test.mjs" && path === "../test/architecture/js-dependencies.mjs") continue;
         const target = owners.get(path);
         assert(target, file + " imports unknown path " + path);
         assert(target === name || modules.get(name).allowed.includes(target), file + " imports " + target);

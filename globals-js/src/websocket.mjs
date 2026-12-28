@@ -10,7 +10,6 @@ function webSocketClass() {
 }
 
 export function nativeWebSocketCreate(url, protocols) {
-    const WebSocketClass = webSocketClass();
     const parsed = URL.parse(url);
     if (parsed && (parsed.protocol === "wss:" || parsed.protocol === "https:")) {
         if (parsed.href.includes("#") || parsed.username || parsed.password) {
@@ -25,6 +24,7 @@ export function nativeWebSocketCreate(url, protocols) {
         }
         throw new Error("ERR_TLS_UNAVAILABLE: TLS is not part of the library");
     }
+    const WebSocketClass = webSocketClass();
     try {
         const socket = new WebSocketClass(url, protocols);
         socket.binaryType = "arraybuffer";

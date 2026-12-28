@@ -37,7 +37,7 @@ export class URLSearchParams implements Copyable {
     entries(): QueryEntry[];
 }
 
-export class URL implements Copyable {
+export class URL implements Address, Copyable {
     constructor(input: string);
     constructor(handle: owned<URLHandle>);
     static canParse(input: string): boolean;

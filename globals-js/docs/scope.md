@@ -182,7 +182,7 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
 
 ## timers.ts
 
-    export class Timer implements ImplicitlyCopyable {
+    export class Timer implements Copyable {
         constructor(handle: NativeTimer);
         cancel(): void;
         refresh(): void;
@@ -243,7 +243,7 @@ As in JavaScript, months are 0 to 11 and the days of the week 0 to 6 from Sunday
 
 ## url.ts
 
-    export class URL {
+    export class URL implements Address {
         constructor(input: string);
         constructor(input: string, base: string);
         static canParse(input: string): boolean;

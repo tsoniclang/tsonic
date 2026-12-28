@@ -116,7 +116,7 @@ export class Headers implements Copyable {
     }
 }
 
-export class Blob implements ImplicitlyCopyable {
+export class Blob implements Copyable {
     private readonly handle: NativeBlob;
     readonly size: int64;
     readonly type: string;
@@ -177,7 +177,7 @@ export class Blob implements ImplicitlyCopyable {
     }
 }
 
-export class File implements ImplicitlyCopyable {
+export class File implements Copyable {
     private readonly handle: NativeBlob;
     readonly name: string;
     readonly lastModified: int64;
@@ -228,9 +228,5 @@ export class File implements ImplicitlyCopyable {
 
     blob(): Blob {
         return new Blob(this.handle);
-    }
-
-    prepare(target: mut<FetchInput<NativeBlob>>): void {
-        target.value = this.handle;
     }
 }

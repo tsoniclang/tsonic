@@ -182,6 +182,7 @@ export async function fetchPlain(input, signal) {
     const request = input.request;
     const url = new URL(request.url);
     checkScheme(url);
+    if (request.mode === "no-cors" && request.redirect !== "follow") throw new Error("fetch failed");
     if (url.protocol === "http:" && request.redirect === "follow") return await follow(input, signal);
     return { response: await fetch(request, { signal }), redirected: false };
 }

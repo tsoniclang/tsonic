@@ -5,7 +5,7 @@
 In `js:`, `URL` and `URLSearchParams` have one owner and `searchParams()` lends the live parameters, while the corresponding `node:url` handles are `Copyable`.
 
 ```ts
-export class URL {
+export class URL implements Address {
     constructor(input: string);
     constructor(input: string, base: string);
     static canParse(input: string): boolean;

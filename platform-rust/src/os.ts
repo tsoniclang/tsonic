@@ -4,7 +4,7 @@ import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
 import { write } from "std::ptr";
-import { OnceLock } from "std::sync";
+import { processSlot } from "./loop";
 import {
     uname, utsname, c_char, getpriority, setpriority, PRIO_PROCESS, __errno_location, __error,
     getloadavg, sysctlbyname, timeval, sysconf, _SC_PAGESIZE, _SC_CLK_TCK,
@@ -71,7 +71,9 @@ export function priority(pid: int32, value: int32 | null): int32 {
     const result = unsafe(() => getpriority(PRIO_PROCESS, process));
     if (result === -1) {
         const error = IoError.last_os_error();
-        if (error.raw_os_error() !== 0) throw move(error);
+        const code = error.raw_os_error();
+        if (code === null) throw move(error);
+        if (code !== 0) throw move(error);
     }
     return result;
 }
@@ -125,11 +127,18 @@ export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
     return move(load);
 }
 
-const host = new OnceLock<uint32>();
+class MachHost {
+    readonly port: uint32;
+    constructor(port: uint32) { this.port = port; }
+}
+
+function createHost(): MachHost {
+    if (linux()) throw new Error("Darwin host port required");
+    else return new MachHost(unsafe(() => mach_host_self()));
+}
 
 function hostPort(): uint32 {
-    if (linux()) throw new Error("Darwin host port required");
-    else return host.get_or_init(() => unsafe(() => mach_host_self()));
+    return processSlot<MachHost>(createHost).value.port;
 }
 
 function setting(key: int32): int64 {

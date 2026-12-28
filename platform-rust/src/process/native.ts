@@ -12,13 +12,16 @@ export function terminal(fd: int32): Terminal | null {
     if (unsafe(() => isatty(fd)) === 0) {
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
+        if (code === null) throw move(error);
         if (code === ENOTTY || code === EBADF || code === EINVAL) return null;
         throw move(error);
     }
     let value = unsafe(() => zeroed<winsize>());
     if (unsafe(() => ioctl(fd, TIOCGWINSZ, value)) < 0) {
         const error = IoError.last_os_error();
-        if (error.raw_os_error() === ENOTTY || error.raw_os_error() === EINVAL) return { size: null };
+        const code = error.raw_os_error();
+        if (code === null) throw move(error);
+        if (code === ENOTTY || code === EINVAL) return { size: null };
         throw move(error);
     }
     if (value.ws_col === 0 || value.ws_row === 0) return { size: null };
@@ -47,7 +50,9 @@ class Attributes {
         let current = unsafe(() => zeroed<termios>());
         if (unsafe(() => tcgetattr(0, current)) < 0) {
             const error = IoError.last_os_error();
-            if (enabled === null && error.raw_os_error() === ENOTTY) return false;
+            const code = error.raw_os_error();
+            if (code === null) throw move(error);
+            if (enabled === null && code === ENOTTY) return false;
             throw move(error);
         }
         let raw = copy(current);

@@ -1,3 +1,4 @@
+import { checkDependencies } from "../../../test/architecture/js-dependencies.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
@@ -175,6 +176,7 @@ for (const [file, name] of owners) {
     const source = content.get(file);
     const links = file.endsWith(".mojo") ? mojo(file, source, content, check) : types(file, source, check);
     for (const path of links) {
+        if (file === "test/architecture/structure.mjs" && path === "../test/architecture/js-dependencies.mjs") continue;
         const target = owners.get(path);
         assert(target, file + " imports unknown path " + path);
         assert(target === name || modules.get(name).allowed.includes(target), file + " imports " + target);
@@ -188,16 +190,7 @@ assert.deepEqual([...exceptions], [], "Unused input exceptions");
 if (manifest.targets.includes("js")) {
     const info = JSON.parse(text("package.json")), lock = JSON.parse(text("package-lock.json"));
     assert(info.files.includes("node-types"));
-    const names = new Set(Object.keys(lock.packages).filter(Boolean));
-    for (const entry of [info, ...Object.values(lock.packages)]) {
-        for (const key of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
-            for (const name of Object.keys(entry[key] ?? {})) names.add(name);
-        }
-        for (const name of entry.bundleDependencies ?? entry.bundledDependencies ?? []) names.add(name);
-    }
-    assert.equal(lock.lockfileVersion, 3);
-    assert.equal(lock.packages[""].name, info.name);
-    same(names, [], "External dependencies of the Node library");
+    checkDependencies(info, lock);
     const declarations = files("node-types");
     same(declarations, [...hostModules.keys()].map(name => "node-types/" + name + ".d.ts"), "Node declarations");
     const program = ts.createProgram(declarations.map(name => join(root, name)), {

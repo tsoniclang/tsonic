@@ -3,7 +3,7 @@
 `Headers`, `FormData` and `Request` implement `Copyable`. A second
 owner made with `copy` observes updates to the same state. The explicit
 `Request.clone()` operation creates a separate request. The immutable
-bytes of `Blob` and `File` can be shared implicitly. An outstanding
+bytes of `Blob` and `File` can be shared with `copy`. An outstanding
 body read holds its guard while waiting for the response. It completes
 on input, cancellation or failure even if the original request owner
 has gone out of scope.
@@ -40,7 +40,7 @@ export class Headers implements Copyable {
     forEach(callback: (entry: HeaderEntry) => void): void;
 }
 
-export class Blob implements ImplicitlyCopyable {
+export class Blob implements Copyable {
     constructor(handle: NativeBlob);
     prepare(target: mut<FetchInput<NativeBlob>>): void;
     constructor(data: Slice<uint8>, mediaType: string);
@@ -55,8 +55,7 @@ export class Blob implements ImplicitlyCopyable {
     slice(start: int64, end: int64, mediaType: string): Blob;
 }
 
-export class File implements ImplicitlyCopyable {
-    prepare(target: mut<FetchInput<NativeBlob>>): void;
+export class File implements Copyable {
     constructor(data: Slice<uint8>, name: string, mediaType: string, lastModified: int64);
     readonly name: string;
     readonly lastModified: int64;
@@ -477,3 +476,18 @@ message observed by a later read. It also checks queued next and return
 operations, early return before the first read, repeated EOF, failure before
 headers and locked host readers. The installed client checks invalid
 option fields, clamped slices, status, reused bodies and signal choice.
+
+### File values in form data
+
+File.blob returns a view of the same immutable bytes. Use that view
+for the single Blob.prepare call when FormData receives a File. Keep
+the file name separately. A File needs no second prepare operation.
+Do not read the body or copy its bytes to pass the native Blob.
+
+### Redirect policy before host fetch
+
+After checking the initial scheme, reject a no-cors request whose
+redirect policy is manual or error with `fetch failed`. This check
+belongs before the first host request. A Node release may accept a
+manual redirect here. Only the internal hops of a follow request
+can adapt that mode. Check both refusals and the allowed follow case.

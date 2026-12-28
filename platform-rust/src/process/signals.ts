@@ -1,8 +1,8 @@
 import { File } from "std::fs";
 import { Error as IoError, pipe, PipeReader, PipeWriter } from "std::io";
-import { OnceLock } from "std::sync";
+import { processSlot } from "../loop";
 import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK, EBUSY, EINTR, EAGAIN, EWOULDBLOCK, read, sigaction } from "libc";
-import { install, restore } from "crate::signal";
+import { install, restore } from "../signal";
 import { duplicate } from "../descriptor/duplicate";
 
 function nonblocking(fd: int32): void {
@@ -48,8 +48,6 @@ type Registration = { reader: File, previous: sigaction };
 
 // Neither permanent end is released when a listener goes away. A handler
 // that entered before restore can still use the same writer.
-const channels = new OnceLock<Mutex<Slot[]>>();
-
 function create(): Mutex<Slot[]> {
     let slots: Slot[] = [];
     slots.reserve(128);
@@ -60,14 +58,14 @@ function create(): Mutex<Slot[]> {
 function drain(fd: int32): void {
     let bytes: uint8[] = [];
     bytes.resize(1024, 0);
-    const buffer = bytes.slice(0);
-    const capacity = uint64(buffer.count);
+    const capacity = uint64(bytes.count);
     while (true) {
-        const count = unsafe(() => read(fd, buffer, capacity));
+        const count = unsafe(() => read(fd, bytes.slice(0), capacity));
         if (count > 0) continue;
         if (count === 0) throw new Error("Signal pipe closed");
         const error = IoError.last_os_error();
         const code = error.raw_os_error();
+        if (code === null) throw move(error);
         if (code === EINTR) continue;
         if (code === EAGAIN || code === EWOULDBLOCK) return;
         throw move(error);
@@ -79,7 +77,8 @@ export class SignalSource {
     private readonly registration: Registration;
 
     constructor(number: int32) {
-        using guard = channels.get_or_init(create).lock();
+        const channels = processSlot<Mutex<Slot[]>>(create);
+        using guard = channels.value.lock();
         this.number = number;
         this.registration = guard.value[uint32(number)].open(number);
     }
@@ -89,7 +88,8 @@ export class SignalSource {
     // The endpoint owns this source until the final read lease retires.
     @finish
     release(this: owned<SignalSource>): void {
-        using guard = channels.get_or_init(create).lock();
+        const channels = processSlot<Mutex<Slot[]>>(create);
+        using guard = channels.value.lock();
         restore(this.number, this.registration.previous);
         guard.value[uint32(this.number)].busy = false;
     }

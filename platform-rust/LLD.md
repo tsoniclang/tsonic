@@ -615,7 +615,7 @@ ordering before sigaction. A failed syscall returns its OS error.
 
 In process.ts validate 0 < number < 128 before indexing or calling
 install. The OS rejects uncatchable numbers. In process/signals.ts
-serialize registration with a process-wide OnceLock and mutex. Keep
+serialize registration with a process slot and mutex. Keep
 one slot per number. Create its pipe on first use. Keep both ends
 nonblocking, close-on-exec and live until process exit. No write can
 reach a recycled descriptor. Reject a second owner with EBUSY. Use
@@ -668,3 +668,46 @@ Use it for account and group names, file paths, host, service and zone
 names and sysctl keys. The constructor takes the owned UTF-8 list. Keep
 the resulting CString alive through each native use. An embedded zero
 fails before any observation or mutation of the OS.
+
+### S4.2. Resolve the signal module
+
+Use the ordinary sibling native file rule of Rust part 6. Import
+`../signal` from process/signals.ts. Declare install and restore in
+src/signal.ts and describe both in src/signal.rules.json. Install
+takes two int32 values and returns the previous libc sigaction.
+Restore reads that record for the call only. Both operations may fail
+with their native OS error. Neither re-enters Tsonic. The serialized
+caller owns the checks and lifetimes of §S4. Make only these two entries
+pub for rustdoc. Keep the handler private and its bytes unchanged.
+
+### S2.3. Operation selection and nullable OS errors
+
+Use explicit system branches for inotify versus kqueue and for
+Linux-only control-message sizes and flags. Read raw_os_error once.
+Narrow a present code before comparing it with an OS constant.
+Absence never identifies a retry, a missing watch, a finished child
+or a terminal without dimensions. Propagate the original error in
+that case. Apply the rule to files, sockets, workers, child status,
+signals, terminals and priorities. Check both platforms separately.
+
+### S2.4. Mutable drain and projected statfs
+
+Take the signal drain slice directly from the mutable byte list on each
+read. Keep the count from that same list and end the loan after each
+call. Check for a missing raw error code before testing EINTR and
+WouldBlock. On both hosts use the projected statfs type for storage
+and statfs_ for the operation. The separate type and operation names
+follow Rust 6C §4. Preserve OS failure before reading the output.
+
+### S4.3. Process lifetime storage
+
+Use the process.slot runtime provision beside loop.slot. Initialize
+one shared value per closed type for the process. Publish only a
+successful construction. Serialize initialization across executors.
+Do not release that reference on executor exit. A module-level runtime
+constructor is invalid. Use a private signal table type and a private
+Darwin host type so no other caller can select either slot by accident.
+The former owns the mutex and permanent pipe ends. The latter keeps one
+Mach host port for the VM snapshot and per-processor tick counts. Keep
+sysctl for physical memory, boot time, processor model and frequency.
+Verify runtime selection and the lifetime across two executors.

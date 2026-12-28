@@ -3,7 +3,7 @@
 ### Timers and scheduling
 
 ```ts
-export class Timer implements ImplicitlyCopyable {
+export class Timer implements Copyable {
     constructor(handle: NativeTimer);
     cancel(): void;
     refresh(): void;
