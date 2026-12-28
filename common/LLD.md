@@ -67,3 +67,21 @@ The comparison cases live in test/contracts. Include paired columns, missing pat
 A connection has a socket, a readiness flag, counters and turns for reading and writing. Mark it ready after connect or accept. Keep the established retry, half-close, cancellation, idle check and failure cleanup. Idle storage transfers one socket with its authority key. No session, handshake, policy suffix or secondary shutdown. The network context declares the typed pool and capacity operation. The pool module owns checkout and return. End a discarded connection exactly once. The HTTP agent owns only cleartext connections.
 
 At a transport boundary inspect the parsed scheme. On fetch check after cancellation and URL validation, before reading the body, and on following a redirect before replay. Keep manual redirections inert. A reused connection can be retried only on a transport failure before response bytes. Reject secure WebSocket destinations before opening. Reject HTTPS in HTTP and HTTP/2 before creating any host resource. Remove the HTTP/2 secure-server surface and TLS options. Keep cleartext HTTP/2 settings, preface and protocol negotiation. A secure URL remains a valid URL as data.
+
+## Text and numbers
+
+These private parts live in common/src. They use ordinary ets and no new primitives. The seed must accept the source. Target selection and the circle check still apply to every reached helper. Choose native scalar operations when complete. A helper cannot implement the primitive it calls.
+
+### Scalar text
+
+In text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside part 0's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use retained positions and the platform scalar step. Record each result boundary as a Position. Keep the input when unchanged. Only trim the ends.
+
+In text/units.ts, characterCount(text) counts scalar steps and byteCount(text) sums their UTF-8 widths. offset16(text, at) counts one or two units per preceding scalar. Compare the supplied position with the start under the normal value check, including on empty text. at16(text, index) returns Position or null. Reject a position in a surrogate pair or beyond the end. Both functions operate in the platform's coordinates without a converted copy. Equality of text values, scalar step, slice and position comparison must be provided independently.
+
+### Integers
+
+In numbers/integer.ts use one ASCII decimal scan, with a single optional leading sign and at least one digit. Reject malformed text or out-of-range magnitudes with null. Check the cutoff before multiplication. Signed limits differ by one. Unsigned negative zero is zero. Produce a typed operation for each signed and unsigned width through 64. Formatting takes int64 or uint64 after widening and emits unpadded decimal digits with a minus only when needed. Handle the signed minimum by unsigned magnitude arithmetic. No integer parse, interpolation, floating conversion or host locale in the implementation.
+
+### Proof
+
+Test independent expected answers at the boundaries and their immediate neighbors, exact signs, significant leading zeroes, supplementary characters, whitespace exceptions, empty strings and foreign positions. Run the same ets inputs through the source checker and selected target. The source checker executes the compile-time assertions. A failed target case or missing paired measurement keeps the previous implementation in place. No new handwritten native test code.
