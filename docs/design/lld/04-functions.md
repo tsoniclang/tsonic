@@ -510,6 +510,7 @@ Use part 0, Scalar operations. Int8, Int16, Int32 and Int64 use i8 through i64. 
 | Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual | `==`, `!=`, `<`, `<=`, `>`, `>=` on NumericDomain or validated Position offsets. Keep IEEE unordered results. Truth, Text and Identity use only equality or inequality per Compare. Use address equality on the same stable object or the provider's identity comparison for Identity and value for Text. |
 
 ## 13. Regular expressions
+Evaluate rewrite operands once in order. Call the saved callback with the current match through the same indirect call printer as an ordinary call. Wrap a plain result in Ok once. Keep the typed call and reference parameter paths separate from the remaining erased cases. In printer/runtime.ts share the table result and task startup adapters between functions, methods and frames.
 
 Compile the shared reader into the runtime. Follow part 0, Language faults and Results, for literals and dynamic inputs.
 
