@@ -944,3 +944,12 @@ into_raw_fd. Keep the classifier local and synchronous. No callback
 on the wire. Retire the disposition with releaseSignal under S4.1.
 Check acquisition and cleanup through the installed producer and C#
 consumer when the projection and guards are available.
+
+### P4.2. Independent transfer roots
+
+Keep only open in bridge/transfer.ts. Import only fs for that entry.
+Put channelPair, sendHandles and receiveHandles in bridge/rights.ts,
+and signalSource in bridge/signal.ts. All share the §P4 owners and
+§P4.1 admission rules. Service selection joins the checked exports under
+transfer. Opening a file requires neither a signal hook nor a rights
+operation. Verify separate selection before checking all roots together.

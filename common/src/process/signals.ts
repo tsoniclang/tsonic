@@ -2,14 +2,7 @@ import { slot } from "platform:loop";
 import { Endpoint, close, ready } from "platform:io";
 import { read } from "../io";
 import { signalSource, releaseSignal as restore } from "platform:process";
-import { hostFailure } from "../host-failure";
-
-function nativeCode(error: Error): int32 | null {
-    const detail = hostFailure(error);
-    if (detail === null) return null;
-    const code = detail.nativeCode;
-    return is<int32>(code) ? code : null;
-}
+import { nativeCode } from "./native-code";
 
 export class Signal {
     readonly number: int32;

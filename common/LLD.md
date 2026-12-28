@@ -768,3 +768,12 @@ A plus failed writer close B during both register and detach. Require
 identity A, both closes attempted, one completion per surviving waiter,
 no notification of the caller being closed and a fresh pair on reuse.
 Also check A during poll and B alone at shutdown.
+
+#### Signal error classifier for service production
+
+Export nativeCode from process/native-code.ts with only hostFailure
+as a dependency. Use that same function at the ordinary subscription
+and in the application producing both service roots. Return null for
+absent details, absent codes or string codes. Keep the classifier
+independent of signals, the executor and platform imports. Check its
+source closure and the two producer calls. Do not change the wire.
