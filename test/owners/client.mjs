@@ -1,7 +1,7 @@
 import { owners } from "./views.mjs";
 
 export const {
-    AnalysisLimits, Check, EvaluationLimits, ModuleKey, ProjectLimits, SourceLimits, addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
+    AnalysisLimits, Check, EvaluationLimits, ModuleKey, ProjectLimits, SourceLimits, addModule, addRoot, addProvider, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
     describeModule, declareItem, declareType, declareMember, referTo, passOn, omitItem, omittedInput, omittedKind, nameItems, nameItem, stateFact, stateWrites,
     stateCalls, stateRequires, stateThread, stateText, stateNumber, stateTruth,
     PrerequisiteAnswer, arithmeticFails, conversionFails, numericTerm, unaryFails, Calculation, Catalog, Charge, Closure, Components, Counter, DeclarationId, Extents, Finding, Items, Literal, MadePlaces, MadeTexts, ModuleId,
