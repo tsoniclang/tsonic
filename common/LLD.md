@@ -1391,3 +1391,13 @@ the public error prefix. The host only converts iterator pairs,
 arbitrary entries, missing options or values with no declaration.
 Read the blob media type directly. Preserve empty header values.
 Exercise failed header operations in the installed fetch cases.
+
+#### CPU usage failures
+
+Both process and thread CPU usage call Node directly. Keep Node's
+validation of the optional previous snapshot. At this public boundary,
+read the string code from the host failure detail. Prefix the message
+once, as for other node:process failures. A negative previous user
+time must yield a message starting with `ERR_INVALID_ARG_VALUE:`.
+Rethrow an uncoded failure unchanged. The snapshot conversion has
+its own range checks.
