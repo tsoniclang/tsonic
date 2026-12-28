@@ -274,14 +274,13 @@ concatenation copies the prefix on every append, quadratic for a growing
 loop. A private buffer and range avoid both costs while preserving
 immutable views. They add a discriminator, offsets and tail reservation.
 
-Use part 0, Results and Language faults for text, position and join operations.
-Share text equality between comparisons, map keys and position checks.
-Reject unequal lengths first. Accept identical ranges, otherwise compare
-the exact UTF-16 units. Keep the length check inline. Position equality
-still validates the source before comparing offsets.
-For ordering compare with spans, stepping back to the high surrogate if a difference
-lies inside a scalar. Hash equal UTF-16 sequences alike. Positions retain
-the whole text and a boundary. Check contents before the range. Use span search on exact units.
+Apply part 0 Results and Language faults to text, positions and joins. Share equality with map keys and position checks.
+Check the length inline, then range identity, then exact UTF-16 units. Hash equal units alike. A position retains the text and a boundary.
+Compare positions only after checking their texts. Order spans by scalar, stepping back to the high surrogate at a differing low unit.
+Check contents before ranges. Search spans by exact units. Use part 18 for positions in either encoding.
+For offset8 validate with Offset16 at the call site, then count UTF-8 bytes on the prefix with SliceByteCount.
+For at8 subtract each complete rune's byte width while advancing by its UTF-16 width. Never copy text or allocate an index.
+Accept zero and exact end. Return null inside a rune or beyond the end. In `a😀b` check bytes 5, 6 and the three interior offsets.
 For strict UTF-8 conversion use bounded windows that fit the output count.
 Carry incomplete input across windows. Never split a scalar on encoding.
 For `s.slice(a,b).byteCount` keep both checks at slice creation. Count

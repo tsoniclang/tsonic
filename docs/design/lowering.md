@@ -185,8 +185,8 @@ Read BuiltInTarget.operation, the selected type and ordered inputs. The checked 
 | builtFind | `s.find(t, p)` | `s.IndexOf(t,start,StringComparison.Ordinal)` | valid start belonging to equal text | `FindPosition(s,t,CheckedOffset(s,p))` | reject foreign starts and convert -1 to absence |
 | builtFindLast | `s.findLast(t)` | `s.LastIndexOf(t,StringComparison.Ordinal)` | whole strings | `LastPosition(s,t)` | map -1 to absence and a match to its source and offset |
 | builtSlice | `s.slice(p, q)` | `s.AsMemory(i,j-i)` | validated ordered boundaries | `SliceChecked(s,p,q,site)` | validate each source first. Reverse endpoints have a distinct order error. |
-| builtOffset16 | `s.offset16(p)` | `p.Offset` | known equal source | `CheckSameText(s,p.Source); return p.Offset` | equal text may reside in different buffers. Foreign text must fail. |
-| builtAt16 | `s.at16(i)` | `new Position(s,i)` | boundary proved | `AtBoundaryOrNull(s,i)` | an interior surrogate offset is absent |
+| builtOffset8, builtOffset16 | `s.offset8(p)`, `s.offset16(p)` | `Text.Offset8/16(s,p,site)` | always validate | same | Unequal text fails. Count the UTF-8 prefix in place. |
+| builtAt8, builtAt16 | `s.at8(i)`, `s.at16(i)` | `Text.At8/16(s,i)` | inspect boundaries | same | Interior and past-end offsets are absent. |
 | builtAfter | `p.after(t)` | `s.AsSpan(i).StartsWith(t)` | match predicate | `match ? new Position(s,i+t.Length) : null` | advance by matched UTF-16 units only on success |
 | builtNext | `p.next()` | `Rune.GetRuneAt(s,i).Utf16SequenceLength` | not at end | `i==s.Length ? null : new Position(s,i+width)` | a supplementary scalar advances two units. The final boundary has no successor. |
 | builtPrevious | `p.previous()` | `i-1` | single-unit predecessor | `i==0 ? null : PreviousBoundary(s,i)` | skip a low surrogate and return absence at start |
