@@ -152,6 +152,7 @@ A target may refuse a requested runtime role for which it has no safe implementa
 | `thread.join` | Consume the receiver, with no arguments. Wait for completion and return T or raise the original worker failure. Dropping the handle without joining detaches the worker. Settle an unclaimed result exactly once. |
 | `task.spawn` | Take the same job as `thread.spawn` into the executor pool and deliver `Task<T>`. Account for start, delivery and close failure under part 9. |
 | `process.slot` | Share one owner per closed type across the process under [process storage](#process-storage). Require both transfer bounds. |
+| `thread.slot` | Get the share for the current native thread and closed type. See [thread storage](#thread-storage). |
 | `loop.slot`, `loop.idle` | Get one shared owner per executor and closed nominal state type or read cumulative idle nanoseconds as int64. Slot runs the owned zero-argument factory synchronously only on first use. Reject recursive initialization, clear a failed attempt and retire the stored owner at shutdown. Require `callsThroughResult: "none"` under part 14. Keep the ordinary checks on the factory. |
 | `io.endpoint` | Opaque endpoint type. Keep one registration identity for each endpoint on its executor. A shared service uses that owner and short leases. Retire before reuse and finish only after quiescence. |
 | `io.lease`, `io.adopt`, `io.acquire`, `io.file`, `io.descriptor` | An owning lease pins a live registration. Use free functions for `io.adopt` and `io.file`. For the payload `P` checked in [part 14](14-descriptions.md#native-projections), `adopt(file: owned<P>): Endpoint` moves the payload into the endpoint. After acquiring a lease, `file(lease: Lease): borrow<P, lease>` borrows the same nominal type or closed union from it. Neither operation takes a receiver. A system with poll descriptors can also expose the signed 32-bit poll number. Neither a number nor a borrow transfers ownership. |
@@ -196,6 +197,27 @@ export declare function processSlot<T extends Sendable & Shareable>(create: owne
 Require both transfer capabilities of T under part 9. The synchronous factory stays on the calling thread. Admit one initializer for the type at a time. Waiters observe only a fully initialized owner. A failed attempt resets the slot, wakes waiters and propagates the failure to its caller. Detect recursion on the initializing thread before waiting. End each passed factory once, including those never called. Preserve ordinary failure and cleanup routing. On success publish one strong owner, return a share to each caller and retain the process owner across executor shutdown. An implementation unable to guarantee one shared identity and safe publication must reject the provision. A per-thread cache cannot supply it.
 
 Check competing calls, two types, one type through two aliases, failed initialization followed by success, same-thread recursion, disposal of unused factories, repeated executor startup and shutdown, and rejection of missing transfer bounds.
+
+#### Thread storage
+
+Use an ordinary provider declaration with the checked runtime role.
+
+```ts
+attr(native({ runtime: "thread.slot", thread: "any", requires: "nothing",
+    types: [{ takes: "any" }], fails: true, reenters: true, callsThroughResult: "none" }),
+    { make: native({ calls: ["during"], accepts: "passes", keeps: false }) });
+export declare function threadSlot<T>(make: owned<() => T>): Shared<T>;
+```
+
+Use one owner per closed state type per live native thread. Calls on the
+same thread share a value across executor changes and successive pool
+jobs. A recycled system thread number conveys no identity. Run the factory
+synchronously once on first successful installation. Reject recursion,
+roll back failure and release unused factories on their caller. Close
+admission on thread exit and retire registry shares in reverse publication
+order. Keep separately owned shares live. Never substitute executor or
+process storage. An unavailable thread lifetime requires a refusal at
+selection of the operation.
 
 #### Executor operations
 
