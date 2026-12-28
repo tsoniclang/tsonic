@@ -873,3 +873,32 @@ selection made inside that call and is outside this direct case.
 Check a field, an element chosen by a call with an observable effect,
 a change through a loan and a failing bound before the wait. Inspect
 the frame fields as well as the result after a pending turn.
+
+### 22.2. Local platform operations in the output
+
+A runtime role may need a statement before its value. Build an ordinary
+typed routine in the calling module, once per closed external. The
+module's binding table decides names. Use the same call on the path
+through a function value. Keep the selection and requirements of §22.
+The routine receives already evaluated arguments. Pass the current
+loop only to operations needing the executor.
+
+For §22.1 allocation, free and prefix copy, take the element type from
+the closed Pointer. Ignore an empty count or zero element size before
+any access. For positive allocation check the count against the
+largest signed native byte count divided by the element size. A
+size failure is a Tsonic failure at the call. Copy and free are
+nonthrowing. Their caller already guarantees valid allocations of
+the same element type large enough for that count. The byte bound
+therefore holds for those prefixes too.
+
+For `diagnostics.stack` collect the target's own Error trace at this
+operation. Return its complete text or an empty string when disabled.
+For `loop.idle` enable the existing poller's measurement idempotently.
+Return the cumulative nanoseconds as Int64. Never sum per-task clocks
+or reset an existing measurement.
+
+Check all six service-independent platform modules in one Release
+application. Use two distinct allocations with finally cleanup,
+a displacement, an element type round trip and a one-element copy.
+Check the target flag, all numeric results and the local operations.
