@@ -89,7 +89,9 @@ For like word layouts copy only the occupied representation, through equal-lengt
 
 **Explicit nonrecursive ends.** [Lowering §30.2](../lowering.md#302-explicit-cleanup-of-an-alternative) uses the same typed fields. Preserve the planned release of the active alternative and consume every explicit empty field.
 
-**Other unions with recursive storage or device layout.**
+**Recursive release without an inline cycle.** [Lowering §30.3](../lowering.md#303-typed-fields-in-a-release-traversal) keeps the typed fields and supplies the active one to the work list. A list of the same union does not require a box for the union arm.
+
+**Other unions with a recursive box or device layout.**
 
     struct Union_1(Movable):
         var words: Array[UInt64, unionwords[Rect, String]()]

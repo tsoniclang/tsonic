@@ -667,3 +667,16 @@ replace it with a native copy, implicit destruction or a cleanup on
 the success path alone. Keep the separate work list for recursive
 owners. Test two different destructors, a transfer, absence, a throw
 during a call and a failing end.
+
+### 30.3. Typed fields in a release traversal
+
+A release traversal may reach the same union again through a list
+or another independent allocation. This is not a cycle of inline
+fields. Use the same typed optionals when no arm needs a recursive
+box. Keep the existing release work list and the checked branch order.
+A step borrows the owning storage until the nested step completes.
+Select with the tag and give that step the live optional value in
+place. A direct end may take it instead. Absence adds no work. There
+is no separate allocation for a union payload to free. Do not emit
+a recursive release method beside this traversal. Check the order
+of drops on multiple levels, a native payload and absence.
