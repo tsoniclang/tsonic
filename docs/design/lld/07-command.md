@@ -111,10 +111,24 @@ Use shared output/json helpers and the reader’s package identities. Read `root
 | `unicode` | a text is built as a list of parts, because the last part can be taken away again | |
 | `input`, `backend/bytes` | hold an owned `uint8[]` and construct `InputBytes` for `backend/libraries/bytes` | |
 | `utf8` | enforce the byte limit, call `string.fromBytes` and distinguish an oversized source from invalid UTF-8 | |
-| `strings` | UTF-8 byte positions as in part 2. Reading a scalar or slicing at an interior byte returns no result. | |
-| `ieee` | the pair of words and the exact-width bitcast of part 6 §19 | |
+| `bitcast` | the four equal-width scalar operations of shared part 10 through part 6 §19 | |
 | `wide` | signed whole numbers with no fixed width, in Tsonic as below | |
-| `backend/format` | ordinary numeric conversion to text for source literals. Widen the rounded `float32` to `float64` before printing a single. | |
+
+**Shared host sources.** A compiler running on Mojo uses
+`selfBuildSources("utf8")` from shared part 10, whichever target
+it emits. Place every returned path and resolve its imports as for
+the other compiler files. Supply no native rules for these sources.
+This provides `strings`, `units`, `ieee` and `backend/src/platform/format`.
+Do not ship a second implementation. Only the Mojo host supplies
+`bits32`, `bits64`, `floatFrom32` and `floatFrom64` in the new
+`frontend/platform/bitcast.ts`. Each delegates to `std.memory.bitcast`
+without a numeric conversion. Keep byte validation at input.
+
+Build a small application from the placed sources, including the
+backend formatter and the frontend codec at their actual paths.
+Check interior UTF-8 offsets, negative zero, a widened single, and
+the same high and low words as both signed and unsigned integers.
+The Node build uses its own host sources.
 
 **Whole numbers in the compiler.** Implement `platform/wide.ts`
 with the existing shared interface. A `Wide` owns its magnitude as
@@ -125,9 +139,9 @@ each product with its incoming word and carry. Reserve each known
 result length before filling it.
 
 Keep the arithmetic portable across targets. Read the binary64
-through `packFloat` of the target's `FloatCodec`. Combine the high
-and low words by unsigned arithmetic. Only the Mojo codec depends
-on the equal-width cast of part 6 §19.
+through `packFloat` of the shared `FloatCodec`. Combine the high
+and low words by unsigned arithmetic. The four host operations
+above supply the casts of part 6 §19.
 Use the exponent to shift the integer significand. Drop fractional
 bits toward zero, including subnormal values. Return absence for
 a nonfinite number. Combine two unsigned input words as a positive
