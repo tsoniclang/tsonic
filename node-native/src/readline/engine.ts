@@ -37,7 +37,6 @@ export class Reader {
     @drop
     release(this: mut<Reader>): void {
         this.ended.value.store(true);
-        this.editor.close();
     }
 
     read(): Task<uint8[] | null> {
