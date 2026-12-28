@@ -381,7 +381,7 @@ Use shared part 0, Scalar operations at the closed width of part 2 §2. Generate
 
 **Integers from floats.** `Int32(3e10)` gives 0 and `Int32(nan)` an arbitrary number (P4), so the check comes first: truncate toward zero, then require the integer part to be at least the minimum and strictly below the exclusive upper bound. NaN fails this test.
 
-**Rounding.** Follow shared part 0, Scalar operations and Where targets may differ. Permit only the stated default fusion and floating power latitude. For `-5.5 % 2.0` require `-1.5`. Preserve order, signed zero and subnormals. Convert directly to half widths with guard and sticky bits. Host remainder uses the [shared Rust operation](../lowering.md#8-host-runtime-boundary-21-27-28) at the matching width. Widen half inputs then round once. On device reduce unsigned significands at the divisor exponent and restore the dividend sign. Use the same special cases as the host.
+**Rounding.** Follow shared part 0, Scalar operations and Where targets may differ. Permit only the stated default fusion and floating power latitude. For `-5.5 % 2.0` require `-1.5`. Preserve order, signed zero and subnormals. Convert directly to half widths with guard and sticky bits. Use the [same native reduction](../lowering.md#8-host-runtime-boundary-21-27-28) of unsigned significands on host and device, including the half widths.
 
 ## 13. Regular expressions
 
