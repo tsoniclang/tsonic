@@ -126,6 +126,12 @@ function hooked(link: mut<Link>, types: Closed, chain: mut<Chain>, type: TypeId,
     const binding = link.instance(types.program, hook);
     const callee = reference(link.tree, binding);
     let inputs = new IdList<Expression>();
+    if (types.layout.inputs.at(types.program, hook, 0)) {
+        inputs.append(value);
+        const direct = invoke(link.tree, callee, inputs);
+        chain.add(link.tree, new Evaluate(direct), types.layout.releasing.hookThrows(type));
+        return value;
+    }
     const box = boxed(link, chain, value);
     const zero = integer(link.tree, 0);
     inputs.append(box);

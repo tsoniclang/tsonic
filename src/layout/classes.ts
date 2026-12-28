@@ -10,6 +10,7 @@ import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import type { SharedOwners } from "@program/targets/shared-owners";
 import type { TypeId } from "@types/rows/type-rows";
+import type { ObjectInputs } from "./loans/forms.js";
 import { concat, decimal } from "../platform/format.js";
 
 function reserved(name: string): boolean {
@@ -27,7 +28,7 @@ export class Classes {
     private next: Uint32Vector;
     private suffix: Uint32Vector;
 
-    constructor(program: Program, selected: Selection, owners: SharedOwners) {
+    constructor(program: Program, selected: Selection, owners: SharedOwners, inputs: ObjectInputs) {
         const count = program.instances();
         this.constructors = zeros(program.types.count());
         this.heads = zeros(program.types.count());
@@ -83,7 +84,7 @@ export class Classes {
             const made = this.maker(owner);
             if (made === null || !program.instance(made).module.same(row.module)) continue;
             const input = program.input(program.at(row.signature.inputs, 0));
-            if (!input.type.same(owner) || input.content.mutable() || input.content.owned()) continue;
+            if (!input.type.same(owner) || input.content.owned() || (input.content.mutable() && !inputs.at(program, id, 0))) continue;
             const cleanup = program.cleanup(owner);
             if (is<Cleanup>(cleanup) && cleanup.hook !== null && cleanup.hook.same(id)) continue;
             this.add(program, owner, id);

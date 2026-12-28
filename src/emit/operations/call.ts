@@ -69,6 +69,7 @@ function signature(source: Source, operation: Call): CallSignature {
 
 function locationInput(source: Source, operation: Call, position: uint32): boolean {
     const target = operation.target;
+    if (is<Id<InstanceKey>>(target) && source.layout.inputs.at(source.program, target, position)) return false;
     if (!is<ValueTarget>(target)) return takesPlace(source.program, signature(source, operation), position);
     const type = takenType(source.program, source.code.body, target.callee);
     const types: borrow<Types> = source.program.types;

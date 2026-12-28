@@ -202,3 +202,42 @@ test("a closed generic class has a distinct receiver for each specialization", a
     assert.equal(api.two(5), 11);
     assert.equal(text.match(/class Cell\w* \{/g)?.length, 2);
 });
+
+test("a field-only change uses the object, a forwarded replacement keeps its address", async () => {
+    const { text, api } = await run(`
+        class Counter {
+            n:int32
+            constructor(n:int32) { this.n=n }
+            inc(this:mut<Counter>):void { this.n+=1 }
+            reset(this:mut<Counter>):void { replace(this) }
+        }
+        function replace(c:mut<Counter>):void { c=new Counter(17) }
+        export function run(n:int32):int32 {
+            let a=new Counter(n)
+            a.inc()
+            const i=a.n
+            a.reset()
+            return i+a.n
+        }
+    `);
+    assert.equal(api.run(3), 21);
+    assert.match(text, /\.inc\(\)/);
+    assert.match(text, /function replace\(\w+, \w+\)/);
+});
+
+test("a drop that mutates a field of a borrowed owner receives the object", async () => {
+    const { text, api } = await run(`
+        class Counted {
+            total:mut<int32>
+            constructor(total:mut<int32>) { this.total=total }
+            @drop end(this:mut<Counted>):void { this.total+=1 }
+        }
+        export function count(n:int32):int32 {
+            let total=n
+            { const item=new Counted(total) }
+            return total
+        }
+    `);
+    assert.equal(api.count(3), 4);
+    assert.doesNotMatch(text, /const box = \[value\]/);
+});

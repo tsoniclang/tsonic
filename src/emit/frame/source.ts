@@ -58,7 +58,7 @@ export class Source {
     private kept: Uint32Vector;
 
     constructor(program: Program, layout: Layout, code: Verified, body: uint32, form: BodyForm) {
-        this.addresses = new Addresses(code, layout.shapes);
+        this.addresses = new Addresses(code, layout.shapes, layout.inputs, body);
         this.program = program;
         this.layout = layout;
         this.code = code;
@@ -186,7 +186,7 @@ export class Source {
     // A named local path is already the referent. Other change slots hold a base and key.
     addressed(id: SlotId): boolean {
         const slot = this.slot(id);
-        return this.named(id) === null && replaceable(this.program.types, slot.type, slot.content.mutable());
+        return this.named(id) === null && replaceable(this.program.types, slot.type, slot.content.mutable()) && !this.layout.inputs.direct(this.body, id);
     }
 
     returnsKey(): boolean {

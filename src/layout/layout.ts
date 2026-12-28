@@ -9,6 +9,7 @@ import type { BodyList } from "@program/rows/body-list";
 import type { Program } from "@program/rows/program";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeRow } from "@types/rows/type-rows";
+import { ObjectInputs } from "./loans/forms.js";
 import { Classes } from "./classes.js";
 import { FixedTypes } from "./fixed.js";
 import { SharedMemory } from "./model/memory.js";
@@ -39,6 +40,7 @@ export class Layout {
     readonly bodies: borrow<BodyList, selection>;
     readonly shapes: Shapes;
     readonly tags: Tags;
+    readonly inputs: origins<ObjectInputs, selection>;
     readonly classes: Classes;
     readonly fixed: FixedTypes;
     readonly outside: borrow<Outside, selection>;
@@ -53,7 +55,9 @@ export class Layout {
         const shapes = new Shapes(program);
         this.tags = new Tags(program, shapes);
         const owners = new SharedOwners(program, selection);
-        this.classes = new Classes(program, selection, owners);
+        const inputs = new ObjectInputs(program, selection);
+        this.classes = new Classes(program, selection, owners, inputs);
+        this.inputs = move(inputs);
         this.fixed = new FixedTypes(program, shapes, selection, owners);
         this.outside = selection.outside;
         const own = countedTypes(program, shapes);
