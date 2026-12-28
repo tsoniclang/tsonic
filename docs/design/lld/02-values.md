@@ -1,5 +1,7 @@
 # 2. Values
 
+[Lowering the checked program](../lowering.md) owns Rust form selection and the safety boundary.
+
 How each closed type is represented in Rust. `layout` decides it once for the whole program, and `emit` asks it. Loans in values are in [part 3](03-loans-and-releases.md), function values and interface values in [part 4](04-functions.md), tasks and sequences in [part 5](05-tasks-and-threads.md).
 
 ## 1. Files
@@ -32,11 +34,11 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | class, also with `@reference`; record | a struct in place | the same |
 | Array `T[N]` | `[T; N]` in place for positive N, `tsonic_runtime::Empty<T>` for zero | the same |
 | List `T[]` | `Vec<T>` | the same |
-| `Slice<T>` | `&[T]` or `&mut [T]` with a known lifetime, an erased slice only under part 3 | `&[T]`, `&mut [T]` |
+| `Slice<T>` | `&[T]` or `&mut [T]` with a known lifetime, use the original selected range | `&[T]`, `&mut [T]` |
 | `Map<K, V>`, `Set<K>` | `Map<K, V>`, `Set<K>` of the runtime | `HashMap`, or `IndexMap` of a crate |
 | `T \| null` | `Option<T>` | the same |
 | other unions | a generated `enum` | the same |
-| function | `Function<F>` of the runtime: two pointers, environment and code | `Box<dyn FnMut>`, `&mut dyn FnMut` |
+| function | function item or typed closure as in part 4 | `Box<dyn FnMut>`, `&mut dyn FnMut` |
 | interface | `Box<dyn Shape>` with a generated trait | `Box<dyn Shape>`, `&dyn Shape` |
 | `null` alone | `Option<Infallible>`. Its sole value is `None`. This keeps absence distinct from void, including behind a loan. | the same |
 | `void` as a result | `()`, also when Rust omits the return type | the same |
@@ -44,8 +46,8 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | immutable scalar loan | a Rust reference, or the loaded scalar at its last use | the same |
 | loan for reading of another union | the union of the loans of its arms ([part 3](03-loans-and-releases.md#4-loans-that-can-be-missing)) | a reference |
 | any other loan as an input | a reference | the same |
-| any other loan in a value or as a result | tied reference or stable projection, erased address only when required by part 3 | a reference with a lifetime |
-| `Shared<T>`, `Weak<T>` | a pointer to a block with two counts and the value | `Rc<T>`, `Arc<T>` |
+| any other loan in a value or as a result | tied reference or stable projection | a reference with a lifetime |
+| `Shared<T>`, `Weak<T>` | std strong and weak handles by crossing | `Rc<T>`, `Arc<T>` |
 | `Atomic<T>` | `AtomicI32` and the others of `std` | the same |
 | Mutex, Guard | tracked native mutex, guard with owner token | std::sync::Mutex, MutexGuard |
 | Task, Sequence, AsyncSequence | handle to a pinned activation ([part 5](05-tasks-and-threads.md)) | Future or iterator |
@@ -104,13 +106,13 @@ The public alias is `types::Point`. A Rust caller gets it from an exported funct
 
 Use selection.contents inline candidates. Cut Rust size cycles deterministically with a private block, excluding pointers and empty arrays. Take recursive release groups directly from part 24, Structure.
 
-When a live erased loan would be invalidated by a move or by creating a reference to the whole owner, first keep the origin in place or reacquire the saved projection. If an allocation with an independently movable handle is required, Block owns the raw allocation from Box into_raw. Recover that exact allocation once after every loan and payload end. Moving the handle never recreates a whole mutable reference. No permission to store an internal self-reference follows.
+Keep a live loan tied to its owner. For a transferable selection retain its indices with the backing and reborrow only under the original rights. Never recreate a reference after its owner was consumed.
 
 ## 4. Absence and unions
 
 For `f<K>(x:owned<T|K|null>)` substitution can leave just K and absence. Read conversion for each Widen. It gives both closed types, the reachable alternatives, payload, absence and access. Test the incoming representation once. Take an owner, or reborrow the original backing for a read. A change loan keeps its exact type. Package directly into the destination. In a proved non-null arm `Some(k)` gives `k`. No singleton enum, implicit clone, alternate proof by tag intersection or retest of a changed place.
 
-Use pattern binding to project the chosen payload whenever possible. For an erased arm take the pointer with the authority of the original loan. Follow a recursive payload into its own allocation. Do not compute an enum offset or borrow all arms when one is already live.
+Use a pattern on the selected payload. Hold the matched borrow, split disjoint fields together and never borrow a parent through a live conflicting child.
 
 **Absence.** Use part 24's unique optional payload for `Option<T>`. A missing `Option<Unknown>` differs from a present Unknown holding absence. Rust chooses niches.
 
@@ -122,8 +124,8 @@ Use pattern binding to project the chosen payload whenever possible. For an eras
         Nominal_c26b02cc(Circle), Int32_1adaaabc(i32), String_1027a409(Text)
     }
     #[derive(Clone, Copy)]
-    pub enum Union_1_Loan {
-        Nominal_c26b02cc(NonNull<Circle>), Int32_1adaaabc(i32), String_1027a409(NonNull<Text>)
+    pub enum Union_1_Loan<'a> {
+        Nominal_c26b02cc(&'a Circle), Int32_1adaaabc(i32), String_1027a409(&'a Text)
     }
 
 - `A | B | null` uses `Option<Union_1>`. A niche is an optimization. ABI and correctness do not depend on its presence.
@@ -149,10 +151,7 @@ The extent is closed before emission. Use one native form per closed type at con
 
 Every `T[0]` uses `tsonic_runtime::Empty<T>` in storage, arguments, results and constants. Rust requires a finite element layout even for `[T; 0]`. The language allows a class to have a field of its own type at zero extent, directly or through another class. One zero-sized marker `PhantomData<fn() -> T>` retains the element type without a layout dependency or allocation. Its `Deref` and `DerefMut` supply empty slices, and its `Copy` and `Clone` bounds match those of the native array. Construction and release visit no elements.
 
-For raw slice inputs, `emit/operations/list.sliceBase` selects the base once.
-A positive extent uses Rust array-to-slice pointer coercion. An empty marker
-has no element alignment guarantee, so `slice::empty` and `empty_mut` form
-a length-zero slice with a dangling pointer aligned for the element. The adapter converts at boundaries that require a native `[T; 0]`.
+Select the collection once. Coerce a positive array or vector to its borrowed slice. An Empty marker supplies an empty Rust slice by reference. Convert at boundaries that require a native `[T; 0]`.
 
 For positive N use `[T; N]` in place.
 
@@ -179,17 +178,17 @@ A list is a Vec. A slice uses the loan forms of part 3. No element borrow grants
 | `replace(place,value)` | `std::mem::replace` on the selected writable place, returning the displaced value |
 | clear, smaller resize | detach all removed elements first. Retain capacity. End them backwards via part 3, even after error. |
 | larger `resize` | borrow the fill value once, copy it once per new element, leave the old prefix in place |
-| `part`, `partToChange` | check both bounds before ordering, then form the slice from address and count |
-| an array or a list as a slice | `as_slice` through the address of the place |
+| `part`, `partToChange` | check both bounds before ordering, then borrow the selected slice |
+| an array or a list as a slice | `as_slice` on the place |
 | `at[i]` | evaluate once, honor Bound and its error route, then use the checked element |
 
-- Use a safe index or `get` when the verified bound is available. Form a raw projection only if safe access would assert conflicting rights. An explicitly unchecked use retains exactly the checks in the checked program, including test mode. A missing required proof never authorizes an unchecked access.
+- Use safe indexing after the required Bound or on a proven position. A missing proof gives no unchecked native right. Use `swap` for exchange. Use `get_disjoint_mut` only for simultaneously live elements with established disjoint rights.
 - For list replacement use section 7.
 - A `Vec` in Rust can have at most `isize::MAX` bytes. Counts of the language are `uint32`. Keep the count representable before a growth, including append, and at native entry. Never truncate it. Exceeding this range is exhausted storage. End the process without a catchable error.
 
 ## 7. Text and positions
 
-Keep `runtime/text/text.rs` Text. Its bytes and byte length refer to static UTF-8 or one allocation with an atomic owner count and capacity. `Clone` retains a claim. `Drop` frees the last one. Borrow `as_str()` directly.
+Use `&str` for a temporary observation, `String` for owned data and static text for literals. A retained range carries its original text and UTF-8 byte boundaries. Validate bytes once at ingress. Use a shared backing only for outstanding claims that need it. Use std storage and typed slices.
 
 For Join use the prepared arguments once. `join` allocates for the measured UTF-8 length. Use the numeric formatter for templates. Preserve input rights through the last read.
 
@@ -219,6 +218,8 @@ Use `number_text` for Join and Parse under part 0, Results. Keep the original nu
 
 ## 8. Maps and sets
 
+Use std HashMap or HashSet when shared facts exclude observing order, including ends. Otherwise use the following ordered form.
+
 `Map<K, V>` is a list of entries in insertion order and a table of positions. A set has entries without a value. Preserve average constant lookup, insertion and removal. An update in place keeps its ordinal. For `m.remove(k); m.set(k,v)` remove the old slot, then append a new one. The Rust insertion path uses `entries.push(entry)` even if there was a gap before a surviving key. Rebuilds keep the relative order of all live entries.
 
 - Find performs one search. By its fails and misses fields use the entry for presence, fault on a required miss or give None on the optional loan miss. The successful projection reuses that position.
@@ -233,13 +234,11 @@ Use `number_text` for Join and Parse under part 0, Results. Keep the original nu
 
 ## 9. Shared, Weak, Atomic and Mutex
 
-**`Shared` and `Weak`.** One block holds two counts and the payload. Both count types implement the same last-owner protocol from part 0, Results. Keep the implicit weak claim until the payload end finishes, including on failure.
-
-Use `SharedOwners(program, selection).cross(payload)` from part 24 once per closed payload type. Select `Plain(Cell<usize>)` for confined Shared and Weak, `Atomic(AtomicUsize)` otherwise. Never derive this from sendable or shareable. Check Rust Send and Sync independently.
+Use `SharedOwners(program, selection).cross(payload)` once per closed payload. Confined Shared and Weak use `Rc` and its Weak. Crossing ones use `Arc` and its Weak. Require Rust Send and Sync independently. Each strong end consumes its handle through `into_inner`. Only the returned payload owes the final end. Every competing last-owner path must participate. A plain drop cannot deliver an end error.
 
 Use std atomics for the selected integer width or AtomicBool for truth. Emit SeqCst load and store. Refuse a missing native atomic capability with RUST_LINK at the use unless an equivalent implementation is available.
 
-**`Mutex`.** Pair the native mutex with a thread owner token. Test reentry before acquisition. A guard carries the token and `MutexGuard`. Follow part 0, Results, on release and reentry.
+**`Mutex`.** Pair the native mutex with a thread owner token. Test reentry before acquisition unless excluded by a shared proof. A guard carries the token and `MutexGuard`. Follow part 0, Results, on release and reentry.
 Its planned release clears that number before the native guard unlocks.
 A failure on the reentrant path leaves the first guard untouched.
 
@@ -269,26 +268,20 @@ A slot with a number is read as `x`, and a slot with an owner as `x`, which move
 
 ## 11. Constants
 
-For a reachable module place the crate stores one `VALUE_n` in
-`tsonic_types`. The following table shows the payloads. Use the Rust payload directly, including inside `LazyLock`, so Rust checks
-its thread safety. Only a type containing a function value or a raw address
-needs the transparent `Fixed<T>` wrapper and a read through `get()`. Decide
-this once from the storage structure, including every arm and element.
-Only verified immutable constants may use its unsafe constructor. A list, function adapter, pattern or allocated block requires first-use
-initialization of the containing value. A write to a constant place cannot be emitted.
+For a reachable module place store one typed value. Rust must establish Sync, including each nested field. Use a function item for a constant callable. Use LazyLock for a list, compiled pattern or allocated block. No write to a constant place is legal.
 
 | Constant | Where it is | Loan of it |
 | --- | --- | --- |
 | number, truth value, `null` | written in place or `pub(crate) static VALUE_0: i32 = 10;` for a module place | the value |
-| text, array, class, record or union of numbers and texts | `pub(crate) static VALUE_1: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&raw const VALUE_1` |
-| one with a list inside. A map or a set cannot be a constant. | `pub(crate) static VALUE_2: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&raw const *VALUE_2` |
+| text, array, class, record or union of numbers and texts | `pub(crate) static VALUE_1: [Text; 2] = [Text::literal("a"), Text::literal("b")];` | `&VALUE_1` |
+| one with a list inside. A map or a set cannot be a constant. | `pub(crate) static VALUE_2: LazyLock<Vec<Text>> = LazyLock::new(\|\| …);`, made at its first use, once for the process | `&*VALUE_2` |
 | function | a function value with the code and no environment | the value |
 | pattern | static `LazyLock<RegExp>` owning an Arc table on first use ([part 4](04-functions.md#13-regular-expressions)) | borrow the initialized value |
 
 - A static address outlives a local loan. It grants no transfer across threads.
 - If the constant is taken and not lent, a new value is made in place. A text costs nothing. Of a list a `clone()` is made.
 - A constant without a name in the source, such as `comptime(names())` as an input, gets a `static` with a name of its own in the module that lends it.
-- Rust wants every type in a `static` to be `Sync`. `Text`, `Block` and the other types of the runtime say so if their content is. The two pointers of a function value are not, and neither is a class with such a field. A constant with one stands in `Fixed<T>` of the runtime, which says `Sync`: nothing in a constant can change, and its functions have no environment.
+- Native thread safety is required for the entire static type. Never assert Sync for a container to disguise a missing bound.
 - Static storage stays allocated. Follow all actions on claims taken from it.
 
 For a sparse `FilledArray`, emit the repeated zero once. Apply each

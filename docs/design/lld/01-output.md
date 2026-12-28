@@ -1,4 +1,6 @@
 # 1. Output
+
+[Lowering the checked program](../lowering.md) owns Rust form selection and the safety boundary.
 From `Program` to the files that `cargo build` reads: `src/tree`, `src/printer`, `src/selection` and `src/project`. The form of values is in [part 2](02-values.md), the translation of functions in [part 4](04-functions.md).
 
 ## 1. Directory structure
@@ -23,7 +25,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         type.ts               Rust value types, interned by closed type per tree
       printer/                the only place that produces text
         attributes.ts         print validated Rust attributes and escaped text
-        access.ts             scope of a raw place operation
+        access.ts             scope of a borrowed place
         code.ts               expressions and functions
         enum.ts               enums, their loans and the functions for their arms
         frame.ts              caller storage and direct frame creation
@@ -46,7 +48,6 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         layout.ts             the answers of all files
         loan.ts               choose the form under the checked access and support
         rounds.ts             native closure storage for a granted traversal
-        readiness.ts          which contained Rust tasks can complete in their first poll
         shape.ts              the type of Rust for a closed type
         union.ts              Rust payload and arm forms for selected optionals
         view.ts               Rust names for selected deliveries
@@ -159,7 +160,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
       storage/              addresses and representation
         function.rs           function values
         guard.rs              guard native calls, future polls, iterator steps and destruction
-        place.rs              the address inside of an Option, elements without a second check, taking and filling a place
+        place.rs              checked element and optional payload projection
         space.rs              a variable that Rust does not follow
         unknown.rs            values of a library without a type
       text/                 text and patterns
@@ -368,22 +369,23 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 
 | Kind | Rows |
 | --- | --- |
-| expression | reference, intrinsic, literal, member, element, load (`*p`), address (`&raw const p`, `&raw mut p`), reference binding or input under G2 (`&p`, `&mut p`), call, call that can fail with its way out, a type as a function, struct with fields, arm of an enum, unary, binary, `as`, choice (`if c { a } else { b }`), array, `.await` |
+| expression | reference, intrinsic, literal, member, element, load (`*p`), borrow (`&p`, `&mut p`), reference binding or input under G2 (`&p`, `&mut p`), call, call that can fail with its way out, a type as a function, struct with fields, arm of an enum, unary, binary, `as`, choice (`if c { a } else { b }`), array, `.await` |
 | statement | evaluate, declare (`let x: T;`, `let mut x: T = …;`), assign, return, if, for or loop with a label, break and continue with a label, block with a label, choice of a finalizer (`match`) |
-| type | name with arguments, reference, raw pointer, array with its count, function pointer, `dyn` |
+| type | name with arguments, reference, array with its count, function pointer, `dyn` |
 | item | use, struct, enum, trait, impl block, function, `const`, `static`, type name |
 
 - **A call that can fail** uses `?` only for direct propagation with no intervening action or change of control. Otherwise the printer writes a match. Its error arm reaches the block for the checked failure route, including any required ends, finalizer or handler. No other row has a way out inside of an expression.
 - **A method** has a closed instance like a free function. Pass the receiver first. Keep the instance in its selected home so specializations and overloads cannot collide. Reserve impls for Rust interfaces and adapters.
 - **A struct** has its fields in the order of the layout and a list of what is derived ([part 2](02-values.md#10-copies)).
-- Cast is numeric only. Use the access rows of [part 3, G1](03-loans-and-releases.md#5-rules-for-loans) for pointers. BinaryOperator and Jump have distinct literal spellings in tree/operator and tree/statement. Convention carries independent wait, yield and contract facts. Only emit/routine for checked bodies and emit/adapters/foreign for native calls supply them.
+- Cast is numeric only. Use the access rows of [part 3, G1](03-loans-and-releases.md#5-rules-for-loans) for loans. BinaryOperator and Jump have distinct literal spellings in tree/operator and tree/statement. Convention carries independent wait, yield and contract facts. Only emit/routine for checked bodies and emit/adapters/foreign for native calls supply them.
 
 ## 5. Printer
 
 - Indentation of four spaces, one statement on a line, parenthesize binary groups to preserve nesting. `rustfmt` is not run: it would add a tool to step 1 and changes nothing in the meaning.
 - **Types of literals.** A number that stands alone has its suffix, `1i64`, unless the row says that its place gives the type.
-- **A loan of what is behind a pointer** is written with its reference: `(&*p).len()`. Rust refuses the silent form (R3).
-- **Warnings.** Deny unsafe operations outside explicit unsafe blocks even in unsafe functions. Allow generated naming, unused bindings, assignments, labels, mutability, unsafe blocks, parentheses and results, dead and unreachable code at the root. Allow uncommon code points at the crate root only for non-ASCII exports, including the printed getters of public records. Limit deprecation allowances to internal use and re-export, and the unconditional recursion allowance to a routine with a reached direct call to its own checked instance. A source routine can recurse without a base case at any result type. Tests reject other warnings.
+- Use the selected field or element directly. Parenthesize a dereference when Rust requires it.
+- Emit `#![forbid(unsafe_code)]` at every safe tree root. Apply the same rule in `runtime/lib.rs`. An explicitly approved sibling boundary follows [the safety boundary](../lowering.md#safety-boundary). Test compilation of each tree and rejection of a forbidden operation.
+- Keep warning lints enabled. Restrict an allowance to the specific item that needs it, such as an intentional deprecated re-export. Do not silence unused results, labels, mutability, assignments, unreachable code or needless parentheses crate-wide.
 - **Depth.** The parser of Rust uses the native stack. `emit` gives a part a name at depth 100.
 
 ## 6. Names
@@ -394,7 +396,9 @@ selected function `weigh` and `library::types::Row` for its public
 record type `Row`. For an ordinary record with a field `grams`, the
 caller can use `Row::new(41)` and read `*row.get_grams()`. A class
 with an invariant comes from an exported function. Its fields remain
-private. Keep numeric module and instance positions inside the crate.
+private. Internal numbers remain identity keys only.
+
+Reserve each source spelling in its Rust namespace before assigning unnamed temporaries. Use module basename, type and callable names, field spelling and SlotName.text. Preserve safe lexical shadowing only when no earlier live binding is hidden. Apply the escaping rule below, then disambiguate collisions in declaration order with the first free suffix `_2`, `_3` and so on. Name unnamed values by role (`result`, `index`, `item` or `value`) with the same rule. Use the same chosen name at every declaration and use, including native adapters.
 
 Use selection.names for all public types. Qualify nominal collisions by the same module rule as entries in §9. Distinguish closed applications with the shared structural code. Use the selected alias or part 24's kind and code for structural types, including the collision extension. Keep both aliases when Rust permits. Reserve public spellings before helpers. Escape keywords with raw identifiers where possible. Encode invalid, reserved, NFC-changing or `ts0_` names under `ts0_` by scalar number. Fail incompatible fixed names at their source.
 
@@ -407,7 +411,7 @@ The npm package contains `runtime/`, a crate with the name `tsonic_runtime`. The
 | File | Owns | Main dependencies |
 | --- | --- | --- |
 | `fault` | `Failure` holds report, source site and reporting status. Close belongs to the frame and route in part 5. | `text` for its text |
-| `place` | project from the original base, take and fill, address checked elements and Option payloads | |
+| `place` | borrow checked elements and Option payloads directly | |
 | `space` | incomplete Space and Fields, Borrowed views, Fixed storage and empty arrays | releases, fault |
 | `function` | Function, Code and Held for the native ownership interval | releases, steps, fault |
 | `guard` | guard native calls, future polls, iterator steps and destruction against panic | task, sequence, releases |
