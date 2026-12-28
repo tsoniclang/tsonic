@@ -122,6 +122,8 @@ Use the target's description and link only when they express the required operat
 
 **Runtime roles.** The following declarations can occur in any library. Use a `runtime` fact on the declaration itself. Each key has one contract, including the safety conditions of the referenced operation. Match roles of external types on the declaration of the type itself. Preserve nominal identity when a signature refers to such a type. No author can obtain a raw operation by giving a declaration a familiar name.
 
+A target may refuse a requested runtime role for which it has no safe implementation. At the use, identify the target, the key and the missing guarantee. For `process.slot` on Mojo report “Mojo cannot implement process.slot safely because it has no public safe owner for the whole process.” An executor-local owner cannot substitute for process-wide storage. Unused roles require no implementation.
+
 | Keys | Required behavior |
 | --- | --- |
 | `task.suspend`, `task.background`, `task.uncaught`, `task.microtask` | [Part 9](09-concurrency.md) gives the same-executor completion, revocable stop, non-task error delivery and queued callback contracts. |
