@@ -63,7 +63,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         const root = path.root;
         if (is<Id<Slot>>(root) && (frame.uses.original(root.position) || frame.uses.measured(root.position))) return new Assign(result, variable);
         if (loan.read() && program.types.kind(path.type).same(kindUnion)) {
-            if (is<Borrow>(row) && frame.layout.whole.lookup(frame.uses.body, row.result.position) !== null) {
+            if (frame.uses.whole(row.result.position)) {
                 return new Assign(result, tree.expressions.add(new Address(variable, false, true)));
             }
             return new Assign(result, lendUnion(tree, frame, program, path.type, variable));

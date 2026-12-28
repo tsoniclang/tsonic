@@ -84,19 +84,29 @@ function directReturn(code: Verified, id: OperationId, slot: Id<Slot>): boolean 
 
 // For a granted call input keep the original address in read slots all
 // the way through its conversions. Materialize any physical end instead.
-function lend(code: Verified, answers: Nesting, ends: Releasing, source: Original, slots: mut<Uint32Vector>): void {
+function lend(code: Verified, answers: Nesting, ends: Releasing, source: Original, slots: mut<Operands>): void {
     const copy = code.body.row(source.copy).operation;
     if (!is<Copy>(copy) || ends.has(code.body.slot(copy.result).type)) return;
     for (let i: uint32 = 0; i < source.via.count; i += 1) {
         const op = code.body.row(answers.via(source.via, i)).operation;
         if (is<Widen>(op) && ends.has(op.to)) return;
+        if (is<Borrow>(op) && slots.whole.at(op.result.position) !== 0) {
+            // A widening needs its newly built enum. A loan of an arm
+            // cannot supply a reference to a containing enum either.
+            if (source.via.count !== 1) return;
+            const path = code.body.place(source.place);
+            const root = path.root;
+            if (is<Id<Slot>>(root) && path.steps.count === 1 && code.body.slot(root).content.read()
+                && is<TargetStep>(code.body.step(code.body.at(path.steps, 0))) && slots.whole.at(root.position) === 0) return;
+            slots.whole.replace(copy.result.position, 1);
+        }
     }
     const origin = source.place.position + 1;
-    slots.replace(copy.result.position, origin);
+    slots.loans.replace(copy.result.position, origin);
     for (let i: uint32 = 0; i < source.via.count; i += 1) {
         const op = code.body.row(answers.via(source.via, i)).operation;
-        if (is<Widen>(op)) slots.replace(op.result.position, origin);
-        if (is<Borrow>(op)) slots.replace(op.result.position, origin);
+        if (is<Widen>(op)) slots.loans.replace(op.result.position, origin);
+        if (is<Borrow>(op)) slots.loans.replace(op.result.position, origin);
     }
 }
 
@@ -129,14 +139,20 @@ class Operands {
     addresses: Uint32Vector;
     producers: Uint32Vector;
     loans: Uint32Vector;
+    whole: Uint32Vector;
     measured: Uint32Vector;
 
-    constructor(count: uint32, body: uint32) {
+    constructor(count: uint32, body: uint32, whole: PairIndex) {
         this.body = body;
         this.callsSelf = false;
         this.addresses = zeros(count);
         this.producers = zeros(count);
         this.loans = zeros(count);
+        let selected = zeros(count);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            if (whole.lookup(body, i) !== null) selected.replace(i, 1);
+        }
+        this.whole = move(selected);
         this.measured = zeros(count);
     }
 
@@ -212,7 +228,7 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, program: Progr
                 const subject = operation.subject;
                 const source = at.original;
                 if (is<PlainSubject>(subject) && subject.same(compareText) && source !== null && source.via.count === 0) {
-                    lend(code, answers, layout.releasing, source, slots.loans);
+                    lend(code, answers, layout.releasing, source, slots);
                 }
             }
             if (is<Call>(operation) && at !== null) {
@@ -221,7 +237,7 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, program: Progr
                     slots.measure(code, answers, at.producer);
                 }
                 const original = at.original;
-                if (original !== null) lend(code, answers, layout.releasing, original, slots.loans);
+                if (original !== null) lend(code, answers, layout.releasing, original, slots);
             }
             if (read.action.same(usePut) || !suffix || at === null || !at.here) continue;
             const producer = at.producer;
@@ -383,7 +399,7 @@ export class Uses {
         this.fillers = fillers;
         this.presence = move(presence);
         this.choices = new Choices(program, code, this.stays.outline, placement);
-        let slots = new Operands(code.body.slotCount(), body);
+        let slots = new Operands(code.body.slotCount(), body, layout.whole);
         this.consumers = inputs(code, placement, layout, program, slots);
         this.slots = move(slots);
         this.placement = move(placement);
@@ -519,6 +535,7 @@ export class Uses {
 
     measured(position: uint32): boolean { return this.slots.measured.at(position) !== 0; }
 
+    whole(position: uint32): boolean { return this.slots.whole.at(position) !== 0; }
     original(position: uint32): boolean { return this.slots.loans.at(position) !== 0; }
 
     // A reservation may wait through other operands. Only take a mutable

@@ -243,3 +243,22 @@ export function main(): void {
     assert.doesNotMatch(body, /::Plain|\.call\(|LazyLock|::Fixed/);
     run(project);
 });
+
+test("a read of a nullable field keeps the whole union at the call", () => {
+    const { project, code } = checked(`
+type Settings = { shell: boolean | string | null };
+function select(shell: boolean | string | null, command: boolean): boolean | string | null {
+    if (command && !is<string>(shell)) return true;
+    return shell;
+}
+function run(settings: Settings): boolean | string | null { return select(settings.shell, true); }
+export function main(): void {
+    const first = run({ shell: "ok" });
+    const second = run({ shell: null });
+    if (!is<string>(first) || first !== "ok" || !is<boolean>(second) || !second) throw new Error("loan");
+}`);
+    assert.match(code, /fn select\(shell: &\s*Option<crate::tsonic_types::Union_\d+>/);
+    assert.match(code, /matches!\(\*shell,/);
+    assert.doesNotMatch(code, /select\(match &/);
+    run(project);
+});

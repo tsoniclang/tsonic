@@ -257,8 +257,9 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
             out.text(tags ? "; true }" : "; false }");
             return;
         }
-        out.text("matches!(");
-        plain(out, tree, row.value, true);
+        const subject = tree.expressions.at(row.value);
+        out.text(is<Load>(subject) ? "matches!(*" : "matches!(");
+        plain(out, tree, is<Load>(subject) ? subject.pointer : row.value, true);
         out.text(", ");
         for (let i: uint32 = 0; i < tags.count; i += 1) {
             if (i !== 0) out.text(" | ");

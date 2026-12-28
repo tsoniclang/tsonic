@@ -61,7 +61,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
         const step = code.body.step(code.body.at(path.steps, i));
         if (is<TargetStep>(step)) {
             erased = access.view && i + 1 === path.steps.count && content.read();
-            const whole = i === 0 && is<Id<Slot>>(root) && frame.layout.whole.lookup(frame.uses.body, root.position) !== null;
+            const whole = i === 0 && is<Id<Slot>>(root) && frame.uses.whole(root.position);
             if (whole) value = tree.dereference(value);
             else if (content.read() && program.types.kind(type).same(kindUnion)) value = tree.expressions.add(new Lent(value));
             else if (pointer(program, type, content, frame.layout)) value = tree.dereference(value);

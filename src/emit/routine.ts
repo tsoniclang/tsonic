@@ -172,7 +172,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         const slot = body.slot(new Id<Slot>(i));
         const mode = uses.original(i) ? readPassing : slot.content;
         const physical = layout.environments.transferred(bodyId, i) ? new Type("_", null, null, null) : physicalLocal(tree, program, uses, slot, i);
-        const whole = layout.whole.lookup(bodyId, i) !== null;
+        const whole = uses.whole(i);
         const reference = whole || physical === null && references !== null && references.at(i) !== 0 && pointer(program, slot.type, mode, layout);
         const local = uses.localFrame(i);
         const type = whole ? wholeReference(tree, forms, slot) : physical === null ? contentType(tree, forms, slot.type, mode, reference) : physical;
@@ -288,7 +288,7 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
     for (let i: uint32 = 0; i < body.inputs.count; i += 1) {
         const slot = body.at(body.inputs, i);
         const input = body.slot(slot);
-        const type = frame.layout.whole.lookup(frame.uses.body, slot.position) !== null
+        const type = frame.uses.whole(slot.position)
             ? wholeReference(tree, forms, input) : contentType(tree, forms, input.type, input.content, !frame.waits && !frame.yields && !lendsInput(forms.program, instance.signature, i));
         if (type === null) return false;
         if (type.name === "&" || type.name === "&mut") tree.markReference(frame.name(slot));
