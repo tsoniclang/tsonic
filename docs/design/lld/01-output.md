@@ -431,13 +431,7 @@ Give each output module a Tree. Rows refer to positions and lists in a pool. Emi
 
 ## 6. Names
 
-[Section 9](#9-files-of-a-build) defines the public names and the
-private names of generated files. A caller uses `library::weigh` for the
-selected function `weigh` and `library::types::Row` for its public
-record type `Row`. For an ordinary record with a field `grams`, the
-caller can use `Row::new(41)` and read `*row.get_grams()`. A class
-with an invariant comes from an exported function. Its fields remain
-private. Internal numbers remain identity keys only.
+[Section 9](#9-files-of-a-build) defines the public names and the private names of generated files. A caller uses `library::weigh` for the selected function `weigh` and `library::types::Row` for its public record type `Row`. For an ordinary record with a field `grams`, the caller can use `Row::new(41)` and read `*row.get_grams()`. A class with an invariant comes from an exported function. Its fields remain private. Internal numbers remain identity keys only.
 
 Reserve each source spelling in its Rust namespace before assigning unnamed temporaries. Use module basename, type and callable names, field spelling and SlotName.text. Preserve safe lexical shadowing only when no earlier live binding is hidden. Apply the escaping rule below, then disambiguate collisions in declaration order with the first free suffix `_2`, `_3` and so on. Name unnamed values by role (`result`, `index`, `item` or `value`) with the same rule. Use the same chosen name at every declaration and use, including native adapters.
 
@@ -447,11 +441,7 @@ Use the published SlotName for a parameter or a local with a source name. Keep t
 
 Use selection.names for all public types. Qualify nominal collisions by the same module rule as entries in §9. Distinguish closed applications with the shared structural code. Use the selected alias or part 24's kind and code for structural types, including the collision extension. Keep both aliases when Rust permits. Reserve public spellings before helpers. Escape keywords with raw identifiers where possible. Encode invalid, reserved, NFC-changing or `ts0_` names under `ts0_` by scalar number. Fail incompatible fixed names at their source.
 
-### Field spelling
-
-Use the checked field name in the emitted struct. The field index selects the escaped Rust word in the type's field order. Declarations, constructors, destructuring, projections, record getters, conversions and ends all use that word. Attribute selection still uses the field index. Use ts0_stride for a synthetic identity field. A source field named stride stays stride. Attach any necessary non_snake_case allowance to the field or accessor with that spelling.
-
-The selected native layout and the failure report keep their own storage names. A recursive address step still requires field followed by the field number at its inventoried access. A typed descent has no such requirement. Capture environments keep their own position order. The field name table belongs in layout/class.ts. project/emission.ts fills it before emission from the selected structs and their storage forms.
+**Field spelling.** Use the checked field name in the emitted struct. The field index selects the escaped Rust word in the type's field order. Declarations, constructors, destructuring, projections, record getters, conversions and ends all use that word. Attribute selection still uses the field index. Use ts0_stride for a synthetic identity field. A source field named stride stays stride. Attach any necessary non_snake_case allowance to the field or accessor with that spelling. The selected native layout and the failure report keep their own storage names. A recursive address step still requires field followed by the field number at its inventoried access. A typed descent has no such requirement. Capture environments keep their own position order. The field name table belongs in layout/class.ts. project/emission.ts fills it before emission from the selected structs and their storage forms.
 
 ## 7. Runtime
 
