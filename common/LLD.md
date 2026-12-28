@@ -589,3 +589,39 @@ only the js target, the common version and no dependencies. The JSON,
 memory and SIMD entries use ordinary language operations on JS. No
 dummy supplier or kernel execution path is required. Check included
 and excluded targets on the same fixture and preserve default coverage.
+
+### Executor wait on borrowed descriptors
+
+Use one private `common:executor/wait` on Rust, C# and Mojo. Follow
+language part 9 §6 and the five synchronous read signatures in part 21.
+The nominal WaitSet shares one state. The executor assigns nonzero
+generation tokens, keeps each endpoint lease through removal, checks
+the returned generations before dispatch and owns the deadline.
+Use the existing descriptor.waitReady service and one registration
+table here. No native target owns another table.
+
+* open takes one nonblocking close-on-exec worker channelPair. Unwind
+  both ends on construction failure. Reserve poll row zero for its
+  reader. Keep the reader lease during the single wait. The wake is
+  private and its token is zero.
+* change replaces both directions under the table lock. An enabled
+  direction occupies one row. Prepare capacity for all three columns
+  before replacing any row. Reject invalid descriptors and conflicting
+  active tokens. Both zeros remove the registration. Only numbers cross
+  this boundary. Never own or close the registered descriptors.
+* sleep holds the table stable through descriptor.waitReady on the fd
+  and direction slices. Minus one waits indefinitely. Reject smaller
+  values. Zero polls now. Use every returned row once, including hangup
+  and error rows for either direction. Drain only the private reader to
+  WouldBlock. Include zero once with other ready tokens. An empty list
+  means timeout. The platform retries interrupted poll against the
+  original deadline. The wake fd participates in every retry.
+* wake writes one byte through common:io without the table lock. A full
+  writer already has a wake. Retry interrupted wake transfers. Fail on
+  a closed pair or an unexpected transfer result. After quiescence,
+  close retires the table once and closes both ends even on failure.
+
+Check replacement, removal, independent directions, conflicting tokens,
+descriptor reuse, hangup, timeout, cancellation, simultaneous wake and
+data, a full writer, partial acquisition and repeated close. Check
+the service re-exports and endpoint leases in each installed target.
