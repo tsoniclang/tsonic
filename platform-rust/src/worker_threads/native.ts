@@ -10,6 +10,7 @@ import {
     EINTR, EPIPE, EAGAIN, EWOULDBLOCK
 } from "libc";
 import { linux } from "../system/host";
+import { address } from "../pointers";
 import { Endpoint, Lease } from "../io";
 
 export type Packet = { count: uint32, handles: Endpoint[] };
@@ -49,13 +50,14 @@ export function sendRights(fd: int32, data: Slice<uint8>, descriptors: Slice<int
     const space: uint32 = bytes === 0 ? 0 : unsafe(() => CMSG_SPACE(bytes));
     let control = controlArea(space);
     let payload = unsafe(() => zeroed<iovec>());
-    payload.iov_base = data;
+    payload.iov_base = data.slice(0);
     payload.iov_len = uint64(data.count);
     let message = unsafe(() => zeroed<msghdr>());
     message.msg_iov = payload;
     message.msg_iovlen = 1;
     if (bytes !== 0) {
-        message.msg_control = control.slice(0);
+        const words = unsafe(() => address<uint64>(control.slice(0)));
+        message.msg_control = words.cast<uint8>();
         if (linux()) message.msg_controllen = uint64(space);
         else message.msg_controllen = space;
         let header = unsafe(() => CMSG_FIRSTHDR(message));
@@ -110,12 +112,13 @@ export function receiveFiles(fd: int32, data: mut<Slice<uint8>>): Received | nul
     files.reserve(descriptors.count);
     let used: uint32 = 0;
     let payload = unsafe(() => zeroed<iovec>());
-    payload.iov_base = data;
+    payload.iov_base = data.slice(0);
     payload.iov_len = uint64(count);
     let message = unsafe(() => zeroed<msghdr>());
     message.msg_iov = payload;
     message.msg_iovlen = 1;
-    message.msg_control = control.slice(0);
+    const words = unsafe(() => address<uint64>(control.slice(0)));
+    message.msg_control = words.cast<uint8>();
     let flags: int32 = 0;
     if (linux()) flags = MSG_CMSG_CLOEXEC;
     while (true) {
@@ -181,10 +184,9 @@ function receive(port: Lease, data: mut<Slice<uint8>>): Packet | null {
     let handles: Endpoint[] = [];
     handles.reserve(packet.files.count);
     while (packet.files.count !== 0) {
-        const file = packet.files.remove(packet.files.count - 1);
+        const file = packet.files.remove(0);
         handles.add(new Endpoint(move(file)));
     }
-    handles.reverse();
     return { count: packet.count, handles: move(handles) };
 }
 
