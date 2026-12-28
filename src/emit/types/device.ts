@@ -23,6 +23,7 @@ import { Associated, CountName, type Type } from "../../tree/type.js";
 import { binary, type ExpressionId, integer, invoke, invoke1, list, member, method2, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { deviceUnion } from "./variant.js";
+import { nativeChoice, testChoice } from "../values/choice.js";
 import { arm as selected, Spot } from "../values/place.js";
 import { typeOf1, typeOf2, valueType } from "./typing.js";
 
@@ -167,14 +168,14 @@ function alternative(link: mut<Link>, launch: KernelLaunch, at: Projection, spot
         const no = invoke1(link.tree, make, none);
         return link.tree.expressions.add(new Choice(test, yes, no));
     }
-    const tag = member(link.tree, value, "tag");
+    const tag = nativeChoice(link, type) ? null : member(link.tree, value, "tag");
     const empty = noArm(link);
     let result = invoke1(link.tree, make, empty);
     for (let i = link.program.types.memberCount(type); i > 0; i -= 1) {
         const arm = link.program.types.member(type, i - 1);
         if (absence(link.program, arm)) continue;
         const number = integer(link.tree, armTag(link.program, arm));
-        const test = binary(link.tree, operatorEqual, tag, number);
+        const test = tag === null ? testChoice(link, value, arm) : binary(link.tree, operatorEqual, tag, number);
         const part = selected(link, spot, arm);
         const child = at.part(link, launch, arm.position);
         const item = encode(link, launch, child, part);

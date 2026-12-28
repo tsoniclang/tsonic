@@ -20,6 +20,7 @@ import { intrinsicInt } from "../../tree/intrinsic.js";
 import { Subscript } from "../../tree/expression.js";
 import { absent, IntegerLiteral } from "../../tree/literal.js";
 import { operatorEqual } from "../../tree/operator.js";
+import { nativeChoice, readChoice } from "./choice.js";
 import { viewed } from "../adapters/view.js";
 import { applied, runtimeCall, runtimeCall2 } from "../adapters/apply.js";
 import { deviceElement } from "../adapters/checks.js";
@@ -158,6 +159,7 @@ function withinArray(link: Link, type: TypeId, index: ExpressionId): boolean {
 // The arm of a stored union, or the loan of it in the loan of a union.
 export function arm(link: mut<Link>, spot: Spot, type: TypeId): Spot {
     if (absence(link.program, type)) return new Spot(link.tree.expressions.add(absent), type, ownedPassing);
+    if (nativeChoice(link, spot.type)) return new Spot(readChoice(link, spot.value, type), type, ownedPassing);
     const only = onlyArm(link.program, spot.type) !== null;
     const form = loanForm(link.program, spot.type, spot.content.mutable());
     // The selected nonempty arm proves presence for both storage forms.

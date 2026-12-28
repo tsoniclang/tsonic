@@ -1,4 +1,5 @@
 import type { FrameName } from "../../selection/frames.js";
+import { PairIndex } from "@base/identity/pair-index";
 import { Id } from "@base/identity/id";
 import { KernelOutput } from "./kernel.js";
 import { homeOf } from "../../selection/kernels.js";
@@ -41,6 +42,7 @@ export function placeText(program: Program, origin: Origin): string {
 
 // One output module while it is written: its tree, and a binding for everything that a body refers to.
 export class Link {
+    promotions: PairIndex;
     tree: Tree;
     gpu: KernelOutput;
     readonly test: boolean;
@@ -83,6 +85,7 @@ export class Link {
 
     constructor(program: Program, layout: Layout, names: OutputNames, module: ModuleId | string, test: boolean) {
         this.tree = new Tree();
+        this.promotions = new PairIndex();
         this.gpu = new KernelOutput(program);
         this.program = program;
         this.layout = layout;

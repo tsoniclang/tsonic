@@ -56,8 +56,8 @@ function unionOf(arms, count = 1) {
 
 test("a union tests its tag once per operation and skips arms already copied in the words", () => {
     const scalar = unionOf("boolean | int32");
-    assert.match(scalar, /copy: Self/);
-    assert.doesNotMatch(scalar, /if copy.tag|__deinit__/);
+    assert.match(scalar, /ImplicitlyCopyable\):\n    var payload: Variant\[(Bool, Int32|Int32, Bool)\]/);
+    assert.doesNotMatch(scalar, /words|\.tag|__deinit__|Unsafe/);
     const bits = unionOf("Byte | int32 | null");
     assert.doesNotMatch(bits, /copy: Self|__deinit__/);
     assert.match(bits, /putbits\(self.words,/);

@@ -243,3 +243,49 @@ export function main(): void {
     assert.doesNotMatch(code, /Pointer\[|UnsafeAnyOrigin|lend(?:mut)?\(/);
     assert.equal(runOutput(files, "elements"), "");
 });
+
+test("a scalar union selects by native type and consumes each present element once", () => {
+    const source = `
+function numberOrFlag(n: int32, yes: boolean): int32 | boolean {
+    if (yes) return n;
+    return true;
+}
+function value(x: int32 | boolean): int32 {
+    if (is<boolean>(x)) return x ? 1 : 0;
+    return x;
+}
+function widen(n: int32 | boolean): int32 | boolean | null { return n; }
+function readWide(x: int32 | boolean | null): int32 {
+    if (x === null) return -1;
+    return value(x);
+}
+function optional(x: int32 | null): int32 | boolean | null { return x; }
+function narrow(x: int32 | boolean | null): int32 | null {
+    if (is<boolean>(x)) return null;
+    return x;
+}
+function flag(x: boolean | int32 | null): int32 {
+    if (is<boolean | int32>(x)) return 1;
+    return 0;
+}
+export function main(): void {
+    if (narrow(optional(null)) !== null || narrow(true) !== null) throw new Error("none");
+    if (flag(optional(3)) !== 1 || flag(null) !== 0) throw new Error("two");
+    let x = numberOrFlag(13,true);
+    if (readWide(widen(x)) !== 13 || value(x) !== 13) throw new Error("copy");
+    if (readWide(widen(numberOrFlag(2,false))) !== 1) throw new Error("flag");
+    let items: (int32 | boolean)[] = [4, false];
+    if (readWide(items.pop()) !== 0 || readWide(items.pop()) !== 4 || readWide(items.pop()) !== -1) throw new Error("pop");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /var payload: Variant\[/);
+    assert.match(code, /\.payload\.isa\[Bool\]\(\)/);
+    assert.match(code, /\.payload\[Int32\]/);
+    assert.match(code, /\.isa\[NoneType\]\(\)/);
+    assert.equal(code.match(/items\.pop\(\)/g)?.length, 3);
+    assert.equal(code.match(/def present\(/g)?.length, 1);
+    assert.doesNotMatch(code, /tsonic_runtime\.arm|\.words|\.tag|Pointer\[|Unsafe/);
+    assert.equal(runOutput(files, "scalar-union"), "");
+});

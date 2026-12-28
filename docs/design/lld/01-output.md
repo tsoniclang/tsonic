@@ -177,7 +177,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
           variable.ts           where the variable of each slot is declared
         values/               operations on values and places
           arm.ts                an owned value as an arm of a union
-          choice.ts             typed scalar alternatives and conversion (not written yet)
+          choice.ts             typed scalar alternatives and conversion
           array.ts              arrays and lists from their elements
           constant.ts           constants in place and of a module
           guard.ts              the statements around the body of a `try` with a finalizer

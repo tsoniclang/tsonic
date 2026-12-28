@@ -18,6 +18,7 @@ import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, If, Return, type Statement } from "../../tree/statement.js";
 import { Parameter, ComputedName, conventionEnd, conventionMake, conventionNamed, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { applied, applied2, runtimeCall2 } from "../adapters/apply.js";
+import { choiceType, nativeChoice } from "../values/choice.js";
 import { noArm } from "../values/arm.js";
 import { ending, structForm } from "../releases/ending.js";
 import { binary, type ExpressionId, integer, invoke1, invoke2, load, member, method0, reference, typeValue } from "../frame/expression.js";
@@ -248,7 +249,14 @@ function endingArm(link: mut<Link>, type: TypeId, planned: boolean): Method {
 // The struct of a union with a tag: the words of the largest arm, and which arm is there.
 export function writeUnion(link: mut<Link>, type: TypeId): void {
     const binding = link.struct(type);
-    variant(link, type, binding, false);
+    if (!nativeChoice(link, type)) return variant(link, type, binding, false);
+    const payload = choiceType(link, type);
+    let fields = new IdList<StructField>();
+    fields.append(link.tree.fields.add(new StructField("payload", payload)));
+    const all = link.tree.fields.run(fields);
+    const methods = link.tree.methods.run(new IdList<Method>());
+    const form = new StructForm(false, false, copySilent, null, null);
+    link.item(new StructItem(binding, form, all, methods, null));
 }
 
 export function deviceUnion(link: mut<Link>, type: TypeId): Id<Type> {
