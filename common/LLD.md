@@ -1653,9 +1653,12 @@ spelling and a privileged version of a public operation play no role.
   cell.ts limits raw access to a read of Copy data or one exchange.
   End displaced contents beyond that access.
 * collections.ts exposes Map, Set and Entry. collections/order.ts owns
-  live insertion order and holes. collections/buckets.ts mixes each
-  scalar and each integer limb, selects a bucket and resolves collisions
-  by key equality. Reserve before publication. Keep the ordered slots
+  live insertion order and holes. Ask KeyIndex.hashOf once per operation
+  and pass that word to find, set or remove, including across growth.
+  collections/buckets.ts selects a bucket and resolves collisions by
+  key equality. The JavaScript index returns zero and uses engine keys.
+  Reserve before publication. Start both rows and heads at eight on
+  first growth, or more for a larger request. Keep the ordered slots
   in typed storage. collections/rows.ts holds the typed rows, one hash
   and one chain link per slot. Use one flat power-of-two head array.
   Compare keys in the rows. A self predecessor identifies a hole. Transfer
@@ -1663,7 +1666,14 @@ spelling and a privileged version of a public operation play no role.
   The JavaScript replacement accepts the same rows and ignores them.
   The optional lookup, replace and remove restrict the receiver payload
   to NonNull. All required operations also accept nullable values.
-  collections/hash.ts supplies scalar mixing for both index files.
+  collections/hash.ts mixes integer limbs and selects text hashing with
+  collections/seed.ts. Use the fixed seed and scalar pass in evaluation.
+  Native seed selections supply collections/blocks.ts. Read unitLength
+  once and mix four UTF-8 bytes or two UTF-16 units per step through
+  platform:hash.unitWord(text, offset). First unit low, pad the last
+  word with zero and mix the length to distinguish trailing zeroes.
+  collections/mixer.ts holds the common state. Never allocate a copy
+  of the key. Each target needs equality consistency within its tables.
   Unlink before cleanup. On replacement install the incoming value even
   when the displaced value fails to end. On clear or final end visit all
   live values then their respective keys, newest entry first. Keep the
@@ -1767,3 +1777,22 @@ spelling and a privileged version of a public operation play no role.
   separately from elapsed time. Measure separately
   on the target with the same warmup and alternating order. Timeouts apply
   to the entire run. No timing claim follows from a successful build.
+
+### Library migration to the public surface
+
+Apply shared-build S0 to package sources, contract cases and generated
+inputs at their authoring sites. Resolve each operation at its receiver.
+Keep host methods and unrelated user members. Replace a total capacity
+request by its additional count with one evaluation of each input. Use
+Copy for value copies and Clone with an explicit clone for another claim.
+Keep local families in Rc. Use Arc consistently through weak references,
+fields and closures for a family crossing a thread or living in process
+storage. Bind a guard with let. Keep its end before suspension or a call
+which needs the same lock. Commit the new size before running all ends.
+An ordinary finally preserves the last escaping failure, including in
+executor/driver.ts. Keep slot keys distinct by scope at the native boundary
+through reserveProcess, reserveThread and reserveExecutor. Allocation
+stores both inputs. A reservation holds both pending publication. Retire
+the old contract and the calls it described together. Use the new
+package surface for events, streams, files, process, network, HTTP,
+compression, text, GPU, memory, SIMD, JSON, node: and js:.
