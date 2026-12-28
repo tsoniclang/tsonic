@@ -1,6 +1,7 @@
 import { Environment } from "System";
 import { Directory } from "System.IO";
-import { processNumber as hostProcessNumber } from "service:process";
+import type { Endpoint } from "./io";
+import { processNumber as hostProcessNumber, signalSource as hostSignalSource } from "service:process";
 
 export function programArguments(): string[] {
     const args = Environment.GetCommandLineArgs();
@@ -33,8 +34,13 @@ export function processNumber(parent: boolean): int32 {
     return Environment.ProcessId();
 }
 
+// The subscription service classifies the native error before transport.
+export function signalSource(number: int32, nativeCode: (error: Error) => int32 | null): Endpoint {
+    return hostSignalSource(number);
+}
+
 export {
     identityNumber, groupNumbers, signalProcess, fileMask, accountNumber, setNumber,
-    setSupplementary, initializeGroups, resourceNumbers, addressLimit, signalSource, taskSnapshot
+    setSupplementary, initializeGroups, resourceNumbers, addressLimit, taskSnapshot
 } from "service:process";
 export type { Resources, TaskInfo } from "service:process";
