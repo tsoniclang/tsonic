@@ -32,6 +32,7 @@ export class Link {
     result: string;
     immediate: string;
     error: string;
+    plain: boolean;
     requiresLoop: boolean;
     waits: boolean;
     receiver: boolean;
@@ -53,6 +54,7 @@ export class Link {
         this.result = "";
         this.immediate = "none";
         this.error = "none";
+        this.plain = false;
         this.requiresLoop = false;
         this.waits = false;
         this.receiver = false;
@@ -75,6 +77,7 @@ export class Link {
         link.result = this.result;
         link.immediate = this.immediate;
         link.error = this.error;
+        link.plain = this.plain;
         link.requiresLoop = this.requiresLoop;
         link.waits = this.waits;
         link.receiver = this.receiver;
@@ -229,6 +232,7 @@ export class Crate implements ImplicitlyCopyable {
 }
 
 export class Library {
+    standards: Map<string, string>;
     crate: Crate | null;
     references: Reference[];
     redirect: string;
@@ -242,6 +246,7 @@ export class Library {
     omissions: Omission[];
 
     constructor(module: string) {
+        this.standards = new Map<string, string>();
         this.module = module;
         this.crate = null;
         this.instance = "";

@@ -322,3 +322,32 @@ host_statistics64 and host_processor_info. Check both pointer and
 initialized range forms where valid, the nested output cell and the
 record/function collisions of kevent and statfs. Keep the Linux
 address and variadic cases in the reader tests.
+
+## 16. A standard type in a native signature
+
+A native crate can use a type from the standard library in a public
+function signature without re-exporting the type. Use the ordinary
+reader's selected public type and the canonical rustdoc identity from
+that installation. Visibility of an import in the native file is
+irrelevant. Visibility of the defining type remains necessary.
+
+In libraries/describe.ts retain the unique public home and exact item
+id of a selected standard struct or enum. For a native document
+resolve the external rustdoc id through the same canonical path.
+Register the home in the imports used by forms.ts. Keep the existing
+argument, ownership and conversion rules. An absent, ambiguous or
+unresolved home grants nothing. This direct projection applies only
+to a closed type without arguments. Do not invent a public path,
+match the last name or add an exception for a particular type.
+
+Keep these external dependencies on the native library in
+libraries/links.ts. In command/links.ts carry the checked class ids
+of the written declaration. In libraries/native.ts require each
+referenced standard dependency of the matched operation to agree
+with the imported type before supplying the link. Resolve the same
+identity for a written module request in part 7 §11.
+
+Exercise the approved process preparation operation taking a mutable
+standard Command from the installed platform package. Check the typed
+mutable reference and the call. Reject a declaration with a local
+class of the same name. No new native test source is required.

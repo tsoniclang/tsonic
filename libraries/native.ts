@@ -35,6 +35,7 @@ export class CallbackShape {
 }
 
 export class Declaration {
+    classes: Set<string>;
     ownerArguments: string[];
     callbacks: CallbackShape[];
     readonly path: string;
@@ -50,6 +51,7 @@ export class Declaration {
     requires: string;
 
     constructor(path: string, ordinal: uint32, result: string, fails: boolean, waits: boolean) {
+        this.classes = new Set<string>();
         this.ownerArguments = [];
         this.callbacks = [];
         this.path = ordinal === 0 ? path : `${path}_${ordinal}`;
@@ -270,6 +272,12 @@ function select(lib: Library, declaration: Declaration, supplied: string[] | nul
         }
         return new Match(null, "No native operation " + declaration.path);
     }
+    for (const dependency of lib.items[found].dependencies) {
+        const id = lib.standards.get(dependency);
+        if (id !== null && !declaration.classes.has(id)) {
+            return new Match(null, declaration.path + ": expected the standard type " + dependency);
+        }
+    }
     const template: borrow<Link> = lib.items[found].link;
     if (supplied !== null) {
         if (declaration.ownerArguments.count === 0) return compareTypes(closeLink(template, supplied), declaration, false);
@@ -296,7 +304,7 @@ function select(lib: Library, declaration: Declaration, supplied: string[] | nul
     return compareTypes(closeLink(template, actuals), declaration, true);
 }
 
-function compareTypes(matched: owned<Match>, declaration: Declaration, checkBounds: boolean): Match {
+export function compareTypes(matched: owned<Match>, declaration: Declaration, checkBounds: boolean): Match {
     const link: borrow<Link | null> = matched.link;
     if (link === null) { return new Match(null, matched.error); }
     const reason = difference(declaration, link, checkBounds);

@@ -1,3 +1,4 @@
+import { packageFolder, Requests } from "./requests";
 import { attrCname } from "@program/rows/attributes";
 import type { ClassLayout } from "@core/storage/layout";
 import { dependency, feature } from "../libraries/tool";
@@ -14,7 +15,7 @@ import { textOfType } from "@program/types/type-text";
 import type { TypeId } from "@types/rows/type-rows";
 import { kindBoolean, kindCallable, kindTask } from "@types/domains/domains";
 import { existsSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { Reader, applicationModules, installedModules } from "../libraries/describe";
 import { Library, Link } from "../libraries/links";
 import { closeLink, closeMember, compareAt, compareClass, CallbackShape, Declaration, Match } from "../libraries/native";
@@ -96,12 +97,16 @@ function declaration(program: Program, row: External, module: string): Declarati
     }
     const waits = program.types.kind(signature.result).same(kindTask);
     let wanted = new Declaration(path, 0, result, row.rules.effects.mayFail, waits);
+    const form = program.classForm(signature.result);
+    if (form !== null && form.external !== null) wanted.classes.add(form.external);
     wanted.receiver = signature.receiver;
     wanted.ownerArguments = ownerArguments(program, row);
     const condition = row.rules.effects.condition;
     if (condition !== null) wanted.requires = condition;
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const input = program.input(program.at(signature.inputs, i));
+        const identity = program.classForm(input.type);
+        if (identity !== null && identity.external !== null) wanted.classes.add(identity.external);
         let text = textOfType(program, input.type);
         if (input.content.mutable()) text = "mut<" + text + ">";
         else if (input.content.owned() && !scalarValue(program, input.type)) text = "owned<" + text + ">";
@@ -112,16 +117,6 @@ function declaration(program: Program, row: External, module: string): Declarati
         wanted.input(inputName(signature.receiver, i), text);
     }
     return move(wanted);
-}
-
-function packageFolder(path: string): string {
-    let folder = dirname(path);
-    while (!existsSync(join(folder, "tsonic.json"))) {
-        const parent = dirname(folder);
-        if (parent === folder) break;
-        folder = parent;
-    }
-    return folder;
 }
 
 // Collect the reached modules before reading any one of them. A file can
@@ -148,6 +143,9 @@ export class NativeFiles {
     }
 
     prepare(this: mut<NativeFiles>, reader: mut<Reader>, program: Program, options: mut<RustOptions>, plan: Plan, output: mut<Output>): Selected | null {
+        let requests = new Requests();
+        requests.read(reader, program, plan, output);
+        if (output.refusals.count > 0) return null;
         const selected = selectExports(program, options);
         if (is<Refusal>(selected)) {
             reportEmission(output, selected);
@@ -184,6 +182,11 @@ export class NativeFiles {
             const key = selected.providers.externals.at(i);
             const row = program.external(key);
             if (row.rules.effects.runtime !== null) continue;
+            if (row.rules.effects.foreignModule !== null) {
+                const checked = requests.resolve(program, row, actuals(program, row));
+                supply(options, program, key, checked, output);
+                continue;
+            }
             const link = reader.find(row.rules.id);
             if (link === null) this.resolve(plan, program, key, options, output);
             else {
@@ -228,7 +231,7 @@ export class NativeFiles {
     collect(this: mut<NativeFiles>, plan: Plan, program: Program, selection: Selected, output: mut<Output>): void {
         for (let i: uint32 = 0; i < selection.providers.externals.count(); i += 1) {
             const row = program.external(selection.providers.externals.at(i));
-            if (row.rules.effects.runtime !== null) continue;
+            if (row.rules.effects.runtime !== null || row.rules.effects.foreignModule !== null) continue;
             const site = siteOf(program, row.origin);
             this.include(plan, site, output);
         }

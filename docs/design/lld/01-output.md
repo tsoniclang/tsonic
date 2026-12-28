@@ -55,6 +55,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         environment.ts        the environment of each closure: in the frame or in a block
         layout.ts             the answers of all files
         loan.ts               choose the form under the checked access and support
+        once.ts               prove the native one-shot callback representation at each selected call
         rounds.ts             native closure storage for a granted traversal
         shape.ts              the type of Rust for a closed type
         union.ts              Rust payload and arm forms for selected optionals

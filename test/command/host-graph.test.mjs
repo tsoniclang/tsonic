@@ -54,10 +54,59 @@ function supplyRuntime(dir) {
     writeFileSync(join(dir, "node_modules/@tsonic/rust/package.json"), JSON.stringify(wrapper));
 }
 
+function platformRule(name, inputs = []) {
+    return { foreign: { module: "libc", name }, thread: "any", fails: false, reenters: false,
+        requires: { text: "Use the real identity or the described terminal request with a writable result." }, inputs };
+}
+
+function moduleRequests(write) {
+    write("src/lookup.ts", `import type { winsize } from "libc";
+export declare function identity(): uint32;
+export declare function terminal(fd: int32, request: uint64, output: mut<winsize>): int32;
+export declare function address<T extends Plain>(fd: int32, request: uint64, output: mut<T>): int32;
+export function owner(): uint32 { return unsafe(() => identity()); }
+`);
+    const writeResult = { escapes: "no", writes: ["replace", "none"] };
+    const call = platformRule("ioctl", [{}, {}, writeResult]);
+    write("src/lookup.rules.json", JSON.stringify({ identity: platformRule("getuid"), terminal: call,
+        address: { ...call, types: [{ takes: "any" }] } }));
+}
+
+function invalidRequests(dir, cli) {
+    writeFileSync(join(dir, "src/main.ts"), `class rusage { field: int32; constructor() { this.field = 0; } }
+export declare function lookalike(resource: int32, output: mut<rusage>): int32;
+export declare function wrong(): int32;
+export declare function noPremise(): uint32;
+export function main(): void {}
+`);
+    writeFileSync(join(dir, "src/main.rules.json"), JSON.stringify({
+        lookalike: platformRule("getrusage", [{}, { escapes: "no", writes: ["replace", "none"] }]),
+        wrong: platformRule("getuid"), noPremise: { ...platformRule("getuid"), requires: "nothing" }
+    }));
+    assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
+        const message = String(error.stdout) + String(error.stderr);
+        assert.match(message, /RUST_LINK .*getrusage.*incompatible native type/);
+        assert.match(message, /RUST_LINK .*getuid.*result differs/);
+        assert.match(message, /RUST_LINK .*getuid.*missing safety condition/);
+        assert.doesNotMatch(message, /Missing native file/);
+        return true;
+    });
+}
+
 function sourceFiles(write) {
     const exports = { "src/main.ts": ["pair", "guard", "architecture", "stamp"] };
     if (process.platform === "linux" && process.arch === "x64") {
         exports["src/priority.ts"] = ["priority"];
+        exports["src/lookup.ts"] = ["owner"];
+        exports["src/command.ts"] = ["prepareChild"];
+        write("src/command.ts", `import { Command } from "std::process";
+import { prepare } from "platform:native";
+export function prepareChild(): void {
+    let command = new Command("true");
+    unsafe(() => prepare(command, -1, false));
+}
+`);
+        moduleRequests(write);
         write("src/priority.ts", `import { SYS_getpriority, syscall } from "libc";
 export function priority(pid: int32): int64 {
     return unsafe(() => syscall(SYS_getpriority, 0, pid));
@@ -107,6 +156,10 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     const { operations, shapes, aliases, failurePlan } = json(path);
     if (process.platform === "linux" && process.arch === "x64") {
         assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
+        assert.ok(operations.some(row => row.name === "owner"));
+        const root = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
+        assert.match(root, /&mut crate::tsonic_types::T\d+,[^}]+platform_rust::prepare\(/);
+        assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::getuid\(\)/);
         assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
     }
     const emitted = readFileSync(join(dir, "out/rust/lib.rs"), "utf8");
@@ -136,6 +189,7 @@ test("the reader sees native signatures and shared type ids in the emitting comp
         for (const part of item.parts) assert.ok(shapes.some(shape => shape.id === part.type));
     }
     application(dir, cli);
+    if (process.platform === "linux" && process.arch === "x64") invalidRequests(dir, cli);
 });
 
 function application(dir, cli) {

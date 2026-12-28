@@ -223,6 +223,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.requiresTypes(forms.bounds.dependencies);
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
     const plain = copy && plainRecord(doc, homes, inner);
+    item.link.plain = plain;
     if (plain) item.text += ", Plain";
     if (ioError(lib, doc, home)) item.whole("nativeError", "yes");
     item.whole("category", copy ? "value" : "owner");
