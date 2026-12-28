@@ -15,7 +15,6 @@ function program(source, restore = false) {
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), source);
     writeFileSync(join(cwd, "src/pointers.ts"), declarations);
-    writeFileSync(join(cwd, "src/pointers.rules.json"), JSON.stringify(roles));
     if (restore) execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
     execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
     moduleSource(cwd);
@@ -63,6 +62,18 @@ test("closed pointer operations preserve physical values and isolate the compile
 });
 
 const declarations = `import { Plain, ImplicitlyCopyable } from "lang:capabilities";
+import { attr, native } from "lang:attributes";
+attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any"}]}), {
+    cast:native({runtime:"pointer.cast", types:[{takes:"any"}], fails:false, reenters:false,
+        thread:"any", requires:"nothing", receiver:{}}),
+    offset:native({runtime:"pointer.offset", fails:false, reenters:false, thread:"any", receiver:{},
+        requires:{text:"Use a representable element displacement within one live allocation or one element past its end."}}),
+    read:native({runtime:"pointer.read", fails:false, reenters:false, thread:"any", receiver:{},
+        requires:{text:"Read one aligned, live, initialized element without conflicting access."}}),
+    write:[native({runtime:"pointer.write", fails:false, reenters:false, thread:"any", receiver:{},
+        requires:{text:"Hold exclusive access to one aligned, live element and supply its complete value."}}),
+        {value:native({escapes:"no"})}]
+});
 export declare class Pointer<T extends Plain> implements ImplicitlyCopyable {
     cast<U extends Plain>(): Pointer<U>;
     offset(delta: int64): Pointer<T>;
@@ -70,30 +81,30 @@ export declare class Pointer<T extends Plain> implements ImplicitlyCopyable {
     write(value: T): void;
 }
 
+attr(native({runtime:"pointer.address", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
+    requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}}),
+    {source:native({escapes:"no", writes:["none","none"]})});
 export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;
+attr(native({runtime:"pointer.view", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
+    requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}}));
 export declare function prefix<T extends Plain>(first: Pointer<T>, count: uint32): borrow<Slice<T>, first>;
+attr(native({runtime:"pointer.edit", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
+    requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}}),
+    {first:native({writes:["none","none"]})});
 export declare function tail<T extends Plain>(first: mut<Pointer<T>>, start: uint32, count: uint32): mut<Slice<T>, first>;
+attr(native({runtime:"pointer.address", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
+    requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}}),
+    {source:native({escapes:"no"})});
 export declare function readAddress<T extends Plain>(source: Slice<T>): Pointer<T>;
+attr(native({runtime:"pointer.heapAllocate", types:[{takes:"any"}], fails:true, reenters:false,
+    thread:"any", requires:"nothing"}));
 export declare function heapAllocate<T extends Plain>(count: uint32): Pointer<T>;
+attr(native({runtime:"pointer.freeBlock", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
+    requires:{text:"Return the original heap allocation once with its exact count and no future access."}}));
 export declare function freeBlock<T extends Plain>(first: Pointer<T>, count: uint32): void;
+attr(native({runtime:"pointer.copyPrefix", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
+    requires:{text:"The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination."}}));
 export declare function copyPrefix<T extends Plain>(target: Pointer<T>, source: Pointer<T>, count: uint32): void;`;
-
-const addressRole = {runtime:"pointer.address", types:[{takes:"any"}], fails:false, reenters:false, thread:"any",
-    requires:{text:"Keep the source stationary and live, and respect its bounds and permissions."}};
-const roles = {
-    address: {...addressRole, inputs:[{escapes:"no",writes:["none","none"]}]},
-    prefix: {...addressRole, runtime:"pointer.view", inputs:[{escapes:"result"},{}]},
-    tail: {...addressRole, runtime:"pointer.edit", inputs:[{escapes:"result",writes:["none","none"]},{},{}]},
-    readAddress: {...addressRole, inputs:[{escapes:"no"}]},
-    "Pointer": {"runtime": "pointer.Pointer", "category": "handle", "identity": true, "sendable": false, "shareable": false, "types": [{"takes": "any"}]},
-    "heapAllocate": {"runtime": "pointer.heapAllocate", "types": [{"takes": "any"}], "fails": true, "reenters": false, "thread": "any", "requires": "nothing", "inputs": [{}]},
-    "freeBlock": {"runtime": "pointer.freeBlock", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Return the original heap allocation once with its exact count and no future access."}, "inputs": [{}, {}]},
-    "copyPrefix": {"runtime": "pointer.copyPrefix", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": {"text": "The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination."}, "inputs": [{}, {}, {}]},
-    "Pointer.cast": {"runtime": "pointer.cast", "types": [{"takes": "any"}], "fails": false, "reenters": false, "thread": "any", "requires": "nothing", "receiver": {}, "inputs": []},
-    "Pointer.offset": {"runtime": "pointer.offset", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Use a representable element displacement within one live allocation or one element past its end."}, "receiver": {}, "inputs": [{}]},
-    "Pointer.read": {"runtime": "pointer.read", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Read one aligned, live, initialized element without conflicting access."}, "receiver": {}, "inputs": []},
-    "Pointer.write": {"runtime": "pointer.write", "fails": false, "reenters": false, "thread": "any", "requires": {"text": "Hold exclusive access to one aligned, live element and supply its complete value."}, "receiver": {}, "inputs": [{"escapes": "no"}]}
-};
 
 const client = `import { Pointer, heapAllocate, freeBlock, copyPrefix } from "./pointers";
 type Pair = { x: int32; y: uint8 };

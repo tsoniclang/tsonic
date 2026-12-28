@@ -9,17 +9,21 @@ export function processApplication() {
     application(cwd);
     writeFileSync(join(cwd, "package.json"), '{"private":true}');
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
-    const slot = {requires: "nothing", reenters: true, fails: true, callsThroughResult: "none", types: [{takes: "any"}],
-        inputs: [{keeps: false, calls: ["during"], accepts: "passes"}], thread: "any", runtime: "process.slot"};
-    const pooled = {requires: "nothing", reenters: false, fails: true, failslater: true, failsclose: true, thread: "any", runtime: "task.spawn", types: [{takes: "any"}],
-        inputs: [{keeps: true, calls: ["during", "later", "foreign"], accepts: "native"}]};
-    writeFileSync(join(cwd, "src/lib.rules.json"), JSON.stringify({keep: slot, other: slot, pooled}));
+    const slot = `attr(native({runtime:"process.slot", thread:"any", requires:"nothing", reenters:true, fails:true,
+    callsThroughResult:"none", types:[{takes:"any"}]}),
+    {create: native({keeps:false, calls:["during"], accepts:"passes"})});`;
     writeFileSync(join(cwd, "src/lib.ts"), `
+import { attr, native } from "lang:attributes";
 import { once } from "lang:ownership";
 import { Shared } from "lang:sharing";
 import { Sendable, Shareable } from "lang:capabilities";
+${slot}
 export declare function keep<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
+${slot}
 export declare function other<T extends Sendable & Shareable>(create: owned<() => T>): Shared<T>;
+attr(native({runtime:"task.spawn", thread:"any", requires:"nothing", reenters:false, fails:true,
+    failslater:true, failsclose:true, types:[{takes:"any"}]}),
+    {job: native({keeps:true, calls:["during","later","foreign"], accepts:"native"})});
 export declare function pooled<T extends Sendable>(job: owned<once<() => T> & Sendable>): Task<T>;`);
     return cwd;
 }

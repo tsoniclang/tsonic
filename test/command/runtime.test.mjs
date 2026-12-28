@@ -8,30 +8,32 @@ import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import test from "node:test";
 
-const local = { thread: "program", requires: "nothing", reenters: false, fails: true };
-const wait = { ...local, failslater: true, failsclose: true };
-const stop = { ...local, thread: "any", ends: false };
-const callback = { keeps: true, calls: ["later"], accepts: "native" };
-const text = { escapes: "no" };
-const rules = {
-    schedule: { ...wait, runtime: "timer.start", inputs: [{}, {}] },
-    frames: { ...local, runtime: "diagnostics.stack", inputs: [] },
-    current: { ...local, runtime: "loop.slot", callsThroughResult: "none", types: [{ takes: "any" }],
-        reenters: true, inputs: [{ keeps: false, calls: ["during"], accepts: "passes" }] },
-    pause: { ...wait, runtime: "task.suspend", reenters: true, inputs: [
-        { keeps: false, calls: ["during"], accepts: "native" }, callback] },
-    enqueue: { ...local, runtime: "task.microtask", inputs: [callback] },
-    fail: { ...stop, runtime: "failure.host", inputs: [text, text, text, text] },
-    damaged: { ...stop, runtime: "failure.damaged", fails: false, inputs: [text] }
-};
-
-const declarations = `export declare function schedule(delay: uint32, referenced: boolean): Task<void>;
+const declarations = `import { attr, native } from "lang:attributes";
+attr(native({runtime:"timer.start", thread:"program", requires:"nothing", reenters:false,
+    fails:true, failslater:true, failsclose:true}));
+export declare function schedule(delay: uint32, referenced: boolean): Task<void>;
+attr(native({runtime:"diagnostics.stack", thread:"program", requires:"nothing", reenters:false, fails:true}));
 export declare function frames(): string;
+attr(native({runtime:"loop.slot", thread:"program", requires:"nothing", reenters:true, fails:true,
+    callsThroughResult:"none", types:[{takes:"any"}]}),
+    {create:native({keeps:false,calls:["during"],accepts:"passes"})});
 export declare function current<T>(create: owned<() => T>): Shared<T>;
+attr(native({runtime:"task.suspend", thread:"program", requires:"nothing", reenters:true,
+    fails:true, failslater:true, failsclose:true}), {
+    register:native({keeps:false,calls:["during"],accepts:"native"}),
+    detach:native({keeps:true,calls:["later"],accepts:"native"})
+});
 export declare function pause(register: owned<(resume: owned<(error: owned<Error | null>) => void>) => void>,
     detach: owned<() => void>): Task<void>;
+attr(native({runtime:"task.microtask", thread:"program", requires:"nothing", reenters:false, fails:true}),
+    {callback:native({keeps:true,calls:["later"],accepts:"native"})});
 export declare function enqueue(callback: owned<() => void>): void;
+attr(native({runtime:"failure.host", thread:"any", requires:"nothing", reenters:false, fails:true, ends:false}), {
+    kind:native({escapes:"no"}), code:native({escapes:"no"}), message:native({escapes:"no"}), place:native({escapes:"no"})
+});
 export declare function fail(kind: uint32 | null, code: int32 | string | null, message: string, place: string): never;
+attr(native({runtime:"failure.damaged", thread:"any", requires:"nothing", reenters:false, fails:false, ends:false}),
+    {message:native({escapes:"no"})});
 export declare function damaged(message: string): never;
 `;
 
@@ -74,7 +76,6 @@ test("checked keys survive renaming, executor detach and borrowed failure altern
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), program);
     writeFileSync(join(cwd, "src/roles.ts"), declarations);
-    writeFileSync(join(cwd, "src/roles.rules.json"), JSON.stringify(rules));
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
     execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
     assert.match(moduleSource(cwd), /Fault\.Host\(/);
@@ -203,9 +204,10 @@ export async function main(): Task<void> {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
 });
 
-const claimRule = { ...local, thread: "any", fails: false, runtime: "failure.claim",
-    inputs: [{ escapes: "no", writes: ["contents", "none"] }] };
-const claimDeclaration = "export declare function claim(error: mut<Error>): boolean;";
+const claimDeclaration = `import { attr, native } from "lang:attributes";
+attr(native({runtime:"failure.claim", thread:"any", requires:"nothing", reenters:false, fails:false}),
+    {error:native({escapes:"no",writes:["contents","none"]})});
+export declare function claim(error: mut<Error>): boolean;`;
 
 test("failure claim needs no reached host factory and distinguishes equal messages", () => {
     const cwd = mkdtempSync(join(tmpdir(), "failure claim "));
@@ -213,7 +215,6 @@ test("failure claim needs no reached host factory and distinguishes equal messag
     application(cwd);
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/roles.ts"), claimDeclaration);
-    writeFileSync(join(cwd, "src/roles.rules.json"), JSON.stringify({claim: claimRule}));
     writeFileSync(join(cwd, "src/main.ts"), `import { claim } from "./roles";
 export function main(): void {
     let first = new Error("same");
@@ -234,14 +235,11 @@ function failureProject() {
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     const lib = join(cwd, "node_modules/runtime-support/src");
     writeFileSync(join(lib, "access.ts"), `import type { Detail } from "./problem";
-export declare function inspect(error: Error): Detail | null;
-${claimDeclaration}`);
-    writeFileSync(join(lib, "access.rules.json"), JSON.stringify({
-        claim: claimRule,
-        inspect: { ...local, thread: "any", fails: false, runtime: "failure.detail", inputs: [text] }
-    }));
+${claimDeclaration}
+attr(native({runtime:"failure.detail", thread:"any", requires:"nothing", reenters:false, fails:false}),
+    {error:native({escapes:"no"})});
+export declare function inspect(error: Error): Detail | null;`);
     writeFileSync(join(cwd, "src/roles.ts"), declarations);
-    writeFileSync(join(cwd, "src/roles.rules.json"), JSON.stringify(rules));
     return cwd;
 }
 
@@ -303,14 +301,14 @@ test("pointer casts preserve every address bit without raw access or a native de
     application(cwd);
     writeFileSync(join(cwd, "package.json"), '{"private":true}');
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
-    writeFileSync(join(cwd, "src/address.ts"), `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
-        change<U extends Plain>(): Address<U>;
-    }`);
-    const types = [{takes: "any"}];
-    writeFileSync(join(cwd, "src/address.rules.json"), JSON.stringify({
-        Address: {runtime: "pointer.Pointer", category: "handle", identity: true, types, sendable: false, shareable: false},
-        "Address.change": {...local, runtime: "pointer.cast", thread: "any", fails: false, types, receiver: {}, inputs: []}
-    }));
+    writeFileSync(join(cwd, "src/address.ts"), `import { attr, native } from "lang:attributes";
+attr(native({runtime:"pointer.Pointer", category:"handle", identity:true, types:[{takes:"any"}]}), {
+    change:native({runtime:"pointer.cast", thread:"any", requires:"nothing", reenters:false,
+        fails:false, types:[{takes:"any"}], receiver:{}})
+});
+export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+    change<U extends Plain>(): Address<U>;
+}`);
     writeFileSync(join(cwd, "src/main.ts"), `import { Address } from "./address";
 function bytes(p: Address<uint32>): Address<uint8> { return p.change<uint8>(); }
 function check(p: Address<uint32> | null): void {

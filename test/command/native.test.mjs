@@ -54,25 +54,25 @@ export function main(): void {
     const entries: Stamp[] = [];
     if (entries.count !== 0 || a !== null) throw new Error("unexpected value");
 }`);
-    writeFileSync(join(cwd, "src/stamp.ts"), "export declare class Stamp implements ImplicitlyCopyable {}");
-    writeFileSync(join(cwd, "src/stamp.rules.json"), JSON.stringify({ Stamp: { category: "value" } }));
+    writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";
+attr(native({category:"value"}));
+export declare class Stamp implements ImplicitlyCopyable {}`);
     const supplier = body => writeFileSync(join(cwd, "src/stamp.cs"), `public static class stamp { ${body} }`);
     supplier("public readonly struct Stamp(long bits) { public long Read() => bits; }");
     invoke(cwd, "build", 0);
     const types = readFileSync(join(cwd,"out/csharp/generated/Types0.cs"),"utf8");
     assert.match(types, /global::stamp\.Stamp/);
     supplier("public struct Stamp { public string Name; }");
-    assert.match(invoke(cwd, "check", 1), /stamp\.ts:1:.*CSHARP_LINK.*unmanaged struct/);
+    assert.match(invoke(cwd, "check", 1), /stamp\.ts:3:.*CSHARP_LINK.*unmanaged struct/);
 });
 
 test("a provider scalar read keeps its verified origin through forwarding", () => {
     const cwd = mkdtempSync(join(tmpdir(), "native scalar "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd,"src/Loan.ts"), "export declare function id(x: int32): borrow<int32, x>;");
-    writeFileSync(join(cwd,"src/Loan.rules.json"), JSON.stringify({
-        id: { thread: "any", requires: "nothing", fails: false, inputs: [{ escapes: "result" }] }
-    }));
+    writeFileSync(join(cwd,"src/Loan.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false}));
+export declare function id(x: int32): borrow<int32, x>;`);
     writeFileSync(join(cwd,"src/Loan.cs"), "public static class Loan { public static int id(int x) => x; }");
     writeFileSync(join(cwd,"src/main.ts"), `import { id } from "./Loan";
 function forward(x: int32): borrow<int32, x> { return id(x); }
@@ -94,10 +94,9 @@ test("a mismatched native result points at the first call and keeps the last out
     application(cwd);
     writeFileSync(join(cwd, "src/main.ts"), 'import { answer } from "./probe";\n' +
         'export function main(): void { if (answer() !== 42) throw new Error("result"); }');
-    writeFileSync(join(cwd, "src/probe.ts"), "export declare function answer(): int32;");
-    writeFileSync(join(cwd, "src/probe.rules.json"), JSON.stringify({
-        answer: { thread: "any", requires: "nothing", fails: false, inputs: [] },
-    }));
+    writeFileSync(join(cwd, "src/probe.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false}));
+export declare function answer(): int32;`);
     const put = result => writeFileSync(join(cwd, "src/probe.cs"),
         `public static class probe { public static ${result} answer() => 42; }`);
     put("int");
@@ -121,10 +120,9 @@ test("link input positions and results must match one overload", () => {
     application(cwd);
     writeFileSync(join(cwd, "src/main.ts"), `import { add } from "./probe";
 export function main(): void { if (add(2, 3) !== 5) throw new Error("sum"); }`);
-    writeFileSync(join(cwd, "src/probe.ts"), "export declare function add(a: int32, b: int32): int32;");
-    writeFileSync(join(cwd, "src/probe.rules.json"), JSON.stringify({
-        add: { thread: "any", requires: "nothing", fails: false, inputs: [{}, {}] }
-    }));
+    writeFileSync(join(cwd, "src/probe.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false}));
+export declare function add(a: int32, b: int32): int32;`);
     writeFileSync(join(cwd, "src/probe.cs"), `public static class probe {
         public static int add(int a, long b) => a + (int)b;
         public static long add(byte a, int b) => a + b;
@@ -176,8 +174,9 @@ test("the installed provider requires its actual file-scoped namespace", () => {
     put("tsonic.json", { name: "sample:", targets: ["csharp"] });
     writeFileSync(join(lib, "provider.csproj"), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>' +
         '<TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>');
-    writeFileSync(join(lib, "src/probe.ts"), "export declare function answer(): int32;");
-    put("src/probe.rules.json", { answer: { thread: "any", requires: "nothing", fails: false, inputs: [] } });
+    writeFileSync(join(lib, "src/probe.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false}));
+export declare function answer(): int32;`);
     const project = join(cwd, "Example.csproj");
     writeFileSync(project, readFileSync(project, "utf8").replace("</ItemGroup>",
         '<ProjectReference Include="node_modules/provider/provider.csproj" /></ItemGroup>'));
@@ -240,10 +239,9 @@ export function main(): void {
     const data: string[] = ["zero", "one"];
     if (first(data.slice(1)) !== "one") throw new Error("slice");
 }`);
-    writeFileSync(join(cwd, "src/words.ts"), "export declare function first(values: Slice<string>): string;");
-    writeFileSync(join(cwd, "src/words.rules.json"), JSON.stringify({
-        first: { thread: "program", requires: "nothing", fails: true, reenters: false, inputs: [{ escapes: "no" }] }
-    }));
+    writeFileSync(join(cwd, "src/words.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"program",requires:"nothing",fails:true,reenters:false}), {values:native({escapes:"no"})});
+export declare function first(values: Slice<string>): string;`);
     const path = join(cwd, "src/words.cs");
     const source = "public static class words { public static string first(System.ReadOnlySpan<string> values) => values[0]; }";
     writeFileSync(path, source);
@@ -262,12 +260,12 @@ export function main(): void {
     const items = rows();
     if (items.count !== 1) throw new Error("rows");
 }`);
-    writeFileSync(join(cwd, "src/catalog.ts"), `export declare class Item { private constructor(); }
+    writeFileSync(join(cwd, "src/catalog.ts"), `import { attr, native } from "lang:attributes";
+attr(native({category:"owner",release:"platform"}),
+    {constructor:native({thread:"any",requires:"nothing",fails:false,reenters:false})});
+export declare class Item { private constructor(); }
+attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
 export declare function rows(): Item[];`);
-    const op = { thread: "any", requires: "nothing", fails: false, reenters: false, inputs: [] };
-    writeFileSync(join(cwd, "src/catalog.rules.json"), JSON.stringify({
-        Item: { category: "owner", release: "platform" }, "Item.constructor": op, rows: op
-    }));
     writeFileSync(join(cwd, "src/catalog.cs"), "public static partial class catalog {}");
     const part = join(cwd, "src/part.cs");
     const source = `public static partial class catalog {
@@ -299,10 +297,9 @@ export function main(): void {
     const data: uint8[] = [1,2];
     if (count(data.slice(0)) !== 2) throw new Error("bad count");
 }`);
-    writeFileSync(join(cwd, "src/bytes.ts"), "export declare function count(values: Slice<uint8>): int32;");
-    writeFileSync(join(cwd, "src/bytes.rules.json"), JSON.stringify({
-        count: { thread: "any", requires: "nothing", fails: false, reenters: false, inputs: [{ escapes: "no" }] }
-    }));
+    writeFileSync(join(cwd, "src/bytes.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}), {values:native({escapes:"no"})});
+export declare function count(values: Slice<uint8>): int32;`);
     const path = join(cwd, "src/bytes.cs");
     writeFileSync(path, "public static class bytes { public static int count(ReadOnlySpan<byte> values) => values.Length; }");
     configure("enable");
@@ -333,15 +330,15 @@ test("a static SDK import supplies a nested provider type", () => {
     const project = join(cwd, "Example.csproj");
     writeFileSync(project, readFileSync(project, "utf8").replace("</Project>",
         '<ItemGroup><Using Include="stamp" Static="true"/></ItemGroup></Project>'));
-    writeFileSync(join(cwd, "src/stamp.ts"), "export declare class Stamp implements ImplicitlyCopyable {}");
-    writeFileSync(join(cwd, "src/stamp.rules.json"), JSON.stringify({ Stamp: { category: "value" } }));
+    writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";
+attr(native({category:"value"}));
+export declare class Stamp implements ImplicitlyCopyable {}`);
     writeFileSync(join(cwd, "src/stamp.cs"), "public static class stamp { public struct Stamp { public int value; } }");
     writeFileSync(join(cwd, "src/main.ts"), `import type { Stamp } from "./stamp";
+import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
 declare function fetch(): Stamp;
 export function main(): void { const value = fetch(); }`);
-    writeFileSync(join(cwd, "src/main.rules.json"), JSON.stringify({
-        fetch: { thread: "any", requires: "nothing", fails: false, reenters: false, inputs: [] }
-    }));
     writeFileSync(join(cwd, "src/main.cs"), "public static class main { public static Stamp fetch() => default; }");
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], {cwd, timeout: 60000});
@@ -383,15 +380,16 @@ public static partial class index {
     public static int use(alpha.index.Ticket item) => item != null ? 17 : 0;
 }
 #endif`);
-    const op = {thread:"program", requires:"nothing", fails:false, reenters:false, inputs:[]};
-    writeFileSync(join(a,"src/index.ts"), `export declare class Ticket implements ImplicitlyCopyable { private constructor(); }
+    writeFileSync(join(a,"src/index.ts"), `import { attr, native } from "lang:attributes";
+attr(native({category:"handle",identity:true}),
+    {constructor:native({thread:"program", requires:"nothing", fails:false, reenters:false})});
+export declare class Ticket implements ImplicitlyCopyable { private constructor(); }
+attr(native({thread:"program", requires:"nothing", fails:false, reenters:false}));
 export declare function issue(): Ticket;`);
-    writeFileSync(join(a,"src/index.rules.json"), JSON.stringify({
-        Ticket:{category:"handle",identity:true,sendable:false,shareable:false}, "Ticket.constructor":op, issue:op
-    }));
     writeFileSync(join(b,"src/index.ts"), `import type { Ticket } from "alpha:index";
+import { attr, native } from "lang:attributes";
+attr(native({thread:"program", requires:"nothing", fails:false, reenters:false}));
 export declare function use(item: Ticket): int32;`);
-    writeFileSync(join(b,"src/index.rules.json"), JSON.stringify({use:{...op, inputs:[{}]}}));
     writeFileSync(join(cwd, "src/main.ts"), `import { issue } from "alpha:index";
 import { use } from "beta:index";
 export function main(): void { if (use(issue()) !== 17) throw new Error("ticket"); }`);
@@ -425,15 +423,15 @@ public static class stamp { public struct Stamp { public int value; } }
 #endif`);
     }
     writeFileSync(app, readFileSync(app, "utf8").replace("</ItemGroup>", references.join("\n") + "</ItemGroup>"));
-    writeFileSync(join(cwd,"src/stamp.ts"), "export declare class Stamp implements ImplicitlyCopyable {}");
-    writeFileSync(join(cwd,"src/stamp.rules.json"), JSON.stringify({Stamp:{category:"value"}}));
+    writeFileSync(join(cwd, "src/stamp.ts"), `import { attr, native } from "lang:attributes";
+attr(native({category:"value"}));
+export declare class Stamp implements ImplicitlyCopyable {}`);
     writeFileSync(join(cwd,"src/stamp.cs"), "// stamp.Stamp comes from the referenced assembly.");
     writeFileSync(join(cwd,"src/main.ts"), `import type { Stamp } from "./stamp";
+import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
 declare function fresh(): Stamp;
 export function main(): void { const value = fresh(); }`);
-    writeFileSync(join(cwd,"src/main.rules.json"), JSON.stringify({
-        fresh:{thread:"any",requires:"nothing",fails:false,reenters:false,inputs:[]}
-    }));
     writeFileSync(join(cwd,"src/main.cs"), "public static class main { public static stamp.Stamp fresh() => default; }");
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["build",app,"-m:1"], {cwd,timeout:120000,encoding:"utf8"});
@@ -444,10 +442,9 @@ test("unchanged field arguments borrow native storage until the reader returns",
     const cwd = mkdtempSync(join(tmpdir(), "spare text "));
     invoke(cwd, "new", 0);
     application(cwd);
-    writeFileSync(join(cwd, "src/native.ts"), "export declare function unit(text:string, at:uint32):uint32;");
-    writeFileSync(join(cwd, "src/native.rules.json"), JSON.stringify({
-        unit: { fails:false, reenters:false, thread:"any", requires:"nothing", inputs:[{escapes:"no"},{}] }
-    }));
+    writeFileSync(join(cwd, "src/native.ts"), `import { attr, native } from "lang:attributes";
+attr(native({fails:false, reenters:false, thread:"any", requires:"nothing"}), {text:native({escapes:"no"})});
+export declare function unit(text:string, at:uint32):uint32;`);
     writeFileSync(join(cwd, "src/native.cs"), `public static class native {
     public static uint unit(string text, uint at) => text[(int)at];
 }`);

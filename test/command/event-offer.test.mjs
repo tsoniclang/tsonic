@@ -6,22 +6,23 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 
-const local = { thread: "program", requires: "nothing", reenters: false, fails: true };
-const wait = { ...local, failslater: true, failsclose: true };
-const callback = { keeps: true, calls: ["later"], accepts: "native" };
-const rules = {
-    delay: { ...wait, runtime: "timer.start", inputs: [{}, {}] },
-    suspend: { ...wait, runtime: "task.suspend", reenters: true, inputs: [
-        { keeps: false, calls: ["during"], accepts: "native" }, callback, { ...callback, calls: ["later", "repeated"] }] },
-    background: { ...local, runtime: "task.background", inputs: [{ keeps: true }] },
-    uncaught: { ...local, runtime: "task.uncaught", reenters: true, fails: false, inputs: [{ keeps: true }] }
-};
-
-const roles = `
+const roles = `import { attr, native } from "lang:attributes";
+attr(native({runtime:"timer.start", thread:"program", requires:"nothing", reenters:false,
+    fails:true, failslater:true, failsclose:true}));
 export declare function delay(ms: uint32, referenced: boolean): Task<void>;
+attr(native({runtime:"task.suspend", thread:"program", requires:"nothing", reenters:true,
+    fails:true, failslater:true, failsclose:true}), {
+    register:native({keeps:false,calls:["during"],accepts:"native"}),
+    detach:native({keeps:true,calls:["later"],accepts:"native"}),
+    referenced:native({keeps:true,calls:["later","repeated"],accepts:"native"})
+});
 export declare function suspend(register: owned<(resume: owned<(error: owned<Error | null>) => void>) => void>,
     detach: owned<() => void>, referenced: owned<() => boolean>): Task<void>;
+attr(native({runtime:"task.background", thread:"program", requires:"nothing", reenters:false, fails:true}),
+    {task:native({keeps:true})});
 export declare function background(task: owned<Task<void>>): () => void;
+attr(native({runtime:"task.uncaught", thread:"program", requires:"nothing", reenters:true, fails:false}),
+    {error:native({keeps:true})});
 export declare function uncaught(error: owned<Error>): void;
 `;
 
@@ -87,7 +88,6 @@ function project(main) {
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     writeFileSync(join(cwd, "src/main.ts"), main);
     writeFileSync(join(cwd, "src/roles.ts"), roles);
-    writeFileSync(join(cwd, "src/roles.rules.json"), JSON.stringify(rules));
     writeFileSync(join(cwd, "node_modules/runtime-support/src/events.ts"), registry);
     execFileSync("dotnet", ["restore", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
     const tool = resolve(process.env.TSONIC_CSHARP_COMMAND);

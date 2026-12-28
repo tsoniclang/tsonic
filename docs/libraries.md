@@ -42,7 +42,9 @@ platform calls. The private module paths below are relative to `src/`.
 Exclude one public library entry file per module name from the
 20-unit limit. Count private helpers and implementation units normally.
 
-A native stem has `.ts`, `.rules.json` and `.cs` with matching spelling.
+A native stem has matching `.ts` and `.cs` names. Keep the operation's
+contract on its declaration with `attr(native({...}))`. The shared
+reader checks member keys and parameter names at the written declaration.
 An installed or root library declares its package namespace in every
 native file. For example, `@tsonic/node-csharp` uses
 `namespace tsonic.node_csharp;`. An application keeps its own native
@@ -68,8 +70,8 @@ Use one implementation per shared helper. Where two providers require
 the same helper, use the same portable source at packing or a single
 internal dependency with both consumers recorded. Avoid a dependency
 between public packages for a private implementation convenience.
-Each npm archive contains package.json, tsonic.json, the sources and
-rules under src/ and its SDK project if it has native requirements.
+Each npm archive contains package.json, tsonic.json, the annotated
+sources under src/ and its SDK project if it has native requirements.
 Resolve each project relative to its installed package. Keep its native
 sources in that project. Never glob them into a consuming project.
 Record content and project identities as required by part 6.

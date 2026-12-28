@@ -14,8 +14,7 @@ function run(source, clock = false) {
     writeFileSync(join(cwd, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["csharp"] }));
     writeFileSync(join(cwd, "src/main.ts"), source);
     if (clock) {
-        for (const suffix of [".ts", ".rules.json"])
-            copyFileSync(join(host, "test/cost/clock" + suffix), join(cwd, "src/Clock" + suffix));
+        copyFileSync(join(host, "test/cost/clock.ts"), join(cwd, "src/Clock.ts"));
         writeFileSync(join(cwd, "src/Clock.cs"), `using System.Threading.Tasks;
 public static class Clock { public static async Task tick() { await Task.Yield(); } }`);
     }

@@ -108,7 +108,7 @@ test("every link of the designs leads somewhere", async () => {
 });
 
 function unit(file) {
-    return file.replace(/(?:\.rules\.json|\.expected\.json|\.d\.ts|\.[^.]+)$/, "");
+    return file.replace(/(?:\.expected\.json|\.d\.ts|\.[^.]+)$/, "");
 }
 
 test("folder units and file lengths include native implementations and tests", async () => {
@@ -133,7 +133,6 @@ test("folder units and file lengths include native implementations and tests", a
 });
 
 test("companion files share a unit", () => {
-    assert.equal(unit("a/b.rules.json"), unit("a/b.cs"));
     assert.equal(unit("a/b.ts"), unit("a/b.cs"));
     assert.notEqual(unit("a/b.ts"), unit("a/b.test.mjs"));
 });

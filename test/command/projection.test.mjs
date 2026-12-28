@@ -192,10 +192,9 @@ class Payload {
 export async function open(n:int32):Task<Resource> { return new Resource(n); }
 export function read(x:Resource):int32 { return x.payload.n; }`);
     writeFileSync(join(cwd,"package.json"),JSON.stringify({name:"probe"}));
-    writeFileSync(join(cwd,"src/Counter.ts"),"export declare function mark():void;");
-    writeFileSync(join(cwd,"src/Counter.rules.json"),JSON.stringify({
-        mark:{thread:"any",requires:"nothing",fails:false,inputs:[]}
-    }));
+    writeFileSync(join(cwd,"src/Counter.ts"),`import { attr, native } from "lang:attributes";
+attr(native({thread:"any", requires:"nothing", fails:false}));
+export declare function mark():void;`);
     writeFileSync(join(cwd,"src/Counter.cs"),
         "namespace probe; public static class Counter { public static int Calls; public static void mark() => ++Calls; }");
     run(cwd,`class Probe {
@@ -295,9 +294,11 @@ export function write(t:mut<Token<int32>>):void { t.value=11; }
 export function transfer(t:owned<Token<int32>>):Token<int32> { return move(t); }
 export function fail(t:owned<Token<int32>>):void { throw new Error("failure marker"); }`);
     writeFileSync(join(cwd,"package.json"),JSON.stringify({name:"resources"}));
-    writeFileSync(join(cwd,"src/Events.ts"),"export declare function mark():void; export declare function pause():void;");
-    const effect={thread:"any",requires:"nothing",fails:false,inputs:[]};
-    writeFileSync(join(cwd,"src/Events.rules.json"),JSON.stringify({mark:effect,pause:effect}));
+    writeFileSync(join(cwd,"src/Events.ts"),`import { attr, native } from "lang:attributes";
+attr(native({thread:"any", requires:"nothing", fails:false}));
+export declare function mark():void;
+attr(native({thread:"any", requires:"nothing", fails:false}));
+export declare function pause():void;`);
     writeFileSync(join(cwd,"src/Events.cs"),`namespace resources;
 public static class Events {
     public static int Calls;
@@ -493,9 +494,9 @@ test("a compiled public client keeps its named result type after an earlier expo
 test("public ref arguments keep their original field and array element through callback and cleanup", () => {
     const cwd = library(["plain", "closure", "field", "cleanup", "read"], locations.program);
     writeFileSync(join(cwd,"package.json"), JSON.stringify({name:"locations"}));
-    writeFileSync(join(cwd,"src/Events.ts"), "export declare function pause():void;");
-    const pause = {thread:"any",requires:"nothing",fails:false,inputs:[]};
-    writeFileSync(join(cwd,"src/Events.rules.json"),JSON.stringify({pause}));
+    writeFileSync(join(cwd,"src/Events.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"any", requires:"nothing", fails:false}));
+export declare function pause():void;`);
     writeFileSync(join(cwd,"src/Events.cs"), locations.provider);
     run(cwd, locations.client);
     const code = readFileSync(join(cwd, "out/csharp/generated/M0.cs"), "utf8");
@@ -543,8 +544,9 @@ export function run(): int32 { return 42; }
 export function discarded(x: Holder<int32>): void {}
 function inside(x: Holder<int32> | null): void {}
 export function reach(): void { inside(null); }`);
-    writeFileSync(join(cwd,"src/edge.ts"),"export declare class Holder<T> { private data: T[]; }");
-    writeFileSync(join(cwd,"src/edge.rules.json"),JSON.stringify({Holder:{category:"owner",release:"platform"}}));
+    writeFileSync(join(cwd,"src/edge.ts"),`import { attr, native } from "lang:attributes";
+attr(native({category:"owner",release:"platform"}));
+export declare class Holder<T> { private data: T[]; }`);
     run(cwd,`class Probe { static void Main() { if (Api.run() != 42) throw new Exception(); } }`);
     const select = name => writeFileSync(join(cwd,"tsonic.json"),
         JSON.stringify({targets:{csharp:{exports:{"src/main.ts":["run",name]}}}}));

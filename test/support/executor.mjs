@@ -41,6 +41,8 @@ export class Handle implements Copyable {
     readonly cell: Shared<Mutex<uint64>>;
     constructor() { this.cell = new Shared<Mutex<uint64>>(new Mutex<uint64>(0)); }
 }
+attr(native({runtime:"timer.start", thread:"program", requires:"nothing", fails:true,
+    failslater:true, failsclose:true, reenters:false}));
 export declare function pause(delay: uint32, referenced: boolean): Task<void>;
 export function next(port: Port, writing: boolean, live: owned<() => boolean>): Task<void> { return pause(1, live()); }
 export function create(): Handle { return new Handle(); }
@@ -70,46 +72,39 @@ export function installExecutor(folder) {
     writeFileSync(join(lib, "src/events.ts"), events);
     writeFileSync(join(lib, "src/problem.ts"), failure);
     writeFileSync(join(lib, "src/table.ts"), broker);
-    writeFileSync(join(lib,"src/table.rules.json"),JSON.stringify({
-        pause:{ runtime:"timer.start", thread:"program", requires:"nothing", fails:true, failslater:true,
-            failsclose:true, reenters:false, inputs:[{},{}] }
-    }));
 }
-
-const local = { thread: "program", requires: "nothing", reenters: false, fails: true };
 
 const endpointTypes = `import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { Socket } from "System.Net.Sockets";
+attr(native({runtime:"io.standard", thread:"any", requires:"nothing", reenters:false, fails:true}));
 export declare function standard(fd: int32): Endpoint;
 type Resource = Socket | SafeFileHandle;
-export declare class Endpoint implements ImplicitlyCopyable {
+attr(native({runtime:"io.endpoint", category:"handle", identity:true}), {
+    acquire: native({runtime:"io.acquire", thread:"any", requires:"nothing", reenters:false, fails:true, receiver:{}})
+});
+export declare class Endpoint implements ImplicitlyCopyable, Unsafe<Sendable>, Unsafe<Shareable> {
     acquire(): Lease;
 }
-export declare class Lease {
+attr(native({runtime:"io.lease", category:"owner", release:"platform"}), {
+    descriptor: native({runtime:"io.descriptor", thread:"any", requires:"nothing", reenters:false,
+        fails:false, receiver:{escapes:"no"}})
+});
+export declare class Lease implements Unsafe<Sendable>, Unsafe<Shareable> {
     descriptor(): int32;
 }
+attr(native({runtime:"io.adopt", thread:"any", requires:"nothing", reenters:false, fails:false}));
 export declare function adopt(resource: owned<Resource>): Endpoint;
+attr(native({runtime:"io.file", thread:"any", requires:"nothing", reenters:false, fails:true}));
 export declare function file(lease: Lease): borrow<Resource, lease>;
+attr(native({runtime:"io.close", thread:"any", requires:"nothing", reenters:false, fails:true}));
 export declare function close(port: Endpoint): void;
 `;
-
-const endpointRules = {
-    Endpoint: {runtime: "io.endpoint", category: "handle", identity: true, sendable: true, shareable: true},
-    adopt: {...local, runtime: "io.adopt", fails: false, thread: "any", inputs: [{}]},
-    "Endpoint.acquire": {...local, runtime: "io.acquire", thread: "any", receiver: {}, inputs: []},
-    Lease: {runtime: "io.lease", category: "owner", release: "platform", sendable: true, shareable: true},
-    file: {...local, runtime: "io.file", thread: "any", inputs: [{escapes: "result"}]},
-    "Lease.descriptor": {...local, runtime: "io.descriptor", fails: false, thread: "any", receiver: {escapes: "no"}, inputs: []},
-    standard: {...local, runtime: "io.standard", thread: "any", inputs: [{}]},
-    close: {...local, runtime: "io.close", thread: "any", inputs: [{}]}
-};
 
 export function endpointApplication(cwd, invalid = false) {
     const lib = join(cwd, "node_modules/runtime-support/src");
     const text = invalid ? endpointTypes.replace("borrow<Resource,", "borrow<Socket,") : endpointTypes;
     writeFileSync(join(cwd, "package.json"), JSON.stringify({private:true, dependencies:{"runtime-support":"1.0.0"}}));
     writeFileSync(join(lib, "io.ts"), text);
-    writeFileSync(join(lib, "io.rules.json"), JSON.stringify(endpointRules));
     writeFileSync(join(lib, "table.ts"), broker.replace("export class Port implements ImplicitlyCopyable {}",
         'import { Endpoint as Port } from "./io";'));
 }

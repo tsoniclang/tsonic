@@ -12,18 +12,16 @@ function workers() {
     writeFileSync(join(cwd, "src/worker.ts"), `import { once } from "lang:ownership";
 import { Sendable } from "lang:capabilities";
 import { Unsafe } from "lang:unsafe";
+import { attr, native } from "lang:attributes";
+attr(native({runtime:"thread.handle", category:"owner", release:"platform", types:[{takes:"any"}]}), {
+    join: native({runtime:"thread.join", thread:"any", requires:"nothing", fails:true, reenters:false, receiver:{}})
+});
 export declare class Thread<T extends Sendable> implements Unsafe<Sendable> {
     join(this: owned<Thread<T>>): T;
 }
+attr(native({runtime:"thread.spawn", thread:"any", requires:"nothing", fails:true, reenters:false, types:[{takes:"any"}]}),
+    {job: native({keeps:true, calls:["during","later","foreign"], accepts:"native"})});
 export declare function spawn<T extends Sendable>(job: owned<once<() => T> & Sendable>): Thread<T>;`);
-    const call = {thread: "any", requires: "nothing", fails: true, reenters: false};
-    writeFileSync(join(cwd, "src/worker.rules.json"), JSON.stringify({
-        Thread: {runtime: "thread.handle", category: "owner", release: "platform",
-            types: [{takes: "any"}]},
-        spawn: {...call, runtime: "thread.spawn", types: [{takes: "any"}],
-            inputs: [{keeps: true, calls: ["during","later","foreign"], accepts: "native"}]},
-        "Thread.join": {...call, runtime: "thread.join", receiver: {}, inputs: []}
-    }));
     return cwd;
 }
 

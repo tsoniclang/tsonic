@@ -76,23 +76,24 @@ test("a control character in a source path cannot be a native module reference",
 
 function dequeClient() {
     const cwd = project({main: "src/main.ts", targets: ["csharp"]});
-    writeFileSync(join(cwd, "src/QueueApi.ts"), `export declare class Deque<T> {
+    writeFileSync(join(cwd, "src/QueueApi.ts"), `import { attr, native } from "lang:attributes";
+attr(native({category:"owner", release:"platform", types:[{takes:"any"}]}), {
+    constructor:native({thread:"any", requires:"nothing", fails:false, reenters:false}),
+    push:[native({thread:"any", requires:"nothing", fails:false, reenters:false,
+        receiver:{escapes:"no",writes:["contents","none"]}}), {item:native({keeps:true})}],
+    pop:native({thread:"any", requires:"nothing", fails:false, reenters:false,
+        receiver:{escapes:"result",writes:["contents","none"]}})
+});
+export declare class Deque<T> {
     private items: T[];
     constructor();
     push(this: mut<Deque<T>>, item: owned<T>): void;
     pop(this: mut<Deque<T>>): T | null;
 }
+attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
 export declare function note(n: int32): void;
+attr(native({thread:"program",requires:"nothing",fails:false,reenters:false}));
 export declare function started(items: owned<Sequence<int32>>): Sequence<int32>;`);
-    const op = {thread:"any", requires:"nothing", fails:false, reenters:false, inputs:[]};
-    writeFileSync(join(cwd, "src/QueueApi.rules.json"), JSON.stringify({
-        Deque: {category:"owner", release:"platform", types:[{takes:"any"}]},
-        "Deque.constructor": op,
-        "Deque.push": {...op, inputs:[{keeps:true}], receiver:{escapes:"no", writes:["contents","none"]}},
-        "Deque.pop": {...op, receiver:{escapes:"result", writes:["contents","none"]}},
-        started: {...op, thread:"program", inputs:[{}]},
-        note: {...op, inputs:[{}]},
-    }));
     writeFileSync(join(cwd, "src/QueueApi.cs"), `using System.Collections.Generic;
 public static class QueueApi {
     public static void note(int n) => System.Console.Write(n);
@@ -378,10 +379,10 @@ export function main(): void { const n = new Name_1(); }`, 1);
 
 function genericClient(signature) {
     const cwd = project({main:"src/main.ts",targets:["csharp"]});
-    writeFileSync(join(cwd, "src/Native.ts"), "export declare function id<T extends Plain>(value: T): T;");
-    writeFileSync(join(cwd, "src/Native.rules.json"), JSON.stringify({id:{
-        types:[{takes:"any"}], thread:"any", requires:"nothing", fails:false, reenters:false, inputs:[{escapes:"no"}]
-    }}));
+    writeFileSync(join(cwd, "src/Native.ts"), `import { attr, native } from "lang:attributes";
+attr(native({types:[{takes:"any"}], thread:"any", requires:"nothing", fails:false, reenters:false}),
+    {value:native({escapes:"no"})});
+export declare function id<T extends Plain>(value: T): T;`);
     writeFileSync(join(cwd, "src/Native.cs"), `public static class Native { public static ${signature} => value; }`);
     execFileSync("dotnet", ["restore","Example.csproj"], {cwd, timeout:60000});
     return cwd;
@@ -483,11 +484,11 @@ test("the first SDK inspection excludes explicit generated sources before path r
     const file = join(cwd,"Example.csproj");
     writeFileSync(file,readFileSync(file,"utf8").replace("</ItemGroup>",
         '<Compile Remove="out/csharp/generated/Start.cs"/><Compile Include="out/csharp/generated/Start.cs"/></ItemGroup>'));
-    writeFileSync(join(cwd,"src/main.rules.json"),JSON.stringify({next:{
-        thread:"any",requires:"nothing",fails:false,reenters:false,inputs:[]
-    }}));
     writeFileSync(join(cwd,"src/main.cs"),"public static class main { public static int next() => 3; }");
-    const client = "declare function next(): int32; export function main(): void { if(next() !== 3) throw new Error('next'); }";
+    const client = `import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
+declare function next(): int32;
+export function main(): void { if(next() !== 3) throw new Error('next'); }`;
     build(cwd,client);
     build(cwd,client);
     execFileSync("dotnet",["run","--project",file,"-c","Release"],{cwd,timeout:60000});
@@ -530,10 +531,9 @@ test("the SDK alphabet distinguishes café from caf_ and keeps Unicode member na
     const cwd = project({main:"src/main.ts",targets:["csharp"]});
     for (const [name,value] of [["café",1],["caf_",2],["1café",3],["class",4]]) {
         const owner = name === "class" ? "@class" : name === "1café" ? "_1café" : name;
-        writeFileSync(join(cwd,"src",name+".ts"),"export declare function 幅(): int32;");
-        writeFileSync(join(cwd,"src",name+".rules.json"),JSON.stringify({幅:{
-            thread:"any",requires:"nothing",fails:false,reenters:false,inputs:[]
-        }}));
+        writeFileSync(join(cwd,"src",name+".ts"),`import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
+export declare function 幅(): int32;`);
         writeFileSync(join(cwd,"src",name+".cs"),`public static class ${owner} { public static int 幅() => ${value}; }`);
     }
     build(cwd,`import { 幅 as a } from "./café";

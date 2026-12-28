@@ -65,10 +65,10 @@ test("the prepared SDK inspector works without invoking csc in check or build", 
         CALLS:join(cwd,"calls"),PATH:tools+delimiter+process.env.PATH};
     assert.equal(invoke("new",env).status,0);
     application(cwd);
-    writeFileSync(join(cwd,"src/main.ts"),'declare function read(): int32;\nexport function main(): void { const n = read(); }');
-    writeFileSync(join(cwd,"src/main.rules.json"),JSON.stringify({read:{
-        thread:"any",requires:"nothing",fails:false,reenters:false,inputs:[]
-    }}));
+    writeFileSync(join(cwd,"src/main.ts"),`import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false,reenters:false}));
+declare function read(): int32;
+export function main(): void { const n = read(); }`);
     writeFileSync(join(cwd,"src/main.cs"),"public static class main { public static int read() => 7; }");
     const missing = invoke("check",env);
     assert.equal(missing.status,1);
@@ -133,16 +133,15 @@ test("closed task links distinguish creation, validation on delivery and owner d
     mkdirSync(join(cwd,"src"));
     writeFileSync(join(cwd,"tsonic.json"),JSON.stringify({main:"src/main.ts",targets:["csharp"]}));
     const put = (file,text) => writeFileSync(join(cwd,"src",file),text);
-    const op = {thread:"program",requires:"nothing",fails:false,inputs:[]};
     function link(type,native,body,later,close) {
         put("main.ts",`import { read } from "./probe";
 export async function main(): Task<void> { const result = await read(); }`);
-        put("probe.ts",`export declare class Item { private constructor(); }
+        put("probe.ts",`import { attr, native } from "lang:attributes";
+attr(native({category:"owner", release:"platform"}),
+    {constructor:native({thread:"program",requires:"nothing",fails:false})});
+export declare class Item { private constructor(); }
+attr(native({thread:"program",requires:"nothing",fails:false,failslater:${later},failsclose:${close}}));
 export declare function read(): Task<${type}>;`);
-        put("probe.rules.json",JSON.stringify({
-            Item:{category:"owner",release:"platform"},"Item.constructor":op,
-            read:{...op,failslater:later,failsclose:close}
-        }));
         put("probe.cs",`using System.Threading.Tasks;
 public static class probe {
     public sealed class Item : System.IDisposable { public void Dispose() {} }
@@ -182,12 +181,12 @@ export function main(): void {
     catch (e) { if (e.message === "owner") return; }
     throw new Error("missing owner error");
 }`);
-    writeFileSync(join(cwd,"src/probe.ts"),`export declare class Item { private constructor(); }
+    writeFileSync(join(cwd,"src/probe.ts"),`import { attr, native } from "lang:attributes";
+attr(native({category:"owner", release:"platform"}),
+    {constructor:native({thread:"program",requires:"nothing",fails:false})});
+export declare class Item { private constructor(); }
+attr(native({thread:"program",requires:"nothing",fails:false,failslater:false,failsclose:true}));
 export declare function read(): Task<Item>;`);
-    const op = {thread:"program",requires:"nothing",fails:false,inputs:[]};
-    writeFileSync(join(cwd,"src/probe.rules.json"),JSON.stringify({
-        Item:{category:"owner",release:"platform"},"Item.constructor":op,read:{...op,failslater:false,failsclose:true}
-    }));
     writeFileSync(join(cwd,"src/probe.cs"),`using System.Threading.Tasks;
 public static class probe {
     public sealed class Item : System.IDisposable {
@@ -230,10 +229,9 @@ function loopProject(source, exports) {
 }
 
 function postSource(project, space = "") {
-    project.put("src/Observer.ts", "export declare function observe(): void;");
-    project.put("src/Observer.rules.json", JSON.stringify({
-        observe:{thread:"program",requires:"nothing",fails:false,inputs:[]}
-    }));
+    project.put("src/Observer.ts", `import { attr, native } from "lang:attributes";
+attr(native({thread:"program",requires:"nothing",fails:false}));
+export declare function observe(): void;`);
     project.put("src/Observer.cs", `using System;
 using System.Threading;
 ${space}
@@ -303,14 +301,13 @@ test("a C export may reach an any-thread source operation but cannot require the
     const project = loopProject(`import { get } from "./Provider";
 attr(cname("read_number"));
 export function read(): int32 { return get(); }`, ["read"]);
-    project.put("src/Provider.ts", "export declare function get(): int32;");
     project.put("src/Provider.cs", "namespace probe; public static class Provider { public static int get() => 1; }");
-    const rule = thread => project.put("src/Provider.rules.json", JSON.stringify({
-        get:{thread,requires:"nothing",fails:false,inputs:[]}
-    }));
-    rule("program");
+    const declare = thread => project.put("src/Provider.ts", `import { attr, native } from "lang:attributes";
+attr(native({thread:"${thread}",requires:"nothing",fails:false}));
+export declare function get(): int32;`);
+    declare("program");
     assert.match(project.build(1), /CSHARP_ATTRIBUTE.*cname/);
-    rule("any");
+    declare("any");
     assert.equal(project.build().host, null);
 });
 

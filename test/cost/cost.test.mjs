@@ -58,7 +58,7 @@ for (const group of Object.keys(groups)) test("cost relative to handwritten C# f
     lines.push(`export ${entry} { ${rows.map(row => row.run).join(" ")} }`);
     mkdirSync(join(cwd, "src"));
     if (group === "waits") {
-        for (const name of ["clock.ts", "clock.rules.json"]) copyFileSync(join(shared, name), join(cwd, "src", name));
+        copyFileSync(join(shared, "clock.ts"), join(cwd, "src/clock.ts"));
         copyFileSync(join(dir, "clock.cs"), join(cwd, "src/clock.cs"));
     }
     writeFileSync(join(cwd, "src/main.ts"), lines.join("\n") + "\n");

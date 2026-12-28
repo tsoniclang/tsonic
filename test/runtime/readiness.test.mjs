@@ -14,7 +14,14 @@ import { Atomic } from "lang:threads";
 import { Shared } from "lang:sharing";
 import { Copyable } from "lang:capabilities";
 import { Endpoint as Port } from "./io";
+import { attr, native } from "lang:attributes";
 type Resume = (error: owned<Error | null>) => void;
+attr(native({runtime:"task.suspend", thread:"program", requires:"nothing", reenters:true,
+    fails:true, failslater:true, failsclose:true}), {
+    register: native({keeps:false,calls:["during"],accepts:"native"}),
+    detach: native({keeps:true,calls:["later"],accepts:"native"}),
+    live: native({keeps:true,calls:["later","repeated"],accepts:"native"})
+});
 declare function suspend(register: owned<(resume: owned<Resume>) => void>,
     detach: owned<() => void>, live: owned<() => boolean>): Task<void>;
 
@@ -88,16 +95,8 @@ test("closing on a worker wakes a sleeping owner before publishing the worker re
     const cwd = processApplication();
     endpointApplication(cwd);
     const directory = join(cwd, "node_modules/runtime-support/src");
-    for (const file of ["lib.ts", "lib.rules.json"]) copyFileSync(join(cwd,"src",file),join(directory,file));
+    copyFileSync(join(cwd,"src/lib.ts"),join(directory,"lib.ts"));
     writeFileSync(join(directory,"table.ts"),table);
-    writeFileSync(join(directory,"table.rules.json"),JSON.stringify({suspend:{
-        runtime:"task.suspend", thread:"program", requires:"nothing", reenters:true,
-        fails:true, failslater:true, failsclose:true, inputs:[
-            {keeps:false,calls:["during"],accepts:"native"},
-            {keeps:true,calls:["later"],accepts:"native"},
-            {keeps:true,calls:["later","repeated"],accepts:"native"}
-        ]
-    }}));
     writeFileSync(join(cwd,"src/names.ts"),products);
     writeFileSync(join(cwd,"src/main.ts"),source);
     const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);

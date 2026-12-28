@@ -159,10 +159,9 @@ export function main(): void {
     if (width("😀") !== 2 || width("x") !== 1) throw new Error("bad conversion");
 }
 `);
-    writeFileSync(join(cwd, "src/render.ts"), "export declare function width(value: string): uint32;");
-    writeFileSync(join(cwd, "src/render.rules.json"), JSON.stringify({
-        width: { thread: "any", requires: "nothing", fails: false, inputs: [{ keeps: false, escapes: "no" }] }
-    }));
+    writeFileSync(join(cwd, "src/render.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"any", requires:"nothing", fails:false}), {value:native({keeps:false, escapes:"no"})});
+export declare function width(value: string): uint32;`);
     assert.match(invoke(cwd, "build", 1), /CSHARP_LINK/);
     writeFileSync(join(cwd, "src/render.cs"), "public static class render { public static uint width(string value) => (uint)value.Length; }");
     invoke(cwd, "build", 0);
@@ -180,13 +179,14 @@ test("static operations with equal names use the declaring class even without a 
 export function main(): void {
     if (Left.read() !== 1 || Right.read() !== 2) throw new Error("wrong class");
 }`);
-    writeFileSync(join(cwd,"src/answer.ts"), `export declare class Left implements ImplicitlyCopyable { static read(): int32; }
+    const read = `attr(native({category:"value"}), {
+    read:native({thread:"any",requires:"nothing",fails:false})
+});`;
+    writeFileSync(join(cwd,"src/answer.ts"), `import { attr, native } from "lang:attributes";
+${read}
+export declare class Left implements ImplicitlyCopyable { static read(): int32; }
+${read}
 export declare class Right implements ImplicitlyCopyable { static read(): int32; }`);
-    const type = { category: "value" };
-    const op = { thread: "any", requires: "nothing", fails: false, inputs: [] };
-    writeFileSync(join(cwd,"src/answer.rules.json"), JSON.stringify({
-        Left: type, Right: type, "Left.read": op, "Right.read": op
-    }));
     writeFileSync(join(cwd,"src/answer.cs"), `public static class answer {
     public struct Left { public static int read() => 1; }
     public struct Right { public static int read() => 2; }
@@ -241,10 +241,9 @@ test("a native provider is linked by the restored project path and reports stabl
     writeFileSync(join(lib, "tsonic.json"), JSON.stringify({ name: "sample:", targets: ["csharp"] }));
     writeFileSync(join(lib, "provider.csproj"), `<Project Sdk="Microsoft.NET.Sdk">
         <PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>`);
-    writeFileSync(join(lib, "src/probe.ts"), "export declare function answer(): int32;");
-    writeFileSync(join(lib, "src/probe.rules.json"), JSON.stringify({
-        answer: { thread: "any", requires: "nothing", fails: false, inputs: [] }
-    }));
+    writeFileSync(join(lib, "src/probe.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"any",requires:"nothing",fails:false}));
+export declare function answer(): int32;`);
     writeFileSync(join(lib, "src/probe.cs"), "public static class probe { public static int answer() => 42; }");
     writeFileSync(join(cwd, "src/main.ts"), `import { answer } from "sample:probe";
 export function main(): void { if (answer() !== 42) throw new Error("provider"); }`);
@@ -277,10 +276,9 @@ export function main(): void {
     if (f("ab") !== 2 || through(width) !== 3 || through(second) !== 9) throw new Error("dispatch");
 }
 `);
-    writeFileSync(join(cwd, "src/render.ts"), "export declare function width(value: string): uint32;");
-    writeFileSync(join(cwd, "src/render.rules.json"), JSON.stringify({
-        width: { thread: "any", requires: "nothing", fails: false, inputs: [{ keeps: false, escapes: "no" }] }
-    }));
+    writeFileSync(join(cwd, "src/render.ts"), `import { attr, native } from "lang:attributes";
+attr(native({thread:"any", requires:"nothing", fails:false}), {value:native({keeps:false, escapes:"no"})});
+export declare function width(value: string): uint32;`);
     writeFileSync(join(cwd, "src/render.cs"), "public static class render { public static uint width(string value) => (uint)value.Length; }");
     invoke(cwd, "build", 0);
     execFileSync("dotnet", ["run", "--project", "Example.csproj"], { cwd, timeout: 30000 });

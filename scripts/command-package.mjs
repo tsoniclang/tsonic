@@ -27,13 +27,6 @@ export async function commandPackage(native) {
         if (sources.has(path)) throw new Error("Duplicate command source " + path);
         sources.set(path, path.endsWith(".ts") ? placed(path, data) : data);
     }
-    function declaration(path, bytes, rules) {
-        add(path, bytes);
-        if (!rules) return;
-        const stem = path.slice(0,-3);
-        add(stem + ".rules.json", JSON.stringify(rules));
-        links.add(stem);
-    }
     async function platform(path, file) {
         add(path, await readFile(join(root, "platform", file)));
     }
@@ -42,18 +35,23 @@ export async function commandPackage(native) {
     for (const [path, text] of shared) add(path, text);
     if (native) await platform("frontend/platform/bitcast.ts", "bitcast.ts");
     const { files, spec } = await portable();
-    const modules = new Map(spec.modules.map(row => [row.source, row.rules]));
+    const modules = new Set(spec.modules.map(row => row.source));
     for (const { path, bytes } of files) {
         const dest = "frontend/" + path;
         if (shared.has(dest)) continue;
         if (native && modules.has(path)) await platform(dest, posix.basename(path));
-        else declaration(dest, bytes, modules.get(path));
+        else {
+            add(dest, bytes);
+            if (modules.has(path)) links.add(dest.slice(0,-3));
+        }
     }
     const target = [];
-    await targetSources(root, (path, bytes, external) => target.push([path, bytes, external?.rules]), () => {});
-    for (const [path, bytes, rules] of target) {
+    await targetSources(root, (path, bytes, external) => target.push([path, bytes, external != null]), () => {});
+    for (const [path, bytes, external] of target) {
         const dest = "backend/" + path;
-        if (!shared.has(dest)) declaration(dest, bytes, rules);
+        if (shared.has(dest)) continue;
+        add(dest, bytes);
+        if (external) links.add(dest.slice(0,-3));
     }
     for (const folder of ["command","backend/command","backend/libraries"]) {
         const base = folder === "command" ? join(host, folder) : join(root, folder.slice(8));
@@ -64,10 +62,9 @@ export async function commandPackage(native) {
                     await platform(path, "backend/" + posix.basename(name));
                     continue;
                 }
-                if (name.endsWith(".rules.json")) continue;
             }
             const ending = native ? ".cs" : ".mjs";
-            if (!name.endsWith(".ts") && !name.endsWith(".rules.json") && !name.endsWith(ending)) continue;
+            if (!name.endsWith(".ts") && !name.endsWith(ending)) continue;
             add(path, await readFile(join(base,name)));
         }
     }
