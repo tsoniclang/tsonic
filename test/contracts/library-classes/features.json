@@ -229,5 +229,14 @@
                 }
             }
         }
-    ]
+    ],
+    "literalPair": {
+        "profile": "pattern",
+        "entry": "pattern/literal-1000.ts",
+        "before": "c92baec",
+        "after": "7b4d19a",
+        "calls": 1000,
+        "total": 500,
+        "measurement": "pattern/literal-1000.md"
+    }
 }
