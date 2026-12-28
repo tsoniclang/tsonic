@@ -23,7 +23,7 @@ function wrapper(symbols: Symbols, lines: mut<string[]>, row: Routine, result: T
     for (const id of row.inputs) args.add(forwarded(symbols, row, id));
     const type = symbols.spelling(typeName(result));
     const task = "global::System.Threading.Tasks.Task";
-    lines.add(`        var flow = new ${row.result.runner}();`);
+    lines.add(`        var flow = new ${symbols.spelling(row.result.runner)}();`);
     lines.add(`        try { return flow.Attach(${task}.FromResult(Ready${row.method}(${args.join(", ")}))); }`);
     lines.add(`        catch (${symbols.support("Fault")} ${symbols.taskFailure}) { return flow.Attach(${task}.FromException<${type}>(${symbols.taskFailure})); }`);
     lines.add("    }");
@@ -38,7 +38,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     let inputs = new Set<uint32>();
     if (row.captures.count !== 0) {
         environment(lines, row);
-        args.add(row.stackEnvironment ? `E${row.method} context` : "global::Tsonic.Runtime.Binding context");
+        args.add(row.stackEnvironment ? `E${row.method} context` : symbols.support("Binding") + " context");
     }
     for (const id of row.inputs) {
         inputs.add(id);
@@ -64,7 +64,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (row.directIterator) {
         let names: string[] = [];
         for (const id of row.inputs) names.add(forwarded(symbols, row, id));
-        lines.add(`        return ${typeName(row.result)}.Import(Items${row.method}(${names.join(", ")}));`);
+        lines.add(`        return ${symbols.spelling(typeName(row.result))}.Import(Items${row.method}(${names.join(", ")}));`);
         lines.add("    }");
         lines.add(`    private static global::System.Collections.Generic.IEnumerator<${row.result.item}> Items${row.method}(${args.join(", ")})`);
         lines.add("    {");
@@ -86,26 +86,26 @@ function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Se
     localsByType(symbols, lines, row, inputs);
     for (const id of row.inputs) {
         if (!row.kept.has(id)) continue;
-        const type = typeName(row.slots[id].type);
+        const type = symbols.spelling(typeName(row.slots[id].type));
         if (row.slots[id].mode === "") cell(symbols, lines, id, type, `input${id}`);
         else lines.add(`        ref ${type} ${symbols.slots[id]} = ref loan${id}.Value;`);
     }
-    for (const local of row.cells) lines.add(`        ${typeName(local.value)}? storage${local.key} = null;`);
+    for (const local of row.cells) lines.add(`        ${symbols.spelling(typeName(local.value))}? storage${local.key} = null;`);
     for (let i: uint32 = 0; i < row.captures.count; i += 1) {
         const index = row.captures[i];
         const slot = row.slots[index];
         const access = slot.mode === "in " ? "ref readonly" : "ref";
         if (row.stackEnvironment) {
-            lines.add(`        ${access} ${typeName(slot.type)} ${symbols.slots[index]} = ref context.f${i};`);
+            lines.add(`        ${access} ${symbols.spelling(typeName(slot.type))} ${symbols.slots[index]} = ref context.f${i};`);
             continue;
         }
         const suffix = slot.mode === "" ? "" : ".Value";
         if (row.kept.has(index)) {
             const source = `context.Data<E${row.method}>().f${i}`;
-            const hold = slot.mode === "" ? `global::Tsonic.Runtime.Loan.Of(() => ref ${source})` : source;
+            const hold = slot.mode === "" ? `${symbols.support("Loan")}.Of(() => ref ${source})` : source;
             lines.add(`        var loan${index} = ${hold};`);
         }
-        lines.add(`        ${access} ${typeName(slot.type)} ${symbols.slots[index]} = ref context.Data<E${row.method}>().f${i}${suffix};`);
+        lines.add(`        ${access} ${symbols.spelling(typeName(slot.type))} ${symbols.slots[index]} = ref context.Data<E${row.method}>().f${i}${suffix};`);
     }
 }
 
@@ -240,7 +240,7 @@ function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tr
     shared = append(parts, shared, lines);
     for (const item of tree.constants) {
         lines = [];
-        const type = typeName(item.type);
+        const type = symbols.spelling(typeName(item.type));
         lines.add(`    internal static class C${item.id}`);
         lines.add("    {");
         lines.add(`        internal static ${type} Storage;`);

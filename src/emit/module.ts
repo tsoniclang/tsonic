@@ -2,8 +2,8 @@ import { optionalName, selectNullable } from "./slots/nullable.js";
 import { ordinary } from "./slots/forms.js";
 import { localClosures } from "./slots/local-closure.js";
 import { Cleanup } from "@core/storage/layout";
-import { Assign } from "../tree/statement.js";
-import { Invoke } from "../tree/expression.js";
+import { Assign, ReleaseValue } from "../tree/statement.js";
+import { Environment, Invoke, View } from "../tree/expression.js";
 import { className } from "../layout/platform.js";
 import { SlotAccess } from "@program/reads/slot-access";
 import { rowAt, rowCount } from "@platform/list";
@@ -192,7 +192,10 @@ function instanceEntry(row: Routine, id: uint32): boolean {
         row.result.address || row.result.storage() || row.outcome !== null || row.cells.count !== 0) return false;
     if (!row.constructs && input.mode.isEmpty) return false;
     for (const item of row.nodes) {
-        if (is<Assign>(item) && is<Invoke>(item.value) && (!item.value.direct || item.value.native)) return false;
+        if (is<ReleaseValue>(item) && item.group !== null && !item.binding) return false;
+        if (!is<Assign>(item)) continue;
+        if (is<Environment | View>(item.value)) return false;
+        if (is<Invoke>(item.value) && (!item.value.direct || item.value.native || item.value.slot !== null)) return false;
     }
     return true;
 }

@@ -58,7 +58,9 @@ export function performs(plan: Plan, id: ActionId, routine: Routine): boolean {
     const root = base(plan.code.body, step.place);
     if (root !== null && routine.lent.has(root.position)) return false;
     const slot = whole(plan.code.body, step.place);
-    return slot === null || routine.slots[slot.position].type.listForm.isEmpty;
+    if (slot === null) return true;
+    const home = routine.slots[slot.position].type;
+    return home.listForm.isEmpty && !home.plainCollection();
 }
 
 function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<Routine>): void {

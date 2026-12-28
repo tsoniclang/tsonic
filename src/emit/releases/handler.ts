@@ -127,7 +127,7 @@ function singleClaim(plan: Plan, scope: ScopeId, routine: Routine): uint32 | nul
     let claim: uint32 | null = null;
     for (let i: uint32 = 0; i < routine.slots.count; i += 1) {
         const slot = routine.slots[i];
-        if (!slot.storage(scope.position) || routine.omitted.has(i)) continue;
+        if (!slot.storage(scope.position) || slot.type.plainCollection() || routine.omitted.has(i)) continue;
         if (claim !== null || slot.type.handle !== "Shared" || slot.type.ownsElements() || slot.type.policy !== null) return null;
         if (!isLocal(plan.code.body.slot(new Id<Slot>(i)))) return null;
         claim = i;

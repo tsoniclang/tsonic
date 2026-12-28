@@ -1,5 +1,5 @@
 import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
-import { CollectionCall, Invoke, Reference, type Expression, type Operand } from "../../tree/expression.js";
+import { Aggregate, Binary, Cast, CollectionCall, Invoke, Literal, Negated, NumericCall, Reference, type Expression, type Operand } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
 import { Assign, BeginScan, Scan, Break, Loop, If, IfEnded, Line, Return, Wait, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -22,6 +22,10 @@ function counts(row: Routine): Uint32Vector {
             uses(slots, 0, item);
             if (is<Wait>(item) && item.result !== null) slots.set(item.result, 0);
             if (is<Scan>(item)) slots.set(item.result, 0);
+            if (is<Loop>(item) && item.counter !== null) {
+                slots.set(item.counter.source, 0);
+                slots.set(item.counter.result, 0);
+            }
             for (const slot of slots) {
                 const count = seen.at(slot.key) + 1;
                 seen.replace(slot.key, count);
@@ -54,11 +58,20 @@ function transfer(row: Routine, slot: uint32, next: Statement): uint32 | null {
 // Only a value parameter may consume the snapshot directly. A loan
 // argument must still name the place originally chosen for it.
 function consumes(item: Statement, slot: uint32): boolean {
-    if (is<Return>(item)) return item.slot !== null && item.slot === slot;
     if (is<If>(item)) return is<Reference>(item.test) && item.test.slot === slot && direct(item.test);
     if (!is<Assign>(item) || item.bind || item.install || item.collect) return false;
     const value: borrow<Expression> = item.value;
     if (is<Reference>(value)) return value.slot === slot && direct(value);
+    if (is<Binary | NumericCall>(value)) {
+        if (!scalarOperand(value.left) || !scalarOperand(value.right)) return false;
+        return (is<Reference>(value.left) && value.left.slot === slot) ||
+            (is<Reference>(value.right) && value.right.slot === slot);
+    }
+    if (is<Cast | Negated>(value)) return is<Reference>(value.value) && value.value.slot === slot && direct(value.value);
+    if (is<Aggregate>(value) && value.armIndex !== null && value.items.count === 1) {
+        const only: borrow<Operand> = value.items[0];
+        return is<Reference>(only) && only.slot === slot && direct(only);
+    }
     if (!is<Invoke>(value) || value.callee !== null || value.native || !value.direct || value.slot !== null) return false;
     for (let i: uint32 = 0; i < value.arguments.count; i += 1) {
         const arg: borrow<Operand> = value.arguments[i];
@@ -67,6 +80,8 @@ function consumes(item: Statement, slot: uint32): boolean {
     for (const arg of value.arguments) if (is<Reference>(arg) && arg.slot === slot) return true;
     return false;
 }
+
+function scalarOperand(value: Operand): boolean { return is<Literal>(value) || direct(value); }
 
 function alias(row: Routine, item: Assign, next: Statement): uint32 | null {
     if (!is<Reference>(item.value) || !direct(item.value) || item.target === null) return null;
@@ -82,12 +97,12 @@ function fold(row: mut<Routine>, hits: Uint32Vector, left: uint32, right: uint32
     const id = first.target.slot;
     if (hits.at(id) !== 2) return;
     const next: borrow<Statement> = row.nodes[right];
-    if (is<Return>(next) && next.slot !== null && next.slot === id && !row.constructs && !row.iterator &&
-        (row.outcome ?? row.result).keyword === row.slots[id].type.keyword) {
-        let step: mut<Statement> = row.nodes[left];
-        if (is<Assign>(step)) step.returning = true;
+    if (is<If>(next) && is<Reference>(next.test) && next.test.slot === id && direct(next.test) &&
+        !first.fails && first.site === null && is<Binary | Negated>(first.value)) {
+        let test: mut<Statement> = row.nodes[right];
+        if (is<If>(test)) test.predicate = left;
         row.omitted.add(id);
-        skip.add(right);
+        skip.add(left);
         return;
     }
     const into = transfer(row, id, next);
@@ -192,7 +207,12 @@ function simplify(row: mut<Routine>): void {
         scans(row, block, skip);
         sequence(row, hits, block, skip);
     }
-    if (skip.count === 0) return;
+    if (skip.count !== 0) compact(row, skip);
+    operands(row, hits);
+    scalarTails(row);
+}
+
+function compact(row: mut<Routine>, skip: Set<uint32>): void {
     for (let block: uint32 = 0; block < row.blocks.count; block += 1) {
         let kept: uint32[] = [];
         let work = false;
@@ -204,6 +224,83 @@ function simplify(row: mut<Routine>): void {
         row.blocks[block].nodes = move(kept);
         row.blocks[block].work = work;
     }
+}
+
+// Once the right operand has been forwarded, a preceding plain copy
+// can be the left operand of the same expression. Stop at the first
+// instruction that still runs. Only direct value reads are movable.
+function operands(row: mut<Routine>, hits: Uint32Vector): void {
+    let skip = new Set<uint32>();
+    for (let block: uint32 = 0; block < row.blocks.count; block += 1) {
+        let next: uint32 | null = null;
+        for (let i = row.blocks[block].nodes.count; i > 0; i -= 1) {
+            const index = row.blocks[block].nodes[i - 1];
+            const item: borrow<Statement> = row.nodes[index];
+            if (is<Line>(item)) continue;
+            if (next !== null && is<Assign>(item) && item.target !== null && eligible(row, item)) {
+                const id = item.target.slot;
+                const use: borrow<Statement> = row.nodes[next];
+                if (hits.at(id) === 2 && is<Assign>(use) && is<Binary | NumericCall>(use.value)) {
+                    const source = alias(row, item, use);
+                    if (source !== null) {
+                        row.aliases.set(id, source);
+                        row.omitted.add(id);
+                        skip.add(index);
+                        continue;
+                    }
+                }
+            }
+            next = index;
+        }
+    }
+    if (skip.count !== 0) compact(row, skip);
+}
+
+// A shared result slot in distributed return tails can disappear only
+// when every touch belongs to a store immediately followed by its return.
+function pairs(row: Routine): Map<uint32, uint32> {
+    let result = new Map<uint32, uint32>();
+    const type = row.outcome ?? row.result;
+    for (const block of row.blocks) {
+        let last: uint32 | null = null;
+        for (const id of block.nodes) {
+            const item: borrow<Statement> = row.nodes[id];
+            if (is<Line>(item)) continue;
+            if (last !== null && is<Return>(item) && item.slot !== null) {
+                const first: borrow<Statement> = row.nodes[last];
+                if (is<Assign>(first) && !first.returning && first.target !== null &&
+                    first.target.slot === item.slot && type.keyword === row.slots[item.slot].type.keyword &&
+                    eligible(row, first)) result.set(last, id);
+            }
+            last = id;
+        }
+    }
+    return move(result);
+}
+
+function scalarTails(row: mut<Routine>): void {
+    if (row.constructs || row.iterator) return;
+    const tails = pairs(row);
+    if (tails.count === 0) return;
+    const touches = counts(row);
+    let matched = zeros(row.slots.count);
+    for (const pair of tails) {
+        const item: borrow<Statement> = row.nodes[pair.value];
+        if (!is<Return>(item) || item.slot === null) continue;
+        const hits = matched.at(item.slot) + 2;
+        matched.replace(item.slot, hits);
+    }
+    let skip = new Set<uint32>();
+    for (const pair of tails) {
+        let first: mut<Statement> = row.nodes[pair.key];
+        if (!is<Assign>(first) || first.target === null) continue;
+        const id = first.target.slot;
+        if (matched.at(id) !== touches.at(id)) continue;
+        first.returning = true;
+        row.omitted.add(id);
+        skip.add(pair.value);
+    }
+    if (skip.count !== 0) compact(row, skip);
 }
 
 function readOnly(row: Routine, item: Statement, slot: uint32): boolean {

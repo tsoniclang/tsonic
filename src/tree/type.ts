@@ -27,6 +27,11 @@ export class Type implements ImplicitlyCopyable {
     retainedElement: boolean;
     textElement: boolean;
     ownsElements(): boolean { return this.retainedElement; }
+    // PlainItems, ScalarKey and TextKey have no end. A collection
+    // can require an addressable home without a release at scope exit.
+    plainCollection(): boolean {
+        return (this.block || this.table) && !this.retainedElement && this.policy === null;
+    }
     smallElement: boolean;
     handle: string;
     cross: boolean;

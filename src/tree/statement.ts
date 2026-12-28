@@ -81,11 +81,13 @@ export class Continue implements ImplicitlyCopyable { constructor() {} }
 export type Condition = IfFlag | When | IfReleaseFailed | RememberFailure | SelectCase | IfEnded;
 
 export class If {
+    predicate: uint32 | null;
     invert: boolean;
     readonly test: Expression | Condition;
     readonly yes: uint32;
     readonly no: uint32 | null;
     constructor(test: owned<Expression | Condition>, yes: uint32, no: uint32 | null) {
+        this.predicate = null;
         this.invert = false;
         this.test = move(test);
         this.yes = yes;

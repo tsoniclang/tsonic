@@ -7,7 +7,8 @@ export function openStorage(routine: mut<Routine>, scope: uint32): boolean {
     let count = routine.slots.count;
     while (count !== 0) {
         count -= 1;
-        if (!routine.omitted.has(count) && routine.slots[count].storage(scope)) slots.add(count);
+        const home = routine.slots[count];
+        if (!routine.omitted.has(count) && home.storage(scope) && !home.type.plainCollection()) slots.add(count);
     }
     if (slots.count === 0) return false;
     const body = routine.child();

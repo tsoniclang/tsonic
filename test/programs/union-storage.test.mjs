@@ -457,25 +457,26 @@ test("one read input accepts both a counted buffer and a fixed array", () => {
     const code = run(`function head(x: int32[]): int32 { return x[0]; }
 function add(x: mut<int32[]>): void { x.add(9); }
 export function main():void {
-    let data:int32[] = [];
-    add(data);
-    let y:int32[] = [4,5];
-    let k:int32 = 0;
+    let data:int32[] = []; add(data);
+    let y:int32[] = [4,5]; let k:int32 = 0;
     for (const i of y) k += i;
     if(head(data)!==k || head(y)!==4) throw new Error("calls");
-}
-`);
+}`);
     assert.match(code, /ReadOnlySpan<int>/);
     assert.match(code, /ListBlock<int,/);
     assert.match(code, /int\[\]/);
+    assert.match(code, /for \(uint scan\d+ = 0, extent\d+ = /);
+    assert.doesNotMatch(code, /\bdata\.End\(\)/);
 });
 
 test("nested ready calls use direct entries and return the computed result", () => {
     const code = run(`async function seed():Task<int32> { return 5; }
 async function nested():Task<int32> { const n = await seed(); return n+1; }
-export async function main():Task<void> { const a = await nested(); if (a!==6) throw new Error("await"); }
-`);
-    assert.match(code, / = Ready\d+\(\);/);
+export async function main():Task<void> { const a = await nested(); if (a!==6) throw new Error("await"); }`);
+    assert.match(code, /int seed\(\)\s*\{\s*return 5;/);
+    assert.match(code, /int nested\(\)[\s\S]*?M0\.seed\(\);/);
+    assert.match(code, /M0\.nested\(\);/);
+    assert.doesNotMatch(code, /Job<int, [^\n]+> (?:seed|nested)\(/);
     assert.doesNotMatch(code, /await .*\.Wait\(this\)/);
     assert.doesNotMatch(code, /Job<[^;\n]*> v\d+ = default!|\bv\d+\.End\(\);/);
 });
@@ -489,8 +490,7 @@ test("R7 R12 keep function, argument and local spelling and pass scalar literals
 export function main():void {
     const result = doWork(3, 5);
     if (result !== 12) throw new Error("names");
-}
-`);
+}`);
     assert.match(code, /int doWork\(int @event, int taskID\)/);
     assert.match(code, /\btotalScore =/);
     assert.match(code, /\bv3 =/);

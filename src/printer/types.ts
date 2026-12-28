@@ -100,9 +100,20 @@ export class Symbols {
 
     spelling(name: string): string {
         const prefix = "global::Tsonic.Runtime.";
-        if (!name.startsWith(prefix) || name.contains("<")) return name;
-        const simple = name.replaceAll(prefix, "");
-        return simple.contains(".") ? name : this.support(simple);
+        if (!this.runtime || !name.contains(prefix)) return name;
+        const parts = name.split(prefix);
+        let result = parts[0];
+        for (let i: uint32 = 1; i < parts.count; i += 1) {
+            const part = parts[i];
+            let id = "";
+            for (const code of part) {
+                if (code === 60 || code === 62 || code === 44 || code === 91 || code === 63) break;
+                id += string.fromCode(code) ?? "";
+            }
+            if (id.contains(".") || this.hidden.has(id) || this.scope.has(id)) result += prefix;
+            result += part;
+        }
+        return result;
     }
 
     product(id: uint32): string {

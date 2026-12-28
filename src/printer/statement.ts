@@ -165,7 +165,12 @@ function branch(symbols: Symbols, row: Routine, value: If): string {
     if (is<SelectCase>(test)) return `if (case${test.scope} ${op} ${test.number}) {`;
     if (is<IfEnded>(test)) return advance(symbols, row, test);
     if (is<Condition>(test)) return selection(test);
-    const text = expression(symbols, test, "");
+    let text = "";
+    if (value.predicate !== null) {
+        const step: borrow<Statement> = row.nodes[value.predicate];
+        if (!is<Assign>(step)) throw new Error("Missing scalar predicate");
+        text = expression(symbols, step.value, "");
+    } else text = expression(symbols, test, "");
     return value.invert ? `if (!(${text})) {` : `if (${text}) {`;
 }
 
@@ -249,8 +254,9 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     }
     const native = target !== null && !target.constant && target.fields.count === 0 && symbols.lists.has(target.slot);
     if (target !== null && native && value.install && is<DefaultValue>(value.value)) return `${operand(symbols, target)} = [];`;
-    if (!native && value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
-    if (!native && value.install) return expression(symbols, value.value, site) + ".End();";
+    const plain = target !== null && !target.constant && target.fields.count === 0 && row.slots[target.slot].type.plainCollection();
+    if (!native && !plain && value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
+    if (!native && !plain && value.install) return expression(symbols, value.value, site) + ".End();";
     const left = target === null ? "" : operand(symbols, target);
     const right = assignedValue(symbols, value, site);
     const prefix = value.returning ? "return " : target === null ? "" : left + (value.bind ? " = ref " : " = ");
