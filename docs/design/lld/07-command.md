@@ -384,7 +384,8 @@ system and architecture. No consumer installs a partial service.
 
 In configure register the selected system with plan.system before source
 collection. In `command/target.ts` use the same selection as the native
-descriptions. Read CARGO_BUILD_TARGET through node:process. If absent,
+descriptions. Read CARGO_BUILD_TARGET and RUSTC through the environment()
+view of node:process. A missing value comes back as null. If the target is absent,
 run the compiler selected by RUSTC, defaulting to rustc, with the single
 argument -vV in the project folder. Use node:child_process without a
 shell. Require success and read the host field. This early step needs no
