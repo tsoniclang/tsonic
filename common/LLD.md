@@ -868,3 +868,18 @@ common:host-failure. Never throw back across a worker post or offer
 this error to a listener. A retired handle with no writer needs no
 delivery. Check interruption, coalescing, broken pipe, resource
 failure, invalid counts and a late post after retirement.
+
+### Pending reference questions
+
+Index just the tickets of pending waits with a reference question.
+Insert at subscription. Remove on first signal or unsignalled retirement,
+including entry failure. Keep the sole question with its subscription.
+At idle, snapshot only those numbers in registration order. An empty
+index returns no list. Take no new post list for an empty inbox either.
+Do not traverse waits or allocate a snapshot for a timer-only turn.
+
+Check membership before borrowing each question. Take a shared copy,
+unlock for the call and check membership again. A changed revision or
+newly ready work requires another turn before sleep. Check cancellation
+and replacement inside a question, signal during entry and failed entry.
+Count scans and snapshots with 10,000 timers over 10,000 idle decisions.
