@@ -396,9 +396,8 @@ function assignment(node) {
 
 // A constructed output belongs to the target. A binding that can be
 // redirected to an input cannot be used as evidence of fresh storage.
-function constructedHere(checker, expr, name, declaration) {
-    if (!constructible.has(name) || !ts.isIdentifier(expr) || !declaration || !ts.isPropertyDeclaration(declaration)) return false;
-    if (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly) return false;
+function freshLocal(checker, expr, name) {
+    if (!constructible.has(name) || !ts.isIdentifier(expr)) return false;
     const symbol = checker.getSymbolAtLocation(expr);
     const row = symbol?.valueDeclaration;
     if (!row || !ts.isVariableDeclaration(row) || !row.initializer || !ts.isNewExpression(row.initializer)) return false;
@@ -408,6 +407,16 @@ function constructedHere(checker, expr, name, declaration) {
         return ts.forEachChild(part, rebound);
     }
     return !rebound(row.parent.parent.parent);
+}
+
+function constructedHere(checker, expr, name, declaration) {
+    return declaration && ts.isPropertyDeclaration(declaration) &&
+        !(ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Readonly) && freshLocal(checker, expr, name);
+}
+
+function registration(checker, node, expr, name, key) {
+    return name === "Providers" && (key === "operation" || key === "adapter") &&
+        ts.isCallExpression(node.parent) && node.parent.expression === node && freshLocal(checker, expr, name);
 }
 
 function checkMember(checker, node, expr, key, fail) {
@@ -424,7 +433,9 @@ function checkMember(checker, node, expr, key, fail) {
             fail(node, "private member " + label);
         } else if (!permitted && !declared) fail(node, "unknown member " + label);
         else if (declared && ts.isMethodDeclaration(declared) && declared.parameters.some(p =>
-            p.name.getText() === "this" && p.type?.getText().startsWith("mut<"))) fail(node, "write through " + label);
+            p.name.getText() === "this" && p.type?.getText().startsWith("mut<")) && !registration(checker, node, expr, name, key)) {
+            fail(node, "write through " + label);
+        }
     }
 }
 

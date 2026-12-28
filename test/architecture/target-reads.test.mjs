@@ -43,6 +43,19 @@ test("candidate providers may index bodies without writing rows or building slot
     assert.throws(() => check(reader + "return new SlotSpace(program, list); }"), /cannot construct SlotSpace/);
 });
 
+test("only a fresh local Providers can register candidate operations and adapters", () => {
+    const reader = `
+        import { Providers } from "@program/targets/selection/providers";
+        export function add(input: Providers, body, id, source, external) {
+            let local = new Providers();
+    `;
+    check(reader + "local.operation(body, id, source); local.adapter(external, source); }");
+    for (const line of ["input.adapter(external, source);", "const alias = local; alias.operation(body, id, source);",
+        "local = input; local.adapter(external, source);", "const method = local.operation;"]) {
+        assert.throws(() => check(reader + line + "}"), /write through Providers/);
+    }
+});
+
 test("part 24 follows type-only imports, relative dependencies and re-exports", () => {
     assert.throws(() => check('import type { Result } from "./barrel.js";', [
         ["emit/barrel.ts", 'export { Facts as Result } from "@core/bodies/verified";']
