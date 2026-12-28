@@ -24,7 +24,7 @@ bridge/io. Select open from bridge/transfer for the descriptor consumer.
 The source paths are relative to the Rust producer.
 Use the same roots for checking the emitted export list. The separate
 [network selection](../platform-rust/network-service.md) in `network.mjs`
-serves the network trials until its suppliers pass together.
+supplies the project roots and private readers for resolution and sockets.
 
 ## Staging
 
@@ -78,7 +78,7 @@ first directory keyed by `linux` or `macos` to the second build's
 `stageService` method. This places the generated files beside this
 design. Keep both directories separate from the producer.
 
-On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-directory --with-terminal --with-process --with-endpoints`
+On each system run `node test/contracts/platform/together.mjs SERVICE OUTSIDE NEW_DIRECTORY --with-directory --with-terminal --with-process --with-endpoints --with-network`
 from the repository root with the service and independently built
 outside library. A failure in either form blocks release.
 
@@ -165,3 +165,24 @@ for signalSource is bound only in the producer application, from the
 common process/native-code leaf, and never crosses the boundary.
 Check the generated paths, names and origins through the ordinary
 compiler and writer. Put the author inputs outside the release list.
+
+## Installed network checks
+
+Select the network modules with the other operations. Reuse the same
+Endpoint, Lease and terminal failure paths. Give AddressData and PacketData
+one public producer alias each. Install network/types and bridge/values
+from the pinned platform. Copy the author’s consumer modules from
+platform-rust/consumer into the private producer. Put only the selected
+sources and generated readers into the service. Keep network/types public
+and bridge/values private.
+
+In `test/contracts/platform/loopback.mjs` check all selected network roots
+in the linked and shared forms. Use the loopback interface, numeric host
+and local reverse lookup, ephemeral ports and bounded waits. Exercise
+connection establishment, peer names, acceptance before and after a
+connection, half-close, packet transfer with and without a destination,
+a null receive, buffer observation and each option case. Use an invalid
+group family for the membership rejection without joining a group.
+Make no external connections. Close every endpoint even on failure.
+Compare installed exports with the ordinary network modules. Retain the
+deterministic conversion tests for their independent edge cases.
