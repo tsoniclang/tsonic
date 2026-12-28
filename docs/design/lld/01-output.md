@@ -28,6 +28,7 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
         access.ts             scope of a borrowed place
         code.ts               expressions and functions
         enum.ts               enums, their loans and the functions for their arms
+        foreign.ts            native path, type arguments and the single acknowledged invocation
         frame.ts              caller storage and direct frame creation
         module.ts             the use lines and the order of the items
         names.ts              the final name of each binding

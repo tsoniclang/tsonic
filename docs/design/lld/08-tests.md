@@ -390,3 +390,7 @@ Every handwritten native file, including tests, requires a recorded decision fro
 ## Fixed symbol boundary
 
 Check the exact authorized attribute in the approved site list. Inspect the original Rust function, forwarding call, argument order and absence of a second export. Cover zero and several arguments, signed and unsigned scalars, an ordinary internal caller, duplicate symbols and an incompatible signature. Exercise the dynamic symbols from outside the generated crate. Compare the optimized instructions before and after isolation.
+
+## Native invocation boundary
+
+Inspect an unsafe declaration with a source premise and a safe declaration with the same premise. Require exactly one private invocation for the former. Verify a converted argument and a temporary live through the call, outside its unsafe expression. A missing premise or unknown declaration safety fails at the link. Keep the thread and caller checks. The command and selection groups check the private import, the invocation and the ordinary calls. Maintain the exact approved site under row 24.
