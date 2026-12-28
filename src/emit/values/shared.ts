@@ -13,7 +13,7 @@ import { concat } from "../../platform/format.js";
 import { Method, AtomicMethod, Builtin, type Expression } from "../../tree/expression.js";
 import type { Tree } from "../../tree/tree.js";
 
-function order(value: MemoryOrder): string {
+export function order(value: MemoryOrder): string {
     if (value.same(relaxed)) return "Relaxed";
     if (value.same(acquire)) return "Acquire";
     if (value.same(release)) return "Release";

@@ -1,3 +1,5 @@
+import { MachineTarget, SliceAction } from "@core/operations/machine";
+import { machineCall } from "../../machine/call.js";
 import { viewPath } from "../../layout/view.js";
 import { roleAcknowledged } from "@core/storage/origin";
 import { releasedElement } from "@program/types/type-contents";
@@ -74,6 +76,7 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
     }
     let args = argumentsOf(tree, ending, program, code, id);
     if (args === null) return null;
+    if (is<MachineTarget>(target)) return machineCall(tree, ending, program, id, args);
     const fails = plainTable(program, frame.layout, code, row)
         ? null : frame.layout.selection.failures.operation(program, frame.uses.body, id);
     if (is<SlotTarget>(target)) {
@@ -147,7 +150,8 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
             const value = taken(tree, frame, program, input);
             if (value === null) return null;
             const slot = code.body.slot(input);
-            if (i === 0 && is<BuiltInTarget>(target) && (target.operation.same(builtPart) || target.operation.same(builtPartToChange))) {
+            if (i === 0 && ((is<BuiltInTarget>(target) && (target.operation.same(builtPart) || target.operation.same(builtPartToChange))) ||
+                (is<MachineTarget>(target) && is<SliceAction>(target.operation)))) {
                 args.append(sliceBase(tree, program, slot, value));
             } else if (!waits && frame.uses.walks.source(input) === null && pointer(program, slot.type, slot.content, frame.layout)) {
                 const place = tree.dereference(value);

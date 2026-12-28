@@ -1,3 +1,4 @@
+import { MachineTarget } from "@core/operations/machine";
 import type { OperationId } from "@core/operations/operation";
 import { callableType } from "../../layout/deliveries.js";
 import { readPassing, type TypeId } from "@types/rows/type-rows";
@@ -65,6 +66,7 @@ export function argument(tree: mut<Tree>, frame: Frame, program: Program, code: 
     const target = at.call.target;
     const row = program.value(at.id);
     if (is<ScalarConstant | AbsentConstant>(row)) return constant(tree, new Forms(program, frame.layout), at.id);
+    if (is<MachineTarget>(target)) return constant(tree, new Forms(program, frame.layout), at.id);
     if (is<BuiltInTarget>(target)) {
         if (at.index === 1 && is<TextConstant>(row)) {
             const scalar = scalarNeedle(target.operation, row.value);

@@ -1,3 +1,5 @@
+import { Instruction } from "../machine/instruction.js";
+import { machineExpression } from "../machine/write.js";
 import { beginInvocation, functionItem, jobEnd, adapterStart, adapterInputs, adapterArguments, adapterEnd, beginTask, openCall, closeCall, taskResult } from "./types.js";
 import { atomicEnd, addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
@@ -25,6 +27,7 @@ export function printExpression(out: mut<Writer>, tree: Tree, id: Id<Expression>
 }
 export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagate: boolean): void {
     const row = tree.expressions.at(id);
+    if (is<Instruction>(row)) return machineExpression(out, tree, row, propagate);
     if (is<VerifiedAccess>(row)) {
         if (out.access) return plain(out, tree, row.value, propagate);
         out.openGroup();
@@ -577,7 +580,7 @@ function detached(out: mut<Writer>, tree: Tree, row: Detached): void {
     expression(out, tree, row.value);
     out.text(" }");
 }
-function atomic(out: mut<Writer>, tree: Tree, row: AtomicMethod): void {
+export function atomic(out: mut<Writer>, tree: Tree, row: AtomicMethod): void {
     if (row.pointer && row.name !== "store") out.text("core::ptr::NonNull::new(");
     out.text("(");
     expression(out, tree, tree.expressions.item(row.inputs, 0));

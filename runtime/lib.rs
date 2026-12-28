@@ -11,6 +11,8 @@ pub mod number;
 mod small;
 #[path = "storage/place.rs"]
 pub mod place;
+#[path = "storage/machine.rs"]
+pub mod machine;
 #[path = "storage/space.rs"]
 mod space;
 #[path = "async/start.rs"]

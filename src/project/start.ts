@@ -8,6 +8,13 @@ import type { Layout } from "../layout/layout.js";
 import { Start } from "../tree/item.js";
 
 export function startModule(program: Program, main: InstanceId, layout: Layout): Start {
+    const selected = layout.selection;
+    const wrapper = selected.driver.start;
+    if (wrapper !== null) {
+        const item = layout.routines.at(wrapper);
+        const body = selected.bodies.instance(wrapper);
+        return new Start(item.scope(), item.name, selected.failures.body(body), "plain");
+    }
     const instance: borrow<Instance> = program.instance(main);
     const item = layout.routines.at(main);
     const tasks = layout.needsLoop(main.position);

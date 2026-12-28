@@ -40,15 +40,11 @@ function effects(item: mut<Item>, input: Form, position: uint32, subject: string
 }
 
 function safety(item: mut<Item>, docs: string): void {
-    const parts = ("\n" + docs).split("\n# Safety\n");
-    if (parts.count < 2 || parts[1].split("\n# ")[0].trim().isEmpty) {
-        item.link.unsafe = true;
-        const obligation = "The caller must establish safety on the calling thread for this operation, retained values and later uses of its result.";
-        item.facts.add(new Fact("whole", 0, "requires", "text", item.id + ": " + obligation + " " + docs));
-        return;
-    }
     item.link.unsafe = true;
-    item.facts.add(new Fact("whole", 0, "requires", "text", item.id + ": " + parts[1].split("\n# ")[0].trim()));
+    const parts = ("\n" + docs).split("\n# Safety\n");
+    const text = parts.count < 2 ? "" : parts[1].split("\n# ")[0].trim();
+    if (text.isEmpty) item.whole("requires", "required");
+    else item.facts.add(new Fact("whole", 0, "requires", "text", text));
 }
 
 function carries(forms: Forms, result: Form, input: Form, receiver: boolean): boolean {
