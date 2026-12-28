@@ -113,8 +113,8 @@ a closed peer, handoff on upgrade and cancellation while waiting.
 ## 4. WebSocket wire bytes
 
 Request sixteen system bytes through `common:random.fillRandom` for
-each opening nonce. Keep the WebSocket accept computation in the
-existing digest provider. Use the §1 request and handoff. Pass the
+each opening nonce. Use the WebSocket accept computation in
+§7. Use the §1 request and handoff. Pass the
 bytes past the 101 response into the frame decoder exactly once.
 
 For each outgoing text, binary, pong or close frame, obtain an
@@ -150,7 +150,7 @@ attach listeners first. Give the single socket task to
 while connecting. Closing before the queued start suppresses the
 handshake. Closing during it takes and calls that function once outside
 the guard. Abort the connection and queue the failed-opening event
-even if cancellation fails. Do not wait for name resolution or a digest
+even if cancellation fails. Do not wait for name resolution
 to observe a closed socket.
 
 On opening, discard the stop function without calling it. From then
@@ -182,3 +182,22 @@ close must not deliver a second failure. There is no independent reader
 stop function, task slot or timer. Check release before the first
 write, while connecting, during an informational callback, during
 `response()` and while reading the handed-off body.
+
+## 7. WebSocket opening proof
+
+The only digest here is the accept value for the protocol opening in
+[RFC 6455 §4.1](https://www.rfc-editor.org/rfc/rfc6455#section-4.1).
+Give `common:network/accept.webSocketAccept` the exact base64 key sent
+in the request. Append the protocol GUID as text. Take SHA-1 over
+these ASCII bytes, then use the existing padded base64 encoder on the
+twenty result bytes. Require the same value in exactly one accept
+field. This check establishes protocol agreement. It does not verify
+the peer's identity.
+
+Keep the digest private to this operation. Follow
+[RFC 3174 §§4–6](https://www.rfc-editor.org/rfc/rfc3174#section-6.2).
+Append one set bit, zeros and the original bit count in eight bytes.
+Count padding in uint64. Use big-endian words, a circular sixteen-word
+schedule and wrapping uint32 arithmetic. The opening needs no crypto
+provider or target call. Include the RFC 6455 §1.3 example, an altered
+key, duplicate accept fields and a wrong digest in the joint run.
