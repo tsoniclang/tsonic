@@ -25,7 +25,8 @@ attr(native({ binds: heldFile, thread: "any", requires: "nothing", fails: true, 
     { lease: native({ escapes: "result" }) });
 export declare function file(lease: Lease): borrow<File, lease>;
 
-attr(native({ binds: numberOf, thread: "any", requires: "nothing", fails: false, reenters: false }));
+attr(native({ binds: numberOf, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { lease: native({ escapes: "no" }) });
 export declare function descriptor(lease: Lease): int32;
 
 attr(native({ binds: stream, thread: "any", requires: "nothing", fails: true, reenters: false }));

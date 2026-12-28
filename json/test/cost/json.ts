@@ -1,3 +1,4 @@
+import { byteCount } from "common:text";
 import { parse, stringify } from "@tsonic/json";
 import { readFileSync } from "node:fs";
 import { hrtime, stdout } from "node:process";
@@ -29,7 +30,7 @@ export async function bench(name: string): Task<void> {
         for (let i: uint32 = 0; i < 20000; i += 1) {
             const value = stringify<Item>(item);
             if (value !== text) throw new Error("item text");
-            total += value.byteCount;
+            total += value.byteCount();
         }
     } else if (name === "parseList") {
         for (let i: uint32 = 0; i < 256; i += 1) {
@@ -41,7 +42,7 @@ export async function bench(name: string): Task<void> {
         for (let i: uint32 = 0; i < 256; i += 1) {
             const value = stringify<Item[]>(list);
             if (value !== document) throw new Error("list text");
-            total += value.byteCount;
+            total += value.byteCount();
         }
     } else throw new Error("unknown JSON case");
     stdout().write(`${hrtime() - start} ${total}\n`);

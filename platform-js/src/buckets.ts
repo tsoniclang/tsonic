@@ -5,11 +5,11 @@ import { KeyIndex as EngineIndex } from "./native/buckets.js";
 // lookup returns null. No iterator, payload release or table order here.
 attr(native({ binds: EngineIndex, category: "owner", release: "platform", types: [{ takes: "any", storage: "stored" }] }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    len: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
-    find: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
-    set: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    remove: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
-    clear: native({ thread: "any", requires: "nothing", fails: false, reenters: false })
+    len: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    find: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    set: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    remove: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    clear: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false })
 });
 export declare class KeyIndex<K extends string | boolean | int8 | uint8 | int16 | uint16 |
     int32 | uint32 | int64 | uint64 | int128 | uint128> {

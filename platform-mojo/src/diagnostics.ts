@@ -2,9 +2,9 @@ import { attr, native } from "lang:attributes";
 import { Fault as NativeFault, fault as nativeFault, claim as nativeClaim, damaged as fatal, stack as trace } from "./native/diagnostics.mojo";
 
 attr(native({ binds: NativeFault, category: "owner", release: "platform" }), {
-    kind: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
-    code: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
-    name: native({ thread: "any", requires: "nothing", fails: false, reenters: false })
+    kind: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    code: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    name: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false })
 });
 export declare class Fault {
     private constructor();

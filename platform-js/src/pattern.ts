@@ -3,8 +3,8 @@ import { attr, native } from "lang:attributes";
 // Dynamic construction owns its engines. A call retains no input or cursor.
 attr(native({ binds: HostEngine, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    test: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    search: native({ thread: "any", requires: "nothing", fails: true, reenters: false })
+    test: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    search: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: true, reenters: false })
 });
 export declare class Engine {
     constructor(pattern: string, flags: string);

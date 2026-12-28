@@ -42,8 +42,8 @@ export declare function scope(body: (s: Group) => void): void;
 // only for reentry. Another execution waits until the grant is returned.
 attr(native({ binds: NativeLock, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    enter: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    leave: native({ thread: "any", fails: false, reenters: false,
+    enter: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    leave: native({ receiver: { escapes: "no" }, thread: "any", fails: false, reenters: false,
         requires: { text: "Release this execution's current grant once after its last use." } })
 });
 export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
@@ -56,11 +56,11 @@ export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
 // failing returns hold it again. Notifications are never stored.
 attr(native({ binds: NativeWaitSet, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
-    wait: [native({ thread: "any", fails: true, reenters: false,
+    wait: [native({ receiver: { escapes: "no" }, thread: "any", fails: true, reenters: false,
         requires: { text: "Hold the current grant with no content loans." } }),
         { lock: native({ escapes: "no" }) }],
-    notifyOne: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
-    notifyAll: native({ thread: "any", requires: "nothing", fails: false, reenters: false })
+    notifyOne: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    notifyAll: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false })
 });
 export declare class WaitSet implements Unsafe<Send>, Unsafe<Sync> {
     constructor();

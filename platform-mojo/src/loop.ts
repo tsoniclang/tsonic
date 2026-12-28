@@ -10,10 +10,10 @@ import { Allocation } from "./allocation";
 attr(native({ binds: NativeExecutor, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", fails: true, reenters: false,
         requires: { text: "Create one executor for this driver entry. Close it before thread retirement." } }),
-    enter: [native({ thread: "any", fails: true, reenters: true,
+    enter: [native({ receiver: { escapes: "no" }, thread: "any", fails: true, reenters: true,
         requires: { text: "Enter on the owning thread once. Drain work before returning." } }),
         { body: native({ executor: "receiver", keeps: false, calls: ["during"], accepts: "passes" }) }],
-    close: native({ thread: "any", fails: true, reenters: true,
+    close: native({ receiver: { escapes: "no" }, thread: "any", fails: true, reenters: true,
         requires: { text: "Retire this executor once, after its last entry and all pending work." } })
 });
 export declare class Executor implements ThreadBound {
@@ -38,7 +38,7 @@ export const executor = new ExecutorScope();
 // An abandoned reservation rolls back and wakes contenders. An occupied
 // reservation carries only the stable identity, without a registry lock.
 attr(native({ binds: NativeReservation, category: "owner", release: "platform", types: [{ takes: "any", storage: "pending" }, { takes: "any", storage: "pending" }] }), {
-    current: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
+    current: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
     publish: [native({ thread: "any", fails: false, reenters: false,
         requires: { text: "Publish into this vacant scope only. Retire the identity in the supplied job exactly once." } }),
         { retire: native({ keeps: true, calls: ["later"], accepts: "native" }) }]
@@ -52,7 +52,7 @@ export declare class Reservation<H, T> implements ThreadBound {
 // Detached readers can outlive the main thread. Once published, this
 // root remains valid until process exit and has no retirement job.
 attr(native({ binds: NativeProcessReservation, category: "owner", release: "platform", types: [{ takes: "any", storage: "pending" }, { takes: "any", storage: "pending" }] }), {
-    current: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
+    current: native({ receiver: { escapes: "no" }, thread: "any", requires: "nothing", fails: false, reenters: false }),
     publish: native({ thread: "any", fails: false, reenters: false,
         requires: { text: "Publish a process-lifetime allocation once into this vacant process slot." } })
 });
@@ -65,11 +65,14 @@ export declare class ProcessReservation<H extends Send & Sync, T extends Send & 
 // A key names one closed type. Use it only inside its actual scope.
 // On thread or executor shutdown invoke the jobs in reverse publication order.
 attr(native({ binds: reserve_process, thread: "any", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
-    types: [{ takes: "any" }, { takes: "any" }] }));
+    types: [{ takes: "any" }, { takes: "any" }] }),
+    { scope: native({ escapes: "no" }) });
 export declare function reserve<H extends Send & Sync, T extends Send & Sync>(scope: ProcessScope, key: uint32): ProcessReservation<H, T>;
 attr(native({ binds: reserve_thread, thread: "any", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
-    types: [{ takes: "any" }, { takes: "any" }] }));
+    types: [{ takes: "any" }, { takes: "any" }] }),
+    { scope: native({ escapes: "no" }) });
 export declare function reserve<H, T>(scope: ThreadScope, key: uint32): Reservation<H, T>;
 attr(native({ binds: reserve_executor, thread: "program", executor: "caller", requires: { text: "Use the unique closed type key with the same header, payload and cleanup in this scope." }, fails: true, reenters: false,
-    types: [{ takes: "any" }, { takes: "any" }] }));
+    types: [{ takes: "any" }, { takes: "any" }] }),
+    { scope: native({ escapes: "no" }) });
 export declare function reserve<H, T>(scope: ExecutorScope, key: uint32): Reservation<H, T>;
