@@ -1,5 +1,6 @@
 import { Environment } from "System";
 import { Directory } from "System.IO";
+import { processNumber as hostProcessNumber } from "./host/process";
 
 export function programArguments(): string[] {
     const args = Environment.GetCommandLineArgs();
@@ -26,3 +27,14 @@ export function abortProgram(): never {
 export function finishProgram(code: int32): never {
     Environment.Exit(code);
 }
+
+export function processNumber(parent: boolean): int32 {
+    if (parent) return hostProcessNumber(true);
+    return Environment.ProcessId();
+}
+
+export {
+    identityNumber, groupNumbers, signalProcess, fileMask, accountNumber, setNumber,
+    setSupplementary, initializeGroups, resourceNumbers, addressLimit, signalSource, taskSnapshot
+} from "./host/process";
+export type { Resources, TaskInfo } from "./host/process";
