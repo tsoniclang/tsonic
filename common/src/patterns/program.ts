@@ -1,3 +1,7 @@
+import { required } from "./properties";
+import { Map } from "../collections";
+import { find } from "../text/search";
+
 // Translation owns no search position. Every link is an alternative index.
 export class Range {
     readonly low: uint32;
@@ -12,10 +16,12 @@ export class Range {
 export class Predicate {
     // d, s, w or the spelling between the braces of a Unicode property.
     readonly name: string;
+    readonly offset: uint32;
     readonly negative: boolean;
 
     constructor(name: string, negative: boolean) {
         this.name = name;
+        this.offset = name === "s" || name === "w" || name === "d" ? 0 : required(name);
         this.negative = negative;
     }
 }

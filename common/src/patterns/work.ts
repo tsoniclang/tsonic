@@ -1,9 +1,9 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
-import { Position } from "lang:text";
+import { Copy } from "lang:capabilities";
+import { Position } from "../text/positions";
 
 // Pending actions link to their continuations by one-based index. A retry
 // keeps a link even after the preferred path has taken its actions.
-export class Span implements ImplicitlyCopyable {
+export class Span implements Copy {
     readonly start: Position;
     readonly end: Position;
 
@@ -13,7 +13,7 @@ export class Span implements ImplicitlyCopyable {
     }
 }
 
-export class Enter implements ImplicitlyCopyable {
+export class Enter implements Copy {
     readonly choice: uint32;
     readonly back: boolean;
 
@@ -23,7 +23,7 @@ export class Enter implements ImplicitlyCopyable {
     }
 }
 
-export class Sequence implements ImplicitlyCopyable {
+export class Sequence implements Copy {
     readonly choice: uint32;
     readonly offset: uint32;
     readonly back: boolean;
@@ -35,7 +35,7 @@ export class Sequence implements ImplicitlyCopyable {
     }
 }
 
-export class EndGroup implements ImplicitlyCopyable {
+export class EndGroup implements Copy {
     readonly capture: uint32;
     readonly start: Position;
 
@@ -45,7 +45,7 @@ export class EndGroup implements ImplicitlyCopyable {
     }
 }
 
-export class EndLook implements ImplicitlyCopyable {
+export class EndLook implements Copy {
     readonly depth: uint32;
     readonly start: Position;
     readonly negative: boolean;
@@ -57,7 +57,7 @@ export class EndLook implements ImplicitlyCopyable {
     }
 }
 
-export class Iteration implements ImplicitlyCopyable {
+export class Iteration implements Copy {
     readonly term: Sequence;
     readonly count: string;
     readonly previous: Position | null;
@@ -69,7 +69,7 @@ export class Iteration implements ImplicitlyCopyable {
     }
 }
 
-export class Attempt implements ImplicitlyCopyable {
+export class Attempt implements Copy {
     readonly term: Sequence;
     readonly count: string;
 
@@ -84,7 +84,7 @@ export class Attempt implements ImplicitlyCopyable {
 
 export type Action = Enter | Sequence | EndGroup | EndLook | Iteration | Attempt;
 
-class Frame implements ImplicitlyCopyable {
+class Frame implements Copy {
     readonly action: Action;
     readonly next: uint32;
 
@@ -94,7 +94,7 @@ class Frame implements ImplicitlyCopyable {
     }
 }
 
-class Retry implements ImplicitlyCopyable {
+class Retry implements Copy {
     readonly link: uint32;
     readonly at: Position;
     readonly mark: uint32;
@@ -106,7 +106,7 @@ class Retry implements ImplicitlyCopyable {
     }
 }
 
-class Change implements ImplicitlyCopyable {
+class Change implements Copy {
     readonly capture: uint32;
     readonly old: Span | null;
 
@@ -127,7 +127,7 @@ export class Work {
     constructor(at: Position, groups: uint32) {
         this.at = at;
         this.captures = [];
-        for (let i: uint32 = 0; i <= groups; i += 1) this.captures.add(null);
+        for (let i: uint32 = 0; i <= groups; i += 1) this.captures.push(null);
         this.top = 0;
         this.pending = [];
         this.retries = [];
@@ -135,13 +135,13 @@ export class Work {
     }
 
     put(this: mut<Work>, index: uint32, span: Span | null): void {
-        if (this.retries.count !== 0) this.changes.add(new Change(index, this.captures[index]));
+        if (this.retries.len() !== 0) this.changes.push(new Change(index, this.captures[index]));
         this.captures[index] = span;
     }
 
     push(this: mut<Work>, action: Action): void {
-        this.pending.add(new Frame(action, this.top));
-        this.top = this.pending.count;
+        this.pending.push(new Frame(action, this.top));
+        this.top = this.pending.len();
     }
 
     pop(this: mut<Work>): Action | null {
@@ -151,14 +151,14 @@ export class Work {
         return frame.action;
     }
 
-    depth(): uint32 { return this.retries.count; }
+    depth(): uint32 { return this.retries.len(); }
 
     commit(this: mut<Work>, depth: uint32): void {
-        while (this.retries.count > depth) this.retries.remove(this.retries.count - 1);
+        while (this.retries.len() > depth) this.retries.pop();
     }
 
     save(this: mut<Work>): void {
-        this.retries.add(new Retry(this.top, this.at, this.changes.count));
+        this.retries.push(new Retry(this.top, this.at, this.changes.len()));
     }
 
     later(this: mut<Work>, action: Action): void {
@@ -169,12 +169,13 @@ export class Work {
     }
 
     retry(this: mut<Work>): boolean {
-        if (this.retries.count === 0) return false;
-        const point = this.retries.remove(this.retries.count - 1);
+        const point = this.retries.pop();
+        if (point === null) return false;
         this.top = point.link;
         this.at = point.at;
-        while (this.changes.count > point.mark) {
-            const change = this.changes.remove(this.changes.count - 1);
+        while (this.changes.len() > point.mark) {
+            const index = this.changes.len() - 1;
+            const change = this.changes.remove(index);
             this.captures[change.capture] = change.old;
         }
         return true;

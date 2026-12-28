@@ -1,4 +1,6 @@
-import { Position } from "lang:text";
+import { fromCode } from "../text/scalars";
+import { join } from "../text/join";
+import { Position, start, end, slice } from "../text/positions";
 import { CharacterClass, Member, Predicate, Range } from "./program";
 
 export class Cursor {
@@ -7,14 +9,14 @@ export class Cursor {
 
     constructor(text: string) {
         this.text = text;
-        this.at = text.start;
+        this.at = text.start();
     }
 
-    peek(): uint32 { return this.at.code ?? 0x110000; }
+    peek(): uint32 { return this.at.code() ?? 0x110000; }
 
     read(this: mut<Cursor>): uint32 {
         const value = this.peek();
-        this.at = this.at.next() ?? this.text.end;
+        this.at = this.at.next() ?? this.text.end();
         return value;
     }
 
@@ -28,7 +30,7 @@ export class Cursor {
         while (this.take(char("0").code)) {}
         const start = this.at;
         while (this.peek() >= char("0").code && this.peek() <= char("9").code) this.read();
-        return start === this.at ? "0" : this.text.slice(start, this.at);
+        return start.compare(this.at) === 0 ? "0" : this.text.slice(start, this.at);
     }
 
     private hex(this: mut<Cursor>): uint32 {
@@ -68,17 +70,17 @@ export class Cursor {
                 this.read();
                 continue;
             }
-            parts.add(this.text.slice(start, this.at));
+            parts.push(this.text.slice(start, this.at));
             this.read();
             this.read();
-            parts.add(string.fromCode(this.unicode()) ?? "");
+            parts.push(fromCode(this.unicode()) ?? "");
             start = this.at;
         }
         const tail = this.text.slice(start, this.at);
         this.read();
-        if (parts.count === 0) return tail;
-        parts.add(tail);
-        return parts.join("");
+        if (parts.len() === 0) return tail;
+        parts.push(tail);
+        return join(parts, "");
     }
 
     private scalar(this: mut<Cursor>): uint32 {
@@ -107,7 +109,7 @@ export class Cursor {
             const kind = c | 32;
             if (kind === char("d").code || kind === char("s").code || kind === char("w").code) {
                 this.read();
-                return new Predicate(string.fromCode(kind) ?? "", c !== kind);
+                return new Predicate(fromCode(kind) ?? "", c !== kind);
             }
             if (kind === char("p").code) {
                 this.read();
@@ -133,7 +135,7 @@ export class Cursor {
     set(this: mut<Cursor>): CharacterClass {
         const negative = this.take(char("^").code);
         let members: Member[] = [];
-        while (!this.take(char("]").code)) members.add(this.member(true));
+        while (!this.take(char("]").code)) members.push(this.member(true));
         return new CharacterClass(negative, move(members));
     }
 }
