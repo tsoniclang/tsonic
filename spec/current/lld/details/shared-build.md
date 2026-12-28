@@ -104,21 +104,11 @@ module map. A new file never gets a row in this table.
 | --- | --- | --- |
 | typing/branches/guards | The old form of a lock | S5 |
 | patterns/characters | The grammar of regular expressions, which moves into the package | S6 |
-| patterns/flags | The same, its flags | S6 |
 | patterns/name-rows | The same, its table of names | S6 |
 | patterns/pattern | The same, its values | S6 |
-| patterns/properties | The same, its properties | S6 |
 | patterns/property-names | The same, their names | S6 |
-| patterns/reader | The same, its reader | S6 |
 | names/declarations/ast-source | Private declarations of the graph | S6 |
 | typing/resources/unknowns | Special calls of Unknown | S6 |
-| program/reads/presence | Special reads of a table | S7 |
-| program/reads/text-walks | Special walks over a text | S7 |
-| program/targets/shared-owners | The choice between two kinds of shared owner | S7 |
-| program/targets/selection/executor | A service plan | S7 |
-| program/targets/selection/failure | A service plan | S7 |
-| program/targets/selection/providers | A service plan | S7 |
-| program/targets/selection/wait | A service plan | S7 |
 
 ### S1. Source admission and native facts
 

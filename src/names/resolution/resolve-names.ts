@@ -12,6 +12,7 @@ import { Arrow, Call, Member } from "../../syntax/nodes/expression.js";
 import { constructorNameRole, decoratorNameRole, literalThis, operatorBaseName, typeHeadName, openExtent,
     StaticAtom, typeNameRole, valueNameRole, type Literal } from "../../syntax/tokens/leaves.js";
 import type { Node, NodeId, NodeList } from "../../syntax/nodes/node.js";
+import { SlashLiteral } from "../../syntax/nodes/pattern.js";
 import { Parts } from "../../syntax/nodes/parts.js";
 import { Identifier } from "../../syntax/nodes/production.js";
 import { Block, CaseTest, ForEach, ForLoop, Handler } from "../../syntax/nodes/statement.js";
@@ -403,6 +404,7 @@ export class Resolver {
         if (!this.enter(owner, site)) return false;
         if (this.names.rows.inputs.origins.lookup(site.position, 0) !== null) return true;
         const data = this.names.syntax.production(site);
+        if (is<SlashLiteral>(data)) this.names.rows.required.insert(owner.position, 1, 0);
         if (is<Identifier>(data)) return this.identifier(owner, site, data);
         if (namesFields(data) && !distinctFields(this.names.syntax, site, this.names.reports)) return false;
         if (is<Literal>(data) && data.same(literalThis)) return this.receiver(owner, site);
@@ -434,7 +436,7 @@ export class Resolver {
         const count = this.names.syntax.count();
         const end = language === null ? count : this.names.syntax.file(language).start;
         this.names.rows.language = this.names.links.language;
-        if (!this.nodes(0, end)) return false;
+        if (!this.nodes(0, end) || this.names.rows.missingGraph) return false;
         const place = this.names.rows.language;
         if (place !== null) {
             this.names.reports.standIn(this.names.syntax.span(place));

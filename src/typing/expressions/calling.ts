@@ -1,9 +1,10 @@
-import { type Primitive, libraryWord, primAllocate, primEnclose } from "../../names/declarations/standard.js";
+import { wordCall, wordInit } from "../resources/words.js";
+import { type Primitive, libraryWord, primInit, primCompareExchange, primAllocate, primEnclose } from "../../names/declarations/standard.js";
 import { boundExclusiveGuard } from "../../source/facts.js";
 import { Siblings } from "../../syntax/nodes/children.js";
 import { IdList } from "../../base/identity/list.js";
 import { ungroup } from "../../names/modules/resolution.js";
-import { issueBODY05, issueCALL06, issueSIG01, issueUNSAFE01 } from "../../diagnostics/codes.js";
+import { issueBODY05, issueCALL06, issueSIG01, issueSIG03, issueUNSAFE01 } from "../../diagnostics/codes.js";
 import { chargeCandidate } from "../../diagnostics/dimensions.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
@@ -124,6 +125,35 @@ export class Calls {
         } else this.stack.results.append(rows.expression(invocation.node, selected.type, selected));
     }
 
+    private core(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, name: CoreDeclaration,
+        reports: mut<Reports>): boolean {
+        if (name.isUnsafeOperation()) this.acknowledge(context, rows, invocation, reports);
+        else if (name.isComptimeOperation() || name.isCodeOperation()) this.request(context, rows, invocation, name.isCodeOperation(), reports);
+        else {
+            const op = name.primitive();
+            if (op !== null && op.carrier.same(libraryWord) && (!op.same(primInit) || invocation.supplied !== null)) {
+                const use = this.word(context, invocation, op, reports);
+                this.arguments(context, rows, invocation, use, reports);
+            } else if (op !== null || name.isReplaceOperation()) {
+                this.primitive(context, rows, new FirstInput(invocation, null, op), reports);
+            } else return false;
+        }
+        return true;
+    }
+
+    private word(context: mut<Context>, invocation: Invocation, op: Primitive, reports: mut<Reports>): ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const head = invocation.callee(syntax);
+        const count: uint32 = op.same(primInit) ? 1 : op.same(primCompareExchange) ? 3 : 2;
+        if (!invocation.primitiveArity(syntax, head, op.count, count, reports)) return null;
+        const supplied = invocation.supplied;
+        if (supplied === null) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(invocation.call), syntax.span(head), count, 0));
+            return null;
+        }
+        return wordCall(context, supplied.of(invocation.call), head, op, reports);
+    }
+
     private invoke(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, data: Call,
         reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
@@ -138,19 +168,7 @@ export class Calls {
                 this.stack.push(new Request(callee, null, invocation.checked,false));
                 return;
             }
-            if (is<CoreDeclaration>(name) && name.isUnsafeOperation()) {
-                this.acknowledge(context, rows, invocation, reports);
-                return;
-            }
-            if (is<CoreDeclaration>(name) && (name.isComptimeOperation() || name.isCodeOperation())) {
-                this.request(context, rows, invocation, name.isCodeOperation(), reports);
-                return;
-            }
-            const primitive = is<CoreDeclaration>(name) ? name.primitive() : null;
-            if ((primitive !== null && !primitive.carrier.same(libraryWord)) || (is<CoreDeclaration>(name) && name.isReplaceOperation())) {
-                this.primitive(context, rows, new FirstInput(invocation, null, primitive), reports);
-                return;
-            }
+            if (is<CoreDeclaration>(name) && this.core(context, rows, invocation, name, reports)) return;
             const selected = invocation.select(context, callee, reports);
             if (is<Explicit>(selected) && this.taken(context, rows, invocation, selected, reports)) return;
             this.arguments(context, rows, invocation, selected, reports);
@@ -236,7 +254,13 @@ export class Calls {
                     const first = invocation.argument(context.bindings, 0);
                     if (primitive !== null && primitive.same(primEnclose) && type !== null) {
                         this.input(context, invocation, 0, Destination.builtIn(type));
-                    } else this.stack.push(new Request(first, null, invocation.checked, false));
+                    } else {
+                        const goal = invocation.expected;
+                        const types = context.headers.types();
+                        const expected = primitive !== null && primitive.same(primInit) && goal !== null
+                            && types.kind(goal).same(new Kind(libraryWord)) ? types.argument(goal, 0) : null;
+                        this.stack.push(new Request(first, expected, invocation.checked, false));
+                    }
                     return;
                 }
             }
@@ -257,7 +281,7 @@ export class Calls {
         const first = primitive === null && is<View>(form) ? form.base : given;
         const type = rows.expressions.at(first).type;
         let element = task.type;
-        if (element === null && primitive !== null && !primitive.same(primEnclose)) {
+        if (element === null && primitive !== null && !primitive.same(primEnclose) && !primitive.same(primInit)) {
             const types = context.headers.types();
             if (!types.kind(type).same(new Kind(primitive.carrier))) {
                 const syntax = context.bindings.syntax();
@@ -267,7 +291,13 @@ export class Calls {
             }
             element = types.argument(type, 0);
         }
-        const use = primitive === null ? ResourceUse.replacing(element ?? type) : ResourceUse.carrier(context, primitive, element ?? type);
+        const use = primitive === null ? ResourceUse.replacing(element ?? type)
+            : primitive.same(primInit) ? wordInit(context, rows.expressions.at(first).node, type, reports)
+            : ResourceUse.carrier(context, primitive, element ?? type);
+        if (use === null) {
+            this.stack.results.append(faulty(context, rows, invocation.node));
+            return;
+        }
         const checks = this.stack.checks;
         this.stack.push(new Apply(invocation, use, checks));
         for (let remaining = invocation.count(); remaining > 1; remaining -= 1) {

@@ -47,7 +47,7 @@ export async function checkContract(command, folder) {
         }
         assert.deepEqual(await readdir(cwd), []);
     });
-    failureProvider(command, folder);
+    installedLibraries(command, folder);
     archives(command, folder, contract, write);
     report(command, folder);
     interruptions(command, folder);
@@ -56,7 +56,7 @@ export async function checkContract(command, folder) {
     limits(command, folder);
 }
 
-function failureProvider(command, folder) {
+function installedLibraries(command, folder) {
     test("new maps editor imports through direct installed libraries of the selected target", async () => {
         const at = join(folder, "editor-libraries");
         const settings = (name, targets = ["x"]) => JSON.stringify({ name, targets });
@@ -184,183 +184,8 @@ function failureProvider(command, folder) {
         }
     });
 
-    test("a private failure factory supplies checked kinds from the selected installation", async () => {
-        const at = join(folder, "failure-provider");
-        const first = "node_modules/compiler", second = first + "/node_modules/diagnostics";
-        const provider = { module: "reports:errors", factory: "create" };
-        const manifest = (failure, version = "1.0.0", broker, executor, events) => JSON.stringify({
-            name: "compiler", dependencies: { diagnostics: version },
-            tsonic: { target: "x", runtime: { package: "diagnostics", failure, broker, executor, events } }
-        });
-        const source = `
-            export class Missing implements ImplicitlyCopyable {}
-            export class Taken implements ImplicitlyCopyable {}
-            export class Detail implements ImplicitlyCopyable {
-                readonly kind: Taken | Missing;
-                readonly nativeCode: int32 | string | null;
-                constructor(k: Taken | Missing, c: int32 | string | null) { this.kind = k; this.nativeCode = c; }
-            }
-            export class Report {
-                readonly text: string;
-                readonly place: string;
-                offered: boolean;
-                readonly detail: Detail | null;
-                constructor(t: string, p: string, d: Detail | null) {
-                    this.text = t; this.place = p; this.offered = false; this.detail = d;
-                }
-            }
-            export function create(t: string, p: string, d: Detail | null): Report { return new Report(t, p, d); }
-            export function other(): int32 { return 0; }
-        `;
-        await write(at, {
-            "src/main.ts": "export function main(): void {}",
-            "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: { x: { runtime: "compiler" } } }),
-            [first + "/package.json"]: manifest(provider),
-            [second + "/package.json"]: JSON.stringify({ name: "diagnostics", version: "1.0.0" }),
-            [second + "/tsonic.json"]: JSON.stringify({ name: "reports:", targets: ["x"] }),
-            [second + "/src/errors.ts"]: source,
-        });
-        const built = await command(at, ["build"]);
-        assert.equal(built.code, 0, built.errors);
-        const kinds = await readFile(join(at, "out/x/kinds.txt"), "utf8");
-        // The checked union order differs from the order written in the field.
-        assert.equal(kinds, "Missing,Taken");
-        for (const wrong of [manifest({ ...provider, factory: "other" }), manifest({ ...provider, factory: "none" }),
-            manifest(provider, "1.0.1"), manifest({ ...provider, module: "other:errors" })]) {
-            await write(at, { [first + "/package.json"]: wrong });
-            const result = await command(at, ["check"]);
-            assert.equal(result.code, 1, result.errors);
-            assert.match(result.errors, /FILE05/);
-        }
-        await write(at, { [first + "/package.json"]: manifest(provider) });
-        for (const wrong of [source.replace("readonly place", "place"), source.replace("offered: boolean", "readonly offered: boolean"),
-            source.replaceAll("int32 | string | null", "int32 | null"), source.replace("return new Report", 'if (t === "") throw new Error(p); return new Report')]) {
-            await write(at, { [second + "/src/errors.ts"]: wrong });
-            const result = await command(at, ["check"]);
-            assert.equal(result.code, 1, result.errors);
-            assert.match(result.errors, /FILE05/);
-        }
-        const broker = { module: "reports:park", readyWhile: "readyWhile", handle: "make", wake: "notify",
-            wait: "park", cancel: "retire", shutdown: "end", idle: "elapsed" };
-        const reader = {
-            runtime: "failure.detail", fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [{ escapes: "no" }]
-        };
-        const operations = `
-            import type { Detail } from "./errors";
-            export declare function inspect(error: Error): Detail | null;
-            export function detailOf(error: Error): void { const detail = inspect(error); }
-            export class State implements Copyable {
-                private readonly value: Shared<int32>;
-                constructor() { this.value = new Shared<int32>(0); }
-            }
-            export class Port implements ImplicitlyCopyable { constructor() {} }
-            export class Other implements ImplicitlyCopyable {}
-            async function turn(): Task<void> {}
-            export function readyWhile(p: Port, writing: boolean, referenced: owned<() => boolean>): Task<void> { return turn(); }
-            export function ready(p: Port, writing: boolean): Task<void> { return readyWhile(p, writing, (): boolean => true); }
-            export function make(): State { return new State(); }
-            export function park(ms: int32, depth: uint32): boolean { return true; }
-            export function notify(s: State): void {}
-            export function retire(p: Port): void {}
-            export function end(): void {}
-            export function elapsed(): int64 { return 0; }
-        `;
-        const file = first + "/package.json", park = second + "/src/park.ts";
-        const settings = { main: "src/main.ts", targets: { x: { runtime: "compiler", broker: "compiler" } } };
-        await write(at, {
-            [second + "/src/errors.ts"]: source,
-            [file]: manifest(provider, undefined, { ...broker, module: "not:requested" })
-        });
-        const ordinary = await command(at, ["check"]);
-        assert.equal(ordinary.code, 0, ordinary.errors);
-        const events = { module: "reports:events", eventOwner: "access", offer: "dispatch" };
-        const access = "export class Owner implements Copyable {} export function access(): Owner { return new Owner(); } ";
-        const implementation = "export function dispatch(error: owned<Error>, task: boolean): void { if (task) throw move(error); }";
-        const dispatch = second + "/src/events.ts";
-        await write(at, {
-            "tsonic.json": JSON.stringify({ main: "src/main.ts", targets: { x: { events: "compiler" } } }),
-            [file]: manifest(provider, undefined, undefined, undefined, events),
-            [dispatch]: access + implementation
-        });
-        const candidate = await command(at, ["build"]);
-        assert.equal(candidate.code, 0, candidate.errors);
-        assert.equal(await readFile(join(at, "out/x/events.txt"), "utf8"), "selected");
-        assert.equal(await readFile(join(at, "out/x/package.txt"), "utf8"), join(at, second));
-        for (const invalid of ["", "export function access(): int32 { return 0; } ",
-            access.replace("access()", "access(x: boolean)")]) {
-            await write(at, { [dispatch]: invalid + implementation });
-            const refused = await command(at, ["check"]);
-            assert.notEqual(refused.code, 0);
-            assert.match(refused.errors, /FILE05/, refused.errors);
-        }
-        for (const wrong of [
-            "export function dispatch(error: Error, task: boolean): void {}",
-            "export function dispatch(error: owned<Error>, task: int32): void {}",
-            "export function dispatch(error: owned<Error>, task: boolean): boolean { return true; }",
-            "export async function dispatch(error: owned<Error>, task: boolean): Task<void> {}",
-            "export function other(): void {}"
-        ]) {
-            await write(at, { [dispatch]: access + wrong });
-            const refused = await command(at, ["check"]);
-            assert.notEqual(refused.code, 0, wrong);
-            assert.match(refused.errors, /FILE05/, refused.errors);
-        }
-        await write(at, {
-            "tsonic.json": JSON.stringify(settings),
-            [file]: manifest(provider, undefined, broker),
-            [second + "/src/park.rules.json"]: JSON.stringify({ inspect: reader }),
-            [park]: operations,
-        });
-        const executor = await command(at, ["build"]);
-        assert.equal(executor.code, 0, executor.errors);
-        assert.equal(await readFile(join(at, "out/x/broker.txt"), "utf8"), "selected");
-        // Both importers see the same installed package.
-        await write(at, {
-            installed: "diagnostics@1 " + second + "\n",
-            [first + "/installed"]: "diagnostics@1 node_modules/diagnostics\n",
-        });
-        await checkDriver(at, command, write, settings, {
-            file, second, manifest: names => manifest(provider, undefined, broker, names),
-        });
-        // The application never calls the shorter wrapper.
-        await write(at, {
-            "src/main.ts": `import { readyWhile, Port } from "reports:park";
-                export function main(): Task<void> { return readyWhile(new Port(), false, (): boolean => false); }`,
-        });
-        const direct = await command(at, ["build"]);
-        assert.equal(direct.code, 0, direct.errors);
-        assert.equal(await readFile(join(at, "out/x/broker.txt"), "utf8"), "reached");
-        await write(at, { "src/main.ts": "export function main(): void {}" });
-        for (const invalid of [undefined, { ...broker, readyWhile: "ready" }, { ...broker, wake: "end" }, { ...broker, wait: "absent" },
-            { ...broker, module: "other:park" }, { ...broker, shutdown: "" }, { ...broker, idle: "" }, { ...broker, idle: "ready" }]) {
-            await write(at, { [file]: manifest(provider, undefined, invalid) });
-            const result = await command(at, ["check"]);
-            assert.equal(result.code, 1, result.errors);
-            assert.match(result.errors, /FILE05/);
-        }
-        await write(at, { [file]: manifest(provider, undefined, broker) });
-        for (const invalid of [
-            operations.replace("ms: int32", "ms: uint32"),
-            operations.replace("depth: uint32", "depth: int32"),
-            operations.replaceAll("writing: boolean", "writing: int32"),
-            operations.replace("referenced: owned<() => boolean>", "referenced: () => boolean"),
-            operations.replace("referenced: owned<() => boolean>", "referenced: owned<() => int32>")
-                .replace("(): boolean => true", "(): int32 => 1"),
-            operations.replace("referenced: owned<() => boolean>", "referenced: owned<(n: int32) => boolean>")
-                .replace("(): boolean => true", "(n: int32): boolean => true"),
-            operations.replace("notify(s: State)", "notify(s: owned<State>)"),
-            operations.replace("notify(s: State)", "notify(s: Other)"),
-            operations.replace("retire(p: Port)", "retire(p: Other)"),
-            operations.replace("Port implements ImplicitlyCopyable", "Port implements Copyable"),
-            operations.replace("Detail | null", "State | null"),
-            operations.replace("export function end(): void {}", "export function end(): boolean { return false; }"),
-            operations.replace("export function readyWhile", "export async function readyWhile").replace("return turn();", "await turn();"),
-        ]) {
-            await write(at, { [park]: invalid });
-            const result = await command(at, ["check"]);
-            assert.equal(result.code, 1, result.errors || invalid);
-            assert.match(result.errors, /FILE05/);
-        }
+    test("the private launcher comes from the selected wrapper installation", async () => {
+        await checkDriver(join(folder, "checked-driver"), command, write);
     });
 }
 

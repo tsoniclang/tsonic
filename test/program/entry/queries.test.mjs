@@ -1,3 +1,4 @@
+import { addExecutor } from "./executor.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { nameAll } from "../../../bootstrap/statements.mjs";
@@ -9,7 +10,7 @@ import { failureTests } from "./failures.mjs";
 let api;
 before(async () => { api = await compileClient("test/program/entry/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
 
-function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances = 1000, application = false) {
+function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances = 1000, application = false, executor = false) {
     const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, instances);
@@ -25,6 +26,7 @@ function compile(files, roots = ["entry.ts"], forms = {}, named = {}, instances 
         api.addForm(project, "app", path, Buffer.from(text));
         api.nameModule(project, path, path, path);
     }
+    if (executor) addExecutor(api, project);
     for (const path of roots) api.addRoot(project, "app", path);
     const result = api.checkSource(project);
     assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);

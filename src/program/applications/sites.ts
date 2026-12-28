@@ -166,6 +166,13 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
     }
 
+    typeArgument(origin: Origin, input: uint32): Locations {
+        const call = this.syntax.production(origin.node);
+        if (!is<Call>(call) || call.typeArguments === null) throw new Error("Expected written type arguments");
+        const argument = this.syntax.child(call.typeArguments.of(origin.node), input);
+        return new Locations(this.syntax.span(argument), this.syntax.span(origin.node));
+    }
+
     part(origin: Origin, input: uint32): Locations {
         const call = this.syntax.production(origin.node);
         if (!is<Call>(call)) throw new Error("Expected the call for a part");

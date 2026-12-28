@@ -19,7 +19,7 @@ import type { Syntax } from "../../syntax/tree/tree.js";
 import { ambientValue, missingValue } from "../modules/ambient-names.js";
 import type { CaptureUse } from "../declarations/captures.js";
 import type { Closure } from "../bindings/closure.js";
-import { astName, referenceName } from "../declarations/ast-source.js";
+import { astName, type GraphNames } from "../declarations/ast-source.js";
 import type { CoreDeclaration } from "../declarations/core.js";
 import { type Declaration, type DeclarationId, exported, nameId, spelling } from "../declarations/declaration.js";
 import { hasParts } from "../declarations/destructuring.js";
@@ -36,6 +36,7 @@ import type { SourceText } from "../../platform/text.js";
 import type { UnitSource } from "../../source/project.js";
 
 export class Bindings {
+    private graphClasses: PairIndex;
     private providers: PairIndex;
     private associations: Associations;
     private pairs: PairIndex;
@@ -45,6 +46,7 @@ export class Bindings {
     private readonly symbols: Links;
 
     constructor(syntax: owned<Syntax>, declared: owned<Declarations>, rows: owned<Resolution>, symbols: owned<Links>) {
+        this.graphClasses = new PairIndex();
         this.providers = new PairIndex();
         this.associations = new Associations();
         this.tree = move(syntax);
@@ -244,12 +246,14 @@ export class Bindings {
         return this.exportsFunction(id) || (is<DeclaredType>(type) && type.owner.same(id));
     }
 
-    // The class of the language that names a type. A project whose names lead to `code` has it.
+    graphNode(this: mut<Bindings>, id: DeclarationId): void { this.graphClasses.insert(id.position, 0, 1); }
+    belongsToGraph(id: DeclarationId): boolean { return this.graphClasses.lookup(id.position, 0) !== null; }
+    graph(): GraphNames | null { return this.rows.graph; }
+
     typeReference(): DeclarationId {
-        const found = this.declared.heads.language(this.tree, referenceName);
-        const type = found === null ? null : found.type;
-        if (!is<DeclaredType>(type)) throw new Error("Missing source of the language");
-        return type.owner;
+        const graph = this.rows.graph;
+        if (graph === null) throw new Error("Missing graph schema");
+        return graph.reference.owner;
     }
 
     exportedType(name: NameId): TypeTarget | null { return this.symbols.exportedType(this.tree, this.declared.heads, name); }
@@ -371,10 +375,9 @@ export class Bindings {
         return typeParameterCount(this.tree, definition) !== 0 || this.rows.quoted.count(definition) !== 0;
     }
 
-    // `FunctionAst` of the language, if a name of the program leads to that source.
     quotedClass(): DeclarationId | null {
-        const type = this.declared.heads.arrow;
-        return type === null ? null : type.owner;
+        const graph = this.rows.graph;
+        return graph === null ? null : graph.arrow.owner;
     }
 
     // Whether the source of the language declares it.
@@ -418,6 +421,7 @@ export class Bindings {
 
     // Whether a name of the program leads to `code`.
     makes(): boolean { return this.rows.makes; }
+    hasSlash(id: DeclarationId): boolean { return this.rows.required.lookup(id.position, 1) !== null; }
     hasRequests(id: DeclarationId): boolean { return this.rows.required.lookup(id.position, 0) !== null; }
     callTarget(call: NodeId): ValueBinding | null { return this.rows.callTarget(this.tree, call); }
 
@@ -468,7 +472,7 @@ export class Bindings {
     }
 }
 
-export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | null {
+export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | Syntax | null {
     if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) return null;
     let tree = move(syntax);
     let declared = new Declarations(tree, closure.takeCore());
@@ -477,7 +481,11 @@ export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, report
     if (symbols === null) return null;
     let rows = new Resolution(tree);
     let resolver = new Resolver(tree, declared, symbols, rows, reports);
-    if (!resolver.run()) return null;
+    const ready = resolver.run();
+    // A missing graph stops before the embedded declarations. Preserve the tree
+    // for reporting the request and reserve null for an exhausted limit.
+    if (rows.missingGraph && !reports.stopped()) return move(tree);
+    if (!ready) return null;
     if (rows.language !== null) stateLanguage(tree);
     else if (tree.language() !== null) {
         tree.withdraw();

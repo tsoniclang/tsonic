@@ -1,7 +1,3 @@
-import type { OperationRow } from "../../../src/core/operations/operation.js";
-import { Providers } from "../../../src/program/targets/selection/providers.js";
-import { ProviderIssue } from "../../../src/program/targets/selection/cycles.js";
-import { selectWithProviders } from "../../../src/program/targets/selection/selection.js";
 import { ElementUses } from "../../../src/core/bodies/element-uses.js";
 import type { Verified } from "../../../src/core/bodies/verified.js";
 import { Outline } from "../../../src/program/rows/outline.js";
@@ -24,7 +20,7 @@ import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/li
 import type { Entry } from "../../../src/program/rows/boundary.js";
 import { ById, ByName, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
 import type { ModuleKey } from "../../../src/source/project.js";
-import { failingTicketProgram, providerTicket } from "./ending.tsonic.js";
+import { failingTicketProgram } from "./ending.tsonic.js";
 import { ticketBody, ticketProgram } from "./ticket.tsonic.js";
 
 function rejects(choice: Choice, reason: string): boolean {
@@ -53,58 +49,6 @@ export function selectionIssues(): boolean {
     return rejects(new ByName(root, "other"), "Missing")
         && rejects(new ByName(new Id<ModuleKey>(1), "run"), "InvalidRoot")
         && rejects(new ById(new Id<Entry>(1)), "InvalidId");
-}
-
-export function supportRequests(): boolean {
-    const program = providerTicket();
-    let choices = createList<Choice>();
-    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const a = new Id<InstanceKey>(2);
-    const b = new Id<InstanceKey>(3);
-    const check = new Id<ExternalKey>(1);
-    const call = new Id<OperationRow>(4);
-    let providers = new Providers();
-    const skipped = providers.operation(3, new Id<OperationRow>(0), new Id<InstanceKey>(1));
-    const first = providers.operation(0, call, a);
-    const bridge = providers.adapter(check, a);
-    const chosen = selectWithProviders(program, choices, providers);
-    if (is<ProviderIssue | SelectionIssue>(chosen)) return false;
-    if (chosen.providers.get(skipped) !== null || chosen.providers.count() !== 2) return false;
-    const found = chosen.providers.get(first);
-    if (found === null || found.adapter !== null || !found.source.same(a)) return false;
-    const other = chosen.providers.get(bridge);
-    if (other === null || other.adapter === null || !other.adapter.same(check) || !other.source.same(a)) return false;
-    providers.operation(0, call, b);
-    const missing = selectWithProviders(program, choices, providers);
-    if (!is<ProviderIssue>(missing) || missing.reason !== "Missing") return false;
-    if (rowAt(missing.uses, 0).request !== skipped) return false;
-    let mismatch = new Providers();
-    mismatch.adapter(check, new Id<InstanceKey>(0));
-    const wrong = selectWithProviders(program, choices, mismatch);
-    return is<ProviderIssue>(wrong) && wrong.reason === "Incompatible";
-}
-
-export function supportCycles(): boolean {
-    const program = providerTicket();
-    let choices = createList<Choice>();
-    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
-    const a = new Id<InstanceKey>(2);
-    const b = new Id<InstanceKey>(3);
-    const call = new Id<OperationRow>(0);
-    let providers = new Providers();
-    providers.operation(0, new Id<OperationRow>(4), a);
-    providers.operation(a.position, call, b);
-    const acyclic = selectWithProviders(program, choices, providers);
-    if (is<ProviderIssue | SelectionIssue>(acyclic) || acyclic.providers.count() !== 2) return false;
-    providers.operation(b.position, call, a);
-    const cycle = selectWithProviders(program, choices, providers);
-    if (!is<ProviderIssue>(cycle) || cycle.reason !== "Cycle" || rowCount(cycle.uses) !== 3) return false;
-    if (!rowAt(cycle.uses, 0).source.same(a) || !rowAt(cycle.uses, 1).source.same(b)
-        || !rowAt(cycle.uses, 2).source.same(a)) return false;
-    let direct = new Providers();
-    direct.adapter(new Id<ExternalKey>(4), a);
-    const self = selectWithProviders(program, choices, direct);
-    return is<ProviderIssue>(self) && self.reason === "Cycle" && rowCount(self.uses) === 2;
 }
 
 export function chosenTicket(): boolean {

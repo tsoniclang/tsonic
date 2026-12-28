@@ -908,13 +908,13 @@ A path of steps, such as `["result", "input", 2]`, was the alternative. It needs
 | `S.get<T>(): T` of a handle | `"result"` for the receiver | with `int32`, a text or a handle for `T` the result holds nothing. With a type that would hold a loan the application is LINK10, because a handle is copied and lends nothing. |
 | `S.reader(): () => string` of a handle | `"result"` for the receiver | the result does not outlive the variable with the handle |
 
-**Known limit.** A function that comes back is bound to an input also if the library keeps nothing of it. The text has no form that says otherwise, and `escapes: "no"` is refused (EXTERNAL02) and does not release it. So these three are refused, with `log(name: string): () => string` and a handle with `reader(): () => string`:
+**A result without a source.** A function that comes back is bound to an input also if the library keeps nothing of it. `origins<() => string, never>` says that it is bound to none ([no source](../OWNERSHIP.md#no-source)). Then every input and the receiver need `escapes: "no"`, and `"result"` is EXTERNAL02. Without `never`, `escapes: "no"` is EXTERNAL02 for such a result. So these three are refused with `log(name: string): () => string` and a handle with `reader(): () => string`, and right with `origins<() => string, never>`:
 
     function named(a: string): () => string { const b = a.trim(); return log(b); }      // ORIGIN02: a local text
     function reader(): () => string { const s = open(); return s.reader(); }             // ORIGIN02: a local handle
     const read = open().reader(); read();                                                // LOAN02: a handle that nothing keeps
 
-The third one is right if the handle has a variable. The language has no signature that says "no input", for functions with or without a body.
+Without `never` the third one is right if the handle has a variable.
 
 **Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
 
@@ -927,7 +927,7 @@ The third one is right if the handle has a variable. The language has no signatu
 7. *Use.* `new C(…)` without a body is a `Call` of the external operation and no construction in core. `x.m(…)` is a `Call` with the receiver as first input. Both ask the one contract, also for a condition and for what is not supported yet.
 8. *Storage.* A handle is one opaque value: no fields, copied without a hook, no release, `===` only with `identity`. `ClassLayout` names the category, so a target knows that the form is its own. A value has the fields of its text, and each has to be a number, a text, a truth value, a handle, such a value or a type parameter. An owner has a release, also if nothing in it has one.
 
-The statements about the receiver have the subject `"receiver"`. It needs `escapes` if it is lent: if it is `mut`, or if the class is not copied implicitly. If its result is a function or a type parameter that can come from the receiver, `escapes` is `"result"` as for every input. A method of a handle or a value with a loan of its receiver as result, such as `name(): borrow<string>`, is EXTERNAL02.
+The statements about the receiver have the subject `"receiver"`. It needs `escapes` if it is lent: if it is `mut`, or if the class is not copied implicitly. If its result is a function or a type parameter that can come from the receiver, `escapes` is `"result"` as for every input. A method of a handle or a value with a loan of its receiver as result, such as `name(): borrow<string>`, is EXTERNAL02, because the loan would lead into a copy. There is one exception, as for an unsafe method of a raw pointer in Rust: the loan leads to memory with an address of its own. `Allocation.header(): borrow<H, this>` is right if `escapes` of the receiver is `"result"`, the source `this` is written and `requires.text` says how long the memory lives and what else may use it. So every use is acknowledged with `unsafe`. The checker still follows the variable with the handle and refuses a temporary that ends too early. With `requires: "nothing"` the declaration stays EXTERNAL02.
 
 **Type parameters of a class.** An operation of `Deque<Camera>` is closed with the arguments of the class and its own, in the same way (above, "Type parameters"). `signatures/relations/crossing` answers for each argument whether the library can be given it: by the fact `takes` of its parameter, and for a class of a library in the argument also by the arguments of that class. A static argument, and `void` or `never` as the result of a function, always can. What cannot is LINK10 at the call.
 
@@ -968,6 +968,7 @@ A reader can also describe a class for the types that the library names, as one 
 | signatures/relations/providers | The native declaration that each source contract binds, and the comparison of the two | Choosing the provider for a target |
 | program/assembly/requests | Each statement of `attr` with its declaration, member or parameter, once | What a statement means |
 | program/assembly/native | The native statements of the source as contracts | Reading a platform library |
+| program/assembly/machine | Checks each machine action of a finished body: collection forms, arity and the orders of an atomic call | Which action an expression selects |
 | program/assembly/native-evidence | Statements written in source, as the same typed evidence that a platform reader gives | Whether the evidence suffices |
 
 `signatures/inputs/external` makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract. Group the timing of calls, and the device, runtime and result callback facts of an operation before constructing its one contract. Carry the platform class facts together into the class form.

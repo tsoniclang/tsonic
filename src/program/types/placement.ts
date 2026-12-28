@@ -4,7 +4,7 @@ import { appendRow, createList, popRow, rowCount } from "../../platform/list.js"
 import type { Bindings } from "../../names/resolution/scopes.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
 import { ClassHeader, FieldHeader } from "../../signatures/types/publication.js";
-import { hasElements, insideAt, type Kind, kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord,
+import { hasElements, insideAt, type Kind, kindArray, kindAtomic, kindWord, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord,
     kindShared, kindSlice, kindUnion, kindWeak, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
@@ -12,7 +12,7 @@ import { Placing } from "../../verify/state/evidence.js";
 
 // Shared storage, and what still runs. It can be there after every loan.
 export function lastingKind(kind: Kind): boolean {
-    return kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindGuard) || kind.same(kindAtomic) || kind.same(kindWeak) || produces(kind);
+    return kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindGuard) || kind.same(kindAtomic) || kind.same(kindWord) || kind.same(kindWeak) || produces(kind);
 }
 
 // Any place can be behind such a loan, and any type inside of such a place. Only the object itself knows it.

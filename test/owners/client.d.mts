@@ -558,7 +558,7 @@ export function stateText(project: mut<SourceProject>, id: string, position: uin
 export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
-export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | null;
+export function bindProject(syntax: owned<Syntax>, closure: mut<Closure>, reports: mut<Reports>): Bindings | Syntax | null;
 export function supportsPlain(types: Types, type: TypeId, reports: mut<Reports>, site: Span): boolean;
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean;
 export function comparison(operator: NumericOperator): boolean;
@@ -579,13 +579,6 @@ export class NumericConversion {
 }
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
-export class PatternMistake {
-    private constructor(); private readonly brand: void;
-    readonly start: uint32;
-    readonly end: uint32;
-    readonly reason: string;
-}
-export function readPattern(text: string): PatternMistake | null;
 export function lowerText(text: string): string;
 export function identifierPart(scalar: uint32): boolean;
 export function identifierStart(scalar: uint32): boolean;

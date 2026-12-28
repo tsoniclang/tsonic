@@ -1,5 +1,4 @@
 import type { OrderChoice } from "../../types/builtins/orders.js";
-import type { PatternText } from "../../patterns/pattern.js";
 import type { Id } from "../../base/identity/id.js";
 import type { RegionId } from "../../flow/regions.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -583,7 +582,7 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | OpenNumber | string | PatternText | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
+export type Meaning = Scalar | OpenNumber | string | StaticRead | Required | ModuleRead | QuotedRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | ListValue | ListSource | RecordValue | RecordSource | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation | OpenCalculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 

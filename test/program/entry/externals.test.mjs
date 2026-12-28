@@ -1,3 +1,4 @@
+import { addExecutor } from "./executor.mjs";
 import { platformContracts } from "./platform-contracts.mjs";
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
@@ -12,7 +13,7 @@ before(async () => { api = await compileClient("test/program/entry/externals.tso
 const range = count => Array.from({ length: count }, (_, i) => i);
 const whole = { fails: false, thread: "any", requires: "nothing" };
 
-function compile(entry, { native, named, refused = [], linux = null, extra = null, publicNative = false }) {
+function compile(entry, { native, named, refused = [], linux = null, extra = null, publicNative = false, executor = false }) {
     const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
@@ -21,6 +22,7 @@ function compile(entry, { native, named, refused = [], linux = null, extra = nul
     api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
     api.addModule(project, "app", "entry.ts", Buffer.from(entry));
     api.addModule(project, "app", "native.ts", Buffer.from(native));
+    if (executor) addExecutor(api, project);
     nameAll(api, project, { instance: "app", module: "native.ts" }, native, named);
     api.addRoot(project, "app", "entry.ts");
     if (publicNative) api.addRoot(project, "app", "native.ts");

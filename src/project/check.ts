@@ -4,11 +4,11 @@ import type { LimitIssue } from "../diagnostics/refusal.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Closure } from "../names/bindings/closure.js";
 import { bindProject } from "../names/resolution/scopes.js";
-import { Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { compile } from "../program/assembly/compile.js";
 import { Roots } from "../program/applications/entries.js";
 import type { Program } from "../program/rows/program.js";
-import type { Syntax } from "../syntax/tree/tree.js";
+import { Syntax } from "../syntax/tree/tree.js";
 import type { Collection } from "./collection.js";
 import { placeItems } from "./descriptions.js";
 import type { Admitted } from "./input.js";
@@ -68,6 +68,11 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (misplaced !== null) return move(misplaced);
     let bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) return move(reports).limit(collection.admitted.catalog);
+    if (is<Syntax>(bindings)) {
+        const issue = fault(collection.admitted, bindings, reports);
+        if (issue !== null) return move(issue);
+        return reports.rejection(new Places(bindings, input));
+    }
     const roots = new Roots(input.application, closure.roots, input.drivers, collection.admitted.wrappers);
     const program = compile(bindings, roots, reports);
     if (reports.stopped()) return move(reports).limit(collection.admitted.catalog);

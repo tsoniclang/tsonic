@@ -5,9 +5,6 @@ import type { Entry, Module } from "../program/rows/boundary.js";
 import type { Program } from "../program/rows/program.js";
 import type { ModuleKey } from "../source/project.js";
 
-export { FailurePlan, failurePlan } from "../program/targets/selection/failure.js";
-export { BrokerNames, BrokerPlan, brokerPlan, EventPlan, offerPlan } from "../program/targets/selection/wait.js";
-export { ExecutorNames, ExecutorPlan, executorPlan } from "../program/targets/selection/executor.js";
 
 export class ModuleRow {
     readonly instance: string;

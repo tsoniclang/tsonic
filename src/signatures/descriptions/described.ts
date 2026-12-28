@@ -19,11 +19,11 @@ import { appendText, createText, finishText } from "../../platform/unicode.js";
 import type { Span } from "../../source/span.js";
 import { Constructor, Field, Parameter } from "../../syntax/nodes/declaration.js";
 import { ClassFlags, Construction, DescribedClass, DescribedField, DescribedInput, DescribedUnion, type Descriptions } from "../../types/rows/described.js";
-import { type Kind, kindArray, kindCallable, kindInterface, kindList, kindMap, kindNominal, kindRecord, kindSlice, kindUnion,
+import { type Kind, kindArray, kindCallable, kindInterface, kindList, kindNominal, kindRecord, kindSlice, kindUnion,
     kindVoid, kindNever } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { expandOrigins } from "../../types/relations/origin-projection.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
+import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
 import { settledText } from "../relations/declared-text.js";
 import { basic, DescribedOrder, ranked, type Unordered } from "./described-order.js";
@@ -362,10 +362,6 @@ export class TypeSearch {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 appendRow(inside, new Visit(types.argument(type, slot), position, joined("field ", types.fieldName(type, slot)), false));
             }
-        } else if (kind.same(kindMap)) {
-            if (!reports.admitWork(chargeSpecialization, 2, this.asked.site)) return false;
-            appendRow(inside, new Visit(types.argument(type, 0), position, "key", false));
-            appendRow(inside, new Visit(types.argument(type, 1), position, "value", false));
         } else if (kind.same(kindList) || kind.same(kindArray)) {
             if (!reports.admitWork(chargeSpecialization, 1, this.asked.site)) return false;
             appendRow(inside, new Visit(types.argument(type, 0), position, "element", false));
@@ -374,8 +370,39 @@ export class TypeSearch {
         return true;
     }
 
-    // Adds the rows of the type and of everything that it leads to. False after a finding or if the work is refused.
+    // Optional arguments are new roots. A refusal here cannot make a required field disappear.
+    private argumentsOf(headers: Headers, output: mut<Descriptions>, pending: mut<IdList<TypeRow>>): void {
+        for (let i: uint32 = 0; i < rowCount(this.visits); i += 1) {
+            const type = rowAt(this.visits, i).type;
+            if (output.shows(type)) continue;
+            output.show(type);
+            if (!headers.types().kind(type).same(kindNominal)) continue;
+            for (let j: uint32 = 0; j < headers.types().argumentCount(type); j += 1) {
+                pending.append(headers.types().argument(type, j));
+            }
+        }
+    }
+
     follow(this: mut<TypeSearch>, headers: mut<Headers>, subject: TypeId, output: mut<Descriptions>, reports: mut<Reports>): boolean {
+        if (!this.required(headers, subject, output, reports)) return false;
+        let pending = new IdList<TypeRow>();
+        this.argumentsOf(headers, output, pending);
+        let tried = new PairIndex();
+        while (pending.count() !== 0) {
+            const type = pending.pop();
+            if (output.shows(type) || tried.insert(type.position, 0, 0) !== null) continue;
+            if (!ranked(headers.types().kind(type))) continue;
+            let search = new TypeSearch(this.bindings, this.asked);
+            const trial = reports.beginTrial();
+            const shown = search.required(headers, type, output, reports);
+            const clear = reports.discardTrial(trial);
+            if (reports.stopped()) return false;
+            if (shown && clear) search.argumentsOf(headers, output, pending);
+        }
+        return true;
+    }
+
+    private required(this: mut<TypeSearch>, headers: mut<Headers>, subject: TypeId, output: mut<Descriptions>, reports: mut<Reports>): boolean {
         this.push(new Visit(subject, null, "", false));
         while (rowCount(this.pending) !== 0) {
             const turn = popRow(this.pending);

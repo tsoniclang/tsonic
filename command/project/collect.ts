@@ -1,16 +1,14 @@
 // Makes a project from the roots and from everything that they import, in rounds of questions and answers.
-import { activeModules, addForm, addModule, addProvider, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
+import { activeModules, addForm, addModule, addDriver, addRoot, answerMissing, answerSeveral, answerUnknown, createProject, limitAnalysis, limitEvaluation, limitSource,
     beginAutoImports, mapModule, nameModule, nativeEnding, restrictModule, shareModule, spelledMembers, useAmbient, wantedModules } from "@index";
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
-import { BrokerNames, ExecutorNames } from "@public/program";
 import type { WantedRow } from "@public/wanted";
 import { realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Findings } from "../output/finding";
 import { Located, Package, locate, withoutEnding } from "../package/files";
-import { Libraries, Meaning, Meant, NoMeaning } from "../package/libraries";
-import { jsonOf, ObjectValue } from "../package/metadata";
+import { Libraries, Meaning, NoMeaning } from "../package/libraries";
 import { installedAt } from "../package/npm";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
 import { between, forward, staysInside } from "../settings/paths";
@@ -18,7 +16,7 @@ import { Settings, settingsName } from "../settings/package";
 import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
-import type { Provider } from "./plan";
+import type { DriverInput } from "./plan";
 import { Question, Use } from "./question";
 import { Ruled, RulesFile, stateRules } from "./rules";
 
@@ -55,7 +53,7 @@ export class Collecting {
     }
 
     // This is an import by the wrapper. Never add it to the project package's mappings.
-    provider<T extends Target>(this: mut<Collecting>, request: mut<Provider>, target: T): void {
+    driver<T extends Target>(this: mut<Collecting>, request: DriverInput, target: T): void {
         const wrapper = request.wrapper;
         const path = installedAt(wrapper, this.libraries.packages[0].folder);
         if (path === null) {
@@ -65,88 +63,18 @@ export class Collecting {
         const folder = realpathSync(path);
         if (path !== folder) this.libraries.folders.add(path);
         this.libraries.folders.add(folder);
-        let runtime: string | null = null;
-        if (request.runtime) {
-            try {
-                runtime = this.runtime(request, folder, target.name());
-            } catch (error) {
-                this.findings.add(settingsName, "FILE05", `Invalid runtime of ${wrapper}. ${error.message}`);
-                return;
-            }
-            if (runtime === null) return;
-        }
-        const main = this.resolve(wrapper, folder, request.specifier, runtime, target);
-        if (main === null) return;
-        request.instance = this.libraries.packages[main.owner].instance;
-        request.module = main.module;
-        if (request.needsOffer) {
-            const events = this.resolve(wrapper, folder, request.offerSpecifier, runtime, target);
-            if (events === null) return;
-            request.offerModule = events.module;
-        }
-        if (!request.needsBroker) return;
-        const broker = this.resolve(wrapper, folder, request.brokerSpecifier, runtime, target);
-        if (broker === null) return;
-        request.brokerModule = broker.module;
-        if (!request.needsExecutor) return;
-        const loop = this.resolve(wrapper, folder, request.executorSpecifier, runtime, target);
-        if (loop !== null) request.executorModule = loop.module;
-    }
-
-    private resolve<T extends Target>(this: mut<Collecting>, wrapper: string, folder: string, specifier: string,
-        runtime: string | null, target: T): Meant | null {
+        const specifier = request.specifier;
         const meaning = this.libraries.fromFolder(folder, false, specifier, target, this.findings);
-        if (!this.findings.none()) return null;
+        if (!this.findings.none()) return;
         if (meaning === null || is<NoMeaning>(meaning)) {
             const reason = meaning === null ? "No installed library covers this name." : meaning.reason;
             this.findings.add(settingsName, "FILE05", `Cannot resolve ${specifier} from ${wrapper}. ${reason}`);
-            return null;
-        }
-        if (runtime !== null && this.libraries.packages[meaning.owner].folder !== runtime) {
-            this.findings.add(settingsName, "FILE05", `The runtime of ${wrapper} does not supply ${specifier}.`);
-            return null;
+            return;
         }
         const instance = this.libraries.packages[meaning.owner].instance;
         const module = meaning.module;
-        if (!this.added.has(`${instance} ${module}`)) {
-            this.add(meaning.owner, module, meaning.file, target);
-            addProvider(this.project, instance, module);
-        }
-        return move(meaning);
-    }
-
-    private runtime(this: mut<Collecting>, request: mut<Provider>, folder: string, target: string): string | null {
-        const file = this.sources.text(join(folder, "package.json"), this.findings);
-        if (file === null) return null;
-        const manifest = jsonOf(file.text);
-        const settings: borrow<ObjectValue | null> = manifest.object("tsonic");
-        const dependencies: borrow<ObjectValue | null> = manifest.object("dependencies");
-        if (manifest.text("name") !== request.wrapper || settings === null || settings.text("target") !== target
-            || dependencies === null) throw new Error("Expected the installed compiler and its target.");
-        const runtime: borrow<ObjectValue | null> = settings.object("runtime");
-        if (runtime === null) throw new Error("Missing runtime metadata.");
-        const name = runtime.text("package");
-        const version = dependencies.text(name);
-        const failure: borrow<ObjectValue | null> = runtime.object("failure");
-        if (failure === null || name.isEmpty || version.isEmpty || name.contains("\\") || name.contains("..") || name.startsWith("/"))
-            throw new Error("Expected a runtime dependency and its failure provider.");
-        const module = failure.text("module");
-        const factory = failure.text("factory");
-        if (module.isEmpty || factory.isEmpty) throw new Error("Missing failure module or factory.");
-        if (request.needsOffer) readOffer(request, runtime);
-        if (request.needsBroker) readBroker(request, runtime);
-        if (request.needsExecutor) readExecutor(request, runtime);
-        const installed = installedAt(name, folder);
-        if (installed === null) throw new Error(`Cannot find the installed runtime ${name}.`);
-        const root = realpathSync(installed);
-        const declaration = this.sources.text(join(root, "package.json"), this.findings);
-        if (declaration === null) return null;
-        const actual = jsonOf(declaration.text);
-        if (actual.text("name") !== name || actual.text("version") !== version)
-            throw new Error(`Expected the installed runtime ${name} at version ${version}.`);
-        request.specifier = module;
-        request.factory = factory;
-        return root;
+        if (!this.added.has(`${instance} ${module}`)) this.add(meaning.owner, module, meaning.file, target);
+        if (this.findings.none()) addDriver(this.project, request.slot, instance, module, request.exported);
     }
 
     // A mistake in the settings of the package of the command.
@@ -353,50 +281,4 @@ function listOf(rows: List<string>): string[] {
     let result: string[] = [];
     for (let position: uint32 = 0; position < rowCount(rows); position += 1) result.add(rowAt(rows, position));
     return move(result);
-}
-
-function readOffer(request: mut<Provider>, runtime: ObjectValue): void {
-    const events: borrow<ObjectValue | null> = runtime.object("events");
-    if (events === null) throw new Error("Missing event dispatch provider.");
-    request.offerSpecifier = events.text("module");
-    request.eventOwner = events.text("eventOwner");
-    request.offerName = events.text("offer");
-    if (request.offerSpecifier.isEmpty || request.eventOwner.isEmpty || request.offerName.isEmpty)
-        throw new Error("Missing event module, owner or offer entry.");
-}
-
-function readBroker(request: mut<Provider>, runtime: ObjectValue): void {
-    const broker: borrow<ObjectValue | null> = runtime.object("broker");
-    if (broker === null) throw new Error("Missing executor broker.");
-    request.brokerSpecifier = broker.text("module");
-    if (request.brokerSpecifier.isEmpty) throw new Error("Missing broker module.");
-    let names = new BrokerNames();
-    names.readyWhile = broker.text("readyWhile");
-    names.handle = broker.text("handle");
-    names.wake = broker.text("wake");
-    names.wait = broker.text("wait");
-    names.cancel = broker.text("cancel");
-    names.shutdown = broker.text("shutdown");
-    names.idle = broker.text("idle");
-    request.broker = move(names);
-}
-
-function readExecutor(request: mut<Provider>, runtime: ObjectValue): void {
-    const driver: borrow<ObjectValue | null> = runtime.object("executor");
-    if (driver === null) throw new Error("Missing executor driver.");
-    request.executorSpecifier = driver.text("module");
-    if (request.executorSpecifier.isEmpty) throw new Error("Missing executor module.");
-    let names = new ExecutorNames();
-    names.enter = driver.text("enter");
-    names.stop = driver.text("stop");
-    names.port = driver.text("port");
-    names.post = driver.text("post");
-    names.run = driver.text("run");
-    names.current = driver.text("current");
-    names.subscribe = driver.text("subscribe");
-    names.cancel = driver.text("cancel");
-    names.microtask = driver.text("microtask");
-    names.uncaught = driver.text("uncaught");
-    names.worker = driver.text("worker");
-    request.executor = move(names);
 }

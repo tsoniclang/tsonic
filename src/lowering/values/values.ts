@@ -1,10 +1,9 @@
 import { Id } from "../../base/identity/id.js";
-import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant, PatternConstant } from "../../core/storage/constant.js";
+import { AbsentConstant, type ConstantId, ScalarConstant, TextConstant } from "../../core/storage/constant.js";
 import { Origin, roleArgument } from "../../core/storage/origin.js";
 import type { Operand, Taken } from "../../core/storage/place.js";
 import { Slot, type SlotId } from "../../core/storage/slot.js";
 import { Write } from "../../core/operations/transfer.js";
-import { PatternText } from "../../patterns/pattern.js";
 import { is, type mut } from "../../platform/core.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindAbsence, kindNever, kindVoid } from "../../types/domains/domains.js";
@@ -13,10 +12,9 @@ import { type PassingMode, readPassing, type TypeId } from "../../types/rows/typ
 import type { Scalar } from "../../types/domains/value.js";
 import type { Frame } from "../frame/frame.js";
 
-export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | OpenNumber | string | PatternText): ConstantId {
+export function constant(frame: mut<Frame>, type: TypeId, value: Scalar | OpenNumber | string): ConstantId {
     if (is<OpenNumber>(value)) return frame.constants.add(value);
     if (is<string>(value)) return frame.constants.add(new TextConstant(value));
-    if (is<PatternText>(value)) return frame.constants.add(new PatternConstant(type, value));
     if (value.kind.same(kindAbsence)) return frame.constants.add(new AbsentConstant(type));
     return frame.constants.add(new ScalarConstant(type, value));
 }

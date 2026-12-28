@@ -10,6 +10,7 @@ See [target coverage](../../../docs/handbook/reference/targets.md#which-features
 | --- | --- | --- |
 | typing/resources/suspension | Whether `await` and `yield` are allowed here, their operand and their type | What lives across them |
 | typing/resources/orders | The static orders written at an atomic action | The pairs that are permitted: `types/builtins/orders` |
+| typing/resources/words | The six actions of a `Word`, with element and orders as static arguments | The pairs that are permitted |
 | typing/calls/externals | `unsafe(() => …)`, and what a contract says about the inputs of a call | Choosing the overload |
 | lowering/expressions/suspension | `Start`, `Await`, `Yield` and the copies of inputs for an async body | Rules |
 | verify/releases/suspension | The third walk, for bodies with a suspension. The per-operation heads extend only as far as a recorded crossing. A missing head means an empty chain. The walk finds values that live across one, and a suspension while the body is being closed | Loans |

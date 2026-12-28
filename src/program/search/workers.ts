@@ -270,7 +270,7 @@ export class Workers {
         if (is<Id<OperationRow>>(source)) return this.closure(syntax, supply, body, buildAt(body, source));
         if (is<Id<Slot>>(source)) {
             const role = body.slots.at(source).role;
-            if (is<InputSlot>(role) && !rows.runtimeSource(new Id<InstanceKey>(supply.owner.group))) {
+            if (is<InputSlot>(role)) {
                 return this.forward(pending, callers, supply, role.position);
             }
             if (is<CaptureSlot>(role)) return this.captured(pending, callers, supply, role.position);

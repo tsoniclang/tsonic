@@ -21,7 +21,6 @@ import type { Verified } from "../../../core/bodies/verified.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../../../platform/core.js";
 import { kindAsyncSequence, kindCallable, kindTask, produces } from "../../../types/domains/domains.js";
 import type { TypeId, TypeRow } from "../../../types/rows/type-rows.js";
-import type { ProviderPlan } from "./providers.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import { BodyList } from "../../rows/body-list.js";
 import { Operands } from "../../rows/operands.js";
@@ -95,7 +94,7 @@ export class Invocations {
 
     private executor: Uint32Vector;
 
-    constructor(program: Program, scope: CallScope, selected: DemandIndex | null, providers: ProviderPlan | null, walks: Walks | null) {
+    constructor(program: Program, scope: CallScope, selected: DemandIndex | null, walks: Walks | null) {
         const nodes = scope.dispatch.nodes;
         const bodies: borrow<BodyList> = scope.bodies;
         this.nodes = nodes;
@@ -107,15 +106,6 @@ export class Invocations {
         this.unknowns(program, scope.outside);
         this.build(program, bodies, selected, walks);
         this.externals(program, new CallContents(program, scope.parts), selected, scope.callerDemand);
-        if (providers !== null) {
-            for (let i: uint32 = 0; i < providers.count(); i += 1) {
-                const use = providers.at(i);
-                const body = use.site.body;
-                const adapter = use.adapter;
-                if (adapter !== null) this.graph.connect(bodies.instance(use.source), nodes.external(adapter));
-                else if (body !== null) this.graph.connect(bodies.instance(use.source), body);
-            }
-        }
     }
 
     // Unknown foreign work is not by itself a request for an executor ABI.
