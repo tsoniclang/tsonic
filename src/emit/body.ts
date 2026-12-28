@@ -237,8 +237,8 @@ export class Writer {
         if (is<Call>(op) && is<Evaluate>(action) && starts(code, id, wayCompleted).count() === 0) {
             const target = op.target;
             if (is<Id<ExternalKey>>(target) && program.types.kind(program.external(target).signature.result).same(kindNever)) {
-                const arms = new IdList<MatchArm>();
-                out.append(tree.addStatement(new Match(action.value, tree.arms.run(arms), null)));
+                const arms = tree.arms.run(new IdList<MatchArm>());
+                out.append(tree.addStatement(new Match(action.value, arms, null)));
                 return;
             }
         }

@@ -256,7 +256,8 @@ export function adapterEnd(out: mut<Writer>, row: FunctionValue, capture: Captur
         out.text(capture.name);
         out.text(">");
     }
-    out.text(out.access ? " })" : " }) }");
+    const enclosing = out.access;
+    out.text(enclosing ? " })" : " }) }");
 }
 
 // The API describes a type by its public alias, even when the internal
