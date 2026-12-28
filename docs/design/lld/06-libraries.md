@@ -3,7 +3,6 @@
 How Rust provider tooling obtains declarations before checking and how the native writer binds the published external rows.
 See [runtime bindings](06b-runtime-roles.md) for checked operations and type roles.
 
-
 ## 1. Files
 
 | File | Owns | Excludes |
@@ -291,7 +290,6 @@ its actual path in the Cargo inputs.
     { "half": { "fails": false, "thread": "any", "requires": "nothing",
                 "reenters": false, "inputs": [{}] } }
 
-
     // render.ts:   export declare function half(n: int32): int32;
     pub fn half(n: i32) -> i32 { n / 2 }
 
@@ -503,12 +501,10 @@ item and its members through the original public reexport. A request
 for a private module itself gains no access. Reject missing or
 ambiguous definitions without guessing a shorter path.
 
-
 Copy nested immutable references only under an independent scalar or
 text value contract. Preserve each conversion in the link. A private lifetime parameter on
 Self can name the receiver when there is no competing input. A nested
 mutation or a result referencing an unproven source remains omitted.
-
 
 For method lookup on an owned type use its implementations. An
 implementation on a reference belongs to that reference. For key lookup
