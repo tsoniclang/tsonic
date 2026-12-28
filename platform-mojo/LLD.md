@@ -284,3 +284,20 @@ The common broker keeps the value returned by `Endpoint.acquire`
 until detachment. Its type and last release belong to the service.
 The platform must not copy the registration, synthesize another
 lease type, or close the file when the waiter alone detaches.
+
+### 9.5. Keep the service's portable resources
+
+`service:io.Endpoint` and `service:io.Lease` are the bridge's resource
+classes. The service represents each by a typed slot and a turn that
+distinguishes later uses of the slot. Keep the classes and their
+identity at the Mojo boundary. Forward `standard`, `close`, `read`,
+`write` and `waitReady` with those types.
+
+An open file, signal source, socket or channel transfers an Endpoint.
+Operations on an open file, including `statFile`, `truncateOpen`,
+`syncFile` and `changeMode`, take the same Endpoint. The service
+retains the sole file owner. Mojo never detaches a descriptor,
+reconstructs a file from an integer, or creates a second registration.
+A call that requires a live lease obtains it from this Endpoint. Check
+the same type through opening, acquisition, cancellation and close
+with the generated service installed for both consumer targets.
