@@ -412,6 +412,13 @@ closed bodies establish reachability. Ordinary, limit and error cases
 still have to run.
 
 Run the provider's installed `test/platform/numbers.ts` with `--platform`.
+Also run `test/platform/stream-limits.ts` with the Node preload
+`test/platform/stream-limits.mjs` in its own process. Set both default
+high-water marks to 4294967296 before the client starts. The installed
+getter must fail with ERR_OUT_OF_RANGE. Set and read 4294967295 through
+the public functions for both modes. This moves the two checks from
+the former native functions to the installed implementation.
+
 The same option runs two generated supplementary suffix comparisons in
 `test/platform/paths.mjs`. On both path syntaxes JavaScript uses Node's
 UTF-16 control and Mojo applies its UTF-8 length rule. The shared path
@@ -563,6 +570,7 @@ Before publication reject any remaining file in the package payload.
 - `test/platform/os.mjs`
 - `test/platform/paths.mjs`
 - `test/platform/process.mjs`
+- `test/platform/stream-limits.ts`, `test/platform/stream-limits.out`, `test/platform/stream-limits.mjs`
 - `test/platform/worker-limits.ts`, `test/platform/worker-limits.out`
 
 ### Files of peers
