@@ -282,42 +282,11 @@ never transferred or used to construct another owner. A failed reference
 acquisition publishes no lease. The link must prove the payload from
 framework metadata and reject an incompatible source declaration.
 
-## 20. Functions of a platform module
+## 20. Installed CLR members
 
-For shared part 14, use the ordinary namespace and the static method of
-an imported type. For example, module `System` and name `Math.Sqrt`
-select the same operation as importing Math from System and calling
-Math.Sqrt. The names identify reader inputs only. Use the same SDK,
-restored assemblies, visibility, work limits and omission rules even
-when the declaring package has no other platform import.
-
-Read every Program module request once in declaration order, including
-unused requests. Compare the original callable with the reader's public
-projections. Require a static method, the input count, each type and
-mode in order, and the result including nullability and origin. For
-outside types match the exact declaration of the selected assembly,
-including its type arguments. Never substitute a source record or its
-name for a CLR type. Reject a missing or ambiguous match, an omitted
-member or a projection the adapter cannot establish. Diagnose at the
-declaration. The ordinary method projection has an owned result. Do
-not give a borrowed result a new origin.
-
-Bind open method parameters by position. Require equal arity for an
-open request and prove the projection across its admitted domain. A
-concrete request may fix an unambiguous specialization. Every native
-type parameter needs a consistent closed argument in that case. Keep
-the reader's constraints and the ordinary representation limits. Refuse
-a generic projection without a proof, even if every reached use happens
-to work.
-
-Key the chosen assembly supplier by the checked declaration rules id.
-Carry its resolved assembly, declaring type, method, CLR signature,
-type arguments and conversions into the existing assembly adapter.
-Validate the closed signature at each use. Do not look for an adjacent
-source, register an archive or resolve an overload in the printer. The
-author's written facts apply only to this declaration. Check a renamed
-method, overloads, missing and unused members, wrong modes and results,
-a lookalike type, rejected bounds and an ordinary import beside it.
+Import the containing namespace and use its real CLR member. For
+example import Math from System and call Math.Sqrt. Use §21 for a
+local implementation. Only an archive can supply a foreign symbol.
 
 ## 21. Explicit C# source imports
 
