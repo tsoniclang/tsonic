@@ -357,13 +357,11 @@ export class Driver implements ImplicitlyCopyable {
     readonly port: string;
     readonly resume: string;
     readonly end: string;
-    readonly offer: string;
 
-    constructor(entries: DriverEntries, port: string, resume: string, end: string, offer: string) {
+    constructor(entries: DriverEntries, port: string, resume: string, end: string) {
         this.entries = entries;
         this.port = port;
         this.resume = resume;
         this.end = end;
-        this.offer = offer;
     }
 }

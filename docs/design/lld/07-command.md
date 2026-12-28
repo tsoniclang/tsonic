@@ -367,7 +367,7 @@ the metadata and the signatures. Carry its optional ExecutorPlan from
 the plan to selection and emission. An in-memory emission without that
 provider has no driver roots.
 
-In `src/selection/exports.ts` register this plan on the same mutable
+In `src/selection/report.ts` register this plan on the same mutable
 Providers as the report before selectWithProviders. Even an entry with
 no explicit wait can use the loop. Keep enter, stop, port, post and run
 private. Use only the checked ids. In `src/project/emission.ts` call
@@ -381,11 +381,15 @@ public exports, and the implicit bit on both a scalar and an owner.
 
 ### Demand for a driver
 
-A library export request has no program main. Request the normal
-runtime provider for this output and leave the caller in control of
-running any returned task. Do not import the private executor and
-broker to emit ordinary exports. For a program use shared selection
-facts to establish the need for the loop. Keep owner registration and
-the tests of the emitted main in the application case. Check a scalar
-library against a wrapper without an executor and check that the
-generated library has no private driver.
+Reserve the same executor for every installed output, including a
+library. Shared part 24 §2 selects the five private entries together
+on reached executor work. Test membership with
+`selection.index.body(selection.bodies.instance(plan.run))`. Only
+then register the incoming callbacks with Layout and emit the driver.
+Configuration and dormant work alone introduce no driver. Never
+infer use from the number of exports or the signature of main.
+
+Use the same complete wrapper, including the broker idle entry, for
+a scalar library and an async main. Check absence of the private
+driver in the first output and presence in the second. A library
+never emits main.

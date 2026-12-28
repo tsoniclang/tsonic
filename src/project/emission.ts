@@ -165,11 +165,10 @@ function driverCall(layout: Layout, id: InstanceId): DriverCall {
 }
 
 function driverOf(layout: Layout, plan: ExecutorPlan): Driver | null {
-    if (!layout.environments.typed(plan.resumeType) || !layout.environments.typed(plan.endType)
-        || !layout.environments.typed(plan.offerType)) return null;
+    if (!layout.environments.typed(plan.resumeType) || !layout.environments.typed(plan.endType)) return null;
     const entries = new DriverEntries(driverCall(layout, plan.enter), driverCall(layout, plan.stop),
         driverCall(layout, plan.port), driverCall(layout, plan.post), driverCall(layout, plan.run));
-    return new Driver(entries, structPath(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType), arrowPath(plan.offerType));
+    return new Driver(entries, structPath(plan.portType), arrowPath(plan.resumeType), arrowPath(plan.endType));
 }
 
 function notices(root: mut<Tree>, program: Program, layout: Layout): void {
