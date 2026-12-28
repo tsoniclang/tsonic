@@ -13,7 +13,7 @@ import { ioConstructor } from "../printer/foreign.js";
 import { narrow, quote } from "../printer/words.js";
 import { routinePath } from "../printer/names.js";
 import type { Writer } from "../printer/writer.js";
-import { AtomicMethod } from "../tree/expression.js";
+import { AtomicMethod, TextValue } from "../tree/expression.js";
 import type { Tree } from "../tree/tree.js";
 import type { Instruction } from "./instruction.js";
 
@@ -212,7 +212,10 @@ export function machineExpression(out: mut<Writer>, tree: Tree, row: Instruction
     if (is<ScalarUnit>(op)) return scalar(out, tree, row, op, propagate);
     if (is<ErrorAction>(op)) {
         if (is<NativeError>(op.action)) ioConstructor(out);
-        else out.text("tsonic_runtime::Failure::new");
+        else {
+            const value = tree.expressions.at(tree.expressions.item(row.inputs, 0));
+            out.text(is<TextValue>(value) ? "tsonic_runtime::literal_failure!" : "tsonic_runtime::Failure::new");
+        }
         return argumentsTo(out, tree, row, true);
     }
     out.text("std::mem::replace");

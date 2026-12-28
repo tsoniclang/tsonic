@@ -52,16 +52,6 @@ export class ByteStep implements ImplicitlyCopyable {
         this.code = code;
     }
 }
-export class NarrowCode implements ImplicitlyCopyable {
-    readonly value: Id<Expression>;
-    readonly byte: boolean;
-    readonly site: string;
-    constructor(value: Id<Expression>, byte: boolean, site: string) {
-        this.value = value;
-        this.byte = byte;
-        this.site = site;
-    }
-}
 export class TextValue implements ImplicitlyCopyable {
     readonly text: string;
     readonly ownedText: boolean;
@@ -317,7 +307,7 @@ export class OwnerSlot implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Instruction | NarrowCode | ByteStep | OwnerSlot | RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = Instruction | ByteStep | OwnerSlot | RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

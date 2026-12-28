@@ -7,11 +7,11 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import { forwarded, rawPlace, scope, groupElements, groupedElement, readReference } from "./access.js";
-import { ByteStep, OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, NarrowCode, TextValue, Variable } from "../tree/expression.js";
+import { ByteStep, OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, TextValue, Variable } from "../tree/expression.js";
 import { Character, Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern, patternValue, routinePath } from "./names.js";
-import { byteStep, character, narrow, quote, textValue } from "./words.js";
+import { byteStep, character, quote, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
 export function expression(out: mut<Writer>, tree: Tree, id: Id<Expression>): void { printExpression(out, tree, id, true); }
@@ -73,11 +73,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);
     else if (is<Template>(row)) template(out, tree, row);
     else if (is<Character>(row)) out.text(character(row.scalar));
-    else if (is<NarrowCode>(row)) {
-        out.text("match ");
-        operand(out, tree, row.value);
-        narrow(out, row.byte, row.site, propagate);
-    } else if (is<TextValue>(row)) textValue(out, row);
+    else if (is<TextValue>(row)) textValue(out, row);
     else if (is<Variable>(row)) out.text(binding(tree, row.name));
     else if (is<Cloned | Negated>(row)) {
         out.text(is<Cloned>(row) ? "core::clone::Clone::clone(&" : "!(");

@@ -1,6 +1,6 @@
 import { Id } from "@base/identity/id";
 import type { Verified } from "@core/bodies/verified";
-import { BuiltInTarget, Call } from "@core/operations/call";
+import { Call } from "@core/operations/call";
 import type { ExternalKey, InstanceId } from "@core/storage/key";
 import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
@@ -13,7 +13,7 @@ import { Providers } from "@program/targets/selection/providers";
 import type { Selection } from "@program/targets/selection/selection";
 import { optionalPayload } from "@program/types/type-contents";
 import type { Links } from "./links.js";
-import { builtNativeError } from "@types/builtins/operations";
+import { ErrorAction, MachineTarget, NativeError } from "@core/operations/machine";
 import type { TypeId } from "@types/rows/type-rows";
 
 export class ReportSource implements ImplicitlyCopyable {
@@ -107,7 +107,9 @@ export class Reports {
                 const row = code.body.row(id).operation;
                 if (!is<Call>(row)) continue;
                 const target = row.target;
-                if (is<BuiltInTarget>(target) && target.operation.same(builtNativeError)) {
+                if (!is<MachineTarget>(target)) continue;
+                const op = target.operation;
+                if (is<ErrorAction>(op) && is<NativeError>(op.action)) {
                     appendRow(this.sites, requests.operation(b, id, factory));
                 }
             }

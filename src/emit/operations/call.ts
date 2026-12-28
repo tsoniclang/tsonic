@@ -19,13 +19,13 @@ import type { Slot } from "@core/storage/slot";
 import { atomicCall, sharedFunction } from "../values/shared.js";
 import { Forms } from "../types/typing.js";
 import { lift } from "../values/union.js";
-import { builtCharCode, builtCode8, builtCode16, builtFound, builtStart, builtByteCount, builtIsEmpty, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
+import { builtFound, builtStart, builtByteCount, builtIsEmpty, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
 import { textFunction, textMethod, walkMethod } from "../values/text.js";
 import { mapFunction } from "./map.js";
 import { listFunction, listMethod, sliceBase } from "./list.js";
-import { builtRegExp, builtError, builtNativeError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
+import { builtRegExp, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
 import { SlotTarget, ValueTarget, BuiltInTarget, Call } from "@core/operations/call";
 import type { ExternalKey, InstanceKey } from "@core/storage/key";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
@@ -34,7 +34,7 @@ import { arrowPath, externalName, externalWalk } from "../../selection/names.js"
 import { smallLiteral } from "../../tree/literal.js";
 import { rustEqual } from "../../tree/operator.js";
 import { ArrowForm, Type } from "../../tree/type.js";
-import { Cast, NarrowCode, Binary, NativeField, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
+import { Binary, Rewrite, Dispatch, Indirect, Address, Builtin, type Expression, Invoke, TextValue } from "../../tree/expression.js";
 import { Assign, directSequence, Evaluate, runningIndependent, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Ending } from "../releases/ending.js";
@@ -214,24 +214,6 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
     const target = row.target;
     let args = argumentsOf(tree, ending, program, code, id);
     if (args === null) return null;
-    if (is<BuiltInTarget>(target) && target.operation.same(builtNativeError)) {
-        const slot = row.result;
-        if (slot === null || args.count() !== 1) return null;
-        let parts = new IdList<Expression>();
-        parts.append(tree.expressions.add(new NativeField(args.at(0), 0, false)));
-        parts.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
-        const error = new Builtin("crate::ts0_io", tree.expressions.run(parts), false);
-        return new Assign(frame.name(slot), tree.expressions.add(error));
-    }
-    if (is<BuiltInTarget>(target) && target.operation.same(builtError)) {
-        const slot = row.result;
-        if (slot === null) return null;
-        const literal = args.count() === 1 && is<TextValue>(tree.expressions.at(args.at(0)));
-        const path = literal ? "tsonic_runtime::literal_failure!" : "tsonic_runtime::Failure::new";
-        args.append(tree.expressions.add(new TextValue(placeText(program, operation.origin), false)));
-        const error = new Builtin(path, tree.expressions.run(args), false);
-        return new Assign(frame.name(slot), tree.expressions.add(error));
-    }
     if (is<BuiltInTarget>(target)) {
         const unknown = unknownCall(tree, program, target, args);
         if (unknown !== null) {
@@ -279,11 +261,6 @@ function libraryCall(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
     const direct = listMethod(tree, program, target, args, policy);
     if (direct !== null) return direct;
     const result = row.result;
-    const op = target.operation;
-    if (op.same(builtCharCode)) return tree.expressions.add(new Cast(args.at(0), "u32"));
-    if (op.same(builtCode8) || op.same(builtCode16)) {
-        return tree.expressions.add(new NarrowCode(args.at(0), op.same(builtCode8), placeText(program, operation.origin)));
-    }
     const step = walkMethod(tree, ending.frame, code, row, args);
     if (step !== null) return step;
     const presence = result !== null && ending.frame.uses.presenceOnly(result.position);
