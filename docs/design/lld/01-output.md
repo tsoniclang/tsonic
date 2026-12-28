@@ -62,14 +62,14 @@ This is the complete inventory of source, command, build and example files, incl
 
 | Module folder | Files in this folder |
 | --- | --- |
-| `command` | `command/describe.ts`, `command/links.ts`, `command/main.ts`, `command/manifest.ts`, `command/maps.ts`, `command/projection.ts`, `command/reader-process.mjs`, `command/reader.mjs`, `command/reader.mojo`, `command/reader.mojo.rules.json`, `command/reader.mojo.ts`, `command/reader.rules.json`, `command/reader.ts`, `command/settings.ts`, `command/steps.mjs`, `command/support.mjs`, `command/target.ts` |
+| `command` | `command/describe.ts`, `command/links.ts`, `command/main.ts`, `command/manifest.ts`, `command/maps.ts`, `command/reader-process.mjs`, `command/reader.mjs`, `command/reader.mojo`, `command/reader.mojo.rules.json`, `command/reader.mojo.ts`, `command/reader.rules.json`, `command/reader.ts`, `command/settings.ts`, `command/steps.mjs`, `command/support.mjs`, `command/target.ts` |
 | `compiler` | `compiler/target.d.ts` |
 | `examples/application` | `examples/application/main.ts`, `examples/application/tick.ts` |
 | `examples/audio` | `examples/audio/audio.ts`, `examples/audio/levels.ts`, `examples/audio/mix.ts`, `examples/audio/ramp.ts`, `examples/audio/selector.ts` |
 | `examples/geometry` | `examples/geometry/geometry.ts`, `examples/geometry/points.ts`, `examples/geometry/transform.ts` |
 | `examples/measurements` | `examples/measurements/column.ts`, `examples/measurements/measurement.ts`, `examples/measurements/reader.ts`, `examples/measurements/series.ts` |
 | `examples/resources` | `examples/resources/account.ts`, `examples/resources/meter.ts`, `examples/resources/readings.ts`, `examples/resources/reservation.ts`, `examples/resources/session.ts` |
-| `libraries` | `libraries/choices.mjs`, `libraries/describe.mjs`, `libraries/find.mjs`, `libraries/forms.mjs`, `libraries/generics.mjs`, `libraries/homes.mjs`, `libraries/inputs.mjs`, `libraries/origins.mjs`, `libraries/package.mjs`, `libraries/program.mjs`, `libraries/requests.mjs`, `libraries/signatures.mjs`, `libraries/types.mjs` |
+| `libraries` | `libraries/choices.mjs`, `libraries/describe.mjs`, `libraries/find.mjs`, `libraries/forms.mjs`, `libraries/generics.mjs`, `libraries/homes.mjs`, `libraries/inputs.mjs`, `libraries/origins.mjs`, `libraries/package.mjs`, `libraries/program.mjs`, `libraries/signatures.mjs`, `libraries/types.mjs` |
 | `runtime` | `runtime/node.json` |
 | `scripts` | `scripts/build.mjs`, `scripts/check-dist.mjs`, `scripts/command-package.mjs`, `scripts/first-command.mjs`, `scripts/join.mjs`, `scripts/load-compiler.mjs`, `scripts/pattern-reader.mjs`, `scripts/project.mjs`, `scripts/target.mjs` |
 | `scripts/compiler` | `scripts/compiler/build-frontend.mjs`, `scripts/compiler/check-frontend.mjs`, `scripts/compiler/compiler-project.mjs`, `scripts/compiler/generate.mjs` |
