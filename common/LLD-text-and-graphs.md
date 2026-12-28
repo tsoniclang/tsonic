@@ -4,7 +4,7 @@ This implements sections 2 and 7 of the package surface in part 16,
 the results in library-results and the public contracts of part 26.
 The common package imports its dependencies explicitly. The prelude
 for clients exports the text receivers, pattern vocabulary, collections,
-index and error message. Import exchange separately from common:ownership.
+and index. Read error.message directly. Import exchange separately from common:ownership.
 
 ## Representation and work
 

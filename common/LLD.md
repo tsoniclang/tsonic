@@ -1796,3 +1796,18 @@ stores both inputs. A reservation holds both pending publication. Retire
 the old contract and the calls it described together. Use the new
 package surface for events, streams, files, process, network, HTTP,
 compression, text, GPU, memory, SIMD, JSON, node: and js:.
+
+Read error.message directly. No package exports a message receiver.
+Keep common out of platform packages. The ordinary Rust program and
+the Rust service used by C# and Mojo select the same common owners.
+In common/process keep the signal table with 128 entries and serialize
+mask access in process slots. A subscription borrows its permanent pair,
+drains stale bytes and restores the prior disposition when released.
+In common/os keep one Mach host port per process. In common/child_process
+own child status and monitor setup. A dropped, unfinished child transfers
+its wait to one worker. On rejected transfer wait synchronously. Retain
+unclaimed descriptors until collection or retirement. Keep the watch
+tree, its maps and its mutex together in common/fs. Use platform leaves
+for system calls, descriptors, native records and native conversion.
+The producer selects these same common operations at its existing
+service roots. C# and Mojo continue to receive handles and values.
