@@ -3,7 +3,6 @@ import { once } from "node:events";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { Worker } from "node:worker_threads";
-import * as threadsProvider from "@tsonic/javascript/threads";
 import { createAtomic } from "../../dist/runtime/atomic.mjs";
 import { errorFrom } from "../../dist/runtime/library.mjs";
 import * as fault from "../../dist/runtime/fault.mjs";
@@ -28,7 +27,7 @@ async function threads(...jobs) {
     }));
 }
 
-test("the catalog and public provider list every runtime function and import", async () => {
+test("the catalog lists every function and every import of the files", async () => {
     const catalog = await readFile(new URL("../../src/runtime/catalog.ts", import.meta.url), "utf8");
     const emitter = new URL("../../src/emit/", import.meta.url);
     const requested = new Set();
@@ -44,7 +43,6 @@ test("the catalog and public provider list every runtime function and import", a
     const files = new Map(Array.from(catalog.matchAll(/const (\w+) = new RuntimeFile\("([^"]+)", (?:(\w+)\.name|null), (?:(\w+)\.name|null)\)/g),
         ([, constant, name, ...needs]) => [constant, { name, needs: needs.filter(Boolean), functions: [] }]));
     for (const [, constant, name] of catalog.matchAll(/new RuntimeFunction\((\w+), "(\w+)"\)/g)) files.get(constant).functions.push(name);
-    files.set("threadsProvider", { name: "threads.mjs", needs: [], functions: ["condition", "scope"] });
     assert.deepEqual([...files.values()].map(file => file.name).sort(), (await readdir(folder)).filter(name => name.endsWith(".mjs")).sort());
     for (const { name, needs, functions } of files.values()) {
         const text = await readFile(new URL(name, folder), "utf8");
@@ -55,37 +53,6 @@ test("the catalog and public provider list every runtime function and import", a
         const internal = { "library.mjs": ["closeInputs", "closeWait"], "fault.mjs": ["group", "missing", "order", "reentry", "separator"], "reader.mjs": ["readMistake", "readPattern"] }[name] ?? [];
         assert.deepEqual([...functions, ...internal].sort(), Object.keys(await import(new URL(name, folder))).sort(), name);
     }
-});
-
-test("native bindings can enter a fresh scope but cannot release a guard", () => {
-    assert.deepEqual(Object.keys(threadsProvider), ["condition", "scope"]);
-    const seen = [], failure = new Error("scope body");
-    assert.throws(() => threadsProvider.scope(outer => {
-        seen.push(outer);
-        try {
-            threadsProvider.scope(inner => { seen.push(inner); throw failure; });
-        } finally {
-            seen.push("cleanup");
-        }
-    }), error => error === failure);
-    assert.equal(seen.length, 3);
-    assert.notEqual(seen[0], seen[1]);
-    assert.equal(seen[2], "cleanup");
-});
-
-test("notifications on independent conditions leave the held mutex and its payload untouched", () => {
-    const mutex = createMutex(42);
-    const first = threadsProvider.condition(mutex), second = threadsProvider.condition(mutex);
-    assert.notEqual(first, second);
-    const guard = lock(mutex);
-    first.signal();
-    second.signalAll();
-    assert.equal(guard.value, 42);
-    assert.equal(mutex.held, true);
-    unlock(guard);
-    first.signalAll();
-    second.signal();
-    assert.equal(mutex.held, false);
 });
 
 test("a fault carries its category, operation and place, and the text of the language", async () => {
