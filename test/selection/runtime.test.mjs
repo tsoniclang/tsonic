@@ -91,6 +91,33 @@ test("a closed renamed pointer method uses the element and the receiver address"
     assert.match(source, /\.write\(value\)/);
 });
 
+test("a read address starts at the slice offset without an exclusive loan", () => {
+    const edge = unit("raw", `
+        export declare class Addr<T extends Plain> implements ImplicitlyCopyable {
+            get(): T;
+        }
+        export declare function at<T extends Plain>(view: Slice<T>): Addr<T>;
+    `, {
+        Addr: { runtime: "pointer.Pointer", category: "handle", identity: true, sendable: false, shareable: false, types: [{ takes: "any" }] },
+        "Addr.get": { ...total, runtime: "pointer.read", receiver: {}, requires: { text: "Read a live initialized element." } },
+        at: {
+            ...total, runtime: "pointer.address", types: [{ takes: "any" }], inputs: [{ escapes: "no" }],
+            requires: { text: "The view remains live and stationary. No write or retention through the address." }
+        }
+    });
+    const { program, options } = checked(edge, `import { at } from "./raw";
+        export function second(data: int32[]): int32 {
+            if (data.count < 2) return 0;
+            const p = unsafe(() => at<int32>(data.slice(1)));
+            return unsafe(() => p.get());
+        }`);
+    const result = api.emitRust(program, options);
+    assert.equal(result.diagnostic, null);
+    const source = result.project.files.map(row => row.text).join("\n");
+    assert.match(source, /(_v\d+): &\s*\[i32\][^{]*\{\s*return core::ptr::NonNull::from\(\1\)\.cast\(\)/);
+    assert.doesNotMatch(source, /to_vec\(|&mut \[i32\]/);
+});
+
 test("two declarations of process.slot share one published owner per closed payload", () => {
     const signature = name => "export declare function " + name + "<T extends Sendable & Shareable>(factory: owned<() => T>): Shared<T>;";
     const facts = { ...total, runtime: "process.slot", fails: true, reenters: true, types: [{ takes: "any" }],
@@ -147,31 +174,31 @@ test("renamed endpoint roles share retirement and require the selected File payl
     const edge = unit("io", `
         export declare class Resource {}
         export declare class Port implements ImplicitlyCopyable {
-            constructor(resource: owned<Resource>);
             claim(): Pin;
         }
         export declare class Pin {
-            resource(): borrow<Resource, this>;
             number(): int32;
         }
+        export declare function own(resource: owned<Resource>): Port;
+        export declare function resource(pin: Pin): borrow<Resource, pin>;
         export declare function end(port: Port): void;
     `, {
         Resource: owner,
         Port: { runtime: "io.endpoint", category: "handle", identity: true, sendable: true, shareable: true },
-        "Port.constructor": { ...total, runtime: "io.adopt", inputs: [{}] },
+        own: { ...total, runtime: "io.adopt", inputs: [{}] },
         "Port.claim": { ...total, runtime: "io.acquire", fails: true, receiver: {} },
         Pin: { ...owner, runtime: "io.lease" },
-        "Pin.resource": { ...total, runtime: "io.file", fails: true, receiver: { escapes: "result" } },
+        resource: { ...total, runtime: "io.file", fails: true, inputs: [{ escapes: "result" }] },
         "Pin.number": { ...total, runtime: "io.descriptor", receiver: { escapes: "no" } },
         end: { ...total, runtime: "io.close", fails: true, inputs: [{}] }
     });
-    const source = `import { Resource, Port, end } from "./io";
+    const source = `import { Resource, own, resource, end } from "./io";
         export function run(file: owned<Resource>): int32 {
-            const port = new Port(move(file));
+            const port = own(move(file));
             const alias = port;
             const pin = port.claim();
             end(alias);
-            pin.resource();
+            resource(pin);
             return pin.number();
         }`;
     for (const link of ["std::fs::File", "other::File"]) {
