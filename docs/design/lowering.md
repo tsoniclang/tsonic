@@ -1358,6 +1358,69 @@ without workers. The immediate one-turn test provider raises on
 any worker claim. Check that it links an immediate program without
 making one. This fixture cannot check a real worker completion.
 
+### 34.8. Mixed producers and weak-only library layouts
+
+Use this form when the checked subscription provider and a task
+body other than the entry both occur. A result type alone cannot
+select its producer. The same void handle can come from subscribe,
+a local function, a method, or an arrow. Nonvoid children can await
+those handles and deliver their own values to void callers. Use the
+same form across calls, returns, lists and interfaces. A native
+pending operation with its own completion contract still needs its
+own adapter.
+
+Keep the checked resume, end and delivery callback types. Reserve a
+distinct local supplier for each selected coroutine after the entry
+supplier. Its only capture is a nonzero result number from §34.6.
+An ordinary callback or the entry carries zero here. Never reuse a
+number in the executor. Index each coroutine's parked owners by
+this number in a separate typed table. Take the owner before
+stepping or closing. Look up the table afresh before parking it.
+An obsolete end has no owner. The number cannot address a later
+occupant. The common executor owns the only ready queue and all
+admission, liveness and retirement decisions.
+
+A call builds a concrete frame in an `OwnedPointer`, moves the
+inputs into its fields and steps immediately. This is the fixed
+place for a coroutine admitted separately by the common executor,
+including one whose caller could otherwise supply space. No
+caller address survives in the admission record. Apply the same
+placement decision when deriving origins, declaring the maker and
+passing its arguments. Sequence request storage is unchanged.
+
+A frame owns at most one awaited handle. Move it into the frame
+before testing readiness. Save the checked continuation on absence.
+Admit a pending child with enter and both claim flags false. Remember
+its ticket in its returned handle. When a frame parks, associate
+its awaited result number with that frame's ticket. A resumed
+frame rechecks readiness. A delivery publishes its value or failure
+before removing the single waiter and posting through the checked
+port. A delivery without a waiter needs no post. The entry keeps its
+main claim. No child inherits the entry's waiting position.
+
+A handle identifies the result, the kind of cancellation and the
+ticket. Store an owned success value in the table for its exact
+result type. Use presence in the answer table for completion as in
+§34.6. Take the awaited handle, answer and value once. Deliver a
+failure at the original await. Release an unread successful value
+with its selected end. On close take the waiting handle and remove
+its waiter before calling cancel for a subscription or stop for a
+coroutine. Pass a failed cancellation to the checked close path.
+A failed body is an answer. A failure while closing is an end
+failure. A terminal frame cannot be stepped or closed again.
+
+A weak field can require the physical shared cell even if no strong
+owner is ever destroyed in the program. Emit the payload end in
+the strong owner only under the same selected release demand as the
+payload's own end. A constructor signature alone cannot introduce a
+call to an absent release routine. Keep the cell layout identical
+for all views of that payload.
+
+Exercise node:dgram, both node:readline modules, node:stream and
+its consumers and promises modules, and node:perf_hooks with the
+installed libraries. Check emission, native compilation and exit
+for all seven together.
+
 ## 35. Mixed functions and tasks (16)
 
 ### 35.1. Function alternatives without captures
