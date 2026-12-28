@@ -168,6 +168,14 @@ the actual parent and projection must check the result against that link.
 
 A direct non-generic reference base includes System.Object. Keep the
 object handle distinct from Unknown and never box an unapproved handle.
+When exactly one present by-value parameter has type System.Object, add
+one description accepting the non-null Object handle in that position.
+Keep the same member token, retention, thread, condition and failure
+facts. Leave all other slots unchanged. Never expand combinations or
+derive a handle from Unknown. A null literal and an omitted parameter
+continue to use the original description. For example, SetSocketOption
+can take a MulticastOption widened by asBase without making that class
+shareable or marking the call non-retaining.
 For CLR enum values only, supply the part 14 equality fact. Native ==
 and != compare underlying bits including aliases and unnamed values
 without calls, retention or failure. Expose the inherited Enum.ToString
