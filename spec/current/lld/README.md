@@ -35,7 +35,7 @@ A promise or an answer read by another stage belongs to the contract even when i
 | 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) |
 | 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) · [description examples](details/14-examples.md) |
 | 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) |
-| 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) |
+| 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) · [draft author tool](details/16-bridge.md) |
 | 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) |
 | 18 | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) |
 | 19 | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) |

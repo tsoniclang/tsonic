@@ -133,7 +133,9 @@ What is compared:
 - **What only a body shows**, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not read.
 - **Value of a constant.** Only exported constants are computed, and what they need. A function of `p.ts` cannot run, because its body is not read. An exported constant that calls one is LINK08 at the call in `p.ts`. The function then belongs into a module of its own, which both files import. **Reason:** a program can use the value in a type, so a value that nobody has compared would be a promise without a check.
 
-**Native files.** A module in force can contain external declarations (`declare function`, `declare class`). They are implemented by the native file for the logical module path with the ending of the target: `.mjs`, `.cs`, `.mojo`, `.rs`. The build of the target compiles it into the program. A missing file or a missing function is an error of the target at the declaration.
+**External declarations.** A module in force can contain `declare function` and `declare class`. The native file for the logical module path has the ending of the target, `.mjs`, `.cs`, `.mojo` or `.rs`. The platform build compiles it into the program. A missing required file or implementation is a target error at the declaration.
+
+> **Proposal pending Jeswin's decision.** An author provides one implementation for each outside function, either in the native file or as an [archive symbol](14-descriptions.md#linking-a-symbol-from-an-archive). Both use the same declaration and rules row. Only the implementation choice differs. Select each operation independently, so another function of the same module can still require the native file. Reject conflicting implementations. A platform library's own operation is imported by its ordinary name and described by the target. All three sources of descriptions enter [one external contract](14-descriptions.md#foreign-calls). A generator is an author of ordinary inputs. It has no private resolution path.
 
 | Case | for all | for one target |
 | --- | --- | --- |
@@ -142,7 +144,20 @@ What is compared:
 | own code on every target | `markdown.ts` with declarations | `markdown.js.ts`, `markdown.csharp.ts` |
 | native code on every target | `render.ts` with declarations | `render.mjs`, `render.cs` |
 
-There is no fifth case, and no list of replacements in a configuration file.
+Select the module before resolving the implementations of its declarations. A project file supplies no list of source replacements.
+
+**Proposed package archives, pending Jeswin's decision.** Declare the archive paths once in the library's own `tsonic.json`. Use a package-local key so two libraries can each call their own archive `math`, and one library can bind more than one archive without merging them. No caller repeats the table.
+
+```json
+{
+    "targets": ["rust", "csharp", "mojo"],
+    "archives": {
+        "math": {"linux": "lib/linux/libmath.a", "macos": "lib/macos/libmath.a"}
+    }
+}
+```
+
+Only an operation of the declaring package can reference that table. Require a nonempty key and at least one supported system with a package-relative path for each entry. An active use requires the selected system and architecture. Resolve against the actual installed package instance. The [shared command](21-command.md#6-collecting) checks the selected file.
 
 **Editors and tools of the platforms:**
 

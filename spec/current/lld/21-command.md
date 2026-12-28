@@ -258,6 +258,9 @@ A target supplies files, findings and next steps through `Output`. The command a
 
 ## 6. Collecting
 
+**Proposed archive check, pending Jeswin's decision.** For the [package archive table](13-modules.md#4-the-file-of-a-module) resolve the declared key from the operation's owning instance. The shared command selects by the requested system and architecture, never by the build machine. Resolve and confine the real file inside that instance, protect it as a build input, and inspect each selected archive once. Check its members, object format, machine, exported definitions and linkage against the requested ABI. Reject external member references, missing or conflicting symbols, mismatched architectures and a reused identity with different contents. A name appearing in an undefined reference supplies no implementation. Give writers the verified archive identity and exact symbol, with the checked operation from [part 14](14-descriptions.md#foreign-calls). No writer searches for an archive or repeats its inspection. Each writer still verifies the operation's native representation and calling convention. The platform links it.
+
+
 Before the first question, resolve each requested wrapper as the launcher does from the project. Protect its link and real folder from replacement by the output. Resolve the specifier from the wrapper's direct installed dependencies with the same target, name, path and internal access rules as a source import. Share the package and source tables with ordinary imports. A missing wrapper or unresolved private import is FILE05. Keep a refusal from the library reader if one was given. Add the module and its form once, and use [`addProvider`](11-interface.md#3-input) instead of adding an application import or entry. Its ordinary imports participate in every following round.
 
 The package of the command is the instance `project`. One round answers every open row of `wantedModules` in order:
@@ -624,6 +627,10 @@ such as `https://example.org/en/home/tables/` is not a local path.
 Check installation from these local archives
 with scripts disabled in clean projects as part of the release trial.
 No step publishes or signs in.
+
+### Proposed compiler selection
+
+Pending Jeswin's decision, a project could choose an installed compiler using an ordinary direct dependency and `{"targets":{"rust":{"compiler":"@example/rust"}}}`. Resolve the exact wrapper from that dependency. Check that its metadata declares the selected target and a compatible executable for the chosen host. Follow its declared runtime dependencies, verifying exact pins, shared instances and the absence of a dependency cycle. Obtain provider modules, exports and editor paths from the selected installation's metadata. No spelling confers a role. Reject ambiguous, missing or incompatible selections before starting a process. A project can replace the initial defaults. The wrapper and launcher must agree about the installation. This proposal does not change current settings acceptance.
 
 ### Command selection
 
