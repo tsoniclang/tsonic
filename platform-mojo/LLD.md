@@ -162,3 +162,11 @@ a position code or map entry once. Fail on absence before comparing the
 present number. Check absence at the end position separately. Rethrow
 an unexpected failure by transferring the same error, including any
 detail and place. Neither a second lookup nor a copied error is needed.
+
+## 8. Exact times
+
+`changeTimes` in `src/fs.ts` lends one path, the validated `int64[4]`
+and the final-link choice to the [time service](../host/LLD.md#6-single-directory-creation-file-links-and-exact-times).
+Keep seconds and nanoseconds separate. Preserve the two current-time
+requests through the boundary so the Rust supplier takes a single sample.
+Propagate failure, including a refused operation on the final link.
