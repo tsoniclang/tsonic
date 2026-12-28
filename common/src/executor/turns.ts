@@ -211,6 +211,14 @@ export class Turns {
         return copy(value);
     }
 
+    claimant(): uint64 {
+        if (this.main !== 0) return this.main;
+        for (const row of this.frames) {
+            if (row.value.independent) return row.key;
+        }
+        throw new Error("Missing task for a live claim");
+    }
+
     firstTask(): uint64 {
         if (this.main !== 0) return this.main;
         for (const row of this.frames) return row.key;

@@ -163,11 +163,17 @@ class Loop {
             }
         }
         const time = now(false);
-        using guard = this.state.lock();
-        if (revision !== guard.value.revision || guard.value.depth() !== 0 || guard.value.microtasks.hasValue()) return 0;
-        if (!live && !guard.value.live()) return null;
-        if (!guard.value.producer()) throw new Error("No producer for a pending task");
-        return guard.value.timeout(time);
+        let stalled: uint64 = 0;
+        {
+            using guard = this.state.lock();
+            if (revision !== guard.value.revision || guard.value.depth() !== 0 || guard.value.microtasks.hasValue()) return 0;
+            if (!live && !guard.value.live()) return null;
+            if (guard.value.producer()) return guard.value.timeout(time);
+            stalled = guard.value.claimant();
+        }
+        if (this.port.pending()) return 0;
+        this.stop(stalled);
+        throw new Error("No producer for a pending task");
     }
 
     // Retire one owner at a time. Its end can publish more work.
