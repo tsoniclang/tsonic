@@ -1,8 +1,8 @@
 // Part 24 section 1. This is the shared import boundary for the four writers.
 // Names here permit reading. Only the smaller set below permits construction.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, relative, resolve, sep } from "node:path";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -354,13 +354,29 @@ const commandInputs = new Map([
     ["command/package/sources", words("realFolder")],
 ]);
 
-function checkImport(node, checker, fail, file) {
+// TypeScript cannot bind the files that part 14 reads through native compilers.
+function nativeSource(node, specifier, root) {
+    if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return false;
+    const name = specifier.text;
+    if (!name.startsWith("./") && !name.startsWith("../")) return false;
+    const suffix = extname(name);
+    if (![".cs", ".rs", ".mojo"].includes(suffix)) return false;
+    const path = resolve(dirname(specifier.getSourceFile().fileName), name);
+    if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return false;
+    const file = realpathSync(path);
+    const rel = relative(root, file);
+    return extname(file) === suffix && !isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + sep);
+}
+
+function checkImport(node, checker, fail, file, root) {
     const specifier = specifierOf(node);
     if (!specifier) return;
     if (!ts.isStringLiteralLike(specifier)) return fail(node, "nonliteral dependency");
     const path = moduleName(checker, specifier);
     if (path === undefined) {
-        if (specifier.text.startsWith(".") && !checker.getSymbolAtLocation(specifier)) fail(node, "unresolved dependency " + specifier.text);
+        if (specifier.text.startsWith(".") && !checker.getSymbolAtLocation(specifier) && !nativeSource(node, specifier, root)) {
+            fail(node, "unresolved dependency " + specifier.text);
+        }
         return;
     }
     const names = namesOf(node);
@@ -460,8 +476,8 @@ function required(checker, expr, seen = new Set()) {
     return owners(checker, expr.expression).some(owner => /^(core|program)\//.test(owner.path)) || required(checker, expr.expression, seen);
 }
 
-function use(checker, node, fail, file) {
-    checkImport(node, checker, fail, file);
+function use(checker, node, fail, file, root) {
+    checkImport(node, checker, fail, file, root);
     if (ts.isNewExpression(node) || ts.isExpressionWithTypeArguments(node)) {
         for (const {path, name} of owners(checker, node.expression)) {
             if (!path.startsWith("base/") && !path.startsWith("platform/") && !constructible.has(name)
@@ -484,6 +500,7 @@ function use(checker, node, fail, file) {
 }
 
 export function checkTargetReads(files, root = process.cwd()) {
+    root = canonical(root);
     const {program, sources} = load(files, root);
     const checker = program.getTypeChecker();
     const problems = [];
@@ -495,7 +512,7 @@ export function checkTargetReads(files, root = process.cwd()) {
         }
         const file = relative(root, source.fileName).replaceAll(sep, "/");
         function visit(node) {
-            use(checker, node, fail, file);
+            use(checker, node, fail, file, root);
             ts.forEachChild(node, visit);
         }
         visit(source);

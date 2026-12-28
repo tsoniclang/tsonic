@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { sources } from "../../bootstrap/sources.mjs";
 import { checkTargetReads, targetSources } from "./target-reads.mjs";
@@ -10,6 +12,26 @@ function check(text, dependencies = []) {
 test("the bootstrap includes every shared source that a target may import", () => {
     const roots = new Set(sources);
     assert.deepEqual(targetSources().filter(path => !roots.has(path)), []);
+});
+
+test("part 24 accepts only installed native files for static relative dependencies", () => {
+    mkdirSync(".temp", { recursive: true });
+    const dir = mkdtempSync(".temp/target-reads-");
+    const root = join(dir, "writer");
+    mkdirSync(root);
+    mkdirSync(join(root, "folder.cs"));
+    for (const name of ["source.cs", "source.rs", "source.mojo", "internal.ts"]) writeFileSync(join(root, name), "");
+    writeFileSync(join(dir, "outside.cs"), "");
+    symlinkSync("../outside.cs", join(root, "outside.cs"));
+    symlinkSync("internal.ts", join(root, "alias.cs"));
+    const read = text => checkTargetReads(new Map([["emit/client.ts", text]]), root);
+    read('import { C } from "../source.cs"; export { R } from "../source.rs"; import { M } from "../source.mojo";');
+    for (const name of ["missing.cs", "missing.rs", "missing.mojo", "missing.ts", "missing.js",
+        "folder.cs", "outside.cs", "../outside.cs", "alias.cs"]) {
+        assert.throws(() => read('import { C } from "../' + name + '";'), /unresolved dependency/);
+    }
+    assert.throws(() => read('import("../source.cs");'), /unresolved dependency/);
+    assert.throws(() => read('require("../source.rs");'), /unresolved dependency/);
 });
 
 test("part 24 permits reading the shared answers and writing target-owned data", () => {
