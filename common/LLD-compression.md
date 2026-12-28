@@ -84,3 +84,10 @@ Check independent Node frames, raw, repeated and entropy-coded blocks,
 reused trees and tables, multiple frames, a zero-length last block,
 skippable data, byte splits, checksum mismatch, reserved modes, missing
 history, invalid tables, truncated final fields and output limits.
+
+### Literal-only block ownership
+
+For a compressed block with zero sequences, validate the final byte
+and feed the literal bytes to history. Replace the owned literal field
+with an empty vector when returning it. The remaining record must be
+complete at cleanup. Check this route with the same reader build.
