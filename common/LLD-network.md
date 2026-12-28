@@ -102,7 +102,7 @@ owns one set of defaults. Aliases share a setting, never a global string key.
 
 Use platform:io.Endpoint for both stream and datagram sockets. Opening,
 binding, listening, accepting, connecting (including a null datagram peer
-for disconnect), endpoint query, idle probing, half close, socket options
+for disconnect), endpoint query, half close, socket options
 and single packet operations need socket-specific calls. Keep the request
 for a connection alive until completion. Closing its task must retire its
 own wait. An accept that cannot proceed returns null. A sender that cannot
@@ -204,7 +204,9 @@ A zero limit refuses storage. Zero timeout disables expiry.
 Order entries by return time. Before admission and checkout, retire expired
 entries by elapsed monotonic time. Checkout selects the newest or oldest
 matching key as configured. Reject a connection with pending data or
-failure and continue the search. On return remove the oldest matching key
+failure and continue the search. Poll for read readiness with
+platform:io.waitReady([port], [false], 0). Reuse only after a successful
+empty poll. A failed poll cannot prove the socket idle. On return remove the oldest matching key
 if its cap is full and eviction is enabled. If still full remove the oldest
 overall. Reserve room for active connections by removing the oldest idle
 entries until the sum fits. Avoid overflow in the sum.
