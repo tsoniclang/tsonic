@@ -9,7 +9,7 @@ import { appendText, createText, finishText } from "../../../src/platform/unicod
 import { sendable, shareable } from "../../../src/names/declarations/standard.js";
 import type { ThreadPromise } from "../../../src/types/formation/bounds.js";
 import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
-import { kindString } from "../../../src/types/domains/domains.js";
+import { kindCallable, kindString } from "../../../src/types/domains/domains.js";
 import { activeType, bindingType, DeliveryPart, FieldPart, InputPart, optionalPayload, ResultPart,
     TypeContents } from "../../../src/program/types/type-contents.js";
 import { Callers } from "../../../src/program/targets/callers.js";
@@ -146,6 +146,18 @@ export function needsExecutor(program: Program): boolean {
     const selected = select(program, choices);
     if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
     return selected.needsExecutor(selected.bodies.instance(program.entry(0).instance));
+}
+
+export function needsExecutorValue(program: Program): boolean {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    for (let i: uint32 = 0; i < program.types.count(); i += 1) {
+        const type = new Id<TypeRow>(i);
+        if (program.types.kind(type).same(kindCallable) && selected.needsExecutorValue(type)) return true;
+    }
+    return false;
 }
 
 export function startsTask(program: Program): boolean {

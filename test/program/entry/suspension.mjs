@@ -136,7 +136,10 @@ export function jobTests(compile, client, whole) {
         assert.equal(client().needsExecutor(read(entry, whole)), false);
         assert.equal(client().needsExecutor(read(entry.replace("inner();", ""), caller)), false);
         const indirect = entry.replace("inner();", "const f: () => void = inner; f();");
-        assert.equal(client().needsExecutor(read(indirect, caller)), true);
+        const forwarded = read(indirect, caller);
+        assert.equal(client().needsExecutor(forwarded), true);
+        assert.equal(client().needsExecutorValue(forwarded), true);
+        assert.equal(client().needsExecutorValue(read(indirect, whole)), false);
         compile(entry, {native, named:[{name:"wait", id:"wait", facts:{...whole, executor:"other"}}], refused:["IN10"]});
     });
 

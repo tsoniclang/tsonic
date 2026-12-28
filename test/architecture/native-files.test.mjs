@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -37,6 +38,17 @@ test("source snapshots count empty and unterminated files and check the exact co
     assert.throws(() => checkNativeFiles(root, [], [...rows, ["absent.rs", 1, first[2]]]), /Missing native files/);
     writeFileSync(join(root, "sample.rs"), "abd");
     assert.throws(() => checkNativeFiles(root, [decided], rest), /Changed native file sample.rs/);
+});
+
+test("platform JavaScript is counted in source snapshots and Git checkouts", () => {
+    const root = snapshot();
+    mkdirSync(join(root, "platform-js/src/native"), { recursive: true });
+    const paths = ["platform-js/src/native/body.js", "platform-js/src/other.js"];
+    for (const path of [...paths, "tool.js"]) writeFileSync(join(root, path), "export {};");
+    assert.deepEqual(nativeFiles(root).map(row => row[0]), paths);
+    assert.throws(() => checkNativeFiles(root, [], []), /Unlisted native file/);
+    execFileSync("git", ["init", "--quiet"], { cwd: root });
+    assert.deepEqual(nativeFiles(root).map(row => row[0]), paths);
 });
 
 test("C cannot be approved and a link cannot stand in for a source", () => {

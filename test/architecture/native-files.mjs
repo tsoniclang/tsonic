@@ -7,6 +7,10 @@ import { join } from "node:path";
 const source = /\.(?:cs|csx|rs|mojo|🔥|c|h)$/i;
 const forbidden = /\.(?:c|h)$/i;
 
+function nativeSource(path) {
+    return source.test(path) || (path.startsWith("platform-js/src/") && path.endsWith(".js"));
+}
+
 // A release source snapshot can arrive without Git metadata.
 function snapshot(root, prefix = "") {
     const files = [];
@@ -16,7 +20,7 @@ function snapshot(root, prefix = "") {
             if (entry.name === "node_modules" || entry.name === ".pixi") continue;
             if (!prefix && [".analysis", ".temp", "dist", "target"].includes(path)) continue;
             files.push(...snapshot(root, path + "/"));
-        } else if (source.test(path)) files.push(path);
+        } else if (nativeSource(path)) files.push(path);
     }
     return files;
 }
@@ -26,7 +30,7 @@ function paths(root) {
     // Include new files before git add. A tracked file remains visible even if ignored later.
     const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-    return files.split("\0").filter(path => source.test(path));
+    return files.split("\0").filter(nativeSource);
 }
 
 export function nativeFiles(root) {

@@ -148,6 +148,7 @@ export class Selection {
     }
 
     needsExecutor(body: uint32): boolean { return this.executor.body(body); }
+    needsExecutorValue(type: TypeId): boolean { return this.executor.value(type); }
     indirectCaller(body: uint32): boolean { return this.dispatch.indirectCaller(body); }
     endWork(type: TypeId): boolean { return this.ends.visible(type); }
     environmentFree(type: TypeId): boolean { return this.ends.environmentFree(type); }
