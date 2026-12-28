@@ -9,7 +9,8 @@ import {
 } from "libc";
 import { linux } from "../system/host";
 import { Endpoint } from "../io";
-import { Plan, duplicate, start } from "./spawn";
+import { duplicate } from "../descriptor/duplicate";
+import { Plan, start } from "./spawn";
 
 export { Plan } from "./spawn";
 

@@ -1,8 +1,9 @@
 import { File } from "std::fs";
 import { Error as IoError, pipe } from "std::io";
 import { Command, Stdio, id } from "std::process";
-import { fcntl, F_DUPFD_CLOEXEC, F_GETFL, F_SETFL, O_NONBLOCK, dup2, setsid } from "libc";
+import { fcntl, F_GETFL, F_SETFL, O_NONBLOCK, dup2, setsid } from "libc";
 import { Endpoint } from "../io";
+import { duplicate } from "../descriptor/duplicate";
 
 export type Plan = {
     file: string, args: string[], cwd: string | null, path: string, environment: string[] | null,
@@ -12,12 +13,6 @@ export type Plan = {
 export type Started = {
     pid: int32, input: File | null, output: File | null, error: File | null
 };
-
-export function duplicate(source: int32): File {
-    const fd = unsafe(() => fcntl(source, F_DUPFD_CLOEXEC, 4));
-    if (fd < 0) throw IoError.last_os_error();
-    return unsafe(() => File.from_raw_fd(fd));
-}
 
 function install(command: mut<Command>, target: int32, value: owned<Stdio>): void {
     if (target === 0) command.stdin(move(value));
