@@ -1539,6 +1539,26 @@ or a list with automatic destruction needs no such storage.
 Exercise both paths with console, filesystem promises, both DNS
 programs, HTTP/2 and the four worker programs of §34.9.
 
+### 34.11. The source and the item of an element traversal
+
+The loop keeps a loan even for a list that a call just returned.
+To apply §34.10, follow that loan through its unique assignment
+with `Fillers.lent`. For a loan of a whole temporary put the
+owned temporary in `Space` when its release is planned. Never
+transfer the obligation to the loan or end a caller's list.
+
+Mojo's `List` iterator requires a copyable element. Use the
+native loop only when the program permits copying the element
+and the existing exit and suspension conditions hold. Otherwise
+use the checked index and the original element access, including
+for an immutable loan. Never add a copy operation to a ticket.
+
+Run console and the HTTP/2 server, including their common executor.
+For worker refusal, allow native startup to finish before limiting
+thread creation in the example. Require the worker's failure text
+in the caller. A failure during native startup proves nothing about
+the refusal path.
+
 ## 35. Mixed functions and tasks (16)
 
 ### 35.1. Function alternatives without captures
