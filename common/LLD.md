@@ -53,3 +53,11 @@ A close prevents new uses, unregisters interest, quiesces callbacks and outstand
 ## Release checks
 
 Enumerate production dependencies in each repository from package manifests and resolved graphs. Traverse target-specific and optional features separately on each supported platform. Check Cargo.lock and selected metadata, NuGet assets after restore, Mojo imports and package edges, Node imports and lockfiles and every bundled artifact. Verify owner by pinned repository identity or approved package identity and content digest, not by a name prefix. Missing graphs, unknown owners, unused shipped packages or an unexpected binary fail the gate. Include a negative case for an indirect dependency and one for an unlisted native object. Keep a separate list of pending exceptions. Never use the list as an admission rule.
+
+## Native provider differences
+
+Use one DirectoryPage owner with takeNames and takeKinds for synchronous and asynchronous listings. Publish both vectors only after completing the read. Keep each index paired, transfer each vector once and end an unconsumed page on failure. One CpuPage, Interfaces or Account snapshot yields all columns of the corresponding result. Do not mutate caller outputs during acquisition. Error and signal rows use the same indexed snapshot and preserve order. Existing effect, loan and thread obligations apply to these declarations on every target.
+
+Use the built-in conversion for UTF-8 Buffers. Validate all other names before encoding. Resolve legacy label aliases in ets before asking the selected decoder. For a POSIX lexical reduction and the slash-normalized part of a Windows path, keep components in platform text. Remove empty and dot components. A parent cancels the last ordinary component. A relative leading parent cannot be cancelled. Clip parents at an absolute root. The caller determines whether to preserve a trailing slash and supplies dot for an empty relative result. Never consult the filesystem.
+
+The comparison cases live in test/contracts. Include paired columns, missing paths, non-ASCII components, an absolute root, relative parents, labels with aliases, unknown labels and UTF-8 byte counts. The two native packages remain private until the selected bindings run those cases.
