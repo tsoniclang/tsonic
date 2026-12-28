@@ -110,6 +110,30 @@ A library delivers a promise or invokes its callback on the program thread. A wo
 
 Node runs one activation on its owning thread. Use [part 2](02-values.md#9-shared-weak-atomic-and-mutex) for native storage. With workers the lock word holds `threadId + 1`, with zero free. Atomics wait and notify across workers. SharedArrayBuffer preserves a shared word when posted. A structured clone of an ordinary lock would duplicate it. Mark such a local object uncloneable. A task is never posted as a native promise.
 
+### Checked transfer and thread providers
+
+The shared compiler owns callableOnce, threadBound and threadQualified.
+Keep the checked identity of every type through selection. ThreadBound
+forbids both thread capabilities. Sendable and Shareable on a function
+or interface retain the checked guarantee. Use the ordinary callable,
+object or interface representation. Emit no marker, tag, runtime test
+or extra wrapper for these facts. Part 4 §6 owns consuming invocation.
+
+Follow the writer contract of common/LLD-tasks.md. The dedicated start
+thread.spawn takes the owned consuming job at input zero and returns
+the sole thread.handle owner. thread.join consumes that receiver and
+delivers its result or failure. The pool start task.spawn takes the
+same job and returns a task with fallible start, delivery and close.
+Both forms include a void result.
+
+JavaScript has no provider for these three operations. At their first
+reached use return JS_PROVIDER from selection/library through the
+ordinary runtime-key check, including when a function value is taken.
+Use the same demand site in command/links and direct emission. An unused
+declaration or unselected arm is harmless. Never start a Node worker or
+evaluate the job on the caller as a substitute. Exercise both start
+forms, join and a program containing only an unreached use.
+
 ## 11. An entry that waits
 
 Call the selected main once on the first thread. Await a returned Task even from an Ordinary body. Deliver failure per section 5. Libraries need no launcher.

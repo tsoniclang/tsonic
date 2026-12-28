@@ -13,7 +13,7 @@ The following facilities provide those forms.
 | types | number, bigint, text, object literals, arrays, `Uint8Array`, `Map`, `Set`, `RegExp` |
 | memory | objects of the engine; the garbage collector frees them |
 | scheduling | the event loop; the outcome of a task arrives in a microtask, as after an `await` of JavaScript |
-| threads | workers, `SharedArrayBuffer` and `Atomics` |
+| threads | Node workers, `SharedArrayBuffer` and `Atomics`. Dedicated start, join and pooled jobs require an unavailable runtime provider. |
 | errors | `throw` with an `Error` |
 | calls | functions; an object is passed by reference |
 

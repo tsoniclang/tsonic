@@ -35,3 +35,12 @@ If a package uses overloads, generic declarations, computed types or a
 choice of value types, write a small JavaScript file that calls the
 operation you need. Give each distinct operation its own exported name
 and describe the actual inputs and result in a simple declaration.
+
+## Threads and callback ownership
+
+The language checks transfer and sharing for functions and interfaces.
+These guarantees add no JavaScript properties. Calling an owned
+`once` callback consumes it, including when an argument fails.
+The JavaScript target reports `JS_PROVIDER` at a reached call to
+`spawn`, `Thread.join` or `pooled`. Importing an unused declaration
+does not request an operation.

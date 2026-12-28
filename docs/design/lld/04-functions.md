@@ -191,7 +191,30 @@ Use P0 “Steps of built-in calls” and “Results” for every row. [Part 2](0
 
 P24 `inside` permits local storage. JS lexical capture also works on escape. Emit an arrow for Ordinary or an async arrow for Task. Part 15 excludes yielding arrows. Read each prepared capture slot once into a fresh lexical binding at ClosureBuild. Never read the source path again. A change capture keeps its base and saved key, including when nested. Reentering the round creates a fresh binding. For `() => row[i]` keep the supplied index even if i is later assigned.
 
-Attach a `release` method only for an environment needing visible cleanup. For two such captures use `try { end(second) } finally { end(first) }` when these are the supplied actions. A recursive end uses the work list in part 3. Invocation alone cannot discharge this duty.
+Attach a `release` method only for an environment needing visible cleanup. For two such captures use `try { end(second) } finally { end(first) }` when these are the supplied actions. A recursive end uses the work list in part 3. For a repeatable closure the environment remains live across an invocation.
+
+### Consuming invocation
+
+Use the checked callableOnce type query and the prepared owner of a
+ValueTarget. The caller evaluates and takes that owner before the first
+argument. Do not read the source position again, including after a wait.
+Follow the checked release on failed preparation, normal return, failure
+and cancellation. A repeatable body delivered through a consuming type
+retains its ordinary captures until the environment ends.
+
+For a consuming body, transfer its owned captures from the environment
+to the capture slots at entry. Clear the environment's release right
+before the body can fail or suspend. The checked body releases the
+remaining slots in the supplied order, skipping moved captures on every
+exit. Its owner can then end without a second capture release. An owner
+dropped before invocation still releases its environment. Use the same
+rule for an adapter or a direct call. Keep the usual close-before-start
+guard for a suspended body with owned inputs. Do not add a flag to a
+closure without a release duty.
+
+Test a move out of one of two captures, body failure, failure evaluating
+an argument, an unused owner, a repeatable supplier and a suspended
+argument. Check the order and multiplicity of the observed ends.
 
 ## 7. Interface values
 
