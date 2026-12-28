@@ -196,7 +196,7 @@ function first(items: Indexed<string>): borrow<string, items> { return items.at(
 export function list(items: string[]): borrow<string, items> { return first(items); }`);
     assert.equal(diagnostic, null);
     const types = project.files.find(f => f.path === "tsonic_types.rs").text;
-    assert.match(types, /fn call_1\(&self, a0: u32\).*unsafe \{ crate::m\d+::atOfList\(self, a0\) \}/);
+    assert.match(types, /fn call_1\(&self, a0: u32\).*unsafe \{ crate::language::atOfList\(self, a0\) \}/);
     assert.doesNotMatch(types, /fn call_0\(&self\).*unsafe \{/);
 });
 
@@ -362,7 +362,7 @@ function load(n: int32): Vector { return new Vector(n); }
 export function run(): int32 { return load(1).combine(load(2), load(3)); }`);
     assert.equal(diagnostic, null);
     const text = project.files.find(file => file.path.endsWith("m0.rs")).text;
-    const loaded = [...text.matchAll(/(_v\d+) = crate::m0::load\((\d+)i32\)/g)];
+    const loaded = [...text.matchAll(/(_v\d+) = crate::main::load\((\d+)i32\)/g)];
     assert.deepEqual(loaded.map(match => match[2]), ["1", "2", "3"]);
     assert.ok(text.includes("::combine(" + loaded.map(match => "&" + match[1]).join(", ") + ")"), text);
 });
@@ -552,7 +552,7 @@ test("a proven impossible choice and a call without a return cannot fall through
     assert.equal(diagnostic, null);
     const body = project.files.find(row => row.path.endsWith("m0.rs")).text;
     assert.match(body, /else \{\s*unreachable!\(\);/);
-    assert.match(body, /Infallible \{\s*crate::m0::stop\(\);\s*unreachable!\(\);/);
+    assert.match(body, /Infallible \{\s*crate::main::stop\(\);\s*unreachable!\(\);/);
 });
 
 test("both arms enter a finalizer directly with the checked route", () => {

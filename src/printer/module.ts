@@ -445,6 +445,7 @@ function storage(out: mut<Writer>, tree: Tree, row: StaticValue): void {
 }
 
 function childModule(out: mut<Writer>, item: Module): void {
+    functionSpelling(out, item.name);
     // Deprecation is for users of the public API. Internal helpers
     // must be able to construct and use the deprecated item.
     out.text("#[allow(deprecated)]");
@@ -545,6 +546,7 @@ function unicodeExports(tree: Tree, types: Tree): boolean {
     for (let i: uint32 = 0; i < tree.items.count(); i += 1) {
         const item = tree.items.row(i);
         if (is<Export>(item) && nonAscii(item.alias)) return true;
+        if (is<Module>(item) && nonAscii(item.name)) return true;
     }
     for (let i: uint32 = 0; i < tree.publicNames.count(); i += 1) {
         if (nonAscii(tree.publicNames.row(i).name)) return true;

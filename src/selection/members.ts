@@ -16,7 +16,7 @@ import { findUnits } from "@platform/strings";
 import { ItemNames, RoutineNames } from "../layout/layout.js";
 import { concat } from "../platform/format.js";
 import { RoutineName } from "../tree/routine.js";
-import { moduleName } from "./modules.js";
+import type { OutputModules } from "./modules.js";
 import type { Report } from "./report.js";
 import { arrowName, closureName, functionName, RustNames } from "./names.js";
 
@@ -76,8 +76,7 @@ function spelling(instance: Instance): string {
     return instance.form.receiver !== null ? "new" : instance.name;
 }
 
-function reserve(words: mut<RustNames>, instance: Instance, home: string | null, worker: string): void {
-    const module = moduleName(instance.module);
+function reserve(words: mut<RustNames>, instance: Instance, home: string | null, worker: string, module: string): void {
     const name = spelling(instance);
     if (instance.form.yields) {
         words.occupy(module, concat("produce_", worker));
@@ -93,7 +92,7 @@ function reserve(words: mut<RustNames>, instance: Instance, home: string | null,
     words.reserve(module, name);
 }
 
-export function itemNames(program: Program, selection: Selection, report: Report | null): ItemNames {
+export function itemNames(program: Program, selection: Selection, report: Report | null, modules: OutputModules): ItemNames {
     const structs = structNames(program, selection.names);
     let words = new RustNames();
     let names = new RoutineNames(selection.bodies.instances);
@@ -101,10 +100,10 @@ export function itemNames(program: Program, selection: Selection, report: Report
         const row = rowAt(selection.demand, i);
         const id = row.subject;
         if (row.reason !== "Code") continue;
-        if (is<Id<ClosureKey>>(id)) words.occupy(moduleName(row.home), closureName(id));
+        if (is<Id<ClosureKey>>(id)) words.occupy(modules.name(row.home), closureName(id));
         if (!is<Id<InstanceKey>>(id)) continue;
         const instance: borrow<Instance> = program.instance(id);
-        reserve(words, instance, owner(program, instance, report, structs), functionName(id));
+        reserve(words, instance, owner(program, instance, report, structs), functionName(id), modules.name(row.home));
     }
     for (let i: uint32 = 0; i < rowCount(selection.demand); i += 1) {
         const row = rowAt(selection.demand, i);
@@ -112,7 +111,7 @@ export function itemNames(program: Program, selection: Selection, report: Report
         if (row.reason !== "Code" || !is<Id<InstanceKey>>(id)) continue;
         const instance: borrow<Instance> = program.instance(id);
         const home = owner(program, instance, report, structs);
-        const module = moduleName(instance.module);
+        const module = modules.name(row.home);
         const name = words.claim(home === null ? module : home, spelling(instance));
         names.add(id, new RoutineName(module, functionName(id), home, name));
     }

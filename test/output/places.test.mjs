@@ -346,10 +346,10 @@ test("a fixed C name isolates the attribute and keeps Rust calls on the implemen
         attr(cname("reset_score")); export function reset(): void {}
         export function useScore(x: int32): int32 { return score(x, 1); }`);
     assert.equal(body.match(/#\[unsafe\(export_name/g)?.length, 2);
-    const symbol = body.match(/mod ts0_export_(\w+) \{[^}]*export_name = "score"[^}]*pub extern "C" fn entry\(a0: i32, a1: u32\) -> i32 \{ super::\1\(a0, a1\) \}/);
+    const symbol = body.match(/mod ts0_export_f\d+ \{[^}]*export_name = "score"[^}]*pub extern "C" fn entry\(a0: i32, a1: u32\) -> i32 \{ super::(score)\(a0, a1\) \}/);
     assert.ok(symbol, body);
     assert.ok(body.includes("pub fn " + symbol[1] + "("));
-    assert.ok(body.includes("crate::m0::" + symbol[1] + "("));
+    assert.ok(body.includes("crate::main::" + symbol[1] + "("));
     assert.match(body, /export_name = "reset_score"[^}]*fn entry\(\) -> \(\) \{ super::\w+\(\) \}/);
     assert.doesNotMatch(body, /unsafe \{|::entry\(/);
 });

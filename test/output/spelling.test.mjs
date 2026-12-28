@@ -3,7 +3,9 @@ import test from "node:test";
 import { emit } from "./source.mjs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { runClient, runtime } from "../support/build.mjs";
+import * as api from "@tsonic/rust";
+import { sourceProject } from "../support/adapter.mjs";
+import { runClient, runtime, application, build, execute } from "../support/build.mjs";
 
 const keywords = [
     "as async await break const continue crate dyn else enum extern false fn for if impl in let loop match",
@@ -252,7 +254,7 @@ test("scalar calls and direct results use their granted expressions", () => {
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(body, /return \(\w+\)\.wrapping_mul\(3i32\);/);
     assert.match(body, /return .*\.wrapping_add\(/);
-    assert.equal(body.match(/crate::m0::\w+\(/g)?.length, 2);
+    assert.equal(body.match(/crate::main::\w+\(/g)?.length, 2);
 });
 
 test("source inputs and locals keep spelling across a Rust keyword and a write", () => {
@@ -329,4 +331,56 @@ test("closed classes share the type namespace with keywords and reserved suffixe
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(body, /::Cell_2::new\(\)/);
     assert.match(body, /::r#match::new\(\)/);
+});
+
+test("module basenames reserve authored suffixes, escape keywords and keep numeric filenames", () => {
+    const input = sourceProject(true);
+    const modules = {
+        "main.ts": `
+            import { a } from "./left/piece";
+            import { b } from "./right/piece";
+            import { c } from "./piece_2";
+            import { d } from "./match";
+            import { e } from "./std";
+            export function main(): void {
+                if (a() + b() + c() + d() + e() !== 15) throw new Error("order");
+            }`,
+        "left/piece.ts": "export function a(): int32 { return 1; }",
+        "right/piece.ts": "export function b(): int32 { return 2; }",
+        "piece_2.ts": "export function c(): int32 { return 3; }",
+        "match.ts": "export function d(): int32 { return 4; }",
+        "std.ts": "export function e(): int32 { return 5; }",
+    };
+    for (const [path, text] of Object.entries(modules)) api.addModule(input, "project", path, Buffer.from(text));
+    api.addRoot(input, "project", "main.ts");
+    const checked = api.checkSource(input);
+    assert.ok(checked.program, JSON.stringify(checked.diagnostics));
+    const { project, diagnostic } = api.emitRust(checked.program, api.createOptions());
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "main.rs").text;
+    const names = [...root.matchAll(/path = "tsonic_program\/m\d+\.rs"\] mod ([^;]+);/g)].map(row => row[1]);
+    assert.deepEqual(names.sort(), ["main", "piece", "piece_2", "piece_3", "r#match", "std_2"]);
+    const folder = application(project);
+    const result = execute(folder, build(folder, false), []);
+    assert.equal(result.status, 0, result.stderr);
+});
+
+test("an embedded module prefix precedes keyword escaping and must be a reserved identifier", () => {
+    const input = sourceProject(false);
+    api.addModule(input, "project", "match.ts", Buffer.from("export function read(): int32 { return 1; }"));
+    api.addRoot(input, "project", "match.ts");
+    const { program, diagnostics } = api.checkSource(input);
+    assert.ok(program, JSON.stringify(diagnostics));
+    const options = api.createOptions();
+    api.selectEntry(options, 0);
+    options.modulePrefix = "ts0_reader_";
+    const { project, diagnostic } = api.emitRust(program, options);
+    assert.equal(diagnostic, null);
+    const root = project.files.find(file => file.path === "lib.rs").text;
+    assert.match(root, /mod ts0_reader_match;/);
+    assert.match(root, /crate::ts0_reader_match::read/);
+    for (const prefix of ["user_", "ts0_a::b", "ts0_bad-"]) {
+        options.modulePrefix = prefix;
+        assert.equal(api.emitRust(program, options).diagnostic.code, "RUST_LINK");
+    }
 });

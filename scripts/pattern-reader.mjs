@@ -95,6 +95,7 @@ function combine(project, native) {
 export async function patternReader(api, stagedRuntime) {
     const program = programOf(api, await sourcesOfReader());
     const options = api.createOptions();
+    options.modulePrefix = "ts0_reader_";
     api.programEntries(program).forEach((_, index) => api.selectEntry(options, index));
     const rules = JSON.parse(await read("strings.rules.json"));
     for (const site of api.externals(program)) {

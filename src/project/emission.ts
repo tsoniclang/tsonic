@@ -29,7 +29,7 @@ import { printModule, unicodeModule } from "../printer/module.js";
 import type { Selection } from "@program/targets/selection/selection";
 import { iteratorSites, type Providers, resolveLinks } from "../selection/links.js";
 import { type Selected, selectExports } from "../selection/exports.js";
-import { filePath, moduleName, modules } from "../selection/modules.js";
+import { filePath, OutputModules, type OutputModule, rootNames } from "../selection/modules.js";
 import type { RustOptions } from "../selection/options.js";
 import { entryPoint } from "../emit/adapters/entry.js";
 import { Forms } from "../emit/types/typing.js";
@@ -41,7 +41,7 @@ import { startModule } from "./start.js";
 import type { InstanceId } from "@core/storage/key";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import { optionalPayload } from "@program/types/type-contents";
-import { arrowPath, publicIdentifier } from "../selection/names.js";
+import { arrowPath, publicIdentifier, validModulePrefix } from "../selection/names.js";
 import { routinePath, itemNames } from "../selection/members.js";
 
 export class RustProject {
@@ -83,7 +83,10 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     const structs: borrow<OutputStructs> = output.structs;
     const attributes = plan(program, selection, options);
     if (is<Refusal>(attributes)) return refused(attributes);
-    const names = itemNames(program, selection, output.report);
+    const aliases = entryNames(program, selection.entries);
+    if (!validModulePrefix(options.modulePrefix)) return refused(new Refusal("RUST_LINK", "Invalid private module prefix", null));
+    const modules = new OutputModules(program, selection, rootNames(aliases, structs, links), options.modulePrefix);
+    const names = itemNames(program, selection, output.report, modules);
     const context = new EntryContext(program, options.test, options.loops, iteratorSites(links, options.links, providers), move(names));
     let layout = new Layout(program, move(attributes), context, selection, fieldsOf(options));
     selectFields(program, layout, structs, output.report);
@@ -117,16 +120,12 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
         const reason = foreign(root, new Forms(program, layout), providers.externals.at(i), options.links, rowAt(links, i));
         if (reason !== null) return refused(reason);
     }
-    const missing = addModules(program, layout, root, manifest, files);
+    const missing = addModules(new Forms(program, layout), modules.files, root, manifest, files);
     if (missing !== null) return refused(missing);
     if (structs.exposed !== 0 || structs.sequences.count() !== 0) manifest.types = exposeTypes(root, program, structs, layout, layout.selection.names);
     patterns(root, types, program);
-    if (types.items.count() !== 0) {
-        root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
-        appendRow(manifest.files, "tsonic_types.rs");
-        appendRow(files, new RustFile("tsonic_types.rs", printModule(types, null), "tsonic_types::", types, root));
-    }
-    const issue = entriesOf(root, program, layout, manifest);
+    if (types.items.count() !== 0) addTypes(root, types, manifest, files);
+    const issue = entriesOf(root, program, layout, manifest, aliases);
     if (issue !== null) return refused(issue);
     const start = program.main === null ? "lib.rs" : "main.rs";
     appendRow(manifest.files, start);
@@ -134,19 +133,24 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     return new RustEmission(new RustProject(move(files), move(manifest)), null);
 }
 
-function addModules(program: Program, layout: Layout, root: mut<Tree>, manifest: mut<RustManifest>,
+function addTypes(root: mut<Tree>, types: Tree, manifest: mut<RustManifest>, files: mut<List<RustFile>>): void {
+    root.items.add(new Module("tsonic_types", "tsonic_types.rs"));
+    appendRow(manifest.files, "tsonic_types.rs");
+    appendRow(files, new RustFile("tsonic_types.rs", printModule(types, null), "tsonic_types::", types, root));
+}
+
+function addModules(forms: Forms, selected: List<OutputModule>, root: mut<Tree>, manifest: mut<RustManifest>,
     files: mut<List<RustFile>>): Refusal | null {
-    const selected = modules(program, layout.selection);
     for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
         const file = rowAt(selected, i);
-        const tree = emitModule(program, file, layout);
+        const tree = emitModule(forms.program, file, forms.layout);
         if (is<Refusal>(tree)) return tree;
         if (unicodeModule(tree)) root.unicodeModule = true;
-        patterns(root, tree, program);
+        patterns(root, tree, forms.program);
         const path = filePath(file.id);
-        root.items.add(new Module(moduleName(file.id), path));
+        root.items.add(new Module(file.name, path));
         appendRow(manifest.files, path);
-        appendRow(files, new RustFile(path, printModule(tree, null), concat(moduleName(file.id), "::"), tree, root));
+        appendRow(files, new RustFile(path, printModule(tree, null), concat(file.name, "::"), tree, root));
     }
     return null;
 }
@@ -263,19 +267,29 @@ function describe(tree: Tree, program: Program, layout: Layout, entry: Entry, it
     return move(row);
 }
 
-function entriesOf(root: mut<Tree>, program: Program, layout: Layout, manifest: mut<RustManifest>): Refusal | null {
+function entryNames(program: Program, entries: List<Entry>): List<string> {
+    let aliases = createList<string>();
+    if (program.main !== null) return move(aliases);
+    let functions = new Spellings();
+    for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
+        const entry = rowAt(entries, i);
+        functions.add(entry.name, program.module(entry.root));
+    }
+    for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
+        const entry = rowAt(entries, i);
+        appendRow(aliases, functions.get(entry.name, program.module(entry.root)));
+    }
+    return move(aliases);
+}
+
+function entriesOf(root: mut<Tree>, program: Program, layout: Layout, manifest: mut<RustManifest>, aliases: List<string>): Refusal | null {
     const main = program.main;
     if (main !== null) root.items.add(startModule(program, main, layout));
     else {
         const entries: borrow<List<Entry>> = layout.selection.entries;
-        let functions = new Spellings();
         for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
             const entry = rowAt(entries, i);
-            functions.add(entry.name, program.module(entry.root));
-        }
-        for (let i: uint32 = 0; i < rowCount(entries); i += 1) {
-            const entry = rowAt(entries, i);
-            const alias = functions.get(entry.name, program.module(entry.root));
+            const alias = rowAt(aliases, i);
             const item = entryPoint(root, new Forms(program, layout), entry, alias);
             if (is<Refusal>(item)) return item;
             root.items.add(item);

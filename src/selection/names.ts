@@ -72,6 +72,10 @@ export function publicWord(text: string): string {
     return result;
 }
 
+export function validModulePrefix(text: string): boolean {
+    return text === "" || (startsAt(text, 0, "ts0_") && findUnits(text, ":", 0) === null && validPath(text) && stable(text));
+}
+
 export function publicIdentifier(text: string): string {
     return identifier(publicWord(text));
 }
@@ -119,6 +123,10 @@ export class RustNames {
     }
 
     claim(this: mut<RustNames>, scope: string, source: string): string {
+        return this.prefixed(scope, source, "");
+    }
+
+    prefixed(this: mut<RustNames>, scope: string, source: string, stem: string): string {
         const word = publicWord(source);
         const prefix = concat(scope, "::");
         const index = this.reserved.lookup(concat(prefix, word));
@@ -132,7 +140,7 @@ export class RustNames {
             if (!available || this.used.lookup(key) !== null) continue;
             this.occupy(scope, name);
             this.next.replace(index, suffix);
-            return identifier(name);
+            return stem === "" ? identifier(name) : concat(stem, name);
         }
     }
 }

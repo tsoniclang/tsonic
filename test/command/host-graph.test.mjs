@@ -232,9 +232,9 @@ export function main(): void { background(observe()); }
     run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
     const root = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
     assert.match(root, /fn suspend\(register: [^\n]+referenced: Option</);
-    assert.match(root, /let ticket = crate::m\d+::f\d+\(\)/);
-    assert.match(root, /let id = crate::m\d+::f\d+\(register, detach, referenced, deliver\)/);
-    assert.match(root, /fn cancel\(ticket: u64\)[^\n]+crate::m\d+::f\d+\(ticket\)/);
+    assert.match(root, /let ticket = crate::\w+::current\(\)/);
+    assert.match(root, /let id = crate::\w+::subscribe\(register, detach, referenced, deliver\)/);
+    assert.match(root, /fn cancel\(ticket: u64\)[^\n]+crate::\w+::cancel\(ticket\)/);
     assert.match(root, /target\.publish\(match error/);
     assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, None\)\?/);
     assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, Some\(/);

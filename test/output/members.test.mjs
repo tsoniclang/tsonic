@@ -67,7 +67,7 @@ test("a source suffix stays reserved across closed routines and a keyword keeps 
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     for (const name of ["score", "score_2", "score_3", "r#match"]) {
         assert.ok(body.includes("pub fn " + name + "("), body);
-        assert.ok(body.includes("crate::m0::" + name + "("), body);
+        assert.ok(body.includes("crate::main::" + name + "("), body);
     }
     assert.match(body, /fn score_2\(\) -> i32/);
 });

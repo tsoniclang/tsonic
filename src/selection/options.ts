@@ -22,6 +22,7 @@ export class RustOptions {
     links: Links;
     markers: Markers;
     test: boolean;
+    modulePrefix: string;
     idle: InstanceId | null;
     executor: ExecutorPlan | null;
     report: ReportSource | Report | null;
@@ -29,6 +30,7 @@ export class RustOptions {
     constructor() {
         this.bounds = new Bounds();
         this.test = false;
+        this.modulePrefix = "";
         this.report = null;
         this.executor = null;
         this.idle = null;

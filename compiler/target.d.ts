@@ -1,4 +1,4 @@
-export type RustOptions = Handle<"RustOptions"> & { test: boolean };
+export type RustOptions = Handle<"RustOptions"> & { test: boolean; modulePrefix: string };
 
 export type TargetCode = "RUST_ATTRIBUTE" | "RUST_LINK" | "RUST_EXPORT" | "RUST_UNSUPPORTED";
 export interface RustVariant { readonly owner: string; readonly name: string; readonly payload: string }
