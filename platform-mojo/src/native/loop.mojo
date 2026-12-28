@@ -3,7 +3,7 @@
 from std.ffi import _Global
 from std.memory.alloc import unsafe_alloc
 from tsonic_runtime.block import Block
-from tsonic_runtime.fault import Failure, report
+from tsonic_runtime.fault import Failure
 from tsonic_runtime.inbox import Lock, Raw
 from tsonic_runtime.pool import publishthread, threadstate, retirethread
 from tsonic_runtime.task import Transfer
@@ -51,15 +51,19 @@ struct _Cell[H: Movable, T: Movable](Movable, Defaultable):
         self.id = None
         self.on_exit = None
 
-    def __deinit__(deinit self):
-        # The existing pthread key retires thread cells in publication order,
-        # last first, for native workers and for threads created elsewhere.
-        if self.on_exit:
-            var end = self.on_exit.take()
-            try:
-                end.run(end.at)
-            except error:
-                report(error)
+
+def _end_cell[H: Movable, T: Movable](at: Raw) -> Optional[Failure]:
+    # The thread registry supplies the matching cell once, with admission closed.
+    var ptr = at.unsafe_bitcast[_Cell[H, T]]()
+    var cell = ptr.unsafe_take_pointee()
+    ptr.unsafe_free()
+    if cell.on_exit:
+        var end = cell.on_exit.take()
+        try:
+            end.run(end.at)
+        except error:
+            return error^
+    return None
 
 
 @fieldwise_init
@@ -200,8 +204,10 @@ struct Executor(Movable):
             raise pending.take()
 
 
-def end_thread():
-    retirethread()
+def end_thread() raises Failure:
+    var failure = retirethread()
+    if failure:
+        raise failure.take()
 
 
 struct Reservation[H: Movable, T: Movable](Movable):
@@ -243,7 +249,7 @@ struct Reservation[H: Movable, T: Movable](Movable):
 def reserve_thread[S: AnyType, //, H: Movable, T: Movable](
     scope: S, key: UInt32
 ) raises Failure -> Reservation[H, T]:
-    var slot = threadstate[_Cell[H, T]](Int(key), "")
+    var slot = threadstate[_Cell[H, T]](Int(key), "", _end_cell[H, T])
     return Reservation[H, T](slot, None, key)
 
 
