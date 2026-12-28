@@ -956,3 +956,26 @@ Check a selector with a side effect, several return sites, ordinary
 and suspending users of the same function, a wait that really yields,
 and an out-of-bounds failure. Check the field type and the location
 of the bound in addition to the runtime values.
+
+### 33.3. Forwarding an element position
+
+At a return whose grant is another direct call, compose the callee's
+selected input with that call's actual argument. Match the latter
+to the return's backing in the forwarding body. An input may change
+its parameter number at every hop. The number never crosses the
+call as a slot identifier. The index is the runtime value.
+
+When the call's temporary goes directly to the returned loan, pass
+on the UInt32 produced by the matching position form. Preserve all
+argument effects, failure edges and return cleanup. Use this form
+only along the selected return path. Other calls made by the
+forwarder keep their own results. The ordinary form of the same
+function still returns its ordinary reference. Share each needed
+form across callers. Follow only established chains ending at
+element grants. Reentering a body while tracing the chain supplies
+no evidence for a choice of origin.
+
+Check reordered arguments and a changed index at a forwarding hop,
+an independent synchronous call, the actual element after a wait
+and the failure of the producing bound. No second call or conversion
+from an address can supply the position.
