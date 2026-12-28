@@ -122,7 +122,7 @@ export function changeMode(file: string | Endpoint, mode: uint32): void {
 }
 
 export function accessPath(path: string, mode: uint32): void {
-    const name = CString.new(path.toBytes());
+    const name = new CString(path.toBytes());
     if (unsafe(() => access(name, int32(mode))) < 0) throw IoError.last_os_error();
 }
 
@@ -143,7 +143,7 @@ function fileTime(seconds: int64, nanos: int64, sample: int64): timespec {
 }
 
 export function changeTimes(path: string, times: int64[4], follow: boolean): void {
-    const name = CString.new(path.toBytes());
+    const name = new CString(path.toBytes());
     const sampled = (times[0] === 0 && times[1] === -1) || (times[2] === 0 && times[3] === -1);
     const sample: int64 = sampled ? now(true) : 0;
     const pair: timespec[2] = [fileTime(times[0], times[1], sample), fileTime(times[2], times[3], sample)];
@@ -152,7 +152,7 @@ export function changeTimes(path: string, times: int64[4], follow: boolean): voi
 }
 
 export function fileSystemNumbers(path: string): int64[7] {
-    const name = CString.new(path.toBytes());
+    const name = new CString(path.toBytes());
     // The statfs output contains only integer fields and fixed buffers.
     let value = unsafe(() => zeroed<statfs>());
     if (unsafe(() => statfs(name, value)) < 0) throw IoError.last_os_error();

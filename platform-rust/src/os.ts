@@ -79,7 +79,7 @@ export function priority(pid: int32, value: int32 | null): int32 {
 function readValue<T>(key: string, data: mut<T>): void {
     if (linux()) throw new Error("Darwin sysctl required");
     else {
-        const name = CString.new(key.toBytes());
+        const name = new CString(key.toBytes());
         const size = size_of<T>();
         let length = size;
         if (unsafe(() => sysctlbyname(name, data, length, null, 0)) < 0) throw IoError.last_os_error();
@@ -157,7 +157,7 @@ export function vmPages(): VmPages {
 function modelName(): string {
     if (linux()) throw new Error("Darwin CPU query required");
     else {
-        const name = CString.new("machdep.cpu.brand_string".toBytes());
+        const name = new CString("machdep.cpu.brand_string".toBytes());
         let size: uint64 = 0;
         if (unsafe(() => sysctlbyname(name, null, size, null, 0)) < 0) throw IoError.last_os_error();
         if (size === 0 || size > uint64(4294967295)) throw new Error("Invalid CPU model length");

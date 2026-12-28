@@ -39,7 +39,7 @@ export function lookup(number: uint32): Account {
 }
 
 export function resolve(name: string, user: boolean): uint32 {
-    const key = CString.new(name.toBytes());
+    const key = new CString(name.toBytes());
     let buffer: uint8[] = [];
     let size: uint32 = 1024;
     while (true) {
