@@ -20,7 +20,11 @@ import { Items } from "../source/items.js";
 import { type AnalysisLimits, type EvaluationLimits, ProjectLimits, type SourceLimits } from "../source/limits.js";
 import { FormUnit, languagePath, type ModuleKey, validFlag } from "../source/project.js";
 import { admitDescriptions } from "./descriptions.js";
-import type { AmbientInput, InputLimits, ProjectInput, SourceInput } from "./input-data.js";
+import type { AmbientInput, InputLimits, ProjectInput, SettingsSpan, SlashInput, SourceInput } from "./input-data.js";
+
+function validSpan(span: SettingsSpan): boolean {
+    return isUint32(span.start) && isUint32(span.end) && span.start <= span.end;
+}
 
 function invalidSource(limits: SourceLimits): InputIssue | null {
     if (!isUint32(limits.modules)) return InputIssue.limit(budgetModules);
@@ -167,7 +171,8 @@ export class Admitted {
         if (last) appendRow(this.items, admitDescriptions(input, this.catalog, this.described, problems, reports));
         if (problems.stopped()) return false;
         return this.readMappings(input, problems) && this.readRestrictions(input.restrictions, problems, reports)
-            && this.readRefusals(input, problems, reports) && this.readAmbients(input.ambients, last, problems, reports);
+            && this.readRefusals(input, problems, reports) && this.readAmbients(input.ambients, last, problems, reports)
+            && this.readSlashes(input.slashes, first, last, problems, reports);
     }
 
     // Only once, for the check.
@@ -278,6 +283,25 @@ export class Admitted {
     }
 
     // `last`: all modules are known.
+    private readSlashes(this: mut<Admitted>, rows: List<SlashInput>, first: boolean, last: boolean,
+        problems: mut<Problems>, reports: mut<Reports>): boolean {
+        const count = rowCount(rows);
+        if (first && !problems.admitRows(count, reports)) return false;
+        if (!first && !last) return true;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const row = rowAt(rows, position);
+            if (first) {
+                const owner = this.settings.intern(row.settings.instance);
+                if (owner === null || !row.settings.valid() || !this.catalog.hasPackage(row.settings.instance)
+                    || !validLabel(row.specifier) || !validLabel(row.exported) || !validSpan(row.moduleSpan) || !validSpan(row.nameSpan)
+                    || this.lists.lookup(owner, 1) !== null) return this.refused(InputIssue.row("slash"), problems);
+                this.lists.insert(owner, 1, position);
+            }
+            if (last && this.catalog.find(row.settings) !== null) return this.refused(InputIssue.duplicate(row.settings), problems);
+        }
+        return true;
+    }
+
     private readAmbients(this: mut<Admitted>, rows: List<AmbientInput>, last: boolean, problems: mut<Problems>,
         reports: mut<Reports>): boolean {
         const count = rowCount(rows);

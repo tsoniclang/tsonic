@@ -1,4 +1,4 @@
-import { Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { InputBytes } from "../platform/input.js";
 import { appendRow, createList, editRow, rowCount, type List } from "../platform/list.js";
 import { Route } from "../source/catalog.js";
@@ -128,6 +128,32 @@ export class SourceInput {
     }
 }
 
+export class SettingsSpan implements ImplicitlyCopyable {
+    readonly start: uint32;
+    readonly end: uint32;
+
+    constructor(start: uint32, end: uint32) {
+        this.start = start;
+        this.end = end;
+    }
+}
+
+export class SlashInput implements ImplicitlyCopyable {
+    readonly settings: ModuleKey;
+    readonly specifier: string;
+    readonly exported: string;
+    readonly moduleSpan: SettingsSpan;
+    readonly nameSpan: SettingsSpan;
+
+    constructor(settings: ModuleKey, specifier: string, exported: string, moduleSpan: SettingsSpan, nameSpan: SettingsSpan) {
+        this.settings = settings;
+        this.specifier = specifier;
+        this.exported = exported;
+        this.moduleSpan = moduleSpan;
+        this.nameSpan = nameSpan;
+    }
+}
+
 // One entry of the ambient modules of a package. The place is in its settings.
 export class AmbientInput {
     readonly settings: ModuleKey;
@@ -190,6 +216,7 @@ export class ProjectInput {
     restrictions: List<ModuleKey>;
     refusals: List<Refusal>;
     ambients: List<AmbientInput>;
+    slashes: List<SlashInput>;
     descriptions: List<DescribedInput>;
     statements: List<StatementInput>;
     omitted: List<OmittedRow>;
@@ -212,6 +239,7 @@ export class ProjectInput {
         this.restrictions = createList<ModuleKey>();
         this.refusals = createList<Refusal>();
         this.ambients = createList<AmbientInput>();
+        this.slashes = createList<SlashInput>();
         this.descriptions = createList<DescribedInput>();
         this.statements = createList<StatementInput>();
         this.omitted = createList<OmittedRow>();
@@ -269,6 +297,12 @@ export class ProjectInput {
     restrict(this: mut<ProjectInput>, key: ModuleKey): void {
         this.source("restriction");
         appendRow(this.restrictions, key);
+    }
+
+    slash(this: mut<ProjectInput>, row: SlashInput): void {
+        this.fixed("slash");
+        this.source("slash");
+        appendRow(this.slashes, row);
     }
 
     ambient(this: mut<ProjectInput>, row: owned<AmbientInput>): void {

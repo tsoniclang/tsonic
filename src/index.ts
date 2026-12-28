@@ -9,7 +9,7 @@ import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/rows/program.js";
 import { checkProject } from "./project/check.js";
 import { itemMember, itemType, itemWhole } from "./source/items.js";
-import { AmbientInput, DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, StatementInput } from "./project/input-data.js";
+import { AmbientInput, DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, SettingsSpan, SlashInput, StatementInput } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
 import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
@@ -77,6 +77,13 @@ export function reservedLibraryReason(name: string): string | null { return libr
 // In the package `owner` the specifier means this module.
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void {
     project.input.mapping(new Route(owner, specifier, new ModuleKey(instance, module, 0)));
+}
+
+export function settingsSpan(start: uint32, end: uint32): SettingsSpan { return new SettingsSpan(start, end); }
+
+export function useSlash(project: mut<SourceProject>, instance: string, specifier: string, exported: string, path: string,
+    moduleSpan: SettingsSpan, nameSpan: SettingsSpan): void {
+    project.input.slash(new SlashInput(new ModuleKey(instance, path, 0), specifier, exported, moduleSpan, nameSpan));
 }
 
 // The presence of an explicit list distinguishes no imports from the package default.

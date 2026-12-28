@@ -81,6 +81,25 @@ function open(project) {
 
 const stateOf = project => { const { state, rows } = api.wantedModules(project); assert.equal(rows.length, 0); return state; };
 const codes = result => result.diagnostics.map(row => [row.code, row.site.module, row.spelling, row.reason]);
+test("slash settings have one pair of valid spans per package before discovery", () => {
+    const span = api.settingsSpan;
+    const set = (p, module = "pkg:pattern", name = "literal", m = span(1, 12), n = span(17, 24)) =>
+        api.useSlash(p, "app", module, name, "tsonic.json", m, n);
+    for (const args of [[""], [undefined, ""], [undefined, undefined, span(3, 2)], [undefined, undefined, undefined, span(-1, 4)]]) {
+        const p = start("export const x = 1;");
+        set(p, ...args);
+        assert.deepEqual(refusedInput(p), ["IN03", "slash", null]);
+    }
+    const repeated = start("export const x = 1;");
+    set(repeated);
+    set(repeated);
+    assert.deepEqual(refusedInput(repeated), ["IN03", "slash", null]);
+    const late = start("export const x = 1;");
+    api.wantedModules(late);
+    set(late);
+    assert.deepEqual(refusedInput(late), ["IN10", "slash", null]);
+});
+
 const refusedInput = project => { const { issue } = api.checkSource(project); return issue && [issue.code, issue.field, issue.module]; };
 
 test("the project is asked until nothing is missing, and each file is asked for once", () => {

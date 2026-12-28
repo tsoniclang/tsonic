@@ -2,6 +2,7 @@
 declare const handle: unique symbol;
 type Handle<Name extends string> = { readonly [handle]: Name };
 export type SourceProject = Handle<"SourceProject">;
+export type SettingsSpan = Handle<"SettingsSpan">;
 export type Program = Handle<"Program">;
 
 export interface SiteRow {
@@ -117,6 +118,8 @@ export function addProvider(project: SourceProject, instance: string, module: st
 export function reservedLibraryReason(name: string): string | null;
 export function nativeEnding(project: SourceProject, extension: string): void;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;
+export function settingsSpan(start: number, end: number): SettingsSpan;
+export function useSlash(project: SourceProject, instance: string, specifier: string, exported: string, path: string, moduleSpan: SettingsSpan, nameSpan: SettingsSpan): void;
 export function beginAutoImports(project: SourceProject, instance: string, path: string, start: number, end: number): void;
 export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
 export function restrictModule(project: SourceProject, instance: string, module: string): void;
