@@ -19,7 +19,7 @@ import { Bits } from "./constant.js";
 import { Environments } from "./environment.js";
 import { Loans } from "./loan.js";
 import { Releasing } from "./release.js";
-import { Steps } from "./step.js";
+import { releaseMethod, Steps } from "./step.js";
 import { Threads } from "./thread.js";
 import { Views } from "./view.js";
 
@@ -131,5 +131,15 @@ export class Layout {
         const id = program.requirementAt(type, position);
         return this.tasks.requirement(id) || this.kept.requirement(id);
     }
+    standaloneEnd(program: Program, type: TypeId): boolean {
+        return !this.releaseLooped(type) && this.steps.at(type) === null
+            && releaseMethod(program, this.releasing, this.demand, type);
+    }
+
+    // §32. Strong and weak handles must agree even when only a weak one is in scope.
+    nativeShared(program: Program, payload: TypeId): boolean {
+        return !this.releasing.has(payload) || (!this.releasing.throws(payload) && this.standaloneEnd(program, payload));
+    }
+
     releaseLooped(type: TypeId): boolean { return this.tasks.release(type) || this.kept.release(type); }
 }

@@ -85,7 +85,7 @@ function runtimeOf(operation: BuiltIn): RuntimeName | null {
 export function resourceCall(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, built: BuiltIn): ExpressionId {
     if (built.same(builtWeaken) || built.same(builtUpgrade)) {
         const payload = source.program.types.argument(inputType(source, operation, 0), 0);
-        if (frame.link.layout.releasing.nativeShared(payload)) {
+        if (frame.link.layout.nativeShared(source.program, payload)) {
             const owner = input(frame, source, operation, 0);
             if (built.same(builtUpgrade)) return method0(frame.link.tree, owner, "try_upgrade");
             const result = operation.result;

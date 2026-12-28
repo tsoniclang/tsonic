@@ -80,9 +80,6 @@ export class Releasing {
     }
 
     has(type: TypeId): boolean { return this.owners.has(type); }
-    // §32.1. Strong and weak handles must agree even when only a weak one is in scope.
-    nativeShared(payload: TypeId): boolean { return !this.owners.has(payload); }
-
     requiresPlan(type: TypeId): boolean { return this.needsPlan.at(type.position) !== 0 && !this.whole(type); }
     // Whether the destructor of Mojo does the release, at the moment that the plan says.
     whole(type: TypeId): boolean { return this.own.at(type.position) !== 0; }

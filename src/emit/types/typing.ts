@@ -188,7 +188,7 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
 
 function resource(link: mut<Link>, type: TypeId, payload: TypeId, kind: Kind, inside: Id<Type>): Id<Type> {
     if (kind.same(kindShared) || kind.same(kindWeak)) {
-        if (link.layout.releasing.nativeShared(payload)) {
+        if (link.layout.nativeShared(link.program, payload)) {
             const name = kind.same(kindShared) ? link.library("std.memory", "ArcPointer")
                 : link.library("std.memory.arc_pointer", "WeakPointer");
             return typeOf1(link, name, inside);

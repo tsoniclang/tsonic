@@ -6,7 +6,7 @@ import { Error, move, type mut, type uint32 } from "@platform/core";
 import { kindArray, kindGuard, kindList, kindMap, kindMutex, kindSequence, kindShared, produces } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { ownStruct } from "../../layout/class.js";
-import { insideOf, releaseMethod } from "../../layout/step.js";
+import { insideOf } from "../../layout/step.js";
 import { dispatched } from "../../layout/union.js";
 import { concat, decimal } from "../../platform/format.js";
 import { runtimeEndvalue, runtimeFailure, type RuntimeName, runtimePlanned, runtimeReleasearray, runtimeReleaselist, runtimeReleasemap, runtimeReleasemaybe,
@@ -19,7 +19,7 @@ import { absent } from "../../tree/literal.js";
 import { operatorIsNot } from "../../tree/operator.js";
 import { Assign, Evaluate, Handler, If, Protect, Raise, type Statement, Variable } from "../../tree/statement.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
-import { binary, type ExpressionId, invoke, invoke1, invoke2, member, method0, method1, reference, take } from "../frame/expression.js";
+import { binary, type ExpressionId, invoke, invoke1, invoke2, member, method0, method1, reference, take, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { movedOut } from "../slots/moved.js";
 import { changesLoans, readsLoans, typeOf1, valueType } from "../types/typing.js";
@@ -29,8 +29,7 @@ export function stepRelease(number: uint32): string { return concat("release_", 
 
 // Whether a value of the type has a function `release` without inputs, as the containers of the runtime call it.
 export function planned(link: Link, type: TypeId): boolean {
-    if (link.layout.releaseLooped(type) || link.layout.steps.at(type) !== null) return false;
-    return releaseMethod(link.program, link.layout.releasing, link.layout.demand, type);
+    return link.layout.standaloneEnd(link.program, type);
 }
 
 // Both callers have the element from insideOf. The fifth form is the optional.
@@ -87,6 +86,12 @@ export function releaseProducer(link: mut<Link>, value: ExpressionId, loop: Expr
 // The call of the runtime that releases the values in a container, for values with a function `release`.
 export function containerRelease(link: mut<Link>, type: TypeId, inside: TypeId, value: ExpressionId): ExpressionId {
     if (!planned(link, inside)) throw new Error("Expected a container of values with a release");
+    if (link.program.types.kind(type).same(kindShared) && link.layout.nativeShared(link.program, inside)) {
+        const payload = valueType(link, inside);
+        const target = typeValue(link.tree, payload);
+        const release = member(link.tree, target, "release");
+        return method1(link.tree, value, "deinit_with", release);
+    }
     const name = container(link, type);
     return runtimeCall(link, name, value);
 }

@@ -855,3 +855,37 @@ export function main(): void {
     assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared)\b/);
     assert.equal(runOutput(files, "arc-observers"), "");
 });
+
+test("native shared release calls the explicit end on the last owner", () => {
+    const source = `
+class Item {
+    state: Shared<Atomic<int32>>;
+    constructor(state: Shared<Atomic<int32>>) { this.state = copy(state); }
+    @drop close(this: mut<Item>): void {
+        const n = this.state.value.load();
+        this.state.value.store(n + 1);
+    }
+}
+function end(item: owned<Shared<Item>>): void {}
+export function main(): void {
+    const count = new Shared<Atomic<int32>>(new Atomic<int32>(0));
+    const original = new Shared<Item>(new Item(count));
+    const observer = original.weak();
+    const other = copy(original);
+    const last = observer.upgrade();
+    if (last === null) throw new Error("lost item");
+    end(move(original));
+    end(move(other));
+    if (count.value.load() !== 0) throw new Error("too soon");
+    end(move(last));
+    if (count.value.load() !== 1) throw new Error("drop count");
+    if (observer.upgrade() !== null) throw new Error("survived");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const code = files.map(f => f.text).join("\n");
+    assert.match(code, /ArcPointer\[Item\]/);
+    assert.match(code, /\.deinit_with\(Item\.release\)/);
+    assert.doesNotMatch(code, /tsonic_runtime\.shared|\b(?:weakof|upgradeweak|sharedvalue|Counted|releaseshared)\b/);
+    assert.equal(runOutput(files, "arc-last"), "");
+});
