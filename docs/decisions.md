@@ -41,4 +41,4 @@ These requirements describe a backend under development.
 | End the process as exhausted storage on growth past a representable `uint32` count. Native containers can exceed that range. A wrapping count would invalidate checked access. | [2 §6](design/lld/02-values.md#6-lists-and-slices) |
 | Exclude one public entry file per library module from the 20-unit count. Preserve the public spellings on every target. | [libraries §2](libraries.md#2-the-crate-of-a-library) |
 | Check toolchain and Rustdoc versions, native library choices and host availability against the first working builds. No prototype proves coverage on both hosts. | [HLD §§1,5](design/HLD.md), [libraries §4](libraries.md#4-what-stands-behind-the-native-part) |
-| Promise<T> means Task<T> at every use. | [5](design/lld/05-tasks-and-threads.md) |
+| Task<T> is the language type. Promise is available only as a user declaration or import. | [5](design/lld/05-tasks-and-threads.md) |
