@@ -668,3 +668,14 @@ Use it for account and group names, file paths, host, service and zone
 names and sysctl keys. The constructor takes the owned UTF-8 list. Keep
 the resulting CString alive through each native use. An embedded zero
 fails before any observation or mutation of the OS.
+
+### S4.2. Resolve the signal module
+
+Use the ordinary sibling native file rule of Rust part 6. Import
+`../signal` from process/signals.ts. Declare install and restore in
+src/signal.ts and describe both in src/signal.rules.json. Install
+takes two int32 values and returns the previous libc sigaction.
+Restore reads that record for the call only. Both operations may fail
+with their native OS error. Neither re-enters Tsonic. The serialized
+caller owns the checks and lifetimes of §S4. Make only these two entries
+pub for rustdoc. Keep the handler private and its bytes unchanged.
