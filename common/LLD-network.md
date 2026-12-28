@@ -219,3 +219,52 @@ deadline, round up to milliseconds and recompute after each wake. An
 earlier alarm may wake after checkout or clear. It can expire only entries
 whose own deadline passed. A timer failure retires the waiting entries
 and propagates the error. No task retains the manager across a wait.
+
+## 8. Resolver and wire format
+
+The node:dns entry keeps its public names. Lookup uses §6.1. Keep result
+order in a separate executor slot so lookup never needs to query DNS
+settings. Resolve records via common:network/dns. One resolver owns the
+server choice, source addresses, attempt timeout, round count and current
+cancellation group. The program default has its own slot. Parse a complete
+replacement list before changing state. Accept numeric addresses, IPv4
+with a port and bracketed IPv6 with a port. Omitted and zero ports mean 53.
+Only an unset list consults platform:network/address.nameServers(). It
+returns the system's ordered numeric resolver endpoints. There is no
+implicit public fallback server. Each query takes a snapshot. Cancellation
+swaps the group and wakes only its previous members outside the guard.
+An empty explicit list cannot send a request.
+
+Each round tries the configured servers in order. The default is four
+rounds. An unset timeout or -1 selects 2000 milliseconds per attempt.
+Reject smaller negative values and zero or out-of-range tries. Race the
+whole attempt with a single timer, using the same race as connect. Keep
+the winning result or failure, close the losing task and its registration.
+An outer cancellation closes the active attempt and fails with ECANCELLED.
+Use the last transport or timeout error when rounds run out. Server
+failure and refusal allow a later server. Name absence and a complete
+negative response are terminal.
+
+Encode one IN question with recursion desired and a fresh random 16-bit
+transaction id. Use the common secure fill. Reverse lookup reverses IPv4
+octets or IPv6 nibbles before requesting PTR. Count label and total wire
+length in octets. Bind the configured source of the chosen family and
+connect the datagram socket to the server. Match peer, id, response bit,
+opcode, question name, type and class. Ignore unrelated packets. A
+matching truncated reply retries the same question on TCP under the
+same deadline. Each TCP message has a two-byte big-endian length. Read
+exactly the frame and fail on premature EOF. Close both sockets on every
+departure, including cancellation.
+
+Bound every cursor read by the current field end. A pointer in a name
+may refer only to earlier data in the message. Each jump lowers the
+upper bound for the referenced name. Check labels and expanded size.
+Compare label sequences, preserving the distinction between a dot
+inside a label and a label separator. Parse records in message order.
+Verify the count and length of all sections. Decode supported IN answers
+directly into the shared DNS record union. Skip unknown types by length.
+Respect alias chains and never return unrelated owners. A typed request
+projects just its corresponding alternatives. No accessors by field
+number or host resolver handles. Preserve TXT chunks, binary TLSA data,
+integer TTL and record order. Keep the public node records for non-ANY
+results and project the shared answer once at the public edge.
