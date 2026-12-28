@@ -24,11 +24,15 @@ function positions(): void {
 }
 
 function numbers(): void {
-    if (parseInt32("+0010") !== 10 || parseInt32(" 1") !== null) throw new Error("Decimal syntax");
+    const decimal = parseInt32("+0010");
+    if (decimal === null || decimal !== 10 || parseInt32(" 1") !== null) throw new Error("Decimal syntax");
     if (parseInt128("-170141183460469231731687303715884105728") === null ||
         parseUint128("340282366920938463463374607431768211456") !== null) throw new Error("Width");
-    if (parseFloat16("1.00048828125") !== 1.0 || parseBfloat16("1.00390625") !== 1.0 ||
-        parseFloat32("16777217") !== 16777216.0 || parseFloat64("1e309") !== null) throw new Error("Rounding");
+    const half = parseFloat16("1.00048828125");
+    const bfloat = parseBfloat16("1.00390625");
+    const single = parseFloat32("16777217");
+    if (half === null || half !== 1.0 || bfloat === null || bfloat !== 1.0 ||
+        single === null || single !== 16777216.0 || parseFloat64("1e309") !== null) throw new Error("Rounding");
     const zero = parseFloat64("-0");
     if (zero === null || !(1.0 / zero < 0.0)) throw new Error("Signed zero");
 }
@@ -61,7 +65,8 @@ export function main(): void {
     numbers();
     const bytes = "😀".toBytes();
     const invalid: uint8[] = [0xed, 0xa0, 0x80];
-    if (fromBytes(bytes) !== "😀" || fromBytes(invalid) !== null || fromCode(0xd800) !== null) throw new Error("UTF");
+    const decoded = fromBytes(bytes);
+    if (decoded === null || decoded !== "😀" || fromBytes(invalid) !== null || fromCode(0xd800) !== null) throw new Error("UTF");
     const pieces = ",a,,".split(",");
     if (pieces.len() !== 4 || join(pieces, ":") !== ":a::" || "aaa".replaceAll("aa", "X") !== "Xa") {
         throw new Error("Split");

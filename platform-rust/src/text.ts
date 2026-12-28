@@ -10,13 +10,16 @@ import {
 } from "./native/text.rs";
 import { attr, native } from "lang:attributes";
 // Offsets count native units. An interior offset or the end has no scalar.
-attr(native({ binds: nativeUnitLength }));
+attr(native({ binds: nativeUnitLength, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { text: native({ escapes: "no" }) });
 export declare function unitLength(text: string): uint32;
-attr(native({ binds: nativeScalarAt }));
+attr(native({ binds: nativeScalarAt, thread: "any", requires: "nothing", fails: false, reenters: false }),
+    { text: native({ escapes: "no" }) });
 export declare function scalarAt(text: string, offset: uint32): uint32 | null;
-attr(native({ binds: nativeSliceUnits }));
+attr(native({ binds: nativeSliceUnits, thread: "any", requires: "nothing", fails: true, reenters: false }),
+    { text: native({ escapes: "no" }) });
 export declare function sliceUnits(text: string, first: uint32, last: uint32): string;
-attr(native({ binds: nativeScalarText }));
+attr(native({ binds: nativeScalarText, thread: "any", requires: "nothing", fails: true, reenters: false }));
 export declare function scalarText(code: uint32): string;
 
 // Leave the trailing NUL and the interior-NUL check to CString.
