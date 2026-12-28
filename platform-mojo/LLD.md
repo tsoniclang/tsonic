@@ -120,7 +120,7 @@ boundary, including a failing host observation.
 
 Use the single opaque `Pointer<T extends Plain>` of
 [the pointer package](../pointers/docs/design.md#3-machine-operations)
-for the three range bindings and all six machine operations. Identify
+for the three range bindings and all seven machine operations. Identify
 the type by the checked `pointer.Pointer` runtime role. Keep the
 receiver a read input. Copy the address with identity, without a loan,
 owner, integer constructor or cross-thread capability. Use the exact
@@ -134,6 +134,7 @@ allocation can fail.
 | freeBlock | Recover exactly the original live block and layout once. Skip the empty sentinel. |
 | copyPrefix | Transfer only initialized, disjoint elements. A zero count forms no address. |
 | Pointer.offset | Offset in whole elements within a single allocation through one past its end. Keep provenance. |
+| Pointer.cast | Preserve the address, origin and address space. Read or copy no pointee. |
 | Pointer.read | Read one complete aligned live initialized element including aggregates. |
 | Pointer.write | Capture the whole input before the write. Initialize a complete element without reading old storage. |
 
@@ -144,9 +145,17 @@ a movable allocation from the untracked pointer. A retained span would
 impose an extra loan. A movable allocation cannot be an implicitly
 copied raw address. Neither a foreign integer nor a copied buffer
 preserves the contract. Use `pointer.heapAllocate`, `pointer.freeBlock`, `pointer.copyPrefix`,
-`pointer.offset`, `pointer.read` and `pointer.write`. The checked role
+`pointer.offset`, `pointer.cast`, `pointer.read` and `pointer.write`. The checked role
 selects each operation. Keep each link unavailable until the writer
 supplies that checked operation. No raw address crosses the host service.
+
+`Pointer<T>.cast<U extends Plain>()` has one type argument and a read
+receiver. It takes no value arguments and returns `Pointer<U>` by
+value. It cannot fail, retain an argument or reenter. It runs on any
+thread. The conversion itself requires nothing. The writer changes the
+element type on the pointer itself as specified in Mojo lowering
+§22.1.1. Any later read, write, offset or release must independently
+meet the requirements for that operation.
 
 The joint cases need empty storage, zero-sized elements, aggregate
 transfer, coincident value and target, growth through a user allocator,
