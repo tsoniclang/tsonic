@@ -48,13 +48,13 @@ const types = program => new Map(range(api.typeCount(program)).filter(i => !api.
 
 test("an instance has its class and its arguments in its name", () => {
     const program = compile({ "entry.ts": `
-class Point implements ImplicitlyCopyable { readonly x: int32; constructor(x: int32) { this.x = x; } }
-class Box<T extends ImplicitlyCopyable> {
+class Point implements Copy { readonly x: int32; constructor(x: int32) { this.x = x; } }
+class Box<T extends Copy> {
     readonly value: T;
     constructor(value: T) { this.value = value; }
-    count<U extends ImplicitlyCopyable>(other: U): int32 { return 2; }
+    count<U extends Copy>(other: U): int32 { return 2; }
 }
-function first<T extends ImplicitlyCopyable, N extends comptime<uint32>>(values: T[N], other: T): origins<T, other> { return other; }
+function first<T extends Copy, N extends comptime<uint32>>(values: T[N], other: T): origins<T, other> { return other; }
 export function run(): int32 {
     const box = new Box<Point | null>(new Point(1));
     const values: int32[3] = [1, 2, 3];
@@ -113,10 +113,10 @@ test("the types of a signature have a layout, also if the body gives no value of
 test("the program says which types have a copy", () => {
     const source = `
 class Plain { readonly n: int32; constructor() { this.n = 1; } }
-class Written implements Copyable { readonly n: int32; constructor() { this.n = 1; } }
-class Small implements ImplicitlyCopyable { readonly n: int32; constructor() { this.n = 1; } }
+class Written implements Clone { readonly n: int32; constructor() { this.n = 1; } }
+class Small implements Copy { readonly n: int32; constructor() { this.n = 1; } }
 class View { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
-class CopiedView implements Copyable { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
+class CopiedView implements Clone { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
 class Editor { value: mut<Plain, value>; constructor(value: mut<Plain>) { this.value = value; } }
 export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: Editor, g: { a: Plain }, h: { a: Written }, i: { a: View },
     j: { a: CopiedView }, k: { a: Editor }, l: Written | Small | null, m: Written | Plain, n: Shared<Plain>, o: { a: Shared<Plain>, b: int32 },

@@ -14,6 +14,8 @@ export function declarations(platform, seed = true) {
         const module = modules.at(-1);
         const core = seed ? ' from "tsonic/core"' : "";
         const resources = seed ? ' from "tsonic/resources"' : "";
+        // Keep the pinned host's local name. Only the current compiler resolves Copy.
+        if (!seed) types = types.replace(/\bImplicitlyCopyable\b/, "Copy as ImplicitlyCopyable");
         module.text += "export type { " + types + " }" + core + ";\n"
             + "export { " + operations + " }" + core + ";\n"
             + "export { " + errors + " }" + resources + ";\n";

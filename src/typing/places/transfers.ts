@@ -22,7 +22,7 @@ import { calledSignature, mayLend, rights } from "./places.js";
 const onlyMove = "Write move(…) to give it away. A return does not do that by itself either.";
 const moveOrCopy = "Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either.";
 const onlyCopy = "It cannot be given away from here. Write copy(…).";
-const openType = "T can be a type that is not copied. Write <T extends Copyable> and copy(…), lend it with borrow<T>, or take it as owned<T>.";
+const openType = "T can be a type that is not copied. Write <T extends Clone> and copy(…), lend it with borrow<T>, or take it as owned<T>.";
 const made = "The value is made here, and only a place that exists longer can be lent. Give the value itself.";
 const maybePlace = "A place that may be missing cannot be lent for change. Give the test and the place in two functions, or give the position of the item or null.";
 const neither = "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.";
@@ -109,7 +109,7 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     if (reports.stopped()) return false;
     const advice = handing(context, value, access.movable, reports);
     if (reports.stopped()) return false;
-    const detail = new Advice(issueBODY04.diagnostic, "ImplicitlyCopyable", term(context, value.type), advice);
+    const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, value.type), advice);
     reports.report(Finding.advised(detail, site, syntax.span(access.site)));
     return false;
 }

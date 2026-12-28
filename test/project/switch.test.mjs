@@ -50,7 +50,8 @@ test("300 cases in a constructor and in an arrow", () => {
 test("a member without a case is named by the text of its type", () => {
     const records = "export function run(x: { x: int32 } | { y: int32 } | string): int32 { switch (x) { case is<string>: return 1; } }";
     assert.deepEqual(result(records).diagnostics.map(row => `${row.code} ${row.spelling}`).sort(), ["SWITCH01 { x: int32 }", "SWITCH01 { y: int32 }"]);
-    const open = `class Box<T extends ImplicitlyCopyable> { v: T; constructor(v: T) { this.v = v; } }
-        export function run<T extends ImplicitlyCopyable>(x: Box<T> | { a: T } | T[]): int32 { switch (x) { case is<T[]>: return 1; } }`;
+    const open = `import type { Copy } from "lang:capabilities";
+    class Box<T extends Copy> { v: T; constructor(v: T) { this.v = v; } }
+        export function run<T extends Copy>(x: Box<T> | { a: T } | T[]): int32 { switch (x) { case is<T[]>: return 1; } }`;
     assert.deepEqual(result(open).diagnostics.map(row => row.spelling).sort(), ["Box<T>", "{ a: T }"]);
 });

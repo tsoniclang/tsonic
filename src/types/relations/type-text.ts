@@ -182,8 +182,8 @@ export class TypeWriter<S extends TypeSource> {
             this.type(source, contract.base);
             if (contract.once) this.text(">");
             else if (callable) this.text(")");
-            if (contract.sends) this.text(" & Sendable");
-            if (contract.shares) this.text(" & Shareable");
+            if (contract.sends) this.text(" & Send");
+            if (contract.shares) this.text(" & Sync");
             return;
         }
         const shape = source.types().at(type).shape;

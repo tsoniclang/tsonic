@@ -6,7 +6,7 @@ import { domainInt8, domainInt16, domainInt32, domainInt64, domainInt128, domain
     domainUInt64, domainUInt128, domainFloat16, domainBFloat16, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
     libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
-    ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
+    ThreadCapability, TransferCapability, PlainCapability, plainStorage, sendable, shareable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
     readonly name: string;
@@ -214,7 +214,6 @@ export class CoreCatalog {
         this.declare(dropDecorator, "lang:classes");
         this.declare(finishDecorator, "lang:classes");
         this.declare(mutableAccess, "lang:ownership");
-        this.declare(movable, "lang:capabilities");
         this.declare(copyable, "lang:capabilities");
         this.declare(implicitlyCopyable, "lang:capabilities");
         this.declare(plainStorage, "lang:capabilities");
@@ -226,7 +225,7 @@ export class CoreCatalog {
         this.declare(comptimeOperation, "lang:comptime");
         this.declare(codeOperation, "lang:comptime");
         this.declare(moveOperation, "lang:ownership");
-        this.declare(replaceOperation, "lang:ownership");
+        this.declare(replaceOperation, "lang:storage");
         this.declare(libraryIndex, "lang:sequences");
         this.declare(librarySlice, "lang:collections");
         this.declare(ownedAccess, "lang:ownership");

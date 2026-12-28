@@ -1,7 +1,7 @@
 import type { HiddenStorage } from "../../source/facts.js";
 import { Id } from "../../base/identity/id.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
-import { implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
+import { implicitlyCopyable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
 import { type DeclarationId } from "../../names/declarations/declaration.js";
 import { NumberSet } from "../builtins/open-numbers.js";
 import { type TypeId, type TypeRow, Variable } from "../rows/type-rows.js";
@@ -227,5 +227,5 @@ export class TypeBounds {
         return this.numbers(owner, slot) !== null ? implicitlyCopyable : this.transfer(owner, slot + 1);
     }
 
-    nominal(owner: DeclarationId): TransferCapability { return this.transfer(owner, 0) ?? movable; }
+    nominal(owner: DeclarationId): TransferCapability | null { return this.transfer(owner, 0); }
 }

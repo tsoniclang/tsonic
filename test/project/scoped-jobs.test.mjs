@@ -38,7 +38,7 @@ function see(x:Cell):void { const n=x.n; }
 function write(x:mut<Cell>):void { x.n=1; }`;
 const local = state.replace("class Cell", "class Cell implements ThreadBound");
 
-for (const [name, use, permission] of [["read", "see(x)", "Shareable"], ["write", "write(x)", "Sendable"]]) {
+for (const [name, use, permission] of [["read", "see(x)", "Sync"], ["write", "write(x)", "Send"]]) {
     test(`scoped ${name} requires ${permission} on the referent`, () => {
         const call = `export function run():void {
             let x=new Cell();
@@ -49,7 +49,7 @@ for (const [name, use, permission] of [["read", "see(x)", "Shareable"], ["write"
     });
 }
 
-test("a transferred capture needs Sendable even if the job only reads it", () => {
+test("a transferred capture needs Send even if the job only reads it", () => {
     const call = `export function run():void {
         scope(s=>{const x=new Cell(); s.spawn(move(()=>{see(x);}));});
     }`;

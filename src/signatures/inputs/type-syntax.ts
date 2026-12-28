@@ -262,7 +262,7 @@ export class TypeReader {
         const kind = types.kind(base);
         if (!kind.same(kindInterface) && !kind.same(kindCallable)) {
             reports.report(Finding.hinted(issueBOUND01, syntax.span(node), null,
-                "Qualify an interface or function. Put parentheses around the function, as in (() => void) & Sendable."));
+                "Qualify an interface or function. Put parentheses around the function, as in (() => void) & Send."));
             return null;
         }
         let sends = false;

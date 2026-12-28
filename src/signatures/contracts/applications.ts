@@ -83,7 +83,7 @@ export function permitsValue(types: Types, parameter: Variable, actual: TypeId, 
     const transfer = types.bounds.transferBound(owner, slot);
     if (transfer === null) return true;
     if (types.kind(actual).same(kindVoid)) return false;
-    return transfer.moveOnly() || supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
+    return supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
 }
 
 // The arguments of an application with the defaults behind them. Null if one has a finding. The parameters before a default are open.

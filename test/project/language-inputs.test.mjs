@@ -59,6 +59,16 @@ test("language exports keep their identity through aliases, stars and namespaces
     assert.ok(api.reservedLibraryReason("lang:all"));
 });
 
+test("capabilities keep declaration identity across aliases and ordinary moves need no capability", () => {
+    check(begin('import type { D } from "./caps"; class Item implements D {} export function duplicate(x: Item): Item { return x; }',
+        ["lang:defaults"], { "caps.ts": 'export type { Copy as D } from "lang:capabilities";' }));
+    check(begin('export function take<T>(x: owned<T>): T { return move(x); }'));
+    for (const name of ["Movable", "Copyable", "ImplicitlyCopyable", "Sendable", "Shareable"])
+        check(begin(`import type { ${name} } from "lang:capabilities"; export function run():void {}`), "LINK03");
+    check(begin('import { replace as swap } from "lang:storage"; export function take(x: mut<int32>):int32 { return swap(x, 0); }'));
+    check(begin('import { replace } from "lang:ownership";'), "LINK03");
+});
+
 test("automatic imports compete only at use and an explicit import wins", () => {
     function competing(source, library) {
         const p = begin(source, ["lang:defaults", "other"]);
@@ -101,7 +111,7 @@ function mode(source, options = {}, text = "static Create(): Mode;") {
     api.mapModule(p, "app", "io", "lib", "m");
     const pure = { requires: "nothing", thread: "any", reenters: false, fails: false };
     describe(api, p, { instance: "lib", module: "m", native: "io", content: "1", items: [{
-        id: "mode", name: "Mode", text: "export declare class Mode implements ImplicitlyCopyable",
+        id: "mode", name: "Mode", text: "export declare class Mode implements Copy",
         facts: { category: "handle" }, members: [
             { id: "mode.create", text, facts: { ...pure, fixed: true, ...options } },
             { id: "mode.method", text: "static ordinary(): Mode;", facts: pure },
@@ -203,7 +213,7 @@ characters(false, {
 });
 
 test("class thread claims use the imported declaration and check every legal application", () => {
-    const imports = 'import { Sendable as S, Shareable as R } from "lang:capabilities"; import { Unsafe as Trust } from "lang:unsafe"; ';
+    const imports = 'import { Send as S, Sync as R } from "lang:capabilities"; import { Unsafe as Trust } from "lang:unsafe"; ';
     const claim = (source, expected) => check(begin(imports + source + ' export function run(): void {}'), expected);
     claim('class Job implements S, R { count:int32; constructor(){ this.count = 7; } }');
     claim('class Local {} interface Unsafe<T> {} class Job implements Unsafe<Local> {}');
@@ -231,27 +241,27 @@ test("class thread claims use the imported declaration and check every legal app
 test("trusted claims are independent and stop exactly the promised method proof", () => {
     const checkClass = (source, expected) => check(begin(source + " export function run():void {}", ["lang:all"]), expected);
     const read = '{ report(write: () => void): void { write(); } }';
-    const send = 'function need<T extends Sendable>(x:T):void {}';
-    const share = 'function need<T extends Shareable>(x:T):void {}';
-    for (const c of ["Sendable", "Shareable"]) {
+    const send = 'function need<T extends Send>(x:T):void {}';
+    const share = 'function need<T extends Sync>(x:T):void {}';
+    for (const c of ["Send", "Sync"]) {
         checkClass(`class Job implements ${c} ${read}`, "SEND01");
         checkClass(`class Job<T> implements ${c} ${read}`, "SEND01");
         const trusted = `class Job implements Unsafe<${c}> ${read}`;
         const use = 'function use(x:Job):void { need<Job>(x); }';
-        checkClass(trusted + (c === "Sendable" ? send : share) + use);
-        checkClass(trusted + (c === "Sendable" ? share : send) + use, "SEND01");
+        checkClass(trusted + (c === "Send" ? send : share) + use);
+        checkClass(trusted + (c === "Send" ? share : send) + use, "SEND01");
         checkClass(trusted + send + 'function use(x:Shared<Job>):void { need<Shared<Job>>(x); }', "SEND01");
         const generic = `class Item<T> implements Unsafe<${c}> ${read}`;
-        checkClass(generic + (c === "Sendable" ? send : share)
+        checkClass(generic + (c === "Send" ? send : share)
             + 'function use<T>(x:Item<T>):void { need<Item<T>>(x); }');
     }
-    checkClass(`class Job implements Unsafe<Sendable> ${read} ${share}
+    checkClass(`class Job implements Unsafe<Send> ${read} ${share}
         function use(x:Mutex<Job>):void { need<Mutex<Job>>(x); }`);
-    checkClass(`class Job implements Unsafe<Shareable> ${read} ${send}
+    checkClass(`class Job implements Unsafe<Sync> ${read} ${send}
         function use(x:Mutex<Job>):void { need<Mutex<Job>>(x); }`, "SEND01");
-    checkClass(`class Job implements Unsafe<Sendable>, Unsafe<Shareable> ${read} ${send}
+    checkClass(`class Job implements Unsafe<Send>, Unsafe<Sync> ${read} ${send}
         function use(x:Shared<Job>):void { need<Shared<Job>>(x); }`);
-    checkClass(`class Job implements Unsafe<Sendable> { f: () => void; constructor(f:owned<() => void>){ this.f=move(f); } }
+    checkClass(`class Job implements Unsafe<Send> { f: () => void; constructor(f:owned<() => void>){ this.f=move(f); } }
         ${share} function use(x:Job):void { need<Job>(x); }`, "SEND01");
 });
 
@@ -267,13 +277,13 @@ test("the task type is exported and other names use ordinary lookup", () => {
 
 test("each conditional promise requires all of its own arguments, including nested and method demands", () => {
     const source = `class Local { f:() => void; constructor(x:owned<() => void>) { this.f=move(x); } }
-        class SendOnly implements Unsafe<Sendable> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
-        class ReadOnly implements Unsafe<Shareable> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
+        class SendOnly implements Unsafe<Send> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
+        class ReadOnly implements Unsafe<Sync> { state:Local; constructor(x:owned<Local>) { this.state=move(x); } }
         class Tied { call(f:() => void):void { f(); } }
-        class Box<K,V> implements Unsafe<Sendable, Sendable<K>, Shareable<V>>, Unsafe<Shareable, Shareable<K>> {}
-        class Wrap<T> implements Unsafe<Sendable, Sendable<T>> {}
-        function send<T extends Sendable>(x:T):void {}
-        function share<T extends Shareable>(x:T):void {}`;
+        class Box<K,V> implements Unsafe<Send, Send<K>, Sync<V>>, Unsafe<Sync, Sync<K>> {}
+        class Wrap<T> implements Unsafe<Send, Send<T>> {}
+        function send<T extends Send>(x:T):void {}
+        function share<T extends Sync>(x:T):void {}`;
     const probe = (body, expected) => check(begin(source + body, ["lang:all"]), expected);
     probe("export function local(x:Box<Local, Local>):void {}");
     probe("export function run(x:Box<SendOnly, ReadOnly>):void { send(x); }");
@@ -284,15 +294,15 @@ test("each conditional promise requires all of its own arguments, including nest
     probe("export function run(x:Wrap<Box<SendOnly, ReadOnly>>):void { send(x); }");
     probe("export function run(x:Box<SendOnly, Tied>):void { send(x); }", "SEND01");
     probe("export function run(x:Wrap<Tied>):void { send(x); }", "SEND01");
-    probe("function run<K extends Sendable,V extends Shareable>(x:Box<K,V>):void { send(x); } export function main():void {}");
-    probe("function run<K extends Sendable,V>(x:Box<K,V>):void { send(x); } export function main():void {}", "SEND01");
-    for (const bad of ["Sendable<string>", "Sendable<T[]>", "Shareable", "Copyable<T>", "Sendable<T,T>"]) {
-        probe(`class Bad<T> implements Unsafe<Sendable, ${bad}> {} export function main():void {}`, "CAP01");
+    probe("function run<K extends Send,V extends Sync>(x:Box<K,V>):void { send(x); } export function main():void {}");
+    probe("function run<K extends Send,V>(x:Box<K,V>):void { send(x); } export function main():void {}", "SEND01");
+    for (const bad of ["Send<string>", "Send<T[]>", "Sync", "Clone<T>", "Send<T,T>"]) {
+        probe(`class Bad<T> implements Unsafe<Send, ${bad}> {} export function main():void {}`, "CAP01");
     }
     for (const bound of ["comptime<uint32>", "typefn<1>"]) {
-        probe(`class Bad<T extends ${bound}> implements Unsafe<Sendable, Sendable<T>> {} export function main():void {}`, "CAP01");
+        probe(`class Bad<T extends ${bound}> implements Unsafe<Send, Send<T>> {} export function main():void {}`, "CAP01");
     }
-    probe("class Bad<T> implements Sendable<T> {} export function main():void {}", "SIG04");
+    probe("class Bad<T> implements Send<T> {} export function main():void {}", "SIG04");
 });
 
 test("a reserved name is refused and a character supplies its code", () => {
@@ -304,7 +314,7 @@ test("a reserved name is refused and a character supplies its code", () => {
 const shape = `interface Shape { area():int32; }
     class Box implements Shape { area():int32{return 5;} }
     class Local implements Shape, ThreadBound { area():int32{return 6;} }
-    type Mobile = Shape & Sendable;`;
+    type Mobile = Shape & Send;`;
 
 function contract(source, expected) {
     check(begin(source, ["lang:all"]), expected);
@@ -317,15 +327,15 @@ test("qualified interfaces retain only the guarantees proved at delivery", () =>
     contract(shape + `export function make():Mobile { return new Local(); }`, "SEND01");
     contract(shape + `export function erase(x:owned<Mobile>):Shape { return move(x); }`);
     contract(shape + `export function invent(x:owned<Shape>):Mobile { return move(x); }`, "BODY02");
-    contract(shape + `export function both(x:owned<Shape & Shareable & Sendable>):Shape & Sendable & Shareable {return move(x);}`);
+    contract(shape + `export function both(x:owned<Shape & Sync & Send>):Shape & Send & Sync {return move(x);}`);
     contract(shape + `export function items():Mobile[] {return [new Box()];}`);
 });
 
 test("thread-bound claims conflict in either order and stop field derivation", () => {
-    for (const clause of ["Sendable, ThreadBound", "ThreadBound, Unsafe<Shareable>"]) {
+    for (const clause of ["Send, ThreadBound", "ThreadBound, Unsafe<Sync>"]) {
         contract(`class A implements ${clause} {} export function run():void{}`, "CAP03");
     }
-    contract(`class A implements ThreadBound {} class Box implements Sendable {
+    contract(`class A implements ThreadBound {} class Box implements Send {
         a:A; constructor(){this.a=new A();} } export function run():void{}`, "CAP03");
 });
 
@@ -345,7 +355,7 @@ test("consuming calls take a receiver once and permit owning captures", () => {
 });
 
 test("transferable callables prove captures and cannot regain erased guarantees", () => {
-    const job = "type Job = once<() => int32> & Sendable;";
+    const job = "type Job = once<() => int32> & Send;";
     contract(job + `export function f():Job {const n:int32=5;return () => n;}`);
     contract(job + `function get():int32{return 3;} export function f():Job {return get;}`);
     contract(job + `export function f(x:owned<() => int32>):Job {return move(x);}`, "BODY02");
@@ -473,7 +483,7 @@ test("a free declaration may select a public static native provider", () => {
         api.nativeEnding(p, ".cs");
         api.mapModule(p, "app", "./x.cs", "native", "m");
         describe(api, p, { instance: "native", module: "m", native: "x.cs", content: "1", items: [{
-            id: "host", name: "Host", text: "export declare class Host implements ImplicitlyCopyable",
+            id: "host", name: "Host", text: "export declare class Host implements Copy",
             facts: {category: "handle"}, members: [
                 {id: "host.size", text: `${head} size(): uint32;`.trim(), facts: {thread:"any",requires:"nothing"}},
             ],
@@ -541,9 +551,9 @@ test("a reader cannot assign conflicting storage to one type position", () => {
 test("a callback can be entered with the receiver or a fresh executor", () => {
     const text = `attr(native({thread:"any",requires:"nothing",fails:true,reenters:false}),
         {job:native({executor:"fresh",keeps:true,calls:["later","foreign"],accepts:"native"})});
-        export declare function submit(job:owned<once<()=>void> & Sendable>):void;`;
+        export declare function submit(job:owned<once<()=>void> & Send>):void;`;
     contract(text);
-    contract(text.replace(" & Sendable", ""), "EXTERNAL02");
+    contract(text.replace(" & Send", ""), "EXTERNAL02");
     contract(text.replace("()=>void", "()=>int32"), "EXTERNAL02");
     contract(text.replace("fresh", "receiver"), "EXTERNAL02");
 });
@@ -563,7 +573,7 @@ test("fresh and receiver bounds are checked before any call", () => {
 });
 
 test("a failed thread proof points to the type of the matching overload", () => {
-    const process = "function slot<T extends Sendable & Shareable>(at:Process, make:owned<()=>T>):void {}";
+    const process = "function slot<T extends Send & Sync>(at:Process, make:owned<()=>T>):void {}";
     const thread = "function slot<T>(at:Thread, make:owned<()=>T>):void {}";
     const source = "class Process {} class Thread {} class Local implements ThreadBound {} class Free {} ";
     for (const definitions of [[thread,process],[process,thread]]) {
@@ -578,7 +588,7 @@ test("a failed thread proof points to the type of the matching overload", () => 
             assert.deepEqual(result.diagnostics.map(row => row.code), ["SEND01"]);
             const {site, related} = result.diagnostics[0];
             assert.equal((prefix + call).slice(site.start, site.end), at);
-            assert.equal(prefix.slice(related[0].start, related[0].end), "T extends Sendable & Shareable");
+            assert.equal(prefix.slice(related[0].start, related[0].end), "T extends Send & Sync");
         }
         check(probe("slot<Local>(new Thread(),()=>new Local());"));
         check(probe("slot<Free>(new Process(),()=>new Free());"));

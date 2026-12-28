@@ -21,7 +21,8 @@ test("the declarations for the released compiler and for the new one say the sam
         assert.equal(module.text.includes('"tsonic/'), false, module.source);
         assert.equal(module.revision, old.revision);
         const own = text => text.replace(/^import [^\n]* from "tsonic\/core";\n/gm, "").replaceAll(/ from "tsonic\/(core|resources)"/g, "");
-        assert.equal(module.text, own(old.text), module.source);
+        const expected = own(old.text).replace("origins, ImplicitlyCopyable }", "origins, Copy as ImplicitlyCopyable }");
+        assert.equal(module.text, expected, module.source);
         assert.equal(module.operations.length, module.text.split("export declare function ").length - 1, module.source);
         for (const [at, operation] of module.operations.entries()) {
             const before = old.operations[at];
@@ -83,7 +84,7 @@ test("the seed includes the format declaration in path order and maps each front
 // The host primitives recognize just two bit patterns. Any wrong precision, word or order fails the constant request.
 async function checkHost(files) {
     files.set("frontend/platform/bits.ts", await readFile("src/platform/bits.ts", "utf8"));
-    files.set("frontend/platform/core.ts", "export type { ImplicitlyCopyable, uint32 };");
+    files.set("frontend/platform/core.ts", "export type { Copy as ImplicitlyCopyable, uint32 };");
     files.set("frontend/platform/bitcast.ts", `
         export function bits32(n: float32): uint32 { if (n === 1.5) return 0x3fc0_0000; throw new Error("single"); }
         export function bits64(n: float64): uint64 { if (n === 1.5) return 0x3ff8_0000_0000_0000; throw new Error("double"); }

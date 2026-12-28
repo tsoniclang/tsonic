@@ -298,13 +298,13 @@ function foreignRefusal(bindings: Bindings, headers: Headers, value: Value, repo
     for (let i: uint32 = 0; i < types.parameterCount(signature); i += 1) {
         if (!types.parameterAccess(signature, i).owned()
             || !headers.sendable(bindings.syntax(), types.parameterType(signature, i), reports, value.site)) {
-            return "a function called on another thread requires owned Sendable inputs";
+            return "a function called on another thread requires owned Send inputs";
         }
     }
     const result = types.resultType(signature);
     if (!types.resultBinding(signature).access.value()
         || (!types.kind(result).same(kindVoid) && !headers.sendable(bindings.syntax(), result, reports, value.site))) {
-        return "a function called on another thread requires an owned Sendable result or void";
+        return "a function called on another thread requires an owned Send result or void";
     }
     return null;
 }

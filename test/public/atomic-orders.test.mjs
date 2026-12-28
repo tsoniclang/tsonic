@@ -8,8 +8,8 @@ function check(text, expected = []) {
     api.limitAnalysis(project, 128, 1000000, 100);
     api.limitEvaluation(project, 1000, 64, 10000);
     if (text.includes('from "./address"')) {
-        const address = `import { ImplicitlyCopyable, Plain, ThreadBound } from "lang:capabilities";
-            export declare class Address<T extends Plain> implements ImplicitlyCopyable, ThreadBound {}`;
+        const address = `import { Copy, Plain, ThreadBound } from "lang:capabilities";
+            export declare class Address<T extends Plain> implements Copy, ThreadBound {}`;
         api.addModule(project, "app", "address.ts", Buffer.from(address));
         api.nameItems(project, "app", "address.ts", address);
         api.nameItem(project, "Address", "address");

@@ -399,7 +399,9 @@ export class Forms {
         const second = headers.at(right);
         if (!is<ClassHeader>(first) || !is<ClassHeader>(second)) return false;
         const types = headers.types();
-        if (!this.parameters(sides, left, right) || !types.nominalCapability(first.type).same(types.nominalCapability(second.type))
+        const a = types.nominalCapability(first.type);
+        const b = types.nominalCapability(second.type);
+        if (!this.parameters(sides, left, right) || (a === null ? b !== null : b === null || !a.same(b))
             || !this.claims(sides, first.type, second.type, bindings.nameNode(right)) || !this.comparison.loans(sides, left, right)
             || this.made(sides, left) !== this.made(sides, right)
             || (headers.dropHook(left) === null) !== (headers.dropHook(right) === null)

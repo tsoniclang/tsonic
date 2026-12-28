@@ -147,7 +147,7 @@ export function received(f: owned<() => int32>): () => int32 { return move(f); }
     test("an owned end reaches invisible storage through an arm and a field, independently of hooks", () => {
         const api = client();
         const program = compile({
-            "edge.ts": "export declare class Key implements ImplicitlyCopyable {}",
+            "edge.ts": "export declare class Key implements Copy {}",
             "entry.ts": `import { Key } from "./edge";
     export class Box { key: Key; constructor(key: Key) { this.key = key; } }
     class Holder { box: Box; constructor(box: owned<Box>) { this.box = move(box); } @drop close(this: mut<Holder>): void {} }

@@ -62,8 +62,8 @@ export function platformContracts(client, compile, whole, range, use) {
         }
     });
 
-    test("a program-thread archive entry cannot be reached by a Sendable method", () => {
-        const native = "export declare function use<T extends Sendable>(x: T): void; export declare function local(): void;";
+    test("a program-thread archive entry cannot be reached by a Send method", () => {
+        const native = "export declare function use<T extends Send>(x: T): void; export declare function local(): void;";
         const entry = `import { use, local } from "./native.js";
             class A { work(): void { unsafe(() => local()); } }
             export function run(a: A): void { use<A>(a); }`;
@@ -76,8 +76,8 @@ export function platformContracts(client, compile, whole, range, use) {
     });
 
     test("an unused module signature retains the declaration ids of closed and open native classes", () => {
-        const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {}
-            export declare class Calendar implements ImplicitlyCopyable {}
+        const native = `export declare class Address<T extends Plain> implements Copy {}
+            export declare class Calendar implements Copy {}
             export class Local {}
             export declare function inspect<T extends Plain>(p: Address<T>, when: Calendar, local: Local, n: int32): void;`;
         const named = [
@@ -157,7 +157,7 @@ export function platformContracts(client, compile, whole, range, use) {
     export declare class Socket {}
     export declare class Token {}
     type Payload = File | Socket | Token;
-    export declare class Endpoint implements ImplicitlyCopyable {}
+    export declare class Endpoint implements Copy {}
     export declare class Lease {}
     export declare function adopt(file: owned<Payload>): Endpoint;
     export declare function file(lease: Lease): borrow<Payload, lease>;`;
@@ -178,7 +178,7 @@ export function platformContracts(client, compile, whole, range, use) {
         compile(entry, { native: native.replace("borrow<Payload, lease>", "Payload"), named, refused: ["EXTERNAL02"] });
         compile(entry, { native: native.replace("lease: Lease", "lease: File"), named, refused: ["EXTERNAL02"] });
         const members = native.slice(0, native.indexOf("export declare class Endpoint")) + `
-            export declare class Endpoint implements ImplicitlyCopyable { constructor(file: owned<Payload>); }
+            export declare class Endpoint implements Copy { constructor(file: owned<Payload>); }
             export declare class Lease { file(): borrow<Payload, this>; }`;
         const old = named.slice(0, 3).concat([
             { name: "Endpoint", id: "E", facts: rules.Endpoint },

@@ -148,8 +148,8 @@ export class ThreadCapability implements ImplicitlyCopyable {
     }
 }
 
-export const sendable = new ThreadCapability("Sendable", true);
-export const shareable = new ThreadCapability("Shareable", false);
+export const sendable = new ThreadCapability("Send", true);
+export const shareable = new ThreadCapability("Sync", false);
 
 export class TransferCapability implements ImplicitlyCopyable {
     readonly name: TransferName;
@@ -157,10 +157,8 @@ export class TransferCapability implements ImplicitlyCopyable {
     constructor(name: TransferName) { this.name = name; }
 
     same(other: TransferCapability): boolean { return this.name === other.name; }
-    moveOnly(): boolean { return this.same(movable); }
     implicit(): boolean { return this.same(implicitlyCopyable); }
 }
 
-export const movable = new TransferCapability("Movable");
-export const copyable = new TransferCapability("Copyable");
-export const implicitlyCopyable = new TransferCapability("ImplicitlyCopyable");
+export const copyable = new TransferCapability("Clone");
+export const implicitlyCopyable = new TransferCapability("Copy");

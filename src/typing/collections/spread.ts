@@ -101,7 +101,7 @@ export class SpreadList implements ImplicitlyCopyable {
         const site = context.bindings.syntax().span(value.node);
         const element = this.input.type;
         if (!supportsCopy(context.headers.types(), element, implicitCopy, reports, site)) {
-            const detail = new Advice(issueBODY04.diagnostic, "ImplicitlyCopyable", term(context, element), moveSource);
+            const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, element), moveSource);
             if (!reports.stopped()) reports.report(Finding.advised(detail, site, null));
             return null;
         }

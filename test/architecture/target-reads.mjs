@@ -40,7 +40,7 @@ allow("names/declarations/standard", `NumericDomain domainInt8 domainInt16 domai
     librarySlice libraryIndex libraryShared libraryWeak libraryAtomic libraryMutex libraryGuard libraryTask
     librarySequence libraryAsyncSequence libraryError libraryMap librarySet libraryPosition libraryRegExp
     libraryMatch libraryUnknown standardTypes libraryAt PlainCapability plainStorage ThreadCapability sendable
-    shareable TransferCapability movable copyable implicitlyCopyable`);
+    shareable TransferCapability copyable implicitlyCopyable`);
 allow("types/domains/domains", `Kind kindChar kindInt8 kindInt16 kindInt32 kindInt64 kindInt128 kindUInt8 kindUInt16 kindUInt32 kindUInt64 kindUInt128 kindFloat16 kindBFloat16
     kindFloat32 kindFloat64 kindArray kindList kindSlice kindIndex kindShared kindWeak kindAtomic kindMutex
     kindGuard kindTask kindSequence kindAsyncSequence kindError kindMap kindSet kindPosition kindRegExp kindMatch

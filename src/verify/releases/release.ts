@@ -25,7 +25,7 @@ import { empty, present, type State, type StateId, incomplete, unsure, whole } f
 import { dutyOf, type Subject, type SubjectId } from "../state/subjects.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 
-const anyClass = "A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>.";
+const anyClass = "A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Clone>.";
 
 // The way out of a scope for which the releases are asked.
 export class Request {

@@ -132,8 +132,8 @@ function threadClaim(bindings: Bindings, types: mut<Types>, claim: Claim, site: 
     }
     const syntax = bindings.syntax();
     if (!externalClass(syntax.production(bindings.definition(owner)))) return true;
-    const hint = thread.send ? "Write implements Unsafe<Sendable> for a native guarantee."
-        : "Write implements Unsafe<Shareable> for a native guarantee.";
+    const hint = thread.send ? "Write implements Unsafe<Send> for a native guarantee."
+        : "Write implements Unsafe<Sync> for a native guarantee.";
     return reports.report(Finding.hinted(issueCAP03, syntax.span(claim.name), null, hint));
 }
 
@@ -172,7 +172,6 @@ export function declareCapabilities(bindings: Bindings, types: mut<Types>, repor
                 continue;
             }
             const requirement = role.transferRequirement();
-            if (requirement !== null && requirement.moveOnly()) continue;
             const decorator = preventsClaim(bindings, index, declaration, definition);
             if (decorator !== null) {
                 if (!reports.report(Finding.plain(issueCAP02, syntax.span(name), syntax.span(decorator)))) return null;

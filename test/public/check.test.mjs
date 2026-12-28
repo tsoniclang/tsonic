@@ -99,7 +99,7 @@ test("common public forms follow native types through resolved signatures and re
             if (pass) api.addModule(p, "app", "inner.ts", Buffer.from(prefix + source));
             api.mapModule(p, "app", "system", "sys", "m");
             api.describeModule(p, "sys", "m", "system", "1");
-            api.declareType(p, "N", "Native", "Native", "export declare class Native implements ImplicitlyCopyable");
+            api.declareType(p, "N", "Native", "Native", "export declare class Native implements Copy");
             api.stateFact(p, "N", "whole", 0, "category", "handle");
         });
     }
@@ -136,7 +136,7 @@ test("common public forms follow native types through resolved signatures and re
 
 test("the text of a description declares what its row says, and has no code", () => {
     const run = "import { S } from \"files\";\nexport function run(): int32 { return 1; }";
-    const head = "export declare class S implements ImplicitlyCopyable";
+    const head = "export declare class S implements Copy";
     const type = text => project => {
         api.mapModule(project, "app", "files", "sys", "files");
         api.describeModule(project, "sys", "files", "Files", "1");
@@ -334,7 +334,7 @@ test("a nonempty callback statement needs a time on an input or a result place",
 test("only position zero names the whole declaration or its receiver", () => {
     const row = (field, position) => described("export function run():void {}", p => {
         api.describeModule(p, "lib", "m", "m", "v");
-        api.declareType(p, "X", "X", "X", "export declare class X implements ImplicitlyCopyable");
+        api.declareType(p, "X", "X", "X", "export declare class X implements Copy");
         api.declareMember(p, "g", "g", "g(): void;");
         api.stateThread(p, "g", "any", 0);
         api.stateRequires(p, "g", "whole", 0, "nothing", null);
@@ -357,7 +357,7 @@ test("the item form and its statements match the declaration", () => {
         else api.declareItem(p, "X", "X", "X", text);
         if (fact) api.stateFact(p, "X", "whole", 0, "category", "handle");
     });
-    const head = "export declare class X implements ImplicitlyCopyable";
+    const head = "export declare class X implements Copy";
     assert.ok(row(head, true, true).program);
     for (const text of [head, "export interface X"]) {
         const issue = row(text + " {}", false, text === head).issue;
@@ -475,8 +475,8 @@ test("throw converts only the native error identified by a reader, with the ordi
 });
 
 function addressSource(p, file, id) {
-    const source = 'import { Plain, ImplicitlyCopyable, ThreadBound } from "lang:capabilities"; '
-        + 'export declare class Address<T extends Plain> implements ImplicitlyCopyable, ThreadBound {}';
+    const source = 'import { Plain, Copy, ThreadBound } from "lang:capabilities"; '
+        + 'export declare class Address<T extends Plain> implements Copy, ThreadBound {}';
     api.addModule(p, "app", file, Buffer.from(source));
     api.nameItems(p, "app", file, source);
     api.nameItem(p, "Address", id);
@@ -505,7 +505,7 @@ test("the native reader and a source re-export use one Pointer identity in a Pla
             api.mapModule(p, "app", "socket", "sys", "socket");
             api.describeModule(p, "sys", "socket", "socket", "1");
             api.referRole(p, "Local", "pointer.Pointer");
-            api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements ImplicitlyCopyable, Plain");
+            api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements Copy, Plain");
             api.stateFact(p, "packet", "whole", 0, "category", "value");
             api.declareMember(p, "packet.link", "link", "link: " + link + ";");
             api.declareMember(p, "packet.pad", "pad", "pad: uint8[8];");
@@ -531,16 +531,16 @@ test("a raw native field cannot turn a managed handle, a string or a list into P
         const result = described('import type { Packet } from "socket"; export function use(packet: Packet): void {}', p => {
             api.mapModule(p, "app", "socket", "sys", "socket");
             api.describeModule(p, "sys", "socket", "socket", "1");
-            api.declareType(p, "handle", "Handle", "handle", "export declare class Handle implements ImplicitlyCopyable");
+            api.declareType(p, "handle", "Handle", "handle", "export declare class Handle implements Copy");
             api.stateFact(p, "handle", "whole", 0, "category", "handle");
-            api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements ImplicitlyCopyable, Plain");
+            api.declareType(p, "packet", "Packet", "packet", "export declare class Packet implements Copy, Plain");
             api.stateFact(p, "packet", "whole", 0, "category", "value");
             api.declareMember(p, "packet.value", "value", "value: " + field + ";");
         });
         assert.equal(result.issue?.code, "IN10", JSON.stringify([field, result.issue, result.diagnostics]));
         assert.ok(["EXTERNAL02", "CAP03"].includes(result.issue.field), JSON.stringify(result.issue));
     }
-    const source = 'import { Plain, ImplicitlyCopyable } from "lang:capabilities"; ' + "export declare class Fake implements ImplicitlyCopyable, Plain { pad: uint8[8]; }";
+    const source = 'import { Plain, Copy } from "lang:capabilities"; ' + "export declare class Fake implements Copy, Plain { pad: uint8[8]; }";
     const result = described(source, p => {
         api.nameItems(p, "app", "entry.ts", source);
         api.nameItem(p, "Fake", "f");
@@ -550,7 +550,7 @@ test("a raw native field cannot turn a managed handle, a string or a list into P
 });
 
 test("source rules cannot claim a native error identity", () => {
-    const source = 'import { Plain, ImplicitlyCopyable } from "lang:capabilities"; ' + "export declare class Failure implements ImplicitlyCopyable {}";
+    const source = 'import { Plain, Copy } from "lang:capabilities"; ' + "export declare class Failure implements Copy {}";
     const result = described(source, p => {
         api.nameItems(p, "app", "entry.ts", source);
         api.nameItem(p, "Failure", "f");

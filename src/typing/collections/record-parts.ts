@@ -108,7 +108,7 @@ export class SourcePart {
             return false;
         }
         if (lent && !supportsCopy(types, field.type, implicitCopy, reports, site)) {
-            const detail = new Advice(issueBODY04.diagnostic, "ImplicitlyCopyable", term(context, field.type), ownerNeeded(name));
+            const detail = new Advice(issueBODY04.diagnostic, "Copy", term(context, field.type), ownerNeeded(name));
             if (!reports.stopped()) reports.report(Finding.advised(detail, site, null));
             return false;
         }

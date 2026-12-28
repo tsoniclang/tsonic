@@ -115,14 +115,14 @@ const use = { name: "use", id: "lib#0", facts: { ...whole, reenters: false, inpu
 const holder = { name: "Holder", id: "lib#1", facts: { category: "owner", release: "platform" } };
 
 test("promises apply to the class independently of native requests", () => {
-    const native = "export declare function use<T extends Sendable>(x:T):void;";
+    const native = "export declare function use<T extends Send>(x:T):void;";
     const program = compile(`import { use } from "./native";
-        class A<T> implements Unsafe<Sendable> {} class B implements Unsafe<Shareable> {}
-        class C implements Sendable, Shareable {}
-        class D<K,V> implements Unsafe<Sendable, Shareable<V>, Sendable<K>>, Unsafe<Shareable, Shareable<K>> {}
+        class A<T> implements Unsafe<Send> {} class B implements Unsafe<Sync> {}
+        class C implements Send, Sync {}
+        class D<K,V> implements Unsafe<Send, Sync<V>, Send<K>>, Unsafe<Sync, Sync<K>> {}
         export function run(a:A<int32>, b:B, c:C, d:D<int32,string>):void { use<A<int32>>(a); }`, { native, named: [use] });
     const rows = [["A<int32>", "", "absent"], ["B", "absent", ""], ["C", "absent", "absent"],
-        ["D<int32, string>", "Shareable(string)Sendable(int32)", "Shareable(int32)"]];
+        ["D<int32, string>", "Sync(string)Send(int32)", "Sync(int32)"]];
     for (const [name, send, share] of rows) {
         const type = api.closedType(program, name);
         assert.equal(api.classConditions(program, type, true), send);
@@ -132,8 +132,8 @@ test("promises apply to the class independently of native requests", () => {
 });
 
 test("an external operation asks only for its explicit bounds, including forwarded ones", () => {
-    for (const [bound, expected] of [[" extends Sendable", [true, false]], [" extends Shareable", [false, true]],
-        [" extends Sendable & Shareable", [true, true]], ["", [false, false]]]) {
+    for (const [bound, expected] of [[" extends Send", [true, false]], [" extends Sync", [false, true]],
+        [" extends Send & Sync", [true, true]], ["", [false, false]]]) {
         const native = `export declare function use<T${bound}>(x: T): void;`;
         const program = compile(`import { use } from "./native.js";
 class P {}
@@ -146,7 +146,7 @@ export function run(x: Shared<P>): void { pass<Shared<P>>(x); }`, { native, name
 });
 
 test("native class bounds use the declared position, also in a signature without a call", () => {
-    const native = "export declare class Holder<A, B extends Sendable, C extends Shareable, D extends Sendable & Shareable> { private a: A[]; private b: B[]; private c: C[]; private d: D[]; }";
+    const native = "export declare class Holder<A, B extends Send, C extends Sync, D extends Send & Sync> { private a: A[]; private b: B[]; private c: C[]; private d: D[]; }";
     const program = compile(`import { Holder } from "./native.js";
 class P {} class Q {} class R {} class S {}
 export function run(h: Holder<P, Q, R, S>): void {}`, { native, named: [holder] });
@@ -159,14 +159,14 @@ export function run(h: Holder<P, Q, R, S>): void {}`, { native, named: [holder] 
 
 test("method checks still decide which native applications have a proof", () => {
     const changing = "class A { m(this: mut<A>, k: () => void): void { k(); } }";
-    for (const cap of ["Shareable", "Sendable"]) {
+    for (const cap of ["Sync", "Send"]) {
         const native = `export declare function use<T extends ${cap}>(x: T): void;`;
-        const options = { native, named: [use], refused: cap === "Sendable" ? ["SEND01"] : [] };
+        const options = { native, named: [use], refused: cap === "Send" ? ["SEND01"] : [] };
         const program = compile(`import { use } from "./native.js"; ${changing}
 export function run(a: A): void { use<A>(a); }`, options);
-        if (cap === "Shareable") assert.deepEqual(proofs(program, "A"), [false, true]);
+        if (cap === "Sync") assert.deepEqual(proofs(program, "A"), [false, true]);
     }
-    const native = "export declare function use<T extends Sendable>(x: T): void; export declare function local(): void;";
+    const native = "export declare function use<T extends Send>(x: T): void; export declare function local(): void;";
     const local = { name: "local", id: "lib#2", facts: { ...whole, thread: "program", reenters: false, inputs: [] } };
     compile(`import { use, local } from "./native.js";
 class A { @drop end(this: mut<A>): void { local(); } }
@@ -174,11 +174,11 @@ export function run(a: A): void { use<A>(a); }`, { native, named: [use, local], 
 });
 
 test("implicit numeric facts, uncalled operations and source bounds do not request native proofs", () => {
-    const native = "export declare function use<T extends int32 | float64>(x: T): void; export declare function other<T extends Shareable>(x: T): void;";
+    const native = "export declare function use<T extends int32 | float64>(x: T): void; export declare function other<T extends Sync>(x: T): void;";
     const other = { ...use, name: "other", id: "lib#3" };
     const program = compile(`import { use, other } from "./native.js";
 class P {} interface R { get(): P; }
-function check<T extends Sendable>(v: T): void {}
+function check<T extends Send>(v: T): void {}
 function skipped(p: P): void { other<P>(p); }
 export function run(x: int32, r: R): void { use<int32>(x); check<int32>(x); }`,
         { native, named: [use, other] });
@@ -187,8 +187,8 @@ export function run(x: int32, r: R): void { use<int32>(x); check<int32>(x); }`,
 });
 
 test("an unselected overload cannot supply a native proof", () => {
-    const native = `export declare function choose<T extends Sendable>(x: T, flag: boolean): void;
-export declare function choose<T extends Shareable>(x: T, n: int32): void;`;
+    const native = `export declare function choose<T extends Send>(x: T, flag: boolean): void;
+export declare function choose<T extends Sync>(x: T, n: int32): void;`;
     const named = ["boolean", "int32"].map((type, i) => ({ name: `choose(T, ${type})`, id: "choice" + i,
         facts: { ...whole, reenters: false, inputs: [{ escapes: "no" }, { escapes: "no" }] } }));
     const program = compile(`import { choose } from "./native.js";
@@ -243,7 +243,7 @@ test("external failure facts distinguish entry, execution and closing", () => {
 });
 
 test("value equality needs a fact on the same external type and never supplies identity", () => {
-    const native = "export declare class A implements ImplicitlyCopyable {} export declare class B implements ImplicitlyCopyable {}";
+    const native = "export declare class A implements Copy {} export declare class B implements Copy {}";
     const entry = (type, op) => `import { A, B } from "./native.js";
 export function run(a: A, b: ${type}): boolean { return a ${op} b; }`;
     const names = facts => ["A", "B"].map(name => ({ id: name, name, facts }));
@@ -255,7 +255,7 @@ export function run(a: A, b: ${type}): boolean { return a ${op} b; }`;
     }
     const use = 'import { A } from "./native.js"; export function run(value: A): void {}';
     for (const [declaration, facts] of [
-        ["export declare class A implements ImplicitlyCopyable {}", { category: "handle" }],
+        ["export declare class A implements Copy {}", { category: "handle" }],
         ["export declare class A {}", { category: "owner", release: "platform" }]
     ]) {
         const describe = equality => [{ id: "A", name: "A", facts: { ...facts, equality } }];
@@ -265,7 +265,7 @@ export function run(a: A, b: ${type}): boolean { return a ${op} b; }`;
 });
 
 test("a foreign call needs the body of each actual operation, including forwarded void calls", () => {
-    const native = `export declare function start<T extends Sendable>(work: owned<() => T>): Task<T>;
+    const native = `export declare function start<T extends Send>(work: owned<() => T>): Task<T>;
 export declare function local(): void;`;
     const start = { id: "start", name: "start", facts: { ...whole, fails: true, failslater: true, failsclose: true,
         reenters: false, types: [{ takes: "any" }], inputs: [{ keeps: true, accepts: "native", calls: ["during", "later", "foreign"] }] } };
@@ -273,7 +273,7 @@ export declare function local(): void;`;
     const source = `import { start, local } from "./native.js";
 function safe(): void {}
 function tied(): void { local(); }
-function forward<T extends Sendable>(op: owned<() => T>): Task<T> { return start(move(op)); }
+function forward<T extends Send>(op: owned<() => T>): Task<T> { return start(move(op)); }
 `;
     compile(source + "export function run(): Task<void> { return forward(safe); }", { native, named });
     compile(source + "export function run(): Task<int32> { return forward((): int32 => 7); }", { native, named });
@@ -292,7 +292,7 @@ function forward<T extends Sendable>(op: owned<() => T>): Task<T> { return start
 
 test("a native callback result loses only the loan positions absent from its closed owner", () => {
     const native = `export declare class Handle<T> { private items: T[]; }
-export declare function spawn<T extends Sendable>(work: owned<() => T>): origins<Handle<T>, work>;`;
+export declare function spawn<T extends Send>(work: owned<() => T>): origins<Handle<T>, work>;`;
     const named = [
         { name: "Handle", id: "holder", facts: { category: "owner", release: "platform" } },
         { name: "spawn", id: "spawn", facts: { ...whole, fails: true, reenters: true, types: [{ takes: "any" }],
@@ -376,7 +376,7 @@ export function use(): void { const owner = keep<Timeline>(create); }`;
 
 for (const runtime of ["process.slot", "thread.slot"]) test(`${runtime} consumes its factory on this caller`, () => {
     const processWide = runtime === "process.slot";
-    const bound = processWide ? " extends Sendable & Shareable" : "";
+    const bound = processWide ? " extends Send & Sync" : "";
     const native = `export declare function keep<T${bound}>(make: owned<() => T>): Shared<T>;`;
     const entry = `import { keep } from "./native.ts";
 class State${processWide ? "" : " implements ThreadBound"} { readonly index: int32; constructor() { this.index = 1; } }
@@ -398,7 +398,7 @@ export function run(): int32 { const owner = keep<State>(make); return owner.val
         const checked = compile(source, { native, named: named({}) });
         assert.equal(api.startsTask(checked), expected, source);
     }
-    const missingBounds = processWide ? [native.replace("Sendable & ", ""), native.replace(" & Shareable", ""),
+    const missingBounds = processWide ? [native.replace("Send & ", ""), native.replace(" & Sync", ""),
         native.replace(bound, "")] : [];
     for (const invalid of [...missingBounds, native.replace("Shared<T>", "T"), native.replace("owned<() => T>", "() => T")]) {
         compile(entry, { native: invalid, named: named({}), refused: ["EXTERNAL02"] });
@@ -433,7 +433,7 @@ test("the target query is a typed imported operation and never a reserved identi
 });
 
 test("the pointer cast changes only the Plain element on the same address type", () => {
-    const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+    const native = `export declare class Address<T extends Plain> implements Copy {
         cast<U extends Plain>(): Address<U>;
         read(): T;
     }`;
@@ -477,7 +477,7 @@ test("a native reader offers a loan or the exact raw address at the same input",
         api.useAmbient(project, "app", "lang:all", "tsonic.json", 0, 8);
         api.addModule(project, "app", "entry.ts", Buffer.from(entry));
         api.addRoot(project, "app", "entry.ts");
-        const text = "export declare class Address<T extends Plain> implements ImplicitlyCopyable { cast<U extends Plain>(): Address<U>; }";
+        const text = "export declare class Address<T extends Plain> implements Copy { cast<U extends Plain>(): Address<U>; }";
         api.addModule(project, "app", "native.ts", Buffer.from(text));
         const types = [{ takes: "any" }];
         nameAll(api, project, { instance: "app", module: "native.ts" }, text, [
@@ -487,7 +487,7 @@ test("a native reader offers a loan or the exact raw address at the same input",
         api.mapModule(project, "app", "sys", "system", "m");
         api.describeModule(project, "system", "m", "sys", "1");
         api.referRole(project, "Local", "pointer.Pointer");
-        api.declareType(project, "r", "Record", "sockaddr", "export declare class Record implements ImplicitlyCopyable, Plain");
+        api.declareType(project, "r", "Record", "sockaddr", "export declare class Record implements Copy, Plain");
         api.stateFact(project, "r", "whole", 0, "category", "value");
         api.declareMember(project, "r.family", "family", "family: uint16;");
         for (const [id, type] of [["loan", "Record"], ["raw", "Local<Record>"]]) {
@@ -507,7 +507,7 @@ test("a native reader offers a loan or the exact raw address at the same input",
 });
 
 test("machine pointer members bind the receiver element and require the caller proof", () => {
-    const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+    const native = `export declare class Address<T extends Plain> implements Copy {
         read(): T;
         write(value: T): void;
         offset(distance: int64): Address<T>;
@@ -528,7 +528,7 @@ test("machine pointer members bind the receiver element and require the caller p
 });
 
 test("the address of a slice keeps the checked read or mutable mode and needs unsafe", () => {
-    const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {}
+    const native = `export declare class Address<T extends Plain> implements Copy {}
         export declare function first<T extends Plain>(data: Slice<T>): Address<T>;`;
     const entry = `import { first } from "./native.ts";
         export function run(data: Slice<uint8>): void {
@@ -557,19 +557,19 @@ test("the address of a slice keeps the checked read or mutable mode and needs un
 });
 
 test("one GPU launch uses the checked position and the same grid", () => {
-    const native = `export declare class Stream implements ImplicitlyCopyable {}
-export class Axes implements Plain, ImplicitlyCopyable {
+    const native = `export declare class Stream implements Copy {}
+export class Axes implements Plain, Copy {
     readonly x: uint32; readonly y: uint32; readonly z: uint32;
     constructor(n: uint32) { this.x = n; this.y = n; this.z = n; }
 }
-export class Size implements Plain, ImplicitlyCopyable {
+export class Size implements Plain, Copy {
     readonly groups: Axes; readonly threads: Axes;
     constructor(d: Axes) { this.groups = d; this.threads = d; }
 }
-export declare class Wave implements ImplicitlyCopyable {
+export declare class Wave implements Copy {
     readonly lane: uint32; readonly size: uint32; readonly index: uint32;
 }
-export declare class Position implements ImplicitlyCopyable {
+export declare class Position implements Copy {
     readonly index: uint32; readonly global: Axes; readonly group: Axes;
     readonly thread: Axes; readonly grid: Size; readonly wave: Wave;
 }

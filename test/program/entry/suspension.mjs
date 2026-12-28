@@ -3,24 +3,24 @@ import { test } from "node:test";
 
 export function suspensionTests(compile, whole) {
     test("a pool job is one owned transferable consuming call with the task result", () => {
-        const native = "export declare function start<T extends Sendable>(job: owned<once<() => T> & Sendable>): Task<T>;";
+        const native = "export declare function start<T extends Send>(job: owned<once<() => T> & Send>): Task<T>;";
         const entry = 'import { start } from "./native.ts"; export function run(): void { start<int32>(() => 4); }';
         const facts = { ...whole, runtime: "task.spawn", fails: true, failslater: true, failsclose: true, reenters: false,
             types: [{ takes: "any" }],
             inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] };
         const named = [{ name: "start", id: "worker", facts }];
         compile(entry, { native, named });
-        for (const wrong of [native.replace("=> T", "=> int32"), native.replace("T extends Sendable", "T"),
-            native.replace("once<() => T>", "(() => T)"), native.replace(" & Sendable", "")]) {
+        for (const wrong of [native.replace("=> T", "=> int32"), native.replace("T extends Send", "T"),
+            native.replace("once<() => T>", "(() => T)"), native.replace(" & Send", "")]) {
             compile('import { start } from "./native.ts"; export function run(): void {}', { native: wrong, named, refused: ["EXTERNAL02"] });
         }
     });
 
     test("the thread handle stores one result and join consumes it", () => {
-        const native = `export declare class Thread<T extends Sendable> implements Unsafe<Sendable> {
+        const native = `export declare class Thread<T extends Send> implements Unsafe<Send> {
             join(this: owned<Thread<T>>): T;
         }
-        export declare function spawn<T extends Sendable>(job: owned<once<() => T> & Sendable>): Thread<T>;`;
+        export declare function spawn<T extends Send>(job: owned<once<() => T> & Send>): Thread<T>;`;
         const named = [
             { name: "Thread", id: "thread", facts: { runtime: "thread.handle", category: "owner",
                 release: "platform", types: [{ takes: "any", storage: "pending" }] } },
@@ -80,7 +80,7 @@ export function jobTests(compile, client, whole) {
     test("described storage has exactly one proof for each type parameter", () => {
         const source = 'import { Box } from "./native.ts"; export function run(b: owned<Box<int32>>): void {}';
         function box(types, refused = [], field = "", category = "owner") {
-            const copy = category === "handle" ? " implements ImplicitlyCopyable" : "";
+            const copy = category === "handle" ? " implements Copy" : "";
             const native = `export declare class Box<T>${copy} { ${field} }`;
             const facts = category === "owner" ? { category, release: "platform", types } : { category, types };
             return compile(source, { native, named: [{ name: "Box", id: "box", facts }], refused });
@@ -100,7 +100,7 @@ export function jobTests(compile, client, whole) {
 
     test("a fresh job or receiver supplies the callback executor without requiring one for submission", () => {
         const native = `export declare function wait():void;
-            export declare function submit(job:owned<once<()=>void> & Sendable>):void;
+            export declare function submit(job:owned<once<()=>void> & Send>):void;
             export declare class Runner { enter(this:Runner, job:owned<once<()=>void>>):void; }`;
         const fresh = { executor:"fresh", accepts:"native", calls:["later","foreign"], keeps:true };
         const receiver = { executor:"receiver", accepts:"passes", calls:["during"], keeps:false };

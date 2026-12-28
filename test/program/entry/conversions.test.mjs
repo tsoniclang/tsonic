@@ -49,7 +49,8 @@ test("a loan keeps its read access and backing through widening", () => {
 
 test("closing a generic union merges duplicate alternatives before publication", () => {
     const program = compile(`
-function lift<T extends ImplicitlyCopyable>(x: T): T | string | null { return x; }
+import type { Copy } from "lang:capabilities";
+function lift<T extends Copy>(x: T): T | string | null { return x; }
 export function f(x: string): string | null { return lift<string>(x); }`);
     assert.deepEqual(api.conversions(program), ["string -> string | null [string] string present own"]);
 });

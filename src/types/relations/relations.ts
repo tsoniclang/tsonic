@@ -1,5 +1,5 @@
 import type { Types } from "../formation/formation.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../../platform/core.js";
 import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { chargeRelation } from "../../diagnostics/dimensions.js";
@@ -14,7 +14,6 @@ export class CopyRequirement implements ImplicitlyCopyable {
     readonly grant: TransferCapability;
 
     constructor(grant: TransferCapability) {
-        if (grant.moveOnly()) throw new Error("Expected copy capability");
         this.grant = grant;
     }
 }
@@ -23,7 +22,7 @@ export const explicitCopy = new CopyRequirement(copyable);
 export const implicitCopy = new CopyRequirement(implicitlyCopyable);
 
 export function grantsTransfer(offered: TransferCapability | null, required: TransferCapability): boolean {
-    return offered !== null && (required.moveOnly() || offered.implicit() || offered.same(required));
+    return offered !== null && (offered.implicit() || offered.same(required));
 }
 
 // A checked loss of guarantees changes the allowed uses, preserving the original supplier.

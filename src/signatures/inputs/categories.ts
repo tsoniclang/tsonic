@@ -166,11 +166,12 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
                 if (types.bounds.binderDomain(owner, slot) === null && !types.bounds.plainBound(owner, slot)) fits = false;
             }
         }
+        const grant = types.nominalCapability(type);
         const owned = category.same(categoryOwner);
         const handle = category.same(categoryHandle);
         const key = facts.runtime ?? "";
         if (key === "thread.handle") {
-            if (count !== 1 || !owned || !types.nominalCapability(type).moveOnly() || !transferableThread(types, owner, syntax, node)
+            if (count !== 1 || !owned || grant !== null || !transferableThread(types, owner, syntax, node)
                 || facts.device || facts.release === null || facts.release.finish || bindings.fieldCount(owner) !== 0) fits = false;
         } else if (key === "io.endpoint") {
             if (count !== 0 || !handle || !facts.identity || facts.device) fits = false;
@@ -193,7 +194,7 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
                 || !facts.device || facts.encoded || bindings.fieldCount(owner) !== 0 || facts.equality
                 || types.bounds.numbers(owner, 0) === null || extent === null || !types.kind(extent).same(kindUInt32)) fits = false;
         }
-        if (types.nominalCapability(type).implicit() === owned || (facts.release !== null) !== owned) fits = false;
+        if ((grant !== null && grant.implicit()) === owned || (facts.release !== null) !== owned) fits = false;
         if (handle ? bindings.fieldCount(owner) !== 0 : facts.identity) fits = false;
         if (facts.equality && !category.same(categoryValue)) fits = false;
     }
@@ -272,7 +273,8 @@ export function addressField(bindings: Bindings, types: Types, element: TypeId):
 
 function copiedField(types: Types, type: TypeId): boolean {
     if (!types.kind(type).same(kindNominal)) return false;
-    return types.bounds.plainBound(types.nominalOwner(type), null) && types.nominalCapability(type).implicit();
+    const grant = types.nominalCapability(type);
+    return grant !== null && grant.implicit() && types.bounds.plainBound(types.nominalOwner(type), null);
 }
 
 function storage(bindings: Bindings, types: mut<Types>, owner: DeclarationId, found: PairIndex): boolean {

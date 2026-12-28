@@ -35,7 +35,7 @@ export function appendAstNames(names: mut<List<string>>): void {
 export function appendAst(text: mut<TextPieces>): void {
     appendText(text, "export declare function ast<T>(): TypeAst;\n");
     appendText(text, "export declare function ast(reference: TypeReference): TypeAst;\n");
-    appendText(text, "export class TypeReference implements ImplicitlyCopyable {\n");
+    appendText(text, "export class TypeReference implements Copy {\n");
     appendText(text, "    private readonly type: uint32;\n");
     appendText(text, "    private constructor(type: uint32) { this.type = type; }\n");
     appendText(text, "    same(other: TypeReference): boolean { return this.type === other.type; }\n");

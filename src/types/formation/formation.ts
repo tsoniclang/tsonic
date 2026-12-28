@@ -459,7 +459,7 @@ export class Types {
         return type;
     }
 
-    nominalCapability(id: TypeId): TransferCapability { return this.bounds.nominal(this.nominalOwner(id)); }
+    nominalCapability(id: TypeId): TransferCapability | null { return this.bounds.nominal(this.nominalOwner(id)); }
 
     hiddenArgument(id: TypeId, slot: uint32): HiddenStorage | null {
         return this.kind(id).same(kindNominal) ? this.bounds.storage(this.nominalOwner(id), slot) : null;
