@@ -1,9 +1,3 @@
-let shared;
-
-export function defaultState() {
-    return shared ??= new ConsoleState();
-}
-
 export class ConsoleState {
     #counts = new Map();
     #times = new Map();

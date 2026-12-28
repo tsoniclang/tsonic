@@ -4,7 +4,7 @@ import type { WritableSink, StreamCompletion } from "../stream/contracts";
 import type { Duplex } from "../stream";
 import { checkPort } from "../net/addresses";
 import { token } from "common:network/token";
-import { URL } from "../url";
+import { URL } from "js:url";
 import { Endpoint, requirePlain } from "../url/endpoint";
 import { RequestOptions } from "./options";
 import { Manager, defaultManager } from "common:network/agent";

@@ -1,9 +1,8 @@
 import {
     kernelSnapshot, processPriority, setProcessPriority, freeMemory, totalMemory, systemUptime, loadAverages
 } from "common:process/machine";
-export { arch, availableParallelism } from "common:process/machine";
+export { availableParallelism } from "common:process/machine";
 import { networkSnapshot, accountDetails, cpuSnapshot } from "common:process/snapshots";
-import { platformName } from "./system/host";
 import { sortedOrder } from "./text/order";
 import { variable as env } from "./system/context";
 import { errors, priorities, signals } from "./os/constants";
@@ -73,7 +72,6 @@ export function networkInterfaces(): NetworkInterface[] {
     return move(result);
 }
 
-export function platform(): string { return platformName(); }
 
 export function release(): string { return kernelSnapshot()[2]; }
 

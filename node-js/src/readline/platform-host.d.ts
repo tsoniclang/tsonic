@@ -18,5 +18,4 @@ export declare class Editor {
     setPrompt(text: string): void;
     close(): void;
 }
-export declare function invokeLater(callback: (answer: string) => void, answer: string): void;
 export declare function reportUncaught(message: string): void;

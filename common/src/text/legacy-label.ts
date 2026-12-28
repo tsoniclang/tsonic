@@ -1,4 +1,4 @@
-// The four encodings shared with js: use text/label.ts first.
+// Resolve a label after trying the standard Unicode and single-byte codecs.
 export function legacyLabel(label: string): string {
     const name = label.trim().lower();
     if (name === "866" || name === "cp866" || name === "csibm866"
@@ -74,5 +74,5 @@ function more(name: string, label: string): string {
         || name === "iso-ir-149" || name === "korean" || name === "ks_c_5601-1987"
         || name === "ks_c_5601-1989" || name === "ksc5601" || name === "ksc_5601"
         || name === "windows-949") return "euc-kr";
-    throw new Error(`ERR_ENCODING_NOT_SUPPORTED: The "${label}" encoding is not supported`);
+    throw new Error(`ERR_INVALID_ARG_VALUE: The "${label}" encoding is not supported`);
 }

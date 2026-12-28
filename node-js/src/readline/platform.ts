@@ -1,6 +1,6 @@
 import { ImplicitlyCopyable } from "lang:capabilities";
 import { Editor as HostEditor, HostEditorOptions } from "./platform-host.js";
-export { invokeLater, reportUncaught } from "./platform-host.js";
+export { reportUncaught } from "./platform-host.js";
 export { observeTask } from "../events/transport";
 
 export type EditorOptions = {

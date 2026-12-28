@@ -2,7 +2,7 @@ import { EventSubscription } from "../events";
 import { AddressInfo, ConnectOptions, ServerOptions as ListenOptions } from "../net/addresses";
 import { ServerHandle as Listener } from "../net/server";
 import { SocketHandle } from "../net/socket";
-import { URL } from "../url";
+import { URL } from "js:url";
 import { Endpoint, requirePlain } from "../url/endpoint";
 import { handshake, start } from "./driver";
 import { Accept, Failure, Notify, Registry, Request, Session } from "./handles";

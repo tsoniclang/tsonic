@@ -66,14 +66,6 @@ export class Editor {
     }
 }
 
-export function invokeLater(callback, answer) {
-    const call = keep(callback);
-    queueMicrotask(() => {
-        try { call(answer); }
-        finally { call.end(); }
-    });
-}
-
 export function reportUncaught(message) {
     queueMicrotask(() => {
         throw new Error(message);

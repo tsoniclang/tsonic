@@ -1,45 +1,114 @@
-import { Atomic } from "lang:threads";
+import { Copyable } from "lang:capabilities";
+import { Mutex } from "lang:threads";
 import { parseUrl, required, relative, origin } from "common:url/parser";
-import { URLSearchParamsEntry, parseForm } from "common:url/query";
 import { Parameters, standalone } from "common:url/params";
 import { UrlRecord, hostText, pathText, serialize } from "common:url/record";
 import type { Address } from "common:url/endpoint";
 import {
-    setHash, setHost, setPassword, setPathname, setPort, setProtocol, setSearch, setUsername
+    setHash, setHost, setPassword, setPathname, setPort, setProtocol, setUsername
 } from "common:url/setters";
 
+import { Document, document, sharedList } from "./url/params";
+import { URLSearchParamsEntry } from "common:url/query";
 export { URLSearchParamsEntry } from "common:url/query";
 
-// The URL and its live list share only the change bit.
-class NativeURLSearchParams {
-    readonly query: string | null;
-    readonly changed: Shared<Atomic<boolean>>;
+export class URLSearchParams implements Copyable {
+    private readonly state: Shared<Mutex<Parameters>>;
 
-    constructor(query: string | null) {
-        this.query = query;
-        this.changed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+    constructor() { this.state = sharedList(new Parameters([], null)); }
+    constructor(init: string | null) { this.state = sharedList(new Parameters(standalone(init ?? ""), null)); }
+    constructor(init: Slice<URLSearchParamsEntry>) { this.state = sharedList(new Parameters([...init], null)); }
+    constructor(state: owned<Shared<Mutex<Parameters>>>) { this.state = move(state); }
+
+    append(name: string, value: string): void {
+        using guard = this.state.value.lock();
+        guard.value.append(name, value);
+    }
+
+    delete(name: string): void {
+        using guard = this.state.value.lock();
+        guard.value.remove(name, null);
+    }
+
+    delete(name: string, value: string): void {
+        using guard = this.state.value.lock();
+        guard.value.remove(name, value);
+    }
+
+    get(name: string): string | null {
+        using guard = this.state.value.lock();
+        return guard.value.get(name);
+    }
+
+    getAll(name: string): string[] {
+        using guard = this.state.value.lock();
+        return guard.value.getAll(name);
+    }
+
+    has(name: string): boolean {
+        using guard = this.state.value.lock();
+        return guard.value.has(name, null);
+    }
+
+    has(name: string, value: string): boolean {
+        using guard = this.state.value.lock();
+        return guard.value.has(name, value);
+    }
+
+    set(name: string, value: string): void {
+        using guard = this.state.value.lock();
+        guard.value.set(name, value);
+    }
+
+    sort(): void {
+        using guard = this.state.value.lock();
+        guard.value.sort();
+    }
+
+    size(): uint32 {
+        using guard = this.state.value.lock();
+        return guard.value.size();
+    }
+
+    keys(): string[] {
+        using guard = this.state.value.lock();
+        return guard.value.keys();
+    }
+
+    values(): string[] {
+        using guard = this.state.value.lock();
+        return guard.value.values();
+    }
+
+    toString(): string {
+        using guard = this.state.value.lock();
+        return guard.value.toString();
+    }
+
+    forEach(callback: (entry: URLSearchParamsEntry) => void): void {
+        const items = this.entries();
+        for (const entry of items) callback(entry);
+    }
+
+    entries(): URLSearchParamsEntry[] {
+        let result: URLSearchParamsEntry[] = [];
+        using guard = this.state.value.lock();
+        result.reserve(guard.value.size());
+        for (const entry of guard.value.list) result.add(new URLSearchParamsEntry(entry.name, entry.value));
+        return move(result);
     }
 }
 
-export class URL implements Address {
-    private record: UrlRecord;
-    private parameters: URLSearchParams;
-    private changed: Shared<Atomic<boolean>>;
+export class URL implements Address, Copyable {
+    private readonly state: Shared<Mutex<Document>>;
 
     constructor(input: string) {
-        const record = required(input, null);
-        const handle = new NativeURLSearchParams(record.query);
-        this.changed = copy(handle.changed);
-        this.parameters = new URLSearchParams(handle);
-        this.record = move(record);
+        this.state = document(required(input, null));
     }
 
-    constructor(input: string, base: string) {
-        const record = required(input, required(base, null));
-        const handle = new NativeURLSearchParams(record.query);
-        this.changed = copy(handle.changed);
-        this.parameters = new URLSearchParams(handle);
-        this.record = move(record);
+    constructor(input: string, base: string | null) {
+        if (base === null) this.state = document(required(input, null));
+        else this.state = document(required(input, required(base, null)));
     }
 
     static canParse(input: string): boolean {
@@ -66,92 +135,117 @@ export class URL implements Address {
         }
     }
 
-    private query(): string | null {
-        if (!this.changed.value.load()) return this.record.query;
-        return this.parameters.size() === 0 ? null : this.parameters.toString();
+    href(): string {
+        using guard = this.state.value.lock();
+        return serialize(guard.value.record, guard.value.query());
     }
 
-    private refresh(this: mut<URL>): void {
-        const handle = new NativeURLSearchParams(this.record.query);
-        this.changed = copy(handle.changed);
-        this.parameters = new URLSearchParams(handle);
+    setHref(value: string): void {
+        const record = required(value, null);
+        using guard = this.state.value.lock();
+        guard.value.href(move(record));
     }
 
-    href(): string { return serialize(this.record, this.query()); }
-
-    setHref(this: mut<URL>, value: string): void {
-        this.record = required(value, null);
-        this.refresh();
+    searchParams(): URLSearchParams {
+        using guard = this.state.value.lock();
+        return new URLSearchParams(copy(guard.value.parameters));
     }
 
-    origin(): string { return origin(this.record); }
+    origin(): string {
+        using guard = this.state.value.lock();
+        return origin(guard.value.record);
+    }
 
-    protocol(): string { return this.record.scheme + ":"; }
-    setProtocol(this: mut<URL>, value: string): void { setProtocol(this.record, value); }
-    username(): string { return this.record.username; }
-    setUsername(this: mut<URL>, value: string): void { setUsername(this.record, value); }
-    password(): string { return this.record.password; }
-    setPassword(this: mut<URL>, value: string): void { setPassword(this.record, value); }
-    host(): string { return hostText(this.record); }
-    setHost(this: mut<URL>, value: string): void { setHost(this.record, value, false); }
-    hostname(): string { return this.record.host ?? ""; }
-    setHostname(this: mut<URL>, value: string): void { setHost(this.record, value, true); }
+    protocol(): string {
+        using guard = this.state.value.lock();
+        return guard.value.record.scheme + ":";
+    }
+
+    username(): string {
+        using guard = this.state.value.lock();
+        return guard.value.record.username;
+    }
+
+    password(): string {
+        using guard = this.state.value.lock();
+        return guard.value.record.password;
+    }
+
+    hostname(): string {
+        using guard = this.state.value.lock();
+        return guard.value.record.host ?? "";
+    }
+
+    host(): string {
+        using guard = this.state.value.lock();
+        return hostText(guard.value.record);
+    }
+
+    pathname(): string {
+        using guard = this.state.value.lock();
+        return pathText(guard.value.record);
+    }
 
     port(): string {
-        const value = this.record.port;
+        using guard = this.state.value.lock();
+        const value = guard.value.record.port;
         return value === null ? "" : `${value}`;
     }
 
-    setPort(this: mut<URL>, value: string): void { setPort(this.record, value); }
-    pathname(): string { return pathText(this.record); }
-    setPathname(this: mut<URL>, value: string): void { setPathname(this.record, value); }
-
     search(): string {
-        const text = this.query() ?? "";
-        return text.isEmpty ? "" : "?" + text;
+        using guard = this.state.value.lock();
+        const query = guard.value.query() ?? "";
+        return query.isEmpty ? "" : "?" + query;
     }
-
-    setSearch(this: mut<URL>, value: string): void {
-        setSearch(this.record, value);
-        this.refresh();
-    }
-
-    searchParams(this: mut<URL>): mut<URLSearchParams, this> { return this.parameters; }
 
     hash(): string {
-        const text = this.record.fragment ?? "";
-        return text.isEmpty ? "" : "#" + text;
+        using guard = this.state.value.lock();
+        const fragment = guard.value.record.fragment ?? "";
+        return fragment.isEmpty ? "" : "#" + fragment;
     }
 
-    setHash(this: mut<URL>, value: string): void { setHash(this.record, value); }
-}
-
-export class URLSearchParams {
-    private entriesState: Parameters;
-
-    constructor() { this.entriesState = new Parameters([], null); }
-    constructor(init: string) { this.entriesState = new Parameters(standalone(init), null); }
-    constructor(init: Slice<URLSearchParamsEntry>) { this.entriesState = new Parameters([...init], null); }
-
-    constructor(handle: NativeURLSearchParams) {
-        this.entriesState = new Parameters(parseForm(handle.query ?? ""), handle.changed);
+    setSearch(value: string): void {
+        using guard = this.state.value.lock();
+        guard.value.search(value);
     }
 
-    append(this: mut<URLSearchParams>, name: string, value: string): void { this.entriesState.append(name, value); }
-    delete(this: mut<URLSearchParams>, name: string): void { this.entriesState.remove(name, null); }
-    get(name: string): string | null { return this.entriesState.get(name); }
-    getAll(name: string): string[] { return this.entriesState.getAll(name); }
-    has(name: string): boolean { return this.entriesState.has(name, null); }
-    set(this: mut<URLSearchParams>, name: string, value: string): void { this.entriesState.set(name, value); }
-    sort(this: mut<URLSearchParams>): void { this.entriesState.sort(); }
-    size(): uint32 { return this.entriesState.size(); }
-    keys(): string[] { return this.entriesState.keys(); }
-    values(): string[] { return this.entriesState.values(); }
-    toString(): string { return this.entriesState.toString(); }
+    setProtocol(value: string): void {
+        using guard = this.state.value.lock();
+        setProtocol(guard.value.record, value);
+    }
 
-    entries(): URLSearchParamsEntry[] { return [...this.entriesState.list]; }
+    setUsername(value: string): void {
+        using guard = this.state.value.lock();
+        setUsername(guard.value.record, value);
+    }
 
-    forEach(callback: (entry: URLSearchParamsEntry) => void): void {
-        for (const entry of this.entriesState.list) callback(entry);
+    setPassword(value: string): void {
+        using guard = this.state.value.lock();
+        setPassword(guard.value.record, value);
+    }
+
+    setHost(value: string): void {
+        using guard = this.state.value.lock();
+        setHost(guard.value.record, value, false);
+    }
+
+    setHostname(value: string): void {
+        using guard = this.state.value.lock();
+        setHost(guard.value.record, value, true);
+    }
+
+    setPort(value: string): void {
+        using guard = this.state.value.lock();
+        setPort(guard.value.record, value);
+    }
+
+    setPathname(value: string): void {
+        using guard = this.state.value.lock();
+        setPathname(guard.value.record, value);
+    }
+
+    setHash(value: string): void {
+        using guard = this.state.value.lock();
+        setHash(guard.value.record, value);
     }
 }

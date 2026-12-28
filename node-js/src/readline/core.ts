@@ -4,11 +4,9 @@ import { AsyncSequence } from "lang:sequences";
 import { Mutex } from "lang:threads";
 import { Wake } from "common:tasks/completion";
 import { Reader, CLOSE_MESSAGE } from "./engine";
-import { invokeLater } from "./platform";
 import { Input } from "./input";
 
 type Reply = { line: Mutex<string | null>, signal: Wake };
-type Answer = { callback: (answer: string) => void };
 
 class LineGuard {
     readonly handle: InterfaceHandle;
@@ -32,20 +30,6 @@ export class InterfaceHandle implements Copyable {
 
     constructor(reader: owned<Reader>) {
         this.input = new Shared<Input>(new Input(move(reader)));
-    }
-
-    askCallback(query: string, callback: owned<(answer: string) => void>): void {
-        this.input.value.reader.value.checkOpen(true);
-        const slot = new Shared<Answer>({ callback: move(callback) });
-        this.input.value.reader.value.request(move((line: string | null): void => {
-            if (line !== null) {
-                const current = copy(slot);
-                invokeLater(move((text: string): void => {
-                    current.value.callback(text);
-                }), line);
-            }
-        }));
-        this.query(query);
     }
 
     askTask(query: string): Task<string> {

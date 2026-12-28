@@ -1,14 +1,14 @@
 import { drop } from "lang:classes";
 import { Mutex, Atomic } from "lang:threads";
-import { setTimeout, Timeout } from "../timers";
+import { setTimeout, Timer } from "js:timers";
 
 export class Deadline {
     private readonly duration: Atomic<uint32>;
-    private readonly timer: Mutex<Timeout | null>;
+    private readonly timer: Mutex<Timer | null>;
 
     constructor() {
         this.duration = new Atomic<uint32>(0);
-        this.timer = new Mutex<Timeout | null>(null);
+        this.timer = new Mutex<Timer | null>(null);
     }
 
     set(delay: uint32, fire: owned<() => void>): void {
@@ -37,7 +37,7 @@ export class Deadline {
         this.duration.store(0);
         using guard = this.timer.lock();
         const timer = replace(guard.value, null);
-        if (timer !== null) timer.close();
+        if (timer !== null) timer.cancel();
     }
 
     @drop

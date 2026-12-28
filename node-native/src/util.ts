@@ -16,8 +16,7 @@ export { ParseArgsOption, ParseArgsOptionsConfig, ParseArgsResult } from "./util
 export {
     parseEnv,
     stripVTControlCharacters,
-    styleText,
-    TextDecoder
+    styleText
 } from "./util/platform";
 
 export function format(template: string, ...parts: Slice<string>): string {

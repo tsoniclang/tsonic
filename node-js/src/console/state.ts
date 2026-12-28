@@ -1,11 +1,9 @@
 import { ImplicitlyCopyable } from "lang:capabilities";
 import { int64From, uint32From } from "common:numbers/exact";
-import { ConsoleState as HostConsoleState, defaultState as jsDefaultState } from "./state-host.js";
-// Only scalar state can live beyond a call to a module function.
+import { ConsoleState as HostConsoleState } from "./state-host.js";
 export class ConsoleState implements ImplicitlyCopyable {
     private readonly handle: HostConsoleState;
 
-    constructor(handle: HostConsoleState) { this.handle = handle; }
 
     constructor() {
         this.handle = new HostConsoleState();
@@ -34,10 +32,6 @@ export class ConsoleState implements ImplicitlyCopyable {
     setStart(label: string, value: int64 | null): void {
         this.handle.setStart(label, sendInt64OrNull(value));
     }
-}
-
-export function defaultState(): ConsoleState {
-    return new ConsoleState(jsDefaultState());
 }
 
 function readInt64OrNull(item: string | null): int64 | null {

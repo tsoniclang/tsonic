@@ -15,8 +15,8 @@ export class Interface {
         return this.handle.lines();
     }
 
-    question(query: string, callback: owned<(answer: string) => void>): void {
-        this.handle.askCallback(query, move(callback));
+    question(query: string): Task<string> {
+        return this.handle.askTask(query);
     }
 
     prompt(preserveCursor: boolean): void {

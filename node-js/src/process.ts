@@ -130,11 +130,6 @@ export function cwd(): string { return nodeCwd(); }
 
 export function chdir(directory: string): void { nodeChdir(directory); }
 
-export function env(name: string): string | null {
-    validateEnvironmentName(name);
-    return readEnvironment(name);
-}
-
 export function environment(): ProcessEnv {
     return new ProcessEnv(new ProcessEnvHandle());
 }

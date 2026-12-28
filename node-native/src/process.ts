@@ -6,7 +6,7 @@ export {
     setgroups, initgroups, umask, kill
 } from "common:process/current";
 export { programStatus as exitCode, setProgramStatus as setExitCode } from "common:process/status";
-export { workingFolder as cwd, variable as env } from "common:process/context";
+export { workingFolder as cwd } from "common:process/context";
 import { variable as env, change, snapshot } from "common:process/context";
 import { ReadStream, WriteStream } from "./process/streams";
 import { ReadStreamHandle, onSignalNative } from "./process/native";

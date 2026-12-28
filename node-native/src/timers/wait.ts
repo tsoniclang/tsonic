@@ -1,7 +1,7 @@
 import { timeoutWait } from "common:timers";
 import { Ticks } from "common:timers/handles";
 import { Wake } from "common:tasks/completion";
-import { Timeout, setInterval } from "../timers";
+import { Timer, setInterval } from "js:timers";
 export { timeoutWait } from "common:timers";
 
 export function immediateWait(referenced: boolean): Task<void> {
@@ -11,7 +11,7 @@ export function immediateWait(referenced: boolean): Task<void> {
 export class IntervalHandle {
     readonly ticks: Ticks;
     readonly ready: Wake;
-    readonly timer: Timeout;
+    readonly timer: Timer;
 
     constructor(delay: uint32, referenced: boolean) {
         const ticks = new Ticks();
@@ -37,7 +37,7 @@ export async function intervalWait(handle: IntervalHandle): Task<void> {
 
 export function clearInterval(handle: IntervalHandle): void {
     if (handle.ticks.close()) {
-        handle.timer.close();
+        handle.timer.cancel();
         handle.ready.wake();
     }
 }

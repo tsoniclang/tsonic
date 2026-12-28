@@ -1,6 +1,6 @@
 import { signals } from "../os/constants";
 import { completionError } from "common:process/arguments";
-import { setTimeout, Timeout } from "../timers";
+import { setTimeout, Timer } from "js:timers";
 import type { NativeOptions, NativeExecFileOutcome, NativeSpawnSyncOutcome } from "./native";
 import {
     NativeChild, NativePlan, prepare, configure, useEnvironment, startChild, problem,
@@ -82,7 +82,7 @@ export function spawnSyncProcess(
     };
 }
 
-function deadline(child: NativeChild, timeout: uint32): Timeout | null {
+function deadline(child: NativeChild, timeout: uint32): Timer | null {
     if (timeout === 0) return null;
     const target = copy(child);
     return setTimeout(move((): void => { expired(target); }), timeout);
@@ -94,7 +94,7 @@ export async function reap(child: owned<NativeChild>, timeout: uint32): Task<voi
         await childReady(child);
         waitStatus(child);
     } finally {
-        if (alarm !== null) alarm.close();
+        if (alarm !== null) alarm.cancel();
     }
 }
 
@@ -118,7 +118,7 @@ export async function execFileNative(
         await move(errors);
         await move(done);
     } finally {
-        if (alarm !== null) alarm.close();
+        if (alarm !== null) alarm.cancel();
     }
     completionError(problem(child));
     return {

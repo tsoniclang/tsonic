@@ -1,4 +1,4 @@
-import { ConsoleState, defaultState } from "./console/state";
+import { ConsoleState } from "./console/state";
 import { Writable } from "./stream";
 import {
     emitWarning,
@@ -65,18 +65,6 @@ export class Console {
         this.outColors = colorEnabled(mode, terminal);
         this.errColors = colorEnabled(mode, errorTerminal);
         this.state = new ConsoleState();
-    }
-
-    constructor(state: ConsoleState) {
-        const out = processStdout();
-        const err = processStderr();
-        this.out = out.writable();
-        this.err = err.writable();
-        this.terminal = out.isTTY();
-        this.outColors = out.isTTY();
-        this.errColors = err.isTTY();
-        this.ignore = true;
-        this.state = copy(state);
     }
 
     async log(message: string, ...parts: Slice<string>): Task<void> {
@@ -209,84 +197,4 @@ function validateColorMode(value: string): string {
         return value;
     }
     throw new Error('ERR_INVALID_ARG_VALUE: The value of "colorMode" is invalid: ' + value);
-}
-
-export function log(message: string, ...parts: Slice<string>): Task<void> {
-    const target = new Console(defaultState());
-    return target.log(message, ...parts);
-}
-
-export function info(message: string, ...parts: Slice<string>): Task<void> {
-    const target = new Console(defaultState());
-    return target.info(message, ...parts);
-}
-
-export function warn(message: string, ...parts: Slice<string>): Task<void> {
-    const target = new Console(defaultState());
-    return target.warn(message, ...parts);
-}
-
-export function error(message: string, ...parts: Slice<string>): Task<void> {
-    const target = new Console(defaultState());
-    return target.error(message, ...parts);
-}
-
-export function debug(message: string, ...parts: Slice<string>): Task<void> {
-    const target = new Console(defaultState());
-    return target.debug(message, ...parts);
-}
-
-export function trace(message: string, ...parts: Slice<string>): Task<void> {
-    const target = new Console(defaultState());
-    return target.trace(message, ...parts);
-}
-
-export function dir(message: string): Task<void> {
-    const target = new Console(defaultState());
-    return target.dir(message);
-}
-
-export function assert(condition: boolean, message: string, ...parts: Slice<string>): Task<void> {
-    const target = new Console(defaultState());
-    return target.assert(condition, message, ...parts);
-}
-
-export function count(label: string): Task<void> {
-    const target = new Console(defaultState());
-    return target.count(label);
-}
-
-export function countReset(label: string): void {
-    const target = new Console(defaultState());
-    target.countReset(label);
-}
-
-export function group(label: string, ...parts: Slice<string>): Task<void> {
-    const target = new Console(defaultState());
-    return target.group(label, ...parts);
-}
-
-export function groupEnd(): Task<void> {
-    const target = new Console(defaultState());
-    return target.groupEnd();
-}
-
-export function time(label: string): void {
-    const target = new Console(defaultState());
-    target.time(label);
-}
-
-export function timeLog(label: string, ...parts: Slice<string>): Task<void> {
-    const target = new Console(defaultState());
-    return target.timeLog(label, ...parts);
-}
-
-export function timeEnd(label: string): Task<void> {
-    const target = new Console(defaultState());
-    return target.timeEnd(label);
-}
-
-export function clear(): Task<void> {
-    const target = new Console(defaultState());
-    return target.clear();
 }

@@ -5,7 +5,7 @@ import { Mutex, Atomic } from "lang:threads";
 import { dispatch, Listeners, emitError, emitUncaught } from "../events/transport";
 import { Connection } from "common:network/connection";
 import { socketName, configure, ResetOnClose, KeepAlive, NoDelay } from "common:network/socket";
-import { Timeout, setTimeout } from "../timers";
+import { Timer, setTimeout } from "js:timers";
 import { getDefaultHighWaterMark } from "../stream";
 import { StringDecoder } from "../string_decoder";
 import { Waiters } from "../streams/wait";
@@ -43,7 +43,7 @@ export class Wire {
     readonly changed: Waiters;
     readonly failure: Mutex<string | null>;
     readonly decoder: Mutex<StringDecoder>;
-    readonly timer: Mutex<Timeout | null>;
+    readonly timer: Mutex<Timer | null>;
     readonly delay: Atomic<uint32>;
     readonly highWater: uint64;
     readonly queued: Atomic<uint64>;
@@ -63,7 +63,7 @@ export class Wire {
         this.changed = new Waiters();
         this.failure = new Mutex<string | null>(null);
         this.decoder = new Mutex<StringDecoder>(new StringDecoder());
-        this.timer = new Mutex<Timeout | null>(null);
+        this.timer = new Mutex<Timer | null>(null);
         this.delay = new Atomic<uint32>(0);
         this.highWater = uint64(getDefaultHighWaterMark(false));
         this.queued = new Atomic<uint64>(0);
@@ -85,7 +85,7 @@ export class Wire {
         if (this.accepted !== null) this.accepted.value.leave();
         using guard = this.timer.lock();
         const previous = replace(guard.value, null);
-        if (previous !== null) previous.close();
+        if (previous !== null) previous.cancel();
     }
 
     decode(data: Slice<uint8>): string {

@@ -10,11 +10,5 @@ export class Builder {
         this.parts.add(text);
     }
 
-    text(): string { return this.parts.join(""); }
+    finish(this: owned<Builder>): string { return this.parts.join(""); }
 }
-
-export function builder(): Builder { return new Builder(); }
-
-export function appendScalar(output: mut<Builder>, scalar: uint32): void { output.append(scalar); }
-
-export function finish(output: owned<Builder>): string { return output.text(); }

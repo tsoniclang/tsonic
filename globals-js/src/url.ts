@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { ImplicitlyCopyable, Copyable } from "lang:capabilities";
 import { uint32From } from "common:numbers/exact";
 import {
     HostParameter_Object,
@@ -27,22 +27,17 @@ function parseUrl(input: string, base: string | null): NativeURL {
     }
 }
 
-export class URL implements Address {
+export class URL implements Address, Copyable {
     private readonly handle: NativeURL;
-    private parameters: URLSearchParams;
 
     constructor(input: string) {
         const handle = parseUrl(input, null);
-        const parameters = handle.searchParams();
         this.handle = handle;
-        this.parameters = new URLSearchParams(parameters);
     }
 
-    constructor(input: string, base: string) {
+    constructor(input: string, base: string | null) {
         const handle = parseUrl(input, base);
-        const parameters = handle.searchParams();
         this.handle = handle;
-        this.parameters = new URLSearchParams(parameters);
     }
 
     static canParse(input: string): boolean {
@@ -73,7 +68,7 @@ export class URL implements Address {
         return this.handle.href();
     }
 
-    setHref(this: mut<URL>, value: string): void {
+    setHref(value: string): void {
         try { this.handle.href(value); }
         catch { throw new Error("ERR_INVALID_URL: Invalid URL"); }
     }
@@ -86,7 +81,7 @@ export class URL implements Address {
         return this.handle.protocol();
     }
 
-    setProtocol(this: mut<URL>, value: string): void {
+    setProtocol(value: string): void {
         this.handle.protocol(value);
     }
 
@@ -94,7 +89,7 @@ export class URL implements Address {
         return this.handle.username();
     }
 
-    setUsername(this: mut<URL>, value: string): void {
+    setUsername(value: string): void {
         this.handle.username(value);
     }
 
@@ -102,7 +97,7 @@ export class URL implements Address {
         return this.handle.password();
     }
 
-    setPassword(this: mut<URL>, value: string): void {
+    setPassword(value: string): void {
         this.handle.password(value);
     }
 
@@ -110,7 +105,7 @@ export class URL implements Address {
         return this.handle.host();
     }
 
-    setHost(this: mut<URL>, value: string): void {
+    setHost(value: string): void {
         this.handle.host(value);
     }
 
@@ -118,7 +113,7 @@ export class URL implements Address {
         return this.handle.hostname();
     }
 
-    setHostname(this: mut<URL>, value: string): void {
+    setHostname(value: string): void {
         this.handle.hostname(value);
     }
 
@@ -126,7 +121,7 @@ export class URL implements Address {
         return this.handle.port();
     }
 
-    setPort(this: mut<URL>, value: string): void {
+    setPort(value: string): void {
         this.handle.port(value);
     }
 
@@ -134,7 +129,7 @@ export class URL implements Address {
         return this.handle.pathname();
     }
 
-    setPathname(this: mut<URL>, value: string): void {
+    setPathname(value: string): void {
         this.handle.pathname(value);
     }
 
@@ -142,19 +137,19 @@ export class URL implements Address {
         return this.handle.search();
     }
 
-    setSearch(this: mut<URL>, value: string): void {
+    setSearch(value: string): void {
         this.handle.search(value);
     }
 
-    searchParams(this: mut<URL>): mut<URLSearchParams, this> {
-        return this.parameters;
+    searchParams(): URLSearchParams {
+        return new URLSearchParams(this.handle.searchParams());
     }
 
     hash(): string {
         return this.handle.hash();
     }
 
-    setHash(this: mut<URL>, value: string): void {
+    setHash(value: string): void {
         this.handle.hash(value);
     }
 }
@@ -169,15 +164,15 @@ export class URLSearchParamsEntry implements ImplicitlyCopyable {
     }
 }
 
-export class URLSearchParams {
+export class URLSearchParams implements Copyable {
     private readonly handle: NativeURLSearchParams;
 
     constructor() {
         this.handle = new NativeURLSearchParams();
     }
 
-    constructor(init: string) {
-        this.handle = new NativeURLSearchParams(init);
+    constructor(init: string | null) {
+        this.handle = new NativeURLSearchParams(init ?? "");
     }
 
     constructor(init: Slice<URLSearchParamsEntry>) {
@@ -192,12 +187,16 @@ export class URLSearchParams {
         this.handle = handle;
     }
 
-    append(this: mut<URLSearchParams>, name: string, value: string): void {
+    append(name: string, value: string): void {
         this.handle.append(name, value);
     }
 
-    delete(this: mut<URLSearchParams>, name: string): void {
+    delete(name: string): void {
         this.handle.delete(name);
+    }
+
+    delete(name: string, value: string): void {
+        this.handle.delete(name, value);
     }
 
     get(name: string): string | null {
@@ -212,11 +211,15 @@ export class URLSearchParams {
         return this.handle.has(name);
     }
 
-    set(this: mut<URLSearchParams>, name: string, value: string): void {
+    has(name: string, value: string): boolean {
+        return this.handle.has(name, value);
+    }
+
+    set(name: string, value: string): void {
         this.handle.set(name, value);
     }
 
-    sort(this: mut<URLSearchParams>): void {
+    sort(): void {
         this.handle.sort();
     }
 

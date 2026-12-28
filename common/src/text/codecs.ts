@@ -1,4 +1,6 @@
 // Encoding, decoding and the public option and result classes.
+import { LegacyDecoder } from "./legacy";
+import { legacyLabel } from "./legacy-label";
 import { encodingOf } from "./label";
 import { decodeWindows1252 } from "./singlebyte";
 import { Utf16State, decodeUtf16, finishUtf16 } from "./utf16";
@@ -59,20 +61,16 @@ export class TextDecodeOptions {
 }
 
 function encoding(label: string): string {
-    const name = encodingOf(label);
-    if (name === null) {
-        throw new Error("ERR_INVALID_ARG_VALUE: RangeError for " + label +
-            ". Supported encodings are utf-8, utf-16le, utf-16be and windows-1252.");
-    }
-    return name;
+    return encodingOf(label) ?? legacyLabel(label);
 }
 
-type Bytes = Utf8State | Utf16State | null;
+type Bytes = Utf8State | Utf16State | LegacyDecoder | null;
 
-function state(encoding: string): Bytes {
+function state(encoding: string, fatal: boolean): Bytes {
     if (encoding === "utf-8") return new Utf8State();
     if (encoding === "windows-1252") return null;
-    return new Utf16State();
+    if (encoding === "utf-16le" || encoding === "utf-16be") return new Utf16State();
+    return new LegacyDecoder(encoding, fatal);
 }
 
 function contentStart(data: Slice<uint8>, strip: boolean): uint32 {
@@ -90,7 +88,7 @@ export class TextDecoder {
         this.encoding = "utf-8";
         this.fatal = false;
         this.ignoreBOM = false;
-        this.bytes = state(this.encoding);
+        this.bytes = state(this.encoding, this.fatal);
         this.started = false;
     }
 
@@ -98,7 +96,7 @@ export class TextDecoder {
         this.encoding = encoding(label);
         this.fatal = false;
         this.ignoreBOM = false;
-        this.bytes = state(this.encoding);
+        this.bytes = state(this.encoding, this.fatal);
         this.started = false;
     }
 
@@ -106,7 +104,7 @@ export class TextDecoder {
         this.encoding = encoding(label);
         this.fatal = options.fatal ?? false;
         this.ignoreBOM = options.ignoreBOM ?? false;
-        this.bytes = state(this.encoding);
+        this.bytes = state(this.encoding, this.fatal);
         this.started = false;
     }
 
@@ -124,6 +122,14 @@ export class TextDecoder {
     }
 
     private read(this: mut<TextDecoder>, input: Slice<uint8>, stream: boolean): string {
+        if (is<LegacyDecoder>(this.bytes)) {
+            try {
+                return this.bytes.decode(input, stream);
+            } catch (error) {
+                if (!error.message.startsWith("ERR_ENCODING_INVALID_ENCODED_DATA:")) throw move(error);
+                throw new Error("ERR_ENCODING_INVALID: Invalid encoded data");
+            }
+        }
         const strip = !this.started && !this.ignoreBOM;
         if (is<Utf8State>(this.bytes) && this.bytes.needed === 0) {
             const text = string.fromBytes(input.slice(contentStart(input, strip)));
@@ -147,7 +153,7 @@ export class TextDecoder {
             if (text === null) throw new Error("ERR_ENCODING_INVALID: Invalid decoder output");
             return text;
         } catch (error) {
-            this.bytes = state(this.encoding);
+            this.bytes = state(this.encoding, this.fatal);
             this.started = false;
             throw move(error);
         }

@@ -1,7 +1,7 @@
 import { Mutex } from "lang:threads";
 import { dispatch } from "../events/transport";
 import { Header } from "common:network/headers";
-import { setImmediate } from "../timers";
+import { setImmediate } from "js:timers";
 import { responseDate } from "./clock";
 import { Payload, Reply as Defaults, answer, outgoing } from "common:network/write";
 import { Turns } from "common:network/turns";

@@ -7,8 +7,6 @@ export declare class NativeURL {
     readonly searchParams: NativeURLSearchParams;
     readonly origin: string;
     href: string;
-    toJSON(): string;
-    toString(): string;
     protocol: string;
     username: string;
     password: string;
@@ -24,10 +22,10 @@ export declare class NativeURL {
 }
 export declare class NativeURLSearchParams {
     append(name: string, value: string): void;
-    delete(name: string): void;
+    delete(name: string, value?: string): void;
     get(name: string): string | null;
     getAll(name: string): string[];
-    has(name: string): boolean;
+    has(name: string, value?: string): boolean;
     set(name: string, value: string): void;
     sort(): void;
     readonly size: number;

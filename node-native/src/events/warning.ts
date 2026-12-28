@@ -1,7 +1,7 @@
 import { Warning } from "common:events/registry";
 import { pid } from "common:process/id";
 import { writeStandard } from "common:process/output";
-import { setImmediate } from "../timers";
+import { setImmediate } from "js:timers";
 import { eventOwner } from "./registry";
 
 function write(text: string): void { writeStandard(2, text); }

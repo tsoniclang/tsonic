@@ -2,7 +2,8 @@ import { Position } from "lang:text";
 
 // Node's legacy form keeps written ports, raw queries and relative paths.
 import { LegacyUrl } from "./parts";
-import { URLSearchParams, domainToASCII } from "../url";
+import { URLSearchParams } from "js:url";
+import { domainToASCII } from "../url";
 import { addEscape, escapedByte } from "common:text/hex";
 import { textOfBytes } from "common:url/percent";
 

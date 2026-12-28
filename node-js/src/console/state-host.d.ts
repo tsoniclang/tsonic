@@ -7,4 +7,3 @@ export declare class ConsoleState {
     start(label: string): string | null;
     setStart(label: string, value: string | null): void;
 }
-export declare function defaultState(): ConsoleState;

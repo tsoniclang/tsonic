@@ -28,14 +28,6 @@ export function fileURLToPathNative(text) {
     }
 }
 
-export function paramsEntriesNative(params) {
-    const result = [];
-    for (const [name, value] of params.entries()) {
-        result.push({ name: name, value: value });
-    }
-    return result;
-}
-
 export function parseLegacyNative(input, parseQueryString) {
     const parsed = nodeParse(input, parseQueryString);
     const query = parseQueryString

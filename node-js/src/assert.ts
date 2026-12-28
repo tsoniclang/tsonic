@@ -1,33 +1,5 @@
 import { RegExp } from "lang:text";
 
-export function deepStrictEqual(actual: string, expected: string): void {
-    deepStrictEqual(actual, expected, null);
-}
-
-export function deepStrictEqual(actual: string, expected: string, message: string | null): void {
-    if (actual !== expected) {
-        failWith(
-            "Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ " +
-                inspectText(actual) + "\n- " + inspectText(expected),
-            message
-        );
-    }
-}
-
-export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void {
-    deepStrictEqual(actual, expected, null);
-}
-
-export function deepStrictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void {
-    const difference = firstDifference(actual, expected);
-    if (difference !== null) {
-        failWith(
-            "Expected values to be strictly equal:\n\nbytes differ at index " + `${difference}`,
-            message
-        );
-    }
-}
-
 export function doesNotMatch(actual: string, pattern: string): void {
     doesNotMatch(actual, pattern, null);
 }
@@ -215,7 +187,13 @@ export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>): void 
 }
 
 export function strictEqual(actual: Slice<uint8>, expected: Slice<uint8>, message: string | null): void {
-    deepStrictEqual(actual, expected, message);
+    const difference = firstDifference(actual, expected);
+    if (difference !== null) {
+        failWith(
+            "Expected values to be strictly equal:\n\nbytes differ at index " + `${difference}`,
+            message
+        );
+    }
 }
 
 export function strictEqual(actual: string, expected: string): void {

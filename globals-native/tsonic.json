@@ -48,6 +48,7 @@
         "websocket/events",
         "websocket/frames",
         "websocket/socket",
-        "websocket/transport"
+        "websocket/transport",
+        "url/params"
     ]
 }

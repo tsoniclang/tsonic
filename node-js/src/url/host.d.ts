@@ -1,4 +1,3 @@
-import type { URLSearchParams as NodeURLSearchParams } from "../../node-types/url.js";
 
 export interface HostQueryRecord {
     name: string;
@@ -41,6 +40,5 @@ export interface HostFormatFields {
 
 export declare function decodeAuthComponentNative(text: string): string;
 export declare function fileURLToPathNative(url: string): string;
-export declare function paramsEntriesNative(params: NodeURLSearchParams): ReceivedQuery[];
 export declare function parseLegacyNative(input: string, parseQueryString: boolean): HostLegacyParseRecord;
 export declare function formatLegacyNative(url: HostFormatFields, entries: HostQueryRecord[]): string;

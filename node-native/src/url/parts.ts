@@ -1,15 +1,4 @@
-import { Copyable } from "lang:capabilities";
-import type { URLSearchParams } from "../url";
-
-export class QueryEntry implements Copyable {
-    readonly name: string;
-    readonly value: string;
-
-    constructor(name: string, value: string) {
-        this.name = name;
-        this.value = value;
-    }
-}
+import type { URLSearchParams } from "js:url";
 
 export class LegacyUrl {
     readonly protocol: string | null;

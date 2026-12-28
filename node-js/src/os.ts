@@ -8,7 +8,6 @@ import {
 } from "./os/host.js";
 import {
     EOL as nodeEOL,
-    arch as nodeArch,
     availableParallelism as nodeAvailableParallelism,
     cpus as nodeCpus,
     devNull as nodeDevNull,
@@ -19,7 +18,6 @@ import {
     hostname as nodeHostname,
     loadavg as nodeLoadavg,
     machine as nodeMachine,
-    platform as nodePlatform,
     release as nodeRelease,
     setPriority as nodeSetPriority,
     tmpdir as nodeTmpdir,
@@ -76,7 +74,6 @@ function constantsSnapshot(): ConstantsSnapshot {
 
 export function EOL(): string { return nodeEOL(); }
 
-export function arch(): string { return nodeArch(); }
 
 export function availableParallelism(): uint32 {
     return toUint32(
@@ -171,7 +168,6 @@ export function networkInterfaces(): NetworkInterface[] {
     return move(result);
 }
 
-export function platform(): string { return nodePlatform(); }
 
 export function release(): string { return nodeRelease(); }
 
