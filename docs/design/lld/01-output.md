@@ -269,7 +269,7 @@ This is the complete list. `test/architecture/structure.test.mjs` compares it wi
       target.ts               the class that implements `Target`
     test/
       architecture/
-        dependencies.test.mjs  dependency closure and native runtime inventory (not written yet)
+        dependencies.test.mjs  dependency closure and native runtime inventory
         functions.mjs         function lengths and explicit inputs of Mojo
         gates.tsonic.ts       native spelling of mutex and guard gates
         rules.ts              the rules of sections 1 and 2 for the shared architecture test
