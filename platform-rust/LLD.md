@@ -620,3 +620,12 @@ masks, present and missing accounts, UTF-8 names, loopback, IPv6
 scopes, hardware addresses, CPU and VM units, a pipe, a terminal with
 no size, repeated mode changes and restoration. Verify native failures
 including failing cleanup.
+
+### N2. Socket module exports
+
+Define bufferSize and setOption directly in network/socket.ts with
+the other contract rows. This module acquires and holds the endpoint
+lease. options.ts handles the typed option operation on that borrowed
+descriptor. It owns the native option sizes, keys and conversions.
+The demand check must find all thirteen functions in the contract
+module without following re-exports.
