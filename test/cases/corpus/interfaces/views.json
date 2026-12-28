@@ -94,21 +94,21 @@
           "name": "a-change-while-an-element-of-a-value-lives",
           "library": true,
           "refused": [
-            {"code": "LOAN02", "at": "one", "start": 158, "end": 161, "related": [{"at": "const one: borrow<int32> = seen[0];", "start": 101, "end": 136}]}
+            {"code": "LOAN02", "at": "one", "start": 159, "end": 162, "related": [{"at": "const one: borrow<int32> = seen[0];", "start": 101, "end": 136}]}
           ]
         },
         {
           "name": "a-change-while-an-element-of-a-bound-lives",
           "library": true,
           "refused": [
-            {"code": "LOAN02", "at": "one", "start": 186, "end": 189, "related": [{"at": "const one: borrow<int32> = first(items);", "start": 124, "end": 164}]}
+            {"code": "LOAN02", "at": "one", "start": 187, "end": 190, "related": [{"at": "const one: borrow<int32> = first(items);", "start": 124, "end": 164}]}
           ]
         },
         {
           "name": "a-change-while-an-element-of-a-slice-lives",
           "library": true,
           "refused": [
-            {"code": "LOAN02", "at": "one", "start": 158, "end": 161, "related": [{"at": "const one: borrow<int32> = seen[0];", "start": 101, "end": 136}]}
+            {"code": "LOAN02", "at": "one", "start": 159, "end": 162, "related": [{"at": "const one: borrow<int32> = seen[0];", "start": 101, "end": 136}]}
           ]
         },
         {
