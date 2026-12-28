@@ -105,7 +105,7 @@ export class Parameters {
         if (part !== null) this.vectorInput = true;
         const text = part !== null && this.lists ? "owned<" + part + "[]>" :
             write ? "mut<" + form.text + ">" : form.text;
-        const label = name.isEmpty || name === "this" || name.contains(" ") ? `arg${slot}` : name;
+        const label = `arg${slot}`;
         this.text.add(label + ": " + text);
         this.forms.add(text);
         item.link.conversions.add(mode + form.conversion);
@@ -124,8 +124,9 @@ export class Parameters {
         const total: uint32 = list ? 1 : count;
         const type = list ? element.text + "[]" : element.text;
         for (let i: uint32 = 0; i < total; i += 1) {
-            this.labels.add(`value${i}`);
-            this.text.add(`value${i}: ${type}`);
+            const label = `arg${this.text.count}`;
+            this.labels.add(label);
+            this.text.add(`${label}: ${type}`);
             this.forms.add(type);
         }
         item.link.conversions.add(list ? "params:list" : `params:${count}`);
