@@ -5,9 +5,8 @@
   ],
   "files": {
     "events.mjs": "\n        export function tile() { console.log(\"tile\"); }\n        export function unit() { console.log(\"unit\"); }\n    ",
-    "events.ts": "export declare function tile(): void;\nexport declare function unit(): void;\n",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function tile(): void;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function unit(): void;\n",
     "main.ts": "\n            import { tile, unit } from \"./events.js\";\n            interface Shape { area(): int32; }\n            class Tile implements Shape {\n                area(): int32 { return 4; }\n                @drop release(this: mut<Tile>): void { tile(); }\n            }\n            class Unit implements Shape {\n                area(): int32 { return 1; }\n                @drop release(this: mut<Unit>): void { unit(); }\n            }\n            function finish(s: owned<Shape>): void { s.area(); }\n            export function main(): void { finish(new Tile()); finish(new Unit()); }\n",
-    "events.rules.json": "{\"tile\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[]},\"unit\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[]}}",
     "tsonic.json": "{\"main\":\"main.ts\",\"targets\":{\"js\":{}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [

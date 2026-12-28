@@ -1,3 +1,4 @@
+import { attr, native } from "lang:attributes";
 // The command on a Mojo host. Files stay local. One process reads the JavaScript types (LLD 07).
 import { InputBytes } from "@platform/input";
 import { input as bytes } from "@mojo/bytes";
@@ -7,8 +8,11 @@ import { dirname, join, relative } from "node:path";
 import { quoted } from "@command/output/json";
 
 export function input(content: owned<uint8[]>): InputBytes { return bytes(move(content)); }
+attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function program(): string;
+attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 export declare function runtime(): string;
+attr(native({ fails: true, reenters: false, thread: "program", requires: "nothing" }));
 declare function exchange(file: string, request: string): string;
 
 // encodeURI on a relative file path, with question and fragment markers escaped.

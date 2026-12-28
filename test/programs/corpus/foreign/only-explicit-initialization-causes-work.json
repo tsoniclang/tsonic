@@ -5,14 +5,13 @@
   ],
   "files": {
     "child.mjs": "export function init() { console.log(\"ready\"); }",
-    "foreign.ts": "export declare function init():void;\n",
+    "foreign.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function init():void;\n",
     "main.ts": "\n        import { init } from \"./foreign.js\";\n        export function run():void { init(); }\n        export function plain():int32 { return 42; }\n",
     "provider.mjs": "export { init } from \"./child.mjs\";",
     "run1.mjs": "import \"./out/module0.mjs\";",
     "run2.mjs": "await import(\"./out/module0.mjs\");",
     "run3.mjs": "const api=await import(\"./out/@entry\"); if(api.plain()!==42) throw Error();",
     "run4.mjs": "const api=await import(\"./out/@entry\"); if(api.plain()!==42) throw Error();api.run();",
-    "foreign.rules.json": "{\"init\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[]}}",
     "foreign.mjs": "export { init } from \"./provider.mjs\";\n",
     "tsonic.json": "{\"targets\":{\"js\":{\"exports\":{\"main.ts\":[\"run\",\"plain\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },

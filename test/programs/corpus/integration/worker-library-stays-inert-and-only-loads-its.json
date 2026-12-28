@@ -5,7 +5,7 @@
   ],
   "files": {
     "events.mjs": "import { isMainThread } from \"node:worker_threads\";\nif (isMainThread) throw new Error(\"worker only\");\nexport const events = [];\nexport const failure = new Error(\"observation failed\");\n\nfunction record(...event) {\n    events.push(event);\n    console.log(JSON.stringify(event));\n}\n\nexport function observe(red, first, second, count) {\n    record(\"observe\", red, first, second, count);\n    if (process.env.FAIL_OBSERVATION === \"1\") throw failure;\n}\n\nexport function closed() {\n    record(\"closed\");\n}\n",
-    "events.ts": "export declare function observe(red: int32, first: float32, second: float32, count: uint32): void;\nexport declare function closed(): void;\n",
+    "events.ts": "import { attr, native } from \"lang:attributes\";\nattr(native({ fails: true, reenters: false, thread: \"any\", requires: \"nothing\" }), { red: native({ escapes: \"no\" }), first: native({ escapes: \"no\" }), second: native({ escapes: \"no\" }), count: native({ escapes: \"no\" }) });\nexport declare function observe(red: int32, first: float32, second: float32, count: uint32): void;\nattr(native({ fails: false, reenters: false, thread: \"any\", requires: \"nothing\" }));\nexport declare function closed(): void;\n",
     "fixtures.ts": "import { closed } from \"./events.js\";\n\nexport class Pixel {\n    red: int32;\n    constructor(red: int32) { this.red = red; }\n}\n\nexport class Microphone {\n    count: uint32;\n    constructor() { this.count = 0; }\n    read(this: mut<Microphone>): float32 {\n        this.count += 1;\n        return float32(this.count);\n    }\n}\n\nexport class Recorder {\n    @drop\n    release(this: mut<Recorder>): void { closed(); }\n}\n",
     "launch1.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run1.mjs\", import.meta.url));\n",
     "launch2.mjs": "import { Worker } from \"node:worker_threads\";\nnew Worker(new URL(\"./run2.mjs\", import.meta.url));\n",
@@ -15,7 +15,6 @@
     "run2.mjs": "await import(\"./out/module0.mjs\");\nawait import(\"./out/module1.mjs\");\nawait import(\"./out/module2.mjs\");",
     "run3.mjs": "import { main } from \"./out/@entry\"; main();",
     "samples.ts": "import { Microphone } from \"./fixtures.js\";\n\n\nexport function readSamples<N extends comptime<uint32>>(\n    microphone: mut<Microphone>\n): float32[N]             {\n    let samples = new float32[N]()            ;\n    for (let index: uint32 = 0; index < N; index += 1) {\n        samples[index] = microphone.read();\n    }\n    return move(samples);\n}\n",
-    "events.rules.json": "{\"observe\":{\"fails\":true,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[{\"escapes\":\"no\"},{\"escapes\":\"no\"},{\"escapes\":\"no\"},{\"escapes\":\"no\"}]},\"closed\":{\"fails\":false,\"reenters\":false,\"thread\":\"any\",\"requires\":\"nothing\",\"inputs\":[]}}",
     "tsonic.json": "{\"targets\":{\"js\":{\"worker\":true,\"exports\":{\"main.ts\":[\"main\"]}}},\"source\":\".\",\"output\":\"out\"}"
   },
   "runs": [

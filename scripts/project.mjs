@@ -8,36 +8,7 @@ import { fileURLToPath } from "node:url";
 // The generated platform source and the compiler interface files export one function per line.
 export const declaredFunctions = text => Array.from(text.matchAll(/^export (?:declare )?function (\w+)/gm), ([, name]) => name);
 
-const word = value => typeof value === "boolean" ? value ? "yes" : "no" : value;
-
-function condition(api, project, place, value) {
-    const text = typeof value === "string" ? null : value.text;
-    api.stateRequires(project, ...place, text === null ? value : "text", text);
-}
-
-// `place` is the id, "input", "result" or "receiver", and the position.
-function stateInput(api, project, place, row) {
-    for (const name of ["keeps", "escapes", "accepts"]) if (row[name] !== undefined) api.stateFact(project, ...place, name, word(row[name]));
-    if (row.writes !== undefined) api.stateWrites(project, ...place, ...row.writes);
-    if (row.requires !== undefined) condition(api, project, place, row.requires);
-    for (const how of row.calls?.length === 0 ? ["never"] : row.calls ?? []) api.stateCalls(project, ...place, how);
-}
-
-// Only a programmatic reader supplies these facts. Authored facts travel in the source.
-function stateRules(api, project, instance, module, { text, rules }) {
-    const idOf = name => instance + "/" + module + "#" + name;
-    api.nameItems(project, instance, module, text);
-    for (const name of Object.keys(rules)) api.nameItem(project, name, idOf(name));
-    for (const [name, { thread, requires, receiver, inputs = [], result = [], ...facts }] of Object.entries(rules)) {
-        const id = idOf(name);
-        for (const [fact, value] of Object.entries(facts)) api.stateFact(project, id, "whole", 0, fact, word(value));
-        if (requires !== undefined) condition(api, project, [id, "whole", 0], requires);
-        if (thread !== undefined) api.stateThread(project, id, ...typeof thread === "string" ? [thread, 0] : ["input", thread.input]);
-        if (receiver !== undefined) stateInput(api, project, [id, "receiver", 0], receiver);
-        for (const [position, row] of inputs.entries()) stateInput(api, project, [id, "input", position], row);
-        for (const [position, row] of result.entries()) stateInput(api, project, [id, "result", position], row);
-    }
-}
+const { nameAll } = await import(new URL("statements.mjs", import.meta.resolve("@tsonic/host/build")));
 
 // These are the imports of the compiler package, including its platform declarations.
 export const compilerImports = ["lang:defaults", "lang:classes", "lang:capabilities", "lang:text"];
@@ -75,7 +46,10 @@ export async function collect(api, application, roots, { source = () => null, li
         if (added.has(key)) return;
         added.add(key);
         api.addModule(project, instance, module, bytes);
-        if (named !== null) stateRules(api, project, instance, module, named);
+        if (named !== null) {
+            const rows = Object.entries(named.rules).map(([name, facts]) => ({ name, facts, id: instance + "/" + module + "#" + name }));
+            nameAll(api, project, { instance, module }, named.text, rows);
+        }
     };
     for (const row of roots) {
         add(row);
