@@ -43,9 +43,9 @@ class Reader {
         const from = this.at;
         let depth: uint32 = 0;
         while (!this.ended()) {
-            if (this.stands("(".code)) depth += 1;
-            if (this.stands(")".code) && depth > 0) depth -= 1;
-            if (depth === 0 && (this.stands("[".code) || this.stands("]".code) || this.stands(",".code))) break;
+            if (this.stands(char("(").code)) depth += 1;
+            if (this.stands(char(")").code) && depth > 0) depth -= 1;
+            if (depth === 0 && (this.stands(char("[").code) || this.stands(char("]").code) || this.stands(char(",").code))) break;
             this.next();
         }
         return this.text.slice(from, this.at).trim();
@@ -55,14 +55,14 @@ class Reader {
         this.skipSpace();
         const name = plain(this.word());
         let inputs: TypeText[] = [];
-        if (!this.stands("[".code)) return name === "" ? null : new TypeText(name, move(inputs));
+        if (!this.stands(char("[").code)) return name === "" ? null : new TypeText(name, move(inputs));
         do {
             this.next();
             const input = this.type();
             if (input === null) return null;
             inputs.add(move(input));
-        } while (this.stands(",".code));
-        if (!this.stands("]".code)) return null;
+        } while (this.stands(char(",").code));
+        if (!this.stands(char("]").code)) return null;
         this.next();
         this.skipSpace();
         return new TypeText(name, move(inputs));

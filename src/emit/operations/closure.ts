@@ -18,14 +18,15 @@ import { plainInvoke } from "../adapters/view.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
 import { plainFunction, valueOf } from "../types/dispatch.js";
 import { objectName, captureCount, nameOnly, captureName, captureSlot, environmentType } from "../types/environment.js";
-import { binary, type ExpressionId, integer, invoke, invoke0, member, method0, method1, method2, named, reference, truth, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, invoke0, member, method0, method1, method2, named, reference, take, truth, typeValue } from "../frame/expression.js";
 import { type Frame, Result } from "../frame/frame.js";
 import { movedOut } from "../slots/moved.js";
 import { finish, give, passed, stored, taken } from "../slots/operand.js";
 import { giveFrame } from "../frame/placement.js";
 import type { Source } from "../frame/source.js";
 import { fixedSlot } from "../types/fixed.js";
-import { storeType, valueType } from "../types/typing.js";
+import { slotValue } from "../values/place.js";
+import { contentType, storeType, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
 
 
@@ -35,7 +36,19 @@ function captured(frame: mut<Frame>, source: Source, operation: ClosureBuild): E
     for (let position: uint32 = 0; position < operation.captures.count; position += 1) {
         const value = source.code.body.capture(source.code.body.at(operation.captures, position)).value;
         const slot = captureSlot(source.program, operation.body, position);
-        const given = stored(frame, source, value, slot.type, slot.content);
+        let given = stored(frame, source, value, slot.type, slot.content);
+        if (slot.content.owned() && frame.link.layout.environments.once(operation.body)) {
+            const inner = contentType(frame.link, slot.type, slot.content);
+            const type = storeType(frame.link, inner, true);
+            const make = typeValue(frame.link.tree, type);
+            const space = frame.link.tree.bindings.add(new Binding("captured"));
+            const empty = invoke0(frame.link.tree, make);
+            frame.statement(new Variable(space, type, empty));
+            const here = reference(frame.link.tree, space);
+            const fill = method1(frame.link.tree, here, "fill", given);
+            frame.statement(new Evaluate(fill, true));
+            given = take(frame.link.tree, here);
+        }
         inputs.append(named(frame.link.tree, captureName(position), given));
     }
     const type = environmentType(frame.link, operation.body);
@@ -104,9 +117,17 @@ export function giveLoop(frame: Frame, inputs: mut<IdList<Expression>>, looped: 
     inputs.append(loop);
 }
 
+// Shared part 6 takes an owner into a prepared slot before evaluating
+// arguments. The call reads it. Its checked ends still own the remainder.
+function prepared(frame: mut<Frame>, source: Source, target: ValueTarget): ExpressionId {
+    const value = target.callee;
+    if (is<Id<Constant>>(value)) return taken(frame, source, value);
+    return slotValue(frame, source, value);
+}
+
 // The function behind a value that the compiler has followed. Its environment and the loop are its first inputs.
 function knownFunction(frame: mut<Frame>, source: Source, body: BodyId, target: ValueTarget, inputs: mut<IdList<Expression>>): ExpressionId {
-    const value = nameOnly(source, target) ? null : taken(frame, source, target.callee);
+    const value = nameOnly(source, target) ? null : prepared(frame, source, target);
     const selected = frame.link.gpu.selected(source.program, source.body, frame.current);
     if (is<Id<InstanceKey>>(body)) {
         giveLoop(frame, inputs, source.layout.looped(source.layout.bodies.instance(body)));
@@ -186,10 +207,10 @@ export function valueCall(frame: mut<Frame>, source: Source, variables: Variable
     const body = is<Id<InstanceKey>>(known) || is<Id<ClosureKey>>(known) ? known : null;
     let method: ExpressionId;
     if (body === null) {
-        let value = taken(frame, source, callee);
+        let value = prepared(frame, source, target);
         if (split && !is<Reference>(frame.link.tree.expressions.at(value))) {
             const binding = frame.link.tree.bindings.add(new Binding(null));
-            const loan = !is<Id<Constant>>(callee) && !source.slot(callee).content.owned();
+            const loan = !is<Id<Constant>>(callee);
             frame.statement(new Inferred(binding, value, loan));
             value = reference(frame.link.tree, binding);
         }

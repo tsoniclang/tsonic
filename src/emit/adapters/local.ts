@@ -1,6 +1,6 @@
 import { startBackground } from "./background.js";
 import { nativeTask } from "./publication.js";
-import { worker } from "./worker.js";
+import { delivery, worker } from "./worker.js";
 import { subscribe } from "./subscription.js";
 // Lowering §22.2. Typed platform routines for closed runtime operations.
 import { Id } from "@base/identity/id";
@@ -9,7 +9,7 @@ import type { ExternalId } from "@core/storage/key";
 import { Error, type mut, type uint32 } from "@platform/core";
 import { kindVoid } from "@types/domains/domains";
 import { concat, decimal } from "../../platform/format.js";
-import { runtimeFailure, runtimeMakefailure } from "../../runtime/catalog.js";
+import { runtimeFailure, runtimeMakefailure, runtimeStartthread } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Specialize } from "../../tree/expression.js";
 import { intrinsicError, intrinsicInt, intrinsicStaticString, intrinsicString } from "../../tree/intrinsic.js";
@@ -91,7 +91,8 @@ function pointer(link: mut<Link>, id: ExternalId, role: string, inputs: IdList<E
 }
 
 function needsPlace(role: string): boolean {
-    return role === "pointer.heapAllocate" || role === "loop.slot" || role === "task.suspend" || role === "task.spawn";
+    return role === "pointer.heapAllocate" || role === "loop.slot" || role === "task.suspend" || role === "task.spawn"
+        || role === "thread.spawn" || role === "thread.join";
 }
 
 function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
@@ -125,6 +126,17 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         const yes = truth(link.tree, true);
         body.append(link.tree.addStatement(new Assign(marked, yes)));
         body.append(link.tree.addStatement(new Return(yes)));
+    } else if (role === "thread.spawn") {
+        const work = worker(link, id, names);
+        const thread = runtimeCall2(link, runtimeStartthread, work, names.at(signature.inputs.count));
+        body.append(link.tree.addStatement(new Return(thread)));
+    } else if (role === "thread.join") {
+        const owner = take(link.tree, names.at(0));
+        const answer = method1(link.tree, owner, "join", names.at(signature.inputs.count));
+        const result = delivery(link, signature.result, answer);
+        if (link.program.types.kind(signature.result).same(kindVoid)) {
+            body.append(link.tree.addStatement(new Evaluate(result, false)));
+        } else body.append(link.tree.addStatement(new Return(result)));
     } else if (role === "task.spawn" && loop !== null) {
         const work = worker(link, id, names);
         const task = nativeTask(link, loop, signature.result, work, names.at(signature.inputs.count));

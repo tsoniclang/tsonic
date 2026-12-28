@@ -14,7 +14,7 @@ import { nativeCode, nativeEnd } from "../types/callbacks.js";
 import { codeName } from "../types/dispatch.js";
 import { ending } from "../releases/ending.js";
 import { objectName, captureCount, captureName, captureSlot, environmentType } from "../types/environment.js";
-import { binary, type ExpressionId, integer, load, member } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, load, member, method0 } from "../frame/expression.js";
 import type { Step } from "../releases/stepped.js";
 import { valueType } from "../types/typing.js";
 
@@ -69,7 +69,21 @@ function environment(step: mut<Step>, statements: mut<IdList<Statement>>, id: Cl
         const pointer = applied(step.link, runtimeKnown, form, from);
         const all = load(step.link.tree, pointer, true);
         const field = member(step.link.tree, all, captureName(position));
-        step.end(statements, type, field);
+        if (step.link.layout.environments.once(id)) {
+            const present = member(step.link.tree, field, "there");
+            let inside = new IdList<Statement>();
+            if (numbered) {
+                // Keep the address stable until the release stack frees the block.
+                const at = method0(step.link.tree, field, "at");
+                step.end(inside, type, at);
+            } else {
+                const value = method0(step.link.tree, field, "take");
+                const end = ending(step.link, type, value, step.loop);
+                inside.append(step.link.tree.addStatement(end));
+            }
+            const guard = new If(present, step.link.tree.block(inside), null);
+            statements.append(step.link.tree.addStatement(guard));
+        } else step.end(statements, type, field);
     }
 }
 

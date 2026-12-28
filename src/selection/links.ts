@@ -91,7 +91,9 @@ function operation(role: string): RuntimeLink | null {
     if (role === "failure.host") return new RuntimeLink(role, new Needs(true, false, null));
     if (role === "task.suspend" || role === "task.background" || role === "task.spawn") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "loop.slot") return new RuntimeLink(role, new Needs(true, true, null));
-    if (role === "pointer.heapAllocate") return new RuntimeLink(role, new Needs(true, false, null));
+    if (role === "pointer.heapAllocate" || role === "thread.spawn" || role === "thread.join") {
+        return new RuntimeLink(role, new Needs(true, false, null));
+    }
     if (role === "loop.idle") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "diagnostics.stack" || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return new RuntimeLink(role, nothing);
     if (role === "failure.damaged" || role === "failure.detail" || role === "failure.claim") return new RuntimeLink(role, nothing);
@@ -425,7 +427,7 @@ export class FunctionLinks {
         const role = layout.form.runtime;
         if (role !== null) {
             if (link !== null) return concat("Two links for ", role);
-            if (role === "pointer.Pointer") return null;
+            if (role === "pointer.Pointer" || role === "thread.handle") return null;
             return concat("No Mojo runtime type for ", role);
         }
         if (link === null) return concat("No link for ", layout.form.external);

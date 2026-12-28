@@ -12,7 +12,7 @@ import { foreignClassName } from "../../layout/release.js";
 import { nativeCount, typeName } from "../../layout/shape.js";
 import { onlyArm } from "../../layout/union.js";
 import { runtimeAsyncSequence, runtimeBox, runtimeGuard, runtimeKeep, runtimeLoop, runtimeLocalAtomic, runtimeMutex, RuntimeName, runtimeOrderedMap, runtimePresent,
-    runtimeShared, runtimeSpace, runtimeTask, runtimeUnionLoan, runtimeWeak, runtimeWhich, runtimeWideLoan } from "../../runtime/catalog.js";
+    runtimeReturned, runtimeShared, runtimeSpace, runtimeTask, runtimeThread, runtimeUnionLoan, runtimeWeak, runtimeWhich, runtimeWideLoan } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Intrinsic, intrinsicArray, intrinsicChange, intrinsicList, intrinsicNoneType, intrinsicOptional, intrinsicPointer, intrinsicUntracked, intrinsicRead, intrinsicSpan,
     intrinsicUInt8 } from "../../tree/intrinsic.js";
@@ -126,6 +126,12 @@ export function armType(link: mut<Link>, arm: TypeId): Id<Type> {
     return link.layout.boxes.has(arm) ? runtime1(link, runtimeBox, inside) : inside;
 }
 
+// §13. Only a payload with a source end needs an owner for lost delivery.
+export function workerResult(link: mut<Link>, type: TypeId): Id<Type> {
+    const value = valueType(link, type);
+    return link.layout.releasing.requiresPlan(type) ? runtime1(link, runtimeReturned, value) : value;
+}
+
 function made(link: mut<Link>, type: TypeId): Id<Type> {
     const name = typeName(link.program, type);
     if (name !== null) return is<RuntimeName>(name) ? link.runtimeType(name) : link.plain(name);
@@ -137,6 +143,11 @@ function made(link: mut<Link>, type: TypeId): Id<Type> {
     if (ownStruct(link.program, type)) return structType(link, type);
     if (foreignClassName(link.program, type) !== null) {
         const layout: borrow<ClassLayout | null> = link.program.classLayout(type);
+        if (layout !== null && (layout.form.runtime ?? "") === "thread.handle") {
+            const inner = link.program.types.argument(type, 0);
+            const output = workerResult(link, inner);
+            return runtime1(link, runtimeThread, output);
+        }
         if (layout !== null && (layout.form.runtime ?? "") === "pointer.Pointer") {
             const element = link.program.types.argument(type, 0);
             const target = valueType(link, element);

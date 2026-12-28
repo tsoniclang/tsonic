@@ -3,9 +3,12 @@
 from std.atomic import Atomic
 from std.ffi import external_call
 from std.memory.alloc import unsafe_alloc
+from std.os import abort
 
 from .inbox import Condition, Drop, Lock, Raw
-from .task import Sender, Work
+from .fault import Failure
+from .shared import Shared
+from .task import Outcome, Sender, Transfer, Work
 
 
 comptime most = 4
@@ -34,6 +37,13 @@ struct Job[W: Work](FinishedJob):
             self.sender^.fail(String(error))
 
 
+def _pack[J: FinishedJob](var job: J) -> Raw:
+    # The queue and thread entry both pair this allocation with runjob[J] or dropjob[J].
+    var at = unsafe_alloc[J](1)
+    at.unsafe_write(job^)
+    return at.unsafe_bitcast[NoneType]()
+
+
 struct Order(Movable):
     """The queue owns one job until it runs or the closed pool drops it."""
 
@@ -42,10 +52,7 @@ struct Order(Movable):
     var drop: Drop
 
     def __init__[J: FinishedJob](out self, var job: J):
-        # The queue pairs one allocation with the run and drop functions for J.
-        var at = unsafe_alloc[J](1)
-        at.unsafe_write(job^)
-        self.at = at.unsafe_bitcast[NoneType]()
+        self.at = _pack(job^)
         self.run = runjob[J]
         self.drop = dropjob[J]
 
@@ -69,6 +76,76 @@ def dropjob[J: FinishedJob](at: Raw):
     var job = at.unsafe_bitcast[J]()
     job.unsafe_deinit_pointee()
     job.unsafe_free()
+
+
+def _entry[J: FinishedJob](at: Raw) abi(.c) -> Raw:
+    runjob[J](at, True)
+    # Detached workers have no reader of their native return token.
+    return at
+
+
+def _start[J: FinishedJob](var job: J) -> Bool:
+    var at = _pack(job^)
+    var thread: UInt64 = 0
+    # Only a successful create passes the initialized J to the matching entry.
+    if external_call["pthread_create", Int32](Pointer(to=thread), Int(0), _entry[J], at) != 0:
+        dropjob[J](at)
+        return False
+    # This is our fresh joinable thread. No other code receives the native id.
+    if external_call["pthread_detach", Int32](thread) != 0:
+        abort("Cannot detach a started worker")
+    return True
+
+
+struct _Completion[T: Deinitable & Movable](Movable):
+    var lock: Lock
+    var changed: Condition
+    var ready: Optional[Outcome[Self.T]]
+
+    def __init__(out self):
+        self.lock = Lock()
+        self.changed = Condition()
+        self.ready = None
+
+
+@fieldwise_init
+struct Thread[T: Deinitable & Movable](Movable):
+    """The sole join right. The worker can finish after this owner ends."""
+
+    var state: Shared[_Completion[Self.T], True]
+
+    def join(deinit self, place: StaticString) raises Failure -> Self.T:
+        var block = self.state.block
+        block[].value.lock.enter()
+        while not block[].value.ready:
+            block[].value.changed.wait(block[].value.lock)
+        var result = block[].value.ready.take()
+        block[].value.lock.leave()
+        _ = self.state^
+        return result^.open(place)
+
+
+@fieldwise_init
+struct _Dedicated[W: Transfer](FinishedJob):
+    var work: Self.W
+    var state: Shared[_Completion[Self.W.Result], True]
+
+    def finish(deinit self, worker: Bool):
+        # Creation refusal drops the untouched job without entering this method.
+        var outcome = self.work^.run()
+        var block = self.state.block
+        block[].value.lock.enter()
+        block[].value.ready = outcome^
+        block[].value.changed.one()
+        block[].value.lock.leave()
+        _ = self.state^
+
+
+def startthread[W: Transfer](var work: W, place: StaticString) raises Failure -> Thread[W.Result]:
+    var state = Shared[_Completion[W.Result], True](_Completion[W.Result]())
+    if not _start(_Dedicated[W](work^, state.copy())):
+        raise Failure("The system has no thread left", place)
+    return Thread[W.Result](state^)
 
 
 struct Queue(Movable):
@@ -124,7 +201,7 @@ struct Pool(Movable):
         self.queue = Queue()
 
 
-struct PoolShare(Movable):
+struct PoolShare(FinishedJob):
     """One of the owners of a pool."""
 
     var at: Pointer[Pool, MutUntrackedOrigin]
@@ -134,9 +211,9 @@ struct PoolShare(Movable):
         self.at = unsafe_alloc[Pool](1)
         self.at.unsafe_write(Pool())
 
-    def __init__(out self, *, at: Raw):
-        # The thread entry receives the pool pointer passed to pthread_create.
-        self.at = at.unsafe_bitcast[Pool]()
+    def __init__(out self, *, other: Self):
+        _ = other.at[].owners.fetch_add(1)
+        self.at = other.at
 
     def __deinit__(deinit self):
         if self.at[].owners.fetch_sub(1) == 1:
@@ -157,15 +234,9 @@ struct PoolShare(Movable):
             self.start()
 
     def start(self):
-        var thread: UInt64 = 0
-        _ = self.at[].owners.fetch_add(1)
-        # The pool outlives every worker started with this argument.
-        var error = external_call["pthread_create", Int32](Pointer(to=thread), Int(0), serve, self.at.unsafe_bitcast[NoneType]())
-        if error == 0:
-            _ = external_call["pthread_detach", Int32](thread)
+        if _start(PoolShare(other=self)):
             return
-        # Another worker can take the job. With none, fail it outside the lock.
-        _ = self.at[].owners.fetch_sub(1)
+        # Refusal has released the worker share. Undo the queue reservation.
         self.at[].lock.enter()
         self.at[].queue.threads -= 1
         var order: Optional[Order] = None
@@ -186,23 +257,21 @@ struct PoolShare(Movable):
         self.at[].lock.leave()
         _ = left^
 
-
-def serve(at: Raw) abi(.c) -> Raw:
-    """A thread of the pool, until the loop ends. Each use goes through the address: no reference lives across the lock."""
-    var share = PoolShare(at=at)
-    share.at[].lock.enter()
-    while True:
-        var order = share.at[].queue.next()
-        if order:
-            share.at[].lock.leave()
-            order.take().finish(worker=True)
-            share.at[].lock.enter()
-        elif share.at[].queue.closed:
-            break
-        else:
-            share.at[].queue.idle += 1
-            share.at[].condition.wait(share.at[].lock)
-            share.at[].queue.idle -= 1
-    share.at[].lock.leave()
-    _ = share^
-    return at
+    def finish(deinit self, worker: Bool):
+        """One pool worker. No reference to the queue lives across the lock."""
+        var share = self^
+        share.at[].lock.enter()
+        while True:
+            var order = share.at[].queue.next()
+            if order:
+                share.at[].lock.leave()
+                order.take().finish(worker=True)
+                share.at[].lock.enter()
+            elif share.at[].queue.closed:
+                break
+            else:
+                share.at[].queue.idle += 1
+                share.at[].condition.wait(share.at[].lock)
+                share.at[].queue.idle -= 1
+        share.at[].lock.leave()
+        _ = share^

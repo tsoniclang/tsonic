@@ -1,4 +1,4 @@
-// Lowering §34.8. The queue holds a concrete Work, a cell and the
+// Lowering §34.8. The queue holds one transfer, a cell and the
 // common port. Only the owner ever sees the waiting continuation.
 import type { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
@@ -10,7 +10,7 @@ import { concat, decimal } from "../../platform/format.js";
 import { runtimeFailure, runtimeFinishedJob, runtimeLockmutex, runtimeMutex, runtimeOutcome, runtimeUnreached } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, receiver } from "../../tree/expression.js";
-import { intrinsicBool, intrinsicOptional, intrinsicStaticString, intrinsicString, intrinsicUInt64 } from "../../tree/intrinsic.js";
+import { intrinsicBool, intrinsicOptional, intrinsicStaticString, intrinsicUInt64 } from "../../tree/intrinsic.js";
 import { copyNever, FunctionItem, Method, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
 import { Assign, Evaluate, Handler, If, Protect, Return, type Statement, Variable } from "../../tree/statement.js";
@@ -20,11 +20,11 @@ import { type ExpressionId, integer, invoke, invoke0, invoke1, invoke2, load, me
     reference, take, text, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { add } from "../releases/stepped.js";
-import { loopParameter, typeOf1, typeOf2, valueType } from "../types/typing.js";
+import { loopParameter, typeOf1, typeOf2, valueType, workerResult } from "../types/typing.js";
 import { runtimeCall2 } from "./apply.js";
 import { dictionary, done, enter, inputsOf, pop, put, routine, saveValue, when } from "./mixed.js";
 import { deliver, external, local, nextKey, optionalError, subscription, taskType } from "./subscription.js";
-import { workType } from "./worker.js";
+import { delivery, workType } from "./worker.js";
 
 export function workerName(result: TypeId): string { return concat("drive_worker_", decimal(result.position)); }
 
@@ -43,7 +43,7 @@ function offset(link: Link, result: TypeId): uint32 {
 
 function outcomeType(link: mut<Link>, result: TypeId): Id<Type> {
     const inner = link.program.types.argument(result, 0);
-    const output = valueType(link, inner);
+    const output = workerResult(link, inner);
     const name = link.runtime(runtimeOutcome);
     return typeOf1(link, name, output);
 }
@@ -131,25 +131,6 @@ function publish(link: mut<Link>, result: TypeId, report: ExpressionId, body: mu
     add(link, body, new Protect(send, new Handler(null, broken), null));
 }
 
-function runWork(link: mut<Link>, work: ExpressionId, make: ExpressionId, output: ExpressionId): Statement {
-    const owned = take(link.tree, work);
-    const run = method0(link.tree, owned, "run");
-    const success = invoke1(link.tree, make, run);
-    let action = new IdList<Statement>();
-    add(link, action, new Assign(output, success));
-    const error = link.tree.bindings.add(new Binding("error"));
-    const report = reference(link.tree, error);
-    const string = link.tree.expressions.add(intrinsicString);
-    const reason = invoke1(link.tree, string, report);
-    const message = named(link.tree, "error", reason);
-    const failure = invoke1(link.tree, make, message);
-    let failed = new IdList<Statement>();
-    add(link, failed, new Assign(output, failure));
-    const execute = link.tree.block(action);
-    const rejected = link.tree.block(failed);
-    return new Protect(execute, new Handler(error, rejected), null);
-}
-
 function finishJob(link: mut<Link>, result: TypeId): Method {
     let inputs = new IdList<Parameter>();
     const flag = link.plain(intrinsicBool);
@@ -165,8 +146,9 @@ function finishJob(link: mut<Link>, result: TypeId): Method {
     const output = reference(link.tree, name);
     const make = typeValue(link.tree, type);
     let run = new IdList<Statement>();
-    const call = runWork(link, work, make, output);
-    add(link, run, call);
+    const owned = take(link.tree, work);
+    const call = method0(link.tree, owned, "run");
+    add(link, run, new Assign(output, call));
     let refused = new IdList<Statement>();
     const discard = take(link.tree, work);
     add(link, refused, new Evaluate(discard, false));
@@ -295,8 +277,9 @@ function consume(link: mut<Link>, result: TypeId, loop: ExpressionId, key: Expre
     const error = local(link, body, "failure", empty);
     let takeResult = new IdList<Statement>();
     const ready = take(link.tree, report);
-    const value = method1(link.tree, ready, "open", place);
+    const answer = method1(link.tree, ready, "open", place);
     const inner = link.program.types.argument(result, 0);
+    const value = delivery(link, inner, answer);
     if (link.program.types.kind(inner).same(kindVoid)) add(link, takeResult, new Evaluate(value, false));
     else saveValue(link, result, loop, key, value, takeResult);
     let failed = new IdList<Statement>();

@@ -54,6 +54,7 @@ export function runtimeExpression(link: mut<Link>, loop: ExpressionId | null, id
         return method0(link.tree, name, "is_linux");
     }
     if (role === "task.suspend" || role === "task.spawn" || role === "task.background"
+        || role === "thread.spawn" || role === "thread.join"
         || role === "failure.claim" || role === "loop.slot" || role === "loop.idle" || role === "diagnostics.stack" || role === "pointer.heapAllocate"
         || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return localCall(link, loop, id, role, given, place);
     const signature = link.program.external(id).signature;

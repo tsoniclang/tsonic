@@ -29,24 +29,58 @@ struct Held[T: Deinitable & Movable](Movable):
         return self.value^
 
 
+@fieldwise_init
+struct Returned[T: Movable](Movable):
+    """An undelivered value with a compiler-supplied end."""
+
+    var value: Self.T
+    var retire: def(var Self.T) thin -> None
+
+    def __deinit__(deinit self):
+        self.retire(self.value^)
+
+    def open(deinit self) -> Self.T:
+        return self.value^
+
+
 struct Outcome[T: Deinitable & Movable](Movable):
-    """A result or the text of an error, in a block on its way to the loop."""
+    """The sole result right, including the original failure of a checked job."""
 
     var value: Optional[Held[Self.T]]
-    var error: String
+    var error: Optional[Failure]
+    var native: Bool
 
     def __init__(out self, var value: Self.T):
         self.value = Held(value^)
-        self.error = String()
+        self.error = None
+        self.native = False
 
     def __init__(out self, *, var error: String):
         self.value = None
-        self.error = error^
+        self.error = Failure(error^, "")
+        self.native = True
+
+    def __init__(out self, *, var failure: Failure):
+        self.value = None
+        self.error = failure^
+        self.native = False
 
     def open(deinit self, place: StaticString) raises Failure -> Self.T:
-        if not self.value:
-            raise Failure(self.error^, place)
-        return self.value.take().open()
+        if self.value:
+            return self.value.take().open()
+        var failure = self.error.take()
+        if self.native:
+            failure.place = place
+        raise failure^
+
+
+trait Transfer(Deinitable, Movable):
+    """One checked callable. Finish its cleanup before passing the report on."""
+
+    comptime Result: Deinitable & Movable
+
+    def run(deinit self) -> Outcome[Self.Result]:
+        ...
 
 
 def dropoutcome[T: Deinitable & Movable](body: Raw):

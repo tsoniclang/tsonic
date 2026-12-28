@@ -311,7 +311,10 @@ export const runtimeEndsequencelooped = new RuntimeName(frameFile, "endsequencel
 export const runtimeAnswer = new RuntimeName(frameFile, "Answer", false);
 export const runtimeFinishedJob = new RuntimeName(poolFile, "FinishedJob", false);
 export const runtimeOutcome = new RuntimeName(taskFile, "Outcome", false);
-export const runtimeWork = new RuntimeName(taskFile, "Work", false);
+export const runtimeTransfer = new RuntimeName(taskFile, "Transfer", false);
+export const runtimeReturned = new RuntimeName(taskFile, "Returned", false);
+export const runtimeThread = new RuntimeName(poolFile, "Thread", false);
+export const runtimeStartthread = new RuntimeName(poolFile, "startthread", true);
 export const runtimeAnswers = new RuntimeName(frameFile, "answers", true);
 export const runtimeFinish = new RuntimeName(frameFile, "finish", true);
 

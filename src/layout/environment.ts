@@ -21,6 +21,9 @@ import type { TypeId } from "@types/rows/type-rows";
 export class Environments {
     // By closure: one if its environment is in a block.
     private blocks: Uint32Vector;
+    // The original arrow determines which captures may be consumed. A
+    // repeatable supplier keeps its discipline at a consuming destination.
+    private consuming: Uint32Vector;
     // By type: one for a function type of which some value has an environment in a block.
     private owners: Uint32Vector;
     // §35.1. Environments that stay in the creating frame also need a field at dispatch.
@@ -38,6 +41,7 @@ export class Environments {
         this.builds = zeros(count);
         this.direct = zeros(count);
         this.blocks = zeros(count);
+        this.consuming = zeros(count);
         this.owners = zeros(program.types.count());
         this.capturedTypes = zeros(program.types.count());
         for (let body: uint32 = 0; body < bodies.count; body += 1) {
@@ -50,7 +54,9 @@ export class Environments {
                 this.creators.replace(operation.body.position, body);
                 this.builds.replace(operation.body.position, id.position);
                 if (operation.captures.count === 0) continue;
-                if (selection.index.body(body)) this.capturedTypes.replace(code.body.slot(operation.result).type.position, 1);
+                const type = code.body.slot(operation.result).type;
+                if (program.types.callableOnce(type)) this.consuming.replace(operation.body.position, 1);
+                if (selection.index.body(body)) this.capturedTypes.replace(type.position, 1);
                 if (stays.inside(program, id)) continue;
                 this.blocks.replace(operation.body.position, 1);
                 this.owners.replace(code.body.slot(operation.result).type.position, 1);
@@ -106,6 +112,7 @@ export class Environments {
         }
     }
 
+    once(closure: ClosureId): boolean { return this.consuming.at(closure.position) !== 0; }
     block(closure: ClosureId): boolean { return this.blocks.at(closure.position) !== 0; }
     functionObject(type: TypeId, outside: Outside): boolean {
         return this.capturedTypes.at(type.position) !== 0 || outside.gives(type);

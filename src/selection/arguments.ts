@@ -83,7 +83,9 @@ function missing(program: Program, layout: Layout, row: ClassLayout, id: string,
 function workerProblem(program: Program, layout: Layout, site: External): string | null {
     const signature = site.signature;
     const result = program.types.argument(signature.result, 0);
-    if (layout.releasing.requiresPlan(result)) return "A worker result needs an end for an abandoned delivery";
+    if (layout.releasing.requiresPlan(result) && (layout.releasing.throws(result) || layout.releaseLooped(result))) {
+        return "An undelivered worker result needs an independent nonthrowing end";
+    }
     for (let i: uint32 = 0; i < signature.inputs.count; i += 1) {
         const type = program.input(program.at(signature.inputs, i)).type;
         if (layout.releasing.requiresPlan(type) && (layout.releasing.throws(type) || layout.releaseLooped(type))) {
@@ -94,7 +96,8 @@ function workerProblem(program: Program, layout: Layout, site: External): string
 }
 
 function functionProblem(program: Program, layout: Layout, position: uint32, site: External, links: SuppliedLinks): string | null {
-    if ((site.rules.effects.runtime ?? "") === "task.spawn") return workerProblem(program, layout, site);
+    const role = site.rules.effects.runtime;
+    if (role === "task.spawn" || role === "thread.spawn") return workerProblem(program, layout, site);
     for (let i: uint32 = 0; i < rowCount(links.required); i += 1) {
         const bound: borrow<TypeBound> = rowAt(links.required, i);
         if (!is<uint32>(bound.id) || bound.id !== position) continue;

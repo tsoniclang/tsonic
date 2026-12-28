@@ -14,15 +14,15 @@ import { receiver } from "../../tree/expression.js";
 import { Binding } from "../../tree/binding.js";
 import { copyNever, Method, StructEnd, StructField, StructForm, StructItem } from "../../tree/item.js";
 import { Routine } from "../../tree/routine.js";
-import { Evaluate, type Statement } from "../../tree/statement.js";
+import { Evaluate, If, type Statement } from "../../tree/statement.js";
 import { Parameter, conventionEnd, conventionRead, Outcome, Type } from "../../tree/type.js";
 import { applied } from "../adapters/apply.js";
-import { endField, Endings } from "../releases/ending.js";
+import { endField, ending, Endings } from "../releases/ending.js";
 import { type ExpressionId, load, member, method0, method1, reference } from "../frame/expression.js";
 import { behind, type Frame, heldAs } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import type { Source } from "../frame/source.js";
-import { changesLoans, contentType, loopParameter, origin, pointerTo, readsLoans } from "./typing.js";
+import { changesLoans, contentType, loopParameter, origin, pointerTo, readsLoans, storeType } from "./typing.js";
 
 
 export const objectName = "object";
@@ -125,7 +125,17 @@ function releasing(link: mut<Link>, id: ClosureId, proved: boolean): Method {
         const name = captureName(position - 1);
         const known = proved && link.layout.releasing.throws(slot.type)
             ? link.layout.environments.captured(link.program, link.layout.bodies, id, position - 1) : null;
-        if (known === null) endField(link, endings, name, slot.type, loop);
+        if (link.layout.environments.once(id)) {
+            const self = link.tree.expressions.add(receiver);
+            const field = member(link.tree, self, name);
+            const present = member(link.tree, field, "there");
+            const value = method0(link.tree, field, "take");
+            const end = known === null ? ending(link, slot.type, value, loop) : endKnown(link, known, value, loop);
+            let inside = new IdList<Statement>();
+            inside.append(link.tree.addStatement(end));
+            const guard = new If(present, link.tree.block(inside), null);
+            endings.add(link, guard, known === null && link.layout.releasing.throws(slot.type));
+        } else if (known === null) endField(link, endings, name, slot.type, loop);
         else {
             const self = link.tree.expressions.add(receiver);
             const place = member(link.tree, self, name);
@@ -146,7 +156,9 @@ export function writeEnvironment(link: mut<Link>, id: ClosureId): void {
     link.inside = true;
     for (let position: uint32 = 0; position < captureCount(link.program, id); position += 1) {
         const slot: Slot = captureSlot(link.program, id, position);
-        const form = contentType(link, slot.type, slot.content);
+        const type = contentType(link, slot.type, slot.content);
+        const tracked = slot.content.owned() && link.layout.environments.once(id);
+        const form = tracked ? storeType(link, type, true) : type;
         rows.append(link.tree.fields.add(new StructField(captureName(position), form)));
     }
     link.inside = false;
@@ -175,8 +187,13 @@ export function settleCaptures(frame: mut<Frame>, source: Source, id: ClosureId,
         const all = load(frame.link.tree, pointer, true);
         const field = member(frame.link.tree, all, captureName(position));
         const held = heldAs(frame.link, row.type, row.content);
-        const place = behind(frame.link.tree, field, held);
-        frame.settle(slot, place);
+        if (row.content.owned() && frame.link.layout.environments.once(id)) {
+            // A checked take empties the field. Release sees the same presence bit.
+            frame.bindSpace(slot, field, held, true);
+        } else {
+            const place = behind(frame.link.tree, field, held);
+            frame.settle(slot, place);
+        }
     }
 }
 
