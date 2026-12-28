@@ -326,30 +326,32 @@ Use io.descriptor only when lending to a service operation.
 
 ### 10.1. Handoff from the service
 
-Keep the service Endpoint, its Lease and the slot and turn in service:io.
-A service endpoint is never a .NET endpoint. File open, signal subscription
-and each new channel end first return the portable resource. For a result
-coming to C#, call service:io.detach once. Retirement excludes new leases
-and drains outstanding ones before transferring the descriptor on success.
-Until successful transfer the service owns cleanup. Do not extract a slot
-or a turn as a descriptor, reuse a borrowed fd or adopt any integer field.
+Keep service:io resources, slots and turns inside their service. At open,
+signal subscription and channel creation, service:transfer takes fresh
+descriptors directly from the same owned files that would otherwise
+construct service endpoints. No endpoint exists yet. Guard the received
+descriptors in the bridge before any further checks. Only success transfers
+ownership. A failed status yields no descriptor to inspect or close.
 
-Take only the successful detach result into the owning SafeFileHandle
-constructor. The signed 32-bit descriptor widens exactly to IntPtr on
-both targets. The source acknowledgement at that call asserts sole transfer
-of that live descriptor with close-on-exec preserved. Install its owner
-before any other fallible work. Dispose it if endpoint installation fails.
-Use SafeSocketHandle and Socket for a transferred network socket. Close the
-last installed owner on each failure. Never close a descriptor after a
-successful handoff except through that owner.
+Wrap every fresh descriptor immediately in SafeFileHandle(fd, true).
+Widen the signed 32-bit value exactly to the selected IntPtr input on
+both hosts. Follow the constructor's metadata contract. Do not expose an
+adoption function taking an arbitrary number. Dispose the handle on failed
+endpoint construction. For a pair, protect both before installing either.
+If one installation fails, retire its peer through its current owner. On
+failed signal installation also restore the disposition. Once installed,
+§9 owns signal release.
 
-If adoption of the first half of a channel fails, close the second service
-resource. If adoption of the second fails, close the first local endpoint.
-Restore the signal disposition when a subscription succeeds but adoption
-fails. Once installed, §9 owns signal release. Truncate, flush and chmod
-a local file with RandomAccess.SetLength, RandomAccess.FlushToDisk and
-File.SetUnixFileMode under its local lease. Do not pass it to a service
-method expecting its own token.
+For worker messages, acquire the channel and all outgoing rights and
+retain these leases through the service call. Only their descriptor numbers
+cross as borrowed inputs. Receive the bounded, fixed record of fresh rights
+under the same handoff rule. Protect every received handle before publishing
+a packet and retire the entire unpublished set on failure. No borrowed
+number can become an owning handle.
+
+Truncate, flush and chmod local files with RandomAccess.SetLength,
+RandomAccess.FlushToDisk and File.SetUnixFileMode under the local lease.
+Never pass a local file to a method expecting a service token.
 
 ## 11. Destination slices
 
@@ -373,7 +375,7 @@ sharing restriction. WriteThrough implements the sync flag. Use the
 [default Unix permissions](https://github.com/dotnet/runtime/blob/v11.0.0/src/libraries/System.Private.CoreLib/src/Microsoft/Win32/SafeHandles/SafeFileHandle.Unix.cs#L29-L35)
 only when no mode is requested or the request is 0666. For append,
 unrepresentable flag combinations and custom creation permissions use
-the generated open. Require one fresh same-process descriptor, checked
+service:transfer.open under §10.1. Require one fresh same-process descriptor, checked
 before transfer. Take ownership once with SafeFileHandle(fd,true), keep
 close-on-exec and retire the transferred file exactly once. Until the
 transfer is complete the sender owns cleanup. A service token or a
