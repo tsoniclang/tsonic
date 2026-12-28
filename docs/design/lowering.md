@@ -1342,3 +1342,18 @@ notification, a failure through delivery, close before completion
 and a wait with no live claim. Inspect the checked entries and the
 user callback using the same type. Check that an empty entry and
 a program without subscriptions acquire none of this machinery.
+
+### 34.7. Worker claims
+
+Bind `worker` through the checked executor manifest of shared
+LLD 9. A reached `task.spawn` selects this procedure and `current`.
+Once a worker has a result cell and owes the owner a post, call
+`worker()` on the owner before returning pending. Make no claim
+for a start that failed or a poll that already has a result.
+Deliver through the same port and post as other completions.
+The common executor counts these claims. Keep no target counter.
+
+Supply the field even in a private provider used by an application
+without workers. The immediate one-turn test provider raises on
+any worker claim. Check that it links an immediate program without
+making one. This fixture cannot check a real worker completion.
