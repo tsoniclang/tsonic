@@ -508,3 +508,12 @@ byte ranges. Retain neither range. Return the result or propagate the
 failure. This ordinary .NET call needs no unsafe acknowledgement.
 Keep state, copying, updates and digest production in
 [the common engine](../common/LLD-crypto.md#6-selecting-the-engine).
+
+When the shared trusted thread claims become available, the common
+engine's C# selection owns IncrementalHash.CreateHash, AppendData,
+Clone, GetCurrentHash and Dispose through ordinary CLR bindings.
+State alone asserts Unsafe<Sendable>. Each handle has one owner behind
+one mutex. No concurrent call or retained span is possible. A clone
+starts a separate lifetime. The platform module still exposes only
+equal. No reader exemption, generated marker or new C# runtime helper
+is required. See common LLD-crypto §6 for the lock and drop rules.
