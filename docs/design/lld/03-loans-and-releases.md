@@ -418,6 +418,11 @@ evaluating the removing operation once.
 
 For recursive release groups use an iterative stack of managed frames.
 Each frame has its typed receiver or transferred value and next step.
+Dispatch the frame through a managed method closed over the action.
+A frame for a callable with an owned environment can use that same
+typed environment object. A borrowed environment never ends its source.
+A delegate owned by an imported binding transfers disposal of its
+target exactly once. A borrowed delegate only keeps its reference.
 Take a detached child into its own frame only on a consuming edge.
 A hook on an actual place uses its saved projection. Advance before
 descent. Resume the parent after either child exit. A list walks live

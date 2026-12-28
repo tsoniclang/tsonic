@@ -75,7 +75,10 @@ declarations. Private fields are internal. Keep frozen and restricted separate.
 
 * Use structs for ordinary products. A reference class has one managed
   object with typed fields. Identity follows the reference through moves.
-  Compare identities with ReferenceEquals. Larger value products have
+  The transferable owner denotes that object, including where unrelated
+  concrete classes meet. A typed field in the object holds the closed
+  product. An empty owner has no object. Compare by reference.
+  Larger value products have
   typed managed backing under §12. Only declared identity is observable.
 * Materialize fields in layout order once their operands have been
   evaluated. A copied mutable value gets independent storage. For
@@ -379,7 +382,7 @@ cannot supply the language iteration contract inside a body.
   verified cleanup for a hook and preserve every ordered release in
   [part 3](03-loans-and-releases.md). Do not walk implicit storage for
   the collector. A borrowed spread of plain elements and
-A transferred range use `Span.CopyTo` in windows within the signed limit.
+a transferred range use `Span.CopyTo` in windows within the signed limit.
 Retain borrowed elements with owners individually. Moving the sole source
 into a fresh empty destination transfers its allocation. Destructuring
 clears detached ranges before ending the source.

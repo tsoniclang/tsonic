@@ -260,7 +260,7 @@ not count as a parameter in the metadata signature. Substitute whole
 method parameter tokens in that signature with the actual CLR names
 and compare convention, arity, input list and result before emission.
 Constructors return void in metadata and deliver an object to the caller.
-Use a counted Managed root for reference identity, including ClrArray,
+Use an ordinary managed reference for reference identity, including ClrArray,
 and project the exact CLR type at each use. Keep an outer nullable tag
 separate. Close T parameters from the declaring type separately from M parameters
 of the selected method. For `let b=copy(a); b.inc()` copy the struct to
@@ -285,9 +285,8 @@ Transfer the full record before its cleanup on success.
 A public entry accepts nullable scalars and text, and by-value arrays
 of plain scalars or strings. Retain the outer optional tag through the
 last conversion. For a task reading a public input, put the converted
-value in a stable native slot before lending it. The wrapper awaits the
-published task, then releases each stored value before its slot in reverse
-input order. Closing a publication closes its producer before cancellation
+value in a managed cell before lending it. The wrapper awaits the
+published task, then performs visible ends in reverse input order. Closing a publication closes its producer before cancellation
 is delivered. No pointer into a managed async frame crosses a wait.
 
 The command assigns assembly descriptions the package instance defined
@@ -422,6 +421,13 @@ The command and the callable runner select exports and require a supported
 public signature for each selected name. Private dependencies never need
 a public signature.
 
+For an exported identity use a ConditionalWeakTable keyed by the actual
+managed object. Receiving the same live object returns its existing
+wrapper. A lease protects the typed value in the handle under a gate.
+Occupancy is independent of a default value. Allow shared readers or a
+single writer. Transfer only an exclusively held value. Vacate the cell
+before cleanup and discharge a lease at most once, including on failure.
+
 Use ref only through a synchronous final use including cleanup.
 For a longer alias take a managed holder under part 3 §3 or report
 CSHARP_EXPORT at the input if the public form forbids it. A declared
@@ -538,9 +544,9 @@ uses an explicit exclusive receiver and possible replacement on both exits.
   input conversion cleans any constructed elements on a partial failure.
   Establish all transfer obligations before the first fallible conversion.
 
-An IDisposable receiver owns the stable native Text cells for its
+An IDisposable receiver owns the managed Text cells for its
 immutable borrowed string results. Reuse equal snapshots by ordinal
-comparison. End them at receiver disposal or detachment. The shared
+comparison. Drop the lookup before receiver disposal or detachment. The shared
 loan limits their use. A scalar sequence can cross through IEnumerator
 with exactly one owner of disposal, including on early close.
 
