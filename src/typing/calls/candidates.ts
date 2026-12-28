@@ -183,6 +183,8 @@ class Candidates {
         const site = context.bindings.syntax().span(invocation.call);
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
+        const ranking = context.trials.ranking;
+        context.trials.ranking = true;
         const call = this.call(context, inputs, candidate, reports);
         let grades: Grades | null = null;
         if (call !== null) {
@@ -193,6 +195,11 @@ class Candidates {
             grades = move(row.grades);
             row.grades = null;
         }
+        context.trials.ranking = ranking;
+        // A signature that fits all arguments explains a failed bound better
+        // than a different overload with a mismatched parameter. A finding
+        // still excludes the candidate from the applicable set.
+        if (grades !== null) this.reached(candidate, 3);
         if (!trial.discard(context, rows, reports) || grades === null) return;
         appendRow(this.applicable, move(grades));
         appendRow(this.choices, candidate);

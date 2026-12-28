@@ -49,7 +49,7 @@
       "cases": [
         {
           "name": "a-function-does-not", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "items", "start": 114, "end": 119, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }]
+          "refused": [{ "code": "SEND01", "at": "items", "start": 114, "end": 119, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }]
         },
         { "name": "a-number-does", "library": true, "accepted": ["run"] },
         {

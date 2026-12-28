@@ -143,7 +143,7 @@ export function combinations(thread) {
                 rows.push({ name: name + " / caller", source: prefix + body, boundary: true, turn, refused: ["SUSPEND03"] });
             }
             if (thread && holder !== "owner") {
-                const code = holder === "guard" ? "LOCK01" : "BOUND01";
+                const code = holder === "guard" ? "LOCK01" : "SEND01";
                 rows.push({ name: name + " / forbidden", source: prefix + sent(holder), boundary: true, turn, refused: [code] });
             }
         }

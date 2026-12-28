@@ -3,8 +3,8 @@
 
 const both = "import { Both, Handle, Seen, Sent } from \"native\";";
 const calls = "import { apply, free, hold, keep, tied } from \"native\";";
-// What cannot go, and what can go in its place. `BOUND01` is about the type, `SEND01` about what a method does.
-const type = (id, wrong, right, ...lines) => ({ id, wrong, right, code: "BOUND01", lines: [both, ...lines] });
+// A thread proof checks both the type and the methods it relies on.
+const type = (id, wrong, right, ...lines) => ({ id, wrong, right, code: "SEND01", lines: [both, ...lines] });
 const method = (id, tied, free, ...lines) => ({
     id, wrong: "X", right: "X", code: "SEND01", lines: [calls, ...lines], own: { wrong: tied, right: free },
 });

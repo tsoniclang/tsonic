@@ -1,7 +1,7 @@
 import { GivenConstructor, takesAll } from "../../signatures/relations/constructor-bounds.js";
 import { meetsShape } from "../../signatures/relations/shape-bounds.js";
 import { IdList } from "../../base/identity/list.js";
-import { issueBOUND01, issueKIND02, issueKIND03, issueSIG03 } from "../../diagnostics/codes.js";
+import { issueBOUND01, issueKIND02, issueKIND03, issueSEND01, issueSIG03 } from "../../diagnostics/codes.js";
 import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import type { DeclarationId } from "../../names/declarations/declaration.js";
@@ -79,8 +79,10 @@ export class Argument implements ImplicitlyCopyable {
         if (!types.bounds.threadConstrained(this.declaration, this.index)) return actual;
         const input = new ThreadInput(actual, syntax.span(site));
         if (context.headers.permitsThreads(syntax, parameter, input, reports)) return actual;
-        if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
-        return null;
+        if (reports.stopped() || !reports.report(Finding.plain(issueSEND01, syntax.span(site), syntax.span(binder)))) return null;
+        // The type is well formed. Its bound excludes this candidate, but its
+        // parameter types can still explain why this overload was intended.
+        return context.trials.ranking ? actual : null;
     }
 }
 

@@ -124,11 +124,11 @@
       "cases": [
         {
           "name": "sendable", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "v", "start": 86, "end": 87, "related": [{ "at": "T extends Sendable", "start": 11, "end": 29 }] }]
+          "refused": [{ "code": "SEND01", "at": "v", "start": 86, "end": 87, "related": [{ "at": "T extends Sendable", "start": 11, "end": 29 }] }]
         },
         {
           "name": "shareable-in-a-class", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "new Row(v)", "start": 157, "end": 167, "related": [{ "at": "T extends Shareable", "start": 81, "end": 100 }] }]
+          "refused": [{ "code": "SEND01", "at": "new Row(v)", "start": 157, "end": 167, "related": [{ "at": "T extends Shareable", "start": 81, "end": 100 }] }]
         }
       ]
     },

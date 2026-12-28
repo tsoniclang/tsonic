@@ -72,7 +72,7 @@
               "facts": { "category": "handle" }
             }]
           }],
-          "refused": [{ "code": "BOUND01", "at": "s", "start": 121, "end": 122, "related": [{ "at": "T extends Sendable", "start": 45, "end": 63 }] }]
+          "refused": [{ "code": "SEND01", "at": "s", "start": 121, "end": 122, "related": [{ "at": "T extends Sendable", "start": 45, "end": 63 }] }]
         },
         {
           "name": "sendable-handles-keep-their-methods",

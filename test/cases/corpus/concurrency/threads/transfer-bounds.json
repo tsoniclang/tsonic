@@ -14,42 +14,42 @@
       "rule": "Task<int32> fails the share bound",
       "cases": [{
         "name": "task-int32-fails-share-bound",
-        "refused": [{ "code": "BOUND01", "at": "Task<int32>", "start": 358, "end": 369, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }]
+        "refused": [{ "code": "SEND01", "at": "Task<int32>", "start": 358, "end": 369, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }]
       }]
     },
     {
       "rule": "Shared<Task<int32>> fails the send bound",
       "cases": [{
         "name": "shared-task-int32-fails-send",
-        "refused": [{ "code": "BOUND01", "at": "Shared<Task<int32>>", "start": 365, "end": 384, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }]
+        "refused": [{ "code": "SEND01", "at": "Shared<Task<int32>>", "start": 365, "end": 384, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }]
       }]
     },
     {
       "rule": "Shared<Task<int32>> fails the share bound",
       "cases": [{
         "name": "shared-task-int32-fails-share",
-        "refused": [{ "code": "BOUND01", "at": "Shared<Task<int32>>", "start": 366, "end": 385, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }]
+        "refused": [{ "code": "SEND01", "at": "Shared<Task<int32>>", "start": 366, "end": 385, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }]
       }]
     },
     {
       "rule": "Mutex<View> fails the send bound",
       "cases": [{
         "name": "mutex-view-fails-send-bound",
-        "refused": [{ "code": "BOUND01", "at": "Mutex<View>", "start": 357, "end": 368, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }]
+        "refused": [{ "code": "SEND01", "at": "Mutex<View>", "start": 357, "end": 368, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }]
       }]
     },
     {
       "rule": "Mutex<View> fails the share bound",
       "cases": [{
         "name": "mutex-view-fails-share-bound",
-        "refused": [{ "code": "BOUND01", "at": "Mutex<View>", "start": 358, "end": 369, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }]
+        "refused": [{ "code": "SEND01", "at": "Mutex<View>", "start": 358, "end": 369, "related": [{ "at": "T extends Shareable", "start": 285, "end": 304 }] }]
       }]
     },
     {
       "rule": "View fails the send bound",
       "cases": [{
         "name": "view-fails-send-bound",
-        "refused": [{ "code": "BOUND01", "at": "View", "start": 350, "end": 354, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }]
+        "refused": [{ "code": "SEND01", "at": "View", "start": 350, "end": 354, "related": [{ "at": "T extends Sendable", "start": 233, "end": 251 }] }]
       }]
     },
     {

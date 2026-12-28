@@ -418,7 +418,7 @@
         { "name": "rule-80a", "library": true, "accepted": true },
         {
           "name": "rule-80b", "library": true,
-          "refused": [{ "code": "BOUND01", "at": "() => xs.count", "start": 149, "end": 163, "related": [{ "at": "T extends Sendable", "start": 16, "end": 34 }] }]
+          "refused": [{ "code": "SEND01", "at": "() => xs.count", "start": 149, "end": 163, "related": [{ "at": "T extends Sendable", "start": 16, "end": 34 }] }]
         },
         { "name": "rule-81a", "library": true, "accepted": true },
         {

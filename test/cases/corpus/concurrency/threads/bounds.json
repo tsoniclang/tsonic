@@ -17,7 +17,7 @@
         },
         {
           "name": "methods-type-argument-relies-4",
-          "refused": [{ "code": "BOUND01", "at": "A<U>", "start": 153, "end": 157, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }]
+          "refused": [{ "code": "SEND01", "at": "A<U>", "start": 153, "end": 157, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }]
         },
         {
           "name": "methods-type-argument-relies-5",
@@ -107,28 +107,28 @@
         },
         {
           "name": "type-arguments-generic-owners-2",
-          "refused": [{ "code": "BOUND01", "at": "h", "start": 88, "end": 89, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }]
+          "refused": [{ "code": "SEND01", "at": "h", "start": 88, "end": 89, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }]
         },
         {
           "name": "type-arguments-generic-owners-3",
-          "refused": [{ "code": "BOUND01", "at": "h", "start": 82, "end": 83, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }]
+          "refused": [{ "code": "SEND01", "at": "h", "start": 82, "end": 83, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }]
         },
         { "name": "type-arguments-generic-owners-4", "accepted": true },
         {
           "name": "type-arguments-generic-owners-5",
-          "refused": [{ "code": "BOUND01", "at": "h", "start": 100, "end": 101, "related": [{ "at": "T extends Shareable", "start": 14, "end": 33 }] }]
+          "refused": [{ "code": "SEND01", "at": "h", "start": 100, "end": 101, "related": [{ "at": "T extends Shareable", "start": 14, "end": 33 }] }]
         },
         {
           "name": "type-arguments-generic-owners-6",
-          "refused": [{ "code": "BOUND01", "at": "() => void", "start": 86, "end": 96, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }]
+          "refused": [{ "code": "SEND01", "at": "() => void", "start": 86, "end": 96, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }]
         },
         {
           "name": "type-arguments-generic-owners-7",
-          "refused": [{ "code": "BOUND01", "at": "X", "start": 89, "end": 90, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }]
+          "refused": [{ "code": "SEND01", "at": "X", "start": 89, "end": 90, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }]
         },
         {
           "name": "type-arguments-generic-owners-8",
-          "refused": [{ "code": "BOUND01", "at": "() => void", "start": 81, "end": 91, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }]
+          "refused": [{ "code": "SEND01", "at": "() => void", "start": 81, "end": 91, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }]
         },
         {
           "name": "type-arguments-generic-owners-9",

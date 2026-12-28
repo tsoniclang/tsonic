@@ -37,7 +37,7 @@
               ]
             }]
           }],
-          "refused": [{ "code": "BOUND01", "at": "d", "start": 134, "end": 135, "related": [{ "at": "T extends Sendable", "start": 43, "end": 61 }] }]
+          "refused": [{ "code": "SEND01", "at": "d", "start": 134, "end": 135, "related": [{ "at": "T extends Sendable", "start": 43, "end": 61 }] }]
         },
         {
           "name": "copied", "modules": [{ "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts" }],

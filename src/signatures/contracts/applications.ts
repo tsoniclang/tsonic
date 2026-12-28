@@ -5,7 +5,7 @@ import { typeParameters } from "../../names/bindings/inputs.js";
 import { explicitCopy, implicitCopy, supportsCopy, supportsPlain } from "../../types/relations/relations.js";
 import { IdList } from "../../base/identity/list.js";
 import { chargeConformance } from "../../diagnostics/dimensions.js";
-import { issueBOUND01 } from "../../diagnostics/codes.js";
+import { issueBOUND01, issueSEND01 } from "../../diagnostics/codes.js";
 import { kindNominal, kindVariable, kindVoid, kindWildcard } from "../../types/domains/domains.js";
 import { sendable, shareable } from "../../names/declarations/standard.js";
 import { ThreadBounds, ThreadClaim } from "../types/threads.js";
@@ -143,9 +143,10 @@ export class Applications {
                 const bounds = new ThreadBounds(syntax, types, formation.annotations);
                 const input = new ThreadInput(actual, site);
                 const parameter = new Variable(owner, slot, false);
-                if ((needsValue && types.kind(actual).same(kindVoid)) || !permitsValue(types, parameter, actual, reports, site)
-                    || !permitsThreads(bounds, parameter, input, this.found, reports)) {
-                    if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(binder)))) return false;
+                const valid = !(needsValue && types.kind(actual).same(kindVoid)) && permitsValue(types, parameter, actual, reports, site);
+                if (!valid || !permitsThreads(bounds, parameter, input, this.found, reports)) {
+                    const code = valid ? issueSEND01 : issueBOUND01;
+                    if (reports.stopped() || !reports.report(Finding.plain(code, site, syntax.span(binder)))) return false;
                     continue;
                 }
                 if (group === null) continue;

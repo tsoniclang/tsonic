@@ -132,7 +132,7 @@
             { "code": "BOUND01", "at": "{ y: int32 }", "start": 134, "end": 146, "related": [{ "at": "T extends { x: int32 } = { y: int32 }", "start": 109, "end": 146 }] },
             { "code": "BOUND01", "at": "uint8", "start": 228, "end": 233, "related": [{ "at": "T extends int32 | float64 = uint8", "start": 200, "end": 233 }] },
             { "code": "BOUND01", "at": "T", "start": 398, "end": 399, "related": [{ "at": "U extends Copyable = T", "start": 377, "end": 399 }] },
-            { "code": "BOUND01", "at": "T", "start": 477, "end": 478, "related": [{ "at": "U extends Sendable = T", "start": 456, "end": 478 }] }
+            { "code": "SEND01", "at": "T", "start": 477, "end": 478, "related": [{ "at": "U extends Sendable = T", "start": 456, "end": 478 }] }
           ]
         },
         {

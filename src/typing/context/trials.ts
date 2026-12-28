@@ -56,10 +56,13 @@ export class Trials {
     needsClaim: boolean;
     // Whether the present choice, which has no claims, refused a body that needs one.
     withheld: boolean;
+    // Only an overload trial may finish comparing arguments after a failed thread proof.
+    ranking: boolean;
 
     constructor() {
         this.needsClaim = false;
         this.withheld = false;
+        this.ranking = false;
         this.steps = new PairIndex();
         this.answers = new PairIndex();
         this.results = new PairIndex();

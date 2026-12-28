@@ -252,7 +252,7 @@ test("trusted claims are independent and stop exactly the promised method proof"
     checkClass(`class Job implements Unsafe<Sendable>, Unsafe<Shareable> ${read} ${send}
         function use(x:Shared<Job>):void { need<Shared<Job>>(x); }`);
     checkClass(`class Job implements Unsafe<Sendable> { f: () => void; constructor(f:owned<() => void>){ this.f=move(f); } }
-        ${share} function use(x:Job):void { need<Job>(x); }`, "BOUND01");
+        ${share} function use(x:Job):void { need<Job>(x); }`, "SEND01");
 });
 
 test("the task type is exported and other names use ordinary lookup", () => {
@@ -278,14 +278,14 @@ test("each conditional promise requires all of its own arguments, including nest
     probe("export function local(x:Box<Local, Local>):void {}");
     probe("export function run(x:Box<SendOnly, ReadOnly>):void { send(x); }");
     probe("export function run(x:Box<ReadOnly, Local>):void { share(x); }");
-    probe("export function run(x:Box<ReadOnly, ReadOnly>):void { send(x); }", "BOUND01");
-    probe("export function run(x:Box<SendOnly, SendOnly>):void { send(x); }", "BOUND01");
-    probe("export function run(x:Box<SendOnly, ReadOnly>):void { share(x); }", "BOUND01");
+    probe("export function run(x:Box<ReadOnly, ReadOnly>):void { send(x); }", "SEND01");
+    probe("export function run(x:Box<SendOnly, SendOnly>):void { send(x); }", "SEND01");
+    probe("export function run(x:Box<SendOnly, ReadOnly>):void { share(x); }", "SEND01");
     probe("export function run(x:Wrap<Box<SendOnly, ReadOnly>>):void { send(x); }");
     probe("export function run(x:Box<SendOnly, Tied>):void { send(x); }", "SEND01");
     probe("export function run(x:Wrap<Tied>):void { send(x); }", "SEND01");
     probe("function run<K extends Sendable,V extends Shareable>(x:Box<K,V>):void { send(x); } export function main():void {}");
-    probe("function run<K extends Sendable,V>(x:Box<K,V>):void { send(x); } export function main():void {}", "BOUND01");
+    probe("function run<K extends Sendable,V>(x:Box<K,V>):void { send(x); } export function main():void {}", "SEND01");
     for (const bad of ["Sendable<string>", "Sendable<T[]>", "Shareable", "Copyable<T>", "Sendable<T,T>"]) {
         probe(`class Bad<T> implements Unsafe<Sendable, ${bad}> {} export function main():void {}`, "CAP01");
     }
@@ -468,4 +468,28 @@ test("fresh and receiver bounds are checked before any call", () => {
     contract(source.replace("s:Group", "s:owned<Group>"), "EXTERNAL02");
     contract(source.replace('region:"fresh"', 'region:"fresh", keeps:true'), "EXTERNAL02");
     contract(source.replace('region:"receiver"', 'region:"unknown"'), "ATTR03");
+});
+
+test("a failed thread proof points to the type of the matching overload", () => {
+    const process = "function slot<T extends Sendable & Shareable>(at:Process, make:owned<()=>T>):void {}";
+    const thread = "function slot<T>(at:Thread, make:owned<()=>T>):void {}";
+    const source = "class Process {} class Thread {} class Local implements ThreadBound {} class Free {} ";
+    for (const definitions of [[thread,process],[process,thread]]) {
+        const prefix = source + definitions.join("\n") + " export function use():void {";
+        const probe = body => begin(prefix + body + "}", ["lang:all"]);
+        for (const [call, at] of [
+            ["slot<Local>(new Process(),()=>new Local());", "Local"],
+            ["slot(new Process(),()=>new Local());", "()=>new Local()"]
+        ]) {
+            const result = api.checkSource(probe(call));
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(row => row.code), ["SEND01"]);
+            const {site, related} = result.diagnostics[0];
+            assert.equal((prefix + call).slice(site.start, site.end), at);
+            assert.equal(prefix.slice(related[0].start, related[0].end), "T extends Sendable & Shareable");
+        }
+        check(probe("slot<Local>(new Thread(),()=>new Local());"));
+        check(probe("slot<Free>(new Process(),()=>new Free());"));
+    }
+    check(begin("function take<T extends Plain>():void {} export function run():void {take<string>();}", ["lang:all"]), "BOUND01");
 });
