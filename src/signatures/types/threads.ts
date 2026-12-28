@@ -192,6 +192,19 @@ class Derivation {
         this.demand(caller.receiver, types.argument(caller.type, input.position), input.capability);
     }
 
+    // Structural claims include hidden native content even when no field names it.
+    private hidden(this: mut<Derivation>, types: Types, demand: Demand, reports: mut<Reports>, site: Span): boolean {
+        const count = types.argumentCount(demand.type);
+        if (!reports.admitWork(chargeRelation, count, site)) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const storage = types.hiddenArgument(demand.type, slot);
+            if (storage === null || !storage.present()) continue;
+            const part = types.argument(demand.type, slot);
+            if (!types.kind(part).same(kindVoid)) this.demand(demand.receiver, part, demand.capability);
+        }
+        return true;
+    }
+
     private project(this: mut<Derivation>, bounds: ThreadBounds, demand: Demand,
         methods: mut<IdList<Declaration>>, reports: mut<Reports>, site: Span): boolean {
         const types: borrow<Types> = bounds.types;
@@ -215,6 +228,7 @@ class Derivation {
         }
         const stated = crosses(syntax, syntax.definition(target.position), demand.capability);
         if (stated !== null) return stated;
+        if (externalClass(contract) && !this.hidden(types, demand, reports, site)) return false;
         const slot = rowCount(this.classes);
         const previous = this.known.insert(target.position, key(demand.capability), slot);
         if (previous === null) {

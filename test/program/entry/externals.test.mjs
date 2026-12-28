@@ -439,7 +439,7 @@ test("the pointer cast changes only the Plain element on the same address type",
     }`;
     const operation = { ...whole, reenters: false, receiver: {}, inputs: [] };
     const named = [
-        { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] } },
+        { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] } },
         { name: "Address.cast", id: "c", facts: { ...operation, runtime: "pointer.cast", types: [{ takes: "any" }] } },
         { name: "Address.read", id: "r", facts: { ...operation, runtime: "pointer.read", requires: { text: "Read a live aligned element." } } },
     ];
@@ -481,7 +481,7 @@ test("a native reader offers a loan or the exact raw address at the same input",
         api.addModule(project, "app", "native.ts", Buffer.from(text));
         const types = [{ takes: "any" }];
         nameAll(api, project, { instance: "app", module: "native.ts" }, text, [
-            { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types } },
+            { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] } },
             { name: "Address.cast", id: "c", facts: { ...whole, reenters: false, runtime: "pointer.cast", types, receiver: {}, inputs: [] } },
         ]);
         api.mapModule(project, "app", "sys", "system", "m");
@@ -515,7 +515,7 @@ test("machine pointer members bind the receiver element and require the caller p
     const entry = 'import { Address } from "./native.ts"; export function run(): void {}';
     const operation = { ...whole, reenters: false, requires: { text: "Use a live aligned address within the block." }, receiver: {} };
     const named = [
-        { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] } },
+        { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] } },
         ...["read", "write", "offset"].map(name => ({ name: "Address." + name, id: name, facts: {
             ...operation, runtime: "pointer." + name, inputs: name === "read" ? [] : name === "write" ? [{ escapes: "no" }] : [{}]
         }}))
@@ -536,7 +536,7 @@ test("the address of a slice keeps the checked read or mutable mode and needs un
         }`;
     const types = [{ takes: "any" }];
     const named = [
-        { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types } },
+        { name: "Address", id: "p", facts: { runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any", storage: "absent" }] } },
         { name: "first", id: "a", facts: { ...whole, types, runtime: "pointer.address", reenters: false,
             requires: { text: "Preserve lifetime, stability, bounds and access." }, inputs: [{ escapes: "no" }] } }
     ];

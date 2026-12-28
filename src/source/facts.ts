@@ -213,6 +213,15 @@ export class Takes implements ImplicitlyCopyable {
     constructor(any: boolean) { this.any = any; }
 }
 
+// Evidence for one type argument that has no visible field.
+export class HiddenStorage implements ImplicitlyCopyable {
+    private readonly name: string;
+    constructor(name: string) { this.name = name; }
+    present(): boolean { return this.name !== "absent"; }
+    pending(): boolean { return this.name === "pending"; }
+    same(other: HiddenStorage): boolean { return this.name === other.name; }
+}
+
 // Only a type head supplied by the platform reader can carry this evidence.
 export class NativeError implements ImplicitlyCopyable {
     constructor() {}
@@ -403,7 +412,7 @@ function markerFact(name: string, value: string): MarkerFact | null {
 }
 
 export type Fact = BoundedInput | ForeignFact | ByteCount | RuntimeRole | CallerExecutor | NoResultCalls | FixedValue | MarkerFact | DeviceFact | Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | CallTime | Requires | AnyThread | ProgramThread
-    | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | ClassFact;
+    | InputThread | AllowedText | AllowedNumber | AllowedTruth | Takes | HiddenStorage | ClassFact;
 
 export function ofClass(fact: Fact): boolean {
     return is<ClassFact>(fact);
@@ -433,7 +442,8 @@ export function fits(subject: Subject, fact: Fact): boolean {
     if (is<ForeignFact | RuntimeRole | CallerExecutor | NoResultCalls | FixedValue | DeviceFact | MarkerFact>(fact)) return subject.same(subjectWhole);
     if (is<Accepts>(fact) && fact.kernel) return subject.same(subjectInput);
     if (is<Accepts | CallTime>(fact)) return subject.same(subjectInput) || subject.same(subjectResult);
-    if (is<Takes>(fact) || subject.same(subjectType)) return is<Takes>(fact) && subject.same(subjectType);
+    if (subject.same(subjectType)) return is<Takes | HiddenStorage>(fact);
+    if (is<Takes | HiddenStorage>(fact)) return false;
     if (subject.same(subjectResult)) return false;
     if (is<Requires>(fact)) return true;
     if (ofClass(fact)) return subject.same(subjectWhole);
@@ -472,6 +482,9 @@ export function factNamed(name: string, value: string): Fact | null {
     if (name === "escapes") return value === "result" ? new Escapes(true) : value === "no" ? new Escapes(false) : null;
     if (name === "category") return categoryNamed(value);
     if (name === "release") return value === "finish" ? new Released(true) : value === "platform" ? new Released(false) : null;
+    if (name === "storage") {
+        return value === "stored" || value === "pending" || value === "absent" ? new HiddenStorage(value) : null;
+    }
     if (name === "takes") return value === "any" ? new Takes(true) : value === "plain" ? new Takes(false) : null;
     const possible = truthNamed(value);
     if (name === "sendable" || name === "shareable") {
@@ -540,6 +553,7 @@ export function sameKind(first: Fact, second: Fact): boolean {
     if (is<Equality>(first)) return is<Equality>(second);
     if (is<Crossing>(first)) return is<Crossing>(second) && first.sends === second.sends;
     if (is<Released>(first)) return is<Released>(second);
+    if (is<HiddenStorage>(first)) return is<HiddenStorage>(second);
     if (is<Takes>(first)) return is<Takes>(second);
     if (is<AllowedText>(first)) return is<AllowedText>(second) && first.text === second.text;
     if (is<AllowedNumber>(first)) return is<AllowedNumber>(second) && first.value === second.value;

@@ -259,17 +259,20 @@ export class Invocation implements ImplicitlyCopyable {
     // for the remaining arguments, or if the call gives it an array.
     gathered(bindings: Bindings, id: DeclarationId): uint32 | null { return this.spreads(bindings.syntax()) ? null : bindings.restSlot(id); }
 
-    // The parameter for the argument at this position.
-    parameter(bindings: Bindings, id: DeclarationId, position: uint32): NodeId {
+    parameterSlot(bindings: Bindings, id: DeclarationId, position: uint32): uint32 {
         const rest = this.gathered(bindings, id);
-        return bindings.inputNode(bindings.definition(id), rest !== null && position > rest ? rest : position);
+        return rest !== null && position > rest ? rest : position;
+    }
+
+    parameter(bindings: Bindings, id: DeclarationId, position: uint32): NodeId {
+        return bindings.inputNode(bindings.definition(id), this.parameterSlot(bindings, id, position));
     }
 
     // What the parameter wants for the argument at this position. For a remaining argument it is an element of the array.
     place(context: Context, target: DeclaredCall | PartialCall | OpenCall, position: uint32): Destination {
         const id = is<DeclaredCall>(target) ? target.target.declaration : is<PartialCall>(target) ? target.callee.declaration : target.declaration;
         const rest = this.gathered(context.bindings, id);
-        const slot = rest !== null && position > rest ? rest : position;
+        const slot = this.parameterSlot(context.bindings, id, position);
         const input = is<PartialCall>(target) ? Destination.parameter(target.input(context, slot), this.parameter(context.bindings, id, slot))
             : is<DeclaredCall>(target) ? target.input(context, slot) : target.input(context, slot);
         return rest !== null && slot === rest ? input.element(context.headers.types()) : input;

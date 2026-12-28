@@ -2,7 +2,7 @@ import { IdList } from "../../base/identity/list.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { type borrow, move, type mut, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { kindAtomic, kindArray, kindGuard, kindMutex, kindNominal, kindShared, kindRecord, kindUnion, kindWeak, grows,
+import { kindAtomic, kindArray, kindGuard, kindMutex, kindNominal, kindShared, kindRecord, kindUnion, kindWeak, kindVoid, grows,
     produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { TypeId, TypeRow } from "../../types/rows/type-rows.js";
@@ -18,6 +18,12 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: b
         for (let position: uint32 = 0; position < count; position += 1) {
             const field = layouts.field(headers, type, position);
             if (field.content.owned()) found.append(field.type);
+        }
+        for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) {
+            const storage = types.hiddenArgument(type, slot);
+            if (storage === null || !storage.present()) continue;
+            const part = types.argument(type, slot);
+            if (!types.kind(part).same(kindVoid)) found.append(part);
         }
     } else if (kind.same(kindUnion)) {
         const count = types.alternativeCount(type);

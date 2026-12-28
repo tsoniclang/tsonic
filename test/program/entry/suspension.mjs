@@ -23,7 +23,7 @@ export function suspensionTests(compile, whole) {
         export declare function spawn<T extends Sendable>(job: owned<once<() => T> & Sendable>): Thread<T>;`;
         const named = [
             { name: "Thread", id: "thread", facts: { runtime: "thread.handle", category: "owner",
-                release: "platform", types: [{ takes: "any" }] } },
+                release: "platform", types: [{ takes: "any", storage: "pending" }] } },
             { name: "Thread.join", id: "join", facts: { ...whole, runtime: "thread.join", fails: true, reenters: false, receiver: {}, inputs: [] } },
             { name: "spawn", id: "spawn", facts: { ...whole, runtime: "thread.spawn", fails: true, reenters: false,
                 types: [{ takes: "any" }], inputs: [{ keeps: true, calls: ["during", "later", "foreign"], accepts: "native" }] } }
@@ -71,6 +71,33 @@ export function suspensionTests(compile, whole) {
 }
 
 export function jobTests(compile, client, whole) {
+    test("native rest arguments share the one declared parameter rule", () => {
+        const native = "export declare function under(root: string, ...paths: Slice<string>): string;";
+        const named = [{ name: "under", id: "under", facts: { ...whole, inputs: [{}, { escapes: "no", keeps: false }] } }];
+        compile('import { under } from "./native.ts"; export function run(): string { return under("a", "b", "c"); }', { native, named });
+    });
+
+    test("described storage has exactly one proof for each type parameter", () => {
+        const source = 'import { Box } from "./native.ts"; export function run(b: owned<Box<int32>>): void {}';
+        function box(types, refused = [], field = "", category = "owner") {
+            const copy = category === "handle" ? " implements ImplicitlyCopyable" : "";
+            const native = `export declare class Box<T>${copy} { ${field} }`;
+            const facts = category === "owner" ? { category, release: "platform", types } : { category, types };
+            return compile(source, { native, named: [{ name: "Box", id: "box", facts }], refused });
+        }
+        for (const storage of ["stored", "pending", "absent"]) {
+            const program = box([{ takes: "any", storage }]);
+            assert.equal(client().hiddenContent(program, "box"), storage);
+        }
+        box([{ takes: "any" }], ["EXTERNAL02"]);
+        box([{ takes: "any" }], ["EXTERNAL02"], "", "handle");
+        box([{ storage: "stored" }], ["EXTERNAL02"], "private item: T;");
+        box([{ storage: "absent" }], ["EXTERNAL02"], "private items: T[];");
+        box([{ storage: "pending" }, { storage: "absent" }], ["EXTERNAL02"]);
+        box([{ storage: "unknown" }], ["IN10"]);
+        box([{ takes: "any" }], [], "private items: T[];");
+    });
+
     test("the caller executor follows reached calls independently of task starts", () => {
         const native = "export declare function wait(): void;";
         const entry = 'import { wait } from "./native.ts"; function inner():void { wait(); } '

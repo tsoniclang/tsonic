@@ -82,7 +82,7 @@ export function platformContracts(client, compile, whole, range, use) {
             export declare function inspect<T extends Plain>(p: Address<T>, when: Calendar, local: Local, n: int32): void;`;
         const named = [
             { name: "Address", id: "reader#ptr", facts: { runtime: "pointer.Pointer", category: "handle", identity: true,
-                types: [{ takes: "any" }] } },
+                types: [{ takes: "any", storage: "absent" }] } },
             { name: "Calendar", id: "reader#time", facts: { category: "handle", identity: true } },
             { name: "inspect", id: "reader#inspect", facts: { ...whole,
                 types: [{ takes: "any" }], inputs: [{}, {}, { escapes: "no" }, {}] } }

@@ -513,6 +513,31 @@ test("only the exclusive native input can use Guard and only with the live local
     contract(wait + run.replace("wait(g);", "const copy = g;"), "LOCK01");
 });
 
+test("storage describes hidden class arguments only", () => {
+    const source = `attr(native({category:"owner",release:"platform",types:[{takes:"any",storage:"pending"}]}));
+        export declare class Box<T> {}`;
+    for (const mode of ["stored", "pending", "absent"]) contract(source.replace("pending", mode));
+    contract(source.replace("pending", "unknown"), "ATTR03");
+    contract(source.replace("Box<T> {}", "Box<T> { private value:T; }"), "EXTERNAL02");
+    contract(source.replace("Box<T>", "Box<N extends comptime<uint32>>"), "EXTERNAL02");
+    contract(`attr(native({thread:"any",requires:"nothing",types:[{storage:"stored"}]}));
+        export declare function run<T>():void;`, "EXTERNAL02");
+});
+
+test("a reader cannot assign conflicting storage to one type position", () => {
+    for (const repeated of ["pending", "absent"]) {
+        const project = begin('import { Box } from "./n"; export function f(b:Box<int32>):void {}',
+            ["lang:all"], { "n.ts": "export declare class Box<T> {}" });
+        api.nameItems(project, "app", "n.ts", "export declare class Box<T> {}");
+        api.nameItem(project, "Box", "box");
+        api.stateFact(project, "box", "whole", 0, "category", "owner");
+        api.stateFact(project, "box", "whole", 0, "release", "platform");
+        api.stateFact(project, "box", "type", 0, "storage", "pending");
+        api.stateFact(project, "box", "type", 0, "storage", repeated);
+        check(project, "EXTERNAL02");
+    }
+});
+
 test("fresh and receiver bounds are checked before any call", () => {
     const source = `attr(native({category:"owner", release:"platform"}), {
         spawn:[native({thread:"any", requires:"nothing", receiver:{escapes:"no"}}),{job:native({region:"receiver"})}]

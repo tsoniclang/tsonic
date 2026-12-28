@@ -12,7 +12,7 @@ import type { CallSignature } from "../../core/storage/signature.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../../platform/list.js";
 import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindShared, kindRecord, kindUnion, kindWeak,
-    kindAbsence, kindSlice, kindString, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
+    kindAbsence, kindSlice, kindString, kindVoid, fallibleEnd, grows, insideAt, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
 import { BodyList } from "../rows/body-list.js";
@@ -199,6 +199,13 @@ class Parts {
         if (!program.types.applied(type)) return;
         for (let i: uint32 = 0; i < program.types.argumentCount(type); i += 1) {
             const part = program.types.argument(type, i);
+            const storage = program.types.hiddenArgument(type, i);
+            if (storage !== null) {
+                if (!storage.present() || program.types.kind(part).same(kindVoid)) continue;
+                const hidden: PartPath = storage.pending() ? new DeliveryPart(i) : new ArgumentPart(i);
+                this.add(type, new TypeEdge(hidden, part, ownedPassing, false, false));
+                continue;
+            }
             const inline = i === 0 && (kind.same(kindArray) || kind.same(kindAtomic) || kind.same(kindMutex));
             const owns = inline || grows(kind) || (i === 0 && kind.same(kindShared));
             const borrows = i === 0 && (kind.same(kindSlice) || kind.same(kindGuard));

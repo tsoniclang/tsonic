@@ -10,7 +10,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../../platfor
 import { CallRule, CallTiming, OperationPlatform, DeviceOperation, ExternalRules, Failures, ForeignLink, InputRules, OperationRule, OperationSupport, ParameterRule, Passing, PlaceRule } from "../../source/external.js";
 import { Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, BoundedInput, boundReceiver, boundExclusiveGuard, ByteCount, ForeignFact, calledDuring, calledForeign,
     calledLater, calledOverlapping, calledRepeated, CallerExecutor, CallTime, DeviceFact, Ends, Escapes, Fails, InputThread, Keeps, MarkerFact, FixedValue, NoResultCalls, ofClass, ProgramThread, Reenters, Requires, RuntimeRole, type Statement, type Subject,
-    subjectInput, subjectReceiver, subjectResult, subjectType,
+    HiddenStorage, subjectInput, subjectReceiver, subjectResult, subjectType,
     slotOperation, subjectWhole, Writes, writesContents, writesNothing, writesWhole } from "../../source/facts.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
@@ -356,7 +356,7 @@ function placed(item: Item, count: uint32, generic: uint32, method: boolean): bo
         if (is<RuntimeRole>(fact) && fact.type) return false;
         if ((is<DeviceFact>(fact) && !fact.forOperation()) || ofClass(fact) || (row.subject.same(subjectReceiver) && !method)) return false;
         if (row.subject.same(subjectType)) {
-            if (row.position >= generic) return false;
+            if (is<HiddenStorage>(fact) || row.position >= generic) return false;
             continue;
         }
         // How many places the result has is known when all headers are.

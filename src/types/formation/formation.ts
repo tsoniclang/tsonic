@@ -1,3 +1,4 @@
+import type { HiddenStorage } from "../../source/facts.js";
 import { BitIndex } from "../../base/identity/bit-index.js";
 import { Arena } from "../../base/identity/arena.js";
 import { Id } from "../../base/identity/id.js";
@@ -458,8 +459,10 @@ export class Types {
         return type;
     }
 
-    nominalCapability(id: TypeId): TransferCapability {
-        return this.bounds.nominal(this.nominalOwner(id));
+    nominalCapability(id: TypeId): TransferCapability { return this.bounds.nominal(this.nominalOwner(id)); }
+
+    hiddenArgument(id: TypeId, slot: uint32): HiddenStorage | null {
+        return this.kind(id).same(kindNominal) ? this.bounds.storage(this.nominalOwner(id), slot) : null;
     }
 
     nominalOwner(id: TypeId): DeclarationId {

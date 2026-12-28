@@ -16,6 +16,7 @@ function check(text, expected = []) {
         api.stateFact(project, "address", "whole", 0, "category", "handle");
         api.stateFact(project, "address", "whole", 0, "identity", "yes");
         api.stateFact(project, "address", "whole", 0, "runtime", "pointer.Pointer");
+        api.stateFact(project, "address", "type", 0, "storage", "absent");
         api.stateFact(project, "address", "type", 0, "takes", "any");
     }
     api.addModule(project, "app", "entry.ts", Buffer.from('import { Atomic } from "lang:threads";\n' + text));

@@ -17,7 +17,9 @@ function* statementsOf(id, { inputs = [], result = [], types = [], receiver, ...
     for (const field of whole.markerNamed ?? []) yield ["stateFact", id, "whole", 0, "markerNamed", field];
     if (whole.markerRepeatable !== undefined) yield ["stateFact", id, "whole", 0, "markerRepeatable", word(whole.markerRepeatable)];
     for (const name of wholeFacts) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
-    for (const [i, { takes }] of types.entries()) if (takes !== undefined) yield ["stateFact", id, "type", i, "takes", takes];
+    for (const [i, type] of types.entries()) {
+        for (const key of ["takes", "storage"]) if (type[key] !== undefined) yield ["stateFact", id, "type", i, key, type[key]];
+    }
     if (whole.requires !== undefined) yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];
     if (whole.thread !== undefined) yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];
     for (const [subject, position, input] of [...receiver === undefined ? [] : [["receiver", 0, receiver]], ...inputs.map((input, i) => ["input", i, input]),

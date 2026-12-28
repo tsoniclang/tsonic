@@ -156,6 +156,7 @@ export class Forms {
         if (list === null || others === null) return true;
         const site = bindings.nameNode(right);
         for (let slot: uint32 = 0; slot < count; slot += 1) {
+            if (!headers.types().bounds.sameStorage(left, right, slot)) return false;
             const own = headers.typeAt(syntax.child(list, slot));
             const other = headers.typeAt(syntax.child(others, slot));
             if (own === null || other === null) throw new Error("Missing type parameter");

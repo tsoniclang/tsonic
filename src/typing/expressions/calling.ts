@@ -554,7 +554,8 @@ export class Calls {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, node, position)
                     : is<DeclaredCall | OpenCall>(target) ? invocation.place(context, target, position) : target.input(context, position);
                 if (is<DeclaredCall>(target) && target.target.header.external !== null) {
-                    const rule = context.headers.rules(target.target.header.external).parameter(position);
+                    const slot = invocation.parameterSlot(context.bindings, target.target.declaration, position);
+                    const rule = context.headers.rules(target.target.header.external).parameter(slot);
                     if (rule.bound !== null && rule.bound.same(boundExclusiveGuard)) this.stack.base = node;
                 }
                 this.input(context, invocation, position, input);

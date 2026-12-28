@@ -17,7 +17,7 @@ import { categoryOwner } from "../../source/facts.js";
 import type { Items } from "../../source/items.js";
 import type { Span } from "../../source/span.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../../types/relations/relations.js";
-import { kindAtomic, kindCallable, kindArray, kindGuard, kindMutex, kindNominal,
+import { kindAtomic, kindCallable, kindVoid, kindArray, kindGuard, kindMutex, kindNominal,
     kindShared, kindRecord, kindUnion, kindWeak, grows, insideAt, kindMap, produces } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
@@ -250,13 +250,18 @@ export class Layouts {
         else this.contain(headers, type, payload);
     }
 
-    // Types that a function type or the arguments of a type only name. A target writes them, so they have a layout too.
+    // A target needs the layout even for arguments used only for identity.
     private mention(this: mut<Layouts>, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const signature = types.kind(type).same(kindCallable);
         const count = signature ? types.parameterCount(type) : types.argumentCount(type);
         if (!reports.admitWork(chargePublication, count + 1, site)) return false;
-        for (let slot: uint32 = 0; slot < count; slot += 1) this.include(headers, signature ? types.parameterType(type, slot) : types.argument(type, slot));
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const part = signature ? types.parameterType(type, slot) : types.argument(type, slot);
+            const storage = types.hiddenArgument(type, slot);
+            if (storage !== null && storage.present() && !types.kind(part).same(kindVoid)) this.contain(headers, type, part);
+            else this.include(headers, part);
+        }
         if (signature) this.include(headers, types.resultType(type));
         return true;
     }

@@ -483,6 +483,7 @@ function addressSource(p, file, id) {
     api.stateFact(p, id, "whole", 0, "category", "handle");
     api.stateFact(p, id, "whole", 0, "identity", "yes");
     api.stateFact(p, id, "whole", 0, "runtime", "pointer.Pointer");
+    api.stateFact(p, id, "type", 0, "storage", "absent");
     api.stateFact(p, id, "type", 0, "takes", "any");
 }
 

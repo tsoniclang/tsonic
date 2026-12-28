@@ -10,7 +10,7 @@ import { sendable, shareable } from "../../../src/names/declarations/standard.js
 import type { ThreadPromise } from "../../../src/types/formation/bounds.js";
 import { appendRow, createList, rowAt, rowCount } from "../../../src/platform/list.js";
 import { kindString } from "../../../src/types/domains/domains.js";
-import { activeType, bindingType, FieldPart, InputPart, optionalPayload, ResultPart,
+import { activeType, bindingType, DeliveryPart, FieldPart, InputPart, optionalPayload, ResultPart,
     TypeContents } from "../../../src/program/types/type-contents.js";
 import { Callers } from "../../../src/program/targets/callers.js";
 import { ById, type Choice, select, SelectionIssue } from "../../../src/program/targets/selection/selection.js";
@@ -58,6 +58,21 @@ export function classField(program: Program, index: uint32, field: uint32): stri
     const role = form.runtime ?? "";
     const mode = program.types.open(type) ? "open" : "closed";
     return field === 0 ? id : field === 1 ? role : mode;
+}
+
+export function hiddenContent(program: Program, name: string): string {
+    const parts = new TypeContents(program);
+    for (let position: uint32 = 0; position < program.types.count(); position += 1) {
+        const type = new Id<TypeRow>(position);
+        const form = program.classForm(type);
+        if (form === null || (form.external ?? "") !== name || program.types.open(type)) continue;
+        const first = parts.first(type);
+        if (first === 0) return "absent";
+        const edge = parts.edge(first);
+        if (parts.next(first) !== 0 || !edge.owned || edge.inline || !edge.exposure || edge.signature) return "bad storage";
+        return is<DeliveryPart>(edge.path) ? "pending" : "stored";
+    }
+    return "missing";
 }
 
 export function typeCount(program: Program): uint32 { return program.types.count(); }

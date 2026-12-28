@@ -6,7 +6,7 @@ import { Uint32Vector } from "../base/identity/uint32-vector.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { appendText, createText, finishText } from "../platform/unicode.js";
-import { type AllowedValue, fits, MarkerFact, Requires, type Subject, subjectReceiver, subjectWhole, sameKind, type Statement } from "./facts.js";
+import { type AllowedValue, fits, HiddenStorage, MarkerFact, Requires, type Subject, subjectReceiver, subjectWhole, sameKind, type Statement } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
 // How a declaration stands in the text of its module.
@@ -77,6 +77,11 @@ export class Item {
     state(this: mut<Item>, row: Statement): boolean {
         if (row.position !== 0 && (row.subject.same(subjectWhole) || row.subject.same(subjectReceiver))) return false;
         if (!fits(row.subject, row.fact)) return false;
+        // Storage conflicts include a visible field. Diagnose both kinds together at the class.
+        if (is<HiddenStorage>(row.fact)) {
+            appendRow(this.statements, row);
+            return true;
+        }
         for (let position: uint32 = 0; position < this.count(); position += 1) {
             const prior = this.at(position);
             if (prior.subject.same(row.subject) && prior.position === row.position && sameKind(prior.fact, row.fact)) return false;

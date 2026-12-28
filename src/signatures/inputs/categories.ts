@@ -10,7 +10,7 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { sendable, shareable, type ThreadCapability } from "../../names/declarations/standard.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../../platform/core.js";
-import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, Identity, NativeError, ofClass, Released, RuntimeRole, subjectType } from "../../source/facts.js";
+import { Category, categoryHandle, categoryOwner, categoryValue, Crossing, DeviceFact, Equality, HiddenStorage, Identity, NativeError, ofClass, Released, RuntimeRole, subjectType } from "../../source/facts.js";
 import { DeviceClass } from "../../source/external.js";
 import type { Item } from "../../source/items.js";
 import { Constructor, Contract, Field } from "../../syntax/nodes/declaration.js";
@@ -116,7 +116,10 @@ function classFacts(item: Item, count: uint32): boolean {
             if (!fact.forType()) return false;
         } else if (is<RuntimeRole>(fact)) {
             if (!fact.type) return false;
-        } else if (row.subject.same(subjectType) ? row.position >= count : !ofClass(fact)) return false;
+        } else if (row.subject.same(subjectType)) {
+            // Hidden storage is checked with the visible fields after annotation.
+            if (!is<HiddenStorage>(fact) && row.position >= count) return false;
+        } else if (!ofClass(fact)) return false;
     }
     return true;
 }
@@ -272,9 +275,30 @@ function copiedField(types: Types, type: TypeId): boolean {
     return types.bounds.plainBound(types.nominalOwner(type), null) && types.nominalCapability(type).implicit();
 }
 
+function storage(bindings: Bindings, types: mut<Types>, owner: DeclarationId, found: PairIndex): boolean {
+    const syntax: borrow<Syntax> = bindings.syntax();
+    const node = bindings.definition(owner);
+    const place = itemOf(syntax, node);
+    if (place === null) return false;
+    const item = syntax.items.at(place);
+    const count = typeParameterCount(syntax, node);
+    for (let i: uint32 = 0; i < item.count(); i += 1) {
+        const row = item.at(i);
+        if (!is<HiddenStorage>(row.fact)) continue;
+        const slot = row.position;
+        if (slot >= count || types.bounds.binderDomain(owner, slot) !== null || found.lookup(slot, 0) !== null) return false;
+        if (!types.bounds.declareStorage(owner, slot, row.fact)) return false;
+    }
+    for (let slot: uint32 = 0; slot < count; slot += 1) {
+        if (types.bounds.binderDomain(owner, slot) !== null || found.lookup(slot, 0) !== null) continue;
+        if (types.bounds.storage(owner, slot) === null) return false;
+    }
+    return true;
+}
+
 // A copy of a value is made field by field, so each field has to be one that the platform can
-// copy too. Each type that an owner is given stands in one of its fields.
-function checkFields(bindings: Bindings, types: Types, annotations: Annotations, owner: DeclarationId,
+// copy too. Account for every remaining argument through the description.
+function checkFields(bindings: Bindings, types: mut<Types>, annotations: Annotations, owner: DeclarationId,
     reports: mut<Reports>): boolean {
     const rule = ruleOf(bindings, owner);
     if (rule === null) return true;
@@ -295,16 +319,11 @@ function checkFields(bindings: Bindings, types: Types, annotations: Annotations,
         }
         if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(node), name))) return false;
     }
-    // The runtime owns the result behind the handle until join or detach.
-    if (rule.copied() || (rule.runtime ?? "") === "thread.handle") return true;
-    for (let slot: uint32 = 0; slot < typeParameterCount(syntax, bindings.definition(owner)); slot += 1) {
-        if (found.lookup(slot, 0) !== null || types.bounds.binderDomain(owner, slot) !== null) continue;
-        return reports.report(Finding.plain(issueEXTERNAL02, syntax.span(bindings.definition(owner)), null));
-    }
-    return true;
+    return storage(bindings, types, owner, found)
+        || reports.report(Finding.plain(issueEXTERNAL02, syntax.span(bindings.definition(owner)), null));
 }
 
-export function checkContents(bindings: Bindings, types: Types, annotations: Annotations, reports: mut<Reports>): boolean {
+export function checkContents(bindings: Bindings, types: mut<Types>, annotations: Annotations, reports: mut<Reports>): boolean {
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         if (!checkFields(bindings, types, annotations, id, reports)) return false;

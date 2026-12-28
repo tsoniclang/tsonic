@@ -1,3 +1,4 @@
+import type { HiddenStorage } from "../../source/facts.js";
 import { Id } from "../../base/identity/id.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../../platform/list.js";
 import { implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../../names/declarations/standard.js";
@@ -23,6 +24,8 @@ export class ThreadPromise {
 
 export class TypeBounds {
     private readonly absent: null;
+    private storageSlots: PairIndex;
+    private storageFacts: List<HiddenStorage>;
     private kinds: PairIndex;
     private nonTypes: PairIndex;
     // The position of the hidden parameter for the first entry of `typefn<[A, B]>`.
@@ -46,6 +49,8 @@ export class TypeBounds {
 
     constructor() {
         this.absent = null;
+        this.storageSlots = new PairIndex();
+        this.storageFacts = createList<HiddenStorage>();
         this.kinds = new PairIndex();
         this.nonTypes = new PairIndex();
         this.entries = new PairIndex();
@@ -62,6 +67,23 @@ export class TypeBounds {
         this.sets = new PairIndex();
         this.defaulted = new PairIndex();
         this.defaults = new PairIndex();
+    }
+
+    declareStorage(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, storage: HiddenStorage): boolean {
+        if (this.storageSlots.insert(owner.position, slot, rowCount(this.storageFacts)) !== null) return false;
+        appendRow(this.storageFacts, storage);
+        return true;
+    }
+
+    storage(owner: DeclarationId, slot: uint32): HiddenStorage | null {
+        const index = this.storageSlots.lookup(owner.position, slot);
+        return index === null ? null : rowAt(this.storageFacts, index);
+    }
+
+    sameStorage(left: DeclarationId, right: DeclarationId, slot: uint32): boolean {
+        const a = this.storage(left, slot);
+        const b = this.storage(right, slot);
+        return a === null || b === null ? a === null && b === null : a.same(b);
     }
 
     // A static or constructor parameter prevents use as a constructor of ordinary types.
