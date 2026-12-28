@@ -41,6 +41,6 @@ export function signalSource(number: int32, nativeCode: (error: Error) => int32 
 
 export {
     identityNumber, groupNumbers, signalProcess, fileMask, accountNumber, setNumber,
-    setSupplementary, initializeGroups, resourceNumbers, addressLimit, taskSnapshot
+    setSupplementary, initializeGroups, resourceNumbers, addressLimit, releaseSignal, taskSnapshot
 } from "service:process";
 export type { Resources, TaskInfo } from "service:process";
