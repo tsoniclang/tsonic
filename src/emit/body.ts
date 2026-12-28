@@ -212,9 +212,10 @@ export class Writer {
         const op = code.body.row(id).operation;
         const filled = this.prefixes.fill(tree, id, statement);
         const action = is<Call>(op) ? launch(tree, this.ending, program, id, filled) : filled;
-        const errors = is<Call>(op) && this.ending.inputs.at(id.position) === 2 && !code.fails(id)
-            ? this.ending.shortened(id) : starts(code, id, wayFailed);
-        if (errors.count() !== 0 && !(is<Call>(op) && this.frame.layout.deliveries.plain(program, code, op))) {
+        const failedCall = !is<Call>(op) || this.frame.layout.selection.failures.operation(program, this.frame.uses.body, id);
+        const errors = failedCall ? starts(code, id, wayFailed) :
+            this.ending.inputs.at(id.position) === 2 ? this.ending.shortened(id) : null;
+        if (errors !== null && errors.count() !== 0) {
             const completes = starts(code, id, wayCompleted).count() !== 0;
             const failed = completes && this.ending.propagates(errors) ? null : this.ending.block(tree, errors, false);
             const output = tree.addStatement(action);
@@ -434,8 +435,8 @@ export class Writer {
         if (inside !== null) return inside;
         const handler = op.handler;
         const finalizer = op.finalizer;
-        if (handler !== null) {
-            number = this.sibling(number);
+        if (handler !== null) number = this.sibling(number);
+        if (handler !== null && tree.caught(this.frame.name(handler.error))) {
             let handlerRows = new IdList<Statement>();
             const caught = this.write(tree, handler.body, number, handlerRows);
             if (caught !== null) return caught;
@@ -446,7 +447,7 @@ export class Writer {
             rows = new IdList<Statement>();
             rows.append(tree.addStatement(handled));
         }
-        if (finalizer === null) return null;
+        if (finalizer === null) return new Group(tree.block(rows));
         let cleanup = new IdList<Statement>();
         const problem = this.write(tree, finalizer.body, this.sibling(number), cleanup);
         if (problem !== null) return problem;

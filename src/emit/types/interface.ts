@@ -33,7 +33,7 @@ function method(tree: mut<Tree>, forms: Forms, signature: CallSignature, id: Ins
     const instance = forms.program.instance(id);
     const path = routinePath(forms.layout.routines.at(id));
     const contract = callerLoan(forms.program, forms.layout, signature, instance.form.waits || instance.form.yields);
-    const call = new TraitCall(path, invocationEffect(forms, instance), contract);
+    const call = new TraitCall(path, invocationEffect(forms, instance, forms.layout.selection.bodies.instance(id)), contract);
     return new TraitMethod(call, run, result, access, plain);
 }
 
@@ -51,7 +51,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
             const input = forms.program.input(forms.program.at(signature.inputs, p));
             if (forms.layout.carriesLoan(input.type)) trusted = true;
         }
-        const item = method(tree, forms, signature, null, forms.layout.deliveries.method(key));
+        const item = method(tree, forms, signature, null, forms.layout.plainMethod(forms.program, key));
         if (item === null) return false;
         declarations.append(tree.methods.add(item));
     }
@@ -70,7 +70,7 @@ export function trait(tree: mut<Tree>, forms: Forms, id: TypeId, deliveries: IdL
         let methods = new IdList<TraitMethod>();
         for (let j: uint32 = 0; j < row.functions.count; j += 1) {
             const key = forms.program.at(row.functions, j);
-            const plain = forms.layout.deliveries.method(forms.program.requirementAt(id, j));
+            const plain = forms.layout.plainMethod(forms.program, forms.program.requirementAt(id, j));
             const entry = method(tree, forms, forms.program.instance(key).signature, key, plain);
             if (entry === null) return false;
             methods.append(tree.methods.add(entry));

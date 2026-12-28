@@ -1,7 +1,5 @@
-import { neverFails } from "@core/bodies/verified";
 import { publicWord } from "../../selection/names.js";
 import { internal } from "../../selection/diagnostic.js";
-import type { Instance } from "@core/bodies/function";
 import { IdList } from "@base/identity/list";
 import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
@@ -104,13 +102,12 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
     const hook = is<CleanupRow>(cleanup) ? cleanup.hook : null;
     if (hook !== null) {
         const receiver = tree.expressions.add(new Receiver(recursive));
-        const instance: borrow<Instance> = program.instance(hook);
         let inputs = new IdList<Expression>();
         const native = layout.drops(program, type);
         inputs.append(native ? receiver : tree.expressions.add(new Address(receiver, true, true)));
         const run = tree.expressions.run(inputs);
         const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false, false));
-        body.append(tree.addStatement(!instance.code.effect().same(neverFails) ? new Attempt(call, true) : new Evaluate(call)));
+        body.append(tree.addStatement(layout.selection.failures.body(hook.position) ? new Attempt(call, true) : new Evaluate(call)));
         if (native) return new NativeDrop(tree.block(body));
     }
     if (!schedule(tree, program, layout, type, body)) return internal("struct field release", site);

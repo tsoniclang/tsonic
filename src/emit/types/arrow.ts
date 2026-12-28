@@ -22,6 +22,6 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
     const result = contentType(tree, forms, forms.program.types.resultType(id), mode, false);
     if (result === null) return false;
     const run = tree.types.run(inputs);
-    tree.items.add(new Arrow(arrowName(id), run, result, forms.layout.deliveries.arrow(id)));
+    tree.items.add(new Arrow(arrowName(id), run, result, forms.layout.plainArrow(forms.program, id)));
     return true;
 }

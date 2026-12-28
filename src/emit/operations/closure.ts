@@ -47,8 +47,8 @@ export class Closures {
         const body = program.closure(row.body);
         if (row.captures.count !== body.code.body.captures.count) return null;
         const id = code.body.slot(row.result).type;
-        const effect = invocationEffect(new Forms(program, frame.layout), body);
-        const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect, frame.layout.deliveries.arrow(id));
+        const effect = invocationEffect(new Forms(program, frame.layout), body, frame.layout.selection.bodies.closure(row.body));
+        const value = new FunctionValue(arrowPath(id), closureName(row.body), body.signature.inputs.count, effect, frame.layout.plainArrow(program, id));
         if (row.captures.count === 0) return new Assign(frame.name(row.result), tree.expressions.add(value));
         let fields = new IdList<Initializer>();
         for (let i: uint32 = 0; i < row.captures.count; i += 1) {

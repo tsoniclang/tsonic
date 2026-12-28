@@ -4,7 +4,7 @@ import { type ActionId, ByFlag, EndRemaining, IfReady, Install, Lose, type Relea
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { Uint32Vector } from "@base/identity/uint32-vector";
-import { type Verified, neverFails } from "@core/bodies/verified";
+import type { Verified } from "@core/bodies/verified";
 import { Value, Raising, ClosingBody } from "@core/bodies/ways";
 import { Yield } from "@core/operations/control";
 import { Edge } from "@core/bodies/edge";
@@ -126,7 +126,7 @@ export class Ending {
     // Only the operation's own error can take the short path. A failed end,
     // saved exit or flag update still needs the checked statements.
     propagates(ids: IdList<Start>): boolean {
-        if (ids.count() !== 1 || this.frame.waits || this.frame.yields || this.code.effect().same(neverFails)) return false;
+        if (ids.count() !== 1 || this.frame.waits || this.frame.yields || !this.frame.layout.selection.failures.body(this.frame.uses.body)) return false;
         const id = ids.at(0);
         const start = this.code.start(id);
         if (!is<Edge>(start.site) || start.waiting !== null || start.closing !== null) return false;
@@ -154,6 +154,8 @@ export class Ending {
         for (let i: uint32 = 0; i < ids.count(); i += 1) {
             const id = ids.at(i);
             const start = this.code.start(id);
+            const waiting = start.waiting;
+            if (waiting !== null && !tree.saved(this.frame.uses.body, waiting.position)) continue;
             const answer = this.code.answer(id);
             if (!is<Possible>(answer)) throw new Error("Impossible start in Rust block");
             const to = this.code.route(answer.route).to;
@@ -296,7 +298,7 @@ export class Ending {
             const resume = this.code.waiting(to.waiting).resume;
             return this.route(tree, resume, new Position(this.code.arrival(id), false, null, false), out);
         }
-        if (is<Finalizer>(to)) out.append(tree.addStatement(save(this.code, to.waiting)));
+        if (is<Finalizer>(to)) out.append(tree.pause(this.frame.uses.body, save(this.code, to.waiting)));
         else if (is<AfterLoop>(to)) out.append(tree.addStatement(exitLoop(to.loop.position)));
         else if (is<LoopStep>(to)) {
             if (!fallsThrough(this.code, this.frame, start, to.loop.position)) out.append(tree.addStatement(nextIteration(to.loop.position)));
@@ -311,7 +313,7 @@ export class Ending {
             const result = to.result;
             const value = is<Value>(result) ? this.result(tree, result) : null;
             if (this.frame.waits || this.frame.yields) out.append(tree.addStatement(new Finish(value, false, false)));
-            else out.append(tree.addStatement(new Return(value, !this.code.effect().same(neverFails), false)));
+            else out.append(tree.addStatement(new Return(value, this.frame.layout.selection.failures.body(this.frame.uses.body), false)));
         } else if (is<Stop>(to)) this.stop(tree, out);
         else throw new Error("Unknown destination");
     }

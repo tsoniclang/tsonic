@@ -61,7 +61,7 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
     if (is<Id<InstanceKey>>(id)) {
         const row: borrow<Instance> = program.instance(id);
         const symbol = program.attributes.find(row.origin, attrCname);
-        if (symbol !== null && (row.form.waits || row.form.yields || !row.code.effect().same(neverFails) || !compatible(program, row.signature))) {
+        if (symbol !== null && (row.form.waits || row.form.yields || layout.selection.failures.body(id.position) || !compatible(program, row.signature))) {
             return new Refusal("RUST_ATTRIBUTE", "Rust cname requires a synchronous, infallible C-compatible signature", siteOf(program, symbol.site));
         }
         const source = new Source(layout.routines.at(id), row.signature, row.origin, row.code, null);
@@ -150,7 +150,8 @@ function routineEffects(tree: mut<Tree>, program: Program, instance: Source, fra
     const suspended = frame.waits || frame.yields;
     const inline = instance.signature.receiver && !suspended && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
     const contract = instance.captures !== null || callerLoan(program, frame.layout, instance.signature, suspended);
-    return new Effects(!frame.yields && !instance.code.effect().same(neverFails), new Convention(frame.waits, frame.yields, contract, frame.uses.callsSelf(), usesAcknowledgement(tree, first)), attributes, inline, frame.layout.rounds.producer(frame.uses.body));
+    const fails = frame.waits ? !instance.code.effect().same(neverFails) : frame.layout.selection.failures.body(frame.uses.body);
+    return new Effects(!frame.yields && fails, new Convention(frame.waits, frame.yields, contract, frame.uses.callsSelf(), usesAcknowledgement(tree, first)), attributes, inline, frame.layout.rounds.producer(frame.uses.body));
 }
 
 function roundSlot(tree: mut<Tree>, source: uint32, variable: Parameter, pending: boolean): void {
