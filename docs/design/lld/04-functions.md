@@ -233,6 +233,8 @@ Each interface has the same number and pointer convention. Example with two loca
 
 [Ordinary control and results](../lowering.md#5-ordinary-control-and-results-6-r5-r6-r13) governs the direct return, native loop guard, match, known alternatives and a single return through a finalizer. The explicit forms below apply where additional work requires them.
 
+[Lowering §18](../lowering.md#18-ordered-cases-from-the-shared-choice-proof-6) owns selection of a native match from the shared ordered choice query. Keep branch bindings and failure routes in the ordinary body writer.
+
 | Operation | Mojo |
 | --- | --- |
 | `Choose` | With only one possible edge, evaluate the condition once and enter that arm unconditionally with its projected work. Otherwise use `if` and `else`. Two values with shared placement permission can use a conditional expression, `and` or `or` |
