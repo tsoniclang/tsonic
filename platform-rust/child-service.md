@@ -15,3 +15,31 @@ pre_exec from becoming a no-op with close-on-exec still set. Hold
 the fresh File until spawn completes or fails. Check source 3, an
 occupied 4, a bad descriptor, exhaustion and visibility after exec.
 Check the borrowed source still works after the duplicate closes.
+
+## Launch and publication
+
+Keep one plan shape parametrized by the channel type. Use Endpoint for
+the native and service endpoint readers and int32 for the descriptor
+reader. Move the lists when preparing the numbered request. Acquire
+one lease on an optional endpoint and keep it through start. The
+descriptor caller already holds that lease. The shared spawn code
+duplicates the channel once and owns all pipes until spawn succeeds.
+
+Construct the reaping owner immediately upon receiving the child id,
+before acquiring the exit monitor. Pair that owner with the pid, exit
+file and optional parent ends of the pipes. The native launch converts
+those files to endpoints directly. A service Handle owns the reaper
+and a mutex containing the unclaimed files. Store that entire Handle
+under its release guard. Publishing this token must succeed before
+any descriptor can escape. An abandoned Handle closes all remaining
+files and runs the existing reaper. A loan for a signal or a status
+read delegates to the same child as the native form.
+
+Take all the files out of the mutex together. Reject a second take.
+For service endpoints use the same endpoint conversion as the native
+path. The fixed reply publishes all new tokens together. For descriptor
+transfer check the exact fixed reply capacity and obtain the files
+before extracting any numbers. The remaining operations only hand
+over owned files and write fixed fields. No new lease, lookup or
+allocation is needed after the first extraction. The two forms cannot
+both claim the same launch.

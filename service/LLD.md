@@ -290,6 +290,29 @@ transfer the consumer immediately protects all fresh numbers before
 installing any endpoint. On failure dispose every unpublished owner,
 including the service state. Never detach a service endpoint.
 
+### Child readers
+
+The installed child_process/system and transfer modules each export
+startChild, Plan and Launch. Both use the same Handle, signalChild
+and reapChild. Put the endpoint plan and its conversion to a numbered
+request in shared source. Borrow the input channel under a live lease
+through launch. The transfer caller lends its number directly.
+
+The private bridge/child begin takes a numbered plan and returns a
+single guarded Handle. The local reader holds this owner while one
+second operation claims the five output fields. ports returns endpoint
+tokens and numbers returns descriptors. Publish the assembled Launch
+by moving the handle into it. An exception ends the local owner. A
+release hook only retires the Handle, never waits for a running child
+when the reaper can start. The reaper owns abandoned children.
+Derive the thread for begin, retirement, ports and numbers from
+startChild and the other two operations from their names.
+
+Run each form with a known small child. Check exit status, pipes,
+missing executable, channel inheritance and a second attempt to claim
+the ports or collect an exit. Exercise abandonment and a signal while
+the child is alive. Check invalid reply sizes before dispatch.
+
 ### Watch and parent readers
 
 Select one watch open and one poll on the same WatchState table.
