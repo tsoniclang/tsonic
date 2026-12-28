@@ -45,12 +45,12 @@ export function lookup(number: uint32): Account {
         const program = record[0].pw_shell;
         if (name === null || directory === null) throw new Error("Incomplete account record");
         const start = unsafe(() => address<uint8>(buffer.slice(0)));
-        const username = readText(buffer.slice(), start, name);
-        const home = readText(buffer.slice(), start, directory);
-        const shell = program === null ? null : readText(buffer.slice(), start, program);
+        const username = readText(buffer.slice(0), start, name);
+        const home = readText(buffer.slice(0), start, directory);
+        const shell = program === null ? null : readText(buffer.slice(0), start, program);
         return {
             username, uid: int64(record[0].pw_uid), gid: int64(record[0].pw_gid), home,
-            shell: shell === "" ? null : shell
+            shell: shell === null || shell === "" ? null : shell
         };
     }
 }
