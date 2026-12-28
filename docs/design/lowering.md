@@ -806,3 +806,39 @@ result or supply a fresh executor to adapt it.
 
 Check an observable nonthrowing drop with more than one strong owner,
 a surviving weak pointer and an upgrade both before and after release.
+
+### 32.3. An end that can fail or needs the current executor
+
+For a nonrecursive structure with an explicit end outside §32.2,
+generate one cell and one strong handle per closed payload. Store
+an atomic UInt64 count and an Optional of that payload together
+in the cell. Allocate it once with ArcPointer. The strong handle
+owns one such pointer. The weak observer is a pointer to that same
+cell with no claim on the payload. Native pointer ownership keeps
+the cell alive during each operation, even after the payload leaves.
+The cell's destructor consumes the empty optional. The strong handle
+requires an explicit end.
+
+1. Construction transfers the initialized payload and starts the
+   count at one. Moving a handle transfers a claim. Downgrading copies
+   only the pointer to the cell. Read through the immutable pointer
+   while the caller holds a strong claim.
+2. A copy and a weak upgrade use the same operation. Load the count.
+   Return false at zero. Stop on the maximum before adding. Otherwise
+   compare and exchange the observed value for its successor. Retry
+   with the observed value returned on a miss. Only success creates
+   another strong handle. A failed upgrade returns absence. A failed
+   acquisition from a live strong handle signals a broken invariant.
+3. Each consuming end subtracts one exactly once. Only the transition
+   from one to zero takes the payload. Use the public atomic
+   operations with sequential consistency. Zero cannot be raised
+   again. The count protects the lifetime, never writes to the value.
+4. End the moved payload with the original release plan and executor.
+   Its cell is already empty. A failure travels out on the normal
+   failure route, without a second end. A surrounding work list
+   consuming a handle uses the same method. A recursive group needs
+   its own traversal and cannot be treated as a standalone callback.
+
+Check a copy, an upgrade holding the last claim, expiration after
+failure, a cleanup that uses the executor and survival of an observer
+past the cell's last payload. Use only public library operations.
