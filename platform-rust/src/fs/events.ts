@@ -1,7 +1,7 @@
+import { cString, decodeUtf8 } from "../text";
 import { unsafe } from "lang:unsafe";
 import { File, OpenOptions } from "std::fs";
 import { Error as IoError } from "std::io";
-import { CString } from "std::ffi";
 import { size_of, zeroed } from "std::mem";
 import {
     read, inotify_init1, inotify_add_watch, inotify_rm_watch, kqueue, fcntl, kevent_,
@@ -34,7 +34,7 @@ export function notifications(): File {
 
 export function subscribe(fd: int32, path: string, directory: boolean, root: boolean): Subscription {
     if (linux()) {
-        const text = new CString(path.toBytes());
+        const text = cString(path);
         let mask = IN_ATTRIB | IN_MODIFY | IN_MOVE_SELF | IN_DELETE_SELF;
         if (!root) mask |= IN_DONT_FOLLOW;
         if (directory) mask |= IN_ONLYDIR | IN_CREATE | IN_DELETE | IN_MOVED_TO | IN_MOVED_FROM;
@@ -76,9 +76,7 @@ function eventName(bytes: uint8[], start: uint32, end: uint32): string {
     let last = start;
     while (last < end && bytes[last] !== 0) last += 1;
     if (last === end) throw new Error("EIO: Unterminated filesystem event");
-    const text = string.fromBytes(bytes.slice(start, last));
-    if (text === null) throw new Error("EINVAL: Filesystem event name is not UTF-8");
-    return text;
+    return decodeUtf8(bytes.slice(start, last), "EINVAL: Filesystem event name is not UTF-8");
 }
 
 export function nextEvent(fd: int32): Event | null {

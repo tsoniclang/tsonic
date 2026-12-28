@@ -1,3 +1,4 @@
+import { cString } from "./text";
 import { unsafe } from "lang:unsafe";
 import {
     metadata, symlink_metadata, Metadata, read_link, read_dir, FileType,
@@ -5,7 +6,6 @@ import {
     File, OpenOptions, Permissions, set_permissions
 } from "std::fs";
 import { chown, lchown, symlink } from "std::os::unix::fs";
-import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import { access, statfs_, utimensat, statfs, timespec, AT_FDCWD, AT_SYMLINK_NOFOLLOW, O_SYNC } from "libc";
@@ -76,8 +76,8 @@ export function directoryEntries(path: string): Entries {
         const name = entry.file_name();
         const text = name.as_os_str().to_str();
         if (text === null) throw new Error("Directory entry is not valid UTF-8");
-        names.add(text);
-        kinds.add(kind(entry.file_type()));
+        names.push(text);
+        kinds.push(kind(entry.file_type()));
     }
     return { names: move(names), kinds: move(kinds) };
 }
@@ -126,7 +126,7 @@ export function changeMode(file: string | Endpoint, mode: uint32): void {
 }
 
 export function accessPath(path: string, mode: uint32): void {
-    const name = new CString(path.toBytes());
+    const name = cString(path);
     if (unsafe(() => access(name, int32(mode))) < 0) throw IoError.last_os_error();
 }
 
@@ -147,7 +147,7 @@ function fileTime(seconds: int64, nanos: int64, sample: int64): timespec {
 }
 
 export function changeTimes(path: string, times: int64[4], follow: boolean): void {
-    const name = new CString(path.toBytes());
+    const name = cString(path);
     const sampled = (times[0] === 0 && times[1] === -1) || (times[2] === 0 && times[3] === -1);
     const sample: int64 = sampled ? now(true) : 0;
     const pair: timespec[2] = [fileTime(times[0], times[1], sample), fileTime(times[2], times[3], sample)];
@@ -156,7 +156,7 @@ export function changeTimes(path: string, times: int64[4], follow: boolean): voi
 }
 
 export function fileSystemNumbers(path: string): int64[7] {
-    const name = new CString(path.toBytes());
+    const name = cString(path);
     // The statfs output contains only integer fields and fixed buffers.
     let value = unsafe(() => zeroed<statfs>());
     if (unsafe(() => statfs_(name, value)) < 0) throw IoError.last_os_error();

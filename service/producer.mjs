@@ -17,12 +17,23 @@ const records = {
     "process/native": ["Terminal"]
 };
 
+// Both native consumers and the Rust executable use these common owners.
+function owner(module, name) {
+    if (module === "bridge/child") return "common:child_process/bridge";
+    if (module === "bridge/watch") return "common:fs/bridge";
+    if (module === "process" && ["fileMask", "releaseSignal"].includes(name)) return "common:process/host";
+    if (module === "os" && ["vmPages", "nativeCpus", "networkSnapshot"].includes(name)) return "common:os/host";
+    return "platform:" + module;
+}
+
 function signalSource(module) {
-    const result = module === "process" ? "Endpoint" : "int32";
+    const descriptor = module === "bridge/signal";
+    const subscribe = descriptor ? "signalDescriptor" : "signalSource";
+    const result = descriptor ? "int32" : "Endpoint";
     return [
         'import { nativeCode } from "common:process/native-code";',
-        'import { signalSource as subscribe } from "platform:' + module + '";',
-        ...(module === "process" ? ['import { Endpoint } from "platform:io";'] : []),
+        'import { ' + subscribe + ' as subscribe } from "common:process/host";',
+        ...(descriptor ? [] : ['import { Endpoint } from "platform:io";']),
         'export function signalSource(number: int32): ' + result + ' {',
         '    return subscribe(number, nativeCode);',
         '}'
@@ -32,12 +43,24 @@ function signalSource(module) {
 function source(module, names) {
     const lines = [];
     for (const name of records[module] ?? []) {
-        lines.push('import type { ' + name + ' as Shape' + name + ' } from "platform:' + module + '";');
+        lines.push('import type { ' + name + ' as Shape' + name + ' } from "' + owner(module, name) + '";');
         lines.push('export type ' + name + ' = Shape' + name + ';');
     }
-    const direct = names.filter(name => name !== "signalSource");
-    if (direct.length) lines.push('export { ' + direct.join(", ") + ' } from "platform:' + module + '";');
-    if (names.includes("signalSource")) lines.push(...signalSource(module));
+    const groups = new Map();
+    for (const name of names) {
+        if (name === "signalSource") {
+            lines.push(...signalSource(module));
+        } else if (module === "bridge/transfer" && name === "watchPort") {
+            lines.push('export { watchDescriptor as watchPort } from "common:fs/bridge";');
+        } else {
+            const path = owner(module, name);
+            if (!groups.has(path)) groups.set(path, []);
+            groups.get(path).push(name);
+        }
+    }
+    for (const [path, group] of groups) {
+        lines.push('export { ' + group.join(", ") + ' } from "' + path + '";');
+    }
     return lines.join("\n") + "\n";
 }
 

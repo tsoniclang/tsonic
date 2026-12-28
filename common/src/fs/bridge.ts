@@ -1,7 +1,8 @@
-import { Endpoint } from "../io";
-import { Watch, WatchRecord, watchOpen as register, watchNext as poll } from "../fs/watch";
+import type { Endpoint } from "platform:io";
+import { duplicateDescriptor } from "platform:bridge/transfer";
+import { Watch, type WatchRecord, watchOpen as register, watchNext as poll } from "./source";
 
-export type { WatchRecord } from "../fs/watch";
+export type { WatchRecord } from "./source";
 
 export class WatchState {
     readonly source: Watch;
@@ -14,6 +15,10 @@ export function watchOpen(path: string, name: string, recursive: boolean): Watch
 }
 
 export function watchPort(state: WatchState): Endpoint { return state.source.port; }
+
+export function watchDescriptor(state: WatchState): int32 {
+    return duplicateDescriptor(state.source.port);
+}
 
 export function watchNext(state: WatchState): WatchRecord | null {
     return poll(state.source);

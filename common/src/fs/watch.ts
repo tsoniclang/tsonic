@@ -7,7 +7,7 @@ import { drop } from "lang:classes";
 import { close, type Endpoint } from "platform:io";
 import { readyWhile } from "../executor/broker";
 import { uncaught } from "../tasks";
-import { type Watch as Source, watchOpen, watchNext } from "platform:fs/watch";
+import { type Watch as Source, watchOpen, watchNext } from "./source";
 import { checkPath } from "./validate";
 
 export type Observation = { kind: string, name: string };

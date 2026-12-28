@@ -1,7 +1,6 @@
 import { openFile } from "../fs";
-import { acquire, file as leasedFile } from "../io";
+import { acquire, file as leasedFile, type Endpoint } from "../io";
 import { acceptParent } from "../system/context";
-import { WatchState } from "./watch";
 
 // These results cross a checked fixed reply before either file has an Endpoint.
 export function open(path: string, flags: uint32, mode: uint32): int32 {
@@ -9,8 +8,8 @@ export function open(path: string, flags: uint32, mode: uint32): int32 {
     return move(file).into_raw_fd();
 }
 
-export function watchPort(state: WatchState): int32 {
-    const lease = acquire(state.source.port);
+export function duplicateDescriptor(port: Endpoint): int32 {
+    const lease = acquire(port);
     const file = leasedFile(lease).try_clone();
     return move(file).into_raw_fd();
 }
