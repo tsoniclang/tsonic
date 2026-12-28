@@ -410,3 +410,35 @@ verify the three result forms and the memory and CPU records. Keep the
 operating system's network interface names, address order and optional
 scope. Test a known account, a priority read, and a non-ASCII watch
 name in the same package.
+
+## Build of the service for the common run
+
+Use `node service/build.mjs RUST_DIRECTORY NEW_DIRECTORY` once per
+system. Use the Rust checkout prepared against the final shared compiler
+and JavaScript bootstrap. All Tsonic libraries for this build come from
+the checkout containing this script. Start with a new directory. Stop
+if a command fails. Never fill a missing output from a previous run.
+
+1. Stage the Rust command with the host reader using `stageCommand`.
+   Compile it with the JavaScript command resolved by the Rust checkout.
+   Use that same checkout's shared launcher to stage the Rust package
+   metadata and its built runtime. Keep the normal package dependencies.
+2. Create the producer from `selection.mjs`. Install common and the Rust
+   platform under the producer. Keep the platform crate with its lockfile
+   there. Run the staged command in the producer. Its manifest, emitted
+   Rust and checked host graph are the only inputs to the native build
+   and the readers for this run.
+3. Use the same export validation, binding table and packaging operations
+   as release staging. For this run select only the current supported
+   system. Compile the prepared crate once with Cargo in locked, offline
+   release mode. Use the Cargo artifact messages to pack both native files
+   and the generated source. Do not widen the language imports.
+4. Give the Rust runner the producer and the installed platform. Give
+   C# and Mojo the same generated `@tsonic/service` directory. Report
+   these paths, the selected system and the library paths together only
+   after successful packaging. Keep the producer graph available for
+   comparison. Full release staging still requires both system pairs.
+
+For the final common run, build from the selected revisions and run all
+three clients against those outputs. Compare the entry selection and
+the archive loaded by the two consumers. Do not stage into the checkout.
