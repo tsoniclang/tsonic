@@ -10,9 +10,9 @@ import { Unsafe } from "lang:unsafe";
 attr(native({ binds: NativeAllocation, category: "handle", identity: true, types: [{ takes: "any", storage: "stored" }, { takes: "any", storage: "stored" }] }), {
     constructor: native({ thread: "any", fails: true, reenters: false,
         requires: { text: "Arrange one take followed by one release. Keep both owners independently valid." } }),
-    header: native({ receiver: { escapes: "result" }, thread: "any", fails: false, reenters: false,
+    header: native({ thread: "any", receiver: { escapes: "result" }, fails: false, reenters: false,
         requires: { text: "Keep the header live and unchanged throughout the loan." } }),
-    value: native({ receiver: { escapes: "result" }, thread: "any", fails: false, reenters: false,
+    value: native({ thread: "any", receiver: { escapes: "result" }, fails: false, reenters: false,
         requires: { text: "Keep the initialized payload live and unchanged throughout the loan." } }),
     take: native({ thread: "any", fails: false, reenters: false,
         requires: { text: "Take the live payload exactly once after its last loan. Leave the header live." } }),
