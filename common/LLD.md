@@ -1695,9 +1695,19 @@ spelling and a privileged version of a public operation play no role.
   in LLD-channels. A send owns T up to admission. Release only after
   unlocking. A wait never suspends with a guard. Process slots return
   Arc. Executor and thread slots return Rc. Keep common types out of
-  platform:loop. A slot there stores a generic clonable owner, serializes
-  its factory, then clones after publication and release of the registry
-  lock. threads.ts chooses the owner at each public scope overload. Use exactly one owner per
+  platform:loop. The provider reserves a slot per closed type and scope.
+  Dropping an uncommitted reservation aborts initialization and wakes
+  waiters. Publication consumes the reservation once without failure.
+  Store only an Allocation identity and one ets cleanup job. Clone the
+  stored owner in threads/slot.ts after lookup or publication. Run each
+  cleanup in reverse publication order when its scope ends.
+  threads/jobs.ts sends a one-shot job with no result to the provider.
+  A failed start leaves cleanup with ets. The job publishes its outcome
+  in an Arc over an exclusive cell. A join consumes the native handle
+  before taking that outcome. Detaching leaves the final owner to end it.
+  Pooled work uses the same result path. Attribute waits and callbacks
+  to the caller's executor. TimerHandle owns ref, unref and revocation.
+  A native service never takes on the destruction of a user value. Use exactly one owner per
   delivery and per registration in tasks.ts, tasks.rust.ts, tasks.mojo.ts,
   tasks/subscription.ts, tasks/completion.ts, timers.ts, timers/handles.ts,
   timers/wait.ts and timers/wait.csharp.ts. The executor files broker.ts,
