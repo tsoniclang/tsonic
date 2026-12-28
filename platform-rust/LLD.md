@@ -711,3 +711,10 @@ The former owns the mutex and permanent pipe ends. The latter keeps one
 Mach host port for the VM snapshot and per-processor tick counts. Keep
 sysctl for physical memory, boot time, processor model and frequency.
 Verify runtime selection and the lifetime across two executors.
+
+#### Process slot bounds
+
+Require both Sendable and Shareable on T. A process slot can outlive
+its creator and lend the shared value to another thread. Initialize
+synchronously on the winning thread. Reject recursion on that thread
+before waiting. Drop a failed attempt and permit a later retry.
