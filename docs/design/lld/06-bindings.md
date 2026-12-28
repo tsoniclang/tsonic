@@ -234,8 +234,8 @@ are identical. A standard endpoint requires an arm for SafeFileHandle
 when its projection is reached. Accept the exact framework Socket and
 SafeFileHandle declarations, separately or together. Do not infer a
 platform contract from a source name, an interface or IDisposable.
-A service resource requires its own proved release and readiness
-operations. Reject an arm whose operations have not been established.
+Every transferred descriptor is a socket or a file, including a pipe,
+child channel and watcher. No service token reaches this boundary.
 
 Adopt the managed handle once. Retain a single cell for the life of
 the resource. Project a direct loan to that cell or a UnionLoan with
@@ -247,3 +247,11 @@ exactly once after the last lease, outside the lock, even when release
 throws. A lease cannot release twice. A later close has no effect.
 The ordinary generated owner cleanup covers a failed or cancelled use.
 A descriptor projection must preserve its lease for the entire use.
+
+A lease takes a SafeHandle reference under admission. Release it once
+before dropping the lease count, even on a failed callback or cancelled
+use. Only the checked io.descriptor projection reads the Unix descriptor
+from that handle. Its signed 32-bit value is valid through this lease,
+never transferred or used to construct another owner. A failed reference
+acquisition publishes no lease. The link must prove the payload from
+framework metadata and reject an incompatible source declaration.
