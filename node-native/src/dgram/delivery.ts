@@ -44,7 +44,7 @@ function report(owner: Weak<Endpoint>, error: Error): void {
 
 function active(owner: Weak<Endpoint>, socket: Port): boolean {
     const endpoint = owner.upgrade();
-    return endpoint !== null && !endpoint.value.closed.load() && endpoint.value.current() === socket;
+    return endpoint !== null && !endpoint.value.closed.load() && socket.matches(endpoint.value.current());
 }
 
 async function receive(owner: owned<Weak<Endpoint>>, socket: Port): Task<void> {
