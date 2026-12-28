@@ -37,7 +37,7 @@ function storage(out: mut<Writer>, tree: Tree, row: Instruction, op: Storage, pr
     const end = is<End>(a);
     if (end) {
         if (row.element.policy === 2) out.text("tsonic_runtime::TryRelease::try_release(");
-        else out.text(row.element.policy === 1 ? "tsonic_runtime::Release::release(" : "drop(");
+        else out.text(row.element.policy === 1 ? "tsonic_runtime::Release::release(" : "{ let _ = ");
     }
     const raw = !out.access && !is<Allocate | Capacity | Put | Free>(a);
     if (raw) out.text("unsafe { ");
@@ -55,7 +55,8 @@ function storage(out: mut<Writer>, tree: Tree, row: Instruction, op: Storage, pr
     }
     argumentsTo(out, tree, row, false);
     if (raw) out.text(" }");
-    if (end) out.text(row.element.policy === 2 && propagate ? ")?" : ")");
+    if (end && row.element.policy === 0) out.text("; }");
+    else if (end) out.text(row.element.policy === 2 && propagate ? ")?" : ")");
 }
 
 function cell(out: mut<Writer>, tree: Tree, row: Instruction, op: Interior): void {
@@ -93,7 +94,7 @@ function word(out: mut<Writer>, tree: Tree, row: Instruction, op: Atomic): void 
 function shrink(out: mut<Writer>, row: Instruction): void {
     if (row.element.policy === 2) out.text("tsonic_runtime::remember(&mut ts0_result, tsonic_runtime::TryRelease::try_release(ts0_item));");
     else if (row.element.policy === 1) out.text("tsonic_runtime::Release::release(ts0_item);");
-    else out.text("drop(ts0_item);");
+    else out.text("let _ = ts0_item;");
 }
 
 function resize(out: mut<Writer>, tree: Tree, row: Instruction, propagate: boolean): void {
@@ -134,7 +135,8 @@ function list(out: mut<Writer>, tree: Tree, row: Instruction, op: ListAction, pr
     if (is<Reserve>(a)) {
         out.text("{ let (ts0_items, ts0_extra) = ");
         argumentsTo(out, tree, row, false);
-        return out.text("; ts0_items.try_reserve(ts0_extra as usize).unwrap_or_else(|_| std::process::abort()) }");
+        out.text("; let ts0_total = tsonic_runtime::list::count(ts0_items.len()).checked_add(ts0_extra)");
+        return out.text(".unwrap_or_else(|| std::process::abort()); tsonic_runtime::list::reserve(ts0_items, ts0_total) }");
     }
     const check = is<Remove | Swap>(a);
     const policy = row.element.policy;
@@ -145,8 +147,12 @@ function list(out: mut<Writer>, tree: Tree, row: Instruction, op: ListAction, pr
     else if (is<Remove>(a)) out.text("tsonic_runtime::list::remove");
     else if (is<Swap>(a)) out.text("tsonic_runtime::list::exchange");
     else if (is<Clear>(a)) {
-        if (policy === 2) out.text("tsonic_runtime::list::clear_try");
-        else out.text(policy === 1 ? "tsonic_runtime::list::clear_releasing" : "Vec::clear");
+        if (policy === 0) {
+            out.text("{ for _ts0_item in (");
+            input(out, tree, row, 0);
+            return out.text(").drain(..).rev() {} }");
+        }
+        out.text(policy === 2 ? "tsonic_runtime::list::clear_try" : "tsonic_runtime::list::clear_releasing");
     } else return resize(out, tree, row, propagate);
     argumentsTo(out, tree, row, check);
     if (propagate && (check || (is<Clear>(a) && policy === 2))) out.text("?");

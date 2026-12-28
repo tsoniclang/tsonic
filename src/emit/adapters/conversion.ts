@@ -1,3 +1,5 @@
+import { caller, callerArgument } from "../../machine/driver.js";
+import type { CallbackExecutor } from "@source/facts";
 import { optionalPayload } from "@program/types/type-contents";
 import { CallbackInput, invokeCallback } from "./callback.js";
 import { initializer } from "../types/packing.js";
@@ -87,12 +89,14 @@ function outgoing(tree: mut<Tree>, value: Id<Expression>, form: string, type: Ty
 }
 
 export class Side implements ImplicitlyCopyable {
+    executor: CallbackExecutor | null;
     readonly id: TypeId;
     readonly type: Type;
     readonly input: boolean;
     readonly temporary: boolean;
     readonly close: string | null;
     constructor(id: TypeId, type: Type, input: boolean, temporary: boolean, close: string | null) {
+        this.executor = null;
         this.close = close;
         this.temporary = temporary;
         this.id = id;
@@ -190,7 +194,7 @@ function rawAddress(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: 
 export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, text: string, side: Side): Id<Expression> | null {
     if (side.input && (text === "Fn" || text === "FnOnce" || text === "FnMut")) {
         const direct = createList<string>();
-        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", direct));
+        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", direct, side.executor));
     }
     if (text === "raw-address" || text === "raw-const" || text === "raw-output" || text === "raw-result" || text === "raw-constant") {
         return rawAddress(tree, forms, value, text, side);
@@ -207,7 +211,7 @@ export function convert(tree: mut<Tree>, forms: Forms, value: Id<Expression>, te
     const items = children(text, at + 1);
     if (rowCount(items) === 0) return null;
     if (side.input && (spelling === "Fn" || spelling === "FnOnce" || spelling === "FnMut")) {
-        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", items));
+        return callback(tree, forms, side.id, new CallbackInput(value, side.type.name !== "&", items, side.executor));
     }
     if (spelling === "tuple" || spelling === "range") return product(tree, forms, value, side, new Parts(items, spelling === "range"));
     if (rowCount(items) !== 1) return null;
@@ -340,6 +344,15 @@ function callback(tree: mut<Tree>, forms: Forms, type: TypeId, input: CallbackIn
         const part = argument(tree, forms, variable, conversion, new Side(field, expected, false, true, null));
         if (part === null) return null;
         args.append(part);
+    }
+    const source = input.executor;
+    const needs = forms.layout.selection.needsExecutorValue(type);
+    if (source !== null && !source.fresh) {
+        const receiver = caller(tree);
+        names.append(receiver);
+        if (needs) args.append(tree.read(receiver));
+    } else if (needs && source === null) {
+        callerArgument(tree, args);
     }
     const local = tree.bindings.add(new Binding(0, "callback", false, null));
     const call = invokeCallback(tree, local, input.owned, args);

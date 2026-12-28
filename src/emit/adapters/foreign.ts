@@ -218,7 +218,9 @@ function argumentsOf(tree: mut<Tree>, forms: Forms, id: ExternalId, links: Links
             argumentsList.append(variable);
             continue;
         }
-        const value = convert(tree, forms, variable, links.conversion(link, i), new Side(input.type, type, true, !lendsInput(program, signature, i), null));
+        let side = new Side(input.type, type, true, !lendsInput(program, signature, i), null);
+        side.executor = external.rules.input(i).executor;
+        const value = convert(tree, forms, variable, links.conversion(link, i), side);
         if (value === null) return new Refusal("RUST_LINK", "Input conversion does not match the declared Rust parameter", site);
         argumentsList.append(value);
     }

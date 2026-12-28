@@ -1,3 +1,4 @@
+import type { CallbackExecutor } from "@source/facts";
 import type { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import type { borrow, mut } from "@platform/core";
@@ -11,7 +12,10 @@ export class CallbackInput {
     readonly owned: boolean;
     readonly conversions: borrow<List<string>, conversions>;
 
-    constructor(source: Id<Expression>, ownedValue: boolean, conversions: List<string>) {
+    readonly executor: CallbackExecutor | null;
+
+    constructor(source: Id<Expression>, ownedValue: boolean, conversions: List<string>, executor: CallbackExecutor | null) {
+        this.executor = executor;
         this.source = source;
         this.owned = ownedValue;
         this.conversions = conversions;

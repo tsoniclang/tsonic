@@ -167,10 +167,14 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         }
     }
     const selected = frame.layout.selection;
-    if (frame.layout.executorType !== null && is<Id<InstanceKey>>(target) &&
+    if (is<Id<InstanceKey>>(target) &&
         selected.needsExecutor(selected.bodies.instance(target))) callerArgument(tree, args);
+    if (is<ValueTarget>(target)) {
+        const value = callableType(program, code, target.callee);
+        if (value !== null && selected.needsExecutorValue(value)) callerArgument(tree, args);
+    }
     if (is<Id<ExternalKey>>(target) && externalExecutor(selected.driver, program, target)) {
-        if (frame.layout.executorType === null) return null;
+        if (selected.driver.executor === null) return null;
         callerArgument(tree, args);
     }
     return move(args);

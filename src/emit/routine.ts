@@ -204,9 +204,6 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
         if (is<CaptureSlot>(role) && receiver !== null) captureField(tree, statements, receiver, role, binding);
     }
     if (!parametersOf(tree, forms, frame, instance, inputs)) return internal("input representation", place);
-    if (layout.selection.needsExecutor(bodyId) && layout.executorType !== null) {
-        if (callerParameter(tree, layout, inputs) === null) return internal("executor parameter", place);
-    }
     const refused = writeBody(tree, program, frame, instance.code, statements);
     if (refused !== null) return refused;
     const effects = routineEffects(tree, program, instance, frame, first);
@@ -316,7 +313,8 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
         }
         inputs.append(tree.parameters.add(new Parameter(frame.name(slot), type)));
     }
-    return true;
+    if (!frame.layout.selection.needsExecutor(frame.uses.body)) return true;
+    return callerParameter(tree, frame.layout, inputs) !== null;
 }
 
 function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, instance: Source, layout: Layout, body: uint32): Id<Binding> | null {

@@ -1,3 +1,4 @@
+import { executorReference } from "../../machine/driver.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import type { PairIndex } from "@base/identity/pair-index";
@@ -18,6 +19,11 @@ export function arrow(tree: mut<Tree>, forms: Forms, id: TypeId): boolean {
         const type = contentType(tree, forms, input, access, !lends(forms.program.types.resultBinding(id), false, i));
         if (type === null) return false;
         inputs.append(tree.types.add(type));
+    }
+    if (forms.layout.selection.needsExecutorValue(id)) {
+        const executor = executorReference(tree, forms.layout);
+        if (executor === null) return false;
+        inputs.append(tree.types.add(executor));
     }
     const access = forms.program.types.resultBinding(id).access;
     const mode = access.read() ? readPassing : access.mutable() ? mutablePassing : ownedPassing;
