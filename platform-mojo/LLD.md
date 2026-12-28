@@ -170,3 +170,52 @@ and the final-link choice to the [time service](../host/LLD.md#6-single-director
 Keep seconds and nanoseconds separate. Preserve the two current-time
 requests through the boundary so the Rust supplier takes a single sample.
 Propagate failure, including a refused operation on the final link.
+
+## 9. Process, system and operating system
+
+Use the [process](../common/contracts/process.json), [system](../common/contracts/system/context.json)
+and [operating system](../common/contracts/os.json) contracts. The bindings
+in this section need the same pinned signature, source and separate
+safety checks as file operations. No thread or input permission follows
+from an import.
+
+### Native queries and changes
+
+* In `src/process.ts` call `std.os.abort` for immediate termination,
+  `std.os.chdir` for a change of directory and `std.os.env` for changes
+  of environment on the program thread. The shared client validates
+  keys and values before the native call. A false result of set or unset
+  is a failure. Set replaces even an empty value.
+* In `src/system/context.ts` read the variable once with `getenv`. A
+  single zero as the Mojo default distinguishes missing from empty. The
+  default is returned as a String without passing it to C. No native
+  environment value can contain a zero. Keep this API detail here.
+* Convert `std.sys.arg.argv` elements from the native static span into
+  owned strings in original order. Keep argument zero, empty arguments
+  and non-ASCII text. No native span escapes. The floor clock is the one
+  nanosecond observation. Shared code owns the other views of time.
+* `src/system/host.ts` reads `CompilationTarget.is_linux` for the target
+  of compilation. `src/os.ts` reads the architecture of the supported
+  64-bit x86 or ARM target and the logical processor count from
+  `num_logical_cores`. The running kernel's machine name requires its
+  own query. Shared code owns system names and tables.
+* Resolve user records with `std.pwd.getpwuid` or `getpwnam`. Project
+  name, ids, login shell and home from one owned native observation.
+  Keep account selection, defaults and individual field requests in the
+  common client. Effective identity and group queries need independent
+  native support. Wait for the common shape before supplying a record.
+
+### Services still open
+
+The common client owns the prepared child, validation, arguments,
+environment and stream choices. The [common child state](../common/LLD.md#child-process-collection)
+owns status, pipe ownership, limits, timeout policy and collection.
+Leave launch, wait, signal and stream operations open until a checked
+supplier supports them together. No shell conversion or dummy handle.
+
+Leave platform queries for memory bounds, credentials, process resources,
+streams, terminal dimensions and worker identity open until the
+corresponding provider exists. Keep policies and state in common.
+Check argument order, present empty and absent variables, retained
+account fields, forbidden key bytes, missing users and the shared
+child cases with the completed group.
