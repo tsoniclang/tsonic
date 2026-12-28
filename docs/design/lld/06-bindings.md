@@ -185,10 +185,10 @@ the selected archive with .so on Linux and .dylib on macOS. This is a
 producer convention during development, no new manifest property.
 Native AOT may link the static artifact directly if selected in future.
 
-Emit a private exact-entry DllImport for each reached link. Use fixed
-width CLR numbers and void. Project the declared byte slices through
-MemoryMarshal.GetReference and a blittable byte reference during the
-call only. Restrict lengths to the initialized extent before invoking
+Emit a private exact-entry DllImport for each reached link in the
+isolated ForeignCalls.cs file. Use fixed width CLR numbers and void.
+Obtain a blittable byte reference from Slice.Element(0) for nonempty
+ranges during the call only. Restrict lengths to the initialized extent before invoking
 native code. A zero range supplies a local dummy byte and count zero,
 never an element read. The managed interop stub keeps each actual
 reference fixed until return. Use one ref parameter for exclusive data,

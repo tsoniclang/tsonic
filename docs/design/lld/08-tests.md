@@ -460,6 +460,17 @@ exception. Pin this empty set in the test and verify the external row
 when the coordination document is mounted. The attribute in part 10
 does not use an unsafe context. Match it only at the exact printer
 site and on its isolated scalar bridge.
+
+Part 6 §17 permits the managed import attribute only for a checked
+package call. Limit it to one exact printer template and the complete
+generated/ForeignCalls.cs declaration file. Require an assembly-directory
+search, a generated library basename with its full digest, a validated C
+identifier, exact system calling convention, fixed-width scalar results
+or void and only numeric, in byte or ref byte inputs. Reject any additional
+code, widened parameter, other path or unapproved attribute. The call
+wrapper remains in ordinary checked output. Exercise the producer image
+with a scalar, a ticket and a restored error. Compile without unsafe
+blocks. This does not add any unchecked C# operation.
 Inspect helper sources, project switches and the C# implementations
 of libs, globals-csharp and node-csharp. Resolve the same provider roots
 as the project checks. Record each pending line with its relative file,
