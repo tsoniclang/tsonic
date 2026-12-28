@@ -212,6 +212,14 @@ function compareStandard(reader: mut<Reader>): string {
         checked = true;
     }
     if (!checked) throw new Error("missing rename");
+    const files: string[] = ["Metadata", "FileType", "OpenOptions"];
+    const traits = reader.select(".", "std::fs", files);
+    let selected = new Set<string>();
+    for (const item of traits.items) {
+        if (item.name !== "dev" && item.name !== "is_char_device" && item.name !== "custom_flags") continue;
+        if (!item.link.path.contains("std::os::unix::fs::") || !selected.add(item.name)) throw new Error(item.link.path);
+    }
+    if (selected.count !== 3) throw new Error("missing target trait");
     return error;
 }
 

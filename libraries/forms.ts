@@ -187,7 +187,7 @@ export class Forms {
             value.dependencies.add("alloc::ffi::c_str::CString");
             return move(value);
         }
-        const bytes = actual === "core::ffi::c_void";
+        const bytes = actual === "core::ffi::c_void" || actual === "core::ffi::primitives::c_char";
         let value = bytes ? direct("uint8", true) : this.read(target, "inner");
         if (!value.error.isEmpty) return move(value);
         if (value.conversion !== "direct" || value.text === "void") return missing("no exact pointer element for " + actual);

@@ -33,7 +33,10 @@ function methods(doc: Document, homes: Homes, inner: uint32, traits: mut<Map<uin
         if (j.get(j.get(impl, "for"), "borrowed_ref") !== 0) { continue; }
         const trait = j.get(impl, "trait");
         const inherent = j.kind(trait) === "null";
-        if (!inherent && nativePath(doc, trait) === "core::ops::drop::Drop") { continue; }
+        if (!inherent) {
+            const path = nativePath(doc, trait);
+            if (path === "core::ops::drop::Drop" || !homes.available(path)) continue;
+        }
         for (const ref of j.children(j.get(impl, "items"))) {
             const row = doc.item(j.text(ref));
             if (j.key(doc.inner(row)) !== "function") { continue; }
@@ -71,7 +74,7 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
         let member = new Item(lib.instance, spelling(name), path + suffix, lib.instance + "::" + owner.path);
         member.link.path = path;
         const forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
-        overload(member, forms, row);
+        overload(member, forms, row, false);
         const trait = traits.get(row);
         if (trait !== null) {
             if (trait.isEmpty) { member.reason = "the implementing trait is private"; }
@@ -305,17 +308,27 @@ function recordRanges(lib: mut<Library>, forms: mut<Forms>, home: Home, id: stri
             choices.add(move(combined));
         }
     }
+    const variadic = j.field(sig, "is_c_variadic") === "true";
+    if (variadic) choices.add([]);
     for (const positions of choices) {
         forms.ranges = new Set<uint32>();
-        let suffix = "#range";
+        let suffix = positions.count === 0 ? "" : "#range";
         for (const position of positions) {
             forms.ranges.add(inputs[position]);
             suffix += "." + `${position}`;
         }
-        let variant = new Item(lib.instance, name, id + suffix, "");
-        variant.link.path = home.path;
-        overload(variant, forms, home.item);
-        lib.add(move(variant));
+        if (positions.count !== 0) {
+            let variant = new Item(lib.instance, name, id + suffix, "");
+            variant.link.path = home.path;
+            overload(variant, forms, home.item, false);
+            lib.add(move(variant));
+        }
+        if (variadic) {
+            let promoted = new Item(lib.instance, name, id + suffix + "#int32", "");
+            promoted.link.path = home.path;
+            overload(promoted, forms, home.item, true);
+            lib.add(move(promoted));
+        }
     }
 }
 
@@ -331,7 +344,7 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
     item.link.path = home.path;
     let forms = new Forms(doc, homes, inner, "", 0);
     if (kind === "function") {
-        overload(item, forms, home.item);
+        overload(item, forms, home.item, false);
         const valid = item.reason.isEmpty;
         lib.add(move(item));
         if (valid) recordRanges(lib, forms, home, id, name);
@@ -367,7 +380,7 @@ function describeTrait(lib: mut<Library>, doc: Document, homes: Homes, home: Hom
         const method = spelling(j.field(row, "name"));
         let member = new Item(lib.instance, method, home.path + "::" + method, item.id);
         const signature = new Forms(doc, homes, fn, name, inner);
-        overload(member, signature, row);
+        overload(member, signature, row, false);
         if (!member.reason.isEmpty || !member.link.receiver || member.link.unsafe) {
             item.reason = "no interface form for " + method + " " + member.reason;
             break;

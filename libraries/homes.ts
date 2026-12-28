@@ -15,10 +15,33 @@ export class Home {
     }
 }
 
+// The std document includes items for other targets even on a native
+// build. Only an explicit, understood condition excludes a module.
+function inactive(doc: Document, item: uint32): boolean {
+    const j: borrow<Json> = doc.json;
+    const triple = j.field(j.get(j.root, "target"), "triple");
+    const apple = triple === "aarch64-apple-darwin";
+    if (!apple && triple !== "x86_64-unknown-linux-gnu") return false;
+    const os = apple ? "macos" : "linux";
+    const vendor = apple ? "apple" : "unknown";
+    for (const attr of j.children(j.get(item, "attrs"))) {
+        const text = j.field(attr, "other");
+        if (text === "#[doc(cfg(windows))]") return true;
+        if (text === "#[doc(cfg(unix))]") continue;
+        const parts = text.split("\"");
+        if (parts.count !== 3 || parts[2] !== "))]") continue;
+        if (parts[0] === "#[doc(cfg(target_os = " && parts[1] !== os) return true;
+        if (parts[0] === "#[doc(cfg(target_vendor = " && parts[1] !== vendor) return true;
+    }
+    return false;
+}
+
 // Breadth first traversal puts the shortest public path first. Preserve aliases.
 export class Homes {
     entries: Home[];
     private nominal: Set<string>;
+    private excluded: string[];
+    private readonly standard: boolean;
     aliases: Map<string, string>;
     members: Set<string>;
     partial: boolean;
@@ -32,6 +55,8 @@ export class Homes {
 
     constructor(doc: Document, alias: string) {
         this.entries = [];
+        this.excluded = [];
+        this.standard = alias === "std" && doc.json.field(doc.root, "name") === "std";
         this.nominal = new Set<string>();
         this.aliases = new Map<string, string>();
         this.members = new Set<string>();
@@ -68,6 +93,11 @@ export class Homes {
             active.add(item);
             this.visit(doc, item, path, active);
         }
+    }
+
+    available(path: string): boolean {
+        for (const prefix of this.excluded) if (path.startsWith(prefix)) return false;
+        return true;
     }
 
     sourceName(doc: Document, home: Home): string {
@@ -118,6 +148,10 @@ export class Homes {
             }
             if (name.isEmpty) { continue; }
             const target = doc.inner(item);
+            if (this.standard && j.key(target) === "module" && inactive(doc, item)) {
+                this.excluded.add(module + "::" + name + "::");
+                continue;
+            }
             if (j.key(target) === "proc_macro" && j.field(target, "kind") === "derive") {
                 this.derives.add(module + "::" + name);
             }
