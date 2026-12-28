@@ -78,7 +78,7 @@ function client(folder, row) {
         assert.ok(path.startsWith(folder + sep) && path.endsWith(".rs"));
         mkdirSync(dirname(path), { recursive: true });
         let text = file.text;
-        if (file.path === "lib.rs" && row.output.support) text += "\nmod boundary {\n" + row.output.support + "\n}\n";
+        if (file.path === "lib.rs" && row.output.support) text += "\n#[allow(dead_code)]\nmod boundary {\n" + row.output.support + "\n}\n";
         if (file.path === "lib.rs" && row.calls.length) {
             const warm = row.output.files.flatMap(file => file.statics)
                 .map(name => `    std::sync::LazyLock::force(&crate::${name});`);
