@@ -195,11 +195,11 @@ pointer and foreign-call support.
 | --- | --- |
 | `emit/operations/map.ts`, `runtime/collections/map.mojo` | Ordinary library table, iteration, hashing and release bodies. |
 | Built-in dispatch of `emit/operations/list.ts` | ListAction and SliceAction with the typed List and Span helpers. |
-| `emit/values/shared.ts`, `emit/values/guard.ts`, shared cases of `emit/types/cell.ts` | Ordinary library fields, loans and calls over Storage, Interior and Atomic. |
-| `runtime/sharing/block.mojo`, `count.mojo`, `shared.mojo` | Library ownership counts and upgrade over Block and Word. |
+| `emit/values/shared.ts`, `emit/types/cell.ts` | Ordinary library fields, loans and calls over Storage, Interior and Atomic. |
+| The weak-count continuation of `runtime/sharing/block.mojo`, `count.mojo`, `shared.mojo` | Library ownership counts and upgrade over Block and Word. |
 | `runtime/sharing/mutex.mojo`, `futex.mojo`, `unfair.mojo` | Library synchronization over platform lock and wait functions. |
 | `emit/values/unknown.ts`, `runtime/storage/unknown.mojo` | Ordinary library payloads and selected interop bindings. |
-| `selection/position.ts`, `emit/values/position.ts`, `runtime/text/position.mojo` | Library position and cursor bodies. |
+| `runtime/text/position.mojo` | Library position and cursor bodies. |
 | `emit/values/pattern.ts`, `runtime/text/pattern.mojo`, `pattern_create.mojo`, `pattern_matches.mojo`, `pattern_search.mojo`, `pattern_steps.mojo`, `scripts/pattern-reader.mjs` | Constant data and ordinary pattern code. |
 | Text methods of `emit/values/text.ts`, `text-range.ts`, `runtime/text/text.mojo`, `unicode.mojo` | Library text bodies and selected native primitives. ScalarUnit retains scalar conversions. |
 | Checked arithmetic, index and formatting cases of `runtime/numbers/number.mojo`, `number_text.mojo` and numeric emission | Scalar instructions, library checks and conversions. |
@@ -266,3 +266,15 @@ tests. Writer tests exercise retained instructions and ordinary source
 declarations. Runtime dependencies of tasks and sequences remain until
 the driver change. Application startup and the command have their own
 separate contract.
+
+The completion record shared by a dedicated worker and its sole joiner
+is private task storage. Use a native ArcPointer to keep it alive until
+both rights end. Access the record under its existing lock. Publish
+the outcome after thread retirement and consume it once. Keep the
+thread registry and executor state needed by the task runtime. Remove
+the adapters that manufactured a Shared result for slot factories.
+The storage package now supplies the owner and its cleanup.
+
+Keep returned loan paths, common fields of a union and the pending
+exit of a finalizer. Their internal names refer to positions, shared
+fields and guards respectively. None implements a package type.
