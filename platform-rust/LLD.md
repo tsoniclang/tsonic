@@ -1092,12 +1092,9 @@ exclusive receiver. Neither form can consume the slice.
 Use part 14, Linking a function from a platform module, and part 16,
 Functions in platform modules. Declare just the closed libc calls used
 by worker paths. Put forms common to both installations in
-src/system/worker.ts with adjacent rules. All imported declarations
-are checked on both systems. A branch cannot hide a foreign row.
-Keep ordinary libc imports for target-only calls and for clock_gettime,
-getrlimit and poll. Their widths follow the selected system. Record
-any unsatisfied worker demand. Never widen a thread contract through
-an inactive branch. Name the original callable, including statfs,
+src/system/worker.ts with adjacent rules. Follow parts 13 and 14 for
+native lookup of a proven inactive use. Check every declaration.
+Keep uncertain uses live. Name the original callable, including statfs,
 in the row even if the local identifier differs. Import each native
 type from its defining module. Keep the original ordinary imports
 for constants, value operations, calls outside the worker path
@@ -1130,3 +1127,30 @@ interface lookups and their paired releases. Their providers must not
 call back into Tsonic. Native signal delivery only posts to the owner.
 Keep this premise local to the selected declarations. Test that no
 other form receives it and keep the existing unsafe checks.
+
+#### S2.11.2. System-specific worker declarations
+
+Keep clockid_t and nfds_t from libc in the shared declarations. Their
+selected widths govern the clock query and poll count. Select the
+getrlimit input explicitly under linux() with the unsigned Linux or
+signed Darwin form. Use one system/linux.ts and one system/darwin.ts
+for the forms actually called on each system. Keep the existing
+fixed-system choices at the calls. Do not omit a native lookup for
+a missing use, export or unresolved alias.
+
+Bind only the three inotify calls on Linux. On Darwin use the queue
+constructor and close-on-exec operation, thread and host rights,
+three load samples, system limits and the process and memory queries.
+No callback enters Tsonic during the listed synchronous operations.
+Use a single initialized output record for each of thread_info,
+host_statistics64 and proc_pidinfo. Check word capacity before
+exposing the first two as writable int32 addresses. Pass the byte
+extent of the task record to the third. Keep the record and count
+alive for the entire call and check status and returned length
+before reading any field. Do not substitute a field layout or a
+numeric address for a missing projection.
+
+Compare every signature with both selected readers where applicable.
+Check the inactive arm, a live conflicting declaration, the last word
+of each output and a short result. Keep system calls needing nullable
+buffers or an address conversion open until checked.
