@@ -4,7 +4,7 @@ import { Literal } from "../tree/literal.js";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import type { Block } from "../tree/block.js";
-import { setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
+import { testedPattern, setFlag, grow, store, decompose, initialize, install, hold } from "./parts.js";
 import { forwardRound, walkRound, Depart, Visit, PinnedFrame, Grow, Group, CatchError, Installed, FilledObject, Offer, Request, Delivery, Endings, End, ErrorValue, Finish, Defer, Attempt, Cases, Decompose, Pair, Finalized, Pause, Resume, Storage, Destroy, Guarded, Handled, Initialize, Hold, Assign, Branch, Match, Choice, Declare, Evaluate, Jump, ReadNext, Repeat, Return, type Statement, Store } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { parameter } from "./types.js";
@@ -452,9 +452,11 @@ function branch(out: mut<Writer>, tree: Tree, row: Branch | Choice): void {
         return block(out, tree, test.low === 0 ? row.no : row.yes);
     }
     const inverse = row.yes.count === 0 && row.no.count !== 0;
-    out.text(inverse ? "if !(" : "if ");
-    expression(out, tree, row.test);
-    out.text(inverse ? ") " : " ");
+    if (inverse || !testedPattern(out, tree, row.test)) {
+        out.text(inverse ? "if !(" : "if ");
+        expression(out, tree, row.test);
+        out.text(inverse ? ") " : " ");
+    }
     if (inverse) return block(out, tree, row.no);
     block(out, tree, row.yes);
     if (row.no.count === 0) return;

@@ -371,7 +371,7 @@ export function empty(n: int32): int32 { return points<int32>(n); }
 export function read(x: Score | null): int32 { return points<Score | null>(x); }`);
     assert.equal(diagnostic, null);
     const text = project.files.map(file => file.text).join("\n");
-    assert.match(text, /\.is_some\(\)/);
+    assert.match(text, /if let Some\(_\) = \w+ \{/);
     assert.match(text, /\.field0/);
 });
 

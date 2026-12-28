@@ -359,6 +359,7 @@ export class Writer {
     // A taken branch skips the remaining tests even when its body rejoins.
     private choices(tree: mut<Tree>, program: Program, code: Verified, first: OperationId): Statement | Refusal | null {
         let id = first;
+        let labelled = false;
         let chain = new IdList<Statement>();
         let ends = new IdList<Statement>();
         const empty = tree.block(new IdList<Statement>());
@@ -389,13 +390,14 @@ export class Writer {
                 if (steps !== null && steps.count !== 0) ends.append(tree.addStatement(new Group(steps)));
             }
             if (yes.count() !== 0 && this.rejoin(code, op.yes, ends, takenArm)) {
+                labelled = true;
                 takenArm.append(tree.addStatement(exitChoice(first.position)));
             }
             if (next === null && no.count() !== 0) this.rejoin(code, op.no, ends, other);
             const body = tree.block(takenArm);
             chain.append(tree.addStatement(new Branch(condition, body, empty)));
             for (let i: uint32 = 0; i < other.count(); i += 1) chain.append(other.at(i));
-            if (next === null) return new Choice(first.position, tree.block(chain));
+            if (next === null) return labelled ? new Choice(first.position, tree.block(chain)) : new Group(tree.block(chain));
             id = next;
             this.prefixes.prepare(tree, this.frame, code, id, chain);
         }

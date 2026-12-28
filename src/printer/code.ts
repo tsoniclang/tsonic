@@ -90,7 +90,7 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
 function operand(out: mut<Writer>, tree: Tree, id: Id<Expression>): void {
     const row = tree.expressions.at(id);
     if (is<Literal>(row)) return out.text(numberText(row, true));
-    const grouped = is<Cast | Minus | Remap>(row) || (is<Binary>(row) && !row.operator.method);
+    const grouped = is<Cast | Minus | Remap>(row) || (is<Extract>(row) && row.consume) || (is<Binary>(row) && !row.operator.method);
     if (grouped) out.text("(");
     expression(out, tree, id);
     if (grouped) out.text(")");
@@ -273,12 +273,12 @@ function selection(out: mut<Writer>, tree: Tree, row: Matches | Extract): void {
         return;
     }
     if (!row.consume) return projected(out, tree, row);
-    out.text("(match ");
+    out.text(row.boxed ? "(match " : "match ");
     plain(out, tree, row.value, true);
     out.text(" { ");
     pattern(out, row.tag, true);
-    out.text(" => payload, _ => unreachable!() })");
-    if (row.boxed) out.text(".into_inner()");
+    out.text(" => payload, _ => unreachable!() }");
+    if (row.boxed) out.text(").into_inner()");
 }
 function openProjection(out: mut<Writer>, tree: Tree, owner: Id<Expression>, write: boolean): void {
     out.text(write ? "(*{ let base = &raw mut " : "(*{ let base = &raw const ");

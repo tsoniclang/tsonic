@@ -18,8 +18,8 @@ import type { Program } from "@program/rows/program";
 import { type Projection, wholeEnd } from "@program/targets/control/releases";
 import type { Block } from "../../tree/block.js";
 import { fieldName, identity, structPath } from "../../layout/class.js";
-import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
-import { Branch, CatchError, Destroy, End, Endings, Hold, Initialize, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
+import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue, Variable } from "../../tree/expression.js";
+import { Branch, CatchError, Destroy, End, Endings, Hold, Initialize, Store, Evaluate, Finish, Return, type Statement, exitLoop, nextIteration } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import { failedEnd, fallsThrough } from "../control/control.js";
 import { Arms, save } from "../control/finalizer.js";
@@ -352,6 +352,21 @@ export class Ending {
         return tree.expressions.add(new Method(held, "unwrap"));
     }
 
+    private install(tree: mut<Tree>, work: Install, out: mut<IdList<Statement>>): void {
+        const write = this.code.body.row(work.write).operation;
+        if (!is<Write>(write)) throw new Error("Expected checked install");
+        const store = transfer(tree, this.frame, this.program, this.code, write);
+        if (store === null) throw new Error("Missing Rust installation");
+        if (is<Store>(store) && this.frame.uses.predicate(this.code, work.write, write)) {
+            const place = tree.expressions.at(store.place);
+            if (is<Variable>(place)) {
+                tree.substitute(place.name, store.value);
+                return;
+            }
+        }
+        out.append(tree.addStatement(store));
+    }
+
     private actions(tree: mut<Tree>, first: ActionId | null, at: Position, out: mut<IdList<Statement>>, until: ActionId | null): void {
         let current = first;
         while (current !== null) {
@@ -395,11 +410,7 @@ export class Ending {
                         out.append(tree.addStatement(new Initialize(target, held.value)));
                         continue;
                     }
-                    const write = this.code.body.row(work.write).operation;
-                    if (!is<Write>(write)) throw new Error("Expected checked install");
-                    const store = transfer(tree, this.frame, this.program, this.code, write);
-                    if (store === null) throw new Error("Missing Rust installation");
-                    out.append(tree.addStatement(store));
+                    this.install(tree, work, out);
                 } else if (is<Lose>(work)) {
                     const result = work.result;
                     if (is<Value>(result)) {

@@ -29,7 +29,7 @@ import type { CallSignature } from "@core/storage/signature";
 import { InputSlot, isLocal, isTemporary, type Slot } from "@core/storage/slot";
 import { ElementStep, FieldStep, TargetStep, type Place, type PlaceId } from "@core/storage/place";
 import { lendsInput } from "../../layout/loan.js";
-import type { Fillers } from "@core/bodies/fillers";
+import { wholeSlot, type Fillers } from "@core/bodies/fillers";
 import { Error, is, move, type borrow, type origins, type mut, type uint32 } from "@platform/core";
 
 // A grant is per operand. The Rust tree records its inverse only for a
@@ -184,7 +184,7 @@ function inputs(code: Verified, answers: Nesting, layout: Layout, program: Progr
             const producer = at.producer;
             const made = code.body.row(producer).operation;
             const address = is<Call>(operation) && !is<BuiltInTarget>(operation.target) && is<Borrow>(made);
-            let plain = scalar(made);
+            let plain = scalar(made) || is<Test>(made) || (is<Choose>(operation) && is<Write>(made));
             if (is<Copy>(made) && (scalar(operation) || is<Choose>(operation))) {
                 const type = code.body.slot(made.result).type;
                 const kind = program.types.kind(type);
@@ -328,6 +328,14 @@ export class Uses {
     }
 
     spares(id: OperationId): boolean { return this.placement.spares(id); }
+
+    predicate(code: Verified, id: OperationId, row: Write): boolean {
+        if (!this.nested(id)) return false;
+        const target = wholeSlot(code.body, row.place);
+        if (target === null || !isTemporary(code.body.slot(target))) return false;
+        const producer = this.fillers.source(target);
+        return producer !== null && producer.same(id);
+    }
 
     // Count towards the outer use. Every chain is split before the printer
     // reaches its expression depth budget. No operation order is inferred.

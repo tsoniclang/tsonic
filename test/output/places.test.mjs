@@ -456,7 +456,8 @@ test("ordered tests use one match and run a failing suffix only on a miss", () =
         }`);
     assert.match(body, /match \w+ \{\s*1i32 =>[\s\S]*2i32 =>[\s\S]*_ =>[\s\S]*crate::/);
     assert.doesNotMatch(body, /== [12]i32/);
-    assert.equal(body.split("pub fn ")[1].match(/let mut \w+: bool;/g)?.length, 1);
+    assert.doesNotMatch(body.split("pub fn ")[1], /let mut \w+: bool;/);
+    assert.match(body, /_ =>[\s\S]*if \w+ == 3i32/);
     checkClient(project, `
         assert_eq!(library::select(1).unwrap(), 8);
         assert_eq!(library::select(2).unwrap(), 9);

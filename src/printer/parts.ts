@@ -1,5 +1,5 @@
 import type { Id } from "@base/identity/id";
-import type { Expression } from "../tree/expression.js";
+import { Matches, Method, type Expression } from "../tree/expression.js";
 import { is, type mut, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 import type { Binding } from "../tree/binding.js";
@@ -9,7 +9,7 @@ import { Storage, Destroy, Initialize, FilledObject, Installed, type Hold } from
 import { printType } from "./types.js";
 import { rawPlace } from "./access.js";
 import { expression, plain } from "./code.js";
-import { binding } from "./names.js";
+import { binding, pattern as variantPattern } from "./names.js";
 import type { Writer } from "./writer.js";
 
 function assign(out: mut<Writer>, tree: Tree, target: Id<Binding>, rhs: string | Id<Expression>): void {
@@ -237,4 +237,24 @@ export function grow(out: mut<Writer>, tree: Tree, row: Grow): void {
         out.text("); ");
     }
     out.text("core::mem::swap(prefix, suffix); }");
+}
+
+// Only the discriminant is observed. A wildcard leaves the payload in
+// place and preserves the checked access of every later projection.
+export function testedPattern(out: mut<Writer>, tree: Tree, id: Id<Expression>): boolean {
+    const test = tree.expressions.at(id);
+    if (is<Matches>(test)) {
+        const tags = test.tags;
+        if (is<boolean>(tags) || tags.count !== 1 || rawPlace(tree, test.value)) return false;
+        out.text("if let ");
+        variantPattern(out, tree.tags.at(tree.tags.item(tags, 0)), false);
+        out.text(" = ");
+        expression(out, tree, test.value);
+    } else if (is<Method>(test)) {
+        if ((test.name !== "is_none" && test.name !== "is_some") || rawPlace(tree, test.value)) return false;
+        out.text(test.name === "is_none" ? "if let None = " : "if let Some(_) = ");
+        expression(out, tree, test.value);
+    } else return false;
+    out.text(" ");
+    return true;
 }
