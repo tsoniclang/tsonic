@@ -98,7 +98,7 @@ owned by its submitting dispatcher.
 
 Async completion enters the [same dispatcher](design/lld/05-tasks-and-threads.md)
 as language tasks. Use .NET asynchronous I/O where available. For a
-blocking platform operation post owned, transferable data to a worker
+platform call that must wait, post owned, transferable data to a worker
 and marshal the completion. For a callback, retain its environment only
 for the stated interval. Handle unsubscribe during invocation and a
 race between close and readiness. Do not invoke a Tsonic delegate from

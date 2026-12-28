@@ -16,7 +16,7 @@ import { spawn, pooled } from "common:threads";
 
 export async function main(): Task<void> {
     const worker = spawn<int32>(() => 21);
-    const answer = worker.join();
+    const answer = move(worker).join();
     if (await pooled<int32>(() => answer * 2) !== 42) throw new Error("answer");
 }
 ```

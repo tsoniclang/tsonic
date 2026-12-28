@@ -11,14 +11,15 @@ function workers() {
     const cwd = processApplication();
     writeFileSync(join(cwd, "src/worker.ts"), `import { once } from "lang:ownership";
 import { Sendable } from "lang:capabilities";
-export declare class Thread<T extends Sendable> {
+import { Unsafe } from "lang:unsafe";
+export declare class Thread<T extends Sendable> implements Unsafe<Sendable> {
     join(this: owned<Thread<T>>): T;
 }
 export declare function spawn<T extends Sendable>(job: owned<once<() => T> & Sendable>): Thread<T>;`);
     const call = {thread: "any", requires: "nothing", fails: true, reenters: false};
     writeFileSync(join(cwd, "src/worker.rules.json"), JSON.stringify({
         Thread: {runtime: "thread.handle", category: "owner", release: "platform",
-            sendable: true, shareable: false, types: [{takes: "any"}]},
+            types: [{takes: "any"}]},
         spawn: {...call, runtime: "thread.spawn", types: [{takes: "any"}],
             inputs: [{keeps: true, calls: ["during","later","foreign"], accepts: "native"}]},
         "Thread.join": {...call, runtime: "thread.join", receiver: {}, inputs: []}
@@ -61,7 +62,7 @@ function preparation(): void {
     {
         let ticket = new Ticket(copy(counter));
         const worker = spawn<Ticket>(() => move(ticket));
-        const result = worker.join();
+        const result = move(worker).join();
         if (result.ends.value.load() !== 2) throw new Error("moved capture");
     }
     if (counter.value.load() !== 3) throw new Error("result");
@@ -71,18 +72,18 @@ function nothing(): void {}
 export async function main(): Task<void> {
     preparation();
     const worker = spawn<int32>(() => 21);
-    const answer = worker.join();
+    const answer = move(worker).join();
     if (await pooled<int32>(() => answer * 2) !== 42) throw new Error("answer");
     const n = await seed();
     const shape: Shape & Sendable = new Square();
     if (await pooled<int32>(() => shape.area()) !== n * n) throw new Error("interface");
     const job: (() => void) & Sendable = nothing;
     const done = spawn<void>(move(job));
-    done.join();
+    move(done).join();
     await pooled<void>(() => {});
     const bad = spawn<int32>(fail);
     let errors: int32 = 0;
-    try { bad.join(); } catch (e) { if (e.message === "worker failure") errors += 1; }
+    try { move(bad).join(); } catch (e) { if (e.message === "worker failure") errors += 1; }
     try { await pooled<int32>(fail); } catch (e) { if (e.message === "worker failure") errors += 1; }
     if (errors !== 2 || new Local().read() !== 21) throw new Error("worker outcome");
 }`;

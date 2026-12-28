@@ -1,16 +1,44 @@
 import { rowAt, rowCount } from "@platform/list";
 import type { Operation } from "@core/operations/operation";
-import type { TypeRow } from "@types/rows/type-rows";
+import { kindCallable, kindInterface } from "@types/domains/domains";
+import type { TypeRow, TypeId } from "@types/rows/type-rows";
 import { Id } from "@base/identity/id";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import type { BodyList } from "@program/rows/body-list";
-import { ClosureBuild, InterfaceBuild } from "@core/operations/build";
+import { ClosureBuild, InterfaceBuild, Widen } from "@core/operations/build";
 import type { Verified } from "@core/bodies/verified";
 import type { InstanceKey, ClosureKey } from "@core/storage/key";
 import type { Program } from "@program/rows/program";
 import type { Selection } from "@program/targets/selection/selection";
 import type { Outside } from "@program/types/outside";
 import type { CallSignature } from "@core/storage/signature";
+
+// LLD 4, consuming calls and thread guarantees. A change of invocation
+// rights or thread guarantees preserves one descriptor.
+export function descriptorConversion(program: Program, from: TypeId, to: TypeId): boolean {
+    const kind = program.types.kind(from);
+    return (kind.same(kindCallable) || kind.same(kindInterface)) && kind.same(program.types.kind(to));
+}
+
+function forward(table: mut<Map<uint32, Set<uint32>>>, from: uint32, to: uint32): boolean {
+    if (!table.has(from)) return false;
+    let missing: uint32[] = [];
+    for (const id of table[from]) {
+        if (!table.has(to) || !table[to].has(id)) missing.add(id);
+    }
+    if (missing.count === 0) return false;
+    if (!table.has(to)) table.set(to, new Set<uint32>());
+    for (const id of missing) table[to].add(id);
+    return true;
+}
+
+function propagate(table: mut<Map<uint32, Set<uint32>>>, edges: Widen[]): void {
+    let changed = true;
+    while (changed) {
+        changed = false;
+        for (const edge of edges) if (forward(table, edge.from.position, edge.to.position)) changed = true;
+    }
+}
 
 // Identity numbers come directly from the shared body and delivery tables.
 export class Alternatives {
@@ -30,6 +58,7 @@ export class Alternatives {
         this.bodies = selected.bodies;
         this.outside = selected.outside;
         this.deliveries = new Map<uint32, Set<uint32>>();
+        let edges: Widen[] = [];
         for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
             const need = rowAt(selected.demand, i);
             const id = need.subject;
@@ -50,11 +79,12 @@ export class Alternatives {
             const code: borrow<Verified> = this.bodies.code(program, method);
             for (let point = code.nextReached(0); point !== null; point = code.nextReached(point.position + 1)) {
                 const row: Operation = code.body.row(point).operation;
+                if (is<Widen>(row) && !row.from.same(row.to) && descriptorConversion(program, row.from, row.to)) edges.add(row);
                 if (is<ClosureBuild>(row)) {
                     const type = code.body.slot(row.result).type;
                     const arrow = this.bodies.closure(row.body);
                     this.add(type.position, arrow);
-                    if (program.callableOnce(type)) this.consuming.add(arrow);
+                    if (program.callableOnce(program.closure(row.body).type)) this.consuming.add(arrow);
                 }
                 if (!is<InterfaceBuild>(row)) continue;
                 const seen = program.delivery(row.delivery).seen.position;
@@ -62,6 +92,9 @@ export class Alternatives {
                 this.deliveries[seen].add(row.delivery.position);
             }
         }
+        propagate(this.functions, edges);
+        propagate(this.suppliers, edges);
+        propagate(this.deliveries, edges);
     }
 
     private add(this: mut<Alternatives>, type: uint32, id: uint32): void {

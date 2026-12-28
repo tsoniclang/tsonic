@@ -6,6 +6,7 @@ import type { OperationId } from "@core/operations/operation";
 import type { Widen } from "@core/operations/build";
 import type { Test } from "@core/operations/compute";
 import type { Program } from "@program/rows/program";
+import { descriptorConversion } from "../../layout/view.js";
 import { armTag, tagged } from "../../layout/union.js";
 import { armType, storage } from "../../layout/shape.js";
 import { projection } from "./place.js";
@@ -46,8 +47,10 @@ export function widenValue(shapes: Shapes, code: Verified, id: OperationId, oper
     const access = closed.access;
     let source = argumentValue(shapes, operation.value, access.read());
     if (source === null) return null;
+    const descriptor = descriptorConversion(program, closed.from, closed.to);
     if (access.read()) {
         if (!is<Reference>(source)) return null;
+        if (descriptor) return new Assign(operation.result.position, move(source));
         if (tagged(program, closed.to)) {
             if (!tagged(program, closed.from)) {
                 source.arm = armTag(program, closed.from);
@@ -71,7 +74,7 @@ export function widenValue(shapes: Shapes, code: Verified, id: OperationId, oper
     }
     if (!access.owned()) return null;
     const owns = storage(shapes, closed.to);
-    if (closed.from.same(closed.to)) {
+    if (descriptor || closed.from.same(closed.to)) {
         if (owns && is<Reference>(source)) source.take = true;
         let same = new Assign(operation.result.position, move(source));
         same.install = owns;
