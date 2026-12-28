@@ -43,12 +43,12 @@ export function signalSupported(signal: string, child: boolean): boolean {
     return signals().get(child ? signal.upper() : signal) !== null;
 }
 
-async function watch(ticket: Ticket): Task<void> {
+async function watch(ticket: owned<Ticket>): Task<void> {
     while (true) {
         const number = nextSignal(ticket);
         if (number < 0) return;
         if (number === 0) await waitSignal(ticket);
-        else dispatchSignal(ticket, number);
+        else dispatchSignal(number);
     }
 }
 
@@ -59,7 +59,7 @@ export function onSignalNative(signal: string, listener: owned<() => void>): ori
     const ticket = signalListener(number, move((n: int32): void => {
         listener();
     }));
-    if (start) watchSource(watch(ticket));
+    if (start) watchSource(watch(copy(ticket)));
     return removal(ticket);
 }
 
