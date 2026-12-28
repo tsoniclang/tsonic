@@ -206,7 +206,8 @@ key, duplicate accept fields and a wrong digest in the joint run.
 
 Use the common Compression cursor for each recognized content encoding
 in reverse order. Map accepted labels to the closed `Format` type of
-`common:compression`. Preserve the input stream unchanged for an unknown
+`common:compression`. Build Gzip, Deflate or Brotli once per accepted
+label. Select Raw from the first deflate chunk. Preserve the input stream unchanged for an unknown
 coding. Skip identity. Start a cursor on the first nonempty chunk. For
 deflate select deflate-raw when the low four bits of the first byte
 differ from eight. Gzip accepts successive members. Brotli and deflate
