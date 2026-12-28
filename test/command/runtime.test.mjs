@@ -356,6 +356,9 @@ export function main(): void {
     const point = new IPEndPoint(ip, 0).asBase();
     const family = point.AddressFamily();
     if (family !== AddressFamily.InterNetwork() || family.ToString() !== "InterNetwork") throw new Error("enum");
+    const address = point.Serialize();
+    address.set(3, 17);
+    if (address.get(3) !== 17) throw new Error("indexer");
     const unknown = new AddressFamily(int32(1000));
     if (unknown !== new AddressFamily(int32(1000)) || unknown === family) throw new Error("value");
     const variables = Environment.GetEnvironmentVariables();

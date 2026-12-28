@@ -175,8 +175,13 @@ function instance(row: Adapter, inputs: string[]): string {
     if (row.access === "instance:base") return `((${row.result.spelling})${first})`;
     if (row.access === "instance:read" || row.access === "instance:field") return `${first}.${name}`;
     if (row.access === "instance:write") return `${first}.${name} = ${inputs[1]}`;
-    if (row.access === "instance:array:get") return `${first}[${inputs[1]}]`;
-    if (row.access === "instance:array:set") return `${first}[${inputs[1]}] = ${inputs[2]}`;
+    if (row.access === "instance:index:get" || row.access === "instance:array:get") {
+        return `${first}[${inputs.slice(1).join(", ")}]`;
+    }
+    if (row.access === "instance:index:set" || row.access === "instance:array:set") {
+        const last = inputs.count - 1;
+        return `${first}[${inputs.slice(1, last).join(", ")}] = ${inputs[last]}`;
+    }
     if (row.access === "instance:array:length") return `${first}.Length`;
     if (row.access === "instance:array:toList") return first;
     let args: string[] = [];

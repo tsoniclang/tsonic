@@ -166,7 +166,11 @@ function propertyName(item: mut<Item>, source: Assembly, method: uint32, name: s
         const segments = name.split(prefixOfMember);
         item.name = segments[1];
         for (let k: uint32 = 2; k < segments.count; k += 1) { item.name += prefixOfMember + segments[k]; }
-        if (item.name === "Item") { item.name = name.startsWith("get_") ? "get" : "set"; }
+        const read = name.startsWith("get_");
+        if (item.name === "Item" && item.link.instance && item.link.conversions.count > (read ? uint32(0) : uint32(1))) {
+            item.name = read ? "get" : "set";
+            item.link.access = read ? "index:get" : "index:set";
+        }
     }
 }
 
