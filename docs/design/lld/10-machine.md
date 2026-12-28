@@ -70,9 +70,26 @@ takes the caller executor. Resolve suspend, uncaught, host and claim by
 their external ids to install the current stop, report an unobserved
 failure, keep the original cause and consume an offer once respectively.
 Supply the hidden executor according to selection.needsExecutor on the
-body index, needsExecutorValue on a callable type and the closed
-external effect, including zero arguments. Use driver.executor for
-the described executor type.
+body index, needsExecutorValue on a callable type, needsExecutorRequirement
+on a requirement id, needsExecutorRelease on a closed end type and the
+closed external effect, including zero arguments. Use driver.executor
+for the described executor type.
+
+The requirement chooses the final input of the trait method and slot call.
+The concrete body chooses whether its adapter forwards that input. For an
+inherited slot use the source requirement for the forwarded call. Keep
+the source arity unchanged. Reject a delivery that would have to invent
+an executor.
+
+An end that needs the caller cannot use Drop or a context-free release
+trait. Give the closed owner an explicit end with the executor after
+the receiver. Pass it to the selected hook and to each demanding field
+in checked order. Preserve the existing failure route. Storage.End,
+Clear and the shrinking part of Resize use the same end and the same
+caller after detaching elements. Growth takes the clone body's demand
+independently. Do not store an executor in an owner or reconstruct one
+from thread state. Recursive and erased ends require the same input
+through their runtime contract before those forms can be selected.
 Only the described receiver callback of Executor.enter substitutes its
 receiver, once, synchronously on this thread. A fresh job already
 contains its selected wrapper. Transfer it without capturing the caller.
