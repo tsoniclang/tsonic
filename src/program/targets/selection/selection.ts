@@ -106,13 +106,12 @@ export class Selection {
         discovery.roots(context, entries);
         discovery.kernels(context, kernels);
         discovery.attributes(program, attributes);
-        const drives = discovery.drives();
         this.providers = move(plan);
         this.attributes = move(attributes);
         const index = new DemandIndex(program, bodies, entries, demand);
         this.demand = move(demand);
         this.names = new TypeNames(program, entries);
-        const outside = new Outside(program, bodies, contents, index, providers === null || !drives ? null : providers.driver);
+        const outside = new Outside(program, bodies, contents, index, this.providers.driven);
         const dispatch = new Dispatch(program, bodies, index);
         const ends = new SelectedEnds(program, bodies, contents, dispatch, outside);
         this.failures = new Failures(program, index, dispatch, outside, ends);

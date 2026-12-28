@@ -146,11 +146,9 @@ export class Discovery {
     private paths: mut<Paths, paths>;
     private plan: mut<ProviderPlan, plan>;
     private readonly tracking: boolean;
-    private driving: boolean;
 
     constructor(rows: mut<List<Demand>>, context: Context, paths: mut<Paths>, plan: mut<ProviderPlan>) {
         this.tracking = context.providers !== null;
-        this.driving = false;
         this.paths = paths;
         this.plan = plan;
         const program: borrow<Program> = context.program;
@@ -364,6 +362,8 @@ export class Discovery {
         const providers: borrow<Providers | null> = context.providers;
         if (is<Id<InstanceKey>>(id)) {
             const origin = context.program.instance(id).origin;
+            const loop = providers === null ? null : providers.driver;
+            if (loop !== null && row.reason !== "DeviceCode" && (id.same(loop.microtask) || id.same(loop.uncaught))) this.driver(context);
             this.subject(origin);
             const here = new UseSite(origin, row.home, new Source(origin, 0), context.bodies.instance(id), null);
             this.signature(context, context.program.instance(id).signature, here);
@@ -382,9 +382,7 @@ export class Discovery {
             if (providers !== null && row.reason === "External") {
                 const operation = context.program.external(id);
                 const key = operation.rules.effects.runtime ?? "";
-                if (key === "timer.start" || key === "task.suspend" || key === "task.spawn" || key === "task.background"
-                    || key === "task.microtask" || key === "task.uncaught") this.driver(context);
-                else this.task(context, operation.signature.result);
+                this.runtime(context, key, operation.signature.result);
                 this.requests(context, providers.atAdapter(id), use, id);
             }
         } else if (is<Id<TypeRow>>(id)) {
@@ -409,26 +407,49 @@ export class Discovery {
         } else this.put(context.program.alias(id.position).type, layout, use);
     }
 
-    drives(): boolean { return this.driving; }
+    private runtime(this: mut<Discovery>, context: Context, key: string, result: TypeId): void {
+        const providers: borrow<Providers | null> = context.providers;
+        const loop = providers === null ? null : providers.driver;
+        if (loop === null) return;
+        if (key === "task.suspend") {
+            this.driver(context);
+            this.generated(context, loop.current);
+            this.generated(context, loop.subscribe);
+            this.generated(context, loop.cancel);
+        } else if (key === "task.microtask" || key === "task.uncaught") {
+            this.driver(context);
+            this.generated(context, key === "task.microtask" ? loop.microtask : loop.uncaught);
+        } else if (key === "timer.start" || key === "task.spawn" || key === "task.background") this.driver(context);
+        else this.task(context, result);
+    }
 
     private task(this: mut<Discovery>, context: Context, type: TypeId): void {
-        if (this.driving || context.providers === null) return;
+        if (this.plan.driven.count() !== 0 || context.providers === null) return;
         const kind = context.program.types.kind(type);
         if (kind.same(kindTask) || kind.same(kindAsyncSequence)) this.driver(context);
     }
 
     private driver(this: mut<Discovery>, context: Context): void {
         const providers: borrow<Providers | null> = context.providers;
-        if (this.driving || providers === null || providers.driver.count() === 0) return;
-        this.driving = true;
-        for (let i: uint32 = 0; i < providers.driver.count(); i += 1) {
-            const id = providers.driver.at(i);
-            const source = context.program.instance(id);
-            const at = new UseSite(source.origin, source.module, new Source(source.origin, i), null, null);
-            this.instance(context, id, at);
-            this.signature(context, source.signature, at);
-            this.put(source.signature.result, end, at);
-        }
+        if (this.plan.driven.count() !== 0 || providers === null) return;
+        const loop = providers.driver;
+        if (loop === null) return;
+        this.generated(context, loop.enter);
+        this.generated(context, loop.stop);
+        this.generated(context, loop.port);
+        this.generated(context, loop.post);
+        this.generated(context, loop.run);
+    }
+
+    private generated(this: mut<Discovery>, context: Context, id: InstanceId): void {
+        const count = this.plan.driven.count();
+        for (let i: uint32 = 0; i < count; i += 1) if (this.plan.driven.at(i).same(id)) return;
+        this.plan.driven.append(id);
+        const source = context.program.instance(id);
+        const at = new UseSite(source.origin, source.module, new Source(source.origin, count), null, null);
+        this.instance(context, id, at);
+        this.signature(context, source.signature, at);
+        this.put(source.signature.result, end, at);
     }
 
     roots(this: mut<Discovery>, context: Context, entries: List<Entry>): void {

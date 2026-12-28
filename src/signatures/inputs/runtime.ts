@@ -85,7 +85,7 @@ function optionalNominal(types: Types, type: TypeId): boolean {
     return (left.same(kindAbsence) && right.same(kindNominal)) || (left.same(kindNominal) && right.same(kindAbsence));
 }
 
-function registration(types: Types, type: TypeId): boolean {
+export function registration(types: Types, type: TypeId): boolean {
     if (!callback(types, type, 1) || !types.kind(types.resultType(type)).same(kindVoid)) return false;
     const resume = types.parameterType(type, 0);
     if (!callback(types, resume, 1) || !types.kind(types.resultType(resume)).same(kindVoid)) return false;

@@ -347,5 +347,10 @@ function readExecutor(request: mut<Provider>, runtime: ObjectValue): void {
     names.port = driver.text("port");
     names.post = driver.text("post");
     names.run = driver.text("run");
+    names.current = driver.text("current");
+    names.subscribe = driver.text("subscribe");
+    names.cancel = driver.text("cancel");
+    names.microtask = driver.text("microtask");
+    names.uncaught = driver.text("uncaught");
     request.executor = move(names);
 }

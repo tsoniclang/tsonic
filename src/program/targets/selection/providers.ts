@@ -59,13 +59,13 @@ export class ProviderUse implements ImplicitlyCopyable {
 }
 
 export class Providers {
-    driver: IdList<InstanceKey>;
+    driver: ExecutorPlan | null;
     private requests: List<Request>;
     private byOperation: PairIndex;
     private byAdapter: PairIndex;
 
     constructor() {
-        this.driver = new IdList<InstanceKey>();
+        this.driver = null;
         this.requests = createList<Request>();
         this.byOperation = new PairIndex();
         this.byAdapter = new PairIndex();
@@ -73,12 +73,7 @@ export class Providers {
 
     // Reserve one driver. Discovery makes it a caller only for selected executor work.
     executor(this: mut<Providers>, plan: ExecutorPlan): void {
-        this.driver.clear();
-        this.driver.append(plan.enter);
-        this.driver.append(plan.stop);
-        this.driver.append(plan.port);
-        this.driver.append(plan.post);
-        this.driver.append(plan.run);
+        this.driver = plan;
     }
 
     operation(this: mut<Providers>, body: uint32, id: OperationId, source: InstanceId): uint32 {
@@ -115,12 +110,15 @@ export class Providers {
 }
 
 export class ProviderPlan {
+    // Only the loop functions called by generated code receive outside inputs.
+    driven: IdList<InstanceKey>;
     private positions: PairIndex;
     private uses: List<ProviderUse>;
 
     constructor() {
         this.positions = new PairIndex();
         this.uses = createList<ProviderUse>();
+        this.driven = new IdList<InstanceKey>();
     }
 
     record(this: mut<ProviderPlan>, use: ProviderUse): uint32 {

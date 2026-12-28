@@ -135,6 +135,14 @@ export class Invented<Backend extends Target> implements Target {
                         && chosen.index.body(chosen.bodies.instance(driver.run));
                     const incoming = chosen.outside.gives(driver.resumeType) && chosen.outside.gives(driver.endType)
                         && chosen.outside.crosses(driver.portType);
+                    let extra = "";
+                    if (chosen.index.body(chosen.bodies.instance(driver.current))) extra += "C";
+                    if (chosen.index.body(chosen.bodies.instance(driver.subscribe))) extra += "S";
+                    if (chosen.index.body(chosen.bodies.instance(driver.cancel))) extra += "X";
+                    if (chosen.index.body(chosen.bodies.instance(driver.microtask))) extra += "M";
+                    if (chosen.index.body(chosen.bodies.instance(driver.uncaught))) extra += "U";
+                    if (chosen.outside.gives(driver.deliverType)) extra += "D";
+                    output.text("operations.txt", extra);
                     const starts = new Callers(program, chosen).startsTask();
                     const calls = starts.value(driver.resumeType) && starts.value(driver.endType);
                     const fails = chosen.failures.value(driver.resumeType) && chosen.failures.value(driver.endType);

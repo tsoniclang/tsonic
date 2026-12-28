@@ -258,13 +258,16 @@ function failureProvider(command, folder) {
         const executor = await command(at, ["build"]);
         assert.equal(executor.code, 0, executor.errors);
         assert.equal(await readFile(join(at, "out/x/broker.txt"), "utf8"), "selected");
-        await checkDriver(at, command, write, settings, {
-            file, second, manifest: names => manifest(provider, undefined, broker, names),
-        });
-        // Both importers see the same installed package. The application never calls the shorter wrapper.
+        // Both importers see the same installed package.
         await write(at, {
             installed: "diagnostics@1 " + second + "\n",
             [first + "/installed"]: "diagnostics@1 node_modules/diagnostics\n",
+        });
+        await checkDriver(at, command, write, settings, {
+            file, second, manifest: names => manifest(provider, undefined, broker, names),
+        });
+        // The application never calls the shorter wrapper.
+        await write(at, {
             "src/main.ts": `import { readyWhile, Port } from "reports:park";
                 export function main(): Task<void> { return readyWhile(new Port(), false, (): boolean => false); }`,
         });
