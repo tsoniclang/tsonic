@@ -1,6 +1,6 @@
 import { Warning } from "common:events/registry";
-import { pid } from "common:process/current";
-import { writeStandard } from "common:process/terminal";
+import { pid } from "common:process/id";
+import { writeStandard } from "common:process/output";
 import { setImmediate } from "../timers";
 import { eventOwner } from "./registry";
 

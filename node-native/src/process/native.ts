@@ -1,6 +1,8 @@
 import { standardStream } from "common:stream/port";
 import { Signal, prepareSignal, releaseSignal } from "common:process/signals";
-import { terminalSize, writeStandard, isTerminal } from "common:process/terminal";
+import { nextSignal } from "common:process/signal-wait";
+import { writeStandard } from "common:process/output";
+import { terminalSize, isTerminal } from "common:process/terminal";
 import type { NativeStream } from "../stream/native";
 import { signals } from "../os/constants";
 import { variable } from "../system/context";
@@ -33,7 +35,7 @@ export function signalSupported(signal: string, child: boolean): boolean {
 }
 
 async function watch(source: owned<Shared<Signal>>): Task<void> {
-    while (await source.value.next()) {
+    while (await nextSignal(copy(source))) {
         if (source.value.live.load()) dispatchSignal(source.value.number);
     }
 }

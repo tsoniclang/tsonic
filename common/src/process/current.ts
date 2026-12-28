@@ -1,5 +1,5 @@
 import {
-    programArguments, processNumber, identityNumber, groupNumbers,
+    programArguments, identityNumber, groupNumbers,
     executablePath, changeDirectory,
     abortProgram, signalProcess, fileMask, accountNumber,
     setNumber, setSupplementary, initializeGroups
@@ -15,8 +15,7 @@ export function mainProgramThread(): boolean {
 }
 
 export function argv(): string[] { return programArguments(); }
-export function pid(): int32 { return processNumber(false); }
-export function ppid(): int32 { return processNumber(true); }
+export { pid, ppid } from "./id";
 export function execPath(): string { return executablePath(); }
 export function chdir(directory: string): void { changeDirectory(directory); }
 class Title {

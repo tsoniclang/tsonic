@@ -1,7 +1,5 @@
 import { slot } from "platform:loop";
 import { Endpoint, close } from "platform:io";
-import { ready } from "../executor/broker";
-import { read } from "../io";
 import { signalSource, releaseSignal as restore } from "platform:process";
 import { nativeCode } from "./native-code";
 
@@ -14,21 +12,6 @@ export class Signal {
         this.number = number;
         this.live = new Atomic<boolean>(true);
         this.port = signalSource(number, nativeCode);
-    }
-
-    async next(): Task<boolean> {
-        let data: uint8[1] = [0];
-        while (this.live.load()) {
-            try {
-                const bytes = read(this.port, data, null);
-                if (bytes !== null) return bytes !== 0 && this.live.load();
-                await ready(this.port, false);
-            } catch (error) {
-                if (!this.live.load()) return false;
-                throw move(error);
-            }
-        }
-        return false;
     }
 }
 
