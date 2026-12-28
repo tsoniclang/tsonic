@@ -132,8 +132,10 @@ receiver as executor. Use the operand index including the receiver.
 
 Read the carrier once for each closed machine instruction. Use the
 ordinary value type cache when constructing it. Slots and words have
-only a native end. Take an interior payload out before its planned end,
-including during stepped cleanup. A list of cells follows the same
+only a native end. Use Interior.opencell(deinit self)
+to move its only field without leaving a partially destroyed owner.
+During stepped cleanup consume the field in place. Keep the shared
+layout, selection and invocation graph on loan for the whole emission. A list of cells follows the same
 element order as a list of the payloads. The selected clone is an
 ordinary direct call. Its user effects and failure route apply per item.
 
