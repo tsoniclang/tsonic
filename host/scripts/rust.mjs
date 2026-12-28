@@ -1,6 +1,8 @@
+import { packet, packed, composite } from "./pack.mjs";
 import { append, exported, failure, service } from "./service.mjs";
 
 function success(result) {
+    if (composite(result)) return packed(result);
     if (result.span) return [
         "let mut bytes = Vec::new();",
         "append(&mut bytes, " + (result.kind === "string" ? "value.as_str().as_bytes()" : "&value") + ")?;",
@@ -48,8 +50,9 @@ function rustExport(row, i) {
 
 export function rust(files, operations, info, symbols) {
     const top = [service(symbols)];
+    if (operations.some(row => composite(row.result))) top.push(packet);
     const fails = operations.some(row => row.fails);
-    if (fails || operations.some(row => row.result.span)) top.push(append);
+    if (fails || operations.some(row => row.result.span && !composite(row.result))) top.push(append);
     if (fails) top.push(failure(info));
     const width = 16;
     for (let start = 0; start < operations.length; start += width) {

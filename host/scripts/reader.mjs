@@ -1,4 +1,5 @@
-import { fixed, fixedResult, zeroed } from "./fixed.mjs";
+import { packOption, decodeResult, typesOf } from "./unpack.mjs";
+import { fixed, zeroed } from "./fixed.mjs";
 
 const cursor = `import { stop } from "./failure";
 import { unsigned } from "./fixed";
@@ -66,6 +67,14 @@ export class Reader {
     bytes(this: mut<Reader>): uint8[] {
         const start = this.end();
         return [...this.data.slice(start, this.at)];
+    }
+
+    zeroes(this: mut<Reader>, length: uint32): void {
+        if (length > this.data.count - this.at) invalid();
+        for (let i: uint32 = 0; i < length; i += 1) {
+            if (this.data[this.at] !== 0) invalid();
+            this.at += 1;
+        }
     }
 
     finish(this: mut<Reader>, padding: uint32): void {
@@ -149,6 +158,7 @@ function report(info) {
 }
 
 function argument(input, lines) {
+    if (input.kind === "optional") return packOption(input, lines);
     if (input.kind === "boolean") return [input.name + " ? 1 : 0"];
     if (!input.span) return [input.name];
     let value = input.name;
@@ -161,17 +171,7 @@ function argument(input, lines) {
     return [input.shape.family === "slice" ? value : value + ".slice(0)", size];
 }
 
-function variableResult(result) {
-    const call = result.kind === "string" ? "text" : "bytes";
-    return [
-        "let reader = response(status, reply);",
-        "const decoded = reader." + call + "();",
-        "reader.finish(0);",
-        result.kind === "string" ? "return decoded;" : "return move(decoded);"
-    ];
-}
-
-function reader(row, index) {
+function reader(row, index, context) {
     const params = row.inputs.map(input => input.name + ": " +
         (input.mode === "read" ? input.shape.label : input.mode + "<" + input.shape.label + ">"));
     const lines = [zeroed(row.capacity)];
@@ -180,7 +180,7 @@ function reader(row, index) {
     lines.push("// Stable initialized ranges have exact counts. Each writable range and the fresh reply are exclusive.");
     lines.push("const status = unsafe(() => entry" + index + "(" + args.join(", ") + "));");
     const { result } = row;
-    lines.push(...(result.width === null ? variableResult(result) : fixedResult(result)));
+    lines.push(...(decodeResult(result, context)));
     const body = row.fallible ? lines : [
         "try {", ...lines.map(line => "    " + line),
         "} catch (error) {", '    stop("Damaged shared service at ' + row.key + '");', "}"
@@ -197,19 +197,19 @@ function moduleText(rows, wire) {
         ["response", ["unexpected", "response"]], ["failure", ["stop"]]
     ]);
     const methods = [];
+    const context = { index: 0, helpers: [] };
+    const { aliases, bits } = typesOf(rows);
+    imports.set("reader", ["Reader"]);
+    if (bits.size) imports.set("bits", [...bits].flatMap(n => ["floatOf" + n, "bitsOf" + n]));
     for (const [index, row] of rows) {
         const group = "group" + Math.floor(index / 12);
         if (!imports.has(group)) imports.set(group, []);
         imports.get(group).push("entry" + index);
-        if (row.result.kind.startsWith("float")) {
-            if (!imports.has("bits")) imports.set("bits", []);
-            imports.get("bits").push("floatOf" + row.result.kind.slice(5));
-        }
-        methods.push(reader(row, index));
+        methods.push(reader(row, index, context));
     }
     const header = [...imports].map(([name, bindings]) =>
         'import { ' + [...new Set(bindings)].join(", ") + ' } from "' + wire + name + '";');
-    return [...header, "", ...methods].join("\n");
+    return [...header, "", ...aliases, "", ...context.helpers, ...methods].join("\n");
 }
 
 export function readers(files, operations, info) {

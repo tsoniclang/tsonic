@@ -42,12 +42,3 @@ export function expression(result, at) {
 export function zeroed(size) {
     return "let reply: uint8[" + size + "] = [" + Array(size).fill("0").join(", ") + "];";
 }
-
-export function fixedResult(result) {
-    const lines = [
-        "if (status !== 0) unexpected(status, reply);",
-        "padding(reply, " + result.width + ");"
-    ];
-    if (result.kind !== "void") lines.push("return " + expression(result, 0) + ";");
-    return lines;
-}
