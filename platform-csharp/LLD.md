@@ -567,7 +567,10 @@ or GC reachability test decides a language end.
   before releasing the grant, release the monitor as the wait begins,
   and reacquire the grant outside that monitor even on interruption.
   A notification never becomes a permit. Keep ScopeBody and BoundedJob
-  for region joins. Detached jobs require a package retirement path.
+  for region joins. Launch one void job on a fresh thread. The binding
+  retains the unaccepted job on start failure. Join waits once or
+  disposal detaches. Results, including detached results, live only in
+  the ets shared slot.
 * WordAccess.cs supplies the full memory fence and safe layout queries.
   Keep volatile access in the raw source using Volatile at the exact
   integer width. Use the existing U3 proof for a naturally aligned live
@@ -575,12 +578,18 @@ or GC reachability test decides a language end.
   may import the raw file. An allocator must check size and stride,
   preserve its unique deallocator, retain all loan origins and admit no
   address after retirement.
-* Loop.cs owns storage for a selected scope and closed type. Serialize
-  creation, detect recursion, retry failed construction and clone
-  outside the registry lock. The package supplies clone, end, scope
-  identity and retirement. Timer.cs supplies monotonic waiting to the
-  selected registration. Cancellation must revoke delivery and preserve
-  referenced work. Do not synthesize scope or registration metadata.
+* Loop.cs holds one Allocation identity and one owned void cleanup job
+  per closed type in the process, current thread or caller executor.
+  Publish atomically. Reentry fails before blocking and failure permits
+  retry. Retire in reverse publication order, continuing on failure.
+  The package constructs, clones and ends every user value. Timer.cs
+  supplies monotonic waiting to the caller registration. A handle owns
+  reference changes and revocation. Dispatch only through the supplied
+  executor. Do not synthesize scope or registration metadata.
+* Pointers.cs uses U3 only for native storage. Allocate by the checked
+  byte product and free once. Project a bounded raw span only under
+  the pointer grant. Checked loans retain the origin. Managed slices
+  continue to use rooted storage without escaping a pin.
 * Io.cs owns an accepted Socket or SafeFileHandle. Seal acquisition on
   close and dispose after the final lease. Hold a SafeHandle reference
   until every descriptor use finishes. Keep socket and file access
