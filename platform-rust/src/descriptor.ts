@@ -35,6 +35,6 @@ export function writeAt(fd: int32, data: Slice<uint8>, position: int64): uint32 
 function numberOf(fd: int32): int32 { return fd; }
 
 export function waitReady(fds: Slice<int32>, writing: Slice<boolean>, milliseconds: int32): uint32[] {
-    if (fds.count === 0 || writing.count !== fds.count) throw new Error("Invalid poll set");
+    if (fds.len() === 0 || writing.len() !== fds.len()) throw new Error("Invalid poll set");
     return wait(fds, numberOf, writing, milliseconds);
 }

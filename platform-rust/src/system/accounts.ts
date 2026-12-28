@@ -1,6 +1,7 @@
+import { cString } from "../text";
 import { Plain } from "lang:capabilities";
 import { unsafe } from "lang:unsafe";
-import { CStr, CString } from "std::ffi";
+import { CStr } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import { address, Pointer } from "../pointers";
@@ -21,7 +22,7 @@ function checkRecord<T extends Plain>(found: Pointer<T> | null, record: mut<Slic
 
 function readText(bytes: Slice<uint8>, start: Pointer<uint8>, value: Pointer<int8>): string {
     const requested = value.cast<uint8>();
-    for (let i: uint32 = 0; i < bytes.count; i += 1) {
+    for (let i: uint32 = 0; i < bytes.len(); i += 1) {
         const here = unsafe(() => start.offset(int64(i)));
         if (here === requested) return CStr.from_bytes_until_nul(bytes.slice(i)).to_str();
     }
@@ -58,7 +59,7 @@ export function lookup(number: uint32): Account {
 }
 
 export function resolve(name: string, user: boolean): uint32 {
-    const key = new CString(name.toBytes());
+    const key = cString(name);
     let buffer: uint8[] = [];
     let size: uint32 = 1024;
     while (true) {

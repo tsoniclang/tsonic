@@ -16,8 +16,8 @@ function retryable(error: IoError): boolean {
 // Each slice is initialized, disjoint from any writer and valid for
 // exactly count bytes. No address is retained after the call.
 export function receive(fd: int32, bytes: mut<Slice<uint8>>, position: int64 | null, retry: boolean): uint32 | null {
-    if (bytes.count === 0) return 0;
-    const count = uint64(bytes.count);
+    if (bytes.len() === 0) return 0;
+    const count = uint64(bytes.len());
     const used = position === null
         ? unsafe(() => readFd(fd, bytes, count))
         : unsafe(() => pread(fd, bytes, count, position));
@@ -30,8 +30,8 @@ export function receive(fd: int32, bytes: mut<Slice<uint8>>, position: int64 | n
 }
 
 export function send(fd: int32, data: Slice<uint8>, position: int64 | null, retry: boolean): uint32 | null {
-    if (retry && data.count === 0) return 0;
-    const count = uint64(data.count);
+    if (retry && data.len() === 0) return 0;
+    const count = uint64(data.len());
     const used = position === null
         ? unsafe(() => writeFd(fd, data, count))
         : unsafe(() => pwrite(fd, data, count, position));
@@ -59,19 +59,19 @@ function remaining(end: int64): int32 {
 
 export function wait<T>(items: Slice<T>, numberOf: (item: T) => int32, writing: Slice<boolean>, milliseconds: int32): uint32[] {
     let rows: pollfd[] = [];
-    rows.reserve(items.count);
-    for (let i: uint32 = 0; i < items.count; i += 1) {
+    rows.reserve(items.len());
+    for (let i: uint32 = 0; i < items.len(); i += 1) {
         const fd = numberOf(items[i]);
         if (fd < 0) throw new Error("Invalid descriptor");
         // pollfd consists only of integers. Start with every event clear.
         let row = unsafe(() => zeroed<pollfd>());
         row.fd = fd;
         row.events = writing[i] ? POLLOUT : POLLIN;
-        rows.add(row);
+        rows.push(row);
     }
     const end: int64 = milliseconds > 0 ? deadline(milliseconds) : 0;
     let timeout = milliseconds;
-    const count = rows.count;
+    const count = rows.len();
     while (true) {
         // poll receives exactly count initialized rows. Only revents changes.
         let result: int32;
@@ -87,8 +87,8 @@ export function wait<T>(items: Slice<T>, numberOf: (item: T) => int32, writing: 
         if (milliseconds > 0) timeout = remaining(end);
     }
     let indices: uint32[] = [];
-    for (let i: uint32 = 0; i < rows.count; i += 1) {
-        if (rows[i].revents !== 0) indices.add(i);
+    for (let i: uint32 = 0; i < rows.len(); i += 1) {
+        if (rows[i].revents !== 0) indices.push(i);
     }
     return move(indices);
 }

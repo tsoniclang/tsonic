@@ -1,6 +1,6 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 
-export class Address implements ImplicitlyCopyable {
+export class Address implements Copy {
     readonly family: int32;
     readonly text: string;
     readonly port: uint16;
@@ -14,7 +14,7 @@ export class Address implements ImplicitlyCopyable {
     }
 }
 
-export class Packet implements ImplicitlyCopyable {
+export class Packet implements Copy {
     readonly source: Address;
     readonly count: uint32;
 
@@ -24,20 +24,20 @@ export class Packet implements ImplicitlyCopyable {
     }
 }
 
-export class Reuse implements ImplicitlyCopyable {
+export class Reuse implements Copy {
     readonly port: boolean;
     constructor(port: boolean) { this.port = port; }
 }
 
-export class IPv6Only implements ImplicitlyCopyable {}
-export class ResetOnClose implements ImplicitlyCopyable {}
+export class IPv6Only implements Copy {}
+export class ResetOnClose implements Copy {}
 
-export class NoDelay implements ImplicitlyCopyable {
+export class NoDelay implements Copy {
     readonly enabled: boolean;
     constructor(enabled: boolean) { this.enabled = enabled; }
 }
 
-export class KeepAlive implements ImplicitlyCopyable {
+export class KeepAlive implements Copy {
     readonly enabled: boolean;
     readonly milliseconds: uint32;
 
@@ -47,7 +47,7 @@ export class KeepAlive implements ImplicitlyCopyable {
     }
 }
 
-export class BufferSize implements ImplicitlyCopyable {
+export class BufferSize implements Copy {
     readonly send: boolean;
     readonly bytes: uint32;
 
@@ -57,7 +57,7 @@ export class BufferSize implements ImplicitlyCopyable {
     }
 }
 
-export class TimeToLive implements ImplicitlyCopyable {
+export class TimeToLive implements Copy {
     readonly multicast: boolean;
     readonly hops: uint32;
 
@@ -67,17 +67,17 @@ export class TimeToLive implements ImplicitlyCopyable {
     }
 }
 
-export class Broadcast implements ImplicitlyCopyable {
+export class Broadcast implements Copy {
     readonly enabled: boolean;
     constructor(enabled: boolean) { this.enabled = enabled; }
 }
 
-export class MulticastLoopback implements ImplicitlyCopyable {
+export class MulticastLoopback implements Copy {
     readonly enabled: boolean;
     constructor(enabled: boolean) { this.enabled = enabled; }
 }
 
-export class Membership implements ImplicitlyCopyable {
+export class Membership implements Copy {
     readonly group: Address;
     readonly local: Address | null;
     readonly add: boolean;

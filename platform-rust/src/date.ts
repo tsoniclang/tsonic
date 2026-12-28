@@ -1,6 +1,6 @@
+import { cString, decodeUtf8 } from "./text";
 import { unsafe } from "lang:unsafe";
 import { localtime_r, strftime, tm } from "libc";
-import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 
@@ -14,7 +14,7 @@ function local(seconds: int64): tm {
 }
 
 function abbreviation(value: tm): string {
-    const format = new CString("_%Z".toBytes());
+    const format = cString("_%Z");
     let bytes: uint8[] = [];
     let capacity: uint32 = 32;
     while (true) {
@@ -22,9 +22,7 @@ function abbreviation(value: tm): string {
         const size = unsafe(() => strftime(bytes.slice(0), uint64(capacity), format, value));
         if (size > 0) {
             if (size >= uint64(capacity)) throw new Error("Invalid time zone name length");
-            const text = string.fromBytes(bytes.slice(1, uint32(size)));
-            if (text === null) throw new Error("Time zone name is not valid UTF-8");
-            return text;
+            return decodeUtf8(bytes.slice(1, uint32(size)), "Time zone name is not valid UTF-8");
         }
         if (capacity > 2147483647) throw new Error("Time zone name is too large");
         capacity *= 2;

@@ -1,5 +1,5 @@
+import { cString, decodeUtf8 } from "../text";
 import { unsafe } from "lang:unsafe";
-import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { zeroed } from "std::mem";
 import {
@@ -13,7 +13,7 @@ import { Pointer, copyPrefix } from "../pointers";
 import { addressFrom, domain, nativeAddress, storageSize, socketAddress, emptyStorage } from "./layout";
 
 export function scopeIndex(zone: string): uint32 {
-    const name = new CString(zone.toBytes());
+    const name = cString(zone);
     const index = unsafe(() => if_nametoindex(name));
     if (index === 0) throw IoError.last_os_error();
     return index;
@@ -38,8 +38,8 @@ function hints(flags: int32): int32 {
 export function resolveHost(
     host: string, port: uint16, family: int32, datagram: boolean, flags: int32
 ): Address[] {
-    const name = new CString(host.toBytes());
-    const service = new CString(`${port}`.toBytes());
+    const name = cString(host);
+    const service = cString(`${port}`);
     let query = unsafe(() => zeroed<addrinfo>());
     query.ai_family = domain(family, true);
     query.ai_socktype = datagram ? SOCK_DGRAM : SOCK_STREAM;
@@ -63,7 +63,7 @@ export function resolveHost(
             const output = socketAddress(storage).cast<uint8>();
             const input = source.cast<uint8>();
             unsafe(() => copyPrefix<uint8>(output, input, count));
-            results.add(addressFrom(storage, count));
+            results.push(addressFrom(storage, count));
             current = row.ai_next;
         }
         return move(results);
@@ -74,11 +74,9 @@ export function resolveHost(
 
 function decoded(bytes: uint8[]): string {
     let count: uint32 = 0;
-    while (count < bytes.count && bytes[count] !== 0) count += 1;
-    if (count === bytes.count) throw new Error("EOVERFLOW: Unterminated name service result");
-    const text = string.fromBytes(bytes.slice(0, count));
-    if (text === null) throw new Error("EINVAL: Name service result is not UTF-8");
-    return text;
+    while (count < bytes.len() && bytes[count] !== 0) count += 1;
+    if (count === bytes.len()) throw new Error("EOVERFLOW: Unterminated name service result");
+    return decodeUtf8(bytes.slice(0, count), "EINVAL: Name service result is not UTF-8");
 }
 
 export function resolveService(address: Address): string[2] {

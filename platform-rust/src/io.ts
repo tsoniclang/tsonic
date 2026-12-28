@@ -25,6 +25,9 @@ export declare function adopt(file: owned<File>): Endpoint;
 attr(native({ fails: true, reenters: false, thread: "any", requires: "nothing" }), { lease: native({ escapes: "result" }) });
 export declare function file(lease: Lease): borrow<File, lease>;
 
+export function fileDescriptor(value: File): int32 { return value.as_raw_fd(); }
+export function intoDescriptor(value: owned<File>): int32 { return move(value).into_raw_fd(); }
+
 export function acquire(port: Endpoint): Lease { return port.acquire(); }
 
 export function descriptor(lease: Lease): int32 { return lease.descriptor(); }

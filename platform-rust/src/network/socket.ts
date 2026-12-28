@@ -148,7 +148,7 @@ export function halfClose(port: Endpoint): void {
 }
 
 export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null {
-    const capacity = data.count;
+    const capacity = data.len();
     if (capacity === 0) throw new Error("EINVAL: Empty datagram receive buffer");
     const lease = port.acquire();
     const fd = lease.descriptor();
@@ -178,7 +178,7 @@ export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null 
 export function send(port: Endpoint, data: Slice<uint8>, destination: Address | null): boolean {
     const lease = port.acquire();
     const fd = lease.descriptor();
-    const length = uint64(data.count);
+    const length = uint64(data.len());
     let count: int64;
     if (destination === null) count = unsafe(() => sendFd(fd, data, length, MSG_NOSIGNAL));
     else {

@@ -1,3 +1,5 @@
+import { decodeUtf8 } from "../text";
+import { str } from "std::primitive";
 import { Plain } from "lang:capabilities";
 import { unsafe } from "lang:unsafe";
 import { align_of, size_of, zeroed } from "std::mem";
@@ -40,26 +42,27 @@ function checkedAddress<T extends Plain>(storage: mut<uint64[16]>): Pointer<T> {
 }
 
 function unixName(text: string): NativeAddress {
-    let bytes = text.toBytes();
-    const abstractName = text.startsWith("\x00");
-    if (bytes.count === 0 || (!abstractName && text.contains("\x00"))) {
-        throw new Error("EINVAL: Invalid Unix socket name");
+    let bytes: uint8[] = [...str.as_bytes(text)];
+    if (bytes.len() === 0) throw new Error("EINVAL: Invalid Unix socket name");
+    const abstractName = bytes[0] === 0;
+    if (!abstractName) {
+        for (const byte of bytes) if (byte === 0) throw new Error("EINVAL: Invalid Unix socket name");
     }
     if (abstractName && !linux()) throw new Error("EAFNOSUPPORT: Abstract socket name");
     let value = unsafe(() => zeroed<sockaddr_un>());
-    const capacity = value.sun_path.slice(0).count;
-    if (bytes.count > capacity || (!abstractName && bytes.count === capacity)) {
+    const capacity = value.sun_path.slice(0).len();
+    if (bytes.len() > capacity || (!abstractName && bytes.len() === capacity)) {
         throw new Error("ENAMETOOLONG: Unix socket name");
     }
     const header = uint32(size_of<sockaddr_un>()) - capacity;
     const terminator: uint32 = abstractName ? 0 : 1;
-    const length = header + bytes.count + terminator;
+    const length = header + bytes.len() + terminator;
     if (linux()) value.sun_family = uint16(AF_UNIX);
     else value.sun_family = uint8(AF_UNIX);
     if (!linux()) value.sun_len = uint8(length);
     const path = unsafe(() => firstAddress<c_char>(value.sun_path.slice(0)));
     const source = unsafe(() => firstAddress<uint8>(bytes.slice(0)));
-    unsafe(() => copyPrefix<uint8>(path.cast<uint8>(), source, bytes.count));
+    unsafe(() => copyPrefix<uint8>(path.cast<uint8>(), source, bytes.len()));
     let storage = emptyStorage(length);
     const destination = checkedAddress<sockaddr_un>(storage);
     unsafe(() => destination.write(move(value)));
@@ -124,7 +127,7 @@ export function addressFrom(storage: mut<uint64[16]>, length: uint32): Address {
     const input = checkedAddress<sockaddr_un>(storage);
     const local = unsafe(() => input.read());
     const size = uint32(size_of<sockaddr_un>());
-    const header = size - local.sun_path.slice(0).count;
+    const header = size - local.sun_path.slice(0).len();
     // Linux may append a zero just past a full pathname on output.
     if (length < header || length > size + 1) return badLength();
     const used = length > size ? size : length;
@@ -135,9 +138,8 @@ export function addressFrom(storage: mut<uint64[16]>, length: uint32): Address {
         const cell = unsafe(() => source.offset(int64(header + i)));
         const byte = unsafe(() => cell.read());
         if (byte === 0 && !abstractName) break;
-        bytes.add(byte);
+        bytes.push(byte);
     }
-    const text = string.fromBytes(bytes);
-    if (text === null) throw new Error("EINVAL: Unix socket name is not UTF-8");
+    const text = decodeUtf8(bytes.slice(0), "EINVAL: Unix socket name is not UTF-8");
     return new Address(0, text, 0, 0);
 }

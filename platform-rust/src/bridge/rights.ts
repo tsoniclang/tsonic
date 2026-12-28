@@ -14,7 +14,7 @@ export type Packet = { count: uint32, used: uint32, handles: int32[253] };
 export function receiveHandles(port: int32, data: mut<Slice<uint8>>): Packet | null {
     let packet = receiveFiles(port, data);
     if (packet === null) return null;
-    const used = packet.files.count;
+    const used = packet.files.len();
     if (used > 253) throw new Error("EMSGSIZE: Too many worker handles");
     let handles = new int32[253]();
     for (let i = used; i < 253; i += 1) handles[i] = -1;

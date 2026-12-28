@@ -23,7 +23,7 @@ export function environment(): string[] {
         const name = pair.first.as_os_str().to_str();
         const text = pair.second.as_os_str().to_str();
         if (name === null || text === null) throw new Error("Environment entry is not valid UTF-8");
-        entries.add(name + "=" + text);
+        entries.push(name + "=" + text);
     }
     return move(entries);
 }
