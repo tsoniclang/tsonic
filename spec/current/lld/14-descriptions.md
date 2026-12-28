@@ -201,6 +201,10 @@ The kind is the ordinal in the single checked host kind description for this bui
 
 Bind `declare function hostFailure(e: Error): HostFailure | null` by `runtime` equal to `failure.detail`. Require one read input with `escapes` equal to `no`, an owned optional nominal result, `thread` equal to `any`, `requires` equal to `nothing` and both `fails` and `reenters` false. Return the original report’s optional detail without changing its offered flag or consuming the error. A missing detail stays absent. Keep a present Other and any zero or empty code.
 
+### Offering a failure
+
+Bind `declare function claim(error: mut<Error>): boolean` to `failure.claim`. Require one mutable input with `escapes: "no"`, `writes: ["contents", "none"]`, a Boolean value result, `thread: "any"`, `requires: "nothing"` and both `fails` and `reenters` false. The caller has exclusive access to the caught report. Return false if already offered. Otherwise set its offered mark and return true. Keep the very same error, its origin, message and detail. Do not dispatch a listener in this operation. The [executor](09-concurrency.md#listener-errors-and-microtasks) lends the marked report for reading after the exclusive call ends.
+
 ### Damaged installation
 
 A reader that detects an impossible answer from its matching generated boundary must stop before using the payload. Bind `declare function stop(message: string): never` with `runtime` equal to `failure.damaged`, `thread` equal to `any`, `requires` equal to `nothing`, `fails`, `ends` and `reenters` all false and the one read input declaring `escapes` equal to `no`. Report the text and terminate the program outside catchable failure. Preserve the caller's original failure contract. A valid application error uses the ordinary failure path, even if its message resembles a boundary error. Never use this operation to implement a missing case, an invalid user argument or a recoverable native error.
