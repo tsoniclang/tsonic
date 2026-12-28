@@ -3,7 +3,6 @@ using System;
 
 namespace Tsonic.Generated;
 
-// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal partial struct Text
 {
     internal readonly ref struct Input(Text source)
@@ -15,7 +14,8 @@ internal partial struct Text
 
     internal static string Export(Text text)
     {
-        try { return new string(BorrowedUnits(text)); }
+        if (text.backing is string value && text.first == 0 && value.Length == text.units) return value;
+        try { return new string(text.Data); }
         catch (OutOfMemoryException error)
         {
             Environment.FailFast("Tsonic storage exhausted", error);
@@ -33,23 +33,16 @@ internal partial struct Text
 
     private static Text FromString(string value, bool replace)
     {
-        if (value.Length == 0) return default;
-        uint size = (uint)value.Length;
-        unsafe
+        char[]? repaired = null;
+        for (int i = 0; i < value.Length; ++i)
         {
-            var result = new Text { block = TextBlock.Create(size, false), units = size };
-            var units = new Span<char>(result.Data, value.Length);
-            value.AsSpan().CopyTo(units);
-            for (int i = 0; i < units.Length; ++i)
-            {
-                if (!char.IsSurrogate(units[i])) continue;
-                if (char.IsSurrogatePair(value, i)) { ++i; continue; }
-                if (replace) { units[i] = '\ufffd'; continue; }
-                result.End();
-                throw new InvalidOperationException("Malformed native text");
-            }
-            return result;
+            if (!char.IsSurrogate(value[i])) continue;
+            if (char.IsSurrogatePair(value, i)) { ++i; continue; }
+            if (!replace) throw new InvalidOperationException("Malformed native text");
+            repaired ??= value.ToCharArray();
+            repaired[i] = '\ufffd';
         }
+        return Literal(repaired == null ? value : new string(repaired));
     }
 
     internal static Fault Snapshot(Exception exception)

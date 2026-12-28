@@ -61,52 +61,40 @@ internal sealed partial class PatternProgram
 
 internal partial struct Pattern
 {
-    private Root<PatternProgram> code;
-    internal Pattern(string source, bool ignoreCase, bool multiline, bool dotAll, bool literal = false) =>
-        code = new(new PatternProgram(source, ignoreCase, multiline, dotAll), literal);
-    internal readonly Pattern Copy() => new() { code = code.Copy() };
-    internal Pattern Take() { var old = this; this = default; return old; }
-    internal void End() => code.End();
-    internal void Set(Pattern value) { End(); this = value; }
+    private readonly PatternProgram code;
+    internal Pattern(string source, bool ignoreCase, bool multiline, bool dotAll) =>
+        code = new PatternProgram(source, ignoreCase, multiline, dotAll);
 }
 
-internal struct Hit
+internal readonly struct Hit
 {
-    private Text source;
-    private Root<PatternProgram.Result> data;
+    private readonly Text source;
+    private readonly PatternProgram.Result data;
     internal Hit(Text source, PatternProgram.Result result)
     {
-        this.source = source.Copy();
-        data = new(result);
+        this.source = source;
+        data = result;
     }
-    internal readonly Hit Copy() => new() { source = source.Copy(), data = data.Copy() };
-    internal Hit Take() { var old = this; this = default; return old; }
-    internal void End() { data.End(); source.End(); }
-    internal void Set(Hit value) { End(); this = value; }
-
-    private readonly Extent Range => data.Value.Positions[0]!.Value;
+    private readonly Extent Range => data.Positions[0]!.Value;
     internal readonly Text Value() => Text.Section(source, Range);
     internal readonly Position Start() => new(source, Range.First);
     internal readonly Position EndPosition() => new(source, Range.Last);
     private readonly Text? Part(Extent? span) => span is Extent e ? Text.Section(source, e) : null;
     private readonly Position? At(Extent? span, bool last) =>
         span is Extent e ? new Position(source, last ? e.Last : e.First) : null;
-    internal readonly Text? Group(uint i, uint site) => Part(data.Value.Group(i, site));
-    internal readonly Text? Group(Text name, uint site) => Part(data.Value.Group(name, site));
-    internal readonly Position? First(uint i, uint site) => At(data.Value.Group(i, site), false);
-    internal readonly Position? First(Text name, uint site) => At(data.Value.Group(name, site), false);
-    internal readonly Position? Last(uint i, uint site) => At(data.Value.Group(i, site), true);
-    internal readonly Position? Last(Text name, uint site) => At(data.Value.Group(name, site), true);
+    internal readonly Text? Group(uint i, uint site) => Part(data.Group(i, site));
+    internal readonly Text? Group(Text name, uint site) => Part(data.Group(name, site));
+    internal readonly Position? First(uint i, uint site) => At(data.Group(i, site), false);
+    internal readonly Position? First(Text name, uint site) => At(data.Group(name, site), false);
+    internal readonly Position? Last(uint i, uint site) => At(data.Group(i, site), true);
+    internal readonly Position? Last(Text name, uint site) => At(data.Group(name, site), true);
 }
 
-// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal partial struct Text
 {
     internal static Text Section(Text text, Extent range) => Portion(text, range.First, range.Last);
-    internal static uint Before(Text text, uint index) { unsafe { return index - (char.IsLowSurrogate(text.Data[index - 1]) ? 2u : 1u); } }
-    internal static string GroupName(Text text, uint site)
-    {
-        if (text.units > int.MaxValue) throw Fault.At(site, Messages.Group);
-        unsafe { return text.units == 0 ? "" : new string(text.Data, 0, (int)text.units); }
-    }
+    internal static uint Before(Text text, uint index) =>
+        index - (char.IsLowSurrogate(text.Data[(int)index - 1]) ? 2u : 1u);
+
+    internal static string GroupName(Text text, uint site) => new(text.Data);
 }

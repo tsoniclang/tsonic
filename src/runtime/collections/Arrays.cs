@@ -14,7 +14,7 @@ internal static class Arrays
         public static implicit operator ReadOnlySpan<byte>(Input input) => input.value.Part().ReadOnlySpan();
     }
 
-    internal static T[][] Export<T>(Slice<ListBlock<T, PlainItems<T>>> source) where T : unmanaged
+    internal static T[][] Export<T>(Slice<ListBlock<T, PlainItems<T>>> source) where T : struct
     {
         var parts = source.ReadOnlySpan();
         var result = new T[parts.Length][];
@@ -22,13 +22,13 @@ internal static class Arrays
         return result;
     }
 
-    internal static T[] Export<T>(ListBlock<T, PlainItems<T>> source) where T : unmanaged =>
+    internal static T[] Export<T>(ListBlock<T, PlainItems<T>> source) where T : struct =>
         source.Part().ReadOnlySpan().ToArray();
 
-    internal static ListBlock<T, PlainItems<T>>? ImportOptional<T>(T[]? input, uint? extent = null) where T : unmanaged =>
+    internal static ListBlock<T, PlainItems<T>>? ImportOptional<T>(T[]? input, uint? extent = null) where T : struct =>
         input is null ? null : Import(input, extent);
 
-    internal static ListBlock<T, PlainItems<T>> Import<T>(T[] input, uint? extent = null) where T : unmanaged
+    internal static ListBlock<T, PlainItems<T>> Import<T>(T[] input, uint? extent = null) where T : struct
     {
         ArgumentNullException.ThrowIfNull(input);
         if (extent.HasValue && input.Length != extent.Value)

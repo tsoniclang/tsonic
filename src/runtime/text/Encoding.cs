@@ -6,35 +6,17 @@ using System.Text.Unicode;
 namespace Tsonic.Generated;
 
 // A partial scalar at a window boundary starts the next window.
-// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal partial struct Text
 {
     internal static Text? FromBytes(Slice<byte> source)
     {
         uint size = source.Count();
         if (size == 0) return default(Text);
-        Text result = default;
-        // The new block reserves one UTF-16 unit per input byte.
-        unsafe { result.block = TextBlock.Create(size, false); }
-        uint next = 0;
-        while (next < size)
-        {
-            uint count = Math.Min(size - next, int.MaxValue);
-            var data = source.Window(next, next + count).ReadOnlySpan();
-            // Written units never exceed the number of input bytes consumed.
-            Span<char> destination;
-            unsafe { destination = new Span<char>(result.Data + result.units, (int)count); }
-            bool last = next + count == size;
-            var status = Utf8.ToUtf16(data, destination, out int read, out int written,
-                replaceInvalidSequences: false, isFinalBlock: last);
-            if (status != OperationStatus.Done && !(status == OperationStatus.NeedMoreData && !last))
-            {
-                result.End();
-                return null;
-            }
-            result.units += (uint)written;
-            next += (uint)read;
-        }
+        var result = Allocate(size, out var destination);
+        var status = Utf8.ToUtf16(source.ReadOnlySpan(), destination, out _, out int written,
+            replaceInvalidSequences: false, isFinalBlock: true);
+        if (status != OperationStatus.Done) return null;
+        result.units = (uint)written;
         return result;
     }
 

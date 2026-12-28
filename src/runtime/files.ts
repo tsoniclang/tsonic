@@ -9,7 +9,6 @@ export function runtimeFiles(used: Runtime): string[] {
     let files: string[] = [];
     if (used.place) files.add("storage/Place.cs");
     if (used.managed) files.add("storage/Managed.cs");
-    if (used.managed || used.message || used.matcher) files.add("storage/Root.cs");
     if (used.foreign) files.add("storage/Foreign.cs");
     arrays(used, files);
     tasks(used, files);
@@ -17,7 +16,6 @@ export function runtimeFiles(used: Runtime): string[] {
     const faults = needsFault(used);
     if (faults) {
         files.add("Fault.cs");
-        files.add("storage/TextBlock.cs");
         files.add("text/Text.cs");
         files.add("text/Boundary.cs");
     }
@@ -53,7 +51,7 @@ export function runtimeFiles(used: Runtime): string[] {
         if (used.atomic) files.add("sharing/Atomic.cs");
         if (used.mutex) files.add("sharing/Mutex.cs");
     }
-    if (used.textItems) files.add("text/TextItems.cs");
+    if (used.collections || used.tables) files.add("storage/Capacity.cs");
     if (used.collections) {
         if (used.textItems) files.add("text/Parts.cs");
         files.add("collections/Fixed.cs");

@@ -3,7 +3,6 @@ using System.Text;
 
 namespace Tsonic.Generated;
 
-// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal partial struct Text
 {
     private static int Row(ReadOnlySpan<int> table, int width, int scalar)
@@ -44,14 +43,14 @@ internal partial struct Text
         return scalar + table[row + 3];
     }
 
-    private unsafe static void AppendCode(char* output, ref ulong size, int code)
+    private static void AppendCode(Span<char> output, ref ulong size, int code)
     {
         int width = code < 0x10000 ? 1 : 2;
-        if (output != null) new Rune(code).EncodeToUtf16(new Span<char>(output + size, width));
+        if (!output.IsEmpty) new Rune(code).EncodeToUtf16(output.Slice((int)size, width));
         size += (uint)width;
     }
 
-    private unsafe static ulong Letters(Text value, bool upper, char* output)
+    private static ulong Letters(Text value, bool upper, Span<char> output)
     {
         var groups = upper ? Unicode.UpperGroups : Unicode.LowerGroups;
         var rows = upper ? Unicode.UpperRows : Unicode.LowerRows;
@@ -80,14 +79,11 @@ internal partial struct Text
     private static Text ChangeCase(Text value, bool upper)
     {
         if (value.units == 0) return default;
-        unsafe
-        {
-            ulong size = Letters(value, upper, null);
-            if (size > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-            var result = new Text { block = TextBlock.Create((uint)size, false), units = (uint)size };
-            Letters(value, upper, result.Data);
-            return result;
-        }
+        ulong size = Letters(value, upper, default);
+        if (size > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
+        var result = Allocate(size, out var destination);
+        Letters(value, upper, destination);
+        return result;
     }
 
     internal static Text Upper(Text source) => ChangeCase(source, true);

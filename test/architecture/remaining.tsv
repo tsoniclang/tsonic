@@ -23,67 +23,9 @@ src/printer/types.ts	lines.add(`        scoped ${mode} ${type} v${slot} = ref gl
 src/runtime/async/Sequence.cs	private GCHandle<Source<T>?> root;
 src/runtime/async/Task.cs	internal Job(Execution<T, Policy> body) => root = GCHandle.Alloc(body);
 src/runtime/async/Task.cs	private GCHandle root;
-src/runtime/collections/Fixed.cs	internal readonly Slice<T> Part() { unsafe { return new((T*)Unsafe.AsPointer(in Data), Length); } }
-src/runtime/collections/Fixed.cs	internal readonly ref T Element(uint index) => ref Unsafe.Add(ref Unsafe.As<Storage,T>(ref Unsafe.AsRef(in Data)), (nint)index);
-src/runtime/collections/Fixed.cs	internal static uint Length => typeof(Storage) == typeof(V0<T>) ? 0U : (uint)(Unsafe.SizeOf<Storage>() / Unsafe.SizeOf<T>());
-src/runtime/collections/List.cs	internal readonly Slice<T> Part() { unsafe { return new(data, count); } }
-src/runtime/collections/List.cs	internal readonly bool HasStorage { get { unsafe { return data != null; } } }
-src/runtime/collections/List.cs	internal readonly ref T Element(uint index) { unsafe { return ref data[index]; } }
-src/runtime/collections/List.cs	internal ref T DetachLast() { unsafe { return ref data[--count]; } }
-src/runtime/collections/List.cs	internal static ListBlock<T, Policy> Create(uint size) { unsafe { return new() { data = Allocation.Create<T>(size), count = size, capacity = size }; } }
-src/runtime/collections/List.cs	private unsafe T* data;
-src/runtime/collections/List.cs	try { unsafe { Policy.End(ref data[--limit]); } }
-src/runtime/collections/List.cs	unsafe
-src/runtime/collections/List.cs	unsafe
-src/runtime/collections/List.cs	unsafe
-src/runtime/collections/List.cs	unsafe
-src/runtime/collections/List.cs	unsafe
-src/runtime/collections/List.cs	unsafe { Allocation.Free((void*)input.Address); }
-src/runtime/collections/List.cs	unsafe { Allocation.Free(data); }
-src/runtime/collections/List.cs	unsafe { data = Allocation.Grow(data, size); }
-src/runtime/collections/List.cs	unsafe { data[count++] = value; }
-src/runtime/collections/List.cs	unsafe { for (uint i = 0; i < source.Count(); ++i) data[count++] = Policy.Copy(source.Element(i)); }
-src/runtime/collections/List.cs	unsafe { for (uint i = 0; i < source.count; ++i) result.data[i] = Policy.Copy(source.data[i]); }
-src/runtime/collections/List.cs	unsafe { for (uint i = first; i < limit; ++i) data[i] = Policy.Copy(value); }
-src/runtime/collections/List.cs	unsafe { if (count != 0) Policy.End(ref data[--count]); }
-src/runtime/collections/List.cs	unsafe { result.data[index] = adopt(source[index]); }
-src/runtime/collections/List.cs	unsafe { return new() { data = (T*)input.Address, count = input.Count, capacity = input.Count }; }
-src/runtime/collections/List.cs	unsafe { source.CopyTo(data + count); }
-src/runtime/collections/List.cs	unsafe { window = new Span<T>(data + first, length); }
-src/runtime/collections/Map.cs	internal readonly bool HasStorage { get { unsafe { return entries != null; } } }
-src/runtime/collections/Map.cs	internal readonly ref K KeyAt(uint link) { unsafe { return ref entries[link - 1].Key; } }
-src/runtime/collections/Map.cs	internal readonly ref V ValueAt(uint link) { unsafe { return ref entries[link - 1].Value; } }
-src/runtime/collections/Map.cs	private unsafe MapEntry<K, V>* entries;
-src/runtime/collections/Map.cs	private unsafe uint* heads;
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe
-src/runtime/collections/Map.cs	unsafe { Policy.End(ref entries[used].Key); }
-src/runtime/collections/Map.cs	unsafe { if (!entries[position].Live) continue; }
-src/runtime/collections/Slice.cs	internal global::System.ReadOnlySpan<T> ReadOnlySpan() { unsafe { return new(data, Allocation.Length(count)); } }
-src/runtime/collections/Slice.cs	internal global::System.Span<T> Span() { unsafe { return new(data, Allocation.Length(count)); } }
-src/runtime/collections/Slice.cs	internal nint Start { get { unsafe { return (nint)data; } } }
-src/runtime/collections/Slice.cs	internal ref T Element(uint index) { unsafe { return ref data[index]; } }
-src/runtime/collections/Slice.cs	internal static Slice<T> Restore(nint start, uint size) { unsafe { return new((T*)start, size); } }
-src/runtime/collections/Slice.cs	internal unsafe Slice(T* data, uint count)
-src/runtime/collections/Slice.cs	internal unsafe void CopyTo(T* destination)
-src/runtime/collections/Slice.cs	private unsafe readonly T* data;
-src/runtime/collections/Slice.cs	unsafe { return new Slice<T>(data + start, end - start); }
-src/runtime/collections/Slice.cs	unsafe { return ref data[index]; }
-src/runtime/collections/TextKey.cs	unsafe
-src/runtime/collections/TextKey.cs	unsafe { for (uint i = 0; i < key.units; ++i) hash.Add(key.Data[i]); }
 src/runtime/inspection/Fields.cs	return $"static unsafe void C{index}({string.Join(",",inputs)}) {{ {target}({string.Join(",",values)}); }}";
 src/runtime/inspection/Fields.cs	var result = program.WithOptions(program.Options.WithAllowUnsafe(true)).GetSemanticModel(tree);
 src/runtime/numbers/Number.cs	if (count >= System.Runtime.CompilerServices.Unsafe.SizeOf<T>() * 8) throw Fault.At(site, Messages.ShiftRange);
-src/runtime/patterns/Pattern.cs	internal static uint Before(Text text, uint index) { unsafe { return index - (char.IsLowSurrogate(text.Data[index - 1]) ? 2u : 1u); } }
-src/runtime/patterns/Pattern.cs	unsafe { return text.units == 0 ? "" : new string(text.Data, 0, (int)text.units); }
 src/runtime/sharing/Atomic.cs	unsafe { *(T*)&bits = input; }
 src/runtime/sharing/Atomic.cs	unsafe { return *(T*)&bits; }
 src/runtime/sharing/Block.cs	internal unsafe static Block<T>* Create(T value, bool cross)
@@ -179,65 +121,4 @@ src/runtime/storage/Pending.cs	internal unsafe void Push(delegate* managed<ref P
 src/runtime/storage/Pending.cs	internal unsafe void* Address;
 src/runtime/storage/Pending.cs	private unsafe Frame* frames;
 src/runtime/storage/Pending.cs	unsafe
-src/runtime/storage/Root.cs	internal GCHandle Handle;
-src/runtime/storage/Root.cs	internal readonly T Value { get { unsafe { return (T)cell->Handle.Target!; } } }
-src/runtime/storage/Root.cs	private unsafe Cell* cell;
-src/runtime/storage/Root.cs	unsafe
-src/runtime/storage/Root.cs	unsafe
-src/runtime/storage/Root.cs	unsafe
-src/runtime/storage/Root.cs	var handle = GCHandle.Alloc(value);
-src/runtime/storage/TextBlock.cs	internal unsafe static TextBlock* Create(uint capacity, bool literal)
-src/runtime/storage/TextBlock.cs	internal unsafe static TextBlock* Resize(TextBlock* block, uint capacity)
-src/runtime/storage/TextBlock.cs	internal unsafe static bool Counted(TextBlock* block) => block != null && Volatile.Read(ref block->references) >= 0;
-src/runtime/storage/TextBlock.cs	internal unsafe static bool Unique(TextBlock* block) => block != null && Volatile.Read(ref block->references) == 1;
-src/runtime/storage/TextBlock.cs	internal unsafe static char* Data(TextBlock* block) => (char*)(block + 1);
-src/runtime/storage/TextBlock.cs	internal unsafe static void Keep(TextBlock* block)
-src/runtime/storage/TextBlock.cs	internal unsafe static void Release(TextBlock* block)
-src/runtime/storage/TextBlock.cs	private unsafe static void Decrement(TextBlock* block)
-src/runtime/storage/TextBlock.cs	private unsafe static void Increment(TextBlock* block)
-src/runtime/text/Boundary.cs	unsafe
-src/runtime/text/Case.cs	private unsafe static ulong Letters(Text value, bool upper, char* output)
-src/runtime/text/Case.cs	private unsafe static void AppendCode(char* output, ref ulong size, int code)
-src/runtime/text/Case.cs	unsafe
-src/runtime/text/Encoding.cs	unsafe { destination = new Span<char>(result.Data + result.units, (int)count); }
-src/runtime/text/Encoding.cs	unsafe { result.block = TextBlock.Create(size, false); }
-src/runtime/text/Format.cs	if (unique) { unsafe { prefix.block = TextBlock.Resize(prefix.block, size); } return; }
-src/runtime/text/Format.cs	internal unsafe readonly void Write(char* address)
-src/runtime/text/Format.cs	private unsafe static char* WriteTexts(char* next, ReadOnlySpan<Text> texts)
-src/runtime/text/Format.cs	private unsafe static void WriteInteger<T>(char* next, T value, uint digits) where T : IBinaryInteger<T>
-src/runtime/text/Format.cs	unsafe
-src/runtime/text/Format.cs	unsafe
-src/runtime/text/Format.cs	unsafe
-src/runtime/text/Format.cs	unsafe
-src/runtime/text/Format.cs	unsafe { if (part.Source.block != null) return part.Source; }
-src/runtime/text/Format.cs	unsafe { if (total != 0) result.block = TextBlock.Create((uint)total, false); }
-src/runtime/text/Format.cs	unsafe { part.Write(result.Data + result.units); }
-src/runtime/text/Parse.cs	unsafe
-src/runtime/text/Parse.cs	unsafe
-src/runtime/text/Parse.cs	unsafe
-src/runtime/text/Parse.cs	unsafe
-src/runtime/text/Parse.cs	unsafe
-src/runtime/text/Parse.cs	unsafe { if (text.Data[offset++] is not ('e' or 'E')) return false; }
-src/runtime/text/Parts.cs	private unsafe static void WritePart(char* destination, ref uint at, Text part)
-src/runtime/text/Parts.cs	unsafe
-src/runtime/text/Position.cs	unsafe
-src/runtime/text/Position.cs	unsafe
-src/runtime/text/Position.cs	unsafe
-src/runtime/text/Position.cs	unsafe { if (char.IsLowSurrogate(value.Source.Data[offset])) --offset; }
-src/runtime/text/Position.cs	unsafe { if (offset < value.units && char.IsLowSurrogate(value.Data[offset])) return null; }
-src/runtime/text/Position.cs	unsafe { return (uint)System.Text.Encoding.UTF8.GetByteCount(new ReadOnlySpan<char>(source.Data, (int)source.units)); }
-src/runtime/text/Search.cs	unsafe
-src/runtime/text/Search.cs	unsafe
-src/runtime/text/Search.cs	unsafe
-src/runtime/text/Search.cs	unsafe
-src/runtime/text/Search.cs	unsafe
-src/runtime/text/Search.cs	unsafe
-src/runtime/text/Text.cs	internal readonly bool Counted { get { unsafe { return TextBlock.Counted(block); } } }
-src/runtime/text/Text.cs	private unsafe TextBlock* block;
-src/runtime/text/Text.cs	private unsafe readonly char* Data => block == null ? null : TextBlock.Data(block) + first;
-src/runtime/text/Text.cs	unsafe
-src/runtime/text/Text.cs	unsafe
-src/runtime/text/Text.cs	unsafe { TextBlock.Keep(block); }
-src/runtime/text/Text.cs	unsafe { TextBlock.Release(block); }
-src/runtime/text/Text.cs	unsafe { return new ReadOnlySpan<char>(text.Data, Allocation.Length(text.units)); }
 test/support/project.mjs	<AllowUnsafeBlocks>true</AllowUnsafeBlocks>

@@ -1,73 +1,54 @@
+#nullable enable
 using System;
-using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace Tsonic.Generated;
 
-// A live value reads initialized UTF-16 units [first, first + units)
-// within Capacity. A null block denotes empty text. A literal, counted
-// claim or loan from a live owner protects every read. Writers use fresh
-// storage or an exclusive destination and initialize all units before
-// publishing the new range. Never retain Data across growth or End.
 internal partial struct Text
 {
-    private unsafe TextBlock* block;
+    // Published ranges never change. A successful reservation is the
+    // only way to append to a buffer shared with an earlier value.
+    private sealed class Buffer(int capacity, int used)
+    {
+        internal readonly char[] Data = new char[capacity];
+        private int frontier = used;
+
+        internal bool Reserve(int start, int count) =>
+            count <= Data.Length - start &&
+            Interlocked.CompareExchange(ref frontier, start + count, start) == start;
+    }
+
+    private object? backing;
     private uint first;
     private uint units;
-    private unsafe readonly char* Data => block == null ? null : TextBlock.Data(block) + first;
 
-    // A generated literal lives as long as the application.
-    internal static Text Literal(string source)
+    private readonly ReadOnlySpan<char> Data => backing switch
     {
-        if (source.Length == 0) return default;
-        uint size = (uint)source.Length;
-        unsafe
-        {
-            var value = new Text { block = TextBlock.Create(size, true), units = size };
-            source.AsSpan().CopyTo(new Span<char>(value.Data, source.Length));
-            return value;
-        }
+        string text => text.AsSpan((int)first, (int)units),
+        Buffer buffer => buffer.Data.AsSpan((int)first, (int)units),
+        _ => default
+    };
+
+    private static Text Allocate(ulong length, out Span<char> destination, ulong reserve = 0)
+    {
+        if (length > (uint)Array.MaxLength) Environment.FailFast("Tsonic storage exhausted");
+        int capacity = (int)Math.Min((uint)Array.MaxLength, Math.Max(length, reserve));
+        if (capacity == 0) { destination = default; return default; }
+        var buffer = new Buffer(capacity, (int)length);
+        destination = buffer.Data.AsSpan(0, (int)length);
+        return new Text { backing = buffer, units = (uint)length };
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal readonly Text Copy()
-    {
-        unsafe { TextBlock.Keep(block); }
-        return this;
-    }
-
-    internal Text Take()
-    {
-        Text result = this;
-        this = default;
-        return result;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void End()
-    {
-        unsafe { TextBlock.Release(block); }
-        this = default;
-    }
-
-    internal void Set(Text next)
-    {
-        End();
-        this = next;
-    }
-
-    internal readonly bool Counted { get { unsafe { return TextBlock.Counted(block); } } }
+    internal static Text Literal(string source) => new() { backing = source, units = (uint)source.Length };
     internal static bool IsEmpty(Text value) => value.units == 0;
     internal static uint Units(Text value) => value.units;
     internal static uint Width(uint code) => code < 0x10000 ? 1u : 2u;
 
     internal static uint CodeAt(Text value, uint index)
     {
-        unsafe
-        {
-            uint first = value.Data[index];
-            if (first < 0xd800 || first >= 0xdc00) return first;
-            return 0x10000u + ((first - 0xd800u) << 10) + value.Data[index + 1] - 0xdc00u;
-        }
+        uint first = value.Data[(int)index];
+        if (first < 0xd800 || first >= 0xdc00) return first;
+        return 0x10000u + ((first - 0xd800u) << 10) + value.Data[(int)index + 1] - 0xdc00u;
     }
 
     internal readonly bool TryNextScalar(ref uint offset, out uint scalar)
@@ -87,7 +68,7 @@ internal partial struct Text
 
     private static ReadOnlySpan<char> BorrowedUnits(Text text)
     {
-        unsafe { return new ReadOnlySpan<char>(text.Data, Allocation.Length(text.units)); }
+        return text.Data;
     }
 
     // Three bytes per UTF-16 unit cover the worst case. A pair stays together.

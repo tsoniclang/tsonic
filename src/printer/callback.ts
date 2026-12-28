@@ -10,7 +10,6 @@ function managed(keyword: string): string {
 function invocation(lines: mut<string[]>, row: Dispatch): void {
     let signature: string[] = [];
     let values: string[] = ["binding"];
-    let releases: string[] = [];
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
         const input = row.inputs[i];
         const armIndex = row.optionalTexts.get(i);
@@ -31,18 +30,13 @@ function invocation(lines: mut<string[]>, row: Dispatch): void {
         if (input.type.keyword !== "Text" && !optional) continue;
         const prefix = optional ? `a${i} == null ? default : ` : "";
         lines.add(`                var t${i} = ${prefix}Text.Import(a${i});`);
-        if (optional || input.mode !== "") {
-            lines.add("                try {");
-            releases.add(`                } finally { t${i}.End(); }`);
-        }
     }
     const method = row.slot === null ? `D${row.id}` : `I${row.id}_0`;
     const call = `${method}(${values.join(", ")})`;
     if (row.result.keyword === "Text") {
         lines.add(`                var result = ${call};`);
-        lines.add("                try { return Text.Export(result); } finally { result.End(); }");
+        lines.add("                return Text.Export(result);");
     } else lines.add(`                ${row.result.keyword === "void" ? "" : "return "}${call};`);
-    for (let i = releases.count; i !== 0; i -= 1) lines.add(releases[i - 1]);
     lines.add("            } finally { Leave(); }");
     lines.add("        }");
 }

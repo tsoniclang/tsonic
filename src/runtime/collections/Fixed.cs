@@ -1,24 +1,43 @@
 #nullable enable
 using System;
-using System.Runtime.CompilerServices;
 
 namespace Tsonic.Generated;
 
-internal struct V0<T> where T : unmanaged { }
-
-// Storage is the only field. The same bytes cross a generic supplier
-// boundary by value. A zero extent has a marker and no addressable lane.
-internal struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
-    where T : unmanaged where Storage : unmanaged
+// Extent witnesses keep static lengths distinct even when T has managed fields.
+internal interface Extent<T> where T : struct
 {
-    internal Storage Data;
-    // A nonempty carrier consists only of contiguous T lanes.
-    internal static uint Length => typeof(Storage) == typeof(V0<T>) ? 0U : (uint)(Unsafe.SizeOf<Storage>() / Unsafe.SizeOf<T>());
+    static abstract uint Length { get; }
+    void Load(ReadOnlySpan<T> source);
+    void Store(Span<T> destination);
+}
+
+internal struct V0<T> : Extent<T> where T : struct
+{
+    public static uint Length => 0;
+    public void Load(ReadOnlySpan<T> source) {}
+    public void Store(Span<T> destination) {}
+}
+
+internal struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
+    where T : struct where Storage : struct, Extent<T>
+{
+    private T[]? values;
+    internal static uint Length => Storage.Length;
+
+    internal readonly Storage Data
+    {
+        get
+        {
+            Storage result = default;
+            result.Load(values);
+            return result;
+        }
+    }
 
     internal static Fixed<T, Storage> Create(uint size)
     {
         if (size != Length) throw new InvalidOperationException("Incorrect fixed extent");
-        return default;
+        return new() { values = new T[Capacity.Length(size)] };
     }
 
     internal static Fixed<T, Storage> Filled(uint size, T seed)
@@ -35,13 +54,11 @@ internal struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
     }
 
     internal readonly uint Count() => Length;
-    // The verified extent covers the inline lanes. The view cannot outlive this carrier.
-    internal readonly Slice<T> Part() { unsafe { return new((T*)Unsafe.AsPointer(in Data), Length); } }
+    internal readonly Slice<T> Part() => new(values, Length);
     internal readonly Slice<T> Part(uint first, uint site) => Part().Part(first, site);
     internal readonly Slice<T> Part(uint first, uint end, uint site) => Part().Part(first, end, site);
     internal readonly void Exchange(uint first, uint second, uint site) => Part().Exchange(first, second, site);
-    // The verifier proved the lane lies within the inline carrier.
-    internal readonly ref T Element(uint index) => ref Unsafe.Add(ref Unsafe.As<Storage,T>(ref Unsafe.AsRef(in Data)), (nint)index);
+    internal readonly ref T Element(uint index) => ref values![(int)index];
 
     internal T TakeAt(uint index)
     {
@@ -51,11 +68,17 @@ internal struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
         return value;
     }
 
-    internal static Fixed<T, Storage> From(Storage data) => new() { Data = data };
+    internal static Fixed<T, Storage> From(Storage data)
+    {
+        var result = Create(Length);
+        data.Store(result.values);
+        return result;
+    }
     internal void FinishUnpack() => this = default;
     internal readonly void EndRange(uint first, uint end) { }
-    internal readonly Fixed<T, Storage> Copy() => this;
-    public static Fixed<T, Storage> Duplicate(Fixed<T, Storage> source) => source;
+    internal readonly Fixed<T, Storage> Copy() => Duplicate(this);
+    public static Fixed<T, Storage> Duplicate(Fixed<T, Storage> source) =>
+        new() { values = source.values == null ? null : (T[])source.values.Clone() };
     public static void Release(ref Fixed<T, Storage> source) => source.End();
     internal void End() => this = default;
     internal void Set(Fixed<T, Storage> next) => this = next;
@@ -82,7 +105,7 @@ internal struct Fixed<T, Storage> : StoredValue<Fixed<T, Storage>>
 // Only a live owner may invoke an element policy. No element is live in
 // a default slot, after a Take or after a completed unpack.
 internal struct OwnedFixed<T, S, Policy> : StoredValue<OwnedFixed<T, S, Policy>>
-    where T : unmanaged where S : unmanaged where Policy : struct, Items<T>
+    where T : struct where S : struct, Extent<T> where Policy : struct, Items<T>
 {
     private Fixed<T, S> items;
     private uint count;
@@ -122,7 +145,6 @@ internal struct OwnedFixed<T, S, Policy> : StoredValue<OwnedFixed<T, S, Policy>>
     internal readonly Slice<T> Part(uint first, uint site) => Part().Part(first, site);
     internal readonly Slice<T> Part(uint first, uint end, uint site) => Part().Part(first, end, site);
     internal readonly void Exchange(uint first, uint second, uint site) => Part().Exchange(first, second, site);
-    // The verifier proved the lane lies within the inline carrier.
     internal readonly ref T Element(uint index) => ref items.Element(index);
 
     internal T TakeAt(uint index) => items.TakeAt(index);
@@ -164,7 +186,8 @@ internal struct OwnedFixed<T, S, Policy> : StoredValue<OwnedFixed<T, S, Policy>>
     public static void Release(ref OwnedFixed<T, S, Policy> source) => source.End();
     public static OwnedFixed<T, S, Policy> Duplicate(OwnedFixed<T, S, Policy> source)
     {
-        OwnedFixed<T, S, Policy> result = default;
+        var result = Create(source.count);
+        result.count = 0;
         try
         {
             while (result.count < source.count)

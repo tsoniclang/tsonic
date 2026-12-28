@@ -1,6 +1,6 @@
 import { type Shapes, separate } from "../../layout/size.js";
 import { kindCallable, kindInterface } from "@types/domains/domains";
-import { identity, clrHandle, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
+import { identity, fieldAt, fieldRun, ownStruct, platformOwner } from "../../layout/class.js";
 import { tagged } from "../../layout/union.js";
 import type { Releasing } from "@program/targets/releasing";
 import { wide, nativeBlock, storage } from "../../layout/shape.js";
@@ -98,7 +98,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
             routine.statements.add(move(invoke));
         }
     }
-    if (wide(steps.shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
+    if (wide(steps.shapes, type) || nativeBlock(program.types.kind(type)) || platformOwner(program, type)) {
         let end = new ReleaseValue(location(place), null, true);
         end.collect = routine.collecting && releasing.throws(type);
         routine.statements.add(move(end));

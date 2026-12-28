@@ -4,14 +4,14 @@ using System;
 namespace Tsonic.Generated;
 
 // The policy owns copying and release. Growth moves the existing element claims.
-internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T : unmanaged where Policy : struct, Items<T>
+internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T : struct where Policy : struct, Items<T>
 {
-    // The list owns capacity lanes until growth or End. Reads and releases use the live prefix [0, count).
-    private unsafe T* data;
+    private T[]? data;
     private uint count;
-    private uint capacity;
+    private readonly uint CapacityUsed => (uint)(data?.Length ?? 0);
 
-    internal static ListBlock<T, Policy> Create(uint size) { unsafe { return new() { data = Allocation.Create<T>(size), count = size, capacity = size }; } }
+    internal static ListBlock<T, Policy> Create(uint size) =>
+        new() { data = new T[Capacity.Length(size)], count = size };
 
     internal static ListBlock<T, Policy> ImportOwners<U>(U[] source, Func<U, T> adopt) where U : IDisposable
     {
@@ -23,7 +23,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
             {
                 int index = next++;
                 ArgumentNullException.ThrowIfNull(source[index]);
-                unsafe { result.data[index] = adopt(source[index]); }
+                result.data![index] = adopt(source[index]);
             }
             return result.Take();
         }
@@ -41,21 +41,12 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         }
     }
 
-    internal static ListBlock<T, Policy> Adopt((nint Address, uint Count) input, uint? extent = null)
-        => Receive(input, extent, false);
-
-    internal static ListBlock<T, Policy> AdoptZeroed((nint Address, uint Count) input, uint? extent = null)
-        => Receive(input, extent, true);
-
-    private static ListBlock<T, Policy> Receive((nint Address, uint Count) input, uint? extent, bool zeroed)
+    internal static ListBlock<T, Policy> Adopt(T[] items, uint? extent = null)
     {
-        if (Policy.Releases != zeroed || (extent.HasValue && extent.Value != input.Count) ||
-            (input.Count != 0 && input.Address == 0))
-        {
-            unsafe { Allocation.Free((void*)input.Address); }
-            throw new InvalidOperationException("Invalid native buffer");
-        }
-        unsafe { return new() { data = (T*)input.Address, count = input.Count, capacity = input.Count }; }
+        ArgumentNullException.ThrowIfNull(items);
+        if (extent.HasValue && extent != items.Length)
+            throw new InvalidOperationException("Incorrect provider extent");
+        return new() { data = items, count = (uint)items.Length };
     }
 
     internal static ListBlock<T, Policy> Filled(uint size, T seed)
@@ -74,7 +65,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     public static ListBlock<T, Policy> Duplicate(ListBlock<T, Policy> source)
     {
         var result = Create(source.count);
-        unsafe { for (uint i = 0; i < source.count; ++i) result.data[i] = Policy.Copy(source.data[i]); }
+        for (uint i = 0; i < source.count; ++i) result.data![i] = Policy.Copy(source.data![i]);
         return result;
     }
 
@@ -83,11 +74,8 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     // Sparse changes can replace a complete default row.
     internal ListBlock<T, Policy> Initial(uint index, T value)
     {
-        unsafe
-        {
-            if (Policy.Releases) Policy.End(ref data[index]);
-            data[index] = value;
-        }
+        if (Policy.Releases) Policy.End(ref data![index]);
+        data![index] = value;
         return this;
     }
 
@@ -100,17 +88,8 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal void End()
     {
-        if (HasStorage) EndStorage();
-    }
-
-    private void EndStorage()
-    {
         try { if (Policy.Releases) Clear(); }
-        finally
-        {
-            unsafe { Allocation.Free(data); }
-            this = default;
-        }
+        finally { this = default; }
     }
 
     internal void Set(ListBlock<T, Policy> next)
@@ -119,15 +98,15 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         this = next;
     }
 
-    internal readonly bool HasStorage { get { unsafe { return data != null; } } }
+    internal readonly bool HasStorage => data != null;
     internal readonly uint Count() => count;
-    internal readonly Slice<T> Part() { unsafe { return new(data, count); } }
+    internal readonly Slice<T> Part() { return new(data, count); }
     internal readonly Slice<T> Part(uint start, uint site) => Part().Part(start, site);
     internal readonly Slice<T> Part(uint first, uint end, uint site) => Part().Part(first, end, site);
     internal readonly void Exchange(uint first, uint second, uint site) => Part().Exchange(first, second, site);
 
     // The Core Bound has run, or the index is statically valid.
-    internal readonly ref T Element(uint index) { unsafe { return ref data[index]; } }
+    internal readonly ref T Element(uint index) { return ref data![index]; }
 
     internal T TakeAt(uint index)
     {
@@ -139,37 +118,24 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal void Reserve(uint size)
     {
-        if (size <= capacity) return;
-        unsafe { data = Allocation.Grow(data, size); }
-        capacity = size;
+        if (size <= CapacityUsed) return;
+        Array.Resize(ref data, Capacity.Length(size));
     }
 
-    private void Grow()
-    {
-        if (count == uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        // A single small literal grows straight to the same minimum as an empty list.
-        unsafe
-        {
-            if (count == 0 || (count == 1 && sizeof(T) <= 16)) Reserve(4);
-            else Reserve(count > uint.MaxValue / 2 ? uint.MaxValue : count * 2);
-        }
-    }
+    private void Grow() => Reserve(Capacity.Grow(CapacityUsed, count + 1UL));
 
     internal void Add(T value)
     {
-        if (count == capacity) Grow();
-        unsafe { data[count++] = value; }
+        if (count == CapacityUsed) Grow();
+        data![count] = value; ++count;
     }
 
     internal void Insert(uint index, T value)
     {
         // The Through check precedes handoff of value.
-        if (count == capacity) Grow();
-        unsafe
-        {
-            for (uint i = count; i > index; --i) data[i] = data[i - 1];
-            data[index] = value;
-        }
+        if (count == CapacityUsed) Grow();
+        Array.Copy(data!, index, data!, index + 1, count - index);
+        data![index] = value;
         ++count;
     }
 
@@ -182,13 +148,11 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     // Called after a bounds check or the positive count test for pop.
     internal T RemoveKnown(uint index)
     {
-        unsafe
-        {
-            T result = data[index];
-            --count;
-            for (uint i = index; i < count; ++i) data[i] = data[i + 1];
-            return result;
-        }
+        T result = data![index];
+        --count;
+        Array.Copy(data!, index + 1, data!, index, count - index);
+        data![count] = default;
+        return result;
     }
 
     internal void ResizeOwned(uint size, T value)
@@ -209,22 +173,14 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     {
         if (typeof(Policy) != typeof(PlainItems<T>))
         {
-            unsafe { for (uint i = first; i < limit; ++i) data[i] = Policy.Copy(value); }
+            for (uint i = first; i < limit; ++i) data![i] = Policy.Copy(value);
             return;
         }
-        // Reserve or Create covers the whole range, including the uninitialized suffix.
-        while (first < limit)
-        {
-            int length = (int)Math.Min(limit - first, int.MaxValue);
-            Span<T> window;
-            unsafe { window = new Span<T>(data + first, length); }
-            window.Fill(value);
-            first += (uint)length;
-        }
+        data.AsSpan((int)first, (int)(limit-first)).Fill(value);
     }
 
     // The pending release keeps the allocation live until this slot ends.
-    internal ref T DetachLast() { unsafe { return ref data[--count]; } }
+    internal ref T DetachLast() { return ref data![--count]; }
 
     internal void DiscardAt(uint index, uint site)
     {
@@ -247,7 +203,7 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal void DiscardLast()
     {
-        unsafe { if (count != 0) Policy.End(ref data[--count]); }
+        if (count != 0) DiscardAt(count-1,0);
     }
 
     internal void Range(in ListBlock<T, Policy> source, uint first, uint end)
@@ -255,11 +211,8 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
         uint limit = Math.Min(end, source.count);
         if (first >= limit) return;
         Extend(0, source.Part().Window(first, limit), true);
-        unsafe
-        {
-            if (Policy.Releases)
-                for (uint i = first; i < limit; ++i) source.data[i] = default;
-        }
+        if (Policy.Releases)
+            for (uint i = first; i < limit; ++i) source.data![i] = default;
     }
 
     internal void Append(uint remaining, Slice<T> source)
@@ -270,36 +223,30 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
     private void Extend(uint remaining, Slice<T> source, bool owned)
     {
         ulong needed = (ulong)count + source.Count() + remaining;
-        if (needed > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        // A new literal reserves its exact final size. An existing prefix
-        // can grow repeatedly, so charge a relocation to the added room.
-        if (needed > capacity)
+        if (needed > CapacityUsed)
+            Reserve(CapacityUsed == 0 ? (uint)Capacity.Length(needed) : Capacity.Grow(CapacityUsed, needed));
+        if (owned || typeof(Policy) == typeof(PlainItems<T>))
         {
-            ulong doubled = Math.Min(uint.MaxValue, (ulong)capacity * 2);
-            Reserve((uint)Math.Max(needed, doubled));
-        }
-        if (owned || !Policy.Releases)
-        {
-            unsafe { source.CopyTo(data + count); }
+            source.ReadOnlySpan().CopyTo(data.AsSpan((int)count));
             count += source.Count();
             return;
         }
-        unsafe { for (uint i = 0; i < source.Count(); ++i) data[count++] = Policy.Copy(source.Element(i)); }
+        for (uint i = 0; i < source.Count(); ++i) Add(Policy.Copy(source.Element(i)));
     }
 
-    internal void AppendOwned<S>(uint remaining, Fixed<T, S> source) where S : unmanaged =>
+    internal void AppendOwned<S>(uint remaining, Fixed<T, S> source) where S : struct, Extent<T> =>
         Extend(remaining, source.Part(), true);
 
-    internal void AppendOwned<S>(uint remaining, OwnedFixed<T, S, Policy> source) where S : unmanaged =>
+    internal void AppendOwned<S>(uint remaining, OwnedFixed<T, S, Policy> source) where S : struct, Extent<T> =>
         Extend(remaining, source.Part(), true);
 
-    internal void Range<S>(in Fixed<T, S> source, uint first, uint end) where S : unmanaged
+    internal void Range<S>(in Fixed<T, S> source, uint first, uint end) where S : struct, Extent<T>
     {
         var limit = Math.Min(end, source.Count());
         if (first < limit) Extend(0, source.Part().Window(first, limit), true);
     }
 
-    internal void Range<S>(in OwnedFixed<T, S, Policy> source, uint first, uint end) where S : unmanaged
+    internal void Range<S>(in OwnedFixed<T, S, Policy> source, uint first, uint end) where S : struct, Extent<T>
     {
         var limit = Math.Min(end, source.Count());
         if (first >= limit) return;
@@ -310,14 +257,12 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     internal void AppendOwned(uint remaining, ListBlock<T, Policy> source)
     {
-        if (capacity == 0 && remaining == 0)
+        if (CapacityUsed == 0 && remaining == 0)
         {
             this = source;
             return;
         }
         Extend(remaining, source.Part(), true);
-        source.count = 0;
-        source.End();
     }
 
     private void Trim(uint size)
@@ -329,12 +274,18 @@ internal struct ListBlock<T, Policy> : StoredValue<ListBlock<T, Policy>> where T
 
     private void EndDetached(uint first, uint limit)
     {
-        if (!Policy.Releases) return;
+        if (limit <= first) return;
+        if (!Policy.Releases)
+        {
+            data.AsSpan((int)first, (int)(limit-first)).Clear();
+            return;
+        }
         Fault? failure = null;
         while (limit > first)
         {
-            try { unsafe { Policy.End(ref data[--limit]); } }
+            try { Policy.End(ref data![--limit]); }
             catch (Fault error) { failure = error; }
+            finally { data![limit] = default; }
         }
         if (failure != null) throw failure;
     }

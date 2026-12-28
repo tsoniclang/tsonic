@@ -27,7 +27,7 @@ export function textData(literals: Map<uint32, string>, patterns: Map<uint32, Pa
     for (const entry of patterns) {
         const pattern = entry.value;
         const args = `${quoted(pattern.value)}, ${pattern.fold}, ${pattern.lines}, ${pattern.dot}`;
-        lines.add(`    internal static readonly Pattern P${entry.key} = new(${args}, true);`);
+        lines.add(`    internal static readonly Pattern P${entry.key} = new(${args});`);
     }
     lines.add("}");
     return lines.join("\n") + "\n";

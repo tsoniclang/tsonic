@@ -51,7 +51,7 @@ export function scalarName(kind: Kind): string | null {
 
 export function blockKind(kind: Kind): boolean { return kind.same(kindArray) || kind.same(kindList); }
 
-export function nativeBlock(kind: Kind): boolean { return kind.same(kindUnknown) || produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || kind.same(kindRegExp) || kind.same(kindMatch) || kind.same(kindPosition) || kind.same(kindString) || kind.same(kindError) || blockKind(kind); }
+export function nativeBlock(kind: Kind): boolean { return produces(kind) || kind.same(kindInterface) || kind.same(kindCallable) || handleName(kind) !== "" || kind.same(kindMap) || kind.same(kindSet) || blockKind(kind); }
 
 export function prepareShapes(program: Program, selected: Selection, owners: Map<uint32, string>): ShapeTable {
     let table = new ShapeTable(program);
@@ -102,7 +102,7 @@ function calculate(shapes: Shapes, type: TypeId): Type {
             todo.add(program.types.argument(part, 0));
             continue;
         }
-        if (wide(shapes, part) || clrHandle(program, part) || identity(program, part) || nativeBlock(kind)) {
+        if (wide(shapes, part) || identity(program, part) || nativeBlock(kind)) {
             result.retained = true;
             if (produces(kind) || identity(program, part) || blockKind(kind) || kind.same(kindMap) || kind.same(kindSet) ||
                 kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindGuard)) result.moveOnly = true;
@@ -189,7 +189,7 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
     // A zero-filled matrix duplicates independently allocated zero rows.
     if (kind.same(kindArray) && part.policy === null) return part;
     if (wide(shapes, type)) part.policy = type.position;
-    if (part.handle === "" && (part.block || part.table || part.keyword === "Pattern" || part.keyword === "Hit" || part.keyword === "Position" || !part.copyMethod() ||
+    if (part.handle === "" && (part.block || part.table || !part.copyMethod() ||
         (plainType(kind) === null && is<Cleanup>(program.cleanup(type))))) part.policy = type.position;
     return part;
 }
@@ -197,14 +197,13 @@ function elementType(shapes: Shapes, type: TypeId): Type | null {
 function policy(part: Type): string {
     const id = part.policy;
     if (id !== null && part.handle === "") return `M0.R${id}`;
-    if (part.keyword === "Text") return "TextItems";
     if (part.storage()) return `StoredItems<${part.keyword}>`;
     return `PlainItems<${part.keyword}>`;
 }
 
 export function storage(shapes: Shapes, type: TypeId): boolean {
     const program: borrow<Program> = shapes.program;
-    if (wide(shapes, type) || clrHandle(program, type) || nativeBlock(program.types.kind(type)) || identity(program, type) || platformOwner(program, type)) return true;
+    if (wide(shapes, type) || nativeBlock(program.types.kind(type)) || identity(program, type) || platformOwner(program, type)) return true;
     if (!ownStruct(program, type) && !program.types.kind(type).same(kindUnion)) return false;
     return aggregateType(shapes, type).retained;
 }
@@ -327,13 +326,9 @@ export function handleType(shapes: Shapes, type: TypeId): Type | null {
 }
 
 export function errorType(): Type {
-    let value = new Type("ErrorValue");
-    value.retained = true;
-    return value;
+    return new Type("ErrorValue");
 }
 
 export function managedType(): Type {
-    let value = new Type("Managed");
-    value.retained = true;
-    return value;
+    return new Type("Managed");
 }

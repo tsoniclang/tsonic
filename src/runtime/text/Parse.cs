@@ -3,7 +3,6 @@ using System.Numerics;
 
 namespace Tsonic.Generated;
 
-// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal partial struct Text
 {
     internal static T? ParseInteger<T>(Text source) where T : unmanaged, IBinaryInteger<T>, IMinMaxValue<T>
@@ -14,12 +13,9 @@ internal partial struct Text
         ulong value = 0;
         while (at < source.units)
         {
-            unsafe
-            {
-                uint digit = unchecked((uint)(source.Data[at++] - '0'));
-                if (digit > 9 || value > (ulong.MaxValue - digit) / 10) return null;
-                value = value * 10 + digit;
-            }
+            uint digit = unchecked((uint)(source.Data[(int)at++] - '0'));
+            if (digit > 9 || value > (ulong.MaxValue - digit) / 10) return null;
+            value = value * 10 + digit;
         }
         Int128 signed = negative ? -(Int128)value : value;
         if (signed < Int128.CreateChecked(T.MinValue) || signed > Int128.CreateChecked(T.MaxValue)) return null;
@@ -28,11 +24,8 @@ internal partial struct Text
 
     private static bool Sign(Text text, ref uint offset)
     {
-        unsafe
-        {
-            if (offset >= text.units || text.Data[offset] is not ('-' or '+')) return false;
-            return text.Data[offset++] == '-';
-        }
+        if (offset >= text.units || text.Data[(int)offset] is not ('-' or '+')) return false;
+        return text.Data[(int)offset++] == '-';
     }
 
     // Keep enough significant digits to distinguish all binary64 rounding boundaries.
@@ -47,23 +40,20 @@ internal partial struct Text
         private bool Digits(Text text, ref uint offset, bool fraction)
         {
             uint start = offset;
-            unsafe
+            while (offset < text.units && char.IsAsciiDigit(text.Data[(int)offset]))
             {
-                while (offset < text.units && char.IsAsciiDigit(text.Data[offset]))
+                int digit = text.Data[(int)offset++] - '0';
+                if (fraction) --Scale;
+                if (kept == 0 && digit == 0) continue;
+                if (kept == 800)
                 {
-                    int digit = text.Data[offset++] - '0';
-                    if (fraction) --Scale;
-                    if (kept == 0 && digit == 0) continue;
-                    if (kept == 800)
-                    {
-                        ++Scale;
-                        Sticky |= digit != 0;
-                    }
-                    else
-                    {
-                        Magnitude = Magnitude * 10 + digit;
-                        ++kept;
-                    }
+                    ++Scale;
+                    Sticky |= digit != 0;
+                }
+                else
+                {
+                    Magnitude = Magnitude * 10 + digit;
+                    ++kept;
                 }
             }
             return offset != start;
@@ -72,27 +62,21 @@ internal partial struct Text
         internal bool Read(Text text, uint offset)
         {
             if (!Digits(text, ref offset, false)) return false;
-            unsafe
+            if (offset < text.units && text.Data[(int)offset] == '.')
             {
-                if (offset < text.units && text.Data[offset] == '.')
-                {
-                    ++offset;
-                    if (!Digits(text, ref offset, true)) return false;
-                }
+                ++offset;
+                if (!Digits(text, ref offset, true)) return false;
             }
             if (offset == text.units) return true;
-            unsafe { if (text.Data[offset++] is not ('e' or 'E')) return false; }
+            if (text.Data[(int)offset++] is not ('e' or 'E')) return false;
             bool negative = Sign(text, ref offset);
             if (offset == text.units) return false;
             long exponent = 0;
             while (offset < text.units)
             {
-                unsafe
-                {
-                    uint digit = unchecked((uint)(text.Data[offset++] - '0'));
-                    if (digit > 9) return false;
-                    exponent = Math.Min((long)uint.MaxValue + 2048, exponent * 10 + digit);
-                }
+                uint digit = unchecked((uint)(text.Data[(int)offset++] - '0'));
+                if (digit > 9) return false;
+                exponent = Math.Min((long)uint.MaxValue + 2048, exponent * 10 + digit);
             }
             Scale += negative ? -exponent : exponent;
             return true;

@@ -8,7 +8,13 @@ export function printTypes(declarations: Struct[], widths: Set<uint32>): string 
     for (const width of widths) {
         if (width !== 0) {
             lines.add(`[global::System.Runtime.CompilerServices.InlineArray(${width})]`);
-            lines.add(`internal struct V${width}<T> where T : unmanaged { private T first; }`);
+            lines.add(`internal struct V${width}<T> : Extent<T> where T : struct`);
+            lines.add("{");
+            lines.add("    private T first;");
+            lines.add(`    public static uint Length => ${width}U;`);
+            lines.add(`    public void Load(global::System.ReadOnlySpan<T> source) { for (int i=0; i<${width}; ++i) this[i]=source[i]; }`);
+            lines.add(`    public void Store(global::System.Span<T> destination) { for (int i=0; i<${width}; ++i) destination[i]=this[i]; }`);
+            lines.add("}");
         }
     }
     for (const item of declarations) {
@@ -141,8 +147,6 @@ function endCondition(item: Struct): string {
         if (!type.storage()) continue;
         if (type.indirect || type.erased || item.properties.has(i)) return "";
         if (type.union) tests.add(`f${i}.Tag != 0`);
-        else if (type.keyword === "Text") tests.add(`f${i}.Counted`);
-        else if (type.keyword === "Position") tests.add(`f${i}.Source.Counted`);
         else if (type.table || (type.block && type.inlineStorage.isEmpty)) tests.add(`f${i}.HasStorage`);
         else return "";
     }

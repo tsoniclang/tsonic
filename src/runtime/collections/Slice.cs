@@ -1,3 +1,6 @@
+#nullable enable
+using System;
+
 namespace Tsonic.Generated;
 
 internal static class Bounds
@@ -14,66 +17,39 @@ internal static class Bounds
 }
 
 // The verifier owns the loan. The memory is stable until the last use of this view.
-internal readonly struct Slice<T> where T : unmanaged
+internal readonly struct Slice<T> where T : struct
 {
-    private unsafe readonly T* data;
-    private readonly uint count;
+    private readonly Memory<T> range;
+    internal Slice(T[]? data, uint count) => range = data.AsMemory(0, (int)count);
+    private Slice(Memory<T> values) => range = values;
 
-    internal unsafe Slice(T* data, uint count)
-    {
-        this.data = data;
-        this.count = count;
-    }
-
-    internal global::System.Span<T> Span() { unsafe { return new(data, Allocation.Length(count)); } }
-    internal global::System.ReadOnlySpan<T> ReadOnlySpan() { unsafe { return new(data, Allocation.Length(count)); } }
-
-    internal nint Start { get { unsafe { return (nint)data; } } }
-    internal static Slice<T> Restore(nint start, uint size) { unsafe { return new((T*)start, size); } }
-    internal (nint, uint) Range() => (Start, count);
-    internal static Slice<T> Restore((nint Address, uint Count) range) => Restore(range.Address, range.Count);
-    internal uint Count() => count;
-
-    // The Core Bound has run, or the index is statically valid.
-    internal ref T Element(uint index) { unsafe { return ref data[index]; } }
+    internal Span<T> Span() => range.Span;
+    internal ReadOnlySpan<T> ReadOnlySpan() => range.Span;
+    internal Memory<T> Range() => range;
+    internal static Slice<T> Restore(Memory<T> values) => new(values);
+    internal uint Count() => (uint)range.Length;
+    internal ref T Element(uint index) => ref range.Span[(int)index];
 
     private ref T At(uint index, uint site)
     {
-        Bounds.Below(index, count, site);
-        unsafe { return ref data[index]; }
-    }
-
-    // The destination is a disjoint, already reserved range in the receiving list.
-    internal unsafe void CopyTo(T* destination)
-    {
-        uint start = 0;
-        while (start < count)
-        {
-            int width = (int)System.Math.Min(count - start, (uint)int.MaxValue);
-            new System.ReadOnlySpan<T>(data + start, width).CopyTo(new System.Span<T>(destination + start, width));
-            start += (uint)width;
-        }
+        Bounds.Below(index, Count(), site);
+        return ref Element(index);
     }
 
     internal Slice<T> Part() => this;
-    // Both limits are established by a checked split or a bounded internal loop.
-    internal Slice<T> Window(uint start, uint end)
-    {
-        unsafe { return new Slice<T>(data + start, end - start); }
-    }
-
-    internal Slice<T> Window(uint start) => Window(start, count);
+    internal Slice<T> Window(uint start, uint end) => new(range[(int)start..(int)end]);
+    internal Slice<T> Window(uint start) => new(range[(int)start..]);
 
     internal Slice<T> Part(uint start, uint site)
     {
-        Bounds.Through(start, count, site);
+        Bounds.Through(start, Count(), site);
         return Window(start);
     }
 
     internal Slice<T> Part(uint start, uint end, uint site)
     {
         if (end < start) throw Fault.At(site, Messages.Order);
-        Bounds.Through(end, count, site);
+        Bounds.Through(end, Count(), site);
         return Window(start, end);
     }
 

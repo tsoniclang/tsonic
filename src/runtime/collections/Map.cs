@@ -14,17 +14,17 @@ internal static class MapRead
 // One-based links leave zero for a miss, including at the largest uint count.
 // Entry storage is in insertion order.
 internal struct MapBlock<K, V, Policy, Values>
-    where K : unmanaged where V : unmanaged where Policy : struct, KeyPolicy<K>
+    where K : struct where V : struct where Policy : struct, KeyPolicy<K>
     where Values : struct, Items<V>
 {
     // The table owns both buffers until resize or End. Links are one-based indices into initialized entries.
-    private unsafe MapEntry<K, V>* entries;
-    private unsafe uint* heads;
-    private uint capacity;
+    private MapEntry<K, V>[]? entries;
+    private uint[]? heads;
+    private readonly uint capacity => (uint)(heads?.Length ?? 0);
     private uint used;
     private uint count;
 
-    internal readonly bool HasStorage { get { unsafe { return entries != null; } } }
+    internal readonly bool HasStorage { get { return entries != null; } }
     internal readonly uint Count() => count;
 
     internal MapBlock<K, V, Policy, Values> Take()
@@ -44,15 +44,7 @@ internal struct MapBlock<K, V, Policy, Values>
     {
         if (!HasStorage) return;
         try { if (Policy.Releases || Values.Releases) Clear(); }
-        finally
-        {
-            unsafe
-            {
-                Allocation.Free(entries);
-                Allocation.Free(heads);
-            }
-            this = default;
-        }
+        finally { this = default; }
     }
 
     // Called only while destroying the entire table. Links no longer
@@ -61,22 +53,19 @@ internal struct MapBlock<K, V, Policy, Values>
     {
         while (used != 0)
         {
-            unsafe
-            {
-                ref var entry = ref entries[--used];
-                if (!entry.Live) continue;
-                entry.Live = false;
-                --count;
-                // The parent keeps this key until the child has finished.
-                return ref entry.Value;
-            }
+            ref var entry = ref entries![--used];
+            if (!entry.Live) continue;
+            entry.Live = false;
+            --count;
+            // The parent keeps this key until the child has finished.
+            return ref entry.Value;
         }
         throw new InvalidOperationException();
     }
 
     internal void FinishLastKey()
     {
-        unsafe { Policy.End(ref entries[used].Key); }
+        Policy.End(ref entries![used].Key);
     }
 
     internal void Clear()
@@ -86,16 +75,14 @@ internal struct MapBlock<K, V, Policy, Values>
         Fault? failure = null;
         while (limit != 0)
         {
-            unsafe
-            {
-                ref var entry = ref entries[--limit];
-                if (!entry.Live) continue;
-                heads[Bucket(entry.Hash)] = 0;
-                entry.Live = false;
-                try { Values.End(ref entry.Value); }
-                catch (Fault error) { failure = error; }
-                Policy.End(ref entry.Key);
-            }
+            ref var entry = ref entries![--limit];
+            if (!entry.Live) continue;
+            heads![Bucket(entry.Hash)] = 0;
+            entry.Live = false;
+            try { Values.End(ref entry.Value); }
+            catch (Fault error) { failure = error; }
+            Policy.End(ref entry.Key);
+            entry = default;
         }
         if (failure != null) throw failure;
     }
@@ -105,7 +92,7 @@ internal struct MapBlock<K, V, Policy, Values>
         while (scan < used)
         {
             uint position = scan++;
-            unsafe { if (!entries[position].Live) continue; }
+            if (!entries![position].Live) continue;
             at = scan;
             return true;
         }
@@ -113,8 +100,8 @@ internal struct MapBlock<K, V, Policy, Values>
         return false;
     }
 
-    internal readonly ref K KeyAt(uint link) { unsafe { return ref entries[link - 1].Key; } }
-    internal readonly ref V ValueAt(uint link) { unsafe { return ref entries[link - 1].Value; } }
+    internal readonly ref K KeyAt(uint link) { return ref entries![link - 1].Key; }
+    internal readonly ref V ValueAt(uint link) { return ref entries![link - 1].Value; }
 
     // Scale the full 32-bit hash to the bucket range, including non-power-of-two reserves.
     private readonly uint Bucket(uint hash) => (uint)(((ulong)hash * capacity) >> 32);
@@ -123,15 +110,12 @@ internal struct MapBlock<K, V, Policy, Values>
     private readonly uint Search(K key, uint hash)
     {
         if (count == 0) return 0;
-        unsafe
+        uint link = heads![Bucket(hash)];
+        while (link != 0)
         {
-            uint link = heads[Bucket(hash)];
-            while (link != 0)
-            {
-                ref var item = ref entries[link - 1];
-                if (item.Hash == hash && Policy.Equal(item.Key, key)) return link;
-                link = item.Next;
-            }
+            ref var item = ref entries![link - 1];
+            if (item.Hash == hash && Policy.Equal(item.Key, key)) return link;
+            link = item.Next;
         }
         return 0;
     }
@@ -155,21 +139,15 @@ internal struct MapBlock<K, V, Policy, Values>
     private void Insert(MapEntry<K, V> item)
     {
         uint bucket = Bucket(item.Hash);
-        unsafe
-        {
-            item.Next = heads[bucket];
-            entries[used++] = item;
-            heads[bucket] = used;
-        }
+        item.Next = heads![bucket];
+        entries![used++] = item;
+        heads![bucket] = used;
     }
 
     private void Compact()
     {
-        unsafe
-        {
-            for (uint i = 0; i < used; ++i)
-                if (entries[i].Live) heads[Bucket(entries[i].Hash)] = 0;
-        }
+        for (uint i = 0; i < used; ++i)
+            if (entries![i].Live) heads![Bucket(entries![i].Hash)] = 0;
         Reindex();
     }
 
@@ -179,32 +157,25 @@ internal struct MapBlock<K, V, Policy, Values>
     {
         uint end = used;
         used = 0;
-        unsafe
-        {
-            for (uint i = 0; i < end; ++i)
-                if (entries[i].Live) Insert(entries[i]);
-        }
+        for (uint i = 0; i < end; ++i)
+            if (entries![i].Live) Insert(entries![i]);
+        if (used < end) Array.Clear(entries!, (int)used, (int)(end-used));
     }
 
     internal void Reserve(uint size)
     {
         if (size <= capacity) return;
-        unsafe
-        {
-            entries = Allocation.Grow(entries, size);
-            Allocation.Free(heads);
-            heads = Allocation.Create<uint>(size);
-        }
-        capacity = size;
+        int length = Capacity.Length(size);
+        Array.Resize(ref entries, length);
+        heads = new uint[length];
         Reindex();
     }
 
     private void Grow()
     {
         if (used < capacity) return;
-        if (count == uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
-        if (capacity == uint.MaxValue) Compact();
-        else Reserve(capacity == 0 ? 4u : capacity > uint.MaxValue / 2 ? uint.MaxValue : capacity * 2);
+        if (used > count && (capacity == Array.MaxLength || used-count > count/2)) Compact();
+        else Reserve(Capacity.Grow(capacity, used + 1UL));
     }
 
     // A miss transfers both inputs. A hit consumes only the duplicate key.
@@ -252,13 +223,10 @@ internal struct MapBlock<K, V, Policy, Values>
     internal void Put(K key, V value)
     {
         uint link = MapRead.Last;
-        unsafe
-        {
-            if (link != 0 && link <= used && entries[link - 1].Live && Policy.Equal(KeyAt(link), key))
-                Policy.End(ref key);
-            else
-                link = FindOrInsert(key, value);
-        }
+        if (link != 0 && link <= used && entries![link - 1].Live && Policy.Equal(KeyAt(link), key))
+            Policy.End(ref key);
+        else
+            link = FindOrInsert(key, value);
         if (link != 0) Install(link, value);
     }
 
@@ -266,25 +234,22 @@ internal struct MapBlock<K, V, Policy, Values>
     {
         if (count == 0) return null;
         uint hash = Policy.Hash(key);
-        unsafe
+        ref uint link = ref heads![Bucket(hash)];
+        while (link != 0)
         {
-            uint* address = heads + Bucket(hash);
-            while (*address != 0)
+            ref var entry = ref entries![link - 1];
+            if (entry.Hash == hash && Policy.Equal(entry.Key, key))
             {
-                var item = entries + (*address - 1);
-                ref var entry = ref *item;
-                if (entry.Hash == hash && Policy.Equal(entry.Key, key))
-                {
-                    V old = entry.Value;
-                    *address = entry.Next;
-                    entry.Live = false;
-                    Policy.End(ref entry.Key);
-                    --count;
-                    if (used - count > count) Compact();
-                    return old;
-                }
-                address = &item->Next;
+                V old = entry.Value;
+                link = entry.Next;
+                entry.Live = false;
+                Policy.End(ref entry.Key);
+                entry = default;
+                --count;
+                if (used - count > count) Compact();
+                return old;
             }
+            link = ref entry.Next;
         }
         return null;
     }

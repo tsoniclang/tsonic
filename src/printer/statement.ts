@@ -156,7 +156,7 @@ function extend(symbols: Symbols, step: Extend): string {
     const held = operand(symbols, step.held);
     if (step.direct) return `Text.Extend(ref ${target}, ${held});`;
     const call = step.text
-        ? `Text.Extend(ref ${target}, ${held}.Take()); ${held} = ${target}.Take();`
+        ? `Text.Extend(ref ${target}, ${held}); ${held} = ${target};`
         : `${target}.AppendOwned(0, ${held}.Take()); ${held}.Set(${target}.Take());`;
     return step.flag === null ? call : `if (flag${step.flag}) { ${call} }`;
 }

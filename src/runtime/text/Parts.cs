@@ -2,13 +2,12 @@ using System;
 
 namespace Tsonic.Generated;
 
-// Raw access follows the initialized range and owner rules in text/Text.cs.
 internal partial struct Text
 {
-    internal static ListBlock<Text, TextItems> Split(Text source, Text separator, uint site)
+    internal static ListBlock<Text, PlainItems<Text>> Split(Text source, Text separator, uint site)
     {
         if (separator.units == 0) throw Fault.At(site, Messages.Separator);
-        ListBlock<Text, TextItems> result = default;
+        ListBlock<Text, PlainItems<Text>> result = default;
         uint first = 0;
         for (uint at = 0; at < source.units;)
         {
@@ -25,7 +24,7 @@ internal partial struct Text
         return result;
     }
 
-    internal static Text Join(ListBlock<Text, TextItems> values, Text separator) => Join(values.Part(), separator);
+    internal static Text Join(ListBlock<Text, PlainItems<Text>> values, Text separator) => Join(values.Part(), separator);
 
     internal static Text Join(Slice<Text> values, Text separator)
     {
@@ -39,24 +38,20 @@ internal partial struct Text
         }
         if (total > uint.MaxValue) Environment.FailFast("Tsonic storage exhausted");
         if (total == 0) return default;
-        unsafe
+        var result = Allocate(total, out var destination);
+        uint at = 0;
+        for (uint i = 0; i < count; ++i)
         {
-            var result = new Text { block = TextBlock.Create((uint)total, false), units = (uint)total };
-            uint at = 0;
-            for (uint i = 0; i < count; ++i)
-            {
-                if (i != 0) WritePart(result.Data, ref at, separator);
-                WritePart(result.Data, ref at, values.Element(i));
-            }
-            return result;
+            if (i != 0) WritePart(destination, ref at, separator);
+            WritePart(destination, ref at, values.Element(i));
         }
+        return result;
     }
 
-    private unsafe static void WritePart(char* destination, ref uint at, Text part)
+    private static void WritePart(Span<char> destination, ref uint at, Text part)
     {
         if (part.units == 0) return;
-        ulong bytes = (ulong)part.units * sizeof(char);
-        Buffer.MemoryCopy(part.Data, destination + at, bytes, bytes);
+        part.Data.CopyTo(destination[(int)at..]);
         at += part.units;
     }
 }

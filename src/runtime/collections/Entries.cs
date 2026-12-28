@@ -3,7 +3,7 @@ using System;
 namespace Tsonic.Generated;
 
 // The key is owned on insertion, borrowed on lookup. Hashing is process-local.
-internal interface KeyPolicy<K> where K : unmanaged
+internal interface KeyPolicy<K> where K : struct
 {
     static abstract bool Releases { get; }
     static abstract uint Hash(K key);
@@ -11,7 +11,7 @@ internal interface KeyPolicy<K> where K : unmanaged
     static abstract void End(ref K key);
 }
 
-internal readonly struct ScalarKey<K> : KeyPolicy<K> where K : unmanaged, IEquatable<K>
+internal readonly struct ScalarKey<K> : KeyPolicy<K> where K : struct, IEquatable<K>
 {
     public static bool Releases => false;
     public static uint Hash(K key) => unchecked((uint)HashCode.Combine(key));
@@ -19,7 +19,7 @@ internal readonly struct ScalarKey<K> : KeyPolicy<K> where K : unmanaged, IEquat
     public static void End(ref K key) {}
 }
 
-internal struct MapEntry<K, V> where K : unmanaged where V : unmanaged
+internal struct MapEntry<K, V> where K : struct where V : struct
 {
     internal uint Next;
     internal uint Hash;

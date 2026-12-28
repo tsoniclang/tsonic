@@ -10,7 +10,7 @@ import { Frames } from "@program/targets/control/frames";
 import { Releasing } from "@program/targets/releasing";
 import type { TypeId } from "@types/rows/type-rows";
 import { Type } from "../tree/type.js";
-import { clrHandle, opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
+import { opaqueValue, fieldAt, fieldRun, inlineCount, ownStruct, platformOwner } from "./class.js";
 import { tagged } from "./union.js";
 import { wide, handleValue, blockKind, foreignType, taskType, aggregateType, handleType, tableType, nativeBlock, sequenceType, plainType } from "./shape.js";
 
@@ -43,7 +43,7 @@ export class Layout {
             const type = new Id<TypeRow>(i);
             const row: borrow<ClassLayout | null> = program.classLayout(type);
             if (nativeBlock(program.types.kind(type)) || separate(shapes, type) || (row !== null &&
-                (row.form.reference || wide(shapes, type) || clrHandle(program, type) || platformOwner(program, type)))) own.replace(i, 1);
+                (row.form.reference || wide(shapes, type) || platformOwner(program, type)))) own.replace(i, 1);
         }
         this.frames = new Frames(program, shapes.selected.bodies);
         this.releasing = new Releasing(program, shapes.selected, own);
