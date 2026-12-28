@@ -5,3 +5,4 @@ export interface Hash {
 }
 
 export function createHash(algorithm: string): Hash;
+export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean;

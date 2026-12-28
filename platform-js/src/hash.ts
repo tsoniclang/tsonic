@@ -1,4 +1,4 @@
-import { createHash, type Hash } from "crypto";
+import { createHash, timingSafeEqual, type Hash } from "crypto";
 
 export class Engine {
     private readonly state: Hash;
@@ -22,4 +22,8 @@ export class Engine {
     digest(): uint8[] {
         return this.state.copy().digest();
     }
+}
+
+export function equal(a: Slice<uint8>, b: Slice<uint8>): boolean {
+    return timingSafeEqual(a, b);
 }
