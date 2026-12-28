@@ -1,8 +1,6 @@
-import { TextDecoder as Standard, TextDecoderOptions, TextDecodeOptions } from "../text/codecs";
-import { encodingOf } from "../text/label";
-import { common } from "../intl/icu";
-import { converter, convert } from "./decoder";
-import type { LegacyDecoder } from "./decoder";
+import { TextDecoder as Standard, TextDecoderOptions, TextDecodeOptions } from "common:text/codecs";
+import { encodingOf } from "common:text/label";
+import { LegacyDecoder } from "common:text/legacy";
 import { legacyLabel } from "./labels";
 
 type Decoder = Standard | LegacyDecoder;
@@ -14,7 +12,7 @@ function prepare(name: string, fatal: boolean, ignoreBOM: boolean): Decoder {
         options.ignoreBOM = ignoreBOM;
         return new Standard(name, options);
     }
-    return converter(common(), name, fatal);
+    return new LegacyDecoder(name, fatal);
 }
 
 export class TextDecoder {
@@ -52,6 +50,6 @@ export class TextDecoder {
                 throw new Error("ERR_ENCODING_INVALID_ENCODED_DATA: The encoded data was not valid");
             }
         }
-        return convert(this.decoder, data, stream);
+        return this.decoder.decode(data, stream);
     }
 }

@@ -1,7 +1,7 @@
 export { encodeURIComponent, decodeURIComponent } from "./uri/component";
 import { addEscape, escapedByte, hexDigit, hexValue } from "common:text/hex";
 import { addUtf8 } from "./text/utf8";
-import { leadSurrogate, pairedCharacter, trailSurrogate } from "./text/utf16";
+import { leadSurrogate, pairedCharacter, trailSurrogate } from "common:text/utf16";
 
 function isLetterOrDigit(c: uint32): boolean {
     return (c >= "a".code && c <= "z".code) || (c >= "A".code && c <= "Z".code) || (c >= "0".code && c <= "9".code);
