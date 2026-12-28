@@ -24,5 +24,5 @@ export { networkSnapshot } from "./os/interfaces";
 export {
     systemQuery, vmPages, kernelSnapshot, priority, accountDetails, nativeCpus,
     ReadCapacity, ReadBootTime, ReadLoad
-} from "./host/os";
-export type { MachineQuery, Capacity, BootTime, Load, VmPages, Account, CpuSample } from "./host/os";
+} from "service:os";
+export type { MachineQuery, Capacity, BootTime, Load, VmPages, Account, CpuSample } from "service:os";

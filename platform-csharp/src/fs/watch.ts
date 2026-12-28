@@ -1,2 +1,2 @@
-export { Watch, watchOpen, watchNext } from "../host/fs/watch";
-export type { WatchRecord } from "../host/fs/watch";
+export { Watch, watchOpen, watchNext } from "service:fs/watch";
+export type { WatchRecord } from "service:fs/watch";

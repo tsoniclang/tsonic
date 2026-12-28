@@ -2,11 +2,11 @@ import { SafeFileHandle } from "Microsoft.Win32.SafeHandles";
 import { RandomAccess } from "System.IO";
 import { Socket, SocketFlags } from "System.Net.Sockets";
 import { selectSockets } from "./network/select";
-import { Token, read as hostRead, write as hostWrite, waitReady as hostWait } from "./host/io";
+import { read as hostRead, write as hostWrite, waitReady as hostWait } from "service:io";
 
 export declare function standard(fd: int32): Endpoint;
 
-type Resource = Socket | SafeFileHandle | Token;
+type Resource = Socket | SafeFileHandle;
 
 export declare class Endpoint implements ImplicitlyCopyable {
     constructor(resource: owned<Resource>);
@@ -15,6 +15,7 @@ export declare class Endpoint implements ImplicitlyCopyable {
 
 export declare class Lease {
     file(): borrow<Resource, this>;
+    descriptor(): int32;
 }
 
 export declare function close(port: Endpoint): void;
@@ -31,14 +32,10 @@ export function file(lease: Lease): borrow<SafeFileHandle, lease> {
     return resource;
 }
 
-export function service(lease: Lease): boolean {
-    return is<Token>(lease.file());
-}
-
 export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | null): uint32 | null {
     if (data.count === 0) return 0;
     const lease = port.acquire();
-    if (service(lease) || (position === null && is<SafeFileHandle>(lease.file()))) return hostRead(port, data, position);
+    if (position === null && is<SafeFileHandle>(lease.file())) return hostRead(lease.descriptor(), data, position);
     const size: uint32 = data.count > 2147483647 ? 2147483647 : data.count;
     if (position === null) return uint32(socket(lease).Receive(data.slice(0, size), SocketFlags.None()));
     return uint32(RandomAccess.Read(file(lease), data.slice(0, size), position));
@@ -46,7 +43,7 @@ export function read(port: Endpoint, data: mut<Slice<uint8>>, position: int64 | 
 
 export function write(port: Endpoint, data: Slice<uint8>, position: int64 | null): uint32 | null {
     const lease = port.acquire();
-    if (service(lease) || (position === null && is<SafeFileHandle>(lease.file()))) return hostWrite(port, data, position);
+    if (position === null && is<SafeFileHandle>(lease.file())) return hostWrite(lease.descriptor(), data, position);
     const size: uint32 = data.count > 2147483647 ? 2147483647 : data.count;
     if (size === 0) return 0;
     const part = data.slice(0, size);
@@ -60,11 +57,16 @@ export function waitReady(ports: Slice<Endpoint>, writing: Slice<boolean>, milli
     let leases: Lease[] = [];
     leases.reserve(ports.count);
     for (const port of ports) leases.add(port.acquire());
-    const hosted = !is<Socket>(leases[0].file());
+    let allSockets = true;
     for (const item of leases) {
-        if (is<Socket>(item.file()) === hosted) throw new Error("EINVAL: Incompatible readiness sources");
+        if (!is<Socket>(item.file())) allSockets = false;
     }
-    if (hosted) return hostWait(ports, writing, milliseconds);
+    if (!allSockets) {
+        let descriptors: int32[] = [];
+        descriptors.reserve(leases.count);
+        for (const item of leases) descriptors.add(item.descriptor());
+        return hostWait(descriptors, writing, milliseconds);
+    }
     return selectSockets(leases, writing, milliseconds);
 }
 
