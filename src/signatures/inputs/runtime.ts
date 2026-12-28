@@ -231,6 +231,7 @@ class Signature implements ImplicitlyCopyable {
                 && calls(item, 1, calledForeign, false);
         }
         if (this.arity !== 0) return false;
+        if (key === "failure.claim") return count === 1 && this.input(types, 0, kindError) && types.kind(result).same(kindBoolean);
         if (key === "failure.detail") return count === 1 && this.input(types, 0, kindError) && optionalNominal(types, result);
         if (key === "failure.damaged") return count === 1 && this.input(types, 0, kindString) && types.kind(result).same(kindNever);
         if (key === "failure.host") return count === 4 && detail(types, types.parameterType(this.type, 0), false)
@@ -320,9 +321,9 @@ function access(key: string, types: Types, signature: TypeId): boolean {
     for (let index: uint32 = 0; index < types.parameterCount(signature); index += 1) {
         const mode = types.parameterAccess(signature, index);
         const take = key === "task.suspend" || key === "task.spawn" || key === "task.background"
-            || key === "task.microtask" || slotOperation(key) || key === "io.adopt";
+            || key === "task.microtask" || key === "task.uncaught" || slotOperation(key) || key === "io.adopt";
         if (key === "pointer.address" && index === 0 && mode.read()) continue;
-        const change = (index === 0 && (key === "pointer.address" || key === "pointer.edit"))
+        const change = (index === 0 && (key === "failure.claim" || key === "pointer.address" || key === "pointer.edit"))
             || (index === 1 && key === "simd.store");
         if (take ? !mode.owned() : change ? !mode.mutable() : !mode.read()) return false;
     }
@@ -333,12 +334,12 @@ export function runtimeSignature(key: string, bindings: Bindings, declaration: D
     receiver: PassingMode | null, signature: TypeId, types: Types, arity: uint32, effects: OperationRule,
     reenters: boolean | null, item: Item): boolean {
     const stops = key === "failure.host" || key === "failure.damaged";
-    const independent = stops || key === "process.slot" || key === "failure.detail" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
+    const independent = stops || key === "process.slot" || key === "failure.detail" || key === "failure.claim" || key === "target.linux" || key === "task.spawn" || key === "io.adopt" || key === "io.acquire" || key === "io.file"
         || key === "io.descriptor" || key === "io.standard" || key === "io.close"
         || pointer(key) || unfilled(key) || vectorOperation(key);
     const unsafe = (pointer(key) && key !== "pointer.heapAllocate" && key !== "pointer.cast") || unfilled(key) || key === "simd.load"
         || key === "simd.store" || key === "simd.gather";
-    const fails = key !== "failure.detail" && key !== "failure.damaged" && key !== "target.linux" && key !== "task.uncaught" && key !== "io.adopt" && key !== "io.descriptor"
+    const fails = key !== "failure.claim" && key !== "failure.detail" && key !== "failure.damaged" && key !== "target.linux" && key !== "task.uncaught" && key !== "io.adopt" && key !== "io.descriptor"
         && key !== "memory.array" && (!pointer(key) || key === "pointer.heapAllocate") && !vectorOperation(key);
     const nested = key === "task.suspend" || key === "task.uncaught" || slotOperation(key);
     if (reenters === null || reenters !== nested || independent !== effects.independent || fails !== effects.mayFail

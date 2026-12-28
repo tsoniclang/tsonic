@@ -509,7 +509,8 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
         if (!fits || accepted === null || (whole.device && calls !== null && calls.later)
             || (whole.runtime !== null && (accepted.condition !== null || accepted.limited()
                 || (input.access.owned() && accepted.retained !== (!slotOperation(runtime) && (runtime !== "task.suspend" || slot !== 0)))
-                || (input.access.mutable() && (accepted.normal.changes() !== (runtime === "simd.store") || accepted.failure.changes()))))) {
+                || (input.access.mutable() && (accepted.normal.changes() !== (runtime === "simd.store" || runtime === "failure.claim")
+                    || accepted.normal.whole() || accepted.failure.changes()))))) {
             const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
             valid = false;

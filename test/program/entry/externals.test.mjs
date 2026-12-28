@@ -536,6 +536,40 @@ test("failure detail reads one Error and returns an owned optional nominal value
     }
 });
 
+test("an uncaught failure transfers its owned report to the listener path", () => {
+    const native = "export declare function uncaught(error: owned<Error>): void;";
+    const entry = 'import { uncaught } from "./native.ts"; export function run(e: owned<Error>): void { uncaught(move(e)); }';
+    const facts = { ...whole, runtime: "task.uncaught", reenters: true, thread: "program", inputs: [{ keeps: true }] };
+    const named = [{ name: "uncaught", id: "offer", facts }];
+    assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "task.uncaught");
+    const unused = 'import { uncaught } from "./native.ts"; export function run(): void {}';
+    compile(unused, { native: native.replace("owned<Error>", "Error"),
+        named: [{ ...named[0], facts: { ...facts, inputs: [{ escapes: "no" }] } }], refused: ["EXTERNAL02"] });
+    for (const change of [{ fails: true }, { thread: "any" }, { reenters: false }, { inputs: [{ keeps: false }] }]) {
+        compile(unused, { native, named: [{ ...named[0], facts: { ...facts, ...change } }], refused: ["EXTERNAL02"] });
+    }
+});
+
+test("only exclusive contents access can mark the original report offered", () => {
+    const native = "export declare function claim(error: mut<Error>): boolean;";
+    const entry = 'import { claim } from "./native.ts"; export function take(e: mut<Error>): boolean { return claim(e); }';
+    const inputs = [{ escapes: "no", writes: ["contents", "none"] }];
+    const facts = { ...whole, runtime: "failure.claim", inputs, reenters: false };
+    const named = [{ name: "claim", id: "mark", facts }];
+    assert.equal(api.runtimeRole(compile(entry, { native, named }), 0), "failure.claim");
+    compile(entry.replace("e: mut<Error>", "e: Error"), { native, named, refused: ["ACCESS01"] });
+    const unused = 'import { claim } from "./native.ts"; export function run(): void {}';
+    for (const change of [{ fails: true }, { thread: "program" }, { reenters: true }, { inputs: [{ escapes: "no" }] },
+        ...["none", "replace"].map(write => ({ inputs: [{ escapes: "no", writes: [write, "none"] }] }))]) {
+        compile(unused, { native, named: [{ ...named[0], facts: { ...facts, ...change } }], refused: ["EXTERNAL02"] });
+    }
+    for (const wrong of [native.replace("boolean", "int32"), native.replace("mut<Error>", "mut<int32>")]) {
+        compile(unused, { native: wrong, named, refused: ["EXTERNAL02"] });
+    }
+    compile(unused, { native: native.replace("mut<Error>", "Error"),
+        named: [{ ...named[0], facts: { ...facts, inputs: [{ escapes: "no" }] } }], refused: ["EXTERNAL02"] });
+});
+
 test("typed failure construction distinguishes an absent code from no detail", () => {
     const native = "export declare function raise(kind: uint32 | null, code: int32 | string | null, message: string, place: string): never;";
     const entry = 'import { raise } from "./native.ts"; export function fail(): void { raise(null, null, "test", "origin"); }';
