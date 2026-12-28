@@ -282,6 +282,22 @@ Evaluation of the call can fail before transfer. After transfer apply the Backgr
 
 **Shared tests.** Check output before and after the caller returns, normal entry completion before the task, an uncaught failure, release of a result, an escaping loan, a mandatory result and 10,000 starts from one loop. Include a method, a library call, an arrow, a parenthesized call, the arms of a conditional and a plain read. Test unused and moved names in the targets. End an idle handler whose captured owner starts save() on drop. Require the delayed mark on normal shutdown and closure of that work on entry failure. Repeat with a handler registered during that end.
 
+### A completion on the same executor
+
+The private runtime module `common:tasks` supplies one declared operation for code that must wait for a notification from another task on the same executor.
+
+```ts
+export declare function suspend(
+    register: owned<(resume: owned<(error: owned<Error | null>) => void>) => () => void>
+): Task<void>;
+```
+
+The writer uses the existing task and resumption mechanism. The result belongs to the caller on the current executor. Call `register` once during entry with an owned completion function for this wait. Store the returned owned detach function. Do not hold a guard over either call. A registration that throws must undo any partial subscription. Invalidate its completion function and propagate the original failure. If it signalled before throwing, retire that pending signal without delivery.
+
+The first `resume(null)` requests success. The first `resume(error)` instead transfers that failure unchanged. Accept just one outcome. Queue delivery on the owner after registration returns. Never run the waiting continuation inside registration or notification. Complete the detach call once before delivering. A failure of detach follows the ordinary cleanup replacement rule. An invocation after the first signal or after retirement ends its incoming payload without another delivery.
+
+Closing a pending task invalidates its continuation before calling detach. Retire only this subscription, including a queued outcome. Leave its producer and other waiters alone. A close during detach cannot start another detach. End the owned callbacks and any remaining outcome exactly once. Preserve the ordinary close failure. No polling, platform signal, cross-thread wake or independent queue. Test early and late completion, failure, throwing registration, cancellation, a duplicate signal and two subscribers.
+
 ### Ending ownership of a task
 
 A task has one owner. Awaiting it takes its outcome once. Moving it hands the duty to its next owner, including the background. Otherwise the verified release ends ownership. That event and cancellation of the running body are distinct. A platform may have no operation that cancels an async function. A program that needs the result, the error or the effects of cleanup before going on must await the task.
