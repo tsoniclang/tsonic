@@ -124,11 +124,24 @@ the wildcard for types and source remains. The first module suffix stays
 | `profile` | `release`, the profile of the printed Cargo command |
 | `start` | `main.rs`, or `lib.rs` for a library |
 | `exports` | selected entries in order, root module, source and Rust names, printed input types including companion names, `fails`, `waits` and `task` |
-| `types` | public name under `types`, kind, constituent parts, origin, aliases and `extended` from selection.names.collided |
+| `types` | public name under `types`, kind, constituent parts, origin, aliases, `nativeOwner` and `extended` from selection.names.collided |
 | `rust` | the lowest version of Rust and the edition |
 | `runtime` | the version of `tsonic_runtime` |
 | `files` | the files of the output |
 | `packages` | name, version and checksum of each crate that was described, in the order in which they were read |
+
+For each public type, `nativeOwner` is the boolean from the same
+layout/class decision that wraps a foreign class in Native. True means
+that an owned binding of T carries `tsonic_runtime::Owned<tsonic_runtime::Native<T>>`.
+A loan still uses T by reference. Store the whole owner, lend from it
+and retire it once. False excludes this particular wrapper pair. Other
+release policies follow their own contracts. Aliases share the decision.
+
+Publish the fact in project/exposure.ts and project/manifest.ts, the
+public declaration in compiler/target.d.ts and command/manifest.ts.
+Consumers never deduce it from a type name or generated code. Check a
+foreign owner and an implicitly copied class in the same export set,
+including aliases, and compare the JSON to the public binding.
 
 Publish the same export facts in memory and on disk. `fails` describes the outer Rust Result. `waits` marks the async entry that starts a task. `task` marks a synchronous entry returning a task as its value. These last two flags exclude each other. For example, `async function work(): Task<int32>` has `waits`. An ordinary function returning `work()` has `task`. A failure delivered by the task belongs to its wait.
 
