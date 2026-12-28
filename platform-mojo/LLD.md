@@ -170,3 +170,67 @@ and the final-link choice to the [time service](../host/LLD.md#6-single-director
 Keep seconds and nanoseconds separate. Preserve the two current-time
 requests through the boundary so the Rust supplier takes a single sample.
 Propagate failure, including a refused operation on the final link.
+
+## 9. Process, system and operating system
+
+Use the [process](../common/contracts/process.json), [system](../common/contracts/system/context.json)
+and [operating system](../common/contracts/os.json) contracts. The bindings
+in this section need the same pinned signature, source and separate
+safety checks as file operations. No thread or input permission follows
+from an import.
+
+### Native queries and changes
+
+* In `src/process.ts` call `std.os.abort` for immediate termination,
+  `std.os.chdir` for a change of directory and `std.os.env` for changes
+  of environment on the program thread. Reject embedded zeros, empty
+  keys and equals in a key before a native call. A false result of set
+  or unset is a failure. Set replaces even an empty value.
+* In `src/system/context.ts` read the variable once with `getenv`. A
+  single zero as the default distinguishes missing from empty. The
+  default is an ordinary Mojo String returned without passing it to C.
+  No environment value can contain a zero. Check the same key rule.
+  Worker identity and transfer of a channel belong to the executor.
+* Copy `std.sys.arg.argv` elements into the owned result in original
+  order. Preserve argument zero, empty arguments and non-ASCII text.
+  No native span escapes. For `monotonicTime` read the same signed
+  nanosecond observation as `src/clock.ts`. Convert to unsigned only for
+  the floor clock. Never use that observation as a process birth time.
+* `src/system/host.ts` reads `CompilationTarget.is_linux` for the target
+  of compilation. `src/os.ts` uses the supported Linux or Darwin system
+  name and x86-64 or ARM64 architecture. These are target facts. The
+  running kernel's machine name requires its own query. Read logical
+  processors with `num_logical_cores`. Do not invent a processor count.
+* Resolve real user ids with `getuid` and user records with `getpwuid`
+  or `getpwnam`. Project only name, ids, login shell and home from one
+  owned observation. A lookup failure propagates. `accountFolder` is
+  the account data, independent of the HOME override handled by the
+  client. Effective identity, group lookup and credential changes need
+  distinct platform operations.
+
+### Children and remaining services
+
+In `src/child_process/system.ts` an owned preparation retains validated
+arguments, executable, optional working folder and an optional complete
+environment. Keep an empty environment different from inheritance.
+Validate with `common:process/arguments` before retaining a sequence.
+Keep the three stream choices and detached flag independent. The
+caller may configure a plan through another reference to its identity.
+Use a single shared, locally synchronized owner. Never hold a guard
+over a wait or a call to another executor.
+
+The [common child state](../common/LLD.md#child-process-collection) owns
+status, pipe ownership, limits, timeout policy and collection. A platform
+owner gives it one real child and one ChildIO. No command string can
+preserve an argument vector, environment and pipe ownership. Leave
+launch, wait, signal and stream operations open until the checked
+supplier supports these together. No shell conversion or dummy handle.
+
+Use the common controller calculation for process memory. Leave the
+result open without address-space and physical bounds. Keep missing
+host queries, credentials, process resources, streams, program exit
+state, worker state, terminal dimensions, signal and error tables open
+until the corresponding provider exists. Do not supply dummy values.
+Check argument order, present empty and absent variables, retained
+account fields, forbidden key bytes, missing users and the shared
+child cases with the completed group.
