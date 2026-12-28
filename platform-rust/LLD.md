@@ -468,3 +468,53 @@ changes, a non-ASCII name, an unnamed file change, a moved subtree,
 full kernel queue, a waiting close, failed setup and descriptor counts.
 Native mutable outputs and system branch selection require compiler
 support. No claim of one notification per write.
+
+## P1. Launch, signal and collect one child
+
+Use the Plan of common/src/process/launch.ts by ownership. Keep file,
+arguments, optional cwd, search path, ordered environment, the three
+standard modes, detached flag and optional worker link. The supplied
+environment may contain duplicate names. Command's environment map
+would lose that information. Use posix_spawn with two terminated
+vectors of live CString loans. Keep all preparation in the parent.
+Never run Tsonic after fork before exec. Use the exact file for a name
+containing a slash. Otherwise search the supplied path relative to the
+child cwd, including empty components. Continue past missing components
+and retain an access denial over a final absence. Return the startup
+code with every owner absent on a failed launch.
+
+Use standard library pipes. Keep only the parent end nonblocking.
+For a pipe or worker channel duplicate the child source close-on-exec
+above descriptors 0 through 3, then request dup2 through the file
+actions. Keep the duplicate alive until spawn returns. Inherit leaves
+the standard stream intact. Ignore opens /dev/null in the required
+direction. Preserve the exact stdout and stderr assignments. Only with
+a supplied channel add TSONIC_PARENT_PID and TSONIC_PARENT_FD for the
+calling process and descriptor 3. Add chdir as a file action and use
+the session flag for a detached child. Darwin defines that flag as
+0x0400 in [sys/spawn.h](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/spawn.h).
+Destroy initialized actions and attributes on every exit. Use the
+returned spawn error number directly.
+
+Publish pid, the three optional parent endpoints, an exit endpoint
+and a shared Handle only together. On Linux use a pidfd for read
+readiness. On Darwin register EVFILT_PROC for NOTE_EXIT on a kqueue.
+If the child has already exited before registration, collect it once
+and expose a readable EOF port with its saved status. A failure after
+a successful launch must transfer responsibility to a reaper before
+propagating. Never retry a successful launch.
+
+Serialize signaling and waitpid for this child only. The supplier is
+the sole reaper of its launched children. Check with WNOHANG before a
+signal, save early status and never send after retirement. Keep the
+kernel child identity until collection. Return false on absence, raise
+other errors. Retry EINTR. Publish the actual exit code or the negative
+signal once. On last drop of an unreaped owner transfer its pid to a
+detached waiter. If creation of that thread fails, collect synchronously.
+No per-child thread on the ordinary path. No private executor.
+
+Check missing and denied executables, cwd and path order, duplicates,
+null bytes, each stream mode, session separation, channel inheritance,
+exit before registration, concurrent signal and collection, abandonment,
+pipe and monitor exhaustion and collection after an exit signal.
+The writer needs the call-local CString vector and target-only imports.
