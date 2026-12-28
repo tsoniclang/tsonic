@@ -93,7 +93,7 @@ export function emitSelected(program: Program, options: RustOptions, output: mut
     recordLazy(layout, types);
     let files = createList<RustFile>();
     let manifest = new RustManifest(program.main !== null, createList<string>(), createList<RustExport>());
-    let root = new Tree();
+    let root = rootOf(layout, output.idle);
     const report = output.report;
     if (report !== null) {
         const fault = faultOf(program, layout, report);
@@ -163,6 +163,12 @@ function detailIssue(program: Program, providers: Providers, report: Report | nu
 function selectedExecutor(selection: Selection, plan: ExecutorPlan | null): ExecutorPlan | null {
     if (plan === null || !selection.index.body(selection.bodies.instance(plan.run))) return null;
     return plan;
+}
+
+function rootOf(layout: Layout, idle: InstanceId | null): Tree {
+    let root = new Tree();
+    if (idle !== null) root.idle = driverCall(layout, idle);
+    return move(root);
 }
 
 function driverCall(layout: Layout, id: InstanceId): DriverCall {

@@ -67,29 +67,38 @@ function invalid(): Refusal {
 }
 
 export class Reports {
+    private counters: List<uint32>;
     private sites: List<uint32>;
     private report: Report | null;
 
     constructor() {
+        this.counters = createList<uint32>();
         this.sites = createList<uint32>();
         this.report = null;
     }
 
-    request(this: mut<Reports>, program: Program, source: ReportSource | Report | null, executor: ExecutorPlan | null): Providers | Refusal {
+    request(this: mut<Reports>, program: Program, source: ReportSource | Report | null, executor: ExecutorPlan | null, idle: InstanceId | null): Providers | Refusal {
         let requests = new Providers();
         if (executor !== null) requests.executor(executor);
-        if (source === null) return move(requests);
-        const report = is<Report>(source) ? source : resolve(program, source);
-        if (report === null) return invalid();
-        this.report = report;
-        const factory = report.factory;
+        if (source === null && idle === null) return move(requests);
+        if (source !== null) {
+            const resolved = is<Report>(source) ? source : resolve(program, source);
+            if (resolved === null) return invalid();
+            this.report = resolved;
+        }
+        const report = this.report;
         for (let i: uint32 = 0; i < program.externals(); i += 1) {
             const id = new Id<ExternalKey>(i);
             const effects = program.external(id).rules.effects;
-            if (effects.mayFail || effects.executionMayFail) {
-                appendRow(this.sites, requests.adapter(id, factory));
+            if (idle !== null && (effects.runtime ?? "") === "loop.idle") {
+                appendRow(this.counters, requests.adapter(id, idle));
+            }
+            if (report !== null && (effects.mayFail || effects.executionMayFail)) {
+                appendRow(this.sites, requests.adapter(id, report.factory));
             }
         }
+        if (report === null) return move(requests);
+        const factory = report.factory;
         const bodies = new BodyList(program);
         for (let b: uint32 = 0; b < bodies.count; b += 1) {
             const code: borrow<Verified> = bodies.code(program, b);
@@ -103,6 +112,14 @@ export class Reports {
             }
         }
         return move(requests);
+    }
+
+    idle(selection: Selection): InstanceId | null {
+        for (let i: uint32 = 0; i < rowCount(this.counters); i += 1) {
+            const use = selection.providers.get(rowAt(this.counters, i));
+            if (use !== null) return use.source;
+        }
+        return null;
     }
 
     selected(selection: Selection): Report | Refusal | null {

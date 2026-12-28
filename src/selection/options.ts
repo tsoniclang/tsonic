@@ -1,3 +1,4 @@
+import type { InstanceId } from "@core/storage/key";
 import type { ExecutorPlan } from "@program/targets/selection/executor";
 import type { Report, ReportSource } from "./report.js";
 import type { FieldName } from "../layout/class.js";
@@ -21,6 +22,7 @@ export class RustOptions {
     links: Links;
     markers: Markers;
     test: boolean;
+    idle: InstanceId | null;
     executor: ExecutorPlan | null;
     report: ReportSource | Report | null;
 
@@ -29,6 +31,7 @@ export class RustOptions {
         this.test = false;
         this.report = null;
         this.executor = null;
+        this.idle = null;
         this.markers = new Markers();
         this.loops = createList<uint32>();
         this.fields = createList<FieldName>();

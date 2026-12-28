@@ -53,7 +53,10 @@ export function runtimeBody(tree: mut<Tree>, forms: Forms, id: ExternalId, input
     const place = placeText(forms.program, row.origin);
     const result = contentType(tree, forms, row.signature.result, row.signature.content, false);
     if (result === null) return internal("runtime result", site);
-    const value = slot ? ownerSlot(tree, forms, id, inputs, result) :
+    const idle = tree.idle;
+    const value = role === "loop.idle" && idle !== null
+        ? tree.expressions.add(new Builtin(idle.path, new Run<Expression>(0, 0), idle.fails))
+        : slot ? ownerSlot(tree, forms, id, inputs, result) :
         tree.expressions.add(new RuntimeOperation(role, inputs, element, place));
     if (value === null) return internal("shared slot owner", site);
     let rows = new IdList<Statement>();
