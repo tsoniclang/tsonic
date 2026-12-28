@@ -62,7 +62,11 @@ a Stream. Message ports use the transferred socket pair. Adopt only
 standard descriptors
 or a checked one-time transfer under §12. An endpoint has a single
 retirement owner. Preserve the same managed resource across value copies.
-Compare sockets by the number assigned at publication in common.
+Expose acquire(port), descriptor(lease) and same(left, right) at the
+platform:io boundary. Use the existing acquisition and projection under
+a live lease. Compare endpoint identities by the shared managed object.
+Distinct publications may temporarily name the same descriptor. Common
+socket identity remains the number assigned at publication in common.
 
 [Socket thread safety](https://learn.microsoft.com/en-us/dotnet/api/system.net.sockets.socket?view=net-11.0#thread-safety)
 permits one send and one receive at the same time. Enforce these limits
