@@ -13,7 +13,7 @@ function local(seconds: int64): tm {
 }
 
 function abbreviation(value: tm): string {
-    const format = CString.new("_%Z".toBytes());
+    const format = new CString("_%Z".toBytes());
     let bytes: uint8[] = [];
     let capacity: uint32 = 32;
     while (true) {
