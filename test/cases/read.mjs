@@ -39,6 +39,7 @@ function settingsOf(ambient) {
 }
 
 function* ambientOf({ instance, module, names, text }) {
+    if (names.length === 0) yield { instance, specifier: null, path: module, start: 0, end: text.length };
     let start = 0;
     for (const specifier of names) {
         start = text.indexOf(JSON.stringify(specifier), start);
@@ -127,6 +128,10 @@ async function readRules(folder, file, program) {
         if (names.has(name)) complain(name, "second case with this name");
         names.add(name);
         const content = withPrograms(file, written, readSource, program !== undefined || folder === corpus);
+        if (folder === corpus && content.ambient === undefined) {
+            const instances = content.modules?.flatMap(rowsOf).map(row => row.instance) ?? ["app"];
+            content.ambient = Object.fromEntries([...new Set(instances)].map(instance => [instance, ["lang:all"]]));
+        }
         checkCase(name, content, program);
         return { name, content };
     }
