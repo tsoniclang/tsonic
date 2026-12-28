@@ -46,7 +46,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     let content: PassingMode = ownedPassing;
     if (is<Id<Slot>>(root)) {
         const slot = code.body.slot(root);
-        value = tree.read(frame.name(root));
+        value = tree.place(frame.name(root), access.write, false);
         if (frame.building(root) || tree.bindings.at(frame.name(root)).manual) value = tree.dereference(value);
         type = slot.type;
         content = slot.content;
@@ -81,7 +81,7 @@ export function place(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
             if (fields === null) return null;
             content = program.field(program.at(fields, step.position)).content;
             const local = i === 0 && frame.assembled && is<Id<Slot>>(root) && frame.building(root);
-            if (local) value = tree.part(frame.field(step.position), access.write);
+            if (local) value = tree.place(frame.field(step.position), access.write, true);
             else value = member(tree, new Forms(program, frame.layout), value, type, step.position);
         } else if (is<EntryStep>(step)) {
             const selected = entry(tree, frame, step, value, access.write);

@@ -129,7 +129,7 @@ function apply(f: () => int32): int32 {
     } catch (error) { throw new Error("unreachable catch"); }
 }
 export function main(): void { if (apply(one) !== 1) throw new Error("outer"); }`);
-    assert.doesNotMatch(code, /'catch\d+|-> Result<i32,/);
+    assert.doesNotMatch(code, /'catch\d+|-> Result<i32,|mut _?pending\d+/);
     run(project);
 });
 

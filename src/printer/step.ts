@@ -1,5 +1,6 @@
-import type { mut, uint32 } from "@platform/core";
+import { is, type mut, type uint32 } from "@platform/core";
 import type { Cleanup, Enumeration } from "../tree/item.js";
+import { Attempt } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { sequence } from "./statement.js";
 import type { Writer } from "./writer.js";
@@ -20,15 +21,28 @@ export function header(out: mut<Writer>, name: string, fails: boolean): void {
 
 export function structureStep(out: mut<Writer>, tree: Tree, name: string, cleanup: Cleanup): void {
     header(out, name, cleanup.fails);
-    if (cleanup.fails) {
+    cleanupBody(out, tree, cleanup);
+    out.depth -= 1;
+    out.line();
+    out.text("} }");
+}
+
+function recordsFailure(tree: Tree, cleanup: Cleanup): boolean {
+    for (let i: uint32 = 0; i < cleanup.actions.count; i += 1) {
+        if (is<Attempt>(tree.statement(cleanup.actions, i))) return true;
+    }
+    return false;
+}
+
+export function cleanupBody(out: mut<Writer>, tree: Tree, cleanup: Cleanup): void {
+    const records = recordsFailure(tree, cleanup);
+    if (records) {
         out.text("let mut cleanup = Ok(());");
         out.line();
     }
     sequence(out, tree, cleanup.actions);
-    out.text(cleanup.fails ? "cleanup" : "Ok(())");
-    out.depth -= 1;
-    out.line();
-    out.text("} }");
+    if (records) out.text("cleanup");
+    else if (cleanup.fails || cleanup.recursive) out.text("Ok(())");
 }
 
 export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {

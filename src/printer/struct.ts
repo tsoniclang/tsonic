@@ -1,5 +1,5 @@
 import { is, type mut, type uint32 } from "@platform/core";
-import { header, structureStep } from "./step.js";
+import { cleanupBody, header, structureStep } from "./step.js";
 import { concat, decimal } from "../platform/format.js";
 import { type Cleanup, NativeDrop, type SliceView, type Struct, type Trait } from "../tree/item.js";
 import type { Tree } from "../tree/tree.js";
@@ -86,12 +86,7 @@ function releaseImpl(out: mut<Writer>, tree: Tree, name: string, release: Cleanu
     out.text(release.fails ? "self) -> Result<(), tsonic_runtime::Failure> {" : "self) {");
     out.depth += 1;
     out.line();
-    if (release.fails) {
-        out.text("let mut cleanup = Ok(());");
-        out.line();
-    }
-    sequence(out, tree, release.actions);
-    if (release.fails) out.text("cleanup");
+    cleanupBody(out, tree, release);
     out.depth -= 1;
     out.line();
     out.text("} }");

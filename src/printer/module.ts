@@ -50,7 +50,7 @@ function routine(out: mut<Writer>, tree: Tree, row: Routine): void {
         if (i !== 0) out.text(", ");
         const input = tree.parameters.at(tree.parameters.item(row.inputs, i));
         if (tree.receiver(input.name)) {
-            out.text(input.type.name === "&" ? "&self" : input.type.name === "&mut" ? "&mut self" : "mut self");
+            out.text(input.type.name === "&" ? "&self" : input.type.name === "&mut" ? "&mut self" : tree.mutable(input.name) ? "mut self" : "self");
         } else parameter(out, tree, input);
     }
     out.text(") -> ");
