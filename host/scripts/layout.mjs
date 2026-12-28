@@ -1,3 +1,5 @@
+import { decodedInput } from "./input.mjs";
+
 // One table determines all foreign parameter widths and fixed success lengths.
 const scalars = new Map([
     ["boolean", [1, "u8"]],
@@ -19,12 +21,22 @@ function bounded(value, path) {
 }
 
 function record(shape, path, owner) {
-    const aliases = shape.aliases.filter(item => item.module === owner);
+    const aliases = shape.aliases.filter(item => item.module === owner.module);
     const alias = aliases.length === 1 ? aliases[0] : shape.aliases.length === 1 ? shape.aliases[0] : null;
     if (!alias) throw Error(path + " has no unique public record name");
+    const publicTypes = owner.types.filter(item => {
+        if ((item.category ?? item.kind) !== "record") return false;
+        return [item.name, ...item.aliases].some(name =>
+            name === alias.name || name === alias.module.replaceAll(".", "::") + "::" + alias.name);
+    });
+    const [entry] = publicTypes;
+    if (publicTypes.length !== 1 || !/^(?:(?:r#)?[\p{ID_Start}_]\p{ID_Continue}*::)*(?:r#)?[\p{ID_Start}_]\p{ID_Continue}*$/u.test(entry.name) ||
+        entry.parts.length !== shape.parts.length) throw Error(path + " lacks one emitted record " + alias.name);
+    const binding = "crate::types::" + entry.name;
     let width = 0;
-    const fields = shape.parts.map(part => {
-        if (part.restricted || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(part.name)) {
+    const fields = shape.parts.map((part, i) => {
+        if (part.restricted || !entry.parts[i].startsWith(part.name + ": ") ||
+            !/^[A-Za-z_][A-Za-z0-9_]*$/.test(part.name) || /^(?:ts0_|(?:_|self|Self|super|crate)$)/.test(part.name)) {
             throw Error(path + "." + part.name + " missing public accessor");
         }
         const value = layout(part.shape, path + "." + part.name, owner);
@@ -32,7 +44,7 @@ function record(shape, path, owner) {
         width = width === null || value.width === null ? null : bounded(width + value.width, path);
         return { name: part.name, value, offset };
     });
-    return { kind: "record", label: alias.name, fields, width, span: true };
+    return { kind: "record", label: alias.name, binding, fields, width, span: true };
 }
 
 function optional(shape, path, owner) {
@@ -45,6 +57,10 @@ function optional(shape, path, owner) {
 }
 
 function layout(shape, path, owner) {
+    return { ...describe(shape, path, owner), typeId: shape.id };
+}
+
+function describe(shape, path, owner) {
     const kind = shape.family;
     if (scalars.has(kind)) {
         const [width, rs] = scalars.get(kind);
@@ -59,27 +75,14 @@ function layout(shape, path, owner) {
         if (kind !== "fixed" && item.kind === "uint8") {
             return { kind: "bytes", span: true, width: null, label: shape.label };
         }
-        if (kind === "slice") throw Error(path + " missing borrowed element layout");
+        if (kind === "slice" && !owner.slice) throw Error(path + " nested or returned slice");
         if (kind === "fixed" && shape.extent === null) throw Error(path + " has open extent");
         const extent = kind === "fixed" ? shape.extent : null;
         const width = extent === null || item.width === null ? null : bounded(item.width * extent, path);
-        const label = (item.kind === "optional" ? "(" + item.label + ")" : item.label) + "[" + (extent ?? "") + "]";
+        const label = kind === "slice" ? "Slice<" + item.label + ">" : (item.kind === "optional" ? "(" + item.label + ")" : item.label) + "[" + (extent ?? "") + "]";
         return { kind, item, extent, width, span: true, label };
     }
     throw Error(path + " missing transfer for " + shape.label);
-}
-
-function readOption(arg) {
-    const { item, id, width, none, some } = arg;
-    const t = item.kind === "boolean" ? "bool" : item.rs;
-    if (!t || arg.rust !== "Option<" + t + ">") throw Error(arg.name + " missing optional argument binding");
-    const payload = id + "[4..]";
-    const scalar = t === "bool" ? "match " + id + "[4] { 0 => false, 1 => true, _ => return Err(BAD) }" :
-        t + "::from_le_bytes(" + payload + ".try_into().map_err(|_| BAD)?)";
-    return "{ if " + id + ".len() != " + width + " { return Err(BAD); } " +
-        "match u32::from_le_bytes(" + id + "[..4].try_into().map_err(|_| BAD)?) { " +
-        none + " if " + payload + ".iter().all(|x| *x == 0) => None, " +
-        some + " => Some(" + scalar + "), _ => return Err(BAD) } }";
 }
 
 function value(arg, name) {
@@ -90,7 +93,6 @@ function value(arg, name) {
 
 function rustArgument(arg) {
     const name = arg.id;
-    if (arg.kind === "optional") return readOption(arg);
     const expr = value(arg, name);
     const t = arg.rust.replace(/^& +/, "&");
     if (arg.kind === "string") {
@@ -109,11 +111,12 @@ function rustArgument(arg) {
     throw Error(arg.name + " unsupported emitted argument " + t);
 }
 
-export function lower(row) {
-    const owner = row.parts.join(".");
+export function lower(row, types) {
+    const owner = { module: row.parts.join("."), types };
     const inputs = row.inputs.map((part, i) => {
-        const arg = { ...part, ...layout(part.shape, part.name, owner), id: "a" + i };
+        const arg = { ...part, ...layout(part.shape, part.name, { ...owner, slice: part.shape.family === "slice" }), id: "a" + i };
         if (arg.mode === "mut" && arg.kind !== "bytes") throw Error(part.name + " non-byte mutable input");
+        if (arg.span && !["bytes", "string"].includes(arg.kind)) return { ...arg, ...decodedInput(arg) };
         return { ...arg, expression: rustArgument(arg) };
     });
     const result = layout(row.result, "result", owner);

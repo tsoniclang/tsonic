@@ -16,7 +16,7 @@
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "reason": "Only the launcher can atomically verify a launch, parent and peer, prevent further inheritance, and watch parent death. Return null without closing an unrelated descriptor.",
+        "reason": "Only the launcher can verify an inherited channel against the current parent and peer and prevent further inheritance. Loss of the parent ends the channel. Return null without closing an unrelated descriptor.",
         "demand": "common/src/process/greeting.ts#adoptParent"
     },
     "environment": {

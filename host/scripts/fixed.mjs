@@ -39,6 +39,6 @@ export function expression(result, at) {
     }
 }
 
-export function zeroed(size) {
-    return "let reply: uint8[" + size + "] = [" + Array(size).fill("0").join(", ") + "];";
+export function zeroed(size, variable = "reply") {
+    return "let " + variable + ": uint8[" + size + "] = [" + Array(size).fill("0").join(", ") + "];";
 }

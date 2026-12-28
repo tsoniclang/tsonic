@@ -87,7 +87,7 @@
         "reenters": false,
         "thread": "program",
         "requires": "nothing",
-        "reason": "Read the process file mode mask and replace it only on non-null input, returning the previous mask.",
+        "reason": "Return the prior file mask. A non-null argument replaces it. Linux reads without changing the mask. Darwin temporarily sets 0077 and restores it immediately, so concurrent creation can observe 0077.",
         "demand": "common/src/process/current.ts#fileMask"
     },
     "accountNumber": {

@@ -11,7 +11,6 @@ import {
     IPV6_ADD_MEMBERSHIP, IPV6_DROP_MEMBERSHIP, IPV6_JOIN_GROUP, IPV6_LEAVE_GROUP,
     ifaddrs, getifaddrs, freeifaddrs, if_nametoindex, memcpy, htonl, ip_mreq, ipv6_mreq
 } from "libc";
-import { Endpoint } from "../io";
 import { linux } from "../system/host";
 import { storageSize } from "./layout";
 import {
@@ -37,13 +36,6 @@ function set<T extends int32 | uint8 | linger | ip_mreq | ipv6_mreq>(
 
 export function integerOption(fd: int32, level: int32, key: int32, value: int32): void {
     set<int32>(fd, level, key, value);
-}
-
-export function bufferSize(port: Endpoint, sending: boolean): uint32 {
-    const lease = port.acquire();
-    const size = readOption(lease.descriptor(), sending ? SO_SNDBUF : SO_RCVBUF);
-    if (size < 0) throw new Error("EOVERFLOW: Negative socket buffer size");
-    return uint32(size);
 }
 
 function ipv6(fd: int32): boolean {
@@ -129,9 +121,7 @@ function lifetime(fd: int32, request: TimeToLive): void {
     else integerOption(fd, IPPROTO_IP, IP_TTL, int32(request.hops));
 }
 
-export function setOption(port: Endpoint, request: Option): void {
-    const lease = port.acquire();
-    const fd = lease.descriptor();
+export function applyOption(fd: int32, request: Option): void {
     if (is<Reuse>(request)) {
         integerOption(fd, SOL_SOCKET, SO_REUSEADDR, 1);
         if (request.port) integerOption(fd, SOL_SOCKET, SO_REUSEPORT, 1);

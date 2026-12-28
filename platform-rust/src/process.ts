@@ -1,3 +1,6 @@
+import { resolve } from "./system/accounts";
+import { read_to_string } from "std::fs";
+import { umask, mode_t } from "libc";
 import { linux } from "./system/host";
 import { size_of, zeroed } from "std::mem";
 import {
@@ -154,4 +157,34 @@ export function taskSnapshot(): TaskInfo {
         virtual: int64(data.ptinfo.pti_virtual_size),
         resident: int64(data.ptinfo.pti_resident_size)
     };
+}
+
+export function accountNumber(name: string, user: boolean): uint32 { return resolve(name, user); }
+
+function linuxMask(): uint32 {
+    const text = read_to_string("/proc/self/status");
+    for (const line of text.split("\n")) {
+        if (!line.startsWith("Umask:")) continue;
+        const colon = line.find(":");
+        if (colon === null) break;
+        const digits = line.slice(colon.next() ?? line.end).trim();
+        if (digits.isEmpty) break;
+        let value: uint32 = 0;
+        for (const byte of digits.toBytes()) {
+            if (byte < 48 || byte > 55 || value > 63) throw new Error("Invalid Linux file mask");
+            value = value * 8 + uint32(byte) - 48;
+        }
+        return value;
+    }
+    throw new Error("Missing Linux file mask");
+}
+
+export function fileMask(mask: uint32 | null): uint32 {
+    if (mask !== null) return uint32(unsafe(() => umask(mode_t(mask))));
+    if (linux()) return linuxMask();
+    return unsafe(() => {
+        const old = umask(0o077);
+        umask(old);
+        return uint32(old);
+    });
 }
