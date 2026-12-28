@@ -164,7 +164,7 @@ export class Endings {
         const test = binary(link.tree, operatorIsNot, held, none);
         const again = reference(link.tree, pending);
         // Only the nonempty branch rethrows the pending error.
-        const last = method0(link.tree, again, "unsafe_take");
+        const last = method0(link.tree, again, "take");
         let raise = new IdList<Statement>();
         if (passing !== null) {
             for (let i: uint32 = 0; i < passing.count(); i += 1) raise.append(passing.at(i));

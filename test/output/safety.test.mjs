@@ -59,3 +59,24 @@ test("identify new and retired unchecked places in generated output, runtime, he
         assert.equal(pending.length, 0, "no pending operations may ship");
     }
 });
+
+test("read rounds keep the owner, the item and both exit paths", () => {
+    const source = `export function sum(xs: int32[], ys: int32[], y: int32 | null): int32 {
+        let n: int32 = y ?? 0;
+        for (const x of xs) {
+            if (x < 0) break;
+            for (const z of ys) {
+                if (z === 0) continue;
+                n += z * x;
+            }
+        }
+        for (const q of ys) { let a = q; a += 1; n += a; }
+        return n;
+    }`;
+    const { projects } = projectsOf({ source, library: true });
+    const code = projects[0].files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.match(code, /\by\.value\(\)/);
+    assert.match(code, /for x in xs:[\s\S]*break[\s\S]*for z in ys:[\s\S]*continue[\s\S]*z \* x/);
+    assert.match(code, /for q in ys:[\s\S]*var a: Int32 = q[\s\S]*a \+= 1/);
+    assert.doesNotMatch(code, /unsafe_|UnsafeAnyOrigin|lend\(|len\(|while /);
+});

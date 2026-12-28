@@ -64,7 +64,7 @@ export function requirePlace(link: Link, input: ExpressionId): void {
         }
         if (!is<Member>(callee)) break;
         const name = callee.name;
-        if (name !== "at" && name !== "unsafe_get" && name !== "unsafe_value" && name !== "keyat" && name !== "valueat") break;
+        if (name !== "at" && name !== "unsafe_get" && name !== "value" && name !== "keyat" && name !== "valueat") break;
         at = callee.value;
     }
     throw new Error("A Mojo loan needs a place with storage");

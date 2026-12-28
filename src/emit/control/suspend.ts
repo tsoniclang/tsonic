@@ -1,12 +1,16 @@
 import { IdList } from "@base/identity/list";
-import type { SlotId } from "@core/storage/slot";
-import { Specialize } from "../../tree/expression.js";
+import { type Slot, type SlotId } from "@core/storage/slot";
+import type { Body } from "@core/bodies/body";
+import { filled } from "@core/bodies/fillers";
+import { Write } from "@core/operations/transfer";
+import { following } from "../slots/access.js";
+import { Specialize, Subscript } from "../../tree/expression.js";
 import type { Type } from "../../tree/type.js";
 import { Id } from "@base/identity/id";
 import type { Constant } from "@core/storage/constant";
 import { Advance, Await, type Background, Element, Entry, Produce, Scalar, type Start, Yield } from "@core/operations/control";
 import type { OperationId } from "@core/operations/operation";
-import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeAddress, runtimeArrived, runtimeAsks, runtimeBackground, runtimeCharacterat, runtimeCharacterwidth, type RuntimeName, runtimeReceived, runtimeStepends, runtimeStepitem,
     runtimeStepwaits, runtimeTakeitem, runtimeWaits } from "../../runtime/catalog.js";
@@ -14,7 +18,7 @@ import { intrinsicInt, intrinsicLen, intrinsicOptional, intrinsicUInt32 } from "
 import { Binding } from "../../tree/binding.js";
 import { absent } from "../../tree/literal.js";
 import { operatorAdd, operatorAnd, operatorEqual, operatorIs, operatorLess } from "../../tree/operator.js";
-import { Assign, Evaluate, If, Return, type Statement, Variable, While } from "../../tree/statement.js";
+import { Assign, Evaluate, For, If, type Jump, jumpBreak, Return, type Statement, Variable, While } from "../../tree/statement.js";
 import { plainInvoke } from "../adapters/view.js";
 import { slotValue } from "../values/place.js";
 import { applied, runtimeCall, runtimeCall2, runtimeCall3 } from "../adapters/apply.js";
@@ -173,11 +177,28 @@ export function receive(frame: mut<Frame>, source: Source, variables: Variables,
 }
 
 // Progress belongs to the loop activation. The current index belongs to one round, through its finalizer.
+class Traversal implements ImplicitlyCopyable {
+    readonly at: SlotId;
+    readonly view: ExpressionId;
+    readonly begin: uint32;
+    readonly ready: uint32;
+
+    constructor(at: SlotId, view: ExpressionId, begin: uint32, ready: uint32) {
+        this.at = at;
+        this.view = view;
+        this.begin = begin;
+        this.ready = ready;
+    }
+}
+
 export class Progress implements ImplicitlyCopyable {
     readonly cursor: ExpressionId;
     readonly limit: ExpressionId;
 
-    constructor(cursor: ExpressionId, limit: ExpressionId) {
+    readonly traversal: Traversal | null;
+
+    constructor(cursor: ExpressionId, limit: ExpressionId, traversal: Traversal | null) {
+        this.traversal = traversal;
         this.cursor = cursor;
         this.limit = limit;
     }
@@ -202,11 +223,59 @@ export function progress(frame: mut<Frame>, source: Source, loop: OperationId, w
     let view = slotValue(frame, source, operation.source);
     if (is<Entry>(operation.item)) view = member(frame.link.tree, view, "keys");
     if (is<Scalar>(operation.item)) view = method0(frame.link.tree, view, "as_bytes");
+    const begin = frame.written();
     const length = plainInvoke(frame.link, intrinsicLen, view);
     const limit = storage(frame, waits, length);
     const zero = integer(frame.link.tree, 0);
     const cursor = storage(frame, waits, zero);
-    return new Progress(cursor, limit);
+    const direct = !waits && is<Element>(operation.item) && !source.slot(operation.source).content.mutable()
+        ? new Traversal(operation.item.at, view, begin, frame.written()) : null;
+    return new Progress(cursor, limit, direct);
+}
+
+// Use the local installed from the item, including the write after an unnamed read.
+function itemName(source: Source, request: OperationId): string | null {
+    const read = following(source.code, request);
+    if (read === null) return null;
+    const body: borrow<Body> = source.code.body;
+    const item = filled(body, body.row(read).operation);
+    if (item === null) return null;
+    const name = source.wanted(item);
+    if (name !== null) return name;
+    const install = following(source.code, read);
+    if (install === null) return null;
+    const op = body.row(install).operation;
+    if (!is<Write>(op) || !is<Id<Slot>>(op.value) || !op.value.same(item)) return null;
+    const slot = filled(body, op);
+    return slot === null ? null : source.wanted(slot);
+}
+
+// Only a local break with no work on its way out is equivalent to exhaustion of a native for.
+export function directItem(frame: mut<Frame>, source: Source, current: Progress | null, end: IdList<Statement>): boolean {
+    const each = current === null ? null : current.traversal;
+    if (each === null || frame.written() !== each.ready || end.count() !== 1) return false;
+    const only = frame.link.tree.statementAt(end.at(0));
+    if (!is<Jump>(only) || !only.same(jumpBreak)) return false;
+    const name = itemName(source, frame.current);
+    const binding = frame.link.tree.bindings.add(new Binding(name));
+    const value = reference(frame.link.tree, binding);
+    frame.selections.insert(each.at.position, 3, value.position);
+    frame.selections.insert(value.position, 4, binding.position);
+    return true;
+}
+
+export function directRound(frame: mut<Frame>, current: Progress | null, body: IdList<Statement>): boolean {
+    const each = current === null ? null : current.traversal;
+    if (each === null) return false;
+    const value = frame.selections.lookup(each.at.position, 3);
+    if (value === null) return false;
+    const binding = frame.selections.lookup(value, 4);
+    if (binding === null) throw new Error("Expected the native item of the round");
+    // Only the count and cursor were prepared. The source is already installed.
+    frame.cut(each.begin);
+    const block = frame.link.tree.block(body);
+    frame.statement(new For(new Id<Binding>(binding), each.view, block));
+    return true;
 }
 
 function bump(frame: mut<Frame>, cursor: ExpressionId, width: ExpressionId): void {
@@ -217,7 +286,7 @@ function bump(frame: mut<Frame>, cursor: ExpressionId, width: ExpressionId): voi
 function skipHoles(frame: mut<Frame>, source: Source, operation: Advance, current: Progress): void {
     const view = slotValue(frame, source, operation.source);
     const keys = member(frame.link.tree, view, "keys");
-    const key = method1(frame.link.tree, keys, "unsafe_get", current.cursor);
+    const key = frame.link.tree.expressions.add(new Subscript(keys, current.cursor));
     const none = frame.link.tree.expressions.add(absent);
     const hole = binary(frame.link.tree, operatorIs, key, none);
     const more = binary(frame.link.tree, operatorLess, current.cursor, current.limit);
@@ -309,12 +378,12 @@ export function item(frame: mut<Frame>, source: Source, variables: Variables, op
     const form = valueType(frame.link, kind);
     const callee = typeValue(frame.link.tree, form);
     // Only a successful advance reaches these two projections.
-    const at = method0(frame.link.tree, found, "unsafe_value");
+    const at = method0(frame.link.tree, found, "value");
     const again = invoke1(frame.link.tree, callee, at);
     give(frame, source, variables, operation.source, new Result(again, false));
     const row = source.slot(request.value);
     const type = contentType(frame.link, row.type, row.content);
-    const from = method0(frame.link.tree, found, "unsafe_value");
+    const from = method0(frame.link.tree, found, "value");
     const value = applied(frame.link, runtimeTakeitem, type, from);
     const held = heldAs(frame.link, row.type, row.content);
     const place = behind(frame.link.tree, value, held);

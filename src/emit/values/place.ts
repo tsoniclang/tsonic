@@ -120,6 +120,10 @@ function element(frame: mut<Frame>, source: Source, spot: Spot, step: ElementSte
         if (selected !== null) return new Id<Expression>(selected);
     }
     const index = step.index;
+    if (step.bound === null && is<Id<Slot>>(index)) {
+        const item = frame.selections.lookup(index.position, 3);
+        if (item !== null) return new Id<Expression>(item);
+    }
     let place = is<Id<Constant>>(index) ? constantValue(frame.link, source.program, index) : slotValue(frame, source, index);
     if (!source.program.types.kind(spot.type).same(kindArray) && !literal(frame.link.tree, place)) {
         const type = frame.link.tree.expressions.add(intrinsicInt);
@@ -152,7 +156,7 @@ export function arm(link: mut<Link>, spot: Spot, type: TypeId): Spot {
     const stored = spot.content.owned() || !form.whole || form.same(loanValue);
     if (stored) {
         let place = spot.value;
-        if (only) place = method0(link.tree, place, "unsafe_value");
+        if (only) place = method0(link.tree, place, "value");
         else {
             const inside = armType(link, type);
             const words = member(link.tree, place, "words");
@@ -162,7 +166,7 @@ export function arm(link: mut<Link>, spot: Spot, type: TypeId): Spot {
     }
     const pointer = !loanForm(link.program, type, false).whole;
     let value = spot.value;
-    if (only) value = method0(link.tree, value, "unsafe_value");
+    if (only) value = method0(link.tree, value, "value");
     else {
         const inside = loanType(link, type, false);
         value = applied(link, form.same(loanWide) ? runtimeLoanwide : runtimeLoanarm, inside, value);

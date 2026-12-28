@@ -6,10 +6,11 @@ import { Call } from "@core/operations/call";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import type { OperationId } from "@core/operations/operation";
 import type { Operand, Taken } from "@core/storage/place";
-import type { SlotId } from "@core/storage/slot";
+import { constantSlot, isLoop, type SlotId, SlotUse } from "@core/storage/slot";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { runtimeForget, runtimeJoin, runtimeLend, type RuntimeName } from "../../runtime/catalog.js";
+import { scalar } from "../../layout/union.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, ListLiteral, Load, Member, Reference, Subscript, Take } from "../../tree/expression.js";
 import { Intrinsic, intrinsicString } from "../../tree/intrinsic.js";
@@ -160,6 +161,18 @@ export function declare(frame: mut<Frame>, source: Source, slot: SlotId, value: 
     const row = source.slot(slot);
     const type = fixedSlot(frame.link, slot) ?? contentType(frame.link, row.type, row.content);
     const held = heldAs(frame.link, row.type, row.content);
+    // Traversal has a single read loan that no other operation can replace.
+    if (value !== null && isLoop(row) && held.same(heldRead)) {
+        if (is<Reference>(frame.link.tree.expressions.at(value))) return frame.settle(slot, value);
+        const alias = frame.link.tree.bindings.add(new Binding(source.wanted(slot)));
+        frame.statement(new Inferred(alias, value, true));
+        return frame.bind(slot, alias, heldValue);
+    }
+    const role = row.role;
+    if (value !== null && is<SlotUse>(role) && role.same(constantSlot)
+        && scalar(source.program.types.kind(row.type)) && frame.selections.lookup(value.position, 4) !== null) {
+        return frame.settle(slot, value);
+    }
     const binding = frame.link.tree.bindings.add(new Binding(source.wanted(slot)));
     const first = value === null ? null : holding(frame.link, value, held);
     frame.statement(new Variable(binding, type, first));

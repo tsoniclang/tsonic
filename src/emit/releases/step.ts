@@ -274,7 +274,7 @@ function optionalEntry(step: mut<Step>, value: ExpressionId, inside: TypeId): Id
     whenEmpty(step, statements, value, end);
     const inner = step.link.tree.bindings.add(new Binding("inner"));
     // The empty case exits before the payload moves out.
-    const taken = method0(step.link.tree, value, "unsafe_take");
+    const taken = method0(step.link.tree, value, "take");
     add(step.link, statements, new Inferred(inner, taken, false));
     call(step.link, statements, end);
     const item = reference(step.link.tree, inner);
@@ -293,7 +293,7 @@ function sharedEntry(step: mut<Step>, owner: ExpressionId, payload: uint32): IdL
     const work = step.list();
     whenEmpty(step, statements, work, null);
     // The empty case exits before accessing the work list.
-    const list = method0(step.link.tree, work, "unsafe_value");
+    const list = method0(step.link.tree, work, "value");
     const statement = run(step, list, null);
     add(step.link, statements, statement);
     return move(statements);

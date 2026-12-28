@@ -350,7 +350,7 @@ export class Round {
 
 function propagate(frame: mut<Frame>, source: Source, scopes: Scopes, error: ExpressionId): void {
     frame.enter();
-    const original = method0(frame.link.tree, error, "unsafe_take");
+    const original = method0(frame.link.tree, error, "take");
     frame.statement(new Raise(original));
     const path = frame.leave();
     const none = frame.link.tree.expressions.add(absent);

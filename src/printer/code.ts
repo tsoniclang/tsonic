@@ -14,7 +14,7 @@ import { accessStrength, choiceStrength, orStrength } from "../tree/precedence.j
 import { decimal } from "../platform/format.js";
 import { type Deprecation, Routine } from "../tree/routine.js";
 import type { Run } from "../tree/run.js";
-import { Assign, Capturing, Inferred, Evaluate, If, Protect, Raise, Return, Variable, While, type Statement } from "../tree/statement.js";
+import { Assign, Capturing, Inferred, Evaluate, For, If, Protect, Raise, Return, Variable, While, type Statement } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { floatText, integerText } from "./numbers.js";
 import { leftStrength, rightStrength, strength } from "./strength.js";
@@ -348,6 +348,17 @@ export class Code {
         if (is<Variable>(row)) return this.variable(row);
         if (is<Assign>(row)) return this.assign(row);
         if (is<If>(row)) return this.branch(row);
+        if (is<For>(row)) {
+            const mark = this.text.names.enter();
+            this.declare(row.binding);
+            this.text.out.text("for ");
+            this.name(row.binding);
+            this.text.out.text(" in ");
+            this.expression(row.view, choiceStrength);
+            this.text.out.text(":");
+            this.block(row.body);
+            return this.text.names.leave(mark);
+        }
         if (is<While>(row)) return this.repeat(row);
         if (is<Return>(row)) return this.simple("return", row.value);
         if (is<Raise>(row)) return this.simple("raise", row.value);

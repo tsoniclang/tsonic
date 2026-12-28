@@ -47,7 +47,7 @@ import { Resume } from "./control/resume.js";
 import { Scopes } from "./control/scope.js";
 import type { Source } from "./frame/source.js";
 import { caught, Declarations, house, store as storage } from "./slots/store.js";
-import { answer, ask, background, headPart, item, leaveClosed, type Progress, progress, receive, wait } from "./control/suspend.js";
+import { answer, ask, background, directItem, directRound, headPart, item, leaveClosed, type Progress, progress, receive, wait } from "./control/suspend.js";
 import { store, transfer } from "./operations/transfer.js";
 import type { Variables } from "./slots/variable.js";
 // Translates the operations of one body in their order.
@@ -296,8 +296,8 @@ export class Writer {
         const body = this.frame.leave();
         this.jumps.leave();
         const whole = this.jumps.declared(this.frame, loop.mark, body);
+        if (!directRound(this.frame, this.progress, whole)) repeat(this.frame, whole);
         this.progress = outer;
-        repeat(this.frame, whole);
         this.further();
     }
     private round(this: mut<Writer>, block: Block, mark: LoopId, later: PointRange): void {
@@ -438,7 +438,7 @@ export class Writer {
             this.frame.enter();
             this.scopes.failed(this.frame, guard);
             // The generated branch tests for a pending error before taking it.
-            const kept = method0(this.frame.link.tree, error, "unsafe_take");
+            const kept = method0(this.frame.link.tree, error, "take");
             this.frame.statement(new Raise(kept));
             const inside = this.frame.leave();
             const none = this.frame.link.tree.expressions.add(absent);
@@ -561,6 +561,7 @@ export class Writer {
         this.scopes.close(this.frame);
         const end = this.frame.leave();
         this.frame.current = id;
+        if (directItem(this.frame, this.source, this.progress, end)) return this.scopes.completed(this.frame, id);
         this.frame.when(found.ended, end);
         item(this.frame, this.source, this.plan.variables, operation, found.value);
         this.scopes.completed(this.frame, id);

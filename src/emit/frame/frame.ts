@@ -186,7 +186,8 @@ export class Frame {
     private heights: Uint32Vector;
     // The access that the bound in hand joins, and the checked elements by their bounds.
     following: OperationId | null;
-    // Bound to element (0), saved pointer to base (1), input binding to place (2).
+    // Bound to element (0), saved pointer to base (1), input binding to place (2),
+    // private Element position to native item (3), native item to its binding (4).
     selections: PairIndex;
     // What the current operation took, how much of it was read, its height, and whether all of it can be read late.
     private taken: List<Open>;

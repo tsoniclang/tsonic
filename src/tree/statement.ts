@@ -64,6 +64,19 @@ export class If implements ImplicitlyCopyable {
     }
 }
 
+// A read round with a binding supplied by the collection.
+export class For implements ImplicitlyCopyable {
+    readonly binding: Id<Binding>;
+    readonly view: Id<Expression>;
+    readonly body: Block;
+
+    constructor(binding: Id<Binding>, view: Id<Expression>, body: Block) {
+        this.binding = binding;
+        this.view = view;
+        this.body = body;
+    }
+}
+
 // Without a test the loop ends only with `break`.
 export class While implements ImplicitlyCopyable {
     readonly test: Id<Expression> | null;
@@ -139,4 +152,4 @@ export class Inferred implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Capturing | Inferred | Evaluate | Variable | Assign | Return | Raise | If | While | Protect | Jump;
+export type Statement = Capturing | Inferred | Evaluate | Variable | Assign | Return | Raise | If | For | While | Protect | Jump;
