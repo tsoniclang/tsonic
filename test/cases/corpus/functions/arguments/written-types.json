@@ -43,7 +43,7 @@
       "cases": [
         {
           "name": "fixed-size", "library": true,
-          "refused": [{ "code": "FIELD04", "at": "len", "start": 57, "end": 60, "actual": "Array", "actualSource": "string[1]", "spelling": "len", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
+          "refused": [{ "code": "FIELD04", "at": "resize", "start": 57, "end": 63, "actual": "Array", "actualSource": "string[1]", "spelling": "resize", "reason": "The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];" }]
         },
         {
           "name": "fixed-add", "library": true,

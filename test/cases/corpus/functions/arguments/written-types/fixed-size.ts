@@ -1,1 +1,1 @@
-export function f(): void { const a = ["p"]; const b = a.len; }
+export function f(): void { const a = ["p"]; const b = a.resize; }

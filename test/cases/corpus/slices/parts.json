@@ -18,7 +18,7 @@
         "name": "a-known-place-behind-an-array", "library": true,
         "refused": [{ "code": "INDEX01", "at": "4", "start": 80, "end": 81, "related": [{ "at": "items.slice(1, 4)", "start": 65, "end": 82 }], "expected": 3, "actual": 4 }, { "code": "INDEX01", "at": "4", "start": 96, "end": 97, "related": [{ "at": "items.slice(4)", "start": 84, "end": 98 }], "expected": 3, "actual": 4 }]
       },
-      { "name": "an-array-has-no-count", "library": true, "refused": [{ "code": "FIELD04", "at": "len", "start": 60, "end": 63 }] },
+      { "name": "an-array-has-no-count", "library": true, "refused": [{ "code": "FIELD04", "at": "count", "start": 60, "end": 65 }] },
       {
         "name": "inputs", "library": true,
         "refused": [
