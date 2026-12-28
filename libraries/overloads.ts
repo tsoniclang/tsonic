@@ -162,7 +162,7 @@ export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: strin
     item.link.result = result.text;
     const args = extra(item, fixed, tail);
     if (!item.reason.isEmpty) { return; }
-    item.link.conversions.add(result.conversion);
+    item.link.conversions.add(forms.leaf(result));
     for (const fact of forms.bounds.proven) item.link.proven.add(fact);
     for (const bound of forms.bounds.native) { item.link.bounds.add(bound); }
     for (let i: uint32 = 0; i < forms.bounds.names.count; i += 1) {
