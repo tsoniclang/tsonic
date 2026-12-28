@@ -1,3 +1,4 @@
+import { configuration } from "./configuration.mjs";
 import { plan } from "./plan.mjs";
 import { lower } from "./layout.mjs";
 import { failureLayout } from "./failure.mjs";
@@ -26,18 +27,24 @@ function stage(shared, rows, target) {
     return files;
 }
 
-export function generateHost(program, manifest, options = {}) {
-    const { operations, issues, local } = plan(program, manifest, options, lower);
-    const info = failureLayout(options.failure);
+export function generateHost(program, manifest, inputs) {
+    const options = configuration(inputs);
+    const { operations, issues, failure } = plan(program, manifest, options, lower);
+    const info = failureLayout(failure);
     const files = new Map(), shared = new Map();
-    rust(files, operations, info);
+    rust(files, operations, info, options.symbols);
     const facts = project(shared, operations, info, options);
     readers(shared, operations, info);
     const consumers = new Map();
-    for (const name of ["csharp", "mojo"]) {
+    for (const name of new Set(options.consumers)) {
         const staged = stage(shared, operations, name);
         consumers.set(name, staged);
         for (const [file, source] of staged) files.set(name + "/" + file, source);
     }
-    return { files, consumers, facts, issues, local, operations };
+    return { files, consumers, facts, issues, archive: options.archive, operations };
+}
+
+export function generateDetached(records, manifest, inputs) {
+    if (manifest.start !== "lib.rs") throw Error("Expected the writer's library root");
+    return generateHost(null, manifest, { ...inputs, detached: records });
 }

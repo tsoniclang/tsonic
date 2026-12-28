@@ -1,41 +1,47 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { checkedOperations, checkedShape } from "../dist/index.js";
+import { checkedAliases, checkedOperations, checkedShape } from "../dist/index.js";
 
-export const prefix = "tsonic_host_v2_";
-export const take = prefix + "take";
-export const release = prefix + "release";
+function moduleName(name) {
+    return name.endsWith(".ts") ? name.slice(0, -3).replaceAll("/", ".") : name;
+}
+
+function graphSource(program, detached) {
+    if (!detached) return {
+        operations: checkedOperations(program), aliases: checkedAliases(program),
+        shape: id => checkedShape(program, id)
+    };
+    const shapes = new Map();
+    for (const item of detached.shapes) {
+        if (!Number.isSafeInteger(item.id) || item.id < 0 || shapes.has(item.id)) throw Error("Invalid detached shape id");
+        shapes.set(item.id, item);
+    }
+    return { operations: detached.operations, aliases: detached.aliases ?? [], shape: id => shapes.get(id) };
+}
 
 function order(a, b) {
     return Buffer.compare(Buffer.from(a), Buffer.from(b));
 }
 
-function contracts(root) {
-    const rows = [];
-    for (const file of readdirSync(root, { recursive: true }).sort(order)) {
-        if (!file.endsWith(".json")) continue;
-        const table = JSON.parse(readFileSync(new URL(file, root), "utf8"));
-        const parts = file.slice(0, -5).split("/");
-        for (const name of Object.keys(table).sort(order)) {
-            rows.push({ parts, name, rule: table[name], key: [...parts, name].join(".") });
-        }
+export function checkedGraph(program, source = graphSource(program), instance = null) {
+    const aliases = new Map();
+    for (const alias of source.aliases) {
+        if (instance !== null && alias.instance !== instance) continue;
+        if (!aliases.has(alias.type)) aliases.set(alias.type, []);
+        aliases.get(alias.type).push({ module: moduleName(alias.module), name: alias.name });
     }
-    return rows;
-}
-
-export function checkedGraph(program) {
     const graph = new Map();
     const active = new Set();
     function read(id, path) {
         if (active.has(id)) throw Error(path + " has recursive content");
         if (graph.has(id)) return graph.get(id);
-        const shape = checkedShape(program, id);
+        const shape = source.shape(id);
+        if (!shape || shape.id !== id) throw Error(path + " missing checked shape " + id);
         if (shape.open) throw Error(path + " is open");
         active.add(id);
         try {
             const parts = shape.parts.map((item, index) => ({
                 ...item, shape: read(item.type, path + "." + (item.name || index))
             }));
-            const complete = { ...shape, parts };
+            const complete = { ...shape, parts, aliases: aliases.get(id) ?? [] };
             graph.set(id, complete);
             return complete;
         } finally {
@@ -50,7 +56,7 @@ function index(rows, source) {
     for (const row of rows) {
         // A root registered by file retains its relative source name. A named root
         // already carries the public dotted module. Both denote the same contract.
-        const module = row.module.endsWith(".ts") ? row.module.slice(0, -3).replaceAll("/", ".") : row.module;
+        const module = moduleName(row.module);
         const key = module + "." + row.name;
         if (found.has(key)) throw Error("Duplicate " + source + " for " + key);
         found.set(key, row);
@@ -58,67 +64,60 @@ function index(rows, source) {
     return found;
 }
 
-function requireBinding(entry, binding, rule) {
-    if (!entry || !binding) throw Error("missing checked supplier or emitted binding");
+function requireBinding(entry, binding) {
+    if (!entry) throw Error("missing checked supplier");
     if (entry.receiver || binding.task || binding.waits) throw Error("receiver or executor boundary");
     if (!binding.symbol.split("::").every(part => /^(?:r#)?[\p{ID_Start}_]\p{ID_Continue}*$/u.test(part))) {
         throw Error("invalid emitted symbol");
     }
-    if (entry.inputs.length !== rule.inputs.length || entry.inputs.length !== binding.types.length) {
-        throw Error("different argument count");
-    }
-    if (entry.fails !== binding.fails || (binding.fails && !rule.fails)) throw Error("incompatible failure effect");
-}
-
-function checkLabel(shape, spelling, path) {
-    if (shape.label.replaceAll(" ", "") !== spelling.replaceAll(" ", "")) {
-        throw Error(path + " expects " + spelling + ", found " + shape.label);
-    }
-}
-
-function describe(row, entry, binding, read) {
-    const { parts, name, rule, key } = row;
-    requireBinding(entry, binding, rule);
-    const inputs = entry.inputs.map((part, i) => {
-        const own = rule.inputs[i];
-        if (part.mode !== own.mode || own.escapes !== false) throw Error(own.name + " incompatible loan");
-        if (part.mode === "mut" && !own.writes) throw Error(own.name + " needs an explicit write commitment");
-        const shape = read(part.type, own.name);
-        checkLabel(shape, own.type, own.name);
-        return { shape, name: own.name, mode: part.mode, writes: own.writes, rust: binding.types[i] };
-    });
+    if (entry.inputs.length !== binding.types.length) throw Error("different argument count");
+    if (entry.fails !== binding.fails) throw Error("incompatible failure effect");
     if (entry.result.mode !== "owned") throw Error("borrowing result");
+}
+
+function describe(key, entry, binding, read, symbols) {
+    requireBinding(entry, binding);
+    const parts = moduleName(entry.module).split(".");
+    const name = entry.name;
+    if (!parts.every(segment => /^[\p{ID_Start}_][\p{ID_Continue}-]*$/u.test(segment))) {
+        throw Error("invalid module path");
+    }
+    const inputs = entry.inputs.map((part, i) => {
+        const name = part.name || "input" + i;
+        if (part.restricted) throw Error(name + " restricted input");
+        const shape = read(part.type, name);
+        return { shape, name, mode: part.mode, rust: binding.types[i] };
+    });
     const result = read(entry.result.type, "result");
-    checkLabel(result, rule.result, "result");
-    const symbol = prefix + [...parts, name].map(word => Buffer.byteLength(word) + "_" + word).join("");
-    return { key, parts, name, symbol, inputs, result, fallible: rule.fails, fails: binding.fails, call: "crate::" + binding.symbol };
+    const symbol = symbols.entry([...parts, name]);
+    return { key, parts, name, symbol, inputs, result, fallible: entry.fails,
+        fails: binding.fails, call: "crate::" + binding.symbol };
 }
 
 export function plan(program, manifest, options, lower) {
-    if (manifest.start) throw Error("Expected a Rust library");
-    const entries = index(checkedOperations(program), "program entry");
+    if (manifest.start !== false && manifest.start !== "lib.rs") throw Error("Expected a Rust library");
+    const source = graphSource(program, options.detached);
+    const entries = index(source.operations.filter(entry => entry.instance === options.instance), "program entry");
     const bindings = index(manifest.exports, "Rust export");
-    const read = checkedGraph(program);
-    const operations = [], issues = [], local = [];
-    const root = options.contracts ?? new URL("../../common/contracts/", import.meta.url);
-    for (const row of contracts(root)) {
-        const { key, rule } = row;
-        if (rule.owner === "executor" || rule.typeParameters?.length || rule.inputs.some(arg => arg.escapes)) {
-            local.push(key);
-            continue;
-        }
+    if (bindings.size === 0) throw Error("No library exports selected");
+    const read = checkedGraph(program, source, options.instance);
+    const operations = [], issues = [];
+    for (const key of [...bindings.keys()].sort(order)) {
         try {
-            const item = describe(row, entries.get(key), bindings.get(key), read);
-            if ([item.result, ...item.inputs.map(part => part.shape)].some(isLocal)) local.push(key);
-            else operations.push(lower(item));
+            const item = describe(key, entries.get(key), bindings.get(key), read, options.symbols);
+            operations.push(lower(item, manifest.types));
         } catch (error) {
             issues.push(key + " " + error.message);
         }
     }
+    const symbols = new Set([options.symbols.take, options.symbols.release]);
+    for (const item of operations) {
+        if (symbols.has(item.symbol)) throw Error("Duplicate service export " + item.symbol);
+        symbols.add(item.symbol);
+    }
     if (!options.development && issues.length) throw Error(issues.join("\n"));
-    return { operations, issues, local };
-}
-
-function isLocal(shape) {
-    return ["callback", "task"].includes(shape.family) || shape.parts.some(part => isLocal(part.shape));
+    const detail = options.detached?.failureDetail ?? options.failureDetail;
+    if (detail == null && operations.some(row => row.fails)) throw Error("Missing checked failure detail");
+    const failure = detail == null ? null : read(detail, "failure");
+    return { operations, issues, failure };
 }

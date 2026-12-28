@@ -46,8 +46,8 @@ function rustExport(row, i) {
     ]);
 }
 
-export function rust(files, operations, info) {
-    const top = [service()];
+export function rust(files, operations, info, symbols) {
+    const top = [service(symbols)];
     const fails = operations.some(row => row.fails);
     if (fails || operations.some(row => row.result.span)) top.push(append);
     if (fails) top.push(failure(info));

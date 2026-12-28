@@ -1,5 +1,3 @@
-import { release, take } from "./plan.mjs";
-
 export function exported(symbol, signature, body) {
     return [
         "// SAFETY: the checked plan assigns this versioned symbol exactly once in the service.",
@@ -115,7 +113,7 @@ fn claim(slot: u64, turn: u64, expected: Option<usize>) -> Checked<Vec<u8>> {
     row.bytes.take().ok_or(BAD)
 }`;
 
-export function service() {
+export function service({ take, release }) {
     const consume = exported(take, "take(slot: u64, turn: u64, target: *mut u8, count: u64)", [
         "transfer([], [], target, count, |[], [], output| {",
         "    let bytes = claim(slot, turn, Some(output.len()))?;",

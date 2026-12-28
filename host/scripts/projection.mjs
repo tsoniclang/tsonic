@@ -1,5 +1,3 @@
-import { take, release } from "./plan.mjs";
-
 const word = (name, type = "uint64") => ({ name, type });
 const output = () => [
     { name: "target", type: "mut<Slice<uint8>>", range: "exclusive", count: "capacity" },
@@ -60,9 +58,7 @@ function add(files, module, rows, archives) {
 }
 
 export function project(files, rows, info, options) {
-    const archives = options.archives ?? {
-        linux: "lib/linux/libtsonic_host.a", macos: "lib/macos/libtsonic_host.a"
-    };
+    const { archives, symbols: { take, release } } = options;
     const calls = rows.map(operation);
     const ticket = [word("slot"), word("turn")];
     const takeRow = projection("take", take, [...ticket, ...output()], { 0: "capacity", 3: 0, 4: 0 });
@@ -81,8 +77,8 @@ export function project(files, rows, info, options) {
     };
     const stop = { name: "stop", runtime: "failure.damaged", result: "never", fails: false, reenters: false,
         inputs: [word("message", "string")] };
-    add(files, "src/host/wire/failure", [restore, stop]);
+    add(files, "src/host/wire/failure", info ? [restore, stop] : [stop]);
     const facts = { archives, bindings,
-        restore: { module: "src/host/wire/failure.ts", ...restore, kinds: info.names, absent: 0xffffffff } };
+        restore: info === null ? null : { module: "src/host/wire/failure.ts", ...restore, kinds: info.names, absent: 0xffffffff } };
     return facts;
 }
