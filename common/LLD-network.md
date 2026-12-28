@@ -216,8 +216,11 @@ overall. Reserve room for active connections by removing the oldest idle
 entries until the sum fits. Avoid overflow in the sum.
 
 Each detached entry owns its endpoint until taken. Its drop closes any
-untaken endpoint. Move retired entries outside the guard before releasing
-them, including on clear. One outstanding alarm per pool with expiring
+untaken endpoint. Keep the mutable retirement list outside the guard.
+Move removed entries into it under the guard and release the guard before
+dropping the entries, including on clear and on early return. On checkout
+clear the detached entry's socket only after restoring the connection.
+One outstanding alarm per pool with expiring
 entries uses an unreferenced timer and a weak owner. Wake at the first
 deadline, round up to milliseconds and recompute after each wake. An
 earlier alarm may wake after checkout or clear. It can expire only entries
@@ -308,6 +311,8 @@ BrokenPipe (EPIPE) at the origin, retaining the actual code and cause.
 Normalize WouldBlock on read to null, on write to zero, and BrokenPipe
 on write to null. Never map a broken pipe on read to EOF. Rethrow every
 other failure unchanged. Never retry a successful partial transfer.
+When draining a socket, wait again after a null read or a positive count.
+Only a present zero count ends the drain.
 
 Socket accept and packet receive normalize WouldBlock to null and
 packet send normalizes it to false. The rules live next to the stream
