@@ -65,9 +65,7 @@ class Writer {
     private loops: Loops;
     private growth: Growth;
     private index: Id<Binding> | null;
-    // The item and iterable of the current loop, supplied by its Advance.
     private iteration: Constant | null;
-    // Where a returned loan puts its key.
     private out: Id<Binding> | null;
 
     constructor(frame: mut<Frame>, source: Source, plan: Plan) {
@@ -84,7 +82,6 @@ class Writer {
         this.out = null;
     }
 
-    // The parameters. A loan with a key has two, and a returned key has a place after them.
     parameters(this: mut<Writer>): IdList<Binding> {
         let result = new IdList<Binding>();
         const rows = this.source.code.body.inputs;
@@ -366,6 +363,7 @@ class Writer {
         let open = createList<Alternative>();
         let id = first;
         let choose = branch;
+        let covered: uint32 = 0;
         while (true) {
             this.growth.choose(this.frame, id);
             const test = operand(this.frame, this.source, choose.test);
@@ -373,10 +371,12 @@ class Writer {
             const next = alternative(this.source.code, choose.no);
             if (next === choose.no.count) {
                 let last = this.part(id, wayNo, choose.no);
-                this.join(choose, test, yes, last);
+                this.join(choose, test, yes, last, 0);
                 break;
             }
-            appendRow(open, new Alternative(id, test, move(yes), this.frame.link.tree.current));
+            const cases: uint32 = rowCount(open) < covered ? 0 : this.source.caseCount(id);
+            if (cases !== 0) covered = rowCount(open) + cases;
+            appendRow(open, new Alternative(id, test, move(yes), this.frame.link.tree.current, cases));
             this.frame.enter();
             this.scopes.branch(this.frame, id, wayNo);
             this.range(choose.no, 0, next);
@@ -397,17 +397,17 @@ class Writer {
             if (!is<Choose>(parent)) throw new Error("Expected an enclosing choice");
             this.frame.link.tree.from(previous.mark);
             let no = ended(this.frame);
-            this.join(parent, previous.test, previous.yes, no);
+            this.join(parent, previous.test, previous.yes, no, previous.cases);
         }
     }
 
-    private join(this: mut<Writer>, choose: Choose, test: ExpressionId, yes: mut<Part>, no: mut<Part>): void {
+    private join(this: mut<Writer>, choose: Choose, test: ExpressionId, yes: mut<Part>, no: mut<Part>, cases: uint32): void {
         const count = yes.values.count();
         const other = no.values.count();
         if (count < other && this.completes(choose.yes) || other < count && this.completes(choose.no)) {
             throw new Error("Only one side of a branch has a value");
         }
-        merge(this.frame, test, yes, no);
+        merge(this.frame, test, yes, no, cases);
     }
 
     private completes(block: Block): boolean {

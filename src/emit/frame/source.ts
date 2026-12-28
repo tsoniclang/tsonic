@@ -20,6 +20,7 @@ import type { OperationId } from "@core/operations/operation";
 import { type Place, type PlaceId, selector, TargetStep } from "@core/storage/place";
 import type { Slot, SlotId } from "@core/storage/slot";
 import type { Verified } from "@core/bodies/verified";
+import { chain } from "@program/reads/chain";
 import { type Nesting, nesting, ordered, type Original, Site } from "@program/reads/nesting";
 import type { Program } from "@program/rows/program";
 import type { BodyForm } from "@core/bodies/function";
@@ -80,6 +81,12 @@ export class Source {
     private inline: Uint32Vector;
     private originals: Uint32Vector;
     private readonly nesting: Nesting;
+
+    caseCount(choice: OperationId): uint32 {
+        const selection = chain(this.program, this.code, this.nesting, choice);
+        return selection === null ? 0 : selection.count();
+    }
+
     // Temporaries with a loan that a closure takes, and loans that only name a place.
     private captured: Uint32Vector;
     // Results of a `Pin`. They hold nothing.

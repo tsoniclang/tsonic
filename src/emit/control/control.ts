@@ -1,3 +1,4 @@
+import { appendRow, createList, popRow, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -15,7 +16,7 @@ import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import { type Binding, Label } from "../../tree/binding.js";
 import { Assign, Binary, Choice, type Expression, Reference, Sequence, Unary } from "../../tree/expression.js";
 import type { Block } from "../../tree/block.js";
-import { FloatLiteral, IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
+import { IntegerLiteral, TextLiteral, TruthLiteral, WideLiteral } from "../../tree/literal.js";
 import { operatorAdd, operatorAnd, operatorBitOr, operatorEqual, operatorLess, operatorNot, operatorNotEqual, operatorOr, operatorShiftUnsigned } from "../../tree/operator.js";
 import { Break, Case, Constant, Continue, Raise, Return, Switch, Variable, DoWhile, Evaluate, Group, If, Repeat, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -41,19 +42,8 @@ export function choice(tree: mut<Tree>, test: ExpressionId, yes: ExpressionId, n
     return tree.expressions.add(new Choice(test, yes, no));
 }
 
-// Only a strict comparison on a local name can enter a flat case list.
-// A miss has no intervening statements. A bare break cannot be rebound.
-function strict(tree: Tree, test: ExpressionId): Binary | null {
-    const row = tree.expressions.at(test);
-    if (!is<Binary>(row) || !row.operator.same(operatorEqual) || !is<Reference>(tree.expressions.at(row.left))) return null;
-    const key = tree.expressions.at(row.right);
-    return is<IntegerLiteral | TextLiteral | TruthLiteral | WideLiteral | FloatLiteral>(key) ? row : null;
-}
-
-function sameName(tree: Tree, x: ExpressionId, y: ExpressionId): boolean {
-    const a = tree.expressions.at(x);
-    const b = tree.expressions.at(y);
-    return is<Reference>(a) && is<Reference>(b) && a.binding.same(b.binding);
+function literal(value: Expression): boolean {
+    return is<IntegerLiteral | TextLiteral | TruthLiteral | WideLiteral>(value);
 }
 
 function arm(tree: Tree, block: Block | null): boolean {
@@ -65,24 +55,36 @@ function arm(tree: Tree, block: Block | null): boolean {
     return true;
 }
 
-function cases(tree: mut<Tree>, test: ExpressionId, yes: Block, no: Block | null): Switch | null {
-    if (no === null || no.count !== 1) return null;
-    const head = strict(tree, test);
-    if (head === null || !arm(tree, yes)) return null;
-    const last = tree.statement(no, 0);
-    if (is<Switch>(last) && sameName(tree, head.left, last.value)) {
-        const first = tree.cases.add(new Case(head.right, yes, last.first));
-        return new Switch(head.left, first, last.otherwise);
+// The shared chain gives the exact prefix. Only check that its emitted
+// statements still admit native labels without changing a transfer.
+function selection(tree: mut<Tree>, count: uint32, branch: If): Switch | null {
+    let parts = createList<Case>();
+    let value = branch.test;
+    let item = branch;
+    while (true) {
+        const test = tree.expressions.at(item.test);
+        if (!is<Binary>(test) || !test.operator.same(operatorEqual) || !arm(tree, item.yes)) return null;
+        const right = literal(tree.expressions.at(test.right));
+        if (!right && !literal(tree.expressions.at(test.left))) return null;
+        if (rowCount(parts) === 0) value = right ? test.left : test.right;
+        appendRow(parts, new Case(right ? test.right : test.left, item.yes, null));
+        if (rowCount(parts) === count) break;
+        const next = item.no;
+        if (next === null || next.count !== 1) return null;
+        const row = tree.statement(next, 0);
+        if (!is<If>(row)) return null;
+        item = row;
     }
-    if (!is<If>(last)) return null;
-    const next = strict(tree, last.test);
-    if (next === null || !sameName(tree, head.left, next.left) || !arm(tree, last.yes) || !arm(tree, last.no)) return null;
-    const second = tree.cases.add(new Case(next.right, last.yes, null));
-    const first = tree.cases.add(new Case(head.right, yes, second));
-    return new Switch(head.left, first, last.no);
+    if (!arm(tree, item.no)) return null;
+    let first = tree.cases.add(popRow(parts));
+    while (rowCount(parts) !== 0) {
+        const part = popRow(parts);
+        first = tree.cases.add(new Case(part.key, part.body, first));
+    }
+    return new Switch(value, first, item.no);
 }
 
-export function branch(frame: mut<Frame>, test: ExpressionId, yes: IdList<Statement>, no: IdList<Statement>): void {
+export function branch(frame: mut<Frame>, test: ExpressionId, yes: IdList<Statement>, no: IdList<Statement>, count: uint32): void {
     const known = frame.link.tree.expressions.at(test);
     if (is<TruthLiteral>(known)) {
         const block = known.value ? frame.link.tree.block(yes) : frame.link.tree.block(no);
@@ -103,9 +105,10 @@ export function branch(frame: mut<Frame>, test: ExpressionId, yes: IdList<Statem
     }
     const first = frame.link.tree.block(yes);
     const second = no.count() === 0 ? null : frame.link.tree.block(no);
-    const selection = cases(frame.link.tree, test, first, second);
-    if (selection === null) frame.statement(new If(test, first, second));
-    else frame.statement(selection);
+    const row = new If(test, first, second);
+    const flat = count === 0 ? null : selection(frame.link.tree, count, row);
+    if (flat === null) frame.statement(row);
+    else frame.statement(flat);
 }
 
 // The loops around the operation that is translated, and their labels.

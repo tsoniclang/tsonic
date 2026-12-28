@@ -170,3 +170,32 @@ test("a direct return crosses the scope of a live local cell", async () => {
     `);
     assert.deepEqual([api.read(0),api.read(2)], [-1,2]);
 });
+
+test("the shared chain permits reversed operands and preserves the first duplicate and loop breaks", async () => {
+    const { api, text } = await run(`
+        export function reversed(s:string):int32 {
+            if ("aa" === s) return 1;
+            else if (s === "bb") return 2;
+            else return 3;
+        }
+        export function duplicate(x:int32):int32 {
+            if (x === 1) return 7;
+            else if (x === 1) return 8;
+            else return 9;
+        }
+        export function leaving(x:int32):int32 {
+            for(let i:int32=0;i<3;i+=1) {
+                if (x === 1) break;
+                else if (x === 2) return 2;
+                else return 3;
+                return 4;
+            }
+            return 1;
+        }
+    `);
+    assert.deepEqual(["aa", "bb", "cc"].map(api.reversed), [1, 2, 3]);
+    assert.deepEqual([1, 2].map(api.duplicate), [7, 9]);
+    assert.deepEqual([1, 2, 3].map(api.leaving), [1, 2, 3]);
+    assert.match(text, /case "aa":/);
+    assert.doesNotMatch(text, /case 1:/);
+});

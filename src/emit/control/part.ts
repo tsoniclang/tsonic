@@ -27,12 +27,14 @@ export class Alternative {
     readonly test: ExpressionId;
     yes: Part;
     readonly mark: uint32;
+    readonly cases: uint32;
 
-    constructor(id: OperationId, test: ExpressionId, yes: owned<Part>, mark: uint32) {
+    constructor(id: OperationId, test: ExpressionId, yes: owned<Part>, mark: uint32, cases: uint32) {
         this.id = id;
         this.test = test;
         this.yes = move(yes);
         this.mark = mark;
+        this.cases = cases;
     }
 }
 
@@ -76,11 +78,11 @@ export function delivered(frame: mut<Frame>, body: mut<Part>, bindings: uint32):
 }
 
 // A branch with the values of its sides. Without statements it is an expression.
-export function merge(frame: mut<Frame>, test: ExpressionId, yes: mut<Part>, no: mut<Part>): void {
+export function merge(frame: mut<Frame>, test: ExpressionId, yes: mut<Part>, no: mut<Part>, cases: uint32): void {
     const count = yes.values.count();
     const other = no.values.count();
     if (count === 0 && other === 0) {
-        branch(frame, test, yes.statements, no.statements);
+        branch(frame, test, yes.statements, no.statements, cases);
         return;
     }
     if (count === other && yes.statements.count() === 0 && no.statements.count() === 0) {
@@ -99,6 +101,6 @@ export function merge(frame: mut<Frame>, test: ExpressionId, yes: mut<Part>, no:
         if (position < other) no.statements.append(store(frame.link.tree, target, no.values.at(position)));
         results.append(target);
     }
-    branch(frame, test, yes.statements, no.statements);
+    branch(frame, test, yes.statements, no.statements, cases);
     for (let position: uint32 = 0; position < results.count(); position += 1) frame.push(results.at(position));
 }
