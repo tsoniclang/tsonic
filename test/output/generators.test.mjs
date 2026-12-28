@@ -83,8 +83,8 @@ test("an infallible async advance still routes close through finally", () => {
     assert.doesNotMatch(code, /unsafe \{ tsonic_runtime::sequence::(?:local|async_sequence)/);
     // This producer never waits for outside work. Both closing edges
     // still have to enter their own finally, even if no test can stall it.
-    assert.match(code, /Advance::Closed\(closed\) => \{[^}]*break 'finish\d+/);
-    assert.match(code, /items\.give\([^]*?Delivery::Closed\(closed\) => \{[^}]*break 'finish\d+/);
+    assert.match(code, /Advance::Closed\(_closed\) => \{[^}]*break 'finish\d+/);
+    assert.match(code, /items\.give\([^]*?Delivery::Closed\(_closed\) => \{[^}]*break 'finish\d+/);
     runClient(project, `
 fn main() {
     tsonic_runtime::start::finish(async {
@@ -166,6 +166,9 @@ export function retry(n: int32): int32 {
     `);
     assert.equal(diagnostic, null);
     const code = project.files.map(row => row.text).join("\n");
+    assert.match(code, /async fn produce_f\d+\(/);
+    assert.match(code, /struct Walk_f\d+\(/);
+    assert.doesNotMatch(code, /pub fn f\d+\([^\n]*-> tsonic_runtime::sequence::Sequence</);
     // The request and response are still at Start. No user finally
     // runs there, so their failure destinations need a structural check.
     const retry = code.slice(code.indexOf("if let Err(error) = tsonic_runtime::TryRelease"));

@@ -15,7 +15,7 @@ import type { Selection } from "@program/targets/selection/selection";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import type { DeliveryKey } from "@core/storage/key";
 import { type List, rowAt, rowCount } from "@platform/list";
-import { bothEntries, requestsOnly, walkOnly } from "../tree/routine.js";
+import { bothEntries, localBoth, localRequests, requestsOnly, walkOnly } from "../tree/routine.js";
 import { forwardRound, runningRound, walkRound } from "../tree/statement.js";
 import type { Program } from "@program/rows/program";
 import type { Frames } from "@program/targets/control/frames";
@@ -59,12 +59,39 @@ function indirect(program: Program, selection: Selection, native: mut<Uint32Vect
 
 const unseen: uint32 = 6;
 const requestUse: uint32 = 3;
+
+// The entry graph already decides which callers need a request. Only a
+// switching call with independent storage needs the maker on that path.
+class Switches {
+    graph: Graph;
+    private from: Uint32Vector;
+    private to: Uint32Vector;
+
+    constructor(count: uint32) {
+        this.graph = new Graph(count);
+        this.from = new Uint32Vector(0xffff_ffff);
+        this.to = new Uint32Vector(0xffff_ffff);
+    }
+
+    connect(this: mut<Switches>, parent: uint32, maker: uint32, inside: boolean): void {
+        this.graph.connect(parent, maker);
+        if (inside) return;
+        this.from.append(parent);
+        this.to.append(maker);
+    }
+
+    adapters(requests: Uint32Vector, needed: mut<Uint32Vector>): void {
+        for (let i: uint32 = 0; i < this.from.count(); i += 1) {
+            if (requests.at(this.from.at(i)) !== 0) needed.replace(this.to.at(i), 1);
+        }
+    }
+}
 const erased: uint32 = 4;
 const forwarded: uint32 = 5;
 
 // A call that switches with its enclosing producer needs just the
 // entries used by that producer. Spread each demand through cycles too.
-function propagate(entries: mut<Uint32Vector>, switches: Graph): void {
+function propagate(entries: mut<Uint32Vector>, switches: Switches, adapters: mut<Uint32Vector>): void {
     let runs = zeros(entries.count());
     let requests = zeros(entries.count());
     for (let n: uint32 = 0; n < entries.count(); n += 1) {
@@ -72,8 +99,9 @@ function propagate(entries: mut<Uint32Vector>, switches: Graph): void {
         if (uses === bothEntries || uses === walkOnly) runs.replace(n, 1);
         if (uses === bothEntries || uses === requestUse) requests.replace(n, 1);
     }
-    switches.spread(runs);
-    switches.spread(requests);
+    switches.graph.spread(runs);
+    switches.graph.spread(requests);
+    switches.adapters(requests, adapters);
     for (let n: uint32 = 0; n < entries.count(); n += 1) {
         if (runs.at(n) !== 0) entries.replace(n, requests.at(n) !== 0 ? bothEntries : walkOnly);
         else if (requests.at(n) !== 0) entries.replace(n, requestUse);
@@ -87,6 +115,7 @@ export class Rounds {
     private sources: Uint32Vector;
     private forms: Uint32Vector;
     private producers: Uint32Vector;
+    private adapters: Uint32Vector;
 
     private native: Uint32Vector;
 
@@ -98,12 +127,16 @@ export class Rounds {
         for (let i: uint32 = 0; i < rowCount(sites); i += 1) native.replace(rowAt(sites, i), unseen);
         this.producers = indirect(program, selection, native);
         this.native = move(native);
-        let switches = new Graph(selection.bodies.count);
+        this.adapters = zeros(selection.bodies.count);
+        for (let n: uint32 = 0; n < this.producers.count(); n += 1) {
+            if (this.producers.at(n) === bothEntries) this.adapters.replace(n, 1);
+        }
+        let switches = new Switches(selection.bodies.count);
         for (let body: uint32 = 0; body < selection.bodies.count; body += 1) {
             if (!selection.index.body(body)) continue;
             this.makers(program, selection, frames, body, switches);
         }
-        propagate(this.producers, switches);
+        propagate(this.producers, switches, this.adapters);
     }
 
     private reserve(this: mut<Rounds>, code: Verified, body: uint32): uint32 {
@@ -140,7 +173,7 @@ export class Rounds {
         return move(consumers);
     }
 
-    private makers(this: mut<Rounds>, program: Program, selection: Selection, frames: Frames, body: uint32, switches: mut<Graph>): void {
+    private makers(this: mut<Rounds>, program: Program, selection: Selection, frames: Frames, body: uint32, switches: mut<Switches>): void {
         const code = selection.bodies.code(program, body);
         const parent = selection.bodies.form(program, body);
         const running = parent.yields && !parent.waits;
@@ -154,12 +187,12 @@ export class Rounds {
             }
             if (!is<Id<InstanceKey>>(target)) continue;
             const form = program.instance(target).form;
-            if (!form.yields || form.waits) continue;
+            if (!form.yields) continue;
             const result = op.result;
             let use = bothEntries;
             const inside = frames.inside(body, id);
-            const loop = frames.traversal(body, id, false);
-            const run = running && loop === null ? frames.traversal(body, id, true) : null;
+            const loop = form.waits ? null : frames.traversal(body, id, false);
+            const run = !form.waits && running && loop === null ? frames.traversal(body, id, true) : null;
             if (result !== null && (inside || run !== null)) {
                 const stays = new Stays(code);
                 const holders = stays.holders(result);
@@ -175,15 +208,16 @@ export class Rounds {
                         const source = this.source(body, run);
                         this.sources.replace(start + id.position, source);
                         this.forms.replace(start + id.position, runningRound);
-                        switches.connect(body, selection.bodies.instance(target));
+                        switches.connect(body, selection.bodies.instance(target), inside);
                         continue;
-                    } else if (inside && !consumed(holders, consumers)) use = requestUse;
+                    } else if (inside && (form.waits || !consumed(holders, consumers))) use = requestUse;
                     else {
                         const start = this.reserve(code, body);
                         this.forms.replace(start + id.position, erased);
                     }
                 }
             }
+            if (use === bothEntries) this.adapters.replace(target.position, 1);
             const old = this.producers.at(target.position);
             this.producers.replace(target.position, old === 0 || old === use ? use : bothEntries);
         }
@@ -216,6 +250,10 @@ export class Rounds {
 
     producer(body: uint32): uint32 {
         const entries = this.producers.at(body);
+        if (this.adapters.at(body) === 0) {
+            if (entries === requestUse) return localRequests;
+            if (entries === bothEntries) return localBoth;
+        }
         return entries === requestUse ? requestsOnly : entries;
     }
 

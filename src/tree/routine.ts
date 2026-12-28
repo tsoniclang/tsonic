@@ -23,6 +23,8 @@ export class Convention implements ImplicitlyCopyable {
 export const requestsOnly: uint32 = 0;
 export const walkOnly: uint32 = 1;
 export const bothEntries: uint32 = 2;
+export const localRequests: uint32 = 3;
+export const localBoth: uint32 = 4;
 
 export class Effects implements ImplicitlyCopyable {
     readonly contract: boolean;
