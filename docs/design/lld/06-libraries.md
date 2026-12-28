@@ -121,6 +121,10 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 - Retain the Rust path in the provider binding even when a source declaration uses an adapted spelling. Escape Rust keywords with `r#` where available.
 - An id is the crate with its version, the path, the owner with its impl, and the name. Rust has no overloads. If one function becomes several declarations, the id has the types that were chosen as well.
 
+Keep the public path of each named type used by a translated form. A compound form carries its component paths. A published bound contributes the trait it names. Follow these paths from accepted declarations, including fields, methods and associated requirements. Resolve a same-module name in the same selection and request an external type at its public home. Respect reexports. An unrelated type with the same short name does not satisfy this dependency. A rejected member contributes no requests.
+
+A native bound discharged by conversion, the error side of a converted Result and the implementation details of a Rust type do not declare Tsonic types. Never collect dependencies by walking all Rustdoc children of a selected item. Keep the full Rust proof for a conversion in the reader and link.
+
 ## 5. Forms
 
 | Rust | Tsonic | Conversion |
@@ -169,6 +173,8 @@ Rust checks the generated calls. An incorrect lifetime or ownership description 
 | `IntoIterator<Item = T>` | `owned<T[]>` |
 | `Into<Option<T>>` | `T \| null` |
 
+Each input parameter constrained by `AsRef<Path>` takes its own read-only string. Let Rust infer the type parameter from the borrowed `&str` at that position. A call to `std::fs::rename<P, Q>` uses the two path conversions in source order. Its `std::io::Result<()>` becomes a fallible void result with the original error route. Never pass `P`, `Q`, `Path` or the Rust error type to the caller as a type argument or a source dependency.
+
 A Rust `Send` or `Sync` bound needs the corresponding positive
 `Program.sendable` or `Program.shareable` proof for the closed argument.
 A native class must also have Rustdoc evidence for its representation.
@@ -200,6 +206,8 @@ This table describes Rust provider discovery before checking. It is not input to
 | `calls` of a function | Fn permits overlap, FnMut repeated use, FnOnce at most one. None proves timing. Use the declared contract or conservative effects, including possible retention. |
 | `accepts` | `passes` for a checked promise to return the callback failure unchanged. A native handling policy needs its own evidence. Otherwise `no`. |
 | `reenters` | `yes` unless a stronger contract rules out reentry |
+
+The standard library contract for `std::fs::rename` with both arguments supplied as `&str` rules out reentry. The selected Rust implementations of both path conversions and the file operation invoke no user code. Require this standard-library identity, two converted read inputs, a safe synchronous call and a fallible unit result. Keep the conservative fact for other bindings, including a user function with that spelling.
 
 Neither a missing `'static` bound nor a plain result proves timing. Require evidence for retention, reentry, thread and failure propagation. Use conservative shared effects otherwise. Missing Send cannot prove same-thread invocation.
 

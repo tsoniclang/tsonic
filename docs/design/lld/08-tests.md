@@ -47,10 +47,10 @@ Exercise the cursor with a match at an empty boundary and a native iterator. Che
 | `support/adapter.mjs` | entries of a checked program and links of the shared tests | expected results |
 | `support/boundary` | native operations used by shared cases, as Rust, and their links | outcomes |
 | `support/build.mjs` | `cargo` and `rustc` with the limits of section 7, one target folder for each group | |
-| `libraries/libraries.test.mjs` | native signature reader, Cargo projects and configuration | installed client programs |
+| `libraries/libraries.test.mjs` | native signature reader, exact type dependencies of converted signatures, independent path parameters and failure facts of standard rename, Cargo projects and configuration | installed client programs |
 | `libraries/client.mjs` | the importable driver of section 8 | the client sources and expected answers |
 | `command/cli.mjs` | stage the bootstrap once per process or use the supplied one. Run matching commands with the native executable when supplied | programs and expected output |
-| `command/command.test.mjs`, `command/manifest.test.mjs` | commands, setup and packages from part 7 §7 | staging |
+| `command/command.test.mjs`, `command/manifest.test.mjs` | commands, setup and packages from part 7 §7, real rename over an existing file and a missing source | staging |
 | `support/emission.mjs` | client arguments, invocation and result observation for called cases | accepted entry selection |
 | Shared `scripts/handbook.mjs` | examples of the handbook on this target | the examples |
 | `support/heap.rs` | the allocator of the tests: counts blocks and bytes, and fails at a wrong size | |
