@@ -29,7 +29,7 @@ export function notifications(): File {
 
 export function subscribe(fd: int32, path: string, directory: boolean, root: boolean): Subscription {
     if (linux()) {
-        const text = CString.new(path.toBytes());
+        const text = new CString(path.toBytes());
         let mask = IN_ATTRIB | IN_MODIFY | IN_MOVE_SELF | IN_DELETE_SELF;
         if (!root) mask |= IN_DONT_FOLLOW;
         if (directory) mask |= IN_ONLYDIR | IN_CREATE | IN_DELETE | IN_MOVED_TO | IN_MOVED_FROM;
