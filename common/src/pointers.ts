@@ -2,9 +2,9 @@ import { attr, native } from "lang:attributes";
 import { Plain, ThreadBound } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { unsafe } from "lang:unsafe";
-import { type Pointer, heapAllocate, freeBlock, copyPrefix } from "platform:pointers";
+import { type Pointer, heapAllocate, freeBlock, copyPrefix, view, edit } from "platform:pointers";
 import { byteAlignment, byteSize, mappedAddress } from "platform:words";
-export { Pointer } from "platform:pointers";
+export { Pointer, view, edit, heapAllocate, freeBlock } from "platform:pointers";
 export { readVolatile, writeVolatile } from "platform:words";
 
 const lastAddress: uint64 = 0xffff_ffff_ffff_ffff;
@@ -49,11 +49,6 @@ export class MappedRegion implements ThreadBound {
 
 attr(native({ runtime: "pointer.address", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice." } }), { source: native({ escapes: "no", writes: ["none", "none"] }) });
 export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;
-attr(native({ runtime: "pointer.view", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the initialized prefix readable and unchanged for the loan." } }), { first: native({ escapes: "result" }) });
-declare function view<T extends Plain>(first: Pointer<T>, count: uint32): borrow<Slice<T>, first>;
-attr(native({ runtime: "pointer.edit", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep exclusive access to the live initialized range for the loan." } }), { first: native({ escapes: "result", writes: ["none", "none"] }) });
-declare function edit<T extends Plain>(first: mut<Pointer<T>>, start: uint32, count: uint32): mut<Slice<T>, first>;
-
 attr({
     release: native({ requires: { text: "Return the first address and count from this allocator once, with no future access." } })
 });
@@ -91,11 +86,13 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
         this.length = 0;
     }
 
-    count(): uint32 {
+    len(): uint32 {
         return this.length;
     }
 
-    reserve(this: mut<AllocatedList<T, A>>, count: uint32): void {
+    reserve(this: mut<AllocatedList<T, A>>, additional: uint32): void {
+        if (additional > 4294967295 - this.length) throw new Error("The list is too large");
+        const count = this.length + additional;
         if (count <= this.capacity) return;
         const next = this.allocator.allocate(count);
         const old = this.first;
@@ -106,12 +103,12 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
         if (size !== 0) unsafe(() => this.allocator.release(old, size));
     }
 
-    add(this: mut<AllocatedList<T, A>>, value: T): void {
+    push(this: mut<AllocatedList<T, A>>, value: T): void {
         if (this.length === this.capacity) {
             if (this.length === 4294967295) throw new Error("The list is too large");
             const next: uint32 = this.capacity === 0 ? 1
                 : this.capacity > 2147483647 ? 4294967295 : this.capacity * 2;
-            this.reserve(next);
+            this.reserve(next - this.length);
         }
         const slot = unsafe(() => this.first.offset(int64(this.length)));
         unsafe(() => slot.write(value));
@@ -124,7 +121,7 @@ export class AllocatedList<T extends Plain, A extends Allocator<T>> {
 
     slice(this: mut<AllocatedList<T, A>>, start: uint32): mut<Slice<T>, this> {
         if (start > this.length) throw new Error("Slice start exceeds list length");
-        return unsafe(() => edit<T>(this.first, start, this.length - start));
+        return unsafe(() => edit<T>(this.first, this.length)).slice(start);
     }
 
     pop(this: mut<AllocatedList<T, A>>): T | null {
