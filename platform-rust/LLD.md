@@ -618,12 +618,8 @@ reach a recycled descriptor. Reject a second owner with EBUSY.
 Clone the reader and drain it on the registering thread under §S4.6.
 Only then install. Record ownership only on success.
 
-The endpoint adopts File or SignalSource. A signal lease borrows the
-source's duplicate. Close cancels readiness and blocks new acquisitions
-as in §7. Hold the source through all outstanding claims. Only its last
-release restores the previous disposition and frees the slot, in that
-order, under the same lock. A restoration error propagates and leaves
-the slot busy. The permanent reader is never offered as an endpoint.
+The endpoint adopts only File. The permanent reader is never offered
+as an endpoint. See §S4.1 for subscription retirement.
 
 A full stream already contains a wake. Repeated notifications can coalesce.
 A handler entered before restoration can finish after the next drain
@@ -633,16 +629,21 @@ immediate reuse, concurrent delivery, saturation and restoration failure
 in isolated children. Crate projection, endpoint payload binding and
 Darwin execution still require integration checks.
 
-### S4.1. Finish the last signal owner
+### S4.1. Restore at subscription close
 
-Construct slots with an empty channel and a clear busy flag in the
-constructor. Keep both ends together in the permanent channel. The
-endpoint takes the whole source on adoption. Its final retirement path
-must call `move(source).release()` once after the last claim. This is
-an owned @finish operation because sigaction can fail. A throwing @drop
-would violate language part 8. A failed restore leaves the permanent
-slot busy. Verify both the handover and the explicit finish at the
-runtime boundary.
+Keep the previous sigaction in the permanent slot. Its presence means
+busy. Start empty and publish only after successful installation.
+Return the drained clone through OwnedFd as one owned File. Endpoint
+adoption, Lease.file and descriptor access use that same type. Existing
+leases keep the File alive through logical close. No lease owns the
+disposition or performs a fallible release. Standard numbers stay borrowed.
+
+On the last subscription call process.releaseSignal(number) once from
+common after requesting endpoint close, even if close throws. Validate
+the number as at registration. Hold the same process guard for restore.
+Clear the saved action only on success. Propagate the OS failure with
+the slot still busy. Reject an empty slot. Check late release of a
+prior read lease after reinstallation, without disturbing the new owner.
 
 ### S2.1. Descriptor and account imports
 
@@ -811,15 +812,14 @@ in system/context. On short or oversized output refuse before access.
 
 ### S4.6. Register on the calling thread
 
-The process slot owns only the permanent stream pair and busy flag.
+The process slot owns the permanent stream pair and saved action.
 Slot.open checks availability, initializes on demand and returns a
 cloned read stream. No classifier reaches a shared type or its methods.
 In the free registration function on the calling thread hold one guard
 across open, drain, install and publication. Classify only read errors.
-Propagate creation, clone and installation errors unchanged. Set busy
-after install succeeds. Hand the file and previous disposition straight
-to SignalSource. Its final release restores before clearing busy, as
-before. Check the shared Sendable and Shareable obligations unchanged.
+Propagate creation, clone and installation errors unchanged. Save the
+previous action after install succeeds. Only the File passes to the
+endpoint. Restore as in §S4.1. Check the shared Sendable and Shareable obligations unchanged.
 
 ### S2.7. Account records with bounded text
 

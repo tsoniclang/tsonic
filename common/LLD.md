@@ -678,3 +678,19 @@ local. No error text parsing, errno read after formatting or dependency
 from platform back to common. A supplier which delegates subscription
 to a service does not transport the function. The service uses the same
 common extraction at the implementation site.
+
+### Signal subscription retirement
+
+The subscription owns the disposition independently of the read leases.
+Reserve registry capacity before opening. On the last release mark the
+reader inactive and remove the entry under its guard. Outside the guard
+close the endpoint and in finally call platform:process.releaseSignal
+with its number. Propagate failures under normal cleanup precedence.
+A later read lease end has no power over a new subscription. Check
+multiple listeners, outstanding reads, shutdown and failed restoration.
+
+Rust owns the saved action under platform-rust §S4.1. C# and Mojo call
+service:process.releaseSignal(number) beside signalSource(number).
+The service retains the disposition until the explicit release. No
+callback, action record or lease crosses this boundary. Service and
+executor integration remain to be checked by their owners.
