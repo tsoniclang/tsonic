@@ -91,7 +91,7 @@ function pointer(link: mut<Link>, id: ExternalId, role: string, inputs: IdList<E
 }
 
 function needsPlace(role: string): boolean {
-    return role === "pointer.heapAllocate" || role === "loop.slot" || role === "task.suspend" || role === "task.spawn"
+    return role === "pointer.heapAllocate" || role === "loop.slot" || role === "thread.slot" || role === "task.suspend" || role === "task.spawn"
         || role === "thread.spawn" || role === "thread.join";
 }
 
@@ -147,7 +147,7 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         body.append(link.tree.addStatement(new Return(stop)));
     } else if (role === "task.suspend" && loop !== null) {
         subscribe(link, loop, names, names.at(signature.inputs.count), body);
-    } else if (role === "loop.slot" && loop !== null) {
+    } else if ((role === "loop.slot" || role === "thread.slot") && loop !== null) {
         executorSlot(link, id, loop, names.at(0), names.at(1), body);
     } else pointer(link, id, role, names, body);
     const result = link.program.types.kind(signature.result).same(kindVoid) ? null : valueType(link, signature.result);

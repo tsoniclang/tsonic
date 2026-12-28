@@ -247,7 +247,7 @@ function slotOwner(link: mut<Link>, shared: TypeId, payload: TypeId): void {
     const self = link.tree.expressions.add(receiver);
     const field = member(link.tree, self, "item");
     let body = new IdList<Statement>();
-    if (link.layout.nativeShared(link.program, payload)) {
+    if (link.layout.nativeShared(link.program, payload) || (!link.layout.releasing.throws(shared) && !link.layout.releaseLooped(shared))) {
         let live = new IdList<Statement>();
         const claimed = method0(link.tree, field, "take");
         const end = released(link, shared, claimed, null);
@@ -285,8 +285,12 @@ export function writeCells(link: mut<Link>): void {
         if (link.layout.demand.release(payload)) ending(link, payload);
         upgrade(link, payload);
     }
-    for (let i: uint32 = 0; i < link.names.functions.slots.count(); i += 1) {
-        const shared = link.names.functions.slots.at(i);
+    const executor = link.names.functions.slots.count();
+    const seen = zeros(link.program.types.count());
+    for (let i: uint32 = 0; i < executor + link.names.functions.threadSlots.count(); i += 1) {
+        const shared = i < executor ? link.names.functions.slots.at(i) : link.names.functions.threadSlots.at(i - executor);
+        if (seen.at(shared.position) !== 0) continue;
+        seen.replace(shared.position, 1);
         const payload = link.program.types.argument(shared, 0);
         if (storedClaim(link, payload)) slotOwner(link, shared, payload);
     }

@@ -1,7 +1,8 @@
 # Threads for work that blocks. The pool is a block that lives as long as the loop or one of its threads.
 
 from std.atomic import Atomic
-from std.ffi import external_call
+from std.ffi import _Global, _get_global_or_null, external_call
+from std.sys import CompilationTarget
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
 
@@ -80,6 +81,7 @@ def dropjob[J: FinishedJob](at: Raw):
 
 def _entry[J: FinishedJob](at: Raw) abi(.c) -> Raw:
     runjob[J](at, True)
+    retirethread()
     # Detached workers have no reader of their native return token.
     return at
 
@@ -133,6 +135,8 @@ struct _Dedicated[W: Transfer](FinishedJob):
     def finish(deinit self, worker: Bool):
         # Creation refusal drops the untouched job without entering this method.
         var outcome = self.work^.run()
+        # A join observes the end of the thread-local claims as well as the job.
+        retirethread()
         var block = self.state.block
         block[].value.lock.enter()
         block[].value.ready = outcome^
@@ -289,3 +293,154 @@ struct PoolShare(FinishedJob):
                 share.at[].queue.idle -= 1
         share.at[].lock.leave()
         _ = share^
+
+
+# One registry per native thread. The key is process-wide and is never recycled.
+comptime _Key = UInt32 if CompilationTarget.is_linux() else UInt64
+comptime _KeyName = "tsonic_runtime.pool.thread_storage"
+
+
+@fieldwise_init
+struct _ThreadCell(Movable):
+    var number: Int
+    var at: Raw
+    var end: Drop
+
+
+struct _Registry(Movable):
+    var cells: List[_ThreadCell]
+
+    def __init__(out self):
+        self.cells = {}
+
+    def publish(mut self, number: Int):
+        # A recursive factory may have published other types first.
+        for i in range(len(self.cells)):
+            if self.cells[i].number == number:
+                var ready = self.cells.pop(i)
+                self.cells.append(ready^)
+                return
+        abort("Missing thread storage reservation")
+
+    def __deinit__(deinit self):
+        while len(self.cells):
+            var cell = self.cells.pop()
+            cell.end(cell.at)
+
+
+struct _ThreadKey(Movable):
+    var key: _Key
+    var status: Int32
+
+    def __init__(out self):
+        var key = _Key(0)
+        # Keep the initialized key for all worker, application and foreign threads.
+        var status = external_call["pthread_key_create", Int32](Pointer(to=key), _foreignend)
+        self.key = key
+        self.status = status
+
+    def current(self) -> Optional[Raw]:
+        return external_call["pthread_getspecific", Optional[Raw]](self.key)
+
+    def install(self, at: Raw) -> Bool:
+        return external_call["pthread_setspecific", Int32](self.key, at) == 0
+
+
+def _newkey() -> _ThreadKey:
+    return _ThreadKey()
+
+
+comptime _Storage = _Global[_KeyName, _newkey]
+
+
+def _close(key: Pointer[_ThreadKey, MutUntrackedOrigin], at: Raw):
+    # Replace the live registry with an address that cannot be a registry.
+    # Its identity closes admission even when release calls back into the library.
+    var closed = key.unsafe_bitcast[NoneType]()
+    if at == closed:
+        return
+    if not key[].install(closed):
+        abort("Cannot close thread storage")
+    # Only the thread owning this key can consume its registry.
+    var cells = at.unsafe_bitcast[_Registry]()
+    cells.unsafe_deinit_pointee()
+    cells.unsafe_free()
+    if external_call["pthread_setspecific", Int32](key[].key, Int(0)) != 0:
+        abort("Cannot clear thread storage")
+
+
+def _foreignend(at: Raw) abi(.c):
+    # pthread clears the association before calling the destructor.
+    var key = _get_global_or_null(_KeyName)
+    if not key:
+        abort("Missing thread storage key")
+    _close(key.value().unsafe_bitcast[_ThreadKey](), at)
+
+
+def retirethread():
+    """Close only a registry that this native thread actually opened."""
+    var raw = _get_global_or_null(_KeyName)
+    if raw:
+        # The one global with this key is the immutable, process-wide key record.
+        var key = raw.value().unsafe_bitcast[_ThreadKey]()
+        if key[].status == 0:
+            var at = key[].current()
+            if at:
+                _close(key, at.value())
+
+
+def _registry(place: StaticString) raises Failure -> Pointer[_Registry, MutUntrackedOrigin]:
+    var key: Pointer[_ThreadKey, MutUntrackedOrigin]
+    try:
+        key = _Storage.get_or_create_ptr()
+    except error:
+        raise Failure(String(error), place)
+    if key[].status != 0:
+        raise Failure("Cannot create a thread storage key", place)
+    var at = key[].current()
+    if at:
+        if at.value() == key.unsafe_bitcast[NoneType]():
+            raise Failure("Thread storage is closing", place)
+        # This key admits only initialized registries and the closing sentinel above.
+        return at.value().unsafe_bitcast[_Registry]()
+    var cells = unsafe_alloc[_Registry](1)
+    cells.unsafe_write(_Registry())
+    if not key[].install(cells.unsafe_bitcast[NoneType]()):
+        cells.unsafe_deinit_pointee()
+        cells.unsafe_free()
+        raise Failure("Cannot install thread storage", place)
+    return cells
+
+
+def _dropcell[T: Deinitable](at: Raw):
+    # Each entry stores this function with the original, fully initialized T.
+    var cell = at.unsafe_bitcast[T]()
+    cell.unsafe_deinit_pointee()
+    cell.unsafe_free()
+
+
+def threadstate[T: Defaultable & Deinitable & Movable](
+    number: Int, place: StaticString
+) raises Failure -> Pointer[T, MutUntrackedOrigin]:
+    """No pointer into the list survives a factory call."""
+    var registry = _registry(place)
+    for cell in registry[].cells:
+        if cell.number == number:
+            # Each closed type has one number and one generated slot type.
+            return cell.at.unsafe_bitcast[T]()
+    var at = unsafe_alloc[T](1)
+    at.unsafe_write(T())
+    registry[].cells.append(_ThreadCell(number, at.unsafe_bitcast[NoneType](), _dropcell[T]))
+    return at
+
+
+def publishthread(number: Int):
+    # The successful caller owns the reservation on this same thread.
+    var raw = _get_global_or_null(_KeyName)
+    if raw:
+        var key = raw.value().unsafe_bitcast[_ThreadKey]()
+        var at = key[].current()
+        if at and at.value() != raw.value():
+            at.value().unsafe_bitcast[_Registry]()[].publish(number)
+            return
+    abort("Missing thread storage registry")

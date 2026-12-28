@@ -5,7 +5,7 @@ import type { ExternalId } from "@core/storage/key";
 import { type mut, type uint32 } from "@platform/core";
 import type { TypeId } from "@types/rows/type-rows";
 import { decimal } from "../../platform/format.js";
-import { runtimeEndprogram, runtimeFailure, runtimeLoop, runtimeMakefailure, runtimeState } from "../../runtime/catalog.js";
+import { runtimeEndprogram, runtimeFailure, runtimeLoop, runtimeMakefailure, runtimePublishthread, runtimeState, runtimeThreadstate } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Specialize } from "../../tree/expression.js";
 import { FunctionItem } from "../../tree/item.js";
@@ -43,14 +43,37 @@ class Slot {
     readonly content: ExpressionId;
     readonly wrapper: ExpressionId | null;
 
-    constructor(link: mut<Link>, loop: ExpressionId, shared: TypeId) {
+    readonly prepare: Inferred | null;
+    readonly publish: ExpressionId | null;
+
+    constructor(link: mut<Link>, loop: ExpressionId, shared: TypeId, threadPlace: ExpressionId | null) {
         const payload = link.program.types.argument(shared, 0);
-        const position = link.names.functions.state("@slot", decimal(payload.position));
         const owner = valueType(link, shared);
         const inner = typeOf1(link, intrinsicOptional, owner);
         const stored = storedClaim(link, payload) ? slotType(link, payload) : null;
         const outer = typeOf1(link, intrinsicOptional, stored ?? inner);
-        const state = executorState(link, loop, position, outer);
+        let state: ExpressionId;
+        if (threadPlace === null) {
+            const position = link.names.functions.state("@slot", decimal(payload.position));
+            state = executorState(link, loop, position, outer);
+            this.prepare = null;
+            this.publish = null;
+        } else {
+            const number = integer(link.tree, payload.position);
+            let types = new IdList<Type>();
+            types.append(outer);
+            const run = link.tree.types.run(types);
+            const maker = link.runtime(runtimeThreadstate);
+            const callee = link.tree.expressions.add(new Specialize(maker, run));
+            const pointer = invoke2(link.tree, callee, number, threadPlace);
+            const held = link.tree.bindings.add(new Binding("thread_cell"));
+            this.prepare = new Inferred(held, pointer, false);
+            const address = reference(link.tree, held);
+            state = load(link.tree, address, true);
+            const publish = link.runtime(runtimePublishthread);
+            const finish = reference(link.tree, publish);
+            this.publish = invoke1(link.tree, finish, number);
+        }
         const slot = method0(link.tree, state, "value");
         const current = stored === null ? slot : member(link.tree, slot, "item");
         this.state = state;
@@ -72,14 +95,15 @@ class Slot {
 export function executorSlot(link: mut<Link>, id: ExternalId, loop: ExpressionId, factory: ExpressionId, place: ExpressionId, body: mut<IdList<Statement>>): void {
     const signature = link.program.external(id).signature;
     const creator = link.program.input(link.program.at(signature.inputs, 0)).type;
-    const slot = new Slot(link, loop, signature.result);
+    const thread = link.program.external(id).rules.effects.runtime === "thread.slot";
+    const slot = new Slot(link, loop, signature.result, thread ? place : null);
     const current = slot.current;
     const state = slot.state;
     const item = method0(link.tree, current, "value");
 
     let hit = new IdList<Statement>();
     let cycle = new IdList<Statement>();
-    const reason = text(link.tree, "Recursive executor slot initialization");
+    const reason = text(link.tree, thread ? "Recursive thread slot initialization" : "Recursive executor slot initialization");
     const recursive = runtimeCall2(link, runtimeMakefailure, reason, place);
     add(link, cycle, new Raise(recursive));
     const invalid = negated(link.tree, current);
@@ -89,6 +113,8 @@ export function executorSlot(link: mut<Link>, id: ExternalId, loop: ExpressionId
     add(link, hit, new Return(copy));
 
     let action = new IdList<Statement>();
+    const prepare = slot.prepare;
+    if (prepare !== null) add(link, action, prepare);
     const found = link.tree.block(hit);
     add(link, action, new If(state, found, null));
     const marker = slot.mark(link);
@@ -111,6 +137,8 @@ export function executorSlot(link: mut<Link>, id: ExternalId, loop: ExpressionId
         add(link, create, new Assign(state, filled));
     }
 
+    const publish = slot.publish;
+    if (publish !== null) call(link, create, publish);
     let reset = new IdList<Statement>();
     const empty = invoke0(link.tree, slot.cell);
     add(link, reset, new Assign(state, empty));
@@ -138,7 +166,7 @@ export function executorSlot(link: mut<Link>, id: ExternalId, loop: ExpressionId
 // A closed slot keeps its marker. A destructor can read a not-yet-retired
 // slot, but cannot install a second owner after this step.
 function retire(link: mut<Link>, loop: ExpressionId, shared: TypeId): If {
-    const slot = new Slot(link, loop, shared);
+    const slot = new Slot(link, loop, shared, null);
     let missing = new IdList<Statement>();
     const marker = slot.mark(link);
     add(link, missing, marker);

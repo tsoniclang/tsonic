@@ -11,7 +11,7 @@ from .fault import Failure, report
 from .frame import headat, resumeone, settle
 from .inbox import InboxShare, Letter, Token
 from .poller import Poller
-from .pool import FinishedJob, PoolShare
+from .pool import FinishedJob, PoolShare, retirethread
 from .task import Pending, Work
 
 trait Handler(Callback):
@@ -595,7 +595,9 @@ def endprogram(var loop: Loop, var previous: Optional[Failure] = None):
     try:
         loop^.end()
     except failure:
+        retirethread()
         return report(failure)
+    retirethread()
     if previous:
         return report(previous.value())
     if status is not None and status.value() != 0:
