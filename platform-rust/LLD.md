@@ -850,7 +850,7 @@ missing account, mismatch and the first and last possible terminator.
 
 ### S1.2. File creation mask
 
-Use one process.slot mutex with a private payload type for the Tsonic
+Use one `slot(process, make)` mutex with a private payload type for the Tsonic
 getter and setter. Hold it from before reading or replacing the mask
 through the final restore so a reader cannot lose another Tsonic
 caller's update. Linux reads /proc/self/status without mutation.

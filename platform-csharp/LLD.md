@@ -237,7 +237,7 @@ descriptor. Acquire the environment with the managed map.
 TimeZoneInfo names do not supply the short historical name. Keep zone
 resolution together in the service, including overlap and gap policy.
 
-Keep one service TerminalState token per executor in loop.slot.
+Keep one service TerminalState token per executor in `slot(executor, make)`.
 Use terminalState as its factory. For each rawMode call lend that
 same token to updateRawMode, including a query with null. Retain
 no terminal bytes or second copy of the mode. The last executor

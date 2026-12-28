@@ -95,7 +95,7 @@ asynchronous request its own inputs. Check the family before dispatch and
 reject embedded zeros. Preserve the leading zero of an abstract Unix name.
 Only the receiving OS can enforce its exact path capacity.
 
-Use platform:loop.slot with one nominal settings type for net defaults.
+Use `slot(executor, make)` with one nominal settings type for net defaults.
 Select automatic family by default and share the connection attempt
 interval until set explicitly. Store the validated value. Each executor
 owns one set of defaults. Aliases share a setting, never a global string key.

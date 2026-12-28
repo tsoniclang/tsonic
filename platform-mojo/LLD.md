@@ -370,7 +370,7 @@ different turns for one slot.
 
 ### 9.7. Terminal state, mask and child handles
 
-Keep one `TerminalState` per executor in `platform:loop.slot`.
+Keep one `TerminalState` per executor in `slot(executor, make)`.
 Use `service:process/native.terminalState` as the factory. Lend the
 stored value to `updateRawMode` for the duration of each `rawMode`
 call. Pass null for a read and the requested boolean for a change.

@@ -73,7 +73,7 @@ replacement order, copying and multipart iteration over a snapshot.
 ## 3. Agents and reuse
 
 A default request and `globalAgent()` on one executor share one
-`Manager` in `common:network/agent`. Use `platform:loop.slot`. An
+`Manager` in `common:network/agent`. Use `slot(executor, make)`. An
 explicit agent has a separate manager. Validate options in the node
 provider. The global policy enables keep-alive, a one second initial
 delay and a five second idle timeout. The explicit default has neither

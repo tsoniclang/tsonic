@@ -423,7 +423,7 @@ Write the consumer as `demand: "common/src/fs/operations.ts#rename"` using the a
 
 Use `platform:io` for Endpoint, Lease and the operations reached by the consumer. Request read(port, data, position), write(port, data, position), close(port) and standard(fd) at their uses. The broker operations are below. A nonempty read returns null on retry and zero at EOF. A nonempty write returns zero on retry and null on a broken pipe. Byte position is int64 or null. A non-null position requires a file. Cancel an individual wait by closing that task. Closing a standard adoption never closes the underlying descriptor. A file request owns its data and endpoint until the worker retires, including after cancellation. Use a single exclusive directory creation with path and uint32 mode. The caller chooses the ordinary or private directory mode before creation.
 
-Use `platform:loop.slot<T>(create: owned<() => T>): Shared<T>` for one nominal state per executor and closed type. Reject reentrant construction. Publish only a fully initialized owner. Release the slot on the executor after retiring waits. Use `platform:clock.now(real: boolean): int64` for nanoseconds on the selected clock. A one-shot `common:timers/wait.start(delay: uint32, referenced: boolean): Task<void>` measures milliseconds and is cancellable by closing its task. Use the executor wake only for crossing into a waiting executor. The shared queue determines delivery order. These names describe the intended common interface. They create no row before a direct request.
+Use [scoped storage](LLD-channels.md) with `slot<T>(executor, create)` for one nominal state per executor and closed type. Reject reentrant construction. Publish only a fully initialized owner. Release the slot on the executor after retiring waits. Use `platform:clock.now(real: boolean): int64` for nanoseconds on the selected clock. A one-shot `common:timers/wait.start(delay: uint32, referenced: boolean): Task<void>` measures milliseconds and is cancellable by closing its task. Use the executor wake only for crossing into a waiting executor. The shared queue determines delivery order. These names describe the intended common interface. They create no row before a direct request.
 
 #### HTTP/2 block ownership and completion
 
@@ -457,7 +457,7 @@ One platform:date.zone(time, wall) observes the offset in seconds east of UTC an
 
 The provider imports common:stream/port. A NativeStream pairs the shared Source with the selected platform:io.Endpoint and Waiters. The adoption owns a Port and the lifetime of any local open or read task. Keep the initial open eager. Only the first adopter reserves that job. Use platform:fs.open(path, flags, mode) on a worker and the same platform:io.read and write at explicit offsets or at null for sequential access. Close a late open result. Never transfer a guard or slice to a worker. Drop or cancel the pending task outside the lock. The worker or readiness registration keeps its handle valid through retirement. Release a retired endpoint once by taking it out of the shared slot. A borrowed close releases no descriptor.
 
-For standard input and pipes, read only when demanded. A null result requests ready(endpoint, false), never EOF. A successful read transfers one owned chunk. Distinguish null writes from retry and final flush. Standard output uses direct, unbuffered descriptor writes. A completed full write has no separate userspace buffer to flush. Use one synchronous standard write operation for warnings and console output. Synchronous terminal output requires blocking readiness when an endpoint would block. Keep stream errors and drain notifications on the program registry. Use platform:loop.slot for the program owner and mark values. Resolve the default console by its nominal slot type. Each alarm is rooted by its own task. No raw function takes or returns a common class.
+For standard input and pipes, read only when demanded. A null result requests ready(endpoint, false), never EOF. A successful read transfers one owned chunk. Distinguish null writes from retry and final flush. Standard output uses direct, unbuffered descriptor writes. A completed full write has no separate userspace buffer to flush. Use one synchronous standard write operation for warnings and console output. Synchronous terminal output requires blocking readiness when an endpoint would block. Keep stream errors and drain notifications on the program registry. Use `slot(executor, make)` for the program owner and mark values. Resolve the default console by its nominal slot type. Each alarm is rooted by its own task. No raw function takes or returns a common class.
 
 Place executor completion, root tasks and unhandled failure delivery at the language boundary in common. Program-specific terminal, signal and exit operations stay with the process supplier. Use common:tasks.suspend for same-executor completion. An unresolved supplier is a missing dependency to record, never a reason to emulate an executor or poll.
 
@@ -496,7 +496,7 @@ Transfer an incoming handler to its entry before any fallible list allocation. T
 
 #### Program event ownership
 
-Create one Owner per executor with platform:loop.slot. Export eventOwner through the Node registry so process termination, signals and stream notifications use that owner. Allocate private channel keys monotonically inside that registry. They never cross to another executor. Reject exhausted keys and registration on a closed owner. Release a signal lease once via common:process/signals after Ticket.detach returns a number, or at final owner retirement. Never call handlers or release a lease under the registry lock. Process status, exit and terminal functions stay in common:process. Use common:tasks for cancellable background work and failure reporting.
+Create one Owner per executor with `slot(executor, make)`. Export eventOwner through the Node registry so process termination, signals and stream notifications use that owner. Allocate private channel keys monotonically inside that registry. They never cross to another executor. Reject exhausted keys and registration on a closed owner. Release a signal lease once via common:process/signals after Ticket.detach returns a number, or at final owner retirement. Never call handlers or release a lease under the registry lock. Process status, exit and terminal functions stay in common:process. Use common:tasks for cancellable background work and failure reporting.
 
 ## File transfer over endpoints
 
@@ -506,7 +506,7 @@ For copyContents open the source, reject directories, then open the destination 
 
 ### Public console
 
-Use one default ConsoleState per executor via platform:loop.slot. Both public providers use it. Each constructed Console owns fresh state. Share an explicit copy of state across a call. Change a label or depth in one locked operation and release the guard before writing, awaiting, formatting or dispatching a warning. Group entry returns the old depth. Never decrement below zero. Reset only existing counters. Preserve the first start on a duplicate timer. Use the common monotonic clock in nanoseconds. Remove a start only at timeEnd. Share count lines, warning messages, integer duration formatting, quotes, trace headers and two-space indentation of every line. Node rounds to microseconds and prints three decimals. The global surface truncates to microseconds and omits a zero fraction.
+Use one default ConsoleState per executor via `slot(executor, make)`. Both public providers use it. Each constructed Console owns fresh state. Share an explicit copy of state across a call. Change a label or depth in one locked operation and release the guard before writing, awaiting, formatting or dispatching a warning. Group entry returns the old depth. Never decrement below zero. Reset only existing counters. Preserve the first start on a duplicate timer. Use the common monotonic clock in nanoseconds. Remove a start only at timeEnd. Share count lines, warning messages, integer duration formatting, quotes, trace headers and two-space indentation of every line. Node rounds to microseconds and prints three decimals. The global surface truncates to microseconds and omits a zero fraction.
 
 The global surface joins arguments with one space. Use common:process/output.writeStandard for synchronous output on 1 or 2. Preserve a missing argument separately from an empty string. Write errors propagate. The Node provider keeps util formatting, truncation, colors, process warnings, custom Writable streams, ignoreErrors and terminal clear. Only trace captures the current thread through platform:diagnostics.stack. Keep its single native display string intact, including indentation and line breaks. Append it after the heading with one separating newline. An empty display leaves the heading alone. Check both an empty and a multiline display. No platform console, label, warning or quoting operations. Verify independent instances, default aliasing, group underflow, duplicate labels, missing labels, both time formats, controls, trace and failure on a custom sink.
 
@@ -779,7 +779,7 @@ executor entry points are as follows.
   lock. shutdown() ends admission and retires the set after posts
   and tasks quiesce. No second scheduler, task table or native poll.
 
-Use one loop.slot per owner. Keep ticket id, endpoint, number,
+Use `slot<Broker>(executor, create)` per owner. Keep ticket id, endpoint, number,
 direction, generation and owned resume together. Refresh a direction's
 generation on membership change. Preserve the other direction. Use
 nonzero uint64 identities. Never wrap. Retire on exhaustion. Capture
@@ -856,7 +856,7 @@ Node and .NET scheduling. Keep the former native loops intact through
 comparison. Bind ordinary private functions of
 common:executor/loop to generated Future or coroutine adapters.
 
-* One slot<Loop> per owner. Use a fresh nonzero increasing uint64 for
+* One `slot<Loop>(executor, create)` per owner. Use a fresh nonzero increasing uint64 for
   every task, wait, handler and timer. Refuse exhaustion. Invalidate
   before ending. Keep frames, callback owners and errors on the owner.
   enter(resume, end, main, independent) returns a task ticket. Resume
@@ -916,7 +916,7 @@ common:executor/loop to generated Future or coroutine adapters.
 ### Waiting on the armed pair
 
 Arm only for the shared owner loop. Leave .NET unarmed when there are
-no interests. Take the interest table out for the duration of sleep.
+no descriptor or channel registrations. Take the interest table out for the duration of sleep.
 Keep the writer available during sleep. Time only the blocking call to
 descriptor.waitReady with clock.now(false), before draining or dispatch.
 Keep the accumulated nanoseconds for loop.idle. Never charge a zero

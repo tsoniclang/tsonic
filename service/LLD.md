@@ -161,7 +161,7 @@ Select date zone. Use the supplier declarations for Resources, TaskInfo
 and Zone. Do not import
 the platform in the consumer. Track each group once in selection.mjs.
 Admit a group only after its actual checked readers and both libraries
-build together. Use process.slot for the file mask lock so synchronous
+build together. Use `slot(process, make)` for the file mask lock so synchronous
 calls run without a task loop. Check observation and replacement of a
 known mask in a private child, including truncation to nine bits.
 

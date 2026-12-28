@@ -9,7 +9,7 @@ remains the only owner of the saved record and the restoration operation.
 Retiring a state consumes it. Dropping its contents makes the same last
 restoration attempt as normal slot teardown.
 
-In Rust keep a TerminalState in loop.slot for rawMode. The service runs
+In Rust keep a TerminalState in `slot(executor, make)` for rawMode. The service runs
 synchronously without a Rust executor. Its reader returns an automatically
 retired token for the same class. C# and Mojo keep the token in their
 own executor slot. The end of that executor drops the token and releases

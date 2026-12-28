@@ -86,7 +86,7 @@ Accept short reads. Include retry, premature EOF and release on every
 failing edge in the joint run.
 
 Math.random is a separate, nonsecure use. Keep one SplitMix64 state per
-executor in `platform:loop.slot`. Seed it once with eight system bytes
+executor in `slot(executor, make)`. Seed it once with eight system bytes
 in big-endian order. All seeds, including zero, are valid. A failed
 seed must leave the slot uninitialized. No entropy call occurs while
 holding the state lock. Add the fixed odd increment in uint64 arithmetic
