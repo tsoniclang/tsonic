@@ -27,10 +27,11 @@ test("a native file beside a declaration grants no link", () => {
     const at = placed("sibling", "test/command/hello", []);
     const path = join(at, "src");
     writeFileSync(join(path, "main.ts"), 'import { marked } from "./marks";\nexport function main(): void { marked("a"); }\n');
-    writeFileSync(join(path, "marks.ts"), "export declare function marked(text: string): string;\n");
-    writeFileSync(join(path, "marks.rules.json"), JSON.stringify({ marked: {
-        fails: false, reenters: false, thread: "any", requires: "nothing", inputs: [{ escapes: "no" }],
-    } }));
+    writeFileSync(join(path, "marks.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, reenters: false, thread: "any", requires: "nothing" }),
+    { text: native({ escapes: "no" }) });
+export declare function marked(text: string): string;
+`);
     copyFileSync("test/command/natives/src/marks.mojo", join(path, "marks.mojo"));
     const result = run(at, "check");
     assert.notEqual(result.code, 0);

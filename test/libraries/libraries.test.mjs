@@ -228,9 +228,10 @@ test("both imports keep the first package documentation failure", () => {
 test("the first demanded implementation reports its call site and unused declarations need no file", () => {
     const at = placed("native-order", "test/command/hello", []);
     for (const name of ["first", "second"]) {
-        writeFileSync(join(at, "src", name + ".ts"), "export declare function " + name + "(): void;\n");
-        const rules = { [name]: { fails: false, requires: "nothing", inputs: [], thread: "program" } };
-        writeFileSync(join(at, "src", name + ".rules.json"), JSON.stringify(rules));
+        writeFileSync(join(at, "src", name + ".ts"), `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, requires: "nothing", thread: "program" }));
+export declare function ${name}(): void;
+`);
     }
     for (const names of [[], ["first", "second"], ["second", "first"]]) {
         writeFileSync(join(at, "src/main.ts"), [
@@ -285,8 +286,10 @@ test("a native Mojo source package without a pixi record keeps its unversioned n
 function nativeInput(name, declaration, body, source) {
     const at = placed("native-" + name, "test/command/callbacks", []);
     const put = (path, text) => writeFileSync(join(at, "src", path), text + "\n");
-    put("edge.ts", "export declare function check(value: " + declaration + "): void;");
-    put("edge.rules.json", JSON.stringify({ check: { fails: false, inputs: [{ escapes: "no" }], thread: "program", requires: "nothing" } }));
+    put("edge.ts", `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, thread: "program", requires: "nothing" }),
+    { value: native({ escapes: "no" }) });
+export declare function check(value: ${declaration}): void;`);
     put("edge.mojo", body);
     put("main.ts", 'import { check } from "./edge";\nexport function main(): void { ' + source + ' }');
     return at;
@@ -344,11 +347,16 @@ test("a method can consume another instance of Self", () => {
     const at = placed("consumed", "test/command/natives", [greeter], "src/clock.mojo", text =>
         text.replace("    def total(", "    def accept(self, deinit value: Self):\n        _ = value^\n\n    def total("));
     const file = name => join(at, "src", name);
-    const clock = readFileSync(file("clock.ts"), "utf8");
-    writeFileSync(file("clock.ts"), clock.replace("    total()", "    accept(value: owned<Meter>): void;\n    total()"));
-    const rules = JSON.parse(readFileSync(file("clock.rules.json")));
-    rules["Meter.accept"] = { ...rules["Meter.total"], inputs: [{}] };
-    writeFileSync(file("clock.rules.json"), JSON.stringify(rules));
+    writeFileSync(file("clock.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ category: "owner", release: "platform" }), {
+    constructor: native({ fails: false, requires: "nothing", thread: "program" }),
+    accept: native({ fails: false, requires: "nothing", thread: "program", receiver: { escapes: "no" } })
+});
+export declare class Meter {
+    constructor(start: uint32);
+    accept(value: owned<Meter>): void;
+}
+`);
     writeFileSync(file("main.ts"), 'import { Meter } from "./clock"; export function main(): void { const m = new Meter(2); m.accept(new Meter(3)); }');
     const { code, errors } = run(at, "build");
     assert.equal(code, 0, errors);

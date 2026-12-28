@@ -137,13 +137,14 @@ test("a native union arm keeps its provider alignment through a loan and a move"
         "}",
         "export function main(): void { use(new Meter(42)); }",
     ].join("\n"));
-    writeFileSync(join(at, "src/meter.ts"), "export declare class Meter { constructor(n: uint32); total(): uint32; }\n");
+    writeFileSync(join(at, "src/meter.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ category: "owner", release: "platform" }), {
+    constructor: native({ fails: false, requires: "nothing", thread: "program" }),
+    total: native({ fails: false, requires: "nothing", thread: "program", receiver: { escapes: "no" } })
+});
+export declare class Meter { constructor(n: uint32); total(): uint32; }
+`);
     writeFileSync(join(at, "src/__init__.mojo"), "");
-    writeFileSync(join(at, "src/meter.rules.json"), JSON.stringify({
-        Meter: { category: "owner", release: "platform" },
-        "Meter.constructor": { fails: false, requires: "nothing", inputs: [{}], thread: "program" },
-        "Meter.total": { fails: false, requires: "nothing", inputs: [], thread: "program", receiver: { escapes: "no" } },
-    }));
     writeFileSync(join(at, "src/meter.mojo"), [
         "@align(64)",
         "struct Meter(Movable):",
@@ -172,12 +173,11 @@ for (const index of [0, 1]) test("a returned loan names input " + index + " even
         '}',
     ].join("\n"));
     writeFileSync(join(at, "src/__init__.mojo"), "");
-    writeFileSync(join(at, "src/loans.ts"),
-        "export declare function pick(first: string, second: string): borrow<string, " + names[index] + ">;\n");
-    const inputs = names.map((_, i) => ({ escapes: i === index ? "result" : "no" }));
-    writeFileSync(join(at, "src/loans.rules.json"), JSON.stringify({
-        pick: { fails: false, requires: "nothing", thread: "program", inputs },
-    }));
+    writeFileSync(join(at, "src/loans.ts"), `import { attr, native } from "lang:attributes";
+attr(native({ fails: false, requires: "nothing", thread: "program" }),
+    { ${names[1 - index]}: native({ escapes: "no" }) });
+export declare function pick(first: string, second: string): borrow<string, ${names[index]}>;
+`);
     for (const [i, name] of names.entries()) {
         writeFileSync(join(at, "src/loans.mojo"),
             "def pick(first: String, second: String) -> ref[" + name + "] String:\n    return " + name + "\n");
@@ -188,14 +188,16 @@ for (const index of [0, 1]) test("a returned loan names input " + index + " even
 });
 
 function writeToken(at) {
-    writeFileSync(join(at, "src/token.ts"), "export declare class Token implements ImplicitlyCopyable { constructor(); } export declare function valid(value: Token): boolean;\n");
+    writeFileSync(join(at, "src/token.ts"), `import { attr, native } from "lang:attributes";
+import { ImplicitlyCopyable } from "lang:capabilities";
+attr(native({ category: "handle", identity: true }), {
+    constructor: native({ fails: false, requires: "nothing", thread: "program" })
+});
+export declare class Token implements ImplicitlyCopyable { constructor(); }
+attr(native({ fails: false, requires: "nothing", thread: "program" }));
+export declare function valid(value: Token): boolean;
+`);
     writeFileSync(join(at, "src/__init__.mojo"), "");
-    const call = { fails: false, requires: "nothing", inputs: [], thread: "program" };
-    writeFileSync(join(at, "src/token.rules.json"), JSON.stringify({
-        Token: { category: "handle", identity: true, sendable: false, shareable: false },
-        "Token.constructor": call,
-        valid: { ...call, inputs: [{}] },
-    }));
     writeFileSync(join(at, "src/token.mojo"), [
         "struct Token(ImplicitlyCopyable, Identifiable):",
         "    var n: Int",

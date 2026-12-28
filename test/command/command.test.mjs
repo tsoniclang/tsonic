@@ -684,6 +684,7 @@ export declare class Address<T extends Plain> implements ImplicitlyCopyable {
 }
 `);
     const source = `import { Address } from "./address";
+import { unsafe } from "lang:unsafe";
 function end(first: Address<uint32> | null): Address<uint32> | null {
     if (first === null) return null;
     const bytes = first.asType<uint8>();
@@ -730,6 +731,7 @@ attr(native({ fails: false, reenters: false, thread: "any", types: [{ takes: "an
 export declare function edit<T extends Plain>(view: mut<Slice<T>>): Address<T>;
 `);
     const source = `import { first, edit } from "./address";
+import { unsafe } from "lang:unsafe";
 function read(xs: Slice<int32>): int32 {
     const at = unsafe(() => first<int32>(xs));
     return unsafe(() => at.fetch());
@@ -1040,6 +1042,7 @@ export declare function listen(f: owned<() => void>): void;
     const check = (module, names, body) => {
         writeFileSync(entry, `
 import { listen } from "./listener";
+import { unsafe } from "lang:unsafe";
 import { ${names.join(", ")} } from "${module}";
 function run(): void {
     ${body}

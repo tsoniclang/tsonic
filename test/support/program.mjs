@@ -16,13 +16,13 @@ export function write(folder, path, content) {
 }
 
 // A described function carries reader facts and its ID. For an authored
-// declaration, match its source and exported name and bind the checked ID.
+// declaration, match its module and exported name and bind the checked ID.
 // Native files are copied into the top of the output.
 export function checkedProgram(source, { library = false, functions = [] } = {}) {
     const files = readdirSync(source);
     const modules = files.filter(file => file.endsWith(".ts")).map(file => {
         const module = file.slice(0, -3), text = readFileSync(join(source, file), "utf8");
-        const named = functions.filter(row => row.module === module && text.includes("declare function " + row.name + "("));
+        const named = functions.filter(row => row.facts && row.module === module && text.includes("declare function " + row.name + "("));
         return { instance: "app", module, logical: file, path: file, bytes: Buffer.from(text), text, ...named.length > 0 && { named } };
     });
     const result = api.checkSource(build(api, { modules, roots: [["app", "main"]], library, maps: [], limits }));
@@ -35,7 +35,7 @@ export function compileFolder(source, { library = false, functions = [] } = {}) 
     const options = api.createOptions();
     if (library) api.programEntries(program).forEach((_, position) => api.selectEntry(options, position));
     for (const { id, source, name } of api.externals(program)) {
-        const { link, looped } = functions.find(row => row.id === id || (row.source === source && row.name === name));
+        const { link, looped } = functions.find(row => row.facts ? row.id === id : row.module === source && row.name === name);
         api.linkFunction(options, id, ...link);
         api.linkNeeds(options, false, looped, "");
     }

@@ -17,7 +17,7 @@ export function pair(group) {
     const functions = [];
     if (group === "waits") {
         cpSync(new URL("clock.ts", source), pathOf(folder, "clock.ts"));
-        functions.push({ source: "clock.ts", name: "tick", link: ["clock_turn", "", "tick"], looped: true });
+        functions.push({ module: "clock", name: "tick", link: ["clock_turn", "", "tick"], looped: true });
     }
     return compileFolder(folder, { library: true, functions });
 }
