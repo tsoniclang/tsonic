@@ -137,10 +137,12 @@ export class Forms {
         if (name === "Self" && this.scalarOwner) return primitive(this.owner, side);
         if (name === "Self") return this.owner.isEmpty ? missing("unbound Self") : direct(this.owner, false);
         const text = spelling(name);
-        for (const variable of this.bounds.names) if (variable === text) return direct(text, false);
+        let value = direct(text, false);
+        if (side === "result" || side === "input" || side === "read-owner") value.binder = text;
+        for (const variable of this.bounds.names) if (variable === text) return move(value);
         const j: borrow<Json> = this.doc.json;
         for (const param of j.children(j.get(j.get(this.parent, "generics"), "params"))) {
-            if (j.field(param, "name") === name && j.get(j.get(param, "kind"), "type") !== 0) return direct(text, false);
+            if (j.field(param, "name") === name && j.get(j.get(param, "kind"), "type") !== 0) return move(value);
         }
         return missing("unbound implementation type " + name);
     }

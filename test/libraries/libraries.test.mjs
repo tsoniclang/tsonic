@@ -325,6 +325,26 @@ function checkClass(reader: Reader, item: Item): void {
     }
 }
 
+function checkCarried(reader: mut<Reader>): void {
+    const owners: string[] = ["HashMap"];
+    const lib = reader.select(".", "std::collections", owners);
+    if (!lib.error.isEmpty) throw new Error(lib.error);
+    for (const item of lib.items) {
+        if (item.name !== "insert" || !item.owner.endsWith("::HashMap")) continue;
+        if (item.link.result !== "origins<V | null, this | v>" || !item.text.endsWith(item.link.result + ";")) {
+            throw new Error(item.text);
+        }
+        let sources: string[] = [];
+        for (const fact of item.facts) {
+            if (fact.name !== "escapes" || fact.value !== "result") continue;
+            sources.add(fact.subject === "receiver" ? "this" : item.link.names[fact.position + 1]);
+        }
+        if (sources.join(" | ") !== "this | v") throw new Error("wrong generic origins");
+        return;
+    }
+    throw new Error("missing insertion");
+}
+
 function checkPrimitives(reader: mut<Reader>): void {
     const types: string[] = ["f32", "f64"];
     const lib = reader.select(".", "std::primitive", types);
@@ -367,6 +387,7 @@ function checkConversions(reader: mut<Reader>): void {
 function checkMarkers(reader: mut<Reader>): void {
     checkConversions(reader);
     checkPrimitives(reader);
+    checkCarried(reader);
     const attributes: string[] = ["cold", "must_use"];
     const core = reader.select(".", "core", attributes);
     if (!core.error.isEmpty) { throw new Error(core.error); }

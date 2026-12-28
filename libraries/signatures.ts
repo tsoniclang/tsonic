@@ -154,6 +154,7 @@ export class Form {
     failure: string;
     itemFailure: string;
     origin: string;
+    binder: string;
     payload: string;
     waits: boolean;
     copy: boolean;
@@ -170,6 +171,7 @@ export class Form {
         this.failure = "none";
         this.itemFailure = "";
         this.origin = "";
+        this.binder = "";
         this.payload = "";
         this.waits = false;
         this.copy = false;
