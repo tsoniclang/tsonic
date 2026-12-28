@@ -91,3 +91,40 @@ test("an explicit start or an observed position keeps the full search", () => {
     assert.match(body, /position::find_last/);
     assert.doesNotMatch(body, /\.contains\(/);
 });
+
+test("a walk over one borrowed text uses scalar boundaries and optional byte offsets", () => {
+    const { project, diagnostic } = emit(`
+export function count(s: string): uint32 {
+    let p: Position | null = s.start;
+    let n: uint32 = 0;
+    while (p !== null) { n += 1; p = p.next(); }
+    return n;
+}
+export function reverse(s: string): boolean {
+    let p: Position | null = s.end;
+    while (p !== null) { if (p.code !== null) return true; p = p.previous(); }
+    return false;
+}`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /Option<usize>/);
+    assert.match(body, /\.chars\(\)\.next\(\)\.map\(\|c\| byte \+ c\.len_utf8\(\)\)/);
+    assert.match(body, /\.chars\(\)\.next_back\(\)\.map\(\|c\| byte - c\.len_utf8\(\)\)/);
+    assert.match(body, /\.map\(u32::from\)/);
+    assert.doesNotMatch(body, /Position|position::|unsafe/);
+});
+
+test("a position from different texts or escaping its source keeps its text", () => {
+    const { project, diagnostic } = emit(`
+export function join(a: string, b: string, second: boolean): boolean {
+    let p = a.start;
+    if (second) p = b.start;
+    return p.code === null;
+}
+export function retain(s: string): Position { return s.end; }`);
+    assert.equal(diagnostic, null);
+    const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
+    assert.match(body, /position::code/);
+    assert.match(body, /position::end/);
+    assert.doesNotMatch(body, /\.chars\(\)/);
+});

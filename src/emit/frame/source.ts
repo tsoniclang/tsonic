@@ -1,3 +1,4 @@
+import { textWalks, type TextWalks } from "@program/reads/text-walks";
 import { Choices } from "./choices.js";
 import { PairIndex } from "@base/identity/pair-index";
 import { construction } from "@program/reads/construction";
@@ -248,6 +249,7 @@ function framesAt(program: Program, layout: Layout, body: uint32, code: Verified
 export class Uses {
     readonly body: uint32;
     readonly choices: Choices;
+    readonly walks: TextWalks;
     readonly stays: origins<Stays, code>;
     private readonly framesAt: Uint32Vector;
     private readonly fillers: borrow<Fillers, fillers>;
@@ -261,6 +263,7 @@ export class Uses {
     constructor(fillers: Fillers, code: Verified, program: Program, layout: Layout, body: uint32) {
         this.body = body;
         const stays = new Stays(code);
+        this.walks = textWalks(program, code);
         this.framesAt = framesAt(program, layout, body, code, stays);
         const receiver = layout.selection.bodies.form(program, body).receiver;
         const placement = nesting(code, late);

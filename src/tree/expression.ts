@@ -9,7 +9,6 @@ import type { Id } from "@base/identity/id";
 
 export class Variable implements ImplicitlyCopyable {
     readonly name: Id<Binding>;
-
     constructor(name: Id<Binding>) {
         this.name = name;
     }
@@ -19,7 +18,6 @@ export class Binary implements ImplicitlyCopyable {
     readonly left: Id<Expression>;
     readonly operator: BinaryOperator;
     readonly right: Id<Expression>;
-
     constructor(left: Id<Expression>, operator: BinaryOperator, right: Id<Expression>) {
         this.left = left;
         this.operator = operator;
@@ -29,7 +27,6 @@ export class Binary implements ImplicitlyCopyable {
 
 export class Negated implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-
     constructor(value: Id<Expression>) {
         this.value = value;
     }
@@ -40,7 +37,6 @@ export class Invoke implements ImplicitlyCopyable {
     readonly item: RoutineName;
     readonly fails: boolean;
     readonly inputs: Run<Expression>;
-
     constructor(item: RoutineName, inputs: Run<Expression>, fails: boolean, contract: boolean) {
         this.contract = contract;
         this.fails = fails;
@@ -49,16 +45,27 @@ export class Invoke implements ImplicitlyCopyable {
     }
 }
 
+export class ByteStep implements ImplicitlyCopyable {
+    readonly text: Id<Binding>;
+    readonly offset: Id<Expression>;
+    readonly previous: boolean;
+    readonly code: boolean;
+    constructor(text: Id<Binding>, offset: Id<Expression>, previous: boolean, code: boolean) {
+        this.text = text;
+        this.offset = offset;
+        this.previous = previous;
+        this.code = code;
+    }
+}
+
 export class Character implements ImplicitlyCopyable {
     readonly scalar: uint32;
-
     constructor(scalar: uint32) { this.scalar = scalar; }
 }
 
 export class TextValue implements ImplicitlyCopyable {
     readonly text: string;
     readonly ownedText: boolean;
-
     constructor(text: string, ownedText: boolean) {
         this.text = text;
         this.ownedText = ownedText;
@@ -79,7 +86,6 @@ export class Builtin implements ImplicitlyCopyable {
     readonly path: string;
     readonly inputs: Run<Expression>;
     readonly propagate: boolean;
-
     constructor(path: string, inputs: Run<Expression>, propagate: boolean) {
         this.runningPath = null;
         this.path = path;
@@ -90,7 +96,6 @@ export class Builtin implements ImplicitlyCopyable {
 
 export class Cloned implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
-
     constructor(value: Id<Expression>) { this.value = value; }
 }
 
@@ -103,7 +108,6 @@ export class Address implements ImplicitlyCopyable {
     readonly place: Id<Expression>;
     readonly mutable: boolean;
     readonly reference: boolean;
-
     constructor(place: Id<Expression>, mutable: boolean, reference: boolean) {
         this.place = place;
         this.mutable = mutable;
@@ -126,7 +130,6 @@ export class Element implements ImplicitlyCopyable {
     readonly mutable: boolean;
 
     readonly premise: string | null;
-
     constructor(list: Id<Expression>, index: Id<Expression>, mutable: boolean, premise: string | null) {
         this.premise = premise;
         this.list = list;
@@ -147,7 +150,6 @@ export class Vector implements ImplicitlyCopyable {
 export class Cast implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly type: string;
-
     constructor(value: Id<Expression>, type: string) {
         this.value = value;
         this.type = type;
@@ -157,7 +159,6 @@ export class Cast implements ImplicitlyCopyable {
 export class Method implements ImplicitlyCopyable {
     readonly value: Id<Expression>;
     readonly name: string;
-
     constructor(value: Id<Expression>, name: string) {
         this.value = value;
         this.name = name;
@@ -172,7 +173,6 @@ export class Minus implements ImplicitlyCopyable {
 export class Field implements ImplicitlyCopyable {
     readonly object: Id<Expression>;
     readonly name: string;
-
     constructor(object: Id<Expression>, name: string) {
         this.object = object;
         this.name = name;
@@ -182,7 +182,6 @@ export class Field implements ImplicitlyCopyable {
 export class Initializer implements ImplicitlyCopyable {
     readonly name: string;
     readonly value: Id<Expression>;
-
     constructor(name: string, value: Id<Expression>) {
         this.name = name;
         this.value = value;
@@ -312,7 +311,7 @@ export class OwnerSlot implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = OwnerSlot | RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
+export type Expression = ByteStep | OwnerSlot | RuntimeOperation | VerifiedAccess | Detached | Callback | Converted | Tuple | NativeField | Lent | Global | Adapt | Rewrite | PatternValue | Launch | Common | Dispatch | Captured | FunctionValue | Indirect | Remap | Matches | Extract | Optional | Payload | Filled | Foreign | NativeResult | Receiver | Field | ObjectValue | Cast | Minus | Method | Address | Load | Element | Vector | Template | Character | TextValue | AtomicMethod | Builtin | Cloned | Literal | Variable | Binary | Negated | Invoke;
 
 export class Adapt implements ImplicitlyCopyable {
     readonly value: Id<Expression>;

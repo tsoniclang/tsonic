@@ -33,6 +33,10 @@ export function widen(tree: mut<Tree>, frame: Frame, program: Program, code: Ver
     const value = taken(tree, frame, program, row.value);
     if (value === null) return null;
     if (change.from.same(change.to)) return new Assign(result, value);
+    if (frame.uses.walks.source(row.result) !== null) {
+        if (program.types.kind(change.from).same(kindUnion)) return new Assign(result, tree.expressions.add(new Method(value, "unwrap")));
+        return new Assign(result, tree.expressions.add(new Optional(change.absent ? null : value)));
+    }
     const read = change.access.read() || frame.uses.original(row.result.position);
     if (program.types.kind(change.from).same(kindUnion)) {
         const payload = change.payload;

@@ -1,3 +1,4 @@
+import { kindUnion } from "@types/domains/domains";
 import { Prefixes } from "./operations/prefix.js";
 import { readPassing } from "@types/rows/type-rows";
 import { neverFails } from "@core/bodies/verified";
@@ -76,6 +77,17 @@ export function routine(tree: mut<Tree>, program: Program, id: BodyId, layout: L
     return write(tree, program, source, layout, layout.selection.bodies.closure(id));
 }
 
+function physicalLocal(tree: mut<Tree>, program: Program, uses: Uses, slot: Slot, index: uint32): Type | null {
+    if (uses.walks.source(new Id<Slot>(index)) !== null) {
+        const offset = new Type("usize", null, null, null);
+        if (program.types.kind(slot.type).same(kindUnion)) return new Type("Option", tree.types.add(offset), null, null);
+        return offset;
+    }
+    if (uses.presenceOnly(index)) return new Type("bool", null, null, null);
+    if (uses.measured(index)) return new Type("u32", null, null, null);
+    return uses.localFrame(index) === 0 ? null : new Type("_", null, null, null);
+}
+
 function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layout, bodyId: uint32): Refusal | null {
     const place = siteOf(program, instance.origin);
     const forms = new Forms(program, layout);
@@ -98,10 +110,10 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     for (let i: uint32 = 0; i < body.slotCount(); i += 1) {
         const slot = body.slot(new Id<Slot>(i));
         const mode = uses.original(i) ? readPassing : slot.content;
-        const reference = references !== null && references.at(i) !== 0 && pointer(program, slot.type, mode, layout);
+        const physical = physicalLocal(tree, program, uses, slot, i);
+        const reference = physical === null && references !== null && references.at(i) !== 0 && pointer(program, slot.type, mode, layout);
         const local = uses.localFrame(i);
-        const type = uses.presenceOnly(i) ? new Type("bool", null, null, null) : uses.measured(i) ? new Type("u32", null, null, null) :
-            local === 0 ? contentType(tree, forms, slot.type, mode, reference) : new Type("_", null, null, null);
+        const type = physical === null ? contentType(tree, forms, slot.type, mode, reference) : physical;
         if (type === null) return internal("slot representation", place);
         const pending = frame.pending(instance.code, new Id<Slot>(i));
         const special = !pending && manual.at(i) !== 0;

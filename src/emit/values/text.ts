@@ -1,3 +1,7 @@
+import { Type } from "../../tree/type.js";
+import { Literal } from "../../tree/literal.js";
+import type { Slot } from "@core/storage/slot";
+import { BuiltInTarget, type Call } from "@core/operations/call";
 import { type BuiltIn, builtParse, builtTrim, builtUpper, builtLower, builtIsEmpty, builtByteCount, builtCharacterCount, builtCompare, builtContains, builtStartsWith,
     builtEndsWith, builtToBytes, builtFromCode, builtFromBytes, builtStart,
     builtEnd, builtNext, builtPrevious, builtCode, builtOffset16, builtAt16, builtAfter,
@@ -15,7 +19,7 @@ import type { Program } from "@program/rows/program";
 import { floating, kindBoolean, kindIndex, kindString, numeric } from "@types/domains/domains";
 import { rustContains, rustStartsWith, rustEndsWith } from "../../tree/operator.js";
 import { countOf } from "../operations/list.js";
-import { Binary, Method, Builtin, Character, type Expression, Template, TextValue } from "../../tree/expression.js";
+import { ByteStep, Binary, Method, Builtin, Character, type Expression, Template, TextValue } from "../../tree/expression.js";
 import { Assign } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
@@ -74,6 +78,24 @@ export function scalarNeedle(op: BuiltIn, text: string): Character | null {
         op.same(builtSplit) || op.same(builtReplaceAll))) return null;
     const scalar = scalarAt(text, 0);
     return scalar !== null && unitWidth(scalar) === unitLength(text) ? new Character(scalar) : null;
+}
+
+export function walkMethod(tree: mut<Tree>, frame: Frame, code: Verified, row: Call, args: IdList<Expression>): Id<Expression> | null {
+    const target = row.target;
+    if (!is<BuiltInTarget>(target) || row.inputs.count !== 1) return null;
+    const op = target.operation;
+    const result = row.result;
+    if (op.same(builtStart) || op.same(builtEnd)) {
+        if (result === null || frame.uses.walks.source(result) === null) return null;
+        if (op.same(builtEnd)) return tree.expressions.add(new Method(args.at(0), "len"));
+        return tree.expressions.add(new Literal(new Type("usize", null, null, null), 0, 0));
+    }
+    if (!op.same(builtNext) && !op.same(builtPrevious) && !op.same(builtCode)) return null;
+    const input = code.body.taken(code.body.at(row.inputs, 0));
+    if (!is<Id<Slot>>(input)) return null;
+    const source = frame.uses.walks.source(input);
+    if (source === null) return null;
+    return tree.expressions.add(new ByteStep(frame.name(source), args.at(0), op.same(builtPrevious), op.same(builtCode)));
 }
 
 export function textMethod(tree: mut<Tree>, op: BuiltIn, args: IdList<Expression>): Id<Expression> | null {

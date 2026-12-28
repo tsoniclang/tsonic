@@ -1,6 +1,7 @@
 import { Error, type mut, type uint32 } from "@platform/core";
 import { scalarAt, sliceUnits, unitLength } from "@platform/strings";
 import { unitWidth } from "@platform/text";
+import type { ByteStep, TextValue } from "../tree/expression.js";
 import type { Writer } from "./writer.js";
 function digit(value: uint32): string {
     const text = sliceUnits("0123456789abcdef", value, value + 1);
@@ -58,4 +59,18 @@ export function quote(out: mut<Writer>, text: string): void {
     }
     copyUnits(out, text, start, length);
     out.text("\"");
+}
+
+export function textValue(out: mut<Writer>, row: TextValue): void {
+    if (row.ownedText) out.text("tsonic_runtime::Text::literal(");
+    quote(out, row.text);
+    if (row.ownedText) out.text(")");
+}
+
+export function byteStep(out: mut<Writer>, text: string, row: ByteStep): void {
+    out.text("; ");
+    out.text(text);
+    out.text(row.previous ? "[..byte].chars().next_back()" : "[byte..].chars().next()");
+    if (row.code) out.text(".map(u32::from) }");
+    else out.text(row.previous ? ".map(|c| byte - c.len_utf8()) }" : ".map(|c| byte + c.len_utf8()) }");
 }

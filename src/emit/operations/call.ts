@@ -17,7 +17,7 @@ import { lift } from "../values/union.js";
 import { builtByteCount, builtContains, builtPart, builtPartToChange, builtPop, builtGet, builtReplace, builtTake } from "@types/builtins/operations";
 import { unknownCall } from "../values/unknown.js";
 import { patternFunction } from "../values/pattern.js";
-import { textFunction, textMethod } from "../values/text.js";
+import { textFunction, textMethod, walkMethod } from "../values/text.js";
 import { mapFunction } from "./map.js";
 import { listFunction, listMethod, sliceBase } from "./list.js";
 import { builtRegExp, builtError, builtNativeError, builtRewrite, builtRewriteAll } from "@types/builtins/operations";
@@ -115,7 +115,7 @@ function argumentsOf(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
             const slot = code.body.slot(input);
             if (i === 0 && is<BuiltInTarget>(target) && (target.operation.same(builtPart) || target.operation.same(builtPartToChange))) {
                 args.append(sliceBase(tree, program, slot, value));
-            } else if (!waits && pointer(program, slot.type, slot.content, frame.layout)) {
+            } else if (!waits && frame.uses.walks.source(input) === null && pointer(program, slot.type, slot.content, frame.layout)) {
                 const place = tree.dereference(value);
                 args.append(tree.expressions.add(new Address(place, slot.content.mutable(), !returnsInput(program, code, row, i))));
             } else args.append(value);
@@ -213,6 +213,8 @@ function libraryCall(tree: mut<Tree>, ending: Ending, program: Program, id: Oper
     const direct = listMethod(tree, program, target, args, policy);
     if (direct !== null) return direct;
     const result = row.result;
+    const step = walkMethod(tree, ending.frame, code, row, args);
+    if (step !== null) return step;
     const presence = result !== null && ending.frame.uses.presenceOnly(result.position);
     const method = textMethod(tree, presence ? builtContains : target.operation, args);
     if (method !== null) return method;

@@ -5,11 +5,11 @@ import type { Id } from "@base/identity/id";
 import { is, type mut, type uint32 } from "@platform/core";
 import { decimal } from "../platform/format.js";
 import { forwarded, rawPlace, scope } from "./access.js";
-import { OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
+import { ByteStep, OwnerSlot, RuntimeOperation, AtomicMethod, VerifiedAccess, Detached, Callback, Converted, Tuple, NativeField, TaskStart, Lent, Global, Adapt, Rewrite, PatternValue, Launch, Common, Dispatch, Captured, FunctionValue, Indirect, Remap, Extract, Matches, Optional, Payload, Filled, Foreign, NativeResult, Receiver, Field, ObjectValue, Cast, Minus, Method, Address, Element, Load, Vector, Binary, Builtin, Invoke, Cloned, type Expression, Negated, Template, Character, TextValue, Variable } from "../tree/expression.js";
 import { Literal } from "../tree/literal.js";
 import type { Tree } from "../tree/tree.js";
 import { binding, globalName, pattern } from "./names.js";
-import { character, quote } from "./words.js";
+import { byteStep, character, quote, textValue } from "./words.js";
 import { numberText } from "./numbers.js";
 import type { Writer } from "./writer.js";
 
@@ -47,7 +47,11 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     else if (is<Global>(row)) globalName(out, row);
     else if (is<AtomicMethod>(row)) atomic(out, tree, row);
     else if (is<Adapt>(row)) adapt(out, tree, row);
-    else if (is<Rewrite>(row)) rewrite(out, tree, row, propagate);
+    else if (is<ByteStep>(row)) {
+        out.text("{ let byte = ");
+        expression(out, tree, row.offset);
+        byteStep(out, binding(tree, row.text), row);
+    } else if (is<Rewrite>(row)) rewrite(out, tree, row, propagate);
     else if (is<PatternValue>(row)) {
         out.text("crate::PATTERN_");
         out.text(decimal(row.index));
@@ -69,11 +73,8 @@ export function plain(out: mut<Writer>, tree: Tree, id: Id<Expression>, propagat
     else if (is<Address>(row) || is<Load>(row) || is<Element>(row) || is<Vector>(row)) place(out, tree, row);
     else if (is<Template>(row)) template(out, tree, row);
     else if (is<Character>(row)) character(out, row.scalar);
-    else if (is<TextValue>(row)) {
-        if (row.ownedText) out.text("tsonic_runtime::Text::literal(");
-        quote(out, row.text);
-        if (row.ownedText) out.text(")");
-    } else if (is<Cloned>(row)) {
+    else if (is<TextValue>(row)) textValue(out, row);
+    else if (is<Cloned>(row)) {
         out.text("core::clone::Clone::clone(&");
         plain(out, tree, row.value, true);
         out.text(")");
