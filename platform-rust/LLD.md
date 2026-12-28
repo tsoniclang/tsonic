@@ -909,3 +909,31 @@ detach an existing endpoint. Check failed open, failed pair setup,
 close-on-exec, order and adoption cleanup. Preserve the existing service
 resource path for Mojo and the direct path for Rust. Transfer results
 require the checked fixed reply guard in the service.
+
+### P4.1. Bounded channel rights and signal handoff
+
+Use the same send and receive operations as P2 in bridge/transfer.ts.
+Borrow the sending port and every descriptor only for sendmsg. Reject
+a negative descriptor and more than 253 rights before submission on
+either system. Direct Rust holds the leases through the inner call.
+Receive on the borrowed channel into the caller's slice. Keep the
+full Darwin control area so truncation or excess rights can still be
+retired. Acquire every delivered File before checking the final count,
+truncation and flags. Refuse over 253 with all owners still local.
+
+The direct result adopts the Files in delivery order. The transfer
+reply is null on retry or a fixed Packet with count in bytes, used
+in descriptors and handles as int32[253]. Initialize unused slots to
+-1. Check capacity and finish all fallible preparation before handing
+off any number. Fill backwards from the last owner to preserve order.
+No allocation or fallible operation belongs after handoff starts.
+Require a complete guarded fixed reply for success. A failed status
+transfers no rights. Test no payload, EOF, would-block, first and last
+slot, truncation, excess, malformed control and cleanup on failed adoption.
+
+The service producer's signalSource(number) supplies the common numeric
+classifier to the transfer helper. Call process.signalFile before
+into_raw_fd. Keep the classifier local and synchronous. No callback
+on the wire. Retire the disposition with releaseSignal under S4.1.
+Check acquisition and cleanup through the installed producer and C#
+consumer when the projection and guards are available.
