@@ -25,3 +25,11 @@ Use split fixed, dynamic and stored vectors, malformed trees and distances, dama
 ## Web and response cursor
 
 Export Compression implements Copyable from common:compression. Construct with format, decompress and members. Format is the exact union "gzip" | "deflate" | "deflate-raw" | "br" | "zstd". The web providers select their public subset. A copied cursor shares the one state. put takes owned bytes and a final flag. Call next until null before another put. Return one nonempty piece of at most 16384 bytes. Never hold the state lock while waiting for room in a consumer.
+
+## DEFLATE writer
+
+Use stored blocks of at most 65535 bytes for level zero. Otherwise use canonical fixed codes, selecting length and distance pairs with a bounded sliding history. Track the previous position of a three-byte key. Check candidate bytes against the actual window, including self-overlap. Support a preset history and signal its complete Adler identifier for zlib. Use the requested window and memory level. Shorter search at low levels, literal-only and run-length strategies, filtered short matches and fixed blocks all remain inside the same format. Compressed output may differ from zlib. Keep deterministic bytes across native targets.
+
+Emit bits in field order, reversing prefix codes only. A writer owns its sub-byte reservoir and the bounded pending bytes of one symbol or header. Never surrender an input before its symbols and boundary finish. A nonfinal block ends with its end marker. Partial flush follows with an empty fixed block. Sync and full flush use an aligned empty stored block and full flush forgets history. Finish aligns the last block and appends the selected trailer, big-endian Adler for zlib or little-endian CRC and size for gzip. Raw streams have no framing. Do not emit a second trailer after finish.
+
+Check known raw, zlib and gzip vectors independently of the writer. Include both compressible runs and mixed bytes across the window, every mode, many small inputs, zero bytes, one large stored block boundary and output caps one byte below and exactly at size.
