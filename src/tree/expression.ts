@@ -284,14 +284,16 @@ export class TextCall {
 
 // A load has no replacement. A conditional exchange also has a comparand.
 export class AtomicAccess {
+    readonly action: string;
     readonly receiver: Reference;
     readonly type: Type;
     expected: Operand | null;
     desired: Operand | null;
 
-    constructor(receiver: owned<Reference>, type: Type) {
+    constructor(receiver: owned<Reference>, type: Type, action: string) {
         this.receiver = move(receiver);
         this.type = type;
+        this.action = action;
         this.expected = null;
         this.desired = null;
     }

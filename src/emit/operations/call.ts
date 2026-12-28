@@ -33,7 +33,7 @@ export function call(shapes: Shapes, rows: Body, operation: Call, routine: Routi
         if (target.operation.replaces()) return exchange(shapes, rows, operation, routine);
         if (target.operation.same(builtError)) return createError(shapes, rows, operation, false);
         if (target.operation.same(builtErrorText)) return createError(shapes, rows, operation, true);
-        const resource = resourceCall(shapes, rows, operation, target.operation, routine);
+        const resource = resourceCall(shapes, rows, operation, target, routine);
         if (resource !== null) return move(resource);
         const pattern = patternCall(shapes, rows, operation, target.operation);
         if (pattern !== null) return move(pattern);

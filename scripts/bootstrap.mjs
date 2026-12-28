@@ -39,7 +39,7 @@ function link(api, request, options, context) {
 
 export async function bootstrap(action, sources, links, selected, output) {
     const api = await load("dist/index.js");
-    const hosts = new Map([...links].map(stem => ["src/" + stem + ".ts", join(js,"dist/compiler/platform.mjs")]));
+    const hosts = new Map([...links].map(path => ["src/" + path, join(js,"dist/compiler/platform.mjs")]));
     for (const stem of ["bytes", "tool", "packages/assets"]) {
         hosts.set("src/backend/libraries/" + stem + ".ts", join(root, "libraries", stem + ".mjs"));
     }

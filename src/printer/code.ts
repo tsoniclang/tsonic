@@ -131,6 +131,7 @@ function listCall(symbols: Symbols, source: string, method: string, args: string
 }
 
 function encode(domain: string, value: string): string {
+    if (domain.startsWith("RawAddress<")) return `(${value}).Address`;
     if (domain === "bool") return `(${value} ? 1 : 0)`;
     if (domain === "uint") return `unchecked((int)(${value}))`;
     if (domain === "ulong") return `unchecked((long)(${value}))`;
@@ -138,6 +139,7 @@ function encode(domain: string, value: string): string {
 }
 
 function decode(domain: string, word: string): string {
+    if (domain.startsWith("RawAddress<")) return `new ${domain}(${word})`;
     if (domain === "bool") return `(${word} != 0)`;
     if (domain === "int" || domain === "long") return word;
     return `unchecked((${domain})(${word}))`;
@@ -145,7 +147,8 @@ function decode(domain: string, word: string): string {
 
 function atomic(symbols: Symbols, access: AtomicAccess): string {
     const api = "global::System.Threading.Interlocked";
-    const word = operand(symbols, access.receiver) + ".Item1.Value";
+    const cell = operand(symbols, access.receiver) + ".Item1";
+    const word = cell + ".Value";
     const domain = access.type.atomic;
     const expected: borrow<Operand | null> = access.expected;
     const desired: borrow<Operand | null> = access.desired;
@@ -154,6 +157,8 @@ function atomic(symbols: Symbols, access: AtomicAccess): string {
         return decode(domain, load);
     }
     const value = encode(domain, operand(symbols, desired));
+    if (access.action === "FetchAdd") return decode(domain, `global::Tsonic.Generated.M0.FetchAdd_${domain}(ref ${word}, ${value})`);
+    if (access.action === "Exchange") return decode(domain, `${api}.Exchange(ref ${word}, ${value})`);
     if (expected === null) return access.type.cross ? `${api}.Exchange(ref ${word}, ${value})` : `${word} = ${value}`;
     const comparand = encode(domain, operand(symbols, expected));
     return decode(domain, `${api}.CompareExchange(ref ${word}, comparand: ${comparand}, value: ${value})`);

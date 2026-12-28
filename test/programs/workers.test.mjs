@@ -99,3 +99,42 @@ test("consuming calls and both worker roles transfer one outcome", () => {
     execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"],
         {cwd, timeout: 60000, stdio: "inherit"});
 });
+
+test("atomic updates preserve narrow storage, evaluation order and the previous value", () => {
+    const cwd = workers();
+    writeFileSync(join(cwd, "src/main.ts"), `import { Atomic } from "lang:threads";
+import { Shared } from "lang:sharing";
+import { spawn } from "./worker";
+const Acquire: uint8 = 1;
+const Release: uint8 = 2;
+function next(log: Atomic<int32>, expected: int32): int32 {
+    if (log.fetchAdd(1, 0) !== expected) throw new Error("argument order");
+    return expected;
+}
+function fail(): int32 { throw new Error("desired"); }
+function add(counter: Shared<Atomic<uint32>>): void {
+    for (let i: int32 = 0; i < 1024; i += 1) counter.value.fetchAdd(1, 0);
+}
+export function main(): void {
+    const signed = new Atomic<int8>(127);
+    if (signed.fetchAdd(1) !== 127 || signed.compareExchange(-128, 3, 3, 1) !== -128 || signed.load() !== 3) throw new Error("narrow");
+    const small = new Atomic<uint16>(65535);
+    if (small.fetchAdd(1) !== 65535 || small.exchange(1) !== 0) throw new Error("unsigned");
+    const large = new Atomic<uint64>(18446744073709551615);
+    if (large.fetchAdd(1) !== 18446744073709551615 || large.load(Acquire) !== 0) throw new Error("wide");
+    const log = new Atomic<int32>(0);
+    const cell = new Atomic<int32>(7);
+    if (cell.compareExchange(next(log, 0), next(log, 1), Release, 0) !== 7 || log.load() !== 2) throw new Error("mismatch");
+    try { cell.exchange(fail()); } catch (e) { if (cell.load() !== 7) throw new Error("failed preparation"); }
+    const counter = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
+    const other = copy(counter);
+    const worker = spawn<void>(() => add(other));
+    add(counter);
+    move(worker).join();
+    if (counter.value.load() !== 2048) throw new Error("lost increment");
+}`);
+    execFileSync(process.execPath, [resolve(process.env.TSONIC_CSHARP_COMMAND), "build"], {cwd, timeout: 60000});
+    assert.match(moduleSource(cwd), /Interlocked\.Add\(/);
+    execFileSync("dotnet", ["run", "--disable-build-servers", "--project", "Example.csproj"],
+        {cwd, timeout: 60000, stdio: "inherit"});
+});

@@ -1,3 +1,4 @@
+import { atomicHelpers } from "./atomic.js";
 import { callbacks } from "./callback.js";
 import { activation } from "./runtime/async.js";
 import { quoted } from "./words.js";
@@ -238,6 +239,7 @@ export function printModule(symbols: mut<Symbols>, tree: Tree, faults: boolean, 
 function helpers(symbols: Symbols, parts: mut<Part[]>, initial: uint32, tree: Tree): void {
     let shared = initial;
     let lines: string[] = [];
+    atomicHelpers(lines, tree);
     for (const note of tree.notes) lines.add(`    // deprecated ${quoted(note.label)} ${quoted(note.text)}`);
     shared = append(parts, shared, lines);
     for (const item of tree.constants) {

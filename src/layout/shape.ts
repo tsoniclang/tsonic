@@ -361,7 +361,9 @@ export function handleType(shapes: Shapes, type: TypeId): Type | null {
     const part = elementType(shapes, inner);
     if (part === null || part.keyword === "void") return null;
     if (kind.same(kindAtomic)) {
-        const word = part.keyword === "long" || part.keyword === "ulong" ? "long" : "int";
+        const address = part.keyword.startsWith("RawAddress<");
+        const word = address ? "nint" :
+            part.keyword === "long" || part.keyword === "ulong" ? "long" : "int";
         const cell = `global::System.Runtime.CompilerServices.StrongBox<${word}>`;
         let atomic = new Type(`global::System.ValueTuple<${cell}>`);
         atomic.handle = name;

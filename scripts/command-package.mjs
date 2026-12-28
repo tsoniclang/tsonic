@@ -21,6 +21,13 @@ function placed(path, bytes) {
         });
 }
 
+// LLD 6 §2. Only the shared frontend interprets the declaration.
+function declaration(path, bytes, module) {
+    if (module.source !== path || module.text !== Buffer.from(bytes).toString("utf8")) {
+        throw new Error("Inconsistent inline declaration " + path);
+    }
+}
+
 export async function commandPackage(native) {
     const sources = new Map(), links = new Set();
     function add(path, data) {
@@ -35,24 +42,30 @@ export async function commandPackage(native) {
     for (const [path, text] of shared) add(path, text);
     if (native) await platform("frontend/platform/bitcast.ts", "bitcast.ts");
     const { files, spec } = await portable();
-    const modules = new Set(spec.modules.map(row => row.source));
+    const modules = new Map(spec.modules.map(row => [row.source, row]));
+    if (modules.size !== spec.modules.length) throw new Error("Duplicate portable declaration");
     for (const { path, bytes } of files) {
         const dest = "frontend/" + path;
+        const module = modules.get(path);
+        if (module) {
+            declaration(path, bytes, module);
+            modules.delete(path);
+        }
         if (shared.has(dest)) continue;
-        if (native && modules.has(path)) await platform(dest, posix.basename(path));
+        if (native && module) await platform(dest, posix.basename(path));
         else {
             add(dest, bytes);
-            if (modules.has(path)) links.add(dest.slice(0,-3));
+            if (module) links.add(dest);
         }
     }
-    const target = [];
-    await targetSources(root, (path, bytes, external) => target.push([path, bytes, external != null]), () => {});
-    for (const [path, bytes, external] of target) {
+    if (modules.size) throw new Error("Missing portable source " + modules.keys().next().value);
+    await targetSources(root, (path, bytes, external) => {
+        if (external != null) declaration(path, bytes, external);
         const dest = "backend/" + path;
-        if (shared.has(dest)) continue;
+        if (shared.has(dest)) return;
         add(dest, bytes);
-        if (external) links.add(dest.slice(0,-3));
-    }
+        if (external != null) links.add(dest);
+    }, () => {});
     for (const folder of ["command","backend/command","backend/libraries"]) {
         const base = folder === "command" ? join(host, folder) : join(root, folder.slice(8));
         for (const name of (await readdir(base,{recursive:true})).sort()) {
