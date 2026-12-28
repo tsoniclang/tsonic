@@ -22,7 +22,7 @@ A file imports only from its own folder and from the folders before it in the li
 
 ## An id knows its table
 
-All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. This is [`Id`](../../src/base/identity/id.ts):
+All rows are in tables, and a row refers to another one by its position. The type of the row is part of the type of the id. Here is [`Id`](../../src/base/identity/id.ts) with the current name `Copy` for automatic copying.
 
 ```ts
 import { Copy } from "lang:capabilities";
@@ -36,12 +36,14 @@ export class Id<Row> implements Copy {
 
 `Id<Slot>` and `Id<Place>` hold the same number and are different types, so the position of a slot cannot be used in the table of places. The type argument has no field and costs nothing in the output.
 
-[`Arena`](../../src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the value. Its `swap` installs a new value and returns the old one.
+[`Arena`](../../src/base/identity/arena.ts) gives a new id to each row that it stores. [`Table`](../../src/base/identity/table.ts) holds further facts about rows of an arena. Its `at` lends the value. Its `exchange` installs a new value and returns the old one.
 
 ```ts
-at(key: Id<Key>): borrow<Value, this> { return rowAt(this.facts, key.position); }
-exchange(this: mut<Table<Key, Value>>, key: Id<Key>, value: owned<Value>): origins<Value, this> {
-    return exchangeRow(this.facts, key.position, move(value));
+class Table<Key, Value> {
+    at(key: Id<Key>): borrow<Value, this> { return rowAt(this.facts, key.position); }
+    exchange(this: mut<Table<Key, Value>>, key: Id<Key>, value: owned<Value>): origins<Value, this> {
+        return exchangeRow(this.facts, key.position, move(value));
+    }
 }
 ```
 
@@ -76,10 +78,12 @@ A set of names without data is a class with a label and one constant for each na
 A function that may find nothing returns a type with `null`, and the caller has to test it. [`Facts.get`](../../src/flow/facts.ts) can return a fact at position zero.
 
 ```ts
-get(key: Id<K>): Id<V> | null {
-    const slot = this.slots.lookup(key.position, 0);
-    if (slot === null) return null;
-    return rowAt(this.values, slot);
+class Facts<K, V> {
+    get(key: Id<K>): Id<V> | null {
+        const slot = this.slots.lookup(key.position, 0);
+        if (slot === null) return null;
+        return rowAt(this.values, slot);
+    }
 }
 ```
 
@@ -103,7 +107,9 @@ A rule does not look for the next operation, and the walk does not know what a r
 [`Table.append`](../../src/base/identity/table.ts) borrows the table for change with `mut`. It takes the new value with `owned` and passes it to the list with `move`.
 
 ```ts
-append(this: mut<Table<Key, Value>>, value: owned<Value>): void { appendRow(this.facts, move(value)); }
+class Table<Key, Value> {
+    append(this: mut<Table<Key, Value>>, value: owned<Value>): void { appendRow(this.facts, move(value)); }
+}
 ```
 
 A trial of an overload uses the same mechanism as a branch. It works on the rows and facts of the body, and what it added is removed if the overload is not chosen.
