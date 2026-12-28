@@ -211,9 +211,9 @@ on either side of the threshold.
 | `after`, `next`, `previous`, `code` of a position | `afterText(p, y)`, `nextPlace(p)`, `previousPlace(p)`, `codeAt(p)` |
 | `parse` | `readInteger(x, low, high)`, `readWide(x, low, high)`, `readDouble`, `readSingle`, `readHalf` or `readBFloat` on x by result type |
 | `fromCode` | `textOfCode(n)` |
-| traversal | `for (const ch of text)` with `ch.codePointAt(0)` |
+| traversal | indexed scalar traversal under [§18](../lowering.md#18-characters) |
 
-`…` stands for `operation, site, start, end`. The texts of a `slice` are both checked before the order of the positions.
+`…` stands for `operation, site, start, end`. Apply [§§17–19](../lowering.md#17-positions) for proved offsets and presence. Check both texts of a `slice` before the order of the positions.
 - Implement P0 “Results” for `Join`, `builtJoin` and `Parse`. Select `showDouble`, `showSingle`, `showHalf` or `showBFloat` by source format. Use exact decimal conversion at the requested precision where JS number conversion differs. Preserve negative zero.
 - Measured for the runtime file, 200,000 texts (J7): `String(x)` 100 ns for each, the text of a `float32` 230 ns, reading a `float32` 125 ns and `Number(text)` 45 ns. The order by characters takes 27 ns for a text of 10 characters, and `<` 12 ns.
 

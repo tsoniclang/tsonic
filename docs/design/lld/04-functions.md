@@ -149,8 +149,8 @@ Use P0 “Steps of built-in calls” and “Results” for every row. [Part 2](0
 | `builtStart` | startOf |
 | `builtEnd` | endOf |
 | `builtFind` | findText with optional checked position |
-| `builtFindLast` | findLast |
-| `builtSlice` | sliceText |
+| `builtFindLast` | findLast or presence by [§19](../lowering.md#19-presence) |
+| `builtSlice` | sliceText or proved offsets by [§17](../lowering.md#17-positions) |
 | `builtOffset16` | placeIn |
 | `builtAt16` | placeAt |
 | `builtAfter` | afterText |
@@ -161,7 +161,7 @@ Use P0 “Steps of built-in calls” and “Results” for every row. [Part 2](0
 | `builtFromCode` | textOfCode |
 | `builtFromBytes` | strict decodeText |
 | `builtRegExp` | createPattern |
-| `builtTest` | test |
+| `builtTest` | reset lastIndex and call the native test |
 | `builtMatch` | search |
 | `builtMatches` | matches generator with owned inputs |
 | `builtSwap` | swap |
@@ -238,7 +238,7 @@ Read `request(loop)`. Null keeps the ordinary body and step, including calls on 
 | --- | --- | --- |
 | Element | `for (let i=0, n=s.length; i<n; ++i) { const at=i; use(s[at]) }` | array or ordinary list. For bytes use count and data. For a slice use count and `s.data[s.start+at]`. |
 | Entry | `for (const e of s.values()) { use(e.key, e.value) }` for a map, `for (const k of s) { use(k) }` for a set | e is the saved map cell. Keep it through `finally`, including on continue or break. A set's present position yields only the key. |
-| Scalar | `for (const ch of s) { const cp=ch.codePointAt(0); use(cp) }` | a supplementary character gives one uint32 |
+| Scalar | [indexed traversal](../lowering.md#18-characters) | a supplementary character gives one uint32 |
 | Produce, waits false | `for (const x of s) { use(x) }` | owned item, subject to the close rule below |
 | Produce, waits true | `for await (const x of s) { use(x) }` | owned delivery or suspension, as in part 5 |
 
@@ -293,7 +293,7 @@ Use P0 “Language faults” and “Results” with native Unicode RegExp.
 
 | Operation | Output |
 | --- | --- |
-| `r.test(t)`, `r.find(t)` | `test(r, t)`, `search(r, t, 0)` |
+| `r.test(t)`, `r.find(t)` | [reset then test](../lowering.md#20-pattern-test), `search(r, t, 0)` |
 | `r.find(t, from)` | `search(r, t, placeIn(t, from, …))` |
 | `r.findAll(t)` | `matches(r, t)`, a generator |
 | `t.replace(r, by)`, `t.replaceAll(r, by)` | `swap(t, r, by)`, `swapAll(t, r, by)`. Keep replacement text separate from a callback. With a function use `rewrite` or `rewriteAll`. |

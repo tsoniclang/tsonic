@@ -59,3 +59,19 @@ Use Node built-ins and our own code for the compiler, runtime, generated project
 Use a native Node operation first. Write a missing pure calculation once in ets and compile it for each target. If the target cannot perform the operation, use a single common library written in ets, compiled to Rust by Tsonic and delivered for Linux x64 and Apple silicon. Each fixed entry name and its boundary conditions need individual review by core, including any Node addon. Report any required handwritten Rust as a gap in ets. No C.
 
 Check the manifest and every package and dependency edge in the lock, including local links and transitive packages. List every name. Refuse unknown packages, aliases to outside packages and missing dependency information. Check local project links and the locked Microsoft package separately. List the declaration-only packages `@types/node` and `undici-types` as open entries pending the owner’s decision. Neither grants permission for executable dependencies.
+
+## 17. Positions
+
+Use a UTF-16 offset for a private position when its construction proves a scalar boundary on the same text and the only use requires that offset. A read of the same unchanged slot or equal literal text is sufficient. In particular `s.slice(s.start, s.end)` yields s. Keep evaluation of the source exactly once. A stored, escaping or foreign position, an uncertain alias or an unknown order keeps the checks in part 2. Check each text before checking the order.
+
+## 18. Characters
+
+Evaluate the traversal source once. Start an internal index at zero. Test it against the UTF-16 length. Read `s.codePointAt(i)` once and advance by two for a code point above 65535 and one otherwise. Advance before control can leave the round. A continue cannot repeat the character. Use the same checked end of traversal as for an indexed element request.
+
+## 19. Presence
+
+Use `s.includes(t)` for the sole presence test of a nested find or findLast result. Negate it for absence. Preserve an explicit starting position with a checked offset after both texts have been evaluated. Keep a position when its identity, offset or text is needed. Use P24 placement and the checked operation family. A map or pattern search is a different call.
+
+## 20. Pattern test
+
+Evaluate the pattern and text in order and keep them stable. Set `pattern.lastIndex = 0` immediately before every native `pattern.test(text)`, including after a failed search, an early return or reentry. Other searches own their offsets as specified in part 4. Preserve `dgu`, group checks, empty-match advance and the literal replacement callback.
