@@ -71,7 +71,7 @@ Match responses by sender, transaction and question. Require bounded name
 expansion, checked record lengths and exact typed field consumption. Retry
 truncated datagram replies by stream. Never publish partial answers or
 silently discard a terminal error. Keep the wire codec, records and state
-independent of platform handles. A system server list needs a host source.
+independent of platform handles. Read the system server list through the common filesystem reader.
 No external resolver state or per-field foreign calls.
 
 ## 5. Open work and verification
@@ -229,8 +229,10 @@ server choice, source addresses, attempt timeout, round count and current
 cancellation group. The program default has its own slot. Parse a complete
 replacement list before changing state. Accept numeric addresses, IPv4
 with a port and bracketed IPv6 with a port. Omitted and zero ports mean 53.
-Only an unset list consults platform:network/address.nameServers(). It
-returns the system's ordered numeric resolver endpoints. There is no
+Only an unset list reads /etc/resolv.conf via the common file reader on
+Linux and macOS. Parse nameserver fields in order, stripping comments
+and separating fields on ASCII spaces and tabs. Preserve numeric scopes.
+Ignore malformed directives. Propagate a failed read. There is no
 implicit public fallback server. Each query takes a snapshot. Cancellation
 swaps the group and wakes only its previous members outside the guard.
 An empty explicit list cannot send a request.
@@ -268,3 +270,25 @@ projects just its corresponding alternatives. No accessors by field
 number or host resolver handles. Preserve TXT chunks, binary TLSA data,
 integer TTL and record order. Keep the public node records for non-ANY
 results and project the shared answer once at the public edge.
+
+
+## 9. Errors and retirement
+
+Project the original failure at the target boundary. Add the following
+HostKind alternatives to the common report. The target preserves the
+original code as well as the kind. Never parse message text. Limit the
+policy to the operation that failed.
+
+* TooManyOpenFiles (EMFILE), SystemFileLimit (ENFILE), NoBuffers
+  (ENOBUFS) and OutOfMemory (ENOMEM) permit a short backoff before
+  retrying an accept. A listener that has retired cannot retry.
+* FamilyUnsupported (EAFNOSUPPORT) and AddressUnavailable (EADDRNOTAVAIL)
+  permit the default wildcard bind to try IPv4 after IPv6 fails.
+* ConnectionRefused (ECONNREFUSED) permits a datagram listener to
+  report the operation error and continue receiving.
+
+The executor runs a receive task in the background and the endpoint
+controls its lifetime. Use no extra source watcher. A callback can
+retire an endpoint and begin another listen. On failure after publication
+remove only that particular listener. A previous attempt must leave a
+later listener, phase and notifications alone.
