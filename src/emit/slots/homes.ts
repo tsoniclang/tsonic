@@ -1,3 +1,4 @@
+import { ExactBuilds } from "./arrays.js";
 import { Id } from "@base/identity/id";
 import type { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -89,6 +90,7 @@ function delayed(source: Source, literals: Literals): Uint32Vector {
 
 // Finds the home of every slot. An input, the error of a handler and a nested temporary have none.
 export class Homes {
+    readonly arrays: ExactBuilds;
     // One more than the block of the first mention, or zero, and the position there.
     private blocks: Uint32Vector;
     private positions: Uint32Vector;
@@ -113,6 +115,7 @@ export class Homes {
     private placed: Uint32Vector;
 
     constructor(source: Source, projection: Projection, levels: Levels, outline: Outline) {
+        this.arrays = new ExactBuilds(source);
         const code: borrow<Verified> = source.code;
         const slots = code.body.slotCount();
         this.blocks = zeros(slots);

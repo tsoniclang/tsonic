@@ -18,8 +18,8 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/c
 import { rowCount } from "@platform/list";
 import { returnsPlace, takesPlace } from "../../layout/loans/forms.js";
 import type { CallSignature } from "@core/storage/signature";
-import { MapShape, replaceable } from "../../layout/model/shape.js";
-import { type Expression, Sequence } from "../../tree/expression.js";
+import { ListShape, MapShape, replaceable } from "../../layout/model/shape.js";
+import { Assign, Element, type Expression, Sequence } from "../../tree/expression.js";
 import { create, type ExpressionId, invoke, member, nothing, reference } from "../frame/expression.js";
 import type { Growth } from "./growth.js";
 import type { Frame } from "../frame/frame.js";
@@ -181,13 +181,20 @@ function operands(frame: mut<Frame>, source: Source, operation: Call): IdList<Ex
     return move(inputs);
 }
 
-function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget, used: boolean): ExpressionId | null {
+function builtIn(frame: mut<Frame>, source: Source, id: OperationId, operation: Call, target: BuiltInTarget, used: boolean, homes: Homes): ExpressionId | null {
     const wanted: BuiltIn = target.operation;
     if (wanted.same(builtMap) || wanted.same(builtSet)) return newMap(frame, source, target.type);
     let inputs = operands(frame, source, operation);
     const first = inputs.at(0);
     if (wanted.family.same(familyMap) || is<MapShape>(source.layout.shapes.at(target.type))) return mapCall(frame, source, operation, target, inputs, used);
     if (appends(wanted)) return append(frame, source, target, inputs, takenType(source.program, source.code.body, inputAt(source, operation, 2)));
+    const index = homes.arrays.index(id);
+    if (index !== null) {
+        const shape = source.layout.shapes.at(target.type);
+        const array = is<ListShape>(shape) && shape.packed ? member(frame.link.tree, first, "data") : first;
+        const dest = frame.link.tree.expressions.add(new Element(array, frame.storage.home(index)));
+        return frame.link.tree.expressions.add(new Assign(dest, inputs.at(1)));
+    }
     if (wanted.family.same(familyList)) return listCall(frame, source, id, target, inputs, used);
     if (wanted.family.same(familyText)) return textCall(frame, source, id, target, inputs);
     if (wanted.same(builtShared)) return share(frame.link, source.layout, target.type, first);
@@ -251,7 +258,7 @@ export function call(frame: mut<Frame>, source: Source, homes: Homes, id: Operat
     }
     const result = operation.result;
     const used = result !== null && homes.read(result);
-    const value = is<BuiltInTarget>(target) ? builtIn(frame, source, id, operation, target, used) : invocation(frame, source, operation);
+    const value = is<BuiltInTarget>(target) ? builtIn(frame, source, id, operation, target, used, homes) : invocation(frame, source, operation);
     if (value === null) return;
     if (result === null || !used) {
         frame.effect(value);

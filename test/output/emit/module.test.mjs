@@ -432,3 +432,50 @@ test("indexed row initialization makes independent rows", async () => {
     assert.match(text, /rows\[i\] = new Array\(8\)\.fill\(0\)/);
     assert.doesNotMatch(text, /\.map\(/);
 });
+
+test("complete constant fills use one allocation and keep element bounds", async () => {
+    const { api, text } = await run(`
+        export function bytes(n:uint8):uint32 {
+            let xs:uint8[]=[]
+            for(let i:uint32=0;i<8;i+=1) xs.add(n)
+            return uint32(xs[7])+xs.count
+        }
+        export function numbers(n:int32):int32 {
+            let xs:int32[]=[]
+            for(let i:uint32=0;i<8;i+=1) xs.add(n)
+            return xs[7]
+        }
+        export function fixed(n:int32):int32 {
+            let xs=new int32[8]()
+            for(let i:uint32=0;i<8;i+=1) xs[i]=n+int32(i)
+            return xs[7]
+        }
+    `);
+    assert.equal(api.bytes(255), 263);
+    assert.equal(api.numbers(-12), -12);
+    assert.equal(api.fixed(5), 12);
+    assert.match(text, /new Uint8Array\(8\)/);
+    assert.equal(text.match(/new Array\(8\)/g)?.length, 2);
+    assert.doesNotMatch(text, /addByte|\.push\(|\.fill\(/);
+    assert.match(text, /bounds\(/);
+});
+
+test("observable list prefixes and incomplete array writes retain initialization", async () => {
+    const { api, text } = await run(`
+        export function prefixes():uint32 {
+            let xs:uint32[]=[]
+            for(let i:uint32=0;i<8;i+=1) xs.add(xs.count)
+            return xs[6]
+        }
+        export function partial(stop:uint32):int32 {
+            let xs=new int32[8]()
+            for(let i:uint32=0;i<8;i+=1) { if(i===stop) continue; xs[i]=9 }
+            return xs[7]
+        }
+    `);
+    assert.equal(api.prefixes(), 6);
+    assert.equal(api.partial(7), 0);
+    assert.equal(api.partial(1), 9);
+    assert.match(text, /\.push\(/);
+    assert.match(text, /\.fill\(0\)/);
+});
