@@ -149,23 +149,35 @@ Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, t
 
 ## 6. How the command is built
 
-- `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `libraries/tool`, with one file for each platform, and in `platform`.
+- `src`, `libraries` and `command` are written in Tsonic. Code outside of the language is only in `libraries/tool`, with one file for each platform.
 - Node hosts the bootstrap command. Exercise the same command inputs with the native executable when supplied.
 - Run `npm run build -- --runtime` in the backend before staging the bootstrap command. This builds the JavaScript API first and then its runtime. If `dist/compiler/platform.mjs` is missing, `command-package.mjs` names this command and stops before creating the destination.
 - **The native command.** `scripts/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME NODE_RUST` to stage that inventory, the Rust platform sources, native tool bindings and the two local dependencies. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
 - **Comparison.** For `test/self/self.test.mjs` set `TSONIC_RUST_COMMAND` to the bootstrap entry, `TSONIC_RUST_NATIVE` to the executable and `TSONIC_RUST_GENERATIONS` to a JSON array of the three distinct `out/rust` directories in build order. An absent prerequisite skips its comparison. A skipped comparison supplies no release evidence.
-- **`platform`** has for Rust what the shared compiler and `src` declare and leave to the platform. Write portable operations in Tsonic and platform bindings in Rust.
+For the native command only, scripts/native-command.mjs asks shared
+part 10 for selfBuildSources("utf8"). Stage each returned source at
+its supplied path with the path translation of scripts/command-package.mjs
+and no rules. This replaces the seed declarations for strings, IEEE
+conversion, Wide and formatting, and adds the UTF-8 unit operations.
+Keep NumericBits from the shared sources. The Node bootstrap uses the
+original seed. Never mix the two sets of compiler platform modules.
 
-| File of `platform` | In Tsonic | Native |
-| --- | --- | --- |
-| `core`, `words`, `choice`, `list`, `names`, `unicode`, `input`, `backend/bytes` | everything | |
-| `utf8` | everything: `string.fromBytes` | |
-| `strings` | | a unit is a byte. A position inside of a character is none. |
-| `ieee` | the pair of words | `to_bits`, `from_bits` |
-| `wide` | the pair of words | whole numbers of any size: a sign and a `Vec<u32>`, the lowest word first; division is the one of Knuth (volume 2, 4.3.1, algorithm D) |
-| `backend/format` | | implement the four functions of shared part 10. Print integral words exactly. For binaryDigits widen a single exactly to the bootstrap number, then use runtime number_text::show. A decimal tie such as 1000000000000000.25 ends in .2 on both hosts. The Rust printer keeps float bits. |
+In platform/bitcast.ts import f32 and f64 from std::primitive.
+Implement bits32, bits64, floatFrom32 and floatFrom64 with their
+ordinary to_bits and from_bits operations at the same width. Stage
+the file as frontend/platform/bitcast.ts. Keep core, words, choice,
+list, names, unicode, input, utf8 and backend/bytes in Tsonic.
+A text unit on this host is one UTF-8 byte. Use the shared at8 and
+offset8 operations including the end boundary. Validate file input
+before interpreting bytes as text.
 
-- Use part 0 `site` and `position`. Keep UTF-16 offsets. Add one to lines and columns for display only.
+In test/architecture/dependencies.test.mjs compare the five staged
+modules with the placed shared bodies. Check the bit conversions,
+absence of superseded native files and rules, and the unchanged
+seed. Update the exact native inventory in test/architecture/native.test.mjs
+when retiring the former implementations. Check both widths through
+the installed reader with signed zero and nontrivial finite values.
+
 - **Size.** Build the native command as one crate. Record peak resident memory for the largest process and for the whole build, together with time and generated size. If the distribution build exceeds 4 GB, identify excessive emitted forms first. Consider a division along acyclic dependencies only after measuring the corrected output.
 
 ### Distribution

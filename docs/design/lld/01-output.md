@@ -229,28 +229,17 @@ Each folder holds at most 20 units directly, preferably 15. A source, native imp
     compiler/
       target.d.ts             the declarations of what src/index.ts exports, for a caller in JavaScript
     platform/                 what the shared compiler leaves to the platform, for Rust (part 7, section 6)
+      bitcast.ts              exact word and float conversions through std::primitive
       choice.ts               one of two values
       core.ts                 failures of the compiler itself
-      ieee.ts                 the bits of a float
-      ieee.rs                 its native file
-      ieee.rules.json         the statements about it
       input.ts                the bytes of a file
       list.ts                 a list with rows
       names.ts                numbers for texts
-      strings.ts              units and characters of a text
-      strings.rs              its native file
-      strings.rules.json      the statements about it
       unicode.ts              building a text
       utf8.ts                 a text from bytes
-      wide.ts                 whole numbers of any size
-      wide.rs                 its native file
-      wide.rules.json         the statements about it
       words.ts                a hash of two words
       backend/                the modules that implement declarations of this backend
         bytes.ts                an input of the compiler from the bytes of a file
-        format.ts               numbers as text
-        format.rs               its native file
-        format.rules.json       the statements about it
     scripts/                  building with the released compiler
       binaries.mjs            stage the native command and npm platform packages from the launcher table
       build.mjs               builds dist
