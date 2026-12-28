@@ -50,6 +50,12 @@ const remaining = [
 
 // LLD 16. Each row names a path, core team decision, measurements and shared tests.
 checkTargetFiles(root, [
+    ...["js"].flatMap(target => ["digest", "mac", "derive"].map(module => ({
+        path: `common/src/hash/${module}.${target}.ts`,
+        decision: "Core 2026-12-28 A-2493. Use the host for whole inputs and keep reusable state common.",
+        measurements: "LLD-crypto §9. Compare SHA-256 on 64,000,000 bytes. No state escapes the call.",
+        tests: "test/contracts/common/hash.ts"
+    }))),
     ...["js", "csharp"].map(target => ({
         path: `common/src/hash/equal.${target}.ts`,
         decision: "Core 2026-12-28 A-2483 and Claude 282. Select the host byte comparison independently of Engine.",
