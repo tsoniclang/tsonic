@@ -11,6 +11,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/reads/construction | Prove complete first stores in block order | Grouping native arguments |
 | program/reads/chain | Prove a common observation and distinct alternatives of consecutive choices | Native case labels or jumps |
 | program/reads/text-walks | Prove the stable text of a connected set of local position holders | Native offset representation and access to another text |
+| program/reads/presence | Prove that a search result is observed only by one presence test | Choosing a native search |
 | program/reads/guard | Identify a checked loop guard at its original phase | Choosing native loop syntax |
 | program/reads/pattern | Give the symbolic intervals and destinations of an UnpackList | Choosing the storage of a gap |
 | program/targets/selection/selection | Resolve entry requests and construct one selection | Choosing the public platform facade |
@@ -22,7 +23,7 @@ Apply [part 0](program/checked-program.md#6-verified-bodies) throughout. Exact r
 | program/targets/selection/executor | Check the loop entries, port and callback types for the generated driver | Running the loop or generating adapter bodies |
 | program/targets/selection/cycles | Follow runtime requests through ordinary demand and return the first cycle | Forbidding ordinary recursion |
 | program/rows/demand | Represent demand and index membership by checked identity | Deciding reachability |
-| program/targets/dispatch | Index the selected suppliers of function values and interface requirements for all caller queries | Classifying failures or task starts |
+| program/targets/selection/dispatch | Index the selected suppliers of function values and interface requirements for all caller queries | Classifying failures or task starts |
 | program/targets/selection/ends | Prove environment-free function types and settle their effect on release work in the selected output | Erasing explicit native storage or changing the verified program |
 | program/targets/selection/failures | Settle entry failure for one selection from the checked dependencies and deliveries | Checking source or planning cleanup |
 | program/targets/callers | Propagate task starts and marked uses to callers of selected code, calls through values and ends | Selecting entries |

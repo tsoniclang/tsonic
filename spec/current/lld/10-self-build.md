@@ -44,6 +44,7 @@ No stage of the compiler knows about the self build. There is no option and no b
 | platform/self/units8 | Map a byte position to a character boundary and back | Text algorithms |
 | platform/self/units16 | Map a UTF-16 position to a character boundary and back | Text algorithms |
 | platform/self/ieee | Pack and unpack the two words of a floating-point value | Reinterpreting machine bits |
+| platform/self/wide | Exact signed arithmetic using a normalized magnitude of 32-bit words | Selecting numeric conversions |
 | platform/self/format | Format a source literal from its exact words | Choosing a target's syntax |
 | `bootstrap/catalog.mjs` | compiles `src/platform/catalog.ts` before everything else | |
 | `bootstrap/project.mjs` | the frontend as a project: files, roots, limits, findings as text | write files |
@@ -88,7 +89,9 @@ Until the update, both sets of sources use only forms the seed accepts. For exam
 
 **Compiler host sources.** The seed still checks the portable bodies against the reviewed host declarations. The current compiler can compile the implementations of those declarations in a self-build. Keep them in `src/platform/self`. This source does not change the declarations or require a new feature of the seed. Compare generation 2 and generation 3 with identical host inputs. Reject a second copy of an implementation in a backend.
 
-`selfBuildSources(encoding)` in `bootstrap/target-sources.mjs` returns the package paths and Tsonic source texts for the current compiler. Place `strings`, `units` and `ieee` in `frontend/platform` and `format` in `backend/src/platform`. Apply the normal import mapping. The host supplies the encoding, `utf8` or `utf16`, independently of the output target. Select `units8` or `units16` once. A unit in a UTF-8 host is one byte and in a UTF-16 host one code unit. Reject interior boundaries for indexing and slicing. A search beginning inside a character starts at the next boundary. An empty needle has no search result. Check incoming text at the host boundary before using the algorithms on Tsonic strings.
+Store the magnitude of a `Wide` least significant word first. Zero has no words and no sign. Preserve the arithmetic of part 7, including signed division towards zero, remainder of the dividend’s sign and arithmetic right shift. Compare results with an independent integer implementation across word boundaries, including correction of an estimated quotient and conversion to explicit widths.
+
+`selfBuildSources(encoding)` in `bootstrap/target-sources.mjs` returns the package paths and Tsonic source texts for the current compiler. Place `strings`, `units`, `ieee` and `wide` in `frontend/platform` and `format` in `backend/src/platform`. Apply the normal import mapping. The host supplies the encoding, `utf8` or `utf16`, independently of the output target. Select `units8` or `units16` once. A unit in a UTF-8 host is one byte and in a UTF-16 host one code unit. Reject interior boundaries for indexing and slicing. A search beginning inside a character starts at the next boundary. An empty needle has no search result. Check incoming text at the host boundary before using the algorithms on Tsonic strings.
 
 The host supplies `frontend/platform/bitcast.ts` with the ordinary platform operations `bits32(float32): uint32`, `bits64(float64): uint64`, `floatFrom32(uint32): float32` and `floatFrom64(uint64): float64`. Preserve the bit pattern, including signed zero. Only the host knows the platform's operation. The shared formatter widens single precision after decoding. Interpret a signed word in two's complement. No formatter chooses a spelling by examining the target name.
 

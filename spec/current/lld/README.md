@@ -66,7 +66,7 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | Folder | Owns | May import | Public files | Private files | Parts | Tests |
 | --- | --- | --- | --- | --- | --- | --- |
 | platform | Supplies the portable host vocabulary and the catalog used at bootstrap | — | bits catalog text vocabulary | — | 01 10 | platform |
-| platform/self | Compiler implementations compiled by the current compiler in a self-build | platform | — | strings units8 units16 ieee format | 10 | platform |
+| platform/self | Compiler implementations compiled by the current compiler in a self-build | — | — | strings units8 units16 ieee format wide | 10 | platform |
 | base/identity | Allocates and indexes typed identities and their sets | — | arena id list pair-index sets table uint32-vector | — | 01 | model |
 | base/order | Orders graphs and work lists, detects cycles and tracks ranges | identity | circles graph order range stack | — | 01 | model |
 | base/text | Counts and compares text, digits, offsets and scalar rows | identity | digits scalar-rows text-index text-order units | — | 01 | types |
@@ -89,11 +89,11 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | types/builtins | Determines the signature and possible failure of an operation on a type | domains rows | faults open-numbers operations | — | 01 08 | types |
 | types/formation | Checks bounds and interns closed and open types including quotations | builtins domains rows | bounds formation quotations static | — | 01 22 | types |
 | types/relations | Determines how a type changes or compares under a supplied binding | builtins domains formation rows | keys origin-projection patterns relations requirements substitution type-text | — | 01 | types |
-| signatures/inputs | Determines which values and loans a declaration accepts | — | external inputs kinds loan-contents numeric-bounds origin-paths origins static supply type-syntax | — | 01 14 | signatures |
-| signatures/types | Resolves the declared types needed before a signature can be published | inputs | annotations ast-types capabilities categories publication results storage threads | computed named-types ranges requests | 01 14 20 22 23 | signatures |
+| signatures/inputs | Determines which values and loans a declaration accepts | — | categories external inputs kinds loan-contents numeric-bounds origin-paths origins runtime static supply type-syntax | — | 01 14 | signatures |
+| signatures/types | Resolves the declared types needed before a signature can be published | inputs | annotations ast-types capabilities publication results storage threads | computed named-types ranges requests | 01 20 22 23 | signatures |
 | signatures/contracts | Completes the callable contract of each declaration | inputs types | applications completed contracts defaults interfaces overloads | — | 01 | signatures |
-| signatures/relations | Checks a completed signature against the guarantees of its declaration or counterpart | contracts inputs types | constructor-bounds counterpart crossing declared-text form growth places provided releases shape-bounds shapes | — | 01 08 13 14 20 | signatures |
-| signatures/descriptions | Determines the order and callback obligations of foreign descriptions | contracts relations types | callbacks described | described-order | 14 22 | signatures |
+| signatures/relations | Checks a completed signature against the guarantees of its declaration or counterpart | contracts inputs types | constructor-bounds counterpart crossing declared-text form growth places portable provided releases shape-bounds shapes | — | 01 08 13 14 20 | signatures |
+| signatures/descriptions | Determines the order and callback obligations of foreign descriptions | contracts inputs relations types | callbacks described | described-order | 14 22 | signatures |
 | signatures/headers | Drives header collection and provides specialized signatures | contracts descriptions inputs relations types | headers specialize | applied | 01 05 14 | signatures |
 | flow | Propagates path facts through branches, regions and joins | — | deltas facts paths regions routes seeds | — | 02 03 08 | verify |
 | typing/rows | Defines the typed representation of one body before lowering | — | body bounds expressions field-rows known locals offers returned statements targets | paths | 02 04 05 07 20 | program/typing |
@@ -131,20 +131,20 @@ The parts give the owner of each file in a row beginning with its path below `sr
 | evaluate/state | Maintains the state and resource consumption of a running evaluation | — | account activity constants frame location machine memory outcome source value | entries flags | 07 | evaluate/client |
 | evaluate/operations | Computes an operation result from the values held by the interpreter | state | build compute computed describe lists maps parts texts transfer | digits letter-rows letters | 07 20 22 23 | evaluate |
 | evaluate/control | Determines the next operation and unwinds a completed or failing call | operations state | result run | call control release | 07 | evaluate |
-| program/rows | Defines the data of a closed program and how its bodies are addressed | — | attributes body-list boundary demand externals intact kernel-checks kernels made operands order outline program | — | 00 02 09 23 24 25 27 | program/entry |
+| program/rows | Defines the data of a closed program and how its bodies are addressed | — | attributes body-list boundary demand externals function-source intact kernel-checks kernels made operands order outline program | — | 00 02 09 23 24 25 27 | program/entry |
 | program/projection | Interprets a choice in a template under a particular application | rows | answers applications decisions deliveries | — | 05 07 | program |
 | program/types | Calculates layouts and type contents used by the closed program | projection rows | contents declarations layouts outside placement public-names type-contents type-text | — | 00 02 03 09 24 | program |
-| program/targets | Determines which operations and storage a target must retain | rows targets/selection types | refusal releasing reliances shared-owners supply | callers | 09 24 | program/ownership |
-| program/targets/selection | Select entries and close their demands over checked rows | loans rows types | cycles demand providers selection storage | — | 24 | program/ownership |
-| program/targets/control | Projects required work and destinations and proves where frames may live | rows | cases exits flags frames ready regions releases stays | — | 24 | program/ownership |
-| program/reads | Projects slot access, deferred reads, construction runs and list intervals | rows types | chain construction guard nesting pattern | late-reads read-rule slot-access | 00 24 | program |
+| program/targets | Determines which operations and storage a target must retain | rows targets/control targets/selection types | refusal releasing reliances shared-owners supply | callers | 09 24 | program/ownership |
+| program/targets/selection | Select entries and close their demands over checked rows | loans rows types | cycles demand dispatch ends executor failure providers selection storage wait | failures | 24 | program/ownership |
+| program/targets/control | Projects required work and destinations and proves where frames may live | rows targets/selection | cases exits flags frames ready regions releases stays | — | 24 | program/ownership |
+| program/reads | Projects slot access, deferred reads, construction runs and list intervals | rows types | chain construction guard nesting pattern text-walks | late-reads presence read-rule slot-access | 00 24 | program |
 | program/loans | Projects loan positions, referents and dependencies through the closed bodies | projection reads rows types | flow nodes promises sources table | place positions scan | 00 03 | program/ownership |
 | program/applications | Reserves each needed instance and resolves its concrete call targets | loans projection rows types | demand entries instantiate pending requirements sites targets translation | — | 02 04 05 | program/entry |
 | program/templates | Determines which bodies and inputs have to be ready to check a template | applications projection rows targets | bonds dependencies groups initializers needs remaining requests templates | sources | 02 05 06 07 09 | program |
-| program/search | Discovers the bodies and generated functions required by each entry | applications projection rows templates types | activations bodies waiting walk | search | 02 05 07 23 | program |
+| program/search | Discovers the bodies and generated functions required by each entry | applications projection rows templates types | activations bodies waiting walk | search workers | 02 05 07 09 23 | program |
 | program/evaluation | Evaluates required expressions in a private program and attributes each failure to its request | applications projection rows search templates types | constants outcomes prerequisites | evaluation fixed-values fragments private values | 07 13 | program |
 | program/assembly | Produces the closed program after all required bodies have been checked | applications evaluation projection rows search templates types | compile | arguments attributes bounds device features functions kernels references rounds storage subjects uniformity validation | 02 23 25 27 | program/entry |
-| project | Collects project inputs, descriptions and source requests before checking | — | check input-data project wanted | collection descriptions input places platform system | 01 02 13 14 | project |
+| project | Collects project inputs, descriptions and source requests before checking | — | check input-data project wanted | collection descriptions input places system | 01 02 13 14 | project |
 | public | Projects internal results into public interface rows | — | check diagnostic issue limit program wanted | — | 11 | public |
 | . | Exposes the entry functions of the compiler to its host | — | index | — | 11 | public |
 

@@ -337,7 +337,7 @@ Its release cannot run a hook or fail.
 the fields, independently of any copy claim. Identity and release hooks
 give CAP02. A stored loan or a field that is not plain gives CAP03 at its
 type with the claim as the related site. For an external class,
-`signatures/types/categories` also requires a device value without encoding
+`signatures/inputs/categories` also requires a device value without encoding
 and plain bounds on every nonstatic parameter. A mismatch gives EXTERNAL02.
 Applications, calls and type constructor entries use the same argument
 check. Matching a method forbids adding the bound and comparing two

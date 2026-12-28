@@ -405,6 +405,7 @@ For .NET the user creates the application or library project and includes the ge
 | names/bindings/ambient | the ambient modules of each package, and what one can offer for a name | looking into a module |
 | names/modules/ambient-names | a name that a file and its explicit imports do not explain | the order of the look-up |
 | names/declarations/outline | which imports of a file for all targets a header uses | resolving a name |
+| signatures/relations/portable | Check every common export for a portable signature | Choosing replacements |
 | signatures/relations/form | compares a file of a target with the file for all targets | choosing the file, values |
 | signatures/relations/counterpart | the type in the file of the target that corresponds to a type of the other file | what has to be the same |
 | program/evaluation/fixed-values | whether two computed constants are the same | computing them |
