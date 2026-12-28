@@ -1,4 +1,4 @@
-import type { bfloat16 } from "lang:numbers";
+import { bfloat16 } from "lang:numbers";
 import { Position, start } from "../text/positions";
 import { Natural } from "./natural";
 import { Ratio } from "./ratio";
