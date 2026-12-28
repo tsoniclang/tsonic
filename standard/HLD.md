@@ -1,6 +1,6 @@
 # Standard libraries for the native targets
 
-The package `@tsonic/globals-native` supplies `js:` from `standard/js`. The package `@tsonic/node-native` supplies `node:` from `standard/node`. Each supports C#, Rust and Mojo. The JavaScript providers remain separate. An application installs one provider of each prefix for its target. Its imports keep their spelling. The JavaScript library contracts and common observable cases define the public forms.
+The package `@tsonic/globals-native` supplies `js:` from `globals-native`. The package `@tsonic/node-native` supplies `node:` from `node-native`. Each supports C#, Rust and Mojo. The JavaScript providers remain separate. An application installs one provider of each prefix for its target. Its imports keep their spelling. The JavaScript library contracts and common observable cases define the public forms.
 
 ## Source ownership
 
@@ -27,4 +27,8 @@ Use one version of the private parts for runtime and libraries. Resolve and comp
 
 ## JavaScript packages
 
-The libraries repository also owns `standard/globals-js` and `standard/node-js`. Each directory contains the whole package. Transfer the tracked tree unchanged from a named commit, verify its Git tree identity and then adjust packaging and checks separately. Keep its published name. Place observable cases for each operation once under `standard/test` and use them from all supporting targets. Keep installation and platform-specific cases with their providers.
+The libraries repository also owns `globals-js` and `node-js`. Each directory contains the whole package. Transfer the tracked tree unchanged from a named commit, verify its Git tree identity and then adjust packaging and checks separately. Keep its published name. Place observable cases for each operation once under `test/contracts` and use them from all supporting targets. Keep installation and platform-specific cases with their providers.
+
+## Repository layout
+
+Place each provider directly under libs using the unscoped package name. Keep shared runtime and library sources under `common`. Place the design in `common/HLD.md` and `common/LLD.md`. Move each tree intact before adjusting relative paths. Keep the native source check under the repository's test directory.
