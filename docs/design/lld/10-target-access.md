@@ -112,11 +112,9 @@ The provider in `libs/simd` stores each closed Packed value
 in a generated inline array of the scalar type. The CLR type parameter
 supplies the storage layout. The constructor and each instance call take
 the unsigned width as their final argument. Zero lanes have an empty
-marker and perform no accesses. Widths above 4096 bytes use nint for the provider storage
-argument and one native immutable block with an atomic count preceding
-the contiguous lane bytes. Read, store and arithmetic operate on the lane
-region. A copy adds a claim. A physical end drops it and the last frees
-the block. Use the physical element policy below for a pointer to a vector. Keep counted descriptors out of untyped byte copies.
+marker and perform no accesses. A wider value uses a managed array
+when it exceeds the inline budget of part 2. Keep immutable backing
+private. A physical copy shares it and a write produces a new value.
 Instruction selection belongs to the SIMD package in libs/simd/docs/design.md.
 Use the same ABI for direct Vector128, Vector256 and Vector512 arithmetic
 on matching inline shapes, multiple blocks, scalar tails and scalar fallback.
@@ -154,6 +152,12 @@ must never return an address to be freed by ordinary generated code. Unfilled el
 unreadable until initialized and any managed reference starts clear.
 Check the extent before exposing a result. Use the same conversion for
 all suppliers with that contract. Do not infer the adapter by name.
+
+The storage argument for a retained generic array input is Memory<T>.
+Use the inline width type for by-value inline rows. A new owned buffer
+arrives as T[] and becomes the managed backing after checking the extent.
+Supply ordinary typed static method groups for element copy and release
+where a provider owns nontrivial elements. Never take their addresses.
 
 The pointer package owns physical address arithmetic and any native
 element operations. Use its typed handle for an explicit raw allocation.

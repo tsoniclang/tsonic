@@ -167,6 +167,12 @@ Part 10 covers empty claims and unfilled payload bytes.
   extent. Unknown retention uses that general form. Preserve this choice
   through every member of a representation group. A zero extent has
   no element and no InlineArray attribute.
+  Store the inline value directly in the fixed row. Generate static
+  span projections on its width type taking the actual row by ref
+  or in. Index the inline field itself for element projections. Use
+  the original cell for a retained projection if the containing object
+  already owns the entire row. A row requiring a separate lasting
+  slice uses the managed backing. A zero row projects an empty span.
   Keep one owner and track the live range during construction and
   unpacking. Nested rows have independent storage. The first extent is
   outermost. Use ArrayFill and the closed zero rules, including absence.

@@ -84,6 +84,17 @@ Never combine alternatives into an invented alias or permission.
    its uses. Each crossing carries its evaluated path, creator, cursor
    and live parts. Part 5 owns timing.
 
+A synchronous public slice of an exact scalar enters as Span or
+ReadOnlySpan. Trace its uses through copies, reborrows, windows,
+arguments, returns and dispatch parameters. Choose the CLR span at
+these slots with mutability from the checked access. Other inputs
+to a join may project their own managed memory for the interval.
+Apply bounds once at the selected operation. A span has no storage
+in a managed object, generic cell, captured environment or suspended
+frame. Propagate any conflicting requirement back to the offending
+public input and apply rule 4. No span becomes Memory by copying.
+The same projection serves an inline row's call-only interval.
+
 The physical selection in `emit/slots/retained` uses one node per
 emitted slot and one per dispatch parameter. Seed retained uses in
 the checked output, connect each retained binding to its source and a

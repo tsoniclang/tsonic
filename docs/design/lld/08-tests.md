@@ -453,14 +453,8 @@ and comments in emitted C#. Check qualified, escaped, aliased and static
 imports. Include negative controls for each forbidden family. A package
 decision never widens this ordinary-output boundary.
 
-During replacement keep an exact inventory of existing offending source
-lines in `test/architecture/remaining.tsv`. Match file and full trimmed line
-with multiplicity. Fail on additions or stale entries. An inventory entry
-records existing debt only. It cannot approve any new use. Check output
-independently as soon as its producing templates are clean. Require an
-empty inventory before the managed target is complete. At that point
-remove the staging inventory and its comparison code. Recheck ordinary
-projects with compiler unsafe support disabled.
+Require zero forbidden sites in templates and generated output.
+Recheck ordinary projects with compiler unsafe support disabled.
 
 ## Private platform and self-build
 

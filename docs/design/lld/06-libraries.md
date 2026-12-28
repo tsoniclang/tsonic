@@ -400,13 +400,12 @@ its checked thread rule even for a synchronous post. No emitter nodes.
 
 * An exported method is a public static C# method in the generated library,
   identified by module and name in the manifest. Inputs are checked for null,
-  valid text, ownership and bounds before entry. Synchronous borrowed spans
-  stay fixed for the call. Reject exposed loans without a verifiable C#
-  lifetime, generated-private types, unknown ownership of retained callbacks,
-  unsupported open signatures and exports that cannot maintain thread
-  affinity. Return `Task` for a waiting entry with no result or `Task<T>` for a
-  waiting entry giving `T`, under part 5. Only final
-  success transfers an owned result to its caller. A program error crosses
+  valid text, ownership and bounds before entry. Borrow spans under
+  part 3 §3. Reject loans without a verifiable CLR lifetime, private
+  generated types, unknown ownership of retained callbacks, unsupported
+  open signatures and exports that cannot maintain thread affinity.
+  A waiting entry returns Task or Task<T> under part 5. Transfer its
+  result only on final success. A program error crosses
   as an exception with the whole message under part 3.
 
 ### Export identity and internal roots
@@ -591,14 +590,11 @@ use the selected metadata signature.
 Use `External.declaringClass` for a static member even if that class has no closed layout. A receiver denotes an instance method and `constructs()` denotes a constructor. The overload index comes from the complete source family and can identify a refusal. C# methods retain their common name. Select the member by the closed argument types and passing modes. Never renumber the family from reached applications or parse an opaque rules id.
 
 ### Owner delivery and optional callback arguments
-
-Keep the disposal duty until adoption. A detached recipient disposes a late result once.
-After adoption Foreign.End detaches the handle before Dispose and captures its exception as Fault for the checked end.
-Adoption errors clean up the native value. A returned CLR array of
-owners transfers each element into the checked list policy. On failure
-release the imported prefix and dispose the unclaimed suffix. For `cb(s,t)`
-protect any ownership obligations through handoff. Preserve optional
-text presence separately from its range.
+Keep disposal until adoption. A detached recipient disposes a late result once.
+Foreign.End detaches before Dispose and captures its exception as Fault.
+Clean up failed adoptions. For an array of owners release the imported prefix
+and dispose the unclaimed suffix. For cb(s,t) protect ownership through handoff.
+Preserve optional text presence independently of its value, including empty text.
 
 ## Native address lifetime
 Only a package may pin its actual buffer for a synchronous ABI call. Check width, extent, alignment, encoding, signed limits, callback lifetime, ownership and matching release. Preserve cleanup and writebacks on both exits. Package code owns any required static NativeAOT entry. Generated callers pass typed values, spans or managed references.
