@@ -91,13 +91,17 @@ proof dispatch through the job. A public task owns its outcome.
 Use FrameDelivery for a parked operation. Consume exactly one registration and apply that start's changes once.
 Use the original edge directly if ready. Never run Suspend merely to
 read its delivery table. Only Produce with waits can suspend at Advance.
-For `await f(n)` a direct call can return a plain result to its adjacent
-wait when the entire callee completes synchronously. Start with bodies
-without a wait. Admit a caller only when all its waits use such calls.
-Require a single immediate take, no intervening work or change on close,
-no iterator, capture or escaping result storage. A failed result enters
-the wait's failure path. Keep the Job wrapper for every stored call and
-for cycles without this proof.
+For `await f(n)` use part 24 §6 once per program. Pass the checked
+body and Await id to `ready(program, bodies).at(body, wait)`. Its call
+id and callee are the sole completion proof. A missing answer keeps the
+wait. The .NET runner resumes an already completed child inline, including
+each nested wait when requiresInlineResume is true. Preserve an outer
+scheduling turn whenever the runner can yield there. Keep the original
+wait for any intervening CLR action, retained transfer, live close arm
+or incompatible callee ABI. For a direct result, the call occupies its
+original evaluation position and a failure enters the wait's failure path.
+Keep the Job entry for any call used as a task. A CLR implementation
+without the direct result entry must use that Job entry everywhere.
 For any wait inside a traversal store each live source and its progress
 in the frame. Save current positions separately with LivePlace.indices,
 their paths and backing for both continuation and disposal. Restore outer

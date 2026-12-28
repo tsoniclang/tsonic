@@ -284,6 +284,14 @@ files. Keep diagnostics for user and supplier fields enabled.
 
 ## 9. Loops over values
 
+Use `guard(code, nesting, loop)` from part 24 §5 for an ordinary loop.
+Only its scope, choice, exit and phase can supply a while or do guard.
+Consume the expression at the original leading or trailing test. Retain
+the step on continue and the checked exit on break. Keep an explicit
+test and transfer when the CLR needs statements to preserve evaluation,
+cleanup or fault mapping. An empty printed else is omitted only after
+all actions on the false edge have been emitted and found empty.
+
 `emit/control/iteration.ts` writes the loop from the checked operation.
 `request(loop)` selects the traversal. Null uses the ordinary
 Loop body and step. Otherwise use the indicated Advance and its Item.

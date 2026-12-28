@@ -180,7 +180,13 @@ Part 10 covers empty claims and unfilled payload bytes.
 
 ## 6. Lists and slices
 
-Follow the storage group in [Forms in C#](../lowering.md). Use the same element policy in all containers.
+Follow the storage group in [Forms in C#](../lowering.md). Query
+`storage(program, selected)` once. For each list slot use
+`needs(group(selected.loans.nodes.slot(body, slot)))` from part 24 §3.
+Null selects array and count. Every owner of a group uses one layout.
+Pass a synchronous unretained read input by ReadOnlySpan over that layout.
+A visible item end or independent item copy uses the checked policy.
+Use the same element policy in all containers.
 Plain elements, including text, require no release operation.
 For a move-only class or record use one closed `M0.Rn` per payload
 identity shared by list, map, mutex and shared storage. Its `End` runs the
