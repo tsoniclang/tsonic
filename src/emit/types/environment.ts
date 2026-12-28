@@ -47,6 +47,6 @@ export function environment(tree: mut<Tree>, forms: Forms, id: ClosureId): boole
     }
     const run = tree.types.run(fields);
     const block = tree.block(actions);
-    tree.items.add(new Struct(environmentName(id), run, new StructForm(new CopyForm(false, false), false, null, false), new Cleanup(block, true, recursive), null));
+    tree.items.add(new Struct(environmentName(id), run, new StructForm(new CopyForm(false, false), false, null, false), forms.layout.environments.reference(forms.layout.selection.bodies.closure(id)) ? null : new Cleanup(block, true, recursive), null));
     return true;
 }

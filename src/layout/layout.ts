@@ -10,6 +10,8 @@ import { type List, rowAt, rowCount } from "@platform/list";
 import { Id } from "@base/identity/id";
 import { is, move, type mut, type origins, type borrow, type owned, type uint32 } from "@platform/core";
 import { Callers, type Reached } from "@program/targets/callers";
+import { Environments } from "./environment.js";
+import { ArrowForm } from "../tree/type.js";
 import { Rounds } from "./rounds.js";
 import { Frames } from "@program/targets/control/frames";
 import { SharedOwners } from "@program/targets/shared-owners";
@@ -119,6 +121,10 @@ export class Layout {
     readonly frames: Frames;
     readonly immediate: ReadyTasks;
     readonly owners: SharedOwners;
+    environments: Environments;
+    arrow(program: Program, type: TypeId): ArrowForm {
+        return new ArrowForm(this.plainArrow(program, type), this.environments.typed(type));
+    }
     readonly releasing: origins<Releasing, selection>;
 
     constructor(program: Program, attributes: owned<List<Mark>>, context: EntryContext, selection: Selection, fields: owned<List<FieldName>>) {
@@ -148,6 +154,7 @@ export class Layout {
         this.rounds = new Rounds(program, selection, frames, context.iterators);
         this.frames = move(frames);
         this.owners = new SharedOwners(program, selection);
+        this.environments = new Environments(program, selection);
         const contents: borrow<TypeContents> = selection.contents;
         let local = zeros(program.types.count());
         let native = zeros(program.types.count());

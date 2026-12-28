@@ -1,3 +1,4 @@
+import { adapterInputs, adapterEnd } from "./types.js";
 import { addressEnd, addressStart, slotStart, slotEnd, runtimeExpression } from "./runtime.js";
 import { iteratorStart, iteratorStep, iteratorEnd, acknowledgedCall, nativeError, nativePath } from "./foreign.js";
 import type { Id } from "@base/identity/id";
@@ -316,46 +317,35 @@ function remap(out: mut<Writer>, tree: Tree, row: Remap): void {
     out.text("})");
 }
 function functionValue(out: mut<Writer>, tree: Tree, row: FunctionValue, capture: Captured | null): void {
-    out.text("unsafe { ");
+    const typed = row.form.typed;
+    if (!typed) out.text("unsafe { ");
     out.text(row.alias);
-    if (capture === null) out.text("::plain(");
+    if (capture === null) out.text(typed ? "::Plain(" : "::plain(");
     else {
         const local = capture.local;
-        if (local === null) out.text("::owned(");
+        if (typed) out.text("::new({ let environment = ");
+        else if (local === null) out.text("::owned(");
         else {
             out.text("::local(");
             out.text(binding(tree, local));
             out.text(", ");
         }
         expression(out, tree, capture.object);
-        out.text(", ");
+        if (!typed) out.text(", ");
     }
-    out.text("&tsonic_runtime::function::Code { call: |_env");
-    for (let i: uint32 = 0; i < row.count; i += 1) {
-        out.text(", a");
-        out.text(decimal(i));
-    }
-    out.text("| ");
-    if (!row.plain) openCall(out, row.effect);
+    adapterInputs(out, row, capture !== null);
+    if (!row.form.plain) openCall(out, row.effect);
     out.text(row.path);
     out.text("(");
-    if (capture !== null) out.text("_env.cast()");
+    if (capture !== null) out.text(typed ? "&environment" : "_env.cast()");
     for (let i: uint32 = 0; i < row.count; i += 1) {
         if (i !== 0 || capture !== null) out.text(", ");
         out.text("a");
         out.text(decimal(i));
     }
     out.text(")");
-    if (!row.plain) closeCall(out, row.effect);
-    out.text(", release: tsonic_runtime::function::");
-    if (capture === null) out.text("nothing");
-    else {
-        out.text(capture.local === null ? "free" : "end");
-        out.text(capture.recursive ? "_steps::<" : "::<");
-        out.text(capture.name);
-        out.text(">");
-    }
-    out.text(" }) }");
+    if (!row.form.plain) closeCall(out, row.effect);
+    adapterEnd(out, row, capture);
 }
 function callResult(out: mut<Writer>, fails: boolean | null, propagate: boolean): void {
     if (fails === null) return;
@@ -367,12 +357,12 @@ function indirect(out: mut<Writer>, tree: Tree, row: Indirect, propagate: boolea
     out.text(raw ? "{ let function = unsafe { &" : "{ let function = &");
     plain(out, tree, row.callee, true);
     if (raw) out.text(" }");
-    out.text("; unsafe { (function.call())(function.environment()");
+    out.text(row.typed ? "; function.call(" : "; unsafe { (function.call())(function.environment()");
     for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
-        out.text(", ");
+        if (!row.typed || i !== 0) out.text(", ");
         expression(out, tree, tree.expressions.item(row.inputs, i));
     }
-    out.text(") } }");
+    out.text(row.typed ? ") }" : ") } }");
     callResult(out, row.fails, propagate);
 }
 function dispatch(out: mut<Writer>, tree: Tree, row: Dispatch, propagate: boolean): void {
@@ -418,7 +408,9 @@ function rewrite(out: mut<Writer>, tree: Tree, row: Rewrite, propagate: boolean)
     expression(out, tree, tree.expressions.item(row.inputs, 2));
     out.text("; tsonic_runtime::pattern::rewrite(text, pattern, ");
     out.text(row.all ? "true" : "false");
-    out.text(row.plain ? ", |found| Ok(unsafe { (by.call())(by.environment(), found) })) }" : ", |found| unsafe { (by.call())(by.environment(), found) }) }");
+    out.text(row.form.plain ? ", |found| Ok(" : ", |found| ");
+    out.text(row.form.typed ? "by.call(found)" : "unsafe { (by.call())(by.environment(), found) }");
+    out.text(row.form.plain ? ")) }" : ") }");
     if (!row.fails) out.text(".expect(\"verified infallible replacement\")");
     else if (propagate) out.text("?");
 }

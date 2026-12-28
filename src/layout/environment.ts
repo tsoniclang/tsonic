@@ -1,8 +1,18 @@
+import { Id } from "@base/identity/id";
+import { zeros, type Uint32Vector } from "@base/identity/uint32-vector";
+import { CallableConstant, type Constant } from "@core/storage/constant";
+import type { ExternalKey } from "@core/storage/key";
+import { rowAt, rowCount } from "@platform/list";
+import type { ExecutorPlan } from "@program/targets/selection/executor";
+import type { Selection } from "@program/targets/selection/selection";
+import { CapturePart, type TypeContents } from "@program/types/type-contents";
+import { kindBoolean, kindCallable, kindTask, steps } from "@types/domains/domains";
+import { type TypeId, TypeRow } from "@types/rows/type-rows";
 import type { Body } from "@core/bodies/body";
 import type { Program } from "@program/rows/program";
 import type { Releasing } from "@program/targets/releasing";
 import type { ClosureId } from "@core/storage/key";
-import { type borrow, type uint32 } from "@platform/core";
+import { is, type mut, type borrow, type uint32 } from "@platform/core";
 import { concat, decimal } from "../platform/format.js";
 
 export function environmentName(id: ClosureId): string { return concat("Captures_", decimal(id.position)); }
@@ -14,4 +24,65 @@ export function walks(program: Program, releasing: Releasing, id: ClosureId): bo
         if (slot.content.owned() && releasing.group(slot.type) !== null) return true;
     }
     return false;
+}
+
+// All uses of one arrow share its physical layout. A native link still
+// names the runtime handle. A read scalar is a value in the Rust record.
+function typed(program: Program, selected: Selection, type: TypeId): boolean {
+    if (selected.contents.group(type) !== null) return false;
+    const result = program.types.kind(program.types.resultType(type));
+    if (result.same(kindTask) || steps(result) || program.types.resultBinding(type).count() !== 0) return false;
+    const parts: borrow<TypeContents> = selected.contents;
+    for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
+        const edge = parts.edge(cursor);
+        const path = edge.path;
+        if (!is<CapturePart>(path) || !selected.index.body(selected.bodies.closure(path.closure))) continue;
+        const form = program.closure(path.closure).form;
+        const kind = program.types.kind(edge.type);
+        const access = edge.access;
+        if (form.waits || form.yields || access === null || !access.read() || !(kind.numeric() || kind.same(kindBoolean))) return false;
+    }
+    return true;
+}
+
+export class Environments {
+    private stored: Uint32Vector;
+    private shared: Uint32Vector;
+
+    constructor(program: Program, selected: Selection) {
+        this.stored = zeros(program.types.count());
+        this.shared = zeros(selected.bodies.count);
+        for (let i: uint32 = 0; i < program.values(); i += 1) {
+            const id = new Id<Constant>(i);
+            if (!selected.index.constant(id)) continue;
+            const value = program.value(id);
+            if (is<CallableConstant>(value) && is<Id<ExternalKey>>(value.target)) this.stored.replace(value.type.position, 2);
+        }
+        for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
+            const row = rowAt(selected.demand, i);
+            const type = row.subject;
+            if (!is<Id<TypeRow>>(type) || row.reason !== "Type" || !program.types.kind(type).same(kindCallable)) continue;
+            if (!selected.outside.crosses(type)) this.include(program, selected, type);
+        }
+    }
+
+    // These incoming roots use constructors emitted in the same crate.
+    driver(this: mut<Environments>, program: Program, selected: Selection, plan: ExecutorPlan): void {
+        this.include(program, selected, plan.resumeType);
+        this.include(program, selected, plan.endType);
+        this.include(program, selected, plan.offerType);
+    }
+
+    private include(this: mut<Environments>, program: Program, selected: Selection, type: TypeId): void {
+        if (this.stored.at(type.position) !== 0 || !typed(program, selected, type)) return;
+        this.stored.replace(type.position, 1);
+        const parts: borrow<TypeContents> = selected.contents;
+        for (let cursor = parts.first(type); cursor !== 0; cursor = parts.next(cursor)) {
+            const path = parts.edge(cursor).path;
+            if (is<CapturePart>(path)) this.shared.replace(selected.bodies.closure(path.closure), 1);
+        }
+    }
+
+    typed(type: TypeId): boolean { return this.stored.at(type.position) === 1; }
+    reference(body: uint32): boolean { return this.shared.at(body) !== 0; }
 }

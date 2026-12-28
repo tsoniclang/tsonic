@@ -14,7 +14,10 @@ export function rawPlace(tree: Tree, id: Id<Expression>): boolean {
     }
     if (is<Field>(row)) return rawPlace(tree, row.object);
     if (is<Lent>(row)) return rawPlace(tree, row.value);
-    if (is<Variable>(row)) return tree.bindings.at(row.name).capture !== null;
+    if (is<Variable>(row)) {
+        const capture = tree.bindings.at(row.name).capture;
+        return capture !== null && !tree.reference(capture.receiver);
+    }
     if (is<Receiver>(row)) return row.step;
     if (is<Extract>(row)) return !row.consume;
     if (is<Element>(row)) return rawPlace(tree, row.list);

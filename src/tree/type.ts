@@ -2,6 +2,15 @@ import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
 import type { Id } from "@base/identity/id";
 
+export class ArrowForm implements ImplicitlyCopyable {
+    readonly plain: boolean;
+    readonly typed: boolean;
+    constructor(plain: boolean, typed: boolean) {
+        this.plain = plain;
+        this.typed = typed;
+    }
+}
+
 export class Type implements ImplicitlyCopyable {
     readonly name: string;
 

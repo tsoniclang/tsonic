@@ -1,4 +1,4 @@
-import type { Parameter, Type } from "./type.js";
+import type { ArrowForm, Parameter, Type } from "./type.js";
 import type { RoutineName } from "./routine.js";
 import type { ImplicitlyCopyable, uint32 } from "@platform/core";
 import type { Binding } from "./binding.js";
@@ -253,10 +253,9 @@ export class Rewrite implements ImplicitlyCopyable {
     readonly all: boolean;
     readonly fails: boolean;
 
-    readonly plain: boolean;
-
-    constructor(inputs: Run<Expression>, all: boolean, fails: boolean, plain: boolean) {
-        this.plain = plain;
+    readonly form: ArrowForm;
+    constructor(inputs: Run<Expression>, all: boolean, fails: boolean, form: ArrowForm) {
+        this.form = form;
         this.inputs = inputs;
         this.all = all;
         this.fails = fails;
@@ -460,9 +459,9 @@ export class FunctionValue implements ImplicitlyCopyable {
     readonly count: uint32;
     readonly effect: boolean | TaskStart;
 
-    readonly plain: boolean;
-    constructor(alias: string, path: string, count: uint32, effect: boolean | TaskStart, plain: boolean) {
-        this.plain = plain;
+    readonly form: ArrowForm;
+    constructor(alias: string, path: string, count: uint32, effect: boolean | TaskStart, form: ArrowForm) {
+        this.form = form;
         this.alias = alias;
         this.path = path;
         this.count = count;
@@ -475,7 +474,9 @@ export class Indirect implements ImplicitlyCopyable {
     readonly inputs: Run<Expression>;
     readonly fails: boolean | null;
 
+    typed: boolean;
     constructor(callee: Id<Expression>, inputs: Run<Expression>, fails: boolean | null) {
+        this.typed = false;
         this.callee = callee;
         this.inputs = inputs;
         this.fails = fails;
