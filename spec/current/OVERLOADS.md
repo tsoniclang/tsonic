@@ -45,6 +45,13 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    type for the result of the parameter, before the defaults of literals. A callable that fits
    via a union ranks by inclusion, not exact match. Distinct overloads
    still test their respective callable expectations independently.
+   A candidate that requires a writable place for an argument or receiver
+   is eligible only if that expression can supply the exact writable place.
+   A constant binding or a computed integer cannot do so. A writable local
+   can. Preserve the ordinary rules for mutable result loans and directly
+   supplied arrows. Being writable gives no better grade. For example, with
+   `f(x: int32)` and `f<T extends Plain>(x: mut<T>)`, `f(n | 1)` selects
+   the first. With `let n: int32 = 0`, `f(n)` remains ambiguous.
 4. Per argument prefer exact to inclusion or interface delivery. Both
    nonexact fits have equal rank. An arrow that leaves out inputs comes after
    both, and the fewer it leaves out the better. For a literal, prefer its
@@ -65,7 +72,7 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    [input for the remaining arguments](lld/17-arrays.md#10-an-input-for-the-remaining-arguments)
    are asked in the same way. One surviving nondominated
    candidate is required. A generic does not lose merely for being generic.
-5. Only then enforce the actual selection's move, access, loan, safety and
+5. Only then enforce the actual selection's move, conflicting access, loan, safety and
    contextual result requirements. Neither nonexact fit is a
    conversion of writable storage; check the [exact place](OWNERSHIP.md).
    Never choose another candidate to hide an illegal borrow, missing
