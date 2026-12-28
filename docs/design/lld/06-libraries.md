@@ -375,7 +375,7 @@ Use the published Program and its selection for the checked interface.
 | `linkValue(options, conversion)` | one for each input and one for the result, by a name of the table in section 5 |
 | `linkCallback(options, input, bound)` | the selected native function trait at that position, with its checked callback effects |
 | `linkNeeds(options, error, completion, close, safety)` | Bind entry and completion conversions and call safety. A close path names the immediate adapter returning Result<(), Failure> with provider errors converted. Null selects ordinary destruction for native futures and iterators. For an iterator conversion bind the close function to the iterator itself. It takes a mutable reference and returns its result before guarded destruction. Bind no close adapter to an unrelated conversion. A runtime producer already has its own close. |
-| `linkField(options, id, source, native)` | a public field of an external value class, with both its source and Rust names |
+| `linkField(options, id, source, native, storage)` | a public external value field with source and Rust names and its direct, mutable pointer or const pointer storage form |
 | `linkCloneOn(options, id, position)` | Each listed type argument must provide Clone for a conditional Clone implementation. Check the closed application. A specialized impl proves nothing about other applications. |
 | `linkClass(options, id, path)`, `linkTrait(options, id, trait)`, `linkBound(options, id, position, trait)`, `linkParameter(…)` | the same |
 | `emitRust(program, options)` | a project with the generated files and a manifest, or a diagnostic with a code of the [HLD](../HLD.md#5-limits-and-refusals) |
