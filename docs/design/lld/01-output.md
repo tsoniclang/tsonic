@@ -413,7 +413,6 @@ For `x=move(y)` read `replaced(start)` and follow its checked action guards. Emi
 **Loop ABI.** Mark runtime constants and bindings needing the loop. Use the disjunction of shared `startsTask` and `uses(constants,externals)` for each body, release, value and requirement. Use the type answer for indirect calls, including outside code. Adapt direct entries that omit the parameter. No target dependency search.
 
 ## 4. Tree
-
 Each output module has one `Tree`. Rows refer to each other by position. Lists occupy runs in a pool. The emitter supplies a preferred spelling or an unnamed binding. The printer assigns a free name.
 
 | Kind | Rows |
