@@ -36,7 +36,10 @@ stack query to a different process or a service.
 
 ## 3. Program and process
 
-`src/system/host.ts` reads the target OS. `src/system/context.ts`
+`src/system/host.ts` declares a total boolean with the
+`target.linux` role. Only read imports used by the selected system.
+A local name cannot select a branch. Test an imported alias on both
+systems and an unrelated function named linux. `src/system/context.ts`
 reads the current directory when asked and the original environment
 once at program start. Preserve OS order, duplicates, empty values and
 equals signs within values. Reject invalid text. Never mutate the OS
@@ -157,7 +160,8 @@ shares one registration via Arc. `io.adopt` moves a File into that
 registration. Sockets and pipes use the same owned File conversion.
 `io.standard` accepts 0, 1 or 2 and borrows the selected standard
 stream. `io.acquire` returns an owning `io.lease` or fails on a retired
-registration. The lease keeps a claim on the resource, independent of
+registration. The lease has platform release. Reading its descriptor retains no
+loan of the receiver. The lease keeps a claim on the resource, independent of
 the guard protecting the registration. `io.file` returns a read loan
 of the File from that lease and fails on a borrowed standard stream.
 `io.descriptor` observes its number while the lease lives. Never retain
@@ -349,9 +353,9 @@ writer must select the platform-specific declarations before linking.
 
 ## 13. Resource and time observations
 
-In process.ts distinguish the initial thread by Linux gettid versus
-the current PID or Darwin pthread_main_np. Do not infer the initial
-thread from a name. Use one getrusage for all process counters.
+Use the declared program thread requirement for process changes.
+Common checks the worker identity. Use one getrusage for all process
+counters.
 Select RUSAGE_THREAD for Linux threads. Darwin uses thread_info on
 the current pthread's borrowed Mach thread port. Keep the validated
 foreign count in integer units. No acquired send right. Read Darwin
