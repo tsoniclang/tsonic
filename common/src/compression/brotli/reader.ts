@@ -116,10 +116,10 @@ export class BrotliReader {
 
     private context(mode: uint32): uint32 {
         const count = this.history.available();
-        const a: uint8 = count === 0 ? 0 : this.history.previous(1);
-        if (mode === 0) return uint32(a) & 63;
-        if (mode === 1) return uint32(a) >> 2;
-        const b: uint8 = count < 2 ? 0 : this.history.previous(2);
+        const a: uint32 = count === 0 ? 0 : uint32(this.history.previous(1));
+        if (mode === 0) return a & 63;
+        if (mode === 1) return a >> 2;
+        const b: uint32 = count < 2 ? 0 : uint32(this.history.previous(2));
         if (mode === 2) return uint32(this.first[a]) | uint32(this.second[b]);
         return (uint32(this.signed[a]) << 3) | uint32(this.signed[b]);
     }
