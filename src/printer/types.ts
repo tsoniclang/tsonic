@@ -1,4 +1,5 @@
 import { concat, decimal } from "../platform/format.js";
+import type { Captured, FunctionValue } from "../tree/expression.js";
 import type { Arrow } from "../tree/item.js";
 import type { mut, uint32 } from "@platform/core";
 import type { Tree } from "../tree/tree.js";
@@ -64,7 +65,69 @@ export function printType(out: mut<Writer>, tree: Tree, type: Type): void {
     if (generic) out.text(">");
 }
 
+function inputs(out: mut<Writer>, tree: Tree, row: Arrow, names: boolean): void {
+    for (let i: uint32 = 0; i < row.inputs.count; i += 1) {
+        if (names || i !== 0) out.text(", ");
+        if (names) out.text(concat("a", concat(decimal(i), ": ")));
+        printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
+    }
+}
+
+function result(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    out.text(row.form.plain ? ") -> " : ") -> Result<");
+    printType(out, tree, row.result);
+    if (!row.form.plain) out.text(", tsonic_runtime::Failure>");
+}
+
+function signature(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    inputs(out, tree, row, false);
+    result(out, tree, row);
+}
+
+function invoke(out: mut<Writer>, count: uint32): void {
+    out.text("f(");
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (i !== 0) out.text(", ");
+        out.text(concat("a", decimal(i)));
+    }
+    out.text(")");
+}
+
+function storedArrow(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    out.text("pub enum ");
+    out.text(row.name);
+    out.text(" { Plain(fn(");
+    signature(out, tree, row);
+    out.text("), Stored(Box<dyn Fn(");
+    signature(out, tree, row);
+    out.text(">) }");
+    out.line();
+    out.text("impl ");
+    out.text(row.name);
+    out.text(" { pub fn new(call: impl Fn(");
+    signature(out, tree, row);
+    out.text(" + 'static) -> Self { Self::Stored(Box::new(call)) }");
+    out.line();
+    out.text("pub fn call(&self");
+    inputs(out, tree, row, true);
+    result(out, tree, row);
+    out.text(" { match self { Self::Plain(f) => ");
+    invoke(out, row.inputs.count);
+    out.text(", Self::Stored(f) => ");
+    invoke(out, row.inputs.count);
+    out.text(" } } }");
+    out.line();
+    out.text("impl tsonic_runtime::TryRelease for ");
+    out.text(row.name);
+    out.text(" { fn try_release(self) -> Result<(), tsonic_runtime::Failure> { Ok(()) } }");
+    out.line();
+    out.text("impl tsonic_runtime::Release for ");
+    out.text(row.name);
+    out.text(" { fn release(self) {} }");
+}
+
 export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
+    if (row.form.typed) return storedArrow(out, tree, row);
     out.text("pub type ");
     out.text(row.name);
     out.text(" = tsonic_runtime::function::Function<unsafe fn(*mut ()");
@@ -72,9 +135,32 @@ export function arrowType(out: mut<Writer>, tree: Tree, row: Arrow): void {
         out.text(", ");
         printType(out, tree, tree.types.at(tree.types.item(row.inputs, i)));
     }
-    out.text(row.plain ? ") -> " : ") -> Result<");
-    printType(out, tree, row.result);
-    out.text(row.plain ? ">;" : ", tsonic_runtime::Failure>>;");
+    result(out, tree, row);
+    out.text(">;");
+}
+
+export function adapterInputs(out: mut<Writer>, row: FunctionValue, environment: boolean): void {
+    const typed = row.form.typed;
+    if (typed) out.text(environment ? "; move |" : "|");
+    else out.text("&tsonic_runtime::function::Code { call: |_env");
+    for (let i: uint32 = 0; i < row.count; i += 1) {
+        if (i !== 0 || !typed) out.text(", ");
+        out.text(concat("a", decimal(i)));
+    }
+    out.text("| ");
+}
+
+export function adapterEnd(out: mut<Writer>, row: FunctionValue, capture: Captured | null): void {
+    if (row.form.typed) return out.text(capture === null ? ")" : " })");
+    out.text(", release: tsonic_runtime::function::");
+    if (capture === null) out.text("nothing");
+    else {
+        out.text(capture.local === null ? "free" : "end");
+        out.text(capture.recursive ? "_steps::<" : "::<");
+        out.text(capture.name);
+        out.text(">");
+    }
+    out.text(" }) }");
 }
 
 // The API describes a type by its public alias, even when the internal

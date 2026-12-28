@@ -39,7 +39,7 @@ export function main(): void {
     try { fail(new First()); } catch (error) { return; }
     throw new Error("missed failure");
 }`);
-    assert.match(types, /Function<unsafe fn\(\*mut \(\)\) -> i32>;/);
+    assert.match(types, /Plain\(fn\(\) -> i32\), Stored\(Box<dyn Fn\(\) -> i32>\)/);
     assert.match(types, /fn call_0\(&self\) -> i32;/);
     assert.match(types, /fn call_1\(&self\) -> Result<i32,/);
     assert.doesNotMatch(code, /expect\("verified infallible call"\)/);
@@ -53,7 +53,7 @@ function plain(): int32 { return 6; }
 function fails(): int32 { throw new Error("failed"); }
 function both(x: () => int32, y: () => int32): void { x(); y(); }
 export function main(): void { both(` + order + `); }`);
-        assert.match(types, /Function<unsafe fn\(\*mut \(\)\) -> Result<i32,/);
+        assert.match(types, /Plain\(fn\(\) -> Result<i32,/);
     });
 }
 
@@ -95,7 +95,7 @@ export function main(): void {
     try { read((): int32 => 4); } catch (error) { return; }
     throw new Error("missed release");
 }`);
-    assert.match(types, /Function<unsafe fn\(\*mut \(\)\) -> i32>;/);
+    assert.match(types, /Plain\(fn\(\) -> i32\), Stored\(Box<dyn Fn\(\) -> i32>\)/);
     run(project);
 });
 
@@ -130,5 +130,21 @@ function apply(f: () => int32): int32 {
 }
 export function main(): void { if (apply(one) !== 1) throw new Error("outer"); }`);
     assert.doesNotMatch(code, /'catch\d+|-> Result<i32,/);
+    run(project);
+});
+
+test("a stored read capture and a plain item use the same typed callable", () => {
+    const { project, code, types } = checked(`
+function apply(f: () => int32): int32 { return f(); }
+function one(): int32 { return 1; }
+export function main(): void {
+    const n = one();
+    const f = (): int32 => n;
+    if (apply(f) !== 1 || apply(one) !== 1) throw new Error("stored");
+}`);
+    assert.match(types, /pub fn new\(call: impl Fn\(\) -> i32 \+ 'static\)/);
+    assert.match(code, /::new\(\{ let environment = Captures_/);
+    assert.match(code, /function\.call\(\)/);
+    assert.doesNotMatch(code, /function::Code|\.environment\(\)|\*mut Captures|spacecapture/);
     run(project);
 });

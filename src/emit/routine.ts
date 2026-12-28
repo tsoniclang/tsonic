@@ -86,7 +86,7 @@ function write(tree: mut<Tree>, program: Program, instance: Source, layout: Layo
     const body: borrow<Body> = instance.code.body;
     let statements = new IdList<Statement>();
     let inputs = new IdList<Parameter>();
-    const receiver = environmentInput(tree, inputs, instance.captures);
+    const receiver = environmentInput(tree, inputs, instance.captures, layout.environments.reference(bodyId));
     const plan = new ConstructionPlan(body, program, layout.releasing, form.receiver);
     if (!declareFields(tree, forms, plan, body, statements)) return internal("constructor field", place);
     const fillers = new Fillers(body);
@@ -149,7 +149,7 @@ function routineEffects(tree: mut<Tree>, program: Program, instance: Source, fra
     const allOperations = instance.code.body.operationCount();
     const suspended = frame.waits || frame.yields;
     const inline = instance.signature.receiver && !suspended && allOperations <= 64 && program.attributes.find(instance.origin, attrInline) === null;
-    const contract = instance.captures !== null || callerLoan(program, frame.layout, instance.signature, suspended);
+    const contract = (instance.captures !== null && !frame.layout.environments.reference(frame.uses.body)) || callerLoan(program, frame.layout, instance.signature, suspended);
     const fails = frame.waits ? !instance.code.effect().same(neverFails) : frame.layout.selection.failures.body(frame.uses.body);
     return new Effects(!frame.yields && fails, new Convention(frame.waits, frame.yields, contract, frame.uses.callsSelf(), usesAcknowledgement(tree, first)), attributes, inline, frame.layout.rounds.producer(frame.uses.body));
 }
@@ -213,10 +213,11 @@ function parametersOf(tree: mut<Tree>, forms: Forms, frame: Frame, instance: Sou
     return true;
 }
 
-function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, name: string | null): Id<Binding> | null {
+function environmentInput(tree: mut<Tree>, inputs: mut<IdList<Parameter>>, name: string | null, reference: boolean): Id<Binding> | null {
     if (name === null) return null;
     const id = tree.bindings.add(new Binding(0, "environment", false, null));
     const record = tree.types.add(new Type(name, null, null, null));
-    inputs.append(tree.parameters.add(new Parameter(id, new Type("*mut", record, null, null))));
+    if (reference) tree.markReference(id);
+    inputs.append(tree.parameters.add(new Parameter(id, new Type(reference ? "&" : "*mut", record, null, null))));
     return id;
 }

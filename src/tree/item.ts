@@ -3,7 +3,7 @@ import type { Id } from "@base/identity/id";
 import type { Expression, TaskStart } from "./expression.js";
 import type { Block } from "./block.js";
 import type { Run } from "./run.js";
-import type { Type } from "./type.js";
+import type { ArrowForm, Type } from "./type.js";
 import type { Mark } from "./attribute.js";
 import type { Routine } from "./routine.js";
 
@@ -246,9 +246,9 @@ export class Arrow implements ImplicitlyCopyable {
     readonly inputs: Run<Type>;
     readonly result: Type;
 
-    readonly plain: boolean;
-    constructor(name: string, inputs: Run<Type>, result: Type, plain: boolean) {
-        this.plain = plain;
+    readonly form: ArrowForm;
+    constructor(name: string, inputs: Run<Type>, result: Type, form: ArrowForm) {
+        this.form = form;
         this.name = name;
         this.inputs = inputs;
         this.result = result;

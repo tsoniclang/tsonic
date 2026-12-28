@@ -63,7 +63,11 @@ export function call(tree: mut<Tree>, ending: Ending, program: Program, code: Ve
         const fn = callable(tree, ending, program, code, target.callee);
         if (fn === null) return null;
         const run = tree.expressions.run(args);
-        const result = tree.expressions.add(new Indirect(fn, run, fails));
+        const type = callableType(program, code, target.callee);
+        if (type === null) return null;
+        let indirect = new Indirect(fn, run, fails);
+        indirect.typed = frame.layout.environments.typed(type);
+        const result = tree.expressions.add(indirect);
         const slot = row.result;
         return slot === null ? new Evaluate(result) : new Assign(frame.name(slot), result);
     }
@@ -174,8 +178,8 @@ function builtin(tree: mut<Tree>, ending: Ending, program: Program, code: Verifi
             if (result === null || row.inputs.count !== 3) return null;
             const callback = callableType(program, code, code.body.taken(code.body.at(row.inputs, 2)));
             if (callback === null) return null;
-            const plain = frame.layout.plainArrow(program, callback);
-            const rewrite = new Rewrite(tree.expressions.run(args), target.operation.same(builtRewriteAll), code.fails(id), plain);
+            const form = frame.layout.arrow(program, callback);
+            const rewrite = new Rewrite(tree.expressions.run(args), target.operation.same(builtRewriteAll), code.fails(id), form);
             return new Assign(frame.name(result), tree.expressions.add(rewrite));
         }
         if (target.operation.same(builtRegExp) && row.inputs.count === 1) {

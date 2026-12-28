@@ -236,6 +236,38 @@ Each function type of the output has a name in `tsonic_types.rs`:
 - Build environment fields from Capture.value in order. Capture.source provides provenance only. For `let f=move(()=>n); n=9` transfer the prepared old n. Use the closure owner's module. Keep fields addressable while active, with part 3's storage for partial moves and replacements.
 - Use local capture storage only with part 24 `inside` and a stable Rust lifetime through every use. Otherwise allocate. In `for(const n of rows) last=()=>n` preserve both environments until Install. End captures last first and free storage, queuing recursive ends on the current stack.
 
+### Row 13. Owned stored functions
+
+For a stored arrow use its own generated type in `tsonic_types`.
+The constructor `Function_N::new` takes one `'static` Rust closure.
+It implements `Fn` on the arrow's actual Rust input types and returns
+the table result from R2. In particular, a supplied executor callback
+returns `Result<T, tsonic_runtime::Failure>`, including for void.
+Call `value.call(args)` on a shared reference. A checked end consumes
+the value through `TryRelease`. Dropping an ordinary Rust closure ends
+its Rust captures. A language environment keeps its typed ordered end
+and returns that failure. No erased pointer is part of the constructor.
+
+Use a function pointer for a plain item. Only an owned stored closure or
+mixed case needs dynamic storage. When the selection includes private
+driver roots, the resume, end and offer ids from the checked plan name
+ordinary arrow types with this same constructor. Never infer a driver
+from its spelling. Keep the declared native function contract for an
+external ABI, and the planned step protocol for a recursive environment.
+A separate representation must never meet the same type in one program.
+Use the selected `CapturePart` fields for the environment layout.
+If every selected field is a read of a scalar passed by value, the
+stored closure owns those scalar copies and calls the body with a
+shared Rust reference to that record. No local cell or language end
+is needed. Keep the existing checked environment for a loan with
+retained identity, a moved or writable capture, a suspended capture,
+or a result with loan origins. A plain noncapturing item stores its
+function pointer in the same type. Keep task and sequence adapters
+on their checked calling convention.
+
+Cover the stored constructor, execution, cleanup and mixed producers in
+`test/output/deliveries.test.mjs`.
+
 ### R2. Private call tables
 
 Use shared part 24 §2 `Selection.failures` once for this selection.

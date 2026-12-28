@@ -25,7 +25,7 @@ export function plain(forms: Forms, row: CallableConstant): FunctionValue {
     const program: borrow<Program> = forms.program;
     const target = row.target;
     const count = program.types.parameterCount(row.type);
-    const direct = forms.layout.plainArrow(program, row.type);
+    const direct = forms.layout.arrow(program, row.type);
     if (is<Id<InstanceKey>>(target)) {
         const instance: borrow<Instance> = program.instance(target);
         const path = routinePath(forms.layout.routines.at(target));
