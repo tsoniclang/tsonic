@@ -245,6 +245,10 @@ body number for the routine, returns, direct calls, adapters, hook calls,
 program start, exports and manifest. Keep the verified execution and
 close contracts of delayed bodies. A Rust task adapter must start the
 task at its checked position and deliver a startup error there.
+For a table returning a Task use the existing `startsTask` answer for
+its value or requirement. Where startup is possible the Rust adapter
+returns the Result of `task::begin`. This convention does not make a
+later execution error an invocation error.
 
 The call table and the individual call can differ. Use
 `operation(program, number, id)` at the call. A plain table needs
