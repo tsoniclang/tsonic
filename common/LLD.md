@@ -653,3 +653,18 @@ the same refusal in fetch on each hop and in WebSocket construction.
 Ordinary URLs and DNS TLSA records remain data. Leave platform-js
 limited to current demand, the GPU device count. Check inventories,
 signatures and both JavaScript providers together on Node 26.
+
+#### Portable URL and copy contracts
+
+Use the same Address from common:url/endpoint for both public URL
+classes on every provider. The JavaScript packages declare their direct
+dependency on the matching release of @tsonic/common. Resolve the local
+lock to the sibling provider in this repository. Keep URL ownership as
+specified by its public module. The interface only reads the five
+address components. No second parser or additional native operation.
+
+Require explicit copy for js: Blob, File and Timer. This preserves
+the same calls on all targets. Shared immutable bytes and a second
+timer handle can each retain an owner. Keep this cost visible. Passing
+a read input alone still needs no copy. Use move for a last transfer
+and copy only for another owner. Verify the signatures and clients.

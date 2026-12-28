@@ -166,7 +166,7 @@
         forEach(callback: (entry: HeaderEntry) => void): void;
     }
 
-    export class Blob implements ImplicitlyCopyable {
+    export class Blob implements Copyable {
         constructor(handle: NativeBlob);
         prepare(target: mut<FetchInput<NativeBlob>>): void;
         constructor(data: Slice<uint8>, mediaType: string);
@@ -181,7 +181,7 @@
         slice(start: int64, end: int64, mediaType: string): Blob;
     }
 
-    export class File implements ImplicitlyCopyable {
+    export class File implements Copyable {
         constructor(data: Slice<uint8>, name: string, mediaType: string, lastModified: int64);
         readonly name: string;
         readonly lastModified: int64;
