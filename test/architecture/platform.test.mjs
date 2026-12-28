@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { digest, pin } from "../../bootstrap/archive.mjs";
-import { formats, targetInputs, targetSources } from "../../bootstrap/build.mjs";
+import * as api from "@tsonic/host";
+import { formats, selfBuildSources, targetInputs, targetSources } from "../../bootstrap/build.mjs";
 import { catalog } from "../../bootstrap/catalog.mjs";
 import { declarations } from "../../bootstrap/declarations.mjs";
 import { host } from "./inventory.ts";
@@ -76,4 +77,131 @@ test("the seed includes the format declaration in path order and maps each front
     await mkdir(join(root, "src", "platform"));
     await writeFile(join(root, "src", "platform", "format.ts"), "");
     await assert.rejects(targetSources(root, assert.fail, assert.fail), /Duplicate format declaration/);
+});
+
+// The host primitives recognize just two bit patterns. Any wrong precision, word or order fails the constant request.
+async function checkHost(files) {
+    files.set("frontend/platform/bits.ts", await readFile("src/platform/bits.ts", "utf8"));
+    files.set("frontend/platform/core.ts", "export type { ImplicitlyCopyable, uint32 };");
+    files.set("frontend/platform/bitcast.ts", `
+        export function bits32(n: float32): uint32 { if (n === 1.5) return 0x3fc0_0000; throw new Error("single"); }
+        export function bits64(n: float64): uint64 { if (n === 1.5) return 0x3ff8_0000_0000_0000; throw new Error("double"); }
+        export function floatFrom32(n: uint32): float32 { if (n === 0x3fc0_0000) return 1.5; throw new Error("low"); }
+        export function floatFrom64(n: uint64): float64 { if (n === 0x3ff8_0000_0000_0001) return 1.5; throw new Error("words"); }`);
+    const project = api.createProject(false);
+    api.limitSource(project, 16, 100000, 10000, 20);
+    api.limitAnalysis(project, 128, 10000000, 1000);
+    api.limitEvaluation(project, 1_000_000, 128, 8_000_000);
+    for (const [path, source] of files) {
+        api.addModule(project, "test", path, Buffer.from(source.replaceAll('"@platform/', '"../../../frontend/platform/')));
+    }
+    api.addRoot(project, "test", "test.ts");
+    const checked = api.checkSource(project);
+    assert.deepEqual([...checked.diagnostics].map(row => [row.code, row.site.module, row.site.line, row.site.column]), []);
+    assert.ok(checked.program, JSON.stringify([checked.issue, checked.limit]));
+}
+
+test("the ordinary host sources execute for each indexing convention", async () => {
+    await assert.rejects(selfBuildSources("other"), /encoding/);
+    for (const [encoding, last] of [["utf8", 5], ["utf16", 3]]) {
+        const files = await selfBuildSources(encoding);
+        files.set("test.ts", `
+            import { unitLength, scalarAt, sliceUnits, startsAt, findUnits, lastUnits } from "./frontend/platform/strings";
+            import { packFloat, createFloatCodec } from "./frontend/platform/ieee";
+            import { binaryDigits, integerDigits } from "./backend/src/platform/format";
+            function verify(): boolean {
+                const text = "a😀b";
+                const scalar = scalarAt(text, 1);
+                if (unitLength(text) !== ${last + 1} || scalarAt(text, 2) !== null || scalar === null || scalar !== 0x1f600)
+                    throw new Error("boundaries");
+                const middle = sliceUnits(text, 1, ${last});
+                if (middle === null || middle !== "😀" || sliceUnits(text, 2, ${last}) !== null
+                    || sliceUnits(text, ${last}, 1) !== null || !startsAt(text, 1, "😀") || startsAt(text, 2, "b"))
+                    throw new Error("slices");
+                const first = findUnits(text, "b", 2);
+                const final = lastUnits(text, "b");
+                if (first === null || first !== ${last} || final === null || final !== ${last}
+                    || findUnits(text, "", 0) !== null || lastUnits(text, "") !== null)
+                    throw new Error("search");
+                let codec = createFloatCodec();
+                const single = packFloat(codec, 1.5, true);
+                const pair = packFloat(codec, 1.5, false);
+                if (single.high !== 0 || single.low !== 0x3fc0_0000 || pair.high !== 0x3ff8_0000 || pair.low !== 0)
+                    throw new Error("pack");
+                if (binaryDigits(0, 0x3fc0_0000, true) !== "1.5" || binaryDigits(0x3ff8_0000, 1, false) !== "1.5")
+                    throw new Error("unpack");
+                if (integerDigits(0x8000_0000, 0, true) !== "-9223372036854775808"
+                    || integerDigits(0xffff_ffff, 0xffff_ffff, false) !== "18446744073709551615")
+                    throw new Error("integer");
+                return true;
+            }
+            const ok = verify();
+            export function run(): boolean { return ok; }`);
+        await checkHost(files);
+    }
+});
+
+// Compute the expectations outside the compiler, including the sign of a negative remainder.
+function wideCases() {
+    const base = 1n << 32n;
+    const divisor = (1n << 95n) + 1n;
+    const cases = [];
+    function wide(n) {
+        const words = [];
+        for (let m = n < 0n ? -n : n; m; m >>= 32n) words.push(Number(m % base));
+        return `new Wide([${words.join(",")}], ${n < 0n})`;
+    }
+    for (const [a, b] of [
+        [0n, 17n], [-(base ** 2n), 3n], [base ** 2n - 1n, -base], [-17n, -13n],
+        // An overestimate of the quotient must be corrected by adding back the divisor.
+        [divisor * base - 1n, divisor], [base ** 7n - base - 1n, base ** 3n + 7n],
+        [-(base ** 5n + 73n), base ** 2n + 9n], [base ** 3n, -(base ** 2n - 1n)]
+    ]) {
+        const width = a === 0n ? 0 : (a < 0n ? -a : a).toString(2).length;
+        const expressions = [
+            ["addWide(a, b)", a + b], ["subtractWide(a, b)", a - b], ["multiplyWide(a, b)", a * b],
+            ["quotientWide(a, b)", a / b], ["remainderWide(a, b)", a % b],
+            ["andWide(a, b)", a & b], ["orWide(a, b)", a | b], ["xorWide(a, b)", a ^ b],
+            ["invertWide(a)", ~a], ["shiftRightWide(a, 37)", a >> 37n],
+            ["shiftLeftWide(a, 65)", a << 65n], ["shiftRightWide(a, 300)", a >> 300n],
+            ["unsignedWide(a, 35)", BigInt.asUintN(35, a)], ["signedWide(a, 33)", BigInt.asIntN(33, a)],
+            ["wideInteger(wideBits(a))", BigInt.asUintN(64, a)]
+        ];
+        cases.push(`{
+            const a = ${wide(a)};
+            const b = ${wide(b)};
+            if (wideLength(a) !== ${width}) throw new Error("width");
+            ${expressions.map(([op, n]) => `check(${op}, ${wide(n)}, "${op}");`).join("\n")}
+        }`);
+    }
+    return cases.join("\n");
+}
+
+test("shared Wide arithmetic matches BigInt across signed word boundaries", async () => {
+    const files = await selfBuildSources("utf8");
+    files.set("test.ts", `
+        import { Wide, wideWord, wideInteger, wideBits, wideLength, compareWide, appendDigit, addWide,
+            subtractWide, multiplyWide, quotientWide, remainderWide, andWide, orWide, xorWide, invertWide,
+            negateWide, shiftLeftWide, shiftRightWide, signedWide, unsignedWide, lowWord, truncateWide
+        } from "./frontend/platform/wide";
+        function check(a: Wide, b: Wide, op: string): void {
+            if (compareWide(a, b) !== 0) throw new Error(op);
+        }
+        function verify(): boolean {
+            ${wideCases()}
+            let value = wideWord(429496729);
+            appendDigit(value, 10, 6);
+            check(value, new Wide([0, 1], false), "digit carry");
+            check(signedWide(value, 0), wideWord(0), "zero width");
+            if (lowWord(negateWide(wideWord(1))) !== 4294967295) throw new Error("low");
+            const truncated = truncateWide(1.5);
+            if (truncated === null) throw new Error("truncation");
+            check(truncated, wideWord(1), "truncate");
+            try { const invalid = quotientWide(value, wideWord(0)); }
+            catch (e) { return true; }
+            throw new Error("zero divisor");
+        }
+        const ok = verify();
+        export function run(): boolean { return ok; }`);
+    await checkHost(files);
 });

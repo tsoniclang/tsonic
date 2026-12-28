@@ -30,6 +30,7 @@ interface Format {
     rules: Record<string, { inputs: { escapes: "no" }[] }>;
 }
 export function formats(seed?: boolean): Format;
+export function selfBuildSources(encoding: "utf8" | "utf16"): Promise<Map<string, string>>;
 export function targetSources(root: string | URL, add: (path: string, bytes: Uint8Array, external: Format | null) => void,
     map: (specifier: string, path: string) => void): Promise<void>;
 export function targetInputs(root: string | URL, seed?: boolean): Required<Pick<Inputs, "extend" | "contracts">>;

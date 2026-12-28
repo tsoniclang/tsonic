@@ -19,7 +19,7 @@ import { externalClass } from "../../syntax/nodes/production.js";
 import type { Syntax } from "../../syntax/tree/tree.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Annotations } from "../inputs/type-syntax.js";
-import { crosses } from "./categories.js";
+import { crosses } from "../inputs/categories.js";
 import { conventionRoot } from "../inputs/origins.js";
 
 // An accepted type argument that must be able to go to other threads. What its methods do is not known yet.

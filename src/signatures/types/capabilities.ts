@@ -18,7 +18,7 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../../platfor
 import { PairIndex } from "../../base/identity/pair-index.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Annotations } from "../inputs/type-syntax.js";
-import { addressField, fieldElement } from "./categories.js";
+import { addressField, fieldElement } from "../inputs/categories.js";
 
 export class Claim {
     readonly owner: uint32;

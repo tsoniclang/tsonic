@@ -10,7 +10,7 @@ import { type Kind, kindAbsence, kindArray, kindBoolean, kindCallable, kindError
     kindNever, kindNominal, kindShared, kindSlice, kindString, kindTask, kindUInt32, kindUnion, kindVariable, kindVoid } from "../../types/domains/domains.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { PassingMode, TypeId } from "../../types/rows/type-rows.js";
-import { ruleOf } from "../types/categories.js";
+import { ruleOf } from "./categories.js";
 
 export function slotOperation(key: string): boolean {
     return key === "loop.slot" || key === "process.slot";

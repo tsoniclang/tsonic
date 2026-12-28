@@ -16,7 +16,7 @@ import { BodyList } from "../../rows/body-list.js";
 import type { DemandIndex } from "../../rows/demand.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
-import { type Dispatch, type Nodes, valueType } from "../dispatch.js";
+import { type Dispatch, type Nodes, valueType } from "./dispatch.js";
 import type { SelectedEnds } from "./ends.js";
 
 // The native node is always marked. Leave unaccounted calls alone.

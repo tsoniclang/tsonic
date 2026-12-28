@@ -5,6 +5,11 @@ export const host = [
 ];
 // Compiled by itself, before the compiler has a platform. No other source imports it.
 export const standalone = ["platform/catalog.ts"];
+// Ordinary bodies for the current compiler, installed after bootstrap.
+export const selfBuild = [
+    "platform/self/format.ts", "platform/self/ieee.ts", "platform/self/strings.ts",
+    "platform/self/units8.ts", "platform/self/units16.ts", "platform/self/wide.ts",
+];
 export const portable = [
     "index.ts",
     "base/identity/arena.ts", "base/order/circles.ts", "base/text/digits.ts", "base/order/graph.ts", "base/identity/list.ts", "base/identity/sets.ts", "base/identity/id.ts",
@@ -47,7 +52,7 @@ export const portable = [
     "platform/bits.ts", "platform/text.ts", "platform/vocabulary.ts",
     "program/applications/requirements.ts",
     "program/rows/demand.ts", "program/targets/selection/demand.ts",
-    "program/targets/selection/selection.ts", "program/targets/selection/failures.ts", "program/targets/dispatch.ts",
+    "program/targets/selection/selection.ts", "program/targets/selection/failures.ts", "program/targets/selection/dispatch.ts",
     "program/targets/selection/providers.ts", "program/targets/selection/cycles.ts",
     "program/targets/selection/failure.ts", "program/targets/selection/wait.ts",
     "program/targets/selection/executor.ts", "program/targets/selection/ends.ts",
@@ -84,7 +89,7 @@ export const portable = [
     "project/check.ts", "project/collection.ts", "project/descriptions.ts", "project/input-data.ts", "project/input.ts", "project/places.ts",
     "project/project.ts", "project/system.ts", "project/wanted.ts",
     "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts", "public/wanted.ts",
-    "signatures/types/annotations.ts", "signatures/contracts/applications.ts", "signatures/headers/applied.ts", "signatures/types/ast-types.ts", "signatures/descriptions/callbacks.ts", "signatures/types/capabilities.ts", "signatures/types/categories.ts",
+    "signatures/types/annotations.ts", "signatures/contracts/applications.ts", "signatures/headers/applied.ts", "signatures/types/ast-types.ts", "signatures/descriptions/callbacks.ts", "signatures/types/capabilities.ts", "signatures/inputs/categories.ts",
     "signatures/contracts/completed.ts", "signatures/types/computed.ts", "signatures/relations/counterpart.ts", "signatures/relations/crossing.ts", "signatures/relations/constructor-bounds.ts", "signatures/contracts/contracts.ts", "signatures/relations/declared-text.ts", "signatures/contracts/defaults.ts", "signatures/descriptions/described.ts", "signatures/descriptions/described-order.ts", "signatures/inputs/external.ts", "signatures/inputs/runtime.ts", "signatures/relations/form.ts", "signatures/relations/portable.ts", "signatures/relations/growth.ts", "signatures/headers/headers.ts",
     "signatures/inputs/inputs.ts", "signatures/contracts/interfaces.ts", "signatures/inputs/kinds.ts", "signatures/inputs/loan-contents.ts", "signatures/types/named-types.ts", "signatures/inputs/numeric-bounds.ts",
     "signatures/inputs/origin-paths.ts", "signatures/inputs/origins.ts", "signatures/contracts/overloads.ts",

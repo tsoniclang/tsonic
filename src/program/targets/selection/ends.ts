@@ -9,7 +9,7 @@ import type { BodyList } from "../../rows/body-list.js";
 import type { Program } from "../../rows/program.js";
 import type { Outside } from "../../types/outside.js";
 import type { TypeContents } from "../../types/type-contents.js";
-import type { Dispatch } from "../dispatch.js";
+import type { Dispatch } from "./dispatch.js";
 
 function proven(program: Program, bodies: BodyList, dispatch: Dispatch, outside: Outside): Uint32Vector {
     // Zero has no supplier, one only empty suppliers, two needs an environment.

@@ -19,7 +19,7 @@ import type { Types } from "../../types/formation/formation.js";
 import type { ResultMode } from "../../types/rows/origins.js";
 import type { TypeId } from "../../types/rows/type-rows.js";
 import type { Headers } from "../contracts/completed.js";
-import { uniformField } from "../types/categories.js";
+import { uniformField } from "../inputs/categories.js";
 import { resultPlaces } from "../relations/places.js";
 import { CallableHeader, ClassHeader, FieldHeader, type Place } from "../types/publication.js";
 

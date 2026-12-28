@@ -7,7 +7,7 @@ import { IdList } from "../../base/identity/list.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { shareable } from "../../names/declarations/standard.js";
 import { is, type ImplicitlyCopyable, type mut } from "../../platform/core.js";
-import { crosses } from "../../signatures/types/categories.js";
+import { crosses } from "../../signatures/inputs/categories.js";
 import { ClassHeader } from "../../signatures/types/publication.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import { kindAbsence, kindBoolean, kindNever, kindString, kindUnknown } from "../../types/domains/domains.js";

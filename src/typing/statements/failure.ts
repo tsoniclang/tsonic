@@ -1,7 +1,7 @@
 import type { Reports } from "../../diagnostics/reports.js";
 import { spelling } from "../../names/declarations/declaration.js";
 import { Error, is, type mut } from "../../platform/core.js";
-import { ruleOf } from "../../signatures/types/categories.js";
+import { ruleOf } from "../../signatures/inputs/categories.js";
 import { kindNominal } from "../../types/domains/domains.js";
 import { Parameter } from "../../syntax/nodes/declaration.js";
 import type { NodeId } from "../../syntax/nodes/node.js";

@@ -9,7 +9,7 @@ import { Background, Advance, Await, Produce, Yield } from "../../core/operation
 import { type DeliveryKey, ExternalKey, InstanceKey } from "../../core/storage/key.js";
 import { type ClassLayout, type Cleanup, type InterfaceLayout, partType, type Requirement } from "../../core/storage/layout.js";
 import type { Operation } from "../../core/operations/operation.js";
-import { Dispatch, Nodes, valueType } from "./dispatch.js";
+import { Dispatch, Nodes, valueType } from "./selection/dispatch.js";
 import { wholeSlot } from "../../core/bodies/fillers.js";
 import { Value } from "../../core/bodies/ways.js";
 import { type Action, Lose, RunEnd, type Work } from "../../core/bodies/release.js";

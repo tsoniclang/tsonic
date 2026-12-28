@@ -8,7 +8,7 @@ import type { ExternalRules, OperationRule, RulesId } from "../../source/externa
 import type { FunctionModifier } from "../../syntax/tokens/modifier.js";
 import type { NodeId } from "../../syntax/nodes/node.js";
 import type { ResultMode } from "../../types/rows/origins.js";
-import type { ClassRule } from "./categories.js";
+import type { ClassRule } from "../inputs/categories.js";
 import type { ReturnSource } from "./results.js";
 import { type ParameterList, type PassingMode, type TypeId, TypeRow } from "../../types/rows/type-rows.js";
 

@@ -1,18 +1,18 @@
 // Part 24 §2. One delivery index for the selected bodies and values.
-import { Id } from "../../base/identity/id.js";
-import { PairIndex } from "../../base/identity/pair-index.js";
-import type { Body } from "../../core/bodies/body.js";
-import { ClosureBuild } from "../../core/operations/build.js";
-import { CallableConstant, type Constant } from "../../core/storage/constant.js";
-import { type DeliveryKey, type ExternalId, InstanceKey } from "../../core/storage/key.js";
-import type { Requirement } from "../../core/storage/layout.js";
-import type { Taken } from "../../core/storage/place.js";
-import type { Slot } from "../../core/storage/slot.js";
-import { type ImplicitlyCopyable, is, move, type uint32 } from "../../platform/core.js";
-import type { TypeId } from "../../types/rows/type-rows.js";
-import type { BodyList } from "../rows/body-list.js";
-import type { DemandIndex } from "../rows/demand.js";
-import type { Program } from "../rows/program.js";
+import { Id } from "../../../base/identity/id.js";
+import { PairIndex } from "../../../base/identity/pair-index.js";
+import type { Body } from "../../../core/bodies/body.js";
+import { ClosureBuild } from "../../../core/operations/build.js";
+import { CallableConstant, type Constant } from "../../../core/storage/constant.js";
+import { type DeliveryKey, type ExternalId, InstanceKey } from "../../../core/storage/key.js";
+import type { Requirement } from "../../../core/storage/layout.js";
+import type { Taken } from "../../../core/storage/place.js";
+import type { Slot } from "../../../core/storage/slot.js";
+import { type ImplicitlyCopyable, is, move, type uint32 } from "../../../platform/core.js";
+import type { TypeId } from "../../../types/rows/type-rows.js";
+import type { BodyList } from "../../rows/body-list.js";
+import type { DemandIndex } from "../../rows/demand.js";
+import type { Program } from "../../rows/program.js";
 
 // The numbers of the nodes: first the bodies, then for each type its release and the call of a function value, then the
 // constants, the external functions and the requirements of the interfaces.

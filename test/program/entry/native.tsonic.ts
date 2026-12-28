@@ -33,7 +33,7 @@ import { storage, type StorageNeeds, type StorageUses } from "../../../src/progr
 import { guard, type LoopGuard } from "../../../src/program/reads/guard.js";
 import { late, nesting, ordered } from "../../../src/program/reads/nesting.js";
 import { BodyList } from "../../../src/program/rows/body-list.js";
-import { Nodes } from "../../../src/program/targets/dispatch.js";
+import { Nodes } from "../../../src/program/targets/selection/dispatch.js";
 import { Callers, type Reached } from "../../../src/program/targets/callers.js";
 import { Frames, makerOf } from "../../../src/program/targets/control/frames.js";
 import { type Immediate, ready, type ReadyTasks } from "../../../src/program/targets/control/ready.js";

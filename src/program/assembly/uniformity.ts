@@ -20,7 +20,7 @@ import { Finding } from "../../diagnostics/finding.js";
 import type { Reports } from "../../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../../platform/list.js";
-import { uniformField } from "../../signatures/types/categories.js";
+import { uniformField } from "../../signatures/inputs/categories.js";
 import { compareSpans, type Span } from "../../source/span.js";
 import type { Types } from "../../types/formation/formation.js";
 import type { Bindings } from "../../names/resolution/scopes.js";

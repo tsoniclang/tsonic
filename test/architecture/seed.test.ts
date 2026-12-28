@@ -4,7 +4,7 @@ import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 import { checkBoundaries, checkImport, checkMap } from "./modules.ts";
-import { allowed, host, portable, standalone } from "./inventory.ts";
+import { allowed, host, portable, selfBuild, standalone } from "./inventory.ts";
 
 const inputs = new Set([...portable, ...host]);
 
@@ -132,7 +132,7 @@ test("the driver supplies every portable body and host declaration in root order
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
     assert.equal(inputs.size, portable.length + host.length);
-    assert.deepEqual(files.sort(), [...portable, ...standalone].sort());
+    assert.deepEqual(files.sort(), [...portable, ...standalone, ...selfBuild].sort());
     for (const file of standalone) assert.equal(dependencies(file, readFileSync(join("src", file), "utf8")).size, 0, file);
     const project = await frontend();
     assert.deepEqual(project.spec.roots, [...portable, ...host]);
@@ -140,6 +140,26 @@ test("the driver supplies every portable body and host declaration in root order
     for (const {path,bytes,external} of project.files) {
         if (host.includes(path)) assert.ok(external, path);
         else assert.deepEqual(bytes, readFileSync(join("src", path)), path);
+    }
+});
+
+test("each compiler host receives the shared bodies and its own text units", async () => {
+    const { selfBuildSources } = await import("@tsonic/host/build");
+    for (const encoding of ["utf8", "utf16"] as const) {
+        const files = await selfBuildSources(encoding);
+        const other = encoding === "utf8" ? "units16" : "units8";
+        const expected = new Map<string, string>();
+        for (const path of selfBuild) {
+            if (path.endsWith("/" + other + ".ts")) continue;
+            const name = path.split("/").at(-1)!.replace(/^units(8|16)/, "units");
+            const root = name === "format.ts" ? "backend/src" : "frontend";
+            const source = readFileSync(join("src", path), "utf8");
+            expected.set(root + "/platform/" + name, source);
+            for (const specifier of dependencies(path, source).keys()) {
+                assert.ok(["./units.js", "./bits.js", "./ieee.js", "./bitcast.js", "@platform/bits", "@platform/ieee"].includes(specifier), path);
+            }
+        }
+        assert.deepEqual(files, expected);
     }
 });
 

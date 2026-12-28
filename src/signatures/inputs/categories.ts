@@ -21,7 +21,7 @@ import { kindAbsence, kindArray, kindBoolean, kindNominal, kindString, kindUInt3
 import type { Types } from "../../types/formation/formation.js";
 import { children } from "../../types/relations/substitution.js";
 import { Signature, type TypeId, type TypeRow } from "../../types/rows/type-rows.js";
-import type { Annotations } from "../inputs/type-syntax.js";
+import type { Annotations } from "./type-syntax.js";
 
 export class ClassRule implements ImplicitlyCopyable {
     readonly category: Category;
@@ -121,6 +121,15 @@ function classFacts(item: Item, count: uint32): boolean {
     return true;
 }
 
+function coordinateFields(syntax: Syntax, node: NodeId): boolean {
+    const form = syntax.production(node);
+    if (!is<Contract>(form)) return false;
+    for (let i: uint32 = 0; i < form.members.count; i += 1) {
+        if (is<Constructor>(syntax.production(syntax.child(node, form.members.first + i)))) return false;
+    }
+    return true;
+}
+
 // The statements about the class and its head agree. Its members have rules of their own.
 export function checkClass(bindings: Bindings, owner: DeclarationId, types: Types, type: TypeId, reports: mut<Reports>): boolean {
     const syntax: borrow<Syntax> = bindings.syntax();
@@ -154,14 +163,8 @@ export function checkClass(bindings: Bindings, owner: DeclarationId, types: Type
         if (key === "io.endpoint") {
             if (count !== 0 || !handle || !facts.identity || facts.device) fits = false;
         } else if (key === "gpu.at") {
-            const form = syntax.production(node);
             if (count !== 0 || !category.same(categoryValue) || !facts.device || facts.encoded
-                || bindings.fieldCount(owner) !== 6 || !is<Contract>(form)) fits = false;
-            else {
-                for (let i: uint32 = 0; i < form.members.count; i += 1) {
-                    if (is<Constructor>(syntax.production(syntax.child(node, form.members.first + i)))) fits = false;
-                }
-            }
+                || bindings.fieldCount(owner) !== 6 || !coordinateFields(syntax, node)) fits = false;
         } else if (key === "io.lease") {
             if (count !== 0 || !owned || facts.device || bindings.fieldCount(owner) !== 0
                 || facts.release === null || facts.release.finish) fits = false;

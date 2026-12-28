@@ -13,6 +13,19 @@ export function formats(seed = false) {
     return { source: "src/platform/format.ts", text: header + text, rules };
 }
 
+// Package sources compiled by the current compiler, independent of the output target.
+export async function selfBuildSources(encoding) {
+    if (encoding !== "utf8" && encoding !== "utf16") throw Error("Unknown compiler text encoding " + encoding);
+    const sources = new Map();
+    const text = name => readFile(new URL("../src/platform/self/" + name + ".ts", import.meta.url), "utf8");
+    sources.set("frontend/platform/strings.ts", await text("strings"));
+    sources.set("frontend/platform/units.ts", await text(encoding === "utf8" ? "units8" : "units16"));
+    sources.set("frontend/platform/ieee.ts", await text("ieee"));
+    sources.set("frontend/platform/wide.ts", await text("wide"));
+    sources.set("backend/src/platform/format.ts", await text("format"));
+    return sources;
+}
+
 // The specifiers refer to the frontend, whose paths omit the leading src/.
 export async function targetSources(root, add, map, external = formats()) {
     const folder = root instanceof URL ? fileURLToPath(root) : root;

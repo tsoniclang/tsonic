@@ -17,7 +17,7 @@ import { kindArray, kindList, kindSlice, kindVoid } from "../../types/domains/do
 import { parameters, takesRest } from "../../names/bindings/inputs.js";
 import { type ThreadClaim } from "../types/threads.js";
 import { checkCallbacks } from "../descriptions/callbacks.js";
-import { checkClass, checkContents, ruleOf } from "../types/categories.js";
+import { checkClass, checkContents, ruleOf } from "../inputs/categories.js";
 import { contractOf, ExternalHead } from "../inputs/external.js";
 import { endingTypes } from "../relations/growth.js";
 import type { Application, ConstructorUse } from "../inputs/kinds.js";
