@@ -260,6 +260,31 @@ Exercise zero devices, feature choices, limits, nested views, overlap,
 staging mutation, queue order, graph failure, replay and ordered errors.
 Keep hardware checks separate from source and CPU-only checks.
 
+### 3.2 Public entry and installation
+
+Keep core, math and algorithms as the only public entries. Core
+re-exports the shared host and kernel API once. Linear reduction
+passes its limits and encoded view to common:gpu/memory.tileSize.
+Pin common and install it with the selected platform and SIMD in the
+isolated fixture. Remove the superseded declarations and JavaScript
+unavailability shims. No second set of callable device APIs remains.
+
+Keep the frozen MAX files unchanged pending checked projections.
+Their imports of the missing native shape module remain open.
+Keep the exact inventory and import checks active until that link is
+retired with the device binding. No frozen file is cleared for release.
+
+| Files | Owner | Imports within the package |
+| --- | --- | --- |
+| `core.ts` | Re-exports of the shared API and numeric types | small |
+| `algorithms.ts` | Algorithm exports | algorithms/linear, algorithms/matrix, algorithms/order |
+| `algorithms/linear.ts` | Mapping, zipping, reduction and scan | core, math |
+| `algorithms/matrix.ts` | Dense and tiled matrix operations | core, algorithms/linear |
+| `algorithms/order.ts` | Filtering and sorting | core, algorithms/linear |
+| `memory.mojo` | Frozen MAX context, allocation and event bindings | shape |
+| `transfer.mojo` | Frozen MAX pinned storage and device copy bindings | memory |
+| `schedule.mojo` | Frozen MAX event clock and graph bindings | memory |
+
 ### Memory, ordering and errors
 
 A buffer of Plain T owns aligned device storage in the target layout.

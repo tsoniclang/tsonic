@@ -8,7 +8,7 @@ Tsonic, JavaScript and Mojo edges. Paths are relative to `src`.
 
 | Files | Owner | Imports within the package |
 | --- | --- | --- |
-| `device.ts`, `device.rules.json`, `device.mojo` | At, Wave, Cells and their native operations | shape, buffer, memory, atomics, cooperate |
+| `device.mojo` | Frozen device instructions for the common declarations | shape, memory, atomics, cooperate |
 | `atomics.mojo` | Atomic updates | none |
 | `cooperate.mojo` | Wave and group operations | memory |
 | `math.ts`, `math.rules.json`, `math.mojo`, `math.mjs` | gpu:math | none |
