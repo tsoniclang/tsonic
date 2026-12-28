@@ -279,6 +279,23 @@ For a detached range the helper completes EndRemaining and returns its
 last error. Match that result at Shorten before entering Completed.
 Native destruction never invokes either trait implicitly.
 
+For an infallible class hook, Layout can select Rust Drop when the
+class has no finish duty, recursive group or stored loan, cannot be
+copied itself and all its fields are bitwise copies with no end work.
+Such a hook sees a complete receiver and no field ever has to move
+out of a Drop type. Put the hook in Drop alone. The selected Release
+entry consumes the owner by dropping it, including when called from
+a collection or a replacement.
+
+At a direct synchronous return to Caller or CallerError with only one
+action, ask shared wholeEnd for that action. For a Drop type in an
+ordinary Rust binding let scope exit consume that owner after the result
+has been saved. Preserve flag changes at the action. This rule excludes
+construction, manual storage, pending values, suspended frames, walks,
+and held replacements. Keep explicit ends at all other destinations
+and where several actions require a particular order. Never extend
+permission from one occurrence to another.
+
 ## 11. Tests
 
 | Proof | Group |

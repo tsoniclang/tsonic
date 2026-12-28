@@ -1,4 +1,4 @@
-import { Fact, Item } from "./links";
+import { Fact, InputShape, Item } from "./links";
 import { Forms, inputText } from "./forms";
 import { Json } from "./json";
 import { Form, nameOf, parameter, spelling } from "./signatures";
@@ -6,7 +6,7 @@ import { Form, nameOf, parameter, spelling } from "./signatures";
 function effects(item: mut<Item>, input: Form, position: uint32, receiver: boolean, escapes: boolean): void {
     const subject = receiver ? "receiver" : "input";
     const conversion = input.conversion;
-    if (conversion.startsWith("raw-") || conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
+    if (conversion === "copy" || conversion.startsWith("raw-") || conversion === "&" || conversion === "&mut" || conversion === "str" || conversion === "ref-string") {
         item.facts.add(new Fact(subject, position, "escapes", escapes ? "result" : "no", ""));
     } else if (inputText(input).startsWith("owned<")) {
         if (!receiver) item.facts.add(new Fact(subject, position, "keeps", "yes", ""));
@@ -43,7 +43,7 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
         const name = nameOf(j, pair, position);
         const receiver = name === "this";
         if (!seen.add(name)) { item.reason = "duplicate input name " + name; return ""; }
-        const input = forms.read(parameter(j, pair), "input");
+        const input = forms.argument(parameter(j, pair));
         if (!input.error.isEmpty) { item.reason = input.error; return ""; }
         if (input.text === "void") { item.reason = "unit input"; return ""; }
         if (receiver) { item.link.receiver = true; }
@@ -71,18 +71,20 @@ function inputs(item: mut<Item>, forms: Forms, list: uint32, origin: string): st
 }
 
 // Retain a conservative call shape even if the return or a bound has no form.
-function signature(forms: Forms, sig: uint32): string[] | null {
+function signature(forms: Forms, sig: uint32): InputShape[] | null {
     const j: borrow<Json> = forms.doc.json;
     if (j.field(sig, "is_c_variadic") === "true") return null;
-    let inputs: string[] = [];
+    let inputs: InputShape[] = [];
     for (const pair of j.children(j.get(sig, "inputs"))) {
         if (j.text(j.first(pair)) === "self") continue;
-        const input = forms.read(parameter(j, pair), "input");
+        const input = forms.argument(parameter(j, pair));
         const text = input.text;
         const plain = text === "string" || text === "boolean" || text === "int8" || text === "int16" ||
             text === "int32" || text === "int64" || text === "uint8" || text === "uint16" || text === "uint32" ||
             text === "uint64" || text === "float32" || text === "float64";
-        inputs.add(input.error.isEmpty && plain ? text : "");
+        const primitive = j.field(parameter(j, pair), "primitive");
+        const number = primitive === "i128" || primitive === "u128";
+        inputs.add(new InputShape(input.error.isEmpty && plain ? text : null, number ? "number" : null));
     }
     return move(inputs);
 }

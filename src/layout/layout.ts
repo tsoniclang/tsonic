@@ -1,5 +1,5 @@
 import { ready, type ReadyTasks } from "@program/targets/control/ready";
-import type { ClassLayout } from "@core/storage/layout";
+import { type ClassLayout, Cleanup } from "@core/storage/layout";
 import type { Selection } from "@program/targets/selection/selection";
 import type { DeliveryKey, InstanceId } from "@core/storage/key";
 import { TypeContents } from "@program/types/type-contents";
@@ -75,6 +75,22 @@ export class Layout {
 
     ends(type: TypeId): boolean {
         return this.releasing.has(type) && this.selection.index.release(type);
+    }
+
+    // Drop borrows the receiver. No part can require a move from it, and
+    // no reference may depend on extending a checked loan until unwinding.
+    drops(program: Program, type: TypeId): boolean {
+        if (!this.ends(type) || this.releasing.throws(type) || this.releasing.group(type) !== null) return false;
+        if (program.copies(type) || this.carriesLoan(type) || this.selection.contents.finish(type)) return false;
+        const cleanup = program.cleanup(type);
+        if (!is<Cleanup>(cleanup) || cleanup.hook === null) return false;
+        const fields = program.fieldsOf(type);
+        if (fields === null) return false;
+        for (let i: uint32 = 0; i < fields.count; i += 1) {
+            const field = program.field(program.at(fields, i));
+            if (!field.content.owned() || !program.copies(field.type) || !this.bitwise(field.type) || this.releasing.has(field.type)) return false;
+        }
+        return true;
     }
 
     fixed(type: TypeId): boolean {

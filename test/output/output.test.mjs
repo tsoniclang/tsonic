@@ -91,6 +91,20 @@ test("hook cleanup follows both the normal and error edges", () => {
     assert.match(code, /tsonic_runtime::Release::release\([^;]*\);\s*return Ok/);
 });
 
+test("a single complete leaf hook runs by Drop on both returns", () => {
+    const { project, diagnostic } = emit(`
+        class Ticket {
+            id: int32;
+            constructor(id: int32) { this.id = id; }
+            @drop close(this: mut<this>): void { this.id = 0; }
+        }
+        export function use(d: int32): int32 { const x = new Ticket(6); return x.id / d; }`);
+    assert.equal(diagnostic, null);
+    const code = project.files.map(file => file.text).join("\n");
+    assert.match(code, /impl Drop for T\d+ \{ fn drop\(&mut self\) \{\s*[^;]*::close\(self\);/);
+    assert.doesNotMatch(code, /Release::release\(/);
+});
+
 test("a conditional move leaves only one owner to release", () => {
     const { project, diagnostic } = emit(`
         class Ticket {

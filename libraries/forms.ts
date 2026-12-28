@@ -1,4 +1,4 @@
-import { AddressChoice, addressable, addressForm } from "./addresses";
+import { AddressChoice, addressable, addressForm, plainField } from "./addresses";
 import { Json } from "./json";
 import { Document } from "./document";
 import { Homes } from "./homes";
@@ -8,7 +8,7 @@ import { Form, direct, missing, argumentsOf, associated, nativePath, onType, pro
 
 function converted(name: string, child: Form): string { return name + "(" + child.conversion + ")"; }
 
-function primitive(name: string, side: string): Form {
+export function primitive(name: string, side: string): Form {
     const simple = scalar(name);
     if (!simple.isEmpty) { return direct(simple, true); }
     if (name === "usize") { return new Form("uint64", "usize"); }
@@ -27,9 +27,11 @@ export class Forms {
     private readonly parent: uint32;
     readonly implicit: Set<string>;
     choice: AddressChoice;
+    plainSelf: boolean;
 
     constructor(doc: Document, homes: Homes, fn: uint32, owner: string, parent: uint32) {
         this.choice = new AddressChoice("");
+        this.plainSelf = false;
         this.implicit = defaults(doc, doc.json.get(parent, "generics"));
         this.doc = doc;
         this.homes = homes;
@@ -37,6 +39,19 @@ export class Forms {
         this.parent = parent;
         this.loans = new Loans(doc.json, doc.json.get(doc.json.get(fn, "sig"), "inputs"), parent);
         this.bounds = new Bounds(doc, homes, doc.json.get(fn, "generics"), fn === parent);
+    }
+
+    // A by-value Rust call may copy plain storage through a shared
+    // input even when the source requires explicit ownership for it.
+    argument(type: uint32): Form {
+        let value = this.read(type, "input");
+        if (value.copy || value.conversion !== "direct" || !value.error.isEmpty) return move(value);
+        const self = this.doc.json.field(type, "generic") === "Self";
+        if (self ? this.plainSelf : plainField(this.doc, this.homes, type)) {
+            value.copy = true;
+            value.conversion = "copy";
+        }
+        return move(value);
     }
 
     read(type: uint32, side: string): Form {

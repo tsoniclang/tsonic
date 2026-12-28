@@ -15,7 +15,7 @@ import { Binding } from "../../tree/binding.js";
 import type { Slot } from "@core/storage/slot";
 import { Error, type ImplicitlyCopyable, type borrow, is, move, type mut, type origins, type owned, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
-import type { Projection } from "@program/targets/control/releases";
+import { type Projection, wholeEnd } from "@program/targets/control/releases";
 import type { Block } from "../../tree/block.js";
 import { fieldName, identity, structPath } from "../../layout/class.js";
 import { Address, Builtin, Detached, type Expression, Initializer, Method, ObjectValue } from "../../tree/expression.js";
@@ -244,6 +244,19 @@ export class Ending {
         return null;
     }
 
+    // Only the caller exits the Rust routine. A handler, resumed route
+    // or nested walk may still have work to do before the binding expires.
+    private implicit(tree: Tree, id: RouteId, action: ActionId, at: Position): boolean {
+        const to = this.code.route(id).to;
+        if (!is<Caller | CallerError>(to) || at.closed || at.held !== null || at.joined) return false;
+        if (this.frame.waits || this.frame.yields || this.frame.layout.rounds.consumer(this.frame.uses.body)) return false;
+        if (this.code.action(action).then !== null || !this.plan.work(action)) return false;
+        const slot = wholeEnd(this.code, action);
+        if (slot === null || this.frame.building(slot) || this.frame.pending(this.code, slot)) return false;
+        if (tree.bindings.at(this.frame.name(slot)).manual) return false;
+        return this.frame.layout.drops(this.program, this.code.body.slot(slot).type);
+    }
+
     private rest(tree: mut<Tree>, id: RouteId, first: ActionId | null, at: Position, out: mut<IdList<Statement>>): void {
         const source = tree.walking();
         if (source !== null) {
@@ -262,7 +275,9 @@ export class Ending {
             }
         }
         const failure = this.common(first);
-        if (failure === null) this.actions(tree, first, at, out, null);
+        if (source === null && first !== null && this.implicit(tree, id, first, at)) {
+            this.flags.on(tree, this.plan, first, out);
+        } else if (failure === null) this.actions(tree, first, at, out, null);
         else {
             let rows = new IdList<Statement>();
             let failed = new IdList<Statement>();

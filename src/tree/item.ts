@@ -76,6 +76,11 @@ export class Export implements ImplicitlyCopyable {
     }
 }
 
+export class NativeDrop implements ImplicitlyCopyable {
+    readonly actions: Block;
+    constructor(actions: Block) { this.actions = actions; }
+}
+
 export class Cleanup implements ImplicitlyCopyable {
     readonly actions: Block;
     readonly fails: boolean;
@@ -115,9 +120,9 @@ export class Struct implements ImplicitlyCopyable {
     readonly fields: Run<Type>;
     readonly attributes: Run<Mark> | null;
     readonly form: StructForm;
-    readonly release: Cleanup | null;
+    readonly release: Cleanup | NativeDrop | null;
 
-    constructor(name: string, fields: Run<Type>, form: StructForm, release: Cleanup | null, attributes: Run<Mark> | null) {
+    constructor(name: string, fields: Run<Type>, form: StructForm, release: Cleanup | NativeDrop | null, attributes: Run<Mark> | null) {
         this.attributes = attributes;
         this.release = release;
         this.name = name;

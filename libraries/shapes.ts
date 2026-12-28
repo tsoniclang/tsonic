@@ -1,7 +1,7 @@
 import { AddressChoice, implementsTrait, plainRecord } from "./addresses";
 import { family, traitOf } from "./bounds";
 import { Document } from "./document";
-import { Forms, inputText, wrapperName } from "./forms";
+import { Forms, inputText, primitive, wrapperName } from "./forms";
 import { Home, Homes } from "./homes";
 import { Json } from "./json";
 import { Fact, Item, Library, Reference } from "./links";
@@ -49,7 +49,9 @@ function methods(doc: Document, homes: Homes, owner: uint32, traits: mut<Map<uin
     return move(rows);
 }
 
-function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, type: string): void {
+function members(lib: mut<Library>, parent: Forms, owner: Home, type: string, plain: boolean): void {
+    const doc: borrow<Document> = parent.doc;
+    const homes: borrow<Homes> = parent.homes;
     const j: borrow<Json> = doc.json;
     let traits = new Map<uint32, string>();
     const list = methods(doc, homes, owner.item, traits);
@@ -68,7 +70,8 @@ function members(lib: mut<Library>, doc: Document, homes: Homes, owner: Home, ty
         const suffix = repeated.has(name) ? "#" + j.field(row, "id") : "";
         let member = new Item(lib.instance, name, path + suffix, lib.instance + "::" + owner.path);
         member.link.path = path;
-        const forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
+        let forms = new Forms(doc, homes, doc.inner(row), type, doc.inner(owner.item));
+        forms.plainSelf = plain;
         overload(member, forms, row, "");
         const trait = traits.get(row);
         if (trait !== null) {
@@ -218,7 +221,8 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     item.equality = implementsTrait(doc, home.item, "core::cmp::PartialEq") === "yes";
     item.requiresTypes(forms.bounds.dependencies);
     item.text = "export declare class " + name + forms.bounds.declaration + (copy ? " implements ImplicitlyCopyable" : "");
-    if (copy && plainRecord(doc, homes, inner)) item.text += ", Plain";
+    const plain = copy && plainRecord(doc, homes, inner);
+    if (plain) item.text += ", Plain";
     if (ioError(lib, doc, home)) item.whole("nativeError", "yes");
     item.whole("category", copy ? "value" : "owner");
     if (!copy) { item.whole("release", "platform"); }
@@ -257,7 +261,7 @@ function classShape(lib: mut<Library>, doc: Document, homes: Homes, home: Home):
     }
     if (doc.json.key(inner) === "enum") { if (!opaque(doc, home.item)) { variants(lib, doc, home, type); } }
     else { fields(lib, forms, home, type, copy); }
-    members(lib, doc, homes, home, type);
+    members(lib, forms, home, type, plain);
     iterator(lib, forms, home, type);
 }
 
@@ -344,6 +348,15 @@ export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, hom
         lib.add(move(item));
         if (valid) addressChoices(lib, forms, home, id, name);
         return;
+    }
+    else if (!home.primitiveAlias.isEmpty) {
+        const target = homes.aliases.get(home.primitiveAlias);
+        if (target === null) item.reason = "unresolved alias " + home.path;
+        else {
+            const form = primitive(target, "inner");
+            item.reason = form.error;
+            item.text = "export type " + item.name + " = " + form.text + ";";
+        }
     }
     else if (kind === "type_alias") {
         const form = forms.read(doc.json.get(inner, "type"), "inner");
