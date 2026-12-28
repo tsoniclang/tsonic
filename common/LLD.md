@@ -1,5 +1,9 @@
 # Standard libraries, first implementation units
 
+## Public operation ownership
+
+The [inventory and decisions](LLD-one-way.md) cover all public names in both provider families, common and the five specialist packages. A removed language or library operation must never return through a compatibility name in globals or node. Use the subject module directly. Keep timing variants pending the separate decision on multiple signatures. For identical signatures the named owner replaces every forwarding path, including calls in examples and tests. A retained callback must still receive an independent list when ownership passes to it. Keep a single installed common package for the runtime and providers.
+
 ## Package identity
 
 Each provider has one tsonic.json with its colon prefix, targets csharp, rust and mojo, and one internal list. Each module has one ets source and at most one rules file. Use ordinary resolution under parts 13, 14 and 16. Reject duplicates, dangling imports and public access to internal names. A binding available on just one platform belongs to its private single-target package. Normalize a directory page and parallel lists at the typed binding before handing records to the common filesystem logic. Keep the same checked signature, effects, origins, threading and failure contract on every target.
@@ -72,7 +76,7 @@ These private parts live in common/src. They use ordinary ets and no new primiti
 
 In text/scalars.ts, compare(left, right) returns int32 by the first unequal scalar, then the shorter prefix. trim(text) returns the slice between the first and last scalar outside part 0's whitespace set. Include U+0085 and exclude U+FEFF. No normalization. Use retained positions and the platform scalar step. Record each result boundary as a Position. Keep the input when unchanged. Only trim the ends.
 
-In text/units.ts, characterCount(text) counts scalar steps and byteCount(text) sums their UTF-8 widths. offset16(text, at) counts one or two units per preceding scalar. Compare the supplied position with the start under the normal value check, including on empty text. at16(text, index) returns Position or null. Reject a position in a surrogate pair or beyond the end. Both functions operate in the platform's coordinates without a converted copy. Equality of text values, scalar step, slice and position comparison must be provided independently.
+Use the language characterCount and byteCount properties, at16 and offset16. Retain utf8Width for a scalar. Test first, last and invalid positions including the middle of a surrogate pair.
 
 ### Integers
 
@@ -1215,8 +1219,8 @@ local Node declarations and each delivered declaration must be used.
 ### Lists and callbacks at JavaScript imports
 
 A callback receives a loan of the converted list. When the public
-listener consumes bytes, give it an independent list from
-`common:collections/bytes`. Forward the loan directly when the listener
+listener consumes bytes, make an independent list with
+`[...source]` at the receiving boundary. Forward the loan directly when the listener
 only reads. Preserve the text arm of a message. Move the callback into
 the closure that keeps it. A drop hook must handle a failing close, even
 for a host function intended to be quiet.

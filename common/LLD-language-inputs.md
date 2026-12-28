@@ -25,7 +25,7 @@ Use code8 only for a proven ASCII character and code16 only for a proven
 single UTF-16 unit. Preserve rejection and replacement on other input.
 Keep UTF-8 byte counts separate from scalar positions.
 
-All four targets share collections/bytes and hash/engine. On JavaScript
+All four targets share hash/engine. A retained byte loan becomes a list by spreading it once. On JavaScript
 only equal, digest, mac and derive have selected files under hash. The
 incremental state and snapshots follow LLD-crypto sections 6 and 9.
 Do not forward Engine to the platform or duplicate the byte collection
