@@ -1,6 +1,6 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/d29b6b807/spec/current/lld/program/writers.md)
+This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/80c68328f/spec/current/lld/program/writers.md)
 and parts 0, 3, 8, 9 and 26. The earlier chapters describe the old producer until
 it switches. The two producers never have discretion over the same call.
 Use program.types.carrier(id) for both the type of a value and the
@@ -22,7 +22,15 @@ address only from retained backing and saved coordinates.
 | --- | --- | --- |
 | Block[T] | A unique typed allocation, UInt32 capacity, base pointer and the element's origins. The typed allocator supplies alignment. Each slot starts uninitialized. Live state belongs to the caller. Checked raw operations can keep a shadow of that state. | Free the empty allocation once. Never iterate a presumed live prefix. |
 | UnsafeCell[T] | One T in place. An interior projection borrows the actual field through a mutable address. Do not promise immutable storage to Mojo across that access. | The ordinary end of T unless Open consumed it. |
-| Word[T] | A single aligned atomic of the exact integer width, one byte for Bool, or synchronized pointer storage retaining the original pointer. | Storage only. No plain access after construction. |
+| Word[T] | One aligned atomic of the exact integer width. Use one byte for Bool. | Storage only. No plain access after construction. |
+
+Part 26 §6 permits raw pointers only where native atomic access exists.
+Mojo has no typed atomic instruction for a raw pointer. Before emission,
+refuse every closed Word whose element is a raw pointer. Use the resolved
+element after alias expansion and generic substitution. Apply this rule
+even when no operation reads the word. Tell the author to keep an index
+or a number in the word. A lock or an integer cast cannot supply the
+missing pointer instruction.
 
 Word and UnsafeCell lie inline in their containing struct or array element.
 Neither allocates. One Arc allocation contains a header with both counts and
@@ -95,6 +103,16 @@ Carried loans follow the result slot through every move and exchange.
 | Error, NativeError | Move the message into the ordinary error. For a native error preserve the original site and payload, calling the selected host conversion and exclusive claim once where required. |
 | ReplaceValue | Exchange the entire writable place with the consumed value and return the old one without ending it. The optional narrowed view applies only to the outgoing value. Keep the two sets of origins distinct. |
 
+Use ScalarUnit alone for dynamic char construction and scalar code reads.
+FromCode names its UInt32 input. The other three name their char input.
+Keep the call site on each checked conversion. A folded literal has no
+call. Text construction from a code still produces a string.
+ErrorAction names the result type. Select the ordinary report factory
+for Error at its instruction site and pass the consumed input and the
+original site to the corresponding constructor for each action. Keep the
+shared failure edges. Measure each change on identical input against the
+previous writer and its matching producer, with the 1.10 limit below.
+
 ## Driver and external evidence
 
 Consume selection.driver by id. Start the selected zero-argument synchronous
@@ -144,8 +162,7 @@ Part 26 §6 admits all fifteen pairs of update and load orders.
 In Mojo 1.3.0 infer dtype to the left of // and pass the order codes
 explicitly on its right. std.atomic forwards both separately to cmpxchg.
 Preserve the failure load and the success update independently. The
-shared checker owns admission. Use Equatable for typed address equality.
-Compare addresses under the same gate as all other address operations.
+shared checker owns order admission.
 
 Keep previous provider code only for classes still awaiting a paired
 measurement within the 1.10 ceiling. These paths use the previous rows
