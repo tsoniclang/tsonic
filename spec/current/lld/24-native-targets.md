@@ -65,6 +65,7 @@ Use immutable records and runs. No public constructors for program facts. The si
                 bodies: BodyList, outside: Outside, loans: LoanFlow, names: TypeNames, kernels: part 25 plan,
                 attributes: List<uint32>, dispatch: Dispatch, failures: Failures, ends: SelectedEnds,
                 driver: Driver }
+    program.types.carrier(id: TypeId) → Carrier | null
     Selection.needsExecutor(body: uint32) → boolean
     Selection.hasDuty(type: TypeId) → boolean
     Selection.environmentFree(type: TypeId) → boolean

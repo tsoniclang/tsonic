@@ -412,7 +412,11 @@ A handler does not help, because the operation has run. A release runs the hooks
     function send<T extends Send>(x: T): void {}
     send<Handle>(h);       // SEND01 at Handle, with the call of the external operation in its hook
 
-**Process storage.** The [process slot](16-our-libraries.md#process-storage) passes the shared owner across threads. Require both `Send` and `Sync` for the closed payload, including the methods on which these bounds depend. The factory is consumed synchronously by the caller and never sent to another thread. Executor shutdown cannot retire the process owner.
+**Process storage.** The [process slot](16-our-libraries.md#process-storage) passes the shared owner across threads. Require both `Send` and `Sync` for the closed payload, including the methods on which these bounds depend. The factory is consumed synchronously by the caller and never sent to another thread. Executor shutdown cannot retire the process owner. The published owner lives for the process lifetime. A detached
+thread can still clone it after `start` returns. No exit path closes
+process storage, runs its destructor or registers a cleanup job for it.
+The operating system reclaims its memory. End thread and executor slots
+on their own scopes as usual.
 
 **Native bounds.** When publishing an external class or operation, record only the closed type arguments at positions with an explicit `Send` or `Sync` bound. Keep the two requests independent. An implication from a numeric bound, a payload reached by the check, or an unselected operation adds no request. A forwarded parameter uses the actual in the closed application.
 

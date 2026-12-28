@@ -147,6 +147,15 @@ A class with a cleanup method must also be safe to release on the receiving thre
 
 A worker cannot take over a running [task](async.md). Send it the data and start the task there. A task can keep a value that cannot be sent while it waits because it resumes on its own thread.
 
+## Choose the lifetime of a slot
+
+A process slot keeps one shared owner per closed type. A detached thread
+may still use it after `start` returns. The process never runs a destructor
+for that owner. Arrange any required final action in `start` and first
+join the threads that depend on it. Use a thread or executor slot for a
+value that must end with that thread or executor. Those slots end in
+reverse order of successful initialization.
+
 ## Finish borrowed work before returning
 
 An operation that lets a worker borrow a value must wait for the worker to finish before the borrow ends. Reading the value requires a shareable type. Exclusive access requires a transferable type and leaves the caller no simultaneous access. These are requirements on the library that coordinates the work.

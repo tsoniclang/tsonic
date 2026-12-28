@@ -472,19 +472,24 @@ function receiveAsync<T>(receiver: Receiver<T>): Task<Received<T> | null>;
 ```
 
 An ets slot owns a T with Clone and publishes it only after successful
-initialization. The platform keeps just the Allocation identity and one
-owned cleanup job for each scope and closed type. Return an explicit
+initialization. The safe wrapper obtains `typeid<T>()` for the closed
+slot type and passes the resulting `uint32` key to raw
+`reserve<H, T>(scope, key)`. A caller of the raw operation must establish
+that the key denotes the requested type, including when target layouts
+coincide. The platform keeps the allocation identity. Return an explicit
 clone in ets to each caller, including the first. Public wrappers use
-Arc or Rc as T. Process slots require Send and Sync as well. At scope
-shutdown run cleanup jobs in reverse publication order, even on a failing
-end. Executor slots belong to the actual caller executor.
+Arc or Rc as T. Process slots require Send and Sync. They publish no
+cleanup job and remain available after `start` returns to detached
+threads until process termination. Thread and executor slots publish
+one owned cleanup job per slot. Run those jobs in reverse publication
+order, even on a failing end. Executor slots belong to the actual caller
+executor.
 
 The ets driver creates one opaque `platform:loop` Executor with a slot
 table and the native wake. Pass that same Executor as the hidden caller
 argument. Keep idle accounting in an ets slot in `common/executor`.
 End executor slots before thread slots, including on failure. A native
-thread exit hook runs the cleanup jobs for a foreign thread. End process
-slots when start exits, including when it fails.
+thread exit hook runs the cleanup jobs for a foreign thread.
 
 The platform starts an `owned<once<() => void> & Send>` job and returns
 a handle whose `join(): void` waits. On a rejected start the ets caller
@@ -500,8 +505,7 @@ The ets handoff owns result retirement. One accepted job has one completion. No 
 handoff. Keep pending T through join or detached retirement and join
 all region jobs before leaving scope. Slot creation keys on the nominal
 closed type and the actual scope identity. Serialize initialization,
-detect reentry, retry only after failed construction and end exactly once
-at scope shutdown. A process slot needs both thread proofs. Transfer a
+detect reentry and retry only after failed construction. Transfer a
 channel item only on acceptance and settle pending endpoints on close.
 
 `common:tasks`, `tasks/subscription.ts`, `tasks/completion.ts`,
@@ -606,7 +610,7 @@ Place the data declarations in `ast/types.ts`, `ast/functions.ts` and
 `ast/expressions.ts`. Evaluation supplies a private opaque
 TypeReference token per closed type for equality within the graph.
 Never serialize its number. A Map uses the ordinary ClassType view. The graph view and its constructors remain confined
-to evaluation. The language owns only the `ast` request. A user data
+to evaluation. The language supplies `ast` and the independent `typeid` request. A user data
 class with a similar name cannot request reflection. No writer or
 native file participates.
 

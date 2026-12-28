@@ -142,13 +142,13 @@ list or claim one of its roles.
 | `lang:unsafe` | `unsafe`, `Unsafe` |
 | [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `packed`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
-| [`lang:ast`](lld/22-ast.md) | `ast` |
+| [`lang:ast`](lld/22-ast.md) | `ast`, `typeid` |
 | `lang:storage` | `Block`, `allocate`, `capacity`, `put`, `read`, `edit`, `take`, `end`, `transfer`, `slide`, `free`, `replace` |
 | `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access`, `inspect` |
 | `lang:atomic` | `Word`, `init`, `load`, `store`, `exchange`, `compareExchange`, `fetchAdd` |
 
 These are 53 retained declarations after renaming, one new marker,
-one new bound and 24 new machine declarations, 79 in all.
+one new bound, one closed type identity request and 24 new machine declarations, 80 in all.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
 and collections. `lang:all` re-exports the whole catalog. Neither creates
 an identity. Compiler exports exclude collection algorithms, pattern

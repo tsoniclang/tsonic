@@ -577,7 +577,8 @@ There is no native guard parameter fact.
 - `T[]` says that the values lie behind a pointer, so a `Node` can have a field `Deque<Node>`. `T` says that they lie in the value itself. That is the careful form.
 - Account for every non-static type parameter by position, including
   through indirect fields. For a described representation with hidden
-  storage the reader can supply `stored` (an owned content edge),
+  storage the reader states `storage` beside `takes` at the corresponding
+  position of `types`. Use `stored` (an owned content edge),
   `pending` (a result held through delivery or disposal), or `absent`
   for that position. Visible fields already supply the corresponding
   edges. Reject missing, duplicate, contradictory or out-of-range

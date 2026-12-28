@@ -256,11 +256,23 @@ One call in the source is one place, and the place is a part of the identity of 
 
 ## 10. Names
 
-Import `ast` from `lang:ast`. Import graph classes and unions from
+Import `ast` and `typeid` from `lang:ast`. Import graph classes and unions from
 `common:ast` or an equivalent module. LaterType and LaterExpression
 are private reserved alternatives for future graph versions.
 
 `ast` as a type is a mode of a parameter, and as a value a function. `ast<User>()` and `test: ast<(row: User) => boolean>` are both valid syntax of TypeScript.
+
+### Closed type identity
+
+`typeid<T>(): uint32` accepts every closed type in every body. Defer a
+request on an open parameter until substitution. Give the same canonical
+type one constant across the linked program, including aliases and
+calls in different modules. Give distinct types different constants even
+when their target representations coincide. Require no graph schema,
+graph walk, layout inspection, host type test or runtime table lookup.
+The number carries no order or stability across programs or builds.
+Never use it as a persistent identifier. A `TypeReference` still has
+no numerical projection.
 
 ## 11. How it is made
 
