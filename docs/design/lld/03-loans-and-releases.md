@@ -92,6 +92,21 @@ Here the handler ignores the error and observe itself has no error. Dropping the
 
 ## 7. Releases
 
+In src/emit/routine.ts give project the same complete Selection used
+for the routine signature, the body identity and the retained Rust
+storage. A list of bodies alone lacks the selected environment and
+end facts. For example, if all suppliers of a stored handler have no
+captures, clearing the last saved array of handlers can have a total
+end. Keep any remaining physical destruction and flag changes. Only
+emit an error route for an action that the projection says can fail.
+Do not infer this from the signature. An end can still fail within a
+local catch in a total function.
+
+Check a saved collection of shared handlers in test/output/endings.test.mjs.
+A closed set of empty suppliers permits a total enclosing function.
+With an environment owing a failing end, keep the failure path and the
+fallible signature. Also build and run the installed js:abort example.
+
 Use `cleanup(type)` from part 0. NoEnd has no release action. Native claims such as Text handles still drop once. Storage has plain=true. Free the allocation without language cleanup. Cleanup has plain=false. Invoke its optional hook with `&mut self` and render parts in the given order. FieldPart projects a field, ArmPart matches the actual arm, ElementsPart walks the owned storage backwards, PayloadPart enters the held value. Dispatch erased cleanups through their owner. Never reverse an already ordered plan.
 
 At RunEnd, Always takes unconditionally. ByFlag samples its named bit. IfReady takes the Yield item directly from `Frame.ready` as in part 5. Use the slot or place `end` proof for a function's release only. None retains the full effect. Some with no closure has no environment. Some with a closure uses that nonthrowing environment end. For a hook consult its verified body effect, including release failure.
