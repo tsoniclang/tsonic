@@ -5,6 +5,7 @@ import type { Body } from "@core/bodies/body";
 import { ClosureBuild } from "@core/operations/build";
 import type { ClosureId, ClosureKey } from "@core/storage/key";
 import type { OperationRow } from "@core/operations/operation";
+import type { Origin } from "@core/storage/origin";
 import type { Slot } from "@core/storage/slot";
 import { type Action, RunEnd } from "@core/bodies/release";
 import type { FunctionEnd, Verified } from "@core/bodies/verified";
@@ -17,8 +18,11 @@ import type { Releasing } from "@program/targets/releasing";
 import { Stays } from "@program/targets/control/stays";
 import type { TypeId } from "@types/rows/type-rows";
 
+import { forwarded } from "./thread.js";
+
 // Where the environment of each closure lies.
 export class Environments {
+    readonly unresolvedJob: Origin | null;
     // By closure: one if its environment is in a block.
     private blocks: Uint32Vector;
     // The original arrow determines which captures may be consumed. A
@@ -40,7 +44,9 @@ export class Environments {
         this.creators = zeros(count);
         this.builds = zeros(count);
         this.direct = zeros(count);
-        this.blocks = zeros(count);
+        let blocks = zeros(count);
+        this.unresolvedJob = forwarded(program, selection, blocks);
+        this.blocks = move(blocks);
         this.consuming = zeros(count);
         this.owners = zeros(program.types.count());
         this.capturedTypes = zeros(program.types.count());
@@ -57,7 +63,7 @@ export class Environments {
                 const type = code.body.slot(operation.result).type;
                 if (program.types.callableOnce(type)) this.consuming.replace(operation.body.position, 1);
                 if (selection.index.body(body)) this.capturedTypes.replace(type.position, 1);
-                if (stays.inside(program, id)) continue;
+                if (!this.block(operation.body) && stays.inside(program, id)) continue;
                 this.blocks.replace(operation.body.position, 1);
                 this.owners.replace(code.body.slot(operation.result).type.position, 1);
             }
