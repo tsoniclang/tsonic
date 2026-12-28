@@ -716,8 +716,9 @@ executor entry points are as follows.
   or one turn of budget used up. A nonzero timeout always bypasses
   the budget. True means recheck work and absolute deadlines under
   the queue lock. Grant the existing ready depth and newly signalled
-  work one turn each before another immediate poll. Subtract the
-  current turn on a zero timeout. Saturate the count.
+  work one turn each before another immediate poll. Apply the empty
+  probe minimum below. Saturate the count and subtract the current
+  turn on a zero timeout.
 * cancel(port: Endpoint) runs on the owner when logical close has
   invalidated new leases. Match identity, including when two endpoints
   refer to the same number. Fail only those tickets. A foreign close
@@ -898,3 +899,13 @@ batch needs no token sets. Leave unarmed retirement unchanged.
 Check that a registration failure cannot lose a post in the last gap
 before sleep. Accept a wait failure once and run a timer. Require one
 pair and one close of each end.
+
+### Empty immediate probe
+
+Part 9 §6. After a zero-time probe delivering no tickets grant at
+least 32 ready turns including this one. A wake byte alone delivers
+no ticket. With depth one, skip exactly 31 immediate probes. With
+depth 40, skip 39. After a delivery use only the prior depth plus
+delivered tickets. Saturate the total at uint32 maximum before
+subtracting the current turn. Never defer a nonzero wait. Check
+each boundary and a blocking wait with credit left.
