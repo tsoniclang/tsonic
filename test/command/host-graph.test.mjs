@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { buildCommand } from "../../scripts/bootstrap.mjs";
 import test from "node:test";
 import { commandPackage } from "../../scripts/command-package.mjs";
 import { executable, supplyRuntime } from "./cli.mjs";
@@ -110,14 +110,12 @@ test("the reader sees native signatures and shared type ids in the emitting comp
 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), "rust command service "));
     const cli = join(dir, "compiler");
-    await commandPackage(cli, join(libs, "host/src/index.ts"));
-    const js = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
-    run(cli, process.execPath, js, "build");
+    const compiler = await buildCommand(cli, join(libs, "host/src/index.ts"));
     supplier(dir);
     const path = join(dir, "out/rust/host-graph.json");
     run(dir, process.execPath, await executable(), "build");
     assert.equal(existsSync(path), false);
-    run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
+    run(dir, process.execPath, compiler, "build");
     const { operations, shapes, aliases, failurePlan } = json(path);
     if (process.platform === "linux" && process.arch === "x64") {
         assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
@@ -209,7 +207,7 @@ export async function main(): Task<void> { elapsed(); }
     writeFileSync(join(dir, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
     const cargo = join(dir, "Cargo.toml");
     writeFileSync(cargo, readFileSync(cargo, "utf8").replace('[lib]\npath="out/rust/lib.rs"', '[[bin]]\nname="probe"\npath="out/rust/main.rs"'));
-    run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
+    run(dir, process.execPath, compiler, "build");
     const emitted = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
     assert.match(emitted, /#\[forbid\(unsafe_code\)\]\s+mod tsonic_driver \{/);
     assert.match(emitted, /impl Wake for Right/);
@@ -317,7 +315,7 @@ function workerCall(dir, root) {
 
 function suspension(dir, cli) {
     suspensionSource(dir);
-    run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
+    run(dir, process.execPath, compiler, "build");
     const root = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
     const types = readFileSync(join(dir, "out/rust/tsonic_types.rs"), "utf8");
     assert.match(types, /fn end\(self: Box<Self>\)[^\n]+self\.0\.try_release\(\)/);

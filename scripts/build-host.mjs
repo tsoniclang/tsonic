@@ -2,9 +2,9 @@
 // writes the entry while it still has the selected source signatures.
 import { execFileSync } from "node:child_process";
 import { copyFile, cp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { commandPackage } from "./command-package.mjs";
+import { buildCommand } from "./bootstrap.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const json = async path => JSON.parse(await readFile(path, "utf8"));
@@ -59,9 +59,7 @@ tsonic_runtime = { path = "node_modules/@tsonic/rust/runtime" }
 panic = "unwind"
 `);
     const command = join(output, "compiler");
-    await commandPackage(command);
-    const js = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
-    run(process.execPath, [js, "build"], command);
+    await buildCommand(command);
     run("cargo", ["generate-lockfile", "--offline"], project);
     run(process.execPath, [join(command, "out/js/start.mjs"), "build"], project);
     const manifest = await json(join(project, "out/rust/manifest.json"));

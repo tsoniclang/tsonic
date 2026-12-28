@@ -1,7 +1,7 @@
 // Stage the Rust command for the JavaScript bootstrap. Native self-build is slice 9.
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, realpath, symlink, writeFile } from "node:fs/promises";
-import { dirname, join, posix, relative, resolve, sep } from "node:path";
+import { dirname, join, posix, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { portable } from "@tsonic/host/build";
 
@@ -10,6 +10,10 @@ import { sources as backendSources } from "./target-sources.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 // The functions on text and bytes of the compiler that is built.
 const platform = join(root, "dist/compiler/platform.mjs");
+const hosts = new Map([
+    ["backend/libraries/bytes.ts", join(root, "libraries/bytes.mjs")],
+    ["backend/libraries/tool.ts", join(root, "libraries/tool.mjs")],
+]);
 const shared = join(fileURLToPath(import.meta.resolve("@tsonic/host/build")), "../../command"), slashed = path => path.split(sep).join("/");
 
 // The names `@command/run` and `@base/identity/id` as paths from the file at `path`.
@@ -31,8 +35,8 @@ export async function commandSources() {
     }
     for (const folder of ["command", "libraries"]) for (const name of (await readdir(join(root, folder))).filter(name => name.endsWith(".ts"))) {
         const file = join(root, folder, name);
-        const native = file.replace(/ts$/, "mjs");
-        add("backend/" + folder + "/" + name, await readFile(file), existsSync(native) ? native : null);
+        const path = "backend/" + folder + "/" + name;
+        add(path, await readFile(file), hosts.get(path) ?? null);
     }
     return sources;
 }
@@ -56,20 +60,8 @@ export async function nativeSources() {
     return files;
 }
 
-// What the package has for Node: beside each declaration a file that passes on the function which has the code.
-async function forNode(write, output, sources) {
-    const tool = "bootstrap/libraries/tool.mjs";
-    const version = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
+async function forNode(write, output) {
     const provider = JSON.parse(await readFile(join(root, "node_modules/@tsonic/node-js/package.json"), "utf8"));
-    await write("bootstrap/package.json", JSON.stringify({ version }));
-    await write(tool, await readFile(join(root, "libraries/tool.mjs")));
-    for (const [path, { text, native }] of sources) {
-        if (native === null) continue;
-        const names = [...new Set(Array.from(text.matchAll(/\bexport\s+declare\s+function\s+(\w+)/g), match => match[1]))];
-        const file = path === "backend/libraries/tool.ts" ? join(output, tool) : native;
-        const from = slashed(relative(dirname(join(output, "src", path)), file));
-        await write("src/" + path.replace(/ts$/, "mjs"), `export { ${names.join(", ")} } from "${from}";\n`);
-    }
     await write("package.json", JSON.stringify({ name: "tsonic-rust", private: true, type: "module", dependencies: { [provider.name]: provider.version } }, null, 4) + "\n");
     await symlink(join(root, "node_modules"), join(output, "node_modules"));
 }
@@ -92,13 +84,15 @@ export async function commandPackage(directory, reader = null) {
         const projection = "backend/command/reader.ts";
         if (sources.has(host) || sources.has(projection)) throw new Error("Duplicate service command module");
         const entry = await readFile(new URL("./host-command.ts", import.meta.url), "utf8");
-        await write("src/" + host, placed(host, entry));
-        await write("src/" + projection, placed(projection, await readFile(reader, "utf8")));
+        sources.set(host, { text: placed(host, entry), native: null });
+        sources.set(projection, { text: placed(projection, await readFile(reader, "utf8")), native: null });
         main = "src/" + host;
     }
-    await forNode(write, output, sources);
+    await forNode(write, output);
     for (const [path, { text }] of sources) await write("src/" + path, text);
-    await write("tsonic.json", JSON.stringify({ main, autoImport: ["lang:all"], targets: ["js"] }) + "\n");
+    const settings = { main, autoImport: ["lang:all"], targets: ["js"] };
+    await write("tsonic.json", JSON.stringify(settings) + "\n");
+    return { output, sources, settings };
 }
 
 if (import.meta.main) {

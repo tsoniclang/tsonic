@@ -30,8 +30,12 @@ test("the command package finds its native files through linked script and outpu
     await symlink(fileURLToPath(new URL("../../scripts", import.meta.url)), scripts, "dir");
     mkdirSync(parent, { recursive: true });
     await symlink(parent, link, "dir");
-    execFileSync(process.execPath, [join(scripts, "command-package.mjs"), join(link, "package")], { timeout: 60_000 });
-    const bytes = await import(join(parent, "package/src/backend/libraries/bytes.mjs"));
+    const { commandPackage } = await import(join(scripts, "command-package.mjs"));
+    const { hostFile } = await import(join(scripts, "bootstrap.mjs"));
+    const { sources, output } = await commandPackage(join(link, "package"));
+    const folder = join(output, "out/js");
+    const from = hostFile(sources, "src/backend/libraries/bytes.ts", folder);
+    const bytes = await import(join(parent, "package/out/js", from));
     assert.equal(bytes.input, (await import("../../libraries/bytes.mjs")).input);
 });
 

@@ -63,25 +63,36 @@ class Request {
 }
 
 class Sources {
+    private readonly application: string;
     private pending: uint32[];
     private lookup: Map<string, uint32>;
     private queue: Request[];
     private known: Map<string, uint32>;
 
-    constructor() {
+    constructor(application: string) {
+        this.application = application;
         this.pending = [];
         this.lookup = new Map<string, uint32>();
         this.queue = [];
         this.known = new Map<string, uint32>();
     }
 
+    private origin(folder: string, module: string): string {
+        return module === "tsonic_runtime" || module.startsWith("tsonic_runtime::") ? this.application : folder;
+    }
+
+    private index(folder: string, module: string): uint32 | null {
+        return this.lookup.get(this.origin(folder, module) + "\u0000" + module);
+    }
+
     ask(this: mut<Sources>, folder: string, module: string, name: string): void {
-        const key = folder + "\u0000" + module;
+        const origin = this.origin(folder, module);
+        const key = origin + "\u0000" + module;
         let index = this.lookup.get(key);
         if (index === null) {
             index = this.queue.count;
             this.lookup.set(key, index);
-            this.queue.add(new Request(folder, module));
+            this.queue.add(new Request(origin, module));
         }
         this.include(index, name);
     }
@@ -211,7 +222,7 @@ class Sources {
     }
 
     forwarded(folder: string, module: string, name: string): string | null {
-        let at = this.lookup.get(folder + "\u0000" + module);
+        let at = this.index(folder, module);
         let wanted = name;
         for (let i: uint32 = 0; i < this.queue.count && at !== null; i += 1) {
             const request: borrow<Request> = this.queue[at];
@@ -226,7 +237,7 @@ class Sources {
             at = null;
             for (const row of lib.forwards) {
                 if (!row.exported || row.name !== wanted) continue;
-                at = this.lookup.get(request.folder + "\u0000" + row.module);
+                at = this.index(request.folder, row.module);
                 wanted = row.target;
                 break;
             }
@@ -301,7 +312,7 @@ class Sources {
         }
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {
             const use: borrow<Use> = question.uses[i];
-            const index = this.lookup.get(use.folder + "\u0000" + use.specifier);
+            const index = this.index(use.folder, use.specifier);
             if (index !== null) {
                 const lib: borrow<Library | null> = this.queue[index].library;
                 if (lib !== null) {
@@ -330,7 +341,7 @@ export function describe(reader: mut<Reader>, question: Question, answer: mut<An
     if (reason !== null) return answer.refuse("RUST_VERSION", reason + "\n" + handbook);
     reader.partial = true;
     for (const name of question.members) reader.members.add(name);
-    let sources = new Sources();
+    let sources = new Sources(question.folder);
     // Signatures in other crates can use private imports of the selected
     // standard declarations. Resolve those identities before reading the users.
     ask(sources, question, true);

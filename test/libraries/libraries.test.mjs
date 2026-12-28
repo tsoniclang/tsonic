@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { commandSources } from "../../scripts/command-package.mjs";
+import { bootstrap } from "../../scripts/bootstrap.mjs";
 import test from "node:test";
 import { boundedClient, boundedFixture } from "./bounded.mjs";
 import { application, dependency, documentation, feature } from "../../libraries/tool.mjs";
-const library = fileURLToPath(new URL("../../libraries", import.meta.url));
 const source = `
 pub struct Measure { pub width: i32 }
 #[allow(non_snake_case)]
@@ -515,18 +515,12 @@ export function main(): void {
 }
 `;
 
-function runReader(folder, program) {
-    for (const name of readdirSync(library)) {
-        if (name.endsWith(".ts")) copyFileSync(join(library, name), join(folder, "src", name));
-    }
-    const tool = new URL("../../libraries/tool.mjs", import.meta.url).href;
-    writeFileSync(join(folder, "src/tool.mjs"), 'export * from ' + JSON.stringify(tool) + ';\n');
-    writeFileSync(join(folder, "src/main.ts"), program);
-    writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
-    writeFileSync(join(folder, "package.json"), '{"type":"module","private":true}');
-    const command = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
-    execFileSync(process.execPath, [command, "build"], { cwd: folder });
-    execFileSync(process.execPath, ["out/js/start.mjs"], { cwd: folder });
+async function runReader(folder, program) {
+    const sources = await commandSources();
+    sources.set("backend/libraries/main.ts", { text: program, native: null });
+    const settings = { main: "src/backend/libraries/main.ts", autoImport: ["lang:all"] };
+    const command = await bootstrap({ sources, output: realpathSync(folder), settings });
+    execFileSync(process.execPath, [command], { cwd: folder });
 }
 test("the reader publishes forms, omissions, origins and native link checks", () => runReader(fixture(), client));
 test("application loans and jobs use resolved runtime types", () => runReader(boundedFixture(), boundedClient));

@@ -1,20 +1,17 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { commandPackage } from "../../scripts/command-package.mjs";
+import { buildCommand } from "../../scripts/bootstrap.mjs";
 
 let staged;
 export async function executable() {
     if (process.env.TSONIC_RUST_COMMAND) return process.env.TSONIC_RUST_COMMAND;
     if (staged) return staged;
     const command = mkdtempSync(join(tmpdir(), "rust command "));
-    await commandPackage(command);
-    const js = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
-    execFileSync(process.execPath, [js, "build"], { cwd: command });
-    staged = join(command, "out/js/start.mjs");
+    staged = await buildCommand(command);
     return staged;
 }
 
