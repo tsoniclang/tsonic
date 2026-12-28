@@ -1,6 +1,6 @@
 # 10. The shared machine interface
 
-This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/bedc7bece/spec/current/lld/program/writers.md)
+This chapter governs rows published by [the shared writer contract](https://github.com/tsoniclang/tsonic/blob/d29b6b807/spec/current/lld/program/writers.md)
 and parts 0, 3, 8, 9 and 26. The earlier chapters describe the old producer until
 it switches. The two producers never have discretion over the same call.
 Use program.types.carrier(id) for both the type of a value and the
@@ -137,12 +137,12 @@ including during stepped cleanup. A list of cells follows the same
 element order as a list of the payloads. The selected clone is an
 ordinary direct call. Its user effects and failure route apply per item.
 
-Compare exchange uses the two order parameters of Mojo 1.3.0. Its
-std.atomic implementation passes them separately to cmpxchg. For the
-part 26 §6 matrix use both unchanged. Where a load order would exceed
-the success read, use the least stronger success order required by the
-platform, preserving release. Never change an invalid shared instruction
-into a valid one. The shared checker owns admission of order pairs.
+Part 26 §6 admits all fifteen pairs of update and load orders.
+In Mojo 1.3.0 infer dtype to the left of // and pass the order codes
+explicitly on its right. std.atomic forwards both separately to cmpxchg.
+Preserve the failure load and the success update independently. The
+shared checker owns admission. Use Equatable for typed address equality.
+Compare addresses under the same gate as all other address operations.
 
 Keep previous provider code only for classes still awaiting a paired
 measurement within the 1.10 ceiling. These paths use the previous rows
