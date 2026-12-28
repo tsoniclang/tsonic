@@ -79,13 +79,21 @@ One version of the `libs` repository supplies the runtime and both families of l
 
 | Directory | Responsibility |
 | --- | --- |
-| `common/` | Algorithms for text, patterns, numbers, collections and sequences. One task implementation for Rust and Mojo. Never import a provider from this layer. |
+| `common/` | Algorithms for text, patterns, numbers, collections and sequences. One task implementation for Rust and Mojo. Own the single table of platform contracts here. Never import either public family from this layer. |
 | `globals-js/`, `node-js/`, `globals-native/` and `node-native/` | Public modules, validation, error labels and protocols. Keep the reference forms and cases of section 2. |
-| Inside each package | Typed bindings for each target. A complete native implementation takes precedence. The generated protocol parts, such as a future or awaiter, carry no second scheduler or cleanup policy. |
-| `common/host/` | System operations in Tsonic compiled to Rust. A use from another target requires a separate decision for each operation unavailable there. No boundary for a portable calculation. |
+| `platform-js/`, `platform-csharp/`, `platform-rust/` and `platform-mojo/` | Single-target Tsonic bindings for the private name `platform:`. Use described imports of that target. Generated protocol parts such as a future or awaiter carry no second scheduler or cleanup policy. |
+| `host/` | System operations in Tsonic compiled to Rust. A use from another target requires a separate decision for each operation unavailable there. No boundary for a portable calculation. |
 | Each package’s `test/` | Check package identity, selected dependencies, boundary behavior and common traces. Each target checks installation and measures the implementation in its native build. |
 
-Use the [two native packages](21-command.md#release-archives) for C#, Rust and Mojo. Share source and rules as required by part 13 P6. Normalize representation differences in the binding. Put a necessary target-specific Tsonic binding alone in a private single-target package. A private binding has no public or ambient export from either family. Do not widen a contract to merge two implementations.
+Use the [two native packages](21-command.md#release-archives) for C#, Rust and Mojo. Share source and rules as required by part 13 P6. Normalize representation differences in the binding. Keep all target-specific bindings out of common, node-native and globals-native. Do not widen a contract to merge two implementations.
+
+All four targets use the same structure below common. JavaScript needs only a few of those bindings. Above common, `node-js` and `globals-js` call Node directly where Node supplies the operation itself. Routing those calls through another implementation would duplicate the platform.
+
+**Private imports.** For example, common can write `import { rename } from "platform:fs";`. Resolve it by [part 13 section 6](13-modules.md#6-finding-a-library-name). The packages that import the prefix declare the suppliers as direct dependencies with disjoint target sets. Select exactly one for this target. The prefix has no special meaning to the compiler. The binding exports to its dependents, so marking that module `internal` would also exclude common. Keep the suppliers transitive for applications. Neither public family forwards a binding or makes it ambient.
+
+Ship the suppliers as pinned dependencies of the libraries. Include the matching supplier with the common runtime distributed for each target. Resolve both uses to the same package identity. Check the signature and facts of each implementation against the one contract in `libs/common`. Do not duplicate the declarations in a second module of that name.
+
+Use the target's description and link only when they express the required operation, including its errors. A C# binding can import `File` from `System.IO` and a Rust binding a described function from `std::fs`. Check the semantics as well as the signature. For example, `File.Move` can copy between volumes, so it cannot implement a rename that must fail across devices. A Mojo binding needing an approved Rust service uses the typed host boundary below. A prefix cannot by itself provide a conversion or a host link. A missing operation needs review under the same rules as any other leaf.
 
 **Typed operations.** The libraries' single table of runtime operations specifies the available leaves. Supply a declared signature, modes, failure, ownership on both outcomes and thread conditions for each used binding. Apply parts 9, 14 and 24. No untyped address or universal value. Adding an operation or an unsafe site requires separate review.
 
