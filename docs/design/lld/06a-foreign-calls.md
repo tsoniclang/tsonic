@@ -231,7 +231,9 @@ the native hook in test/libraries/libraries.test.mjs.
 For the single foreign call of shared part 14 §9 read a zero-input
 Rust FnOnce with an ordinary owned result, Send and an explicit static
 lifetime. The result may be a type parameter. Preserve its bounds and
-its position in the result of the native operation. The operation can
+its position in the result of the native operation. If the returned
+owner carries that parameter, publish the callback input as its source.
+A type argument must be a value type. The operation can
 still fail, independently of its callback. Keep the original receiver,
 argument order and native error handling. Do not assume success for an
 arbitrary Tsonic function type.
@@ -248,8 +250,10 @@ call, never a function name. Require a direct, uniquely filled closure
 temporary passed by ownership. Require a synchronous body with a
 nonfailing exit in shared selection, including its exit work. Require
 a direct result representation. For this form no capture may need
-an end, a loan or a transfer through an erased handle. Read scalar
-copies are independent. An absent proof is RUST_LINK at the call.
+an end, a loan or a transfer through an erased handle. Each capture
+must be an owned scalar copy in a moving arrow. Read the value directly
+from the shared reference to that record. An absent proof is RUST_LINK
+at the call.
 Do not discard errors, introduce a panic or move a task or a handle
 to satisfy this bound.
 
