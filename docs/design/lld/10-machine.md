@@ -68,7 +68,9 @@ takes the caller executor. Resolve suspend, uncaught, host and claim by
 their external ids to install the current stop, report an unobserved
 failure, keep the original cause and consume an offer once respectively.
 Supply the hidden executor according to selection.needsExecutor on the
-body index and the closed external effect, including zero arguments.
+body index, needsExecutorValue on a callable type and the closed
+external effect, including zero arguments. Use driver.executor for
+the described executor type.
 Only the described receiver callback of Executor.enter substitutes its
 receiver, once, synchronously on this thread.
 
@@ -83,7 +85,12 @@ The allocation identity addresses one header and one MaybeUninit value.
 Take leaves a hole. Release reclaims the allocation and returns its header.
 Threads transfer a void job. Scope finishes all jobs on either exit.
 An owning thread runs endthread once on exit, including pool workers,
-never between jobs. Lock and WaitSet release and reacquire around wait.
+never between jobs. Lock holds the standard mutex guard between enter
+and leave. The library keeps the lock identity stable for a live grant.
+Only the holder may extract it, for leave or an atomic Condvar wait.
+A thread-local address detects reentry. The guard has no automatic
+drop through the slot. Wait restores the grant before returning.
+Notification acts directly on the condition variable.
 Process slots serialize publication and roll back abandoned reservations.
 Published process roots remain live for detached readers. Only thread
 and executor slots run retirement jobs, once in reverse publication order.
@@ -94,7 +101,7 @@ threads. The library owns driving, monotonic timers and idle work.
 Use native fences, wait, time, descriptors, host failure facts, opaque
 values, raw addresses, scalar text and hashing only where the section 8
 headers request them. Fault returns the native category number, code
-and name from the cause. Common code constructs HostFailure. Neither a
+and name from the cause. Common code constructs HostFailure. Error.message stays intrinsic. Neither a
 message parser nor a registry owns native identity.
 
 ## 4. Necessity and removal at the shared cut
