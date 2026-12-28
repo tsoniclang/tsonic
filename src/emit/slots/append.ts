@@ -204,6 +204,7 @@ export function forwardStore(plan: Plan, id: OperationId, routine: mut<Routine>,
 // A placement is keyed by the exact consumer and use order. Line directives
 // do not consume values. Other statements still separate the two operations.
 export function append(plan: Plan, id: OperationId, routine: mut<Routine>, item: owned<Assign | If>): void {
+    if (is<If>(item)) item.operation = id.position;
     if (is<Assign>(item) && is<Invoke>(item.value)) item.value.operation = id.position;
     if (is<Assign>(item) && checks(item.value)) {
         item.site = routine.sites.count;

@@ -4,7 +4,7 @@ import { DefaultValue } from "../tree/expression.js";
 import { type Symbols, typeName } from "./types.js";
 import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
 import { Extend, BeginScan, Scan, Round, RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, RememberFailure, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
-import { loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
+import { Skip, Repeat, Switch, Case, loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
 import { expression, invocation, operand, projection } from "./code.js";
 
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
@@ -213,6 +213,15 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
         if (slot === null) return waits || resultType.keyword === "Unit" ? "return default;" : "return;";
         if (resultType.address) return `return loan${slot};`;
         return resultType.storage() ? `return ${symbols.slots[slot]}.Take();` : `return ${symbols.slots[slot]};`;
+    }
+    if (is<Skip>(value)) return "";
+    if (is<Switch>(value)) return `switch (${symbols.slots[value.subject]}) {`;
+    if (is<Case>(value)) return value.value === null ? "} default: {" : `case ${operand(symbols, value.value)}: {`;
+    if (is<Repeat>(value)) {
+        const condition: borrow<Expression | null> = value.test;
+        if (condition === null) return "do {";
+        const test = expression(symbols, condition, "");
+        return value.after ? `} while (${test});` : `while (${test}) {`;
     }
     if (is<If>(value)) return `if (${expression(symbols, value.test, "")}) {`;
     if (is<Else>(value)) return "} else {";

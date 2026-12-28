@@ -495,3 +495,47 @@ export function main():void {
     assert.match(code, /\bv3 =/);
     assert.match(code, /M0\.doWork\(3, 5\)/);
 });
+
+test("R5 R6 switch on the saved input and keep the leading loop guard", () => {
+    const code = run(`function action(x:int32):int32 {
+    switch(x) {
+        case 1: return 2;
+        case 3: return 4;
+        default: return 7;
+    }
+}
+function count(n:int32):int32 {
+    let i:int32 = 0;
+    while (i<n) i++;
+    return i;
+}
+export function main():void {
+    if (action(3)!==4 || count(3)!==3) throw new Error("branch");
+}
+`);
+    assert.match(code, /switch \(x\) \{/);
+    assert.match(code, /while \(.*i < n/);
+    assert.doesNotMatch(code, /else \{\s*\}/);
+});
+
+test("R5 the default arm and continue at a trailing test keep their order", () => {
+    const code = run(`function choose(n:int32):int32 {
+    switch(n) { case 3:return 11; case 4:return 13; case 8:return 15; default:return 17; }
+}
+function total(n:int32):int32 {
+    let answer:int32=0;
+    let i:int32=0;
+    do {
+        i++;
+        if(i===2) continue;
+        answer+=choose(i);
+    } while(i<n);
+    return answer;
+}
+export function main():void {
+    if(total(4)!==41 || total(0)!==17 || choose(8)!==15) throw new Error("wrong");
+}
+`);
+    assert.match(code, /case 8: \{/);
+    assert.match(code, /\} while \(.*i < n/);
+});

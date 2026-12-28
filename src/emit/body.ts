@@ -71,6 +71,7 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
         begin(frame.plan, id, routine);
         const next = operation.step;
         const loop = operation.mark.position;
+        routine.loops.set(loop, id.position);
         routine.statements.add(new Label(loop, loopTest));
         const body = writeStatements(frame, operation.body, frame.plan.outline.inside(id), routine);
         if (body !== null) return body;

@@ -1,5 +1,7 @@
+import { SlotAccess } from "@program/reads/slot-access";
 import { rowAt, rowCount } from "@platform/list";
 import { consumers } from "./control/iteration.js";
+import { branches } from "./control/branches.js";
 import { places } from "./slots/places.js";
 import { internal } from "../selection/diagnostic.js";
 import type { Adapter } from "../tree/binding.js";
@@ -92,7 +94,9 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     if (missing !== null) return internal(missing, at);
     const refused = scope(plan, rootScope(), body.root, routine);
     if (refused !== null) return refused;
-    places(plan.code, routine);
+    const access = new SlotAccess(plan.code);
+    places(access, routine);
+    branches(plan, access, routine);
     if (routine.outcome !== null) frameSlots(plan, routine);
     if (instance.form.yields) {
         if (instance.form.waits) {

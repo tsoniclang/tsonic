@@ -1,5 +1,5 @@
 import type { ImplicitlyCopyable } from "@platform/core";
-import { type ArmTest, type Expression, type Operand, Reference } from "./expression.js";
+import { type Literal, type ArmTest, type Expression, type Operand, Reference } from "./expression.js";
 
 export class Line implements ImplicitlyCopyable {
     readonly path: string;
@@ -54,9 +54,31 @@ export class Return implements ImplicitlyCopyable {
     constructor(slot: uint32 | null) { this.slot = slot; }
 }
 
+export class Skip implements ImplicitlyCopyable { constructor() {} }
+
+export class Switch implements ImplicitlyCopyable {
+    readonly subject: uint32;
+    constructor(subject: uint32) { this.subject = subject; }
+}
+
+export class Case implements ImplicitlyCopyable {
+    readonly value: Literal | null;
+    constructor(value: Literal | null) { this.value = value; }
+}
+
+export class Repeat {
+    readonly after: boolean;
+    readonly test: Expression | null;
+    constructor(after: boolean, test: owned<Expression | null>) {
+        this.after = after;
+        this.test = move(test);
+    }
+}
+
 export class If {
+    operation: uint32 | null;
     test: Operand | ArmTest;
-    constructor(test: owned<Operand | ArmTest>) { this.test = move(test); }
+    constructor(test: owned<Operand | ArmTest>) { this.operation = null; this.test = move(test); }
 }
 
 export class Else implements ImplicitlyCopyable {
@@ -205,7 +227,7 @@ export class ReceiveItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Round | Extend | BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
+export type Statement = Switch | Case | Skip | Repeat | Round | Extend | BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
 
 export class Try implements ImplicitlyCopyable {
     operation: uint32 | null;
@@ -347,11 +369,15 @@ export class BindWaiting implements ImplicitlyCopyable {
 }
 
 export function closesBlock(item: Statement): boolean {
+    if (is<Repeat>(item)) return item.after;
+    if (is<Case>(item)) return item.value === null;
     if (is<Goto>(item) && item.round && item.target.part.suffix === loopTest.suffix) return true;
     return is<OnClose>(item) || is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item);
 }
 
 export function opensBlock(item: Statement): boolean {
+    if (is<Repeat>(item)) return !item.after;
+    if (is<Switch | Case>(item)) return true;
     if (is<Round>(item) && item.walk) return true;
     return is<Wait>(item) || is<RememberFailure | IfReleaseFailed>(item) || is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item);
 }

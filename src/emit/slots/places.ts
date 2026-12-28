@@ -1,7 +1,6 @@
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
-import type { Verified } from "@core/bodies/verified";
-import { SlotAccess } from "@program/reads/slot-access";
+import type { SlotAccess } from "@program/reads/slot-access";
 import { Literal, Aggregate, ArmTest, Binary, Cast, CollectionCall, CreateHandle, Environment, type Expression, Invoke, MemberCall, Negated, NumericCall, OptionalElement, Reference, TextCall, View, Widening } from "../../tree/expression.js";
 import { Extend, BeginScan, Scan, RequestItem, Line, Assign, If, Park, Raise, ReleaseValue, Return, type Statement, closesBlock, opensBlock } from "../../tree/statement.js";
 import type { Routine, Variable } from "../../tree/routine.js";
@@ -86,7 +85,7 @@ function direct(row: mut<Routine>, index: uint32, slot: uint32, end: uint32): bo
     return true;
 }
 
-export function places(code: Verified, row: mut<Routine>): void {
+export function places(access: SlotAccess, row: mut<Routine>): void {
     let needed = false;
     for (let i: uint32 = 0; i < row.slots.count; i += 1) {
         if (local(row, i)) { needed = true; break; }
@@ -94,7 +93,6 @@ export function places(code: Verified, row: mut<Routine>): void {
     if (!needed) return;
     let ends: uint32[] = [row.statements.count];
     let last = new Map<uint32, uint32>();
-    const access = new SlotAccess(code);
     // One checked store can have several physical sites in different
     // finalizer arms. Only a single CLR declaration may introduce the name.
     let definitions = new Set<uint32>();
