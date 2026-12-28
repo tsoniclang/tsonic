@@ -1124,3 +1124,17 @@ only an error on an already retired channel. For a text read, keep the
 readable source beside the decoder by value for the whole read loop.
 Keep the same input stream and decoder across partial characters and
 EOF. Both paths release their copies on failure and cancellation.
+
+#### Reporting a failed release
+
+A child owner releases its pipes and still closes the running child's
+exit descriptor in finally. Leave the state guard before offering the
+last failure to uncaught. A watcher already uses that route. Each drop
+has one end and lets no error escape.
+
+The common loop owns the no-throw boundary for uncaught. Offer the
+original report once. An ordinary refusal or a failing listener leaves
+the report from that path on the loop for the driver. Only if the
+executor itself cannot receive or store the report, terminate through
+failure.damaged with the reason. A second offer could repeat a listener.
+Check acceptance, refusal, a failing handler and executor unavailability.
