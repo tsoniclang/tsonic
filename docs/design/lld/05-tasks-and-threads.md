@@ -162,3 +162,18 @@ Run the shared six suspension programs in fresh projects. Check exit
 status, exact trace and timeout. Check registration failure, duplicate
 and reentrant signals, close before delivery, release failure, a change
 on a later unreferenced turn and two independent subscriptions.
+
+### 13.1. Reentry at the last turn
+
+If registration fails, clear the staged result and owned references
+before ending the callbacks. Preserve that original failure even if
+a release fails. If registration succeeded but releasing register
+fails, close the subscription and apply ordinary cleanup precedence.
+A late resume must have no route to the old continuation.
+
+During the idle decision a question can close itself or another wait.
+If the snapshot changes, recheck the remaining waits after queued work
+has run. Request one new turn only for an actual membership change.
+Do not drop the other claims. Test an unreferenced timer changing a
+claim after the loop went idle, and one question removing another
+without scheduling any work.
