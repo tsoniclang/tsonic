@@ -33,7 +33,30 @@ function numbers(): void {
     if (zero === null || !(1.0 / zero < 0.0)) throw new Error("Signed zero");
 }
 
+function sigma(text: string, expected: string): void {
+    if (text.toLowercase() !== expected) throw new Error("Final sigma in " + text);
+}
+
+function contexts(): void {
+    sigma("", "");
+    sigma("Σ", "σ");
+    sigma("ΑΣ", "ας");
+    sigma("ΑΣΑ", "ασα");
+    sigma("Α.Σ", "α.ς");
+    sigma("Α.Σ.", "α.ς.");
+    sigma("ΑΣ.Α", "ασ.α");
+    sigma("ΑΣ'' Α", "ας'' α");
+    sigma("\u0301Σ", "\u0301σ");
+    sigma("Α\u0301Σ\u0301", "α\u0301ς\u0301");
+    sigma("ΣΣ", "σς");
+    sigma("😀Σ", "😀σ");
+    sigma("𐐀Σ", "𐐨ς");
+    sigma("Σ𐐀", "σ𐐨");
+    sigma("ʕΣ", "ʕς");
+}
+
 export function main(): void {
+    contexts();
     positions();
     numbers();
     const bytes = "😀".toBytes();
