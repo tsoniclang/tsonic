@@ -1745,3 +1745,77 @@ A device kernel retains its separate by-value ABI.
 
 Exercise two reservations refused in succession, the changed forms,
 thread contracts and the installed modules in the same run.
+
+## 37. Native inputs, storage and scalar operations
+
+Use the checked claims from shared LLD 14 §4 and the lifetime rules
+in Mojo LLD 5 §14. The source marker's `binds` selects a reader export
+by explicit import identity. Retain its stable id through command
+linking. The reader verifies the ABI against its declaration. The
+author supplies its contract only. A fresh read callback takes the
+provider token through its documented callback trait. For a receiver
+grant pass a dedicated transfer instead of an executor delegate.
+Derive the closed transfer once per input binding. On an exclusive
+guard grant preserve the guard and its pending end. Use the existing
+mutex loan when passing a mutex to the factory. No lock operations
+are inferred from module paths or source names.
+
+### Thread storage
+
+Shared LLD 16 assigns `thread.slot` one installation per native thread
+and closed payload. One thread key owns a registry, independent of
+loop changes. Identify a cell by its checked closed type. Enter an
+initializing state before invoking the synchronous factory. Reject
+recursion, remove a failed attempt, and permit a retry. Retire an
+unused factory on the caller. Retain a share of the installed result
+and return a separate claim. Do not hold references into a growable
+container across a factory call. Publish in completion order.
+
+Close admission before retiring shares in reverse publication order.
+A thread started by the runtime closes its registry before returning.
+The main entry does this on normal and exceptional exit. A native
+caller uses the key destructor on thread exit. Keep the key valid
+through all such calls. The checked contract excludes a failing or
+executor-dependent end. Never substitute an executor slot for a
+native thread. Check a failed factory followed by retry, recursion,
+two executors on one thread, reused workers and independent threads.
+
+### Wide integers and storage
+
+Use shared LLD 1, details 01 §§1–3. Map the two integer domains to
+Mojo Int128 and UInt128, including DType selection and the native
+reader. Publish the four words most significant first. Form a wide
+scalar from two exact unsigned halves and cast at the destination
+width. For narrower negative values sign-extend from the declared
+width. Floating values, characters, booleans and indices use only
+their checked low words. Do not truncate through a machine Int.
+
+Keep signed division and remainder on magnitudes. Check overflow
+before narrowing. Preserve the complete width through shifts, checked
+power, parse, formatting and conversion. Round once. Require matching
+size, alignment and domain for a foreign scalar. A typed bridge uses
+all sixteen bytes, low byte first.
+
+Use the shared placement plan for packed storage, including the
+logical field map, offsets, alignment proof and stride. Mojo 1.3
+can raise alignment but cannot lower it. Use byte fields and native
+byte conversion for underaligned scalars. Preserve ordinary nested
+padding and the declared aggregate alignment. A loan needs the
+shared alignment proof even when its storage is unobservable. No
+physical layout is inferred from the marker text or field spelling.
+Refuse an observable placement with no compatible layout. Check
+the extrema, high-only words, signed shifts, exact midpoint rounding,
+unaligned access between sentinels, and an aligned field loan.
+
+### Ordered atomic calls
+
+Use shared LLD 9 §7 and the checked orders on the operation. Orders
+are static arguments. Emit no runtime argument or selection for
+them. Use matching native load, store and fetch-add, and a strong
+compare-exchange returning its observed value on either outcome.
+Exchange also returns the prior word. Evaluate each operand once.
+Keep boolean storage at one byte. A pointer update preserves its
+bits without gaining access to the pointee. Use the local form only
+after the shared exposure proof. Its ordinary updates have the same
+return values and wrapping width. Check the default and every legal
+order pair, including mismatch and overflow of the smallest payload.
