@@ -47,7 +47,7 @@ public sealed class Endpoint
     {
         lock (gate)
         {
-            if (closed) return;
+            if (closed) throw new ObjectDisposedException(nameof(Endpoint));
             closed = true;
             if (readers != 0) return;
         }

@@ -57,14 +57,14 @@ export declare class Lock implements Unsafe<Send>, Unsafe<Sync> {
 attr(native({ binds: NativeWaitSet, category: "owner", release: "platform" }), {
     constructor: native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     wait: [native({ thread: "any", fails: true, reenters: false,
-        requires: { text: "Use one bound lock with the current grant held and no content loans." } }),
+        requires: { text: "Hold the current grant with no content loans." } }),
         { lock: native({ escapes: "no" }) }],
     notifyOne: native({ thread: "any", requires: "nothing", fails: false, reenters: false }),
     notifyAll: native({ thread: "any", requires: "nothing", fails: false, reenters: false })
 });
 export declare class WaitSet implements Unsafe<Send>, Unsafe<Sync> {
     constructor();
-    wait(lock: Lock): void;
+    wait(lock: Lock): boolean;
     notifyOne(): void;
     notifyAll(): void;
 }

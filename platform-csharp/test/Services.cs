@@ -142,6 +142,11 @@ internal static class Services
         Check(missing?.kind() == 1);
         using var folder = Diagnostics.fault(new Exception("plain", new IOException("plain", 20)));
         Check(folder?.kind() == 2 && folder.code() == 20);
+        foreach (var (number, kind) in new[] { (31, 10U), (16, 11U), (26, 11U), (40, 0U), (62, 0U) })
+        {
+            using var fault = Diagnostics.fault(new Exception("host", new IOException("number", number)));
+            Check(fault?.kind() == kind && fault.code() == number);
+        }
         CheckTyped(new DirectoryNotFoundException(), 1);
         CheckTyped(new UnauthorizedAccessException(), 3);
         CheckTyped(new PathTooLongException(), 12);
@@ -189,6 +194,7 @@ internal static class Services
         var network = Io.adoptSocket(socket);
         using var port = network.acquire();
         Io.close(network);
+        Closed(network);
         Check(port.isSocket() && ReferenceEquals(port.socket(), socket) && !socket.SafeHandle.IsClosed);
         try { port.file(); throw new Exception("File access to socket"); }
         catch (InvalidOperationException) { }
@@ -204,6 +210,35 @@ internal static class Services
         catch (InvalidOperationException) { }
         file.Dispose();
         Check(handle.IsClosed);
+        Closed(disk);
+    }
+
+    private static void Closed(Endpoint port)
+    {
+        try { Io.close(port); throw new Exception("Second close succeeded"); }
+        catch (ObjectDisposedException) { }
+        try { port.acquire(); throw new Exception("Acquired after close"); }
+        catch (ObjectDisposedException) { }
+    }
+
+    private static void Condition()
+    {
+        using var first = new Tsonic.Platform.Lock();
+        using var other = new Tsonic.Platform.Lock();
+        using var changed = new WaitSet();
+        Check(first.enter() && first.Identity == 0);
+        using var worker = Threads.start(() =>
+        {
+            Check(first.enter());
+            try { changed.notifyOne(); }
+            finally { first.leave(); }
+        });
+        Check(changed.wait(first) && !first.enter() && first.Identity != 0);
+        first.leave();
+        worker.join();
+        Check(other.enter());
+        Check(!changed.wait(other) && !other.enter() && other.Identity == 0);
+        other.leave();
     }
 
     private static void TextWords()
@@ -222,6 +257,7 @@ internal static class Services
         ProcessRoot();
         LocalSlots();
         ThrowingJob();
+        Condition();
         SubmittedJob();
         BoundedJoins();
         Faults();

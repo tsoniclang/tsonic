@@ -59,6 +59,21 @@ public sealed class Group : Owner
 public sealed class Lock : Owner
 {
     private readonly System.Threading.Lock gate = new();
+    private static long last;
+    internal long Identity { get; private set; }
+
+    // Only the holder of this grant assigns its number, on the first wait.
+    internal long Identify()
+    {
+        if (Identity != 0) return Identity;
+        while (true)
+        {
+            long current = System.Threading.Volatile.Read(ref last);
+            long next = checked(current + 1);
+            if (System.Threading.Interlocked.CompareExchange(ref last, next, current) == current)
+                return Identity = next;
+        }
+    }
 
     public bool enter()
     {
@@ -77,16 +92,21 @@ public sealed class WaitSet : Owner
 {
     private readonly object queue = new();
 
-    public void wait(Lock @lock)
+    private long bound;
+
+    public bool wait(Lock @lock)
     {
         bool released = false;
         try
         {
             lock (queue)
             {
+                if (bound == 0) bound = @lock.Identify();
+                else if (bound != @lock.Identity) return false;
                 @lock.leave();
                 released = true;
                 System.Threading.Monitor.Wait(queue);
+                return true;
             }
         }
         finally
