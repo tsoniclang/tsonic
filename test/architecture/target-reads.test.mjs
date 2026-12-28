@@ -53,6 +53,17 @@ test("part 24 permits reading the shared answers and writing target-owned data",
     `);
 });
 
+test("the writer asks the selection about calls and release work without reading the underlying tables", () => {
+    const reader = `
+        import type { Selection } from "@program/targets/selection/selection";
+        import type { TypeId } from "@types/rows/type-rows";
+        function use(s: Selection, t: TypeId) { return s.indirectCaller(0) && s.endWork(t); }
+    `;
+    check(reader);
+    assert.throws(() => check(reader.replace("s.endWork(t)", "s.ends.visible(t)")), /SelectedEnds.visible/);
+    assert.throws(() => check(reader.replace("s.indirectCaller(0)", "s.dispatch.source(0)")), /Dispatch.source/);
+});
+
 test("a body supplies rows only to the checked operand reader", () => {
     const reader = `
         import type { Body } from "@core/bodies/body";

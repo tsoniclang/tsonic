@@ -1,4 +1,3 @@
-import type { Dispatch } from "./selection/dispatch.js";
 // LLD 9 §6. A job convention follows a whole value. Its possible suppliers flow in one direction.
 import { Id } from "../../base/identity/id.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
@@ -189,13 +188,9 @@ class Scan {
     }
 
     run(this: mut<Scan>, program: Program, selection: Selection): void {
-        const dispatch: borrow<Dispatch> = selection.dispatch;
-        for (let i: uint32 = 0; i < dispatch.count(); i += 1) {
-            const body = dispatch.source(i);
-            if (body < selection.bodies.count) this.outside(program, selection, body);
-        }
         for (let body: uint32 = 0; body < selection.bodies.count; body += 1) {
             if (!selection.index.body(body)) continue;
+            if (selection.indirectCaller(body)) this.outside(program, selection, body);
             if (body < selection.bodies.instances) {
                 const instance = new Id<InstanceKey>(body);
                 if (selection.index.entry(instance) || program.runtimeSource(instance)) this.outside(program, selection, body);

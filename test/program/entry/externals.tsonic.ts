@@ -210,6 +210,7 @@ export function forwarded(program: Program): uint32 {
         if (!selected.index.body(i) || selected.index.entry(new Id<InstanceKey>(i))) continue;
         const body: borrow<Body> = selected.bodies.code(program, i).body;
         if (body.inputs.count !== 3) continue;
+        if (selected.indirectCaller(i)) throw new Error("Direct helper marked as indirect");
         const one = body.rows.pool.at<Slot>(body.inputs, 1);
         const two = body.rows.pool.at<Slot>(body.inputs, 2);
         if (!jobs.carriesJob(i, one) || jobs.carriesJob(i, two)) continue;
@@ -222,13 +223,24 @@ export function forwarded(program: Program): uint32 {
             if (is<Id<OperationRow>>(source)) {
                 const rows: borrow<BodyRows> = selected.bodies.code(program, answer.body).body.rows;
                 if (!jobs.carriesJob(answer.body, buildAt(rows, source).result)) throw new Error("Missing build");
+                const closure = selected.bodies.closure(buildAt(rows, source).body);
+                if (!selected.indirectCaller(closure)) throw new Error("Missing indirect closure");
                 score += 1;
             } else {
                 if (answer.operation === null || answer.position !== 1) throw new Error("Missing named input");
+                if (!selected.indirectCaller(selected.bodies.instance(source))) throw new Error("Missing indirect supplier");
                 score += 10;
             }
         }
         return score;
     }
     return 0;
+}
+
+export function selectedResultEnd(program: Program): boolean {
+    let choices = createList<Choice>();
+    appendRow<Choice>(choices, new ById(new Id<Entry>(0)));
+    const selected = select(program, choices);
+    if (is<SelectionIssue>(selected)) throw new Error("Expected one valid entry");
+    return selected.endWork(program.instance(rowAt(selected.entries, 0).instance).signature.result);
 }

@@ -71,6 +71,14 @@ export function suspensionTests(compile, whole) {
 }
 
 export function jobTests(compile, client) {
+    test("selected end work counts a source hook and excludes ordinary storage", () => {
+        for (const hook of ["", "@drop close(this: mut<Ticket>): void {}"]) {
+            const entry = `class Ticket { constructor() {} ${hook} }
+                export function make():Ticket { return new Ticket(); }`;
+            assert.equal(client().selectedResultEnd(compile(entry, {native:"", named:[]})), hook !== "");
+        }
+    });
+
     test("a forwarded bounded job has its own convention and every reached supplier", () => {
         const native = `attr(native({category:"owner", release:"platform"}), {
             spawn:[native({thread:"any", requires:"nothing", receiver:{escapes:"no"}}),{job:native({region:"receiver"})}]

@@ -1,4 +1,5 @@
 // Part 24 §2. One delivery index for the selected bodies and values.
+import { type Uint32Vector, zeros } from "../../../base/identity/uint32-vector.js";
 import { Id } from "../../../base/identity/id.js";
 import { PairIndex } from "../../../base/identity/pair-index.js";
 import type { Body } from "../../../core/bodies/body.js";
@@ -52,6 +53,7 @@ export function valueType(program: Program, rows: Body, value: Taken): TypeId | 
 export class Dispatch {
     readonly nodes: Nodes;
     private readonly links: PairIndex;
+    private readonly indirect: Uint32Vector;
 
     constructor(program: Program, bodies: BodyList, selected: DemandIndex | null) {
         const nodes = new Nodes(program, bodies);
@@ -83,10 +85,17 @@ export class Dispatch {
                 links.insert(bodies.closure(build.body), nodes.value(code.body.slot(build.result).type), 0);
             }
         }
+        let indirect = zeros(bodies.count);
+        for (let i: uint32 = 0; i < links.count(); i += 1) {
+            const source = links.leftAt(i);
+            if (source < bodies.count) indirect.replace(source, 1);
+        }
+        this.indirect = move(indirect);
         this.nodes = nodes;
         this.links = move(links);
     }
 
+    indirectCaller(body: uint32): boolean { return this.indirect.at(body) !== 0; }
     count(): uint32 { return this.links.count(); }
     source(link: uint32): uint32 { return this.links.leftAt(link); }
     target(link: uint32): uint32 { return this.links.rightAt(link); }
