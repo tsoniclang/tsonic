@@ -15,7 +15,14 @@ or GC reachability test decides a language end.
   Final release takes H and retires the storage. Ets checks liveness,
   orders both ends and owns failure cleanup. No empty check on read.
 * Threads.cs uses a non-reentrant grant over System.Threading.Lock.
-  Return false on reentry. Each WaitSet uses its own monitor. Enroll
+  Return false on reentry. Each WaitSet uses its own monitor. Bind it
+  under that monitor on first wait to the held lock's stable identity.
+  A lock starts with identity zero. Under its grant, assign a nonzero
+  number once from the process-wide 64-bit counter by compare-exchange,
+  refusing exhaustion before wrap. Keep only that number in the set.
+  A foreign lock returns false without binding, releasing or enrolling.
+  The ets caller reports the mismatch. After a successful wait return
+  true with the original lock held. Enroll
   before releasing the grant, release the monitor as the wait begins,
   and reacquire the grant outside that monitor even on interruption.
   A notification never becomes a permit. Keep ScopeBody and BoundedJob
@@ -45,7 +52,9 @@ or GC reachability test decides a language end.
   the pointer grant. Checked loans retain the origin. Managed slices
   continue to use rooted storage without escaping a pin.
 * Io.cs owns an accepted Socket or SafeFileHandle. Seal acquisition on
-  close and dispose after the final lease. Hold a SafeHandle reference
+  explicit close. A second explicit close fails like acquire on a
+  closed endpoint. The final lease releases the resource once. Owner
+  disposal remains idempotent. Hold a SafeHandle reference
   until every descriptor use finishes. Keep socket and file access
   under the lease. A lease is a socket lease or a file lease. Each
   concrete state stores one non-null readonly reference of its exact
@@ -161,5 +170,7 @@ For an IOException accept a direct positive Unix errno. Never extract
 the low bits of a facility HRESULT. The same HRESULT can represent a
 different condition on Unix. With no explicit native code, use the
 typed exception for the category and leave the number absent.
-Distinguish Linux and macOS errno values. A numeric .NET origin has no
+Distinguish Linux and macOS errno values. On both, map EMLINK (31)
+to TooManyLinks and EBUSY (16) or ETXTBSY (26) to Busy. ELOOP
+remains Other with its original code. A numeric .NET origin has no
 symbolic name.
