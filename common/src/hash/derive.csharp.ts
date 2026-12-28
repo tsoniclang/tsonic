@@ -5,7 +5,7 @@ import { hkdf as commonHkdf, pbkdf2 as commonPbkdf2 } from "./rounds";
 export function hkdf(name: string, key: Slice<uint8>, salt: Slice<uint8>, info: Slice<uint8>, length: uint32): uint8[] {
     checkHkdf(name, info, length);
     if (length === 0) return [];
-    if (name === "md5") return commonHkdf(name, key, salt, info, length);
+    if (name === "md5" || key.count === 0) return commonHkdf(name, key, salt, info, length);
     let output: uint8[] = [];
     output.reserve(length);
     while (output.count < length) output.add(0);
