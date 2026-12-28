@@ -372,11 +372,11 @@ Test both overloads on each target. Cover an absent predicate, false from entry,
 The private `common:tasks` module gives libraries access to two existing duties of the program executor.
 
 ```ts
-export declare function uncaught(error: Error): void;
+export declare function uncaught(error: owned<Error>): void;
 export declare function microtask(callback: owned<() => void>): void;
 ```
 
-**Reporting a listener error.** Borrow the error only for the call. Offer its [original report](16-our-libraries.md#5-common-source) once on this thread as an uncaught exception, with the task flag clear. Mark it offered before entering the handler. Reentry is possible. Hold no guard during user code. Return to the dispatch loop without throwing through the other listeners. If nobody accepts the failure or the handler itself fails, give the unhandled report to the existing thread failure path. Preserve its place, detail and offered state without keeping a loan. Never offer the escaping failure of the handler recursively.
+**Reporting a listener error.** Transfer the complete owned error to the executor. Offer its [original report](16-our-libraries.md#5-common-source) once on this thread as an uncaught exception, with the task flag clear. Use [exclusive access](14-descriptions.md#offering-a-failure) to mark it offered before entering the handler. Lend the marked report only for dispatch. Reentry is possible. Hold no guard during user code. Return to the dispatch loop without throwing through the other listeners. If nobody accepts the failure or the handler itself fails, give the unhandled report to the existing thread failure path. Keep the owned report with its place, detail and offered state through the final failure exit. End an accepted report once after dispatch. Never offer the escaping failure of the handler recursively.
 
 **Queuing a microtask.** Transfer one callback to the executor. If admission fails, release the staged callback and propagate the entry failure. Never call it inline. After the current invocation returns, run queued microtasks in insertion order before the next timer callback, even one already ready. Append a microtask submitted by another microtask behind those already queued. Remove each entry before invocation. End each callback once after use or on shutdown if uncalled. Apply ordinary failure replacement on release. Report any escaping failure as an uncaught exception on this thread. Use the executor's microtask queue or the corresponding phase of its existing loop. Ordinary task resumption and a zero-delay alarm do not guarantee this ordering.
 

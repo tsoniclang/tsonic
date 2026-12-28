@@ -130,7 +130,8 @@ A target may refuse a requested runtime role for which it has no safe implementa
 
 | Keys | Required behavior |
 | --- | --- |
-| `task.suspend`, `task.background`, `task.uncaught`, `task.microtask` | [Part 9](09-concurrency.md) gives the same-executor completion, revocable stop, non-task error delivery and queued callback contracts. |
+| `task.uncaught` | Take one owned Error on the program thread. The call can reenter, returns void and never throws to its caller. Transfer the report to the [listener failure path](09-concurrency.md#listener-errors-and-microtasks). |
+| `task.suspend`, `task.background`, `task.microtask` | [Part 9](09-concurrency.md) gives the same-executor completion, revocable stop, non-task error delivery and queued callback contracts. |
 | `failure.damaged` | [Stop on an inconsistent installation](14-descriptions.md#damaged-installation) with diagnostic text. No program failure or normal return. |
 | `failure.claim` | [Mark a report offered](14-descriptions.md#offering-a-failure) under exclusive access. Only the first claim succeeds. |
 | `failure.detail` | Read the [optional host detail](14-descriptions.md#reading-failure-detail) of an error without consuming or altering it. |
