@@ -41,9 +41,9 @@ test("the size of a run of releases grows at most linearly per exit", context =>
 // All three non-scalar arms are pointers when lent. Only the two kinds of text need work after copying the words.
 function unionOf(arms, count = 1) {
     const source = [
-        "class Byte implements ImplicitlyCopyable { readonly n: uint8; constructor(n: uint8) { this.n = n; } }",
-        "class Label implements ImplicitlyCopyable { readonly text: string; constructor(text: string) { this.text = text; } }",
-        "class Pair implements ImplicitlyCopyable { readonly one: Byte | int32; constructor(one: Byte | int32) { this.one = one; } }",
+        "class Byte implements Copy { readonly n: uint8; constructor(n: uint8) { this.n = n; } }",
+        "class Label implements Copy { readonly text: string; constructor(text: string) { this.text = text; } }",
+        "class Pair implements Copy { readonly one: Byte | int32; constructor(one: Byte | int32) { this.one = one; } }",
         "type Value = " + arms + ";",
         "export function run(value: Value): Value { return value; }",
     ];
@@ -76,7 +76,7 @@ test("a union tests its tag once per operation and skips arms already copied in 
 
 test("a read-only call borrows an implicit copy unless a later input changes the source", () => {
     const folder = scratch("read");
-    write(folder, "main.ts", `class Row implements ImplicitlyCopyable {
+    write(folder, "main.ts", `class Row implements Copy {
     name: string;
     constructor(name: string) { this.name = name; }
 }

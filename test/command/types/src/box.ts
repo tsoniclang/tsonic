@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import { attr, native } from "lang:attributes";
 attr(native({ category: "owner", release: "platform", types: [{ takes: "any" }] }), {
     constructor: native({ fails: false, thread: "any", requires: "nothing" }),
@@ -17,6 +17,6 @@ export declare class Box<T> {
 attr(native({ category: "handle", identity: true }), {
     constructor: native({ fails: false, thread: "any", requires: "nothing" })
 });
-export declare class Key implements ImplicitlyCopyable {
+export declare class Key implements Copy {
     constructor(id: int32);
 }

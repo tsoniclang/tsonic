@@ -231,7 +231,7 @@ test("a list of platform owners must use ordered ends even without a Tsonic hook
 test("an optional record containing only a native handle ends as a whole at its checked release", () => {
     const program = checked('import { Key } from "./edge"; export class Box { key: Key; constructor(key: Key) { this.key = key; } } '
         + 'export function run(box: owned<Box | null>): void {}',
-        input("edge", "export declare class Key implements ImplicitlyCopyable {}", { Key: { category: "handle", identity: true } }));
+        input("edge", "export declare class Key implements Copy {}", { Key: { category: "handle", identity: true } }));
     const options = select(program);
     api.linkClass(options, "edge#Key", "native", "Key");
     const files = emit(program, options).files;
@@ -244,7 +244,7 @@ test("an owner with only native storage remaining is reclaimed once at a wait or
     const program = checked('import { Key } from "./edge"; class Box { key: Key; constructor(key: Key) { this.key = key; } } '
         + 'async function tick(): Task<void> {} '
         + 'export async function run(key: Key, pause: boolean): Task<void> { const box = new Box(key); if (pause) await tick(); }',
-        input("edge", "export declare class Key implements ImplicitlyCopyable {}", { Key: { category: "handle", identity: true } }));
+        input("edge", "export declare class Key implements Copy {}", { Key: { category: "handle", identity: true } }));
     const options = select(program);
     api.linkClass(options, "edge#Key", "native", "Key");
     const text = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
@@ -274,7 +274,7 @@ test("a conditional move cannot leave a plain end reading an empty cell on resum
         + 'async function tick(): Task<void> {} function use(box: owned<Box>): void {} '
         + 'export async function run(key: Key, transfer: boolean): Task<void> { '
         + 'const box = new Box(key); if (transfer) use(move(box)); await tick(); }',
-        input("edge", "export declare class Key implements ImplicitlyCopyable {}", { Key: { category: "handle", identity: true } }));
+        input("edge", "export declare class Key implements Copy {}", { Key: { category: "handle", identity: true } }));
     const options = select(program);
     api.linkClass(options, "edge#Key", "native", "Key");
     const text = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
@@ -289,7 +289,7 @@ test("a frame releases storage at the pause that no longer needs its occupant", 
         + 'async function tick(): Task<void> {} '
         + 'export async function run(key: owned<Key>): Task<void> { const box = new Box(key); await tick(); '
         + 'if (box.key === key) await tick(); }',
-        input("edge", "export declare class Key implements ImplicitlyCopyable {}", { Key: { category: "handle", identity: true } }));
+        input("edge", "export declare class Key implements Copy {}", { Key: { category: "handle", identity: true } }));
     const options = select(program);
     api.linkClass(options, "edge#Key", "native", "Key");
     const text = emit(program, options).files.find(file => file.path.endsWith("/entry.mojo")).text;
@@ -301,7 +301,7 @@ test("a frame releases storage at the pause that no longer needs its occupant", 
 
 test("the native type's own declared traits participate in bounds", () => {
     const program = checked('import { inspect, Key } from "./edge"; export function run(): uint32 { return inspect<Key>([]); }',
-        input("edge", "export declare class Key implements ImplicitlyCopyable {} export declare function inspect<T>(items: T[]): uint32;",
+        input("edge", "export declare class Key implements Copy {} export declare function inspect<T>(items: T[]): uint32;",
             { Key: { category: "handle", identity: true }, inspect: facts(read) }));
     for (const named of [false, true]) {
         const options = select(program);

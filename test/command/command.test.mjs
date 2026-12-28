@@ -579,7 +579,7 @@ test("a native class outside a Mojo package names the missing package file", () 
 
 test("only the acknowledged index loses its check, including in an instance", () => {
     const at = placed("one-bound", "test/command/hello", [], "src/main.ts", () => [
-        "function get<T extends ImplicitlyCopyable>(xs:T[], i:uint32):T { return unsafe(()=>xs[i]); }",
+        "function get<T extends Copy>(xs:T[], i:uint32):T { return unsafe(()=>xs[i]); }",
         "function inc(xs:mut<int32[]>, ys:int32[], i:uint32):int32 {",
         "    unsafe(()=>xs[i] = ys[i]);",
         "    unsafe(()=>xs[i] += 2);",
@@ -641,11 +641,11 @@ entryTests();
 test("a selected process slot reports the missing process owner at its use", () => {
     const at = placed("process-slot", "test/command/hello", []);
     writeFileSync(join(at, "src/store.ts"), `import { attr, native } from "lang:attributes";
-import { Sendable, Shareable } from "lang:capabilities";
+import { Send, Sync } from "lang:capabilities";
 attr(native({ runtime: "process.slot", callsThroughResult: "none", types: [{ takes: "any" }],
     fails: true, reenters: true, thread: "any", requires: "nothing" }),
     { make: native({ keeps: false, calls: ["during"], accepts: "passes" }) });
-export declare function keep<T extends Sendable & Shareable>(make: owned<() => T>): Shared<T>;
+export declare function keep<T extends Send & Sync>(make: owned<() => T>): Shared<T>;
 `);
     const check = active => {
         const source = `import { keep } from "./store";
@@ -668,7 +668,7 @@ export function main(): void { ${active ? "value();" : ""} }
 test("a checked pointer cast uses the closed element and preserves the address", () => {
     const at = placed("address-cast", "test/command/hello", []);
     writeFileSync(join(at, "src/address.ts"), `import { attr, native } from "lang:attributes";
-import { Plain, ImplicitlyCopyable } from "lang:capabilities";
+import { Plain, Copy } from "lang:capabilities";
 attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] }), {
     asType: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.cast",
         types: [{ takes: "any" }], requires: "nothing" }),
@@ -677,7 +677,7 @@ attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, ty
     fetch: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.read",
         requires: { text: "Read one aligned live initialized element." } })
 });
-export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+export declare class Address<T extends Plain> implements Copy {
     asType<U extends Plain>(): Address<U>;
     next(n: int64): Address<T>;
     fetch(): T;
@@ -710,14 +710,14 @@ export function main(): void { if (end(null) !== null) throw new Error("unexpect
 test("slice addresses keep the offset, the original storage and the access premise", () => {
     const at = placed("slice-address", "test/command/hello", []);
     writeFileSync(join(at, "src/address.ts"), `import { attr, native } from "lang:attributes";
-import { Plain, ImplicitlyCopyable } from "lang:capabilities";
+import { Plain, Copy } from "lang:capabilities";
 attr(native({ runtime: "pointer.Pointer", category: "handle", identity: true, types: [{ takes: "any" }] }), {
     fetch: native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.read",
         requires: { text: "Read an initialized element." } }),
     store: [native({ fails: false, reenters: false, thread: "any", receiver: {}, runtime: "pointer.write",
         requires: { text: "Write one live element exclusively." } }), { value: native({ escapes: "no" }) }]
 });
-export declare class Address<T extends Plain> implements ImplicitlyCopyable {
+export declare class Address<T extends Plain> implements Copy {
     fetch(): T;
     store(value: T): void;
 }

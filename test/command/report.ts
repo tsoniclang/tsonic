@@ -1,9 +1,9 @@
 // A private provider with different names and a different kind order from the distribution.
-import { ImplicitlyCopyable } from "lang:capabilities";
-export class Missing implements ImplicitlyCopyable {}
-export class Busy implements ImplicitlyCopyable {}
+import { Copy } from "lang:capabilities";
+export class Missing implements Copy {}
+export class Busy implements Copy {}
 
-export class Detail implements ImplicitlyCopyable {
+export class Detail implements Copy {
     readonly kind: Missing | Busy;
     readonly nativeCode: int32 | string | null;
 

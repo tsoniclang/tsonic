@@ -12,7 +12,7 @@ export class Ticket {
     }
 }
 
-function give<T extends Sendable>(ticket: owned<T>): T { return move(ticket); }
+function give<T extends Send>(ticket: owned<T>): T { return move(ticket); }
 
 export function issue(id: int32): Ticket {
     return give(new Ticket(`ticket with a heap-backed name ${id}`));

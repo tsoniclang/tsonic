@@ -1,8 +1,8 @@
 // A private provider for command tests. It accepts exactly one immediate turn.
-import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
-export class Endpoint implements ImplicitlyCopyable {}
-export class Signal implements Copyable { constructor() {} }
-export class Port implements Copyable { constructor() {} }
+import { Clone, Copy } from "lang:capabilities";
+export class Endpoint implements Copy {}
+export class Signal implements Clone { constructor() {} }
+export class Port implements Clone { constructor() {} }
 
 async function turn(): Task<void> {}
 export function interested(endpoint: Endpoint, writing: boolean, referenced: owned<() => boolean>): Task<void> { return turn(); }

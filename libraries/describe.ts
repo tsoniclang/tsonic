@@ -58,7 +58,7 @@ export class DescribedOmission {
     }
 }
 
-export class HandleLink implements ImplicitlyCopyable {
+export class HandleLink implements Copy {
     readonly id: string;
     readonly module: string;
     readonly name: string;
@@ -122,7 +122,7 @@ export class NotFound {
 }
 
 // The identity of a package in the manifest.
-export class PackageIdentity implements ImplicitlyCopyable {
+export class PackageIdentity implements Copy {
     readonly name: string;
     readonly version: string;
     readonly content: string;
@@ -184,7 +184,7 @@ function inside(path: string, folder: string): boolean {
 }
 
 // §2.1. A checked source tree keeps its Mojo directory layout in the build.
-export class SourceRoot implements ImplicitlyCopyable {
+export class SourceRoot implements Copy {
     readonly path: string;
     readonly name: string;
 

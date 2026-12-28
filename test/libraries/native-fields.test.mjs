@@ -189,11 +189,11 @@ export declare function pick(first: string, second: string): borrow<string, ${na
 
 function writeToken(at) {
     writeFileSync(join(at, "src/token.ts"), `import { attr, native } from "lang:attributes";
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 attr(native({ category: "handle", identity: true }), {
     constructor: native({ fails: false, requires: "nothing", thread: "program" })
 });
-export declare class Token implements ImplicitlyCopyable { constructor(); }
+export declare class Token implements Copy { constructor(); }
 attr(native({ fails: false, requires: "nothing", thread: "program" }));
 export declare function valid(value: Token): boolean;
 `);
@@ -288,7 +288,7 @@ test("a closed generic choice initializes its result on the only possible edge",
 test("generated copy methods, scalar constants and names of input arms survive the self build", () => {
     const at = placed("native names and reads", "test/command/hello", [], "src/main.ts", () => `
 const afterOperation: uint32 = 1;
-class Original implements ImplicitlyCopyable {
+class Original implements Copy {
     copy: uint32;
     field_copy: uint32;
     constructor(copy: uint32) { this.copy = copy; this.field_copy = copy + 2; }

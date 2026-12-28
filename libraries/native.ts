@@ -1,6 +1,7 @@
 // The native files of a package against the declarations that they implement.
 // Not here: which declarations are used and where their files are (`command/links`).
 // Design: LLD 06 section 8.
+import { replace } from "lang:storage";
 import { DocFunction, DocInput, DocModule, DocParameter, DocStruct } from "./document";
 import { acceptsSpan } from "./forms";
 import { has } from "./homes";

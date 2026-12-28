@@ -16,7 +16,7 @@
             "class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } }",
             "async function start(): Task<void> { try { await none(); } finally { throw new Error(\"x\"); } }",
             "class Bad { log: Logs; constructor(log: Logs) { this.log = copy(log); } @drop end(this: mut<Bad>): void { add(this.log, 2); const t = start(); } }",
-            "function f<T extends Copyable>(x: owned<Box<T> | Tx | null>, log: Logs): void { if (!is<Tx>(x)) return; move(x).close(); add(log, 4); }",
+            "function f<T extends Clone>(x: owned<Box<T> | Tx | null>, log: Logs): void { if (!is<Tx>(x)) return; move(x).close(); add(log, 4); }",
             "export function run(): int32 { const log = new Shared<Log>(new Log()); try { f<Shared<Bad>>(new Box<Shared<Bad>>(new Shared<Bad>(new Bad(log))), log); } catch { add(log, 5); } f<Shared<Bad>>(new Tx(log), log); return log.value.n.load(); }"
           ],
           "library": true,

@@ -48,10 +48,10 @@ export function run(): void {
     each(x => { const a = x.pick<uint32>(1); const b = x.pick<uint32>(a); });
 }`);
     const edge = `import { choose as chosen } from "./helper";
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import { comptime } from "lang:comptime";
 export declare function each(f: (x: Lane) => void): void;
-export declare class Lane implements ImplicitlyCopyable {
+export declare class Lane implements Copy {
     readonly index: uint32;
     pick<T extends uint32 | int32>(value: T): T;
     shared<T, N extends comptime<uint32>>(): uint32;

@@ -1,6 +1,6 @@
 // Small libraries with each kind of type in each place of a signature, and with calls that no class answers. Nobody calls their functions.
 const box = "export class Box {}\n", mark = "export class Mark { name: string; constructor(name: owned<string>) { this.name = move(name); } @drop end(this: mut<Mark>): void {} }\n";
-const twin = "export class Twin implements Copyable { left: int32; constructor() { this.left = 1; } }\n";
+const twin = "export class Twin implements Clone { left: int32; constructor() { this.left = 1; } }\n";
 const none = "export interface None { ask(): int32; }\n", some = "export interface Some { ask(): int32; }\nexport class One implements Some { constructor() {} ask(): int32 { return 1; } }\n";
 const pair = mark + "export class Pair<T> { first: T; constructor(first: owned<T>) { this.first = move(first); } }\n";
 

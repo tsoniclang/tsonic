@@ -58,7 +58,7 @@ A slice ends when nothing of it waits. Slices 2 to 7 are written broadly, one af
 
 | Part of the language | What Mojo needs | Cases |
 | --- | --- | --- |
-| inputs that are copied before the call (`T` with `ImplicitlyCopyable`), `Verified.spare` | `emit/transfer`: no copy if the call only reads it, else a copy | `generics/transfer-bounds`, `functions/parameters` |
+| inputs that are copied before the call (`T` with `Copy`), `Verified.spare` | `emit/transfer`: no copy if the call only reads it, else a copy | `generics/transfer-bounds`, `functions/parameters` |
 | several constructors | `selection/names` gives each a number, `emit/struct` writes `__init__` with `Which[n]`, `emit/call` passes it | `classes/several-constructors` |
 | several methods and static functions with one name | nothing beside a number in the name (`selection/names`) | `classes/several-methods`, `generics/static-signatures` |
 | default types | nothing | `generics/defaults` |

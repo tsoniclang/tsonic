@@ -1,9 +1,9 @@
 // LLD 10 and shared part 14. The command sends evidence through Answer.
 // Only the shared checker compares it to the author's declaration.
-export class Unknown implements ImplicitlyCopyable {}
-export class None implements ImplicitlyCopyable {}
-export class Required implements ImplicitlyCopyable {}
-export class Stated implements ImplicitlyCopyable {
+export class Unknown implements Copy {}
+export class None implements Copy {}
+export class Required implements Copy {}
+export class Stated implements Copy {
     // Null here means the explicit above-minimum predicate.
     readonly text: string | null;
     constructor(text: string | null) {

@@ -464,8 +464,8 @@ test("ordered text parts retain widths, spelling, aliasing and failure order", (
 
 test("empty classes keep constructor effects and distinct nominal arms", () => {
     const source = `
-class First implements ImplicitlyCopyable {}
-class Second implements ImplicitlyCopyable {}
+class First implements Copy {}
+class Second implements Copy {}
 class Counted {
     constructor(count: mut<uint32>) { count += 1; }
 }
@@ -534,7 +534,7 @@ export function count(x: Indexed<int32>): uint32 { return x.count(); }
 `;
     const entry = `
 import { type Source, number, word, count } from "./helpers.js";
-class Cell<T extends ImplicitlyCopyable> implements Source<T> {
+class Cell<T extends Copy> implements Source<T> {
     v: T;
     constructor(v: T) { this.v = v; }
     read(): T { return this.v; }
