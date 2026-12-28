@@ -269,6 +269,26 @@ For the command host, use the process module for both platform
 and architecture. Select Linux on x64 and macOS on arm64.
 Leave any other pair without a selected system.
 
+For a native source file with one public overload, project the
+following signatures for binding under shared part 14. Supply native
+shape and failure evidence only. The authored declaration owns
+the thread and safety contract. The import by itself grants neither.
+
+* For a fixed integer word, resolve the standard Mojo Pointer by
+  declaration path. Keep its width and sign. Refer once per module
+  to the shared `pointer.Pointer` role. A pointer parameter may have
+  mutable or immutable untracked origin. Mojo can narrow a mutable
+  pointer to read-only at the call. A returned pointer must have
+  mutable untracked origin. Refuse tracked or unknown origins.
+  Preserve the pointer itself across this boundary.
+* For one explicit AnyType parameter, no input and a UInt64 result,
+  project a Plain type parameter. Require exactly one closed actual
+  and emit that type as the explicit Mojo argument. No input or
+  result occurrence identifies the actual type of a layout query.
+  Exclude default parameters, extra constraints and async forms.
+* Pass the live wait guard under a legal Mojo identifier. Its
+  reference, lock identity and release remain unchanged.
+
 `render.mojo` beside `render.ts` implements its external declarations.
 
 - **The native files of a package are a package of Mojo**, as Mojo itself wants it: the folder has an `__init__.mojo`, and so has each folder in it with native files. Read module paths relative to the documented package root. Omit that whole root when descending into it, even for a folder named `sample.a`. The output has a link to the folder in the project or in `node_modules`, `tsonic_native/<package>`, and imports `tsonic_native.app.views.render`. So the files are compiled in place, they import each other as in every package, `from .syserror import fail`, and the editor and `mojo doc` understand them without the output.
