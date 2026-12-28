@@ -67,3 +67,43 @@ the report. Preserve the supplied place and the false initial offered bit.
 Keep the same detail for the language error. Check a present zero, both
 signed limits, an unknown kind, absent code, a plain error and two successive
 observations in `test/host-status.ts`. No file call is needed for those cases.
+
+## 4. Local filesystem operations
+
+In `src/fs.ts` use ordinary imports of the pinned Mojo standard library.
+Take paths as text. Resolve each path with its original spelling and
+do not weaken a link operation to a copy. Capture the [I/O error
+kind](https://mojolang.org/docs/std/io/error/IOError/) at the failing call.
+Mojo 1.3.0 exposes no public accessor for the underlying numeric code.
+Set the code to null in that case. Preserve any available kind and native
+display text. An error without a specific kind is Other. Do not parse
+the message, read process error state later or invent an integer.
+
+* Open `std.io.file` handles in binary read, write or append mode. Read all
+  bytes or write the whole borrowed span. A finally block consumes the
+  handle with one close, including on failure. An open that fails yields
+  no handle. Encode a write of text once as UTF-8.
+* For `copyContents` read the source metadata, reject a directory and
+  compare device and inode with the existing target, following the last
+  link. Refuse equality before opening the output for truncation. A
+  missing target is allowed. Complete the source read before writing.
+  These name-based checks cannot guarantee identity across a concurrent
+  replacement. Mojo's public file handle lacks a checked truncate by
+  handle. Do not claim an atomic copy.
+* For `makeFolder` without parents call `mkdir` once, even if the name
+  exists. With parents, collect missing components using `dirname`,
+  then create in ancestor order. Tolerate an intervening creation only
+  for an existing directory. Return the first name actually created.
+* For `makeTemporary` choose a starting offset in the six-character
+  alphanumeric space. Try exclusive `mkdir` with private mode 0700.
+  Only a name collision advances to another suffix. Never return an
+  existing directory. Exhaustion propagates the final collision.
+* Use `realpath` for canonical names, `symlink(target, path)` and
+  `link(path, destination)` for links, `unlink` for files and `rmdir`
+  for empty directories. Preserve a relative link target verbatim.
+  Keep a name-only enumeration separate from the single-pass enumeration
+  of names with file kinds. Neither includes the two dot entries.
+
+Check empty files, binary zero, append, Unicode, identity by hard and
+symbolic link, a missing parent, repeated creation, a file in the chain,
+an occupied directory, two temporary names and an unresolved link.
