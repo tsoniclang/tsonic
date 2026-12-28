@@ -17,8 +17,8 @@ import { rowAt, rowCount } from "@platform/list";
 import type { Library } from "../libraries/describe";
 import { tupleFields } from "../libraries/forms";
 import type { Item, Link } from "../libraries/links";
-import { className } from "../src/layout/platform";
-import { qualified, sourceMember, supply, Supplier, type OutputNames } from "../src/selection/names";
+import { className, qualified } from "../src/layout/platform";
+import { sourceMember, supply, Supplier, type OutputNames } from "../src/selection/names";
 import type { CSharpSelection } from "../src/selection/modules";
 
 function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): void {

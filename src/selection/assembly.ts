@@ -10,7 +10,8 @@ import { managedType } from "../layout/shape.js";
 import { armTag } from "../layout/union.js";
 import { Adapter, OutputSlot, Transport } from "../tree/binding.js";
 import { Type } from "../tree/type.js";
-import { type Supplier, qualified } from "./names.js";
+import { type Supplier } from "./names.js";
+import { qualified } from "../layout/platform.js";
 import { metadata, transport, outcome } from "./arguments.js";
 
 class Name implements ImplicitlyCopyable {

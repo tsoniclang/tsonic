@@ -6,7 +6,7 @@ import { kindSequence, kindUnknown, kindArray, kindError, kindAbsence, kindIndex
 import type { TypeId } from "@types/rows/type-rows";
 import type { PassingMode } from "@types/rows/type-rows";
 import { clrHandle, opaqueValue, ownStruct, fieldAt, nativeHandle, platformOwner } from "../layout/class.js";
-import { identifier } from "./names.js";
+import { identifier } from "../layout/platform.js";
 import { armType, managedType, plainType, foreignType } from "../layout/shape.js";
 import type { Layout } from "../layout/layout.js";
 import { tagged, armTag } from "../layout/union.js";

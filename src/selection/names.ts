@@ -1,7 +1,7 @@
 import type { TypeId } from "@types/rows/type-rows";
 import type { Program } from "@program/rows/program";
 import type { External } from "@program/rows/boundary";
-import { className, identifierKind, identifierStart, invalidIdentifierUnit } from "../layout/platform.js";
+import { className, identifier } from "../layout/platform.js";
 // Carry complete member names across the command boundary. Keep the physical
 // source identity separate from the identifier spelled in a generated call.
 export class Supplier {
@@ -57,27 +57,6 @@ export class OutputNames {
         this.suppliers = [];
     }
 }
-
-// Never print an unvalidated metadata spelling as C# syntax.
-export function identifier(name: string): boolean {
-    let first = true;
-    for (const code of name) {
-        const kind = identifierKind(code);
-        if (kind === invalidIdentifierUnit || (first && kind !== identifierStart)) return false;
-        first = false;
-    }
-    return !first;
-}
-
-export function qualified(name: string): string | null {
-    let pieces: string[] = [];
-    for (const part of name.split(".")) {
-        if (!identifier(part)) return null;
-        pieces.add("@" + part);
-    }
-    return pieces.join(".");
-}
-
 
 export function sourceMember(program: Program, row: External, member: string): string {
     const declaration = row.declaringClass;

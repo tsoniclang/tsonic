@@ -29,3 +29,23 @@ export function identifierKind(code: uint32): uint32 {
     const row = rowOf(identifierRows, 5, code);
     return row === null ? invalidIdentifierUnit : numberAt(identifierRows, row + 4, 1);
 }
+
+// Never print an unvalidated metadata spelling as C# syntax.
+export function identifier(name: string): boolean {
+    let first = true;
+    for (const code of name) {
+        const kind = identifierKind(code);
+        if (kind === invalidIdentifierUnit || (first && kind !== identifierStart)) return false;
+        first = false;
+    }
+    return !first;
+}
+
+export function qualified(name: string): string | null {
+    let pieces: string[] = [];
+    for (const part of name.split(".")) {
+        if (!identifier(part)) return null;
+        pieces.add("@" + part);
+    }
+    return pieces.join(".");
+}

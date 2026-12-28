@@ -1,4 +1,4 @@
-import { qualified } from "../selection/names.js";
+import { qualified } from "./platform.js";
 import { distinct } from "../tree/item.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";

@@ -10,7 +10,8 @@ import { scalar } from "../libraries/forms";
 import { locate } from "../libraries/find";
 import type { Item } from "../libraries/links";
 import { metadata, transport } from "../src/selection/arguments";
-import { identifier, type OutputNames, type Supplier } from "../src/selection/names";
+import { type OutputNames, type Supplier } from "../src/selection/names";
+import { identifier } from "../src/layout/platform";
 import { assemblySupplier } from "./native";
 
 // Compare types in the reader's own namespace. A projected alias is

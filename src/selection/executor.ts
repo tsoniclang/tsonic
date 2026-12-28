@@ -37,36 +37,35 @@ export class BrokerEntries implements ImplicitlyCopyable {
 
 // The entry is ordinary code. Anchor the generated calls to its first
 // reached operation. Only demand for that exact body activates them.
-function brokerRequests(program: Program, broker: BrokerEntries, providers: mut<Providers>): void {
-    const bodies = new BodyList(program);
-    const number = bodies.instance(broker.readyWhile);
-    const code = bodies.code(program, number);
-    const order = written(code.body, code.body.root);
-    for (let i: uint32 = 0; i < order.count(); i += 1) {
-        const id = order.at(i);
-        if (!code.reached(id)) continue;
-        providers.operation(number, id, broker.handle);
-        providers.operation(number, id, broker.wake);
-        providers.operation(number, id, broker.wait);
-        providers.operation(number, id, broker.cancel);
-        providers.operation(number, id, broker.shutdown);
-        return;
-    }
-}
-
-export function requests(program: Program, broker: BrokerEntries | null, reports: Reports | null): Providers {
+export function requests(program: Program, broker: BrokerEntries | null, reports: Reports | null,
+    adapters: mut<Map<uint32, uint32>>): Providers {
     let providers = new Providers();
-    if (broker !== null) brokerRequests(program, broker, providers);
+    if (broker !== null) {
+        const bodies = new BodyList(program);
+        const number = bodies.instance(broker.readyWhile);
+        const code = bodies.code(program, number);
+        const order = written(code.body, code.body.root);
+        for (let i: uint32 = 0; i < order.count(); i += 1) {
+            const id = order.at(i);
+            if (!code.reached(id)) continue;
+            providers.operation(number, id, broker.handle);
+            providers.operation(number, id, broker.wake);
+            providers.operation(number, id, broker.wait);
+            providers.operation(number, id, broker.cancel);
+            providers.operation(number, id, broker.shutdown);
+            break;
+        }
+    }
     if (reports === null) return move(providers);
     for (let i: uint32 = 0; i < program.externals(); i += 1) {
         const id = new Id<ExternalKey>(i);
         const role = program.external(id).rules.effects.runtime ?? "";
-        if (role === "failure.host") providers.adapter(id, reports.factory);
+        if (role === "failure.host") adapters.set(i, providers.adapter(id, reports.factory));
     }
     return move(providers);
 }
 
-export function checkRequests(program: Program, selected: Selection, providers: Providers, reports: Reports | null): Refusal | null {
+export function checkRequests(program: Program, selected: Selection, adapters: Map<uint32, uint32>, reports: Reports | null): Refusal | null {
     for (let i: uint32 = 0; i < rowCount(selected.demand); i += 1) {
         const row = rowAt(selected.demand, i);
         const id = row.subject;
@@ -77,14 +76,12 @@ export function checkRequests(program: Program, selected: Selection, providers: 
             return new Refusal("CSHARP_LINK", "Missing matching failure detail plan.", siteOf(program, row.origin));
         }
         if (role !== "failure.host") continue;
-        let request = providers.atAdapter(id);
-        if (request === null) return new Refusal("CSHARP_LINK", "Missing installed provider for " + role, siteOf(program, row.origin));
-        while (request !== null) {
-            const use = selected.providers.get(request);
-            if (use === null || use.adapter === null || !use.adapter.same(id)) {
-                return new Refusal("CSHARP_LINK", "Incomplete provider selection for " + role, siteOf(program, row.origin));
-            }
-            request = providers.next(request);
+        if (reports === null || !adapters.has(id.position)) {
+            return new Refusal("CSHARP_LINK", "Missing installed provider for " + role, siteOf(program, row.origin));
+        }
+        const use = selected.providers.get(adapters[id.position]);
+        if (use === null || use.adapter === null || !use.adapter.same(id) || !use.source.same(reports.factory)) {
+            return new Refusal("CSHARP_LINK", "Incomplete provider selection for " + role, siteOf(program, row.origin));
         }
     }
     return null;

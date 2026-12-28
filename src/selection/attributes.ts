@@ -1,7 +1,7 @@
 import { type List, rowAt, rowCount } from "@platform/list";
 import { neverFails } from "@core/bodies/verified";
 import type { ClassLayout } from "@core/storage/layout";
-import { identifier, qualified } from "./names.js";
+import { identifier, qualified } from "../layout/platform.js";
 import { needsAddress } from "./properties.js";
 import { Id } from "@base/identity/id";
 import type { Program } from "@program/rows/program";

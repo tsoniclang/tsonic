@@ -1,6 +1,5 @@
 import { Addressed } from "./address.js";
 import { storage, type StorageUses } from "@program/targets/selection/storage";
-import type { LoanNodes } from "@program/loans/nodes";
 import { CaptureSlot, isResult, type Slot } from "@core/storage/slot";
 import type { Selection } from "@program/targets/selection/selection";
 import type { ImplicitlyCopyable } from "@platform/core";
@@ -103,8 +102,7 @@ function recursiveContainer(program: Program, selected: Selection, type: TypeId)
 // A saved slice needs a backing array from the creation of its origin.
 // The shared loan edges already connect views, fields and direct calls.
 function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vector>, addressed: Addressed): void {
-    const nodes: borrow<LoanNodes> = selected.loans.nodes;
-    let origins = zeros(nodes.count());
+    let origins = zeros(selected.loans.nodes.count());
     let arrays = new Map<uint32, uint32>();
     for (let b: uint32 = 0; b < selected.bodies.count; b += 1) {
         if (!selected.index.body(b)) continue;
@@ -114,13 +112,13 @@ function lastingRows(program: Program, selected: Selection, flags: mut<Uint32Vec
             const slot = new Id<Slot>(i);
             const entry = code.body.slot(slot);
             const kind = program.types.kind(entry.type);
-            const node = nodes.slot(b, slot);
+            const node = selected.loans.nodes.slot(b, slot);
             if (kind.same(kindArray)) arrays.set(node, entry.type.position);
             if (!kind.same(kindSlice)) continue;
             if (addressed.elements.has(program.types.argument(entry.type, 0).position)) origins.replace(node, 1);
             if (form.waits || form.yields || is<CaptureSlot>(entry.role) || isResult(entry)) origins.replace(node, 1);
             for (let edge = selected.loans.firstFrom(node); edge !== 0; edge = selected.loans.nextFrom(edge)) {
-                if (selected.loans.edge(edge - 1).to >= nodes.outside) origins.replace(node, 1);
+                if (selected.loans.edge(edge - 1).to >= selected.loans.nodes.outside) origins.replace(node, 1);
             }
         }
     }
