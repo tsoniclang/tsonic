@@ -56,23 +56,53 @@ operand directly to zero, never negate a signed minimum.
 
 ## 2. Storage and caller obligations
 
-A vector owns N consecutive numeric lanes with scalar alignment. The
-private Packed value supplies the snapshot constructor and an independent
-array read. No second vector identity exists for device use. The choice
-of storage must satisfy both part 17 and part 29. Keep exact scalar
-conversion checks. Do not infer the type from a floating projection
-or an unchecked assertion.
+Use part 16 §5 and part 29. Select the private declarations in
+`@tsonic/simd` module `vector` by the resolved instance, declaration
+and closed signature. An application type with the same name has no
+such binding. Preserve the six caller obligations in vector.rules.json.
 
-For loadAt and storeAt the caller proves that the full extent fits.
-For gatherAt and scatterAt it proves all indices in range. For
-maskedLoadAt and maskedStoreAt it proves only the active sums in
-range without wrap. All six need acknowledgement in every build.
-Part 29 distinguishes the three uninstrumented operations loadAt,
-storeAt and gatherAt from the other three that use the part 28 test
-mode. Preserve that distinction until the shared rule changes. Native
-admission, generic conversion, uninstrumented access and the device
-representation remain open. No package-specific compiler operation
-is introduced here.
+| Declaration | User | Exact work of the writer |
+| --- | --- | --- |
+| Packed<T,N> | Vector and Mask | Plain implicitly copied value with N consecutive closed lanes and scalar alignment. The mask element is uint8. |
+| Packed.constructor(values) | Both constructors | Read the entire fixed array into independent storage. A later change to the source has no effect. |
+| Packed.lanes() | Vector.lanes and Mask.bytes | Construct an independent fixed array in the writer's actual element representation. |
+| loaded<T,N>(values,start) | Vector.loadAt | Read exactly N consecutive elements from a caller-proved slice range. |
+| Packed.store(values,start) | Vector.storeAt | Write exactly the packed lanes into a caller-proved slice range. |
+| gathered<T,N>(values,positions) | Vector.gatherAt | Read exactly the indexed elements in lane order, preserving repetitions. |
+
+A packed value cannot own a Tsonic array field and still have implicit
+copy under part 17. Its closed layout determines both the element and
+the extent, including when a target erases source types. Do not send a
+second type tag, a runtime length, a layout address or a function
+pointer from user code. A snapshot does not alias mutable storage. No
+address survives the operation. These private bridges have no
+independent system contract. The package has no platform rows.
+
+For loadAt and storeAt the caller proves the start lies in or at the
+end of the slice and the whole extent fits the remaining count. For
+gatherAt and scatterAt the caller proves all indices in range. For
+maskedLoadAt and maskedStoreAt only active sums must be in range
+without wrap. Preserve acknowledgement for all six in every build.
+The writer's three unchecked bridges have no subscript instrumentation
+even in test mode. The other three use the language subscript with
+part 28 instrumentation. An empty access never forms an address.
+
+The target must retain accelerated execution of the supported lane
+operations of §1. Use power-of-two SIMD blocks on Mojo including masks
+and permitted fused operations. Use width-gated vector instructions
+on .NET and the supported SSE2 or NEON blocks on Rust. Handle tails
+without accessing padding. Skip a completely inactive block before
+forming any address. Keep the same arithmetic and ordered reductions
+on devices. Use exact typed array widths and bfloat16 scalar rounding
+on JavaScript. No new public vector API or compiler language operation.
+Extraction of the supported operations and the private bindings must
+be verified in the four writers. An ordinary loop alone is no evidence
+of native instruction selection.
+
+Only Tsonic modules and descriptions ship. Remove package Rust and
+C# build manifests and obsolete native implementation files with the
+matching source inventory entries. Keep the test inventory and native
+controls. The shared rules for native files continue to apply.
 
 ## 3. Checks
 
