@@ -196,10 +196,11 @@ test("leading delimiters retain ordered obligations and exact paid union spans",
     assert.ok(call.syntax.isUnionType(call.syntax.child(inputs, 0)));
 });
 
-test("leading separators neither create empty types nor enable intersections or unnamed parameters", () => {
+test("leading separators do not create empty types or unnamed parameters", () => {
+    parsed("type X=A & B;", 0);
     for (const invalid of [
         "type X=|;", "type X=| |A;", "type X=|A|;", "type X=| (x:A)=>A;", "type X=(| x:A)=>A;",
-        "type X=& A;", "type X=A & B;", "type X<T extends &> = T;", "type X<T extends & & A>=T;",
+        "type X=& A;", "type X=A & ;", "type X=A & 4;", "type X=A & null;", "type X<T extends &> = T;", "type X<T extends & & A>=T;",
         "type X<T extends |A | |B>=T;", "type X<T extends A |>=T;", "type X<T extends A & |B>=T;", "class X implements & A{}", "type X=Container<&A>;",
     ]) {
         assert.equal(parsed(invalid).reports.hasErrors(), true, invalid);

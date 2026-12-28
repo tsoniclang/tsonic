@@ -37,14 +37,14 @@ return text[0];
 
 ## Read the number of each character
 
-A [loop over a string](../functions/for-of.md) gives a `uint32` for each character. For a literal, write `char("A").code`. Use `.code8` for a single UTF-8 unit or `.code16` for a single UTF-16 unit. A character outside the requested range fails.
+A [loop over a string](../functions/for-of.md) gives a `char` for each character. Read `.code` for its `uint32` number. For a literal, write `char("A").code`. Use `.code8` for a single UTF-8 unit or `.code16` for a single UTF-16 unit. A character outside the requested range fails.
 
 ```ts {file="lines.ts" call='lines("one\ntwo\nthree")' gives="3"}
 export function lines(text: string): uint32 {
     if (text.isEmpty) { return 0; }
     let total: uint32 = 1;
-    for (const code of text) {
-        if (code === char("\n").code) { total += 1; }
+    for (const character of text) {
+        if (character === char("\n")) { total += 1; }
     }
     return total;
 }

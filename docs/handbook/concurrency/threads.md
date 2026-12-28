@@ -72,6 +72,20 @@ An author who can guarantee the safety of a whole class can import `Unsafe` from
 
 For a `declare class`, use the trusted form for each guarantee the platform supplies. A checked class claim needs a body. For example, an external owner that can move to another thread can declare `implements Unsafe<Sendable>`.
 
+The trusted form transfers the proof to the author. In this example the
+only field is an integer and there is no cleanup. Prefer `implements Sendable`
+when the compiler can check the proof.
+
+```ts {file="trusted.ts" call="ticket()" gives="7"}
+import { Unsafe } from "lang:unsafe";
+import { Sendable } from "lang:capabilities";
+class Ticket implements Unsafe<Sendable> {
+    readonly id: int32;
+    constructor(id: int32) { this.id = id; }
+}
+export function ticket(): int32 { return new Ticket(7).id; }
+```
+
 For a generic class, `Unsafe<Sendable, Sendable<K>, Shareable<V>>` promises transfer only when K can be sent and V can be shared. You can still use the class locally with other arguments. A bound on the class itself would apply even to those local uses.
 
 Qualify an interface or function when its concrete implementation will be hidden.

@@ -16,8 +16,8 @@ Count a line for each line feed. Also count a last line with no line feed. Empty
 ```ts {file="lines.ts" call='[lines(""), lines("Tea\n"), lines("Tea\nRice")]' gives="[0, 1, 2]"}
 export function lines(text: string): uint32 {
     let count: uint32 = 0;
-    for (const code of text) {
-        if (code === char("\n").code) {
+    for (const character of text) {
+        if (character === char("\n")) {
             count = checked(count + 1);
         }
     }

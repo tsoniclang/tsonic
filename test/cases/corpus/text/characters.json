@@ -23,8 +23,8 @@
           "refused": [{ "code": "LOAN02", "at": "text", "start": 70, "end": 74, "related": [{ "at": "text", "start": 64, "end": 68 }] }]
         },
         {
-          "name": "the-character-is-a-number", "library": true,
-          "refused": [{ "code": "BODY03", "at": "c", "start": 87, "end": 88, "related": [{ "at": "all", "start": 80, "end": 83 }], "expected": "String", "actual": "UInt32" }]
+          "name": "a-character-is-not-text", "library": true,
+          "refused": [{ "code": "BODY03", "at": "c", "start": 87, "end": 88, "related": [{ "at": "all", "start": 80, "end": 83 }], "expected": "String", "actual": "Char" }]
         },
         {
           "name": "the-character-is-a-constant", "library": true,

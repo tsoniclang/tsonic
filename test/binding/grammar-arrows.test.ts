@@ -30,7 +30,7 @@ test("arrow arguments shadow an outer parameter only during the body, and restor
     const pair = syntax.child(sum, 0);
     const identity = (node: NodeId) => {
         const value = bindings.expressionValue(owner, node);
-        if (value === null || value.absence()) assert.fail("missing lexical identity");
+        if (value === null) assert.fail("missing lexical identity");
         if (value.slot() !== null) return "Parameter";
         return value.local()?.position;
     };

@@ -246,18 +246,19 @@ class TypeParser {
         return true;
     }
 
+    private nameStart(this: mut<TypeParser>): boolean {
+        const token = this.scanner.kind();
+        if (token.same(tokenWord) && !reserved(this.scanner)) return true;
+        if (word(token)) return unsupported(this.scanner, this.reports, this.production);
+        return failure(this.scanner, this.reports, this.expected, this.production);
+    }
+
     private atom(this: mut<TypeParser>, depth: uint32, primitive: Atom | null): boolean {
         const token = this.scanner.kind();
         if (token.same(tokenLBrace)) return this.record(depth);
         const bare = this.bare;
         if (token.same(tokenLParen) && (bare === null || bare !== depth)) return this.parentheses(depth);
-        if (primitive === null) {
-            if (!token.same(tokenWord) || reserved(this.scanner)) {
-                if (word(token)) return unsupported(this.scanner, this.reports, this.production);
-                return failure(this.scanner, this.reports, this.expected, this.production);
-            }
-            return this.named(typeNameRole, depth);
-        }
+        if (primitive === null) return this.nameStart() && this.named(typeNameRole, depth);
         if (!is<Negative>(primitive)) {
             this.events.leaf(primitive, this.scanner.span());
             return this.next();
@@ -357,6 +358,7 @@ class TypeParser {
         if (!this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
         while (this.scanner.kind().same(tokenAmp)) {
             if (!this.next() || !this.reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
+            if (!this.nameStart()) return false;
             const name = readPointedName(this.scanner, this.reports, this.production);
             if (name === null) return false;
             this.events.text(typeHeadName, name.span, name.text);

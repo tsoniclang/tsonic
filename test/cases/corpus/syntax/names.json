@@ -12,7 +12,7 @@
         },
         {
           "name": "call-of-name-5", "library": true,
-          "refused": [{ "code": "CALL01", "at": "comptime", "start": 28, "end": 36, "related": [] }]
+          "refused": [{ "code": "CALL01", "at": "no", "start": 45, "end": 47, "related": [] }]
         },
         {
           "name": "call-of-name-6", "library": true,

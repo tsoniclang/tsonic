@@ -1,3 +1,4 @@
+import { ImplicitlyCopyable } from "lang:capabilities";
 function accept<T extends ImplicitlyCopyable>(fn: ((x: T) => T) | null, value: T): origins<T, fn | value> {
     if (fn === null) return value;
     return fn(value);

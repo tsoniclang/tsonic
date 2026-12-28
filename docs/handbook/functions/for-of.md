@@ -80,7 +80,7 @@ export function sum(): int32 {
 
 ## Read text by character
 
-Each character is a Unicode scalar value of type `uint32`. A character outside the basic multilingual plane still takes one round.
+Each `char` holds one Unicode scalar value. Read `character.code` for its `uint32` number. A character outside the basic multilingual plane still takes one round.
 
 ```ts {file="text.ts" call='characters()' gives='3'}
 export function characters(): int32 {

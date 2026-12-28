@@ -13,7 +13,7 @@ test("active names undo the inner block and predeclare later names before a sing
     const select = (block: typeof root, slot: number) => {
         const name = syntax.child(syntax.child(block, slot), 0);
         const value = bindings.value(name);
-        if (value === null || value.absence()) assert.fail("missing lexical binding");
+        if (value === null) assert.fail("missing lexical binding");
         if (value.slot() !== null) return "Parameter";
         return value.local()?.position;
     };

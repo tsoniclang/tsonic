@@ -149,8 +149,8 @@ list or claim one of its roles.
 | `lang:interop` | `Unknown` |
 
 `lang:defaults` re-exports the first five modules except `bfloat16`.
-These 28 names are in scope when the package leaves out `autoImport`.
-Import the other 52 where needed. `lang:all` re-exports all 80.
+These names are in scope when the package leaves out `autoImport`.
+Import other names where needed. `lang:all` re-exports every module listed above.
 Both use ordinary exports and introduce no identities. Numeric names
 also supply the conversion functions. Write `@reference`, `@drop` and
 `@finish` with the imported decorators. The names in `lang:ast` describe
@@ -238,6 +238,7 @@ export type * from "./shapes.ts";
 export const limit: uint32 = 1_000;
 const { low, high: top } = bounds;
 type Table<T> = Map<string, T[]>;
+type Mobile = Shape & Sendable;
 type Pairs<K, V = K, N extends comptime<uint32> = 4> = Map<K, V[N]>;
 type Ranks<F extends typefn<[Shape & Copyable, _]>> = F<Row, int32>;
 type Scales<F extends typefn<[int32 | float64]>> = F<int32>;
@@ -374,7 +375,7 @@ type A = [int32, string];
 type A = "a" | "b";
 type A = keyof B;
 type A = B extends C ? D : E;
-type A = B & C;
+type A = B & ;
 type A = typeof b;
 type A = readonly int32[];
 type A = { };

@@ -1,1 +1,1 @@
-export function f(): void { comptime(); }
+export function f(): void { const no = null; no(); }

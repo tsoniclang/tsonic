@@ -113,7 +113,6 @@ function methodText(m) {
     if (!m.owner) return free(m);
     if (m.owner === "ValueBinding") {
         const query = {
-            absence: "is<Absence>(view)",
             slot: "is<ParameterValue>(view) ? view.slot : null",
             local: "is<LocalValue>(view) ? view.site : null",
             constant: "is<ConstantValue>(view) ? view.owner : null",

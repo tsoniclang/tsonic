@@ -3,7 +3,7 @@ export const modules = {
     "names/bindings/closure.ts": "Closure",
     "names/modules/discovery.ts": "Discovery",
     "names/modules/components.ts": "Components",
-    "names/declarations/symbol.ts": "Family ValueBinding Absence ConstantValue LocalValue ParameterValue",
+    "names/declarations/symbol.ts": "Family ValueBinding ConstantValue LocalValue ParameterValue",
     "names/modules/paths.ts": "ModulePaths",
     "names/resolution/scopes.ts": "Bindings bindProject",
     "diagnostics/input.ts": "InputIssue",

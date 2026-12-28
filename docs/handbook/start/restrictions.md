@@ -188,7 +188,7 @@ The tables follow the order in the [language specification](https://github.com/t
 | `type A = "a" \| "b";` | `SYN03` | Use a string and compare the allowed values. | [Booleans and comparisons](../basics/comparisons.md) |
 | `type A = keyof B;` | `SYN03` | Read field names during compilation. | [Classes and records as data](../compile-time/fields.md) |
 | `type A = B extends C ? D : E;` | `SYN03` | Use overloads or inspect a type during compilation. | [Generic functions](../generics/functions.md) |
-| `type A = B & C;` | `SYN03` | Combine requirements in a bound. | [Bounds on type parameters](../generics/bounds.md) |
+| `type A = B & ;` | `SYN03` | Give the capability after `&`, for example `Shape & Sendable`. | [Threads](../concurrency/threads.md) |
 | `type A = typeof b;` | `SYN06` | Name the type and use it in both places. | [Type aliases](../types/aliases.md) |
 | `type A = readonly int32[];` | `SYN03` | Pass a slice for reading. | [Slices](../collections/slices.md) |
 | `type A = { };` | `SYN03` | Give the record at least one field. | [Records](../types/records.md) |

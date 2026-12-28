@@ -311,6 +311,7 @@ function contract(source, expected) {
 }
 
 test("qualified interfaces retain only the guarantees proved at delivery", () => {
+    contract(`interface A {} interface B {} type X = A & B; export function f(x:X):void {}`, "BOUND01");
     contract(shape + `export function make():Mobile { return new Box(); }`);
     contract(shape + `export function read(s:Mobile):int32 {return s.area();}`);
     contract(shape + `export function make():Mobile { return new Local(); }`, "SEND01");

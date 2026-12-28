@@ -520,7 +520,6 @@ export class UnitSource {
 }
 export class ValueBinding {
     private constructor(); private readonly brand: void;
-    absence(): boolean;
     slot(): uint32 | null;
     local(): NodeId | null;
     constant(): DeclarationId | null;
