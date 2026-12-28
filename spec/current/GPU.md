@@ -76,8 +76,7 @@ gpu.run(line(4, 64), at => {
 
 A direct acknowledgement such as `unsafe(() => at.barrier())` places the obligation to prove convergence on the author for this one operation. A false claim can leave the group waiting indefinitely. Use explicit full groups for cooperative kernels.
 
-`gpu:core` exports the same `Vector` and `Mask` as
-[`@tsonic/simd`](lld/target-access/29-simd.md). The CPU library can be used
+Import `Vector` and `Mask` from [`@tsonic/simd`](lld/target-access/29-simd.md) for both processor and device. The CPU library can be used
 without a device provider.
 
 ## Errors in a kernel

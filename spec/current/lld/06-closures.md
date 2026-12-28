@@ -68,7 +68,11 @@ capture transfer as an explicit `move(arrow)`. Inside this body the captures
 are owners. On every exit release exactly those still present. Apply the
 usual restrictions on loans, finishing and partial moves. Restore captures
 on exit only in repeatable bodies. A repeatable input passed to a consuming
-destination keeps its original body contract.
+destination keeps its original body contract. Publish the exact point of
+conversion as a [`Widen`](program/checked-program.md) with the source and
+destination types. The body of a consuming literal receives each owned
+capture as a local release obligation. Publish its callable type on the
+closure so a writer and the independent validation of releases agree.
 
 The caller takes the callable before its arguments and prepares a fresh
 owner for the invocation. Preparation failure releases this owner. Invocation

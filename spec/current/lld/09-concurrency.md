@@ -397,9 +397,11 @@ To do work on another thread, a program sends the inputs and starts the task the
 
 A call standing alone as an expression statement that produces an owned `Task<T>` transfers that task to the background on the same thread. This applies to a function, method, arrow or library call. Parentheses preserve statement context. A conditional passes it to both arms recursively. Only the selected arm runs. A call in that position transfers its owned task, while a mere read of a place creates no owner. `move(t);` alone is a move followed by ordinary release. A declaration such as `const pending = save();` has a named owner and does not start background work. Neither a sequence nor a container holding a task is a task.
 
+    import { setTimeout } from "node:timers/promises";
+
     async function handleRequest(): Task<void> {
         saveReport();
-        await schedulerWait(100);
+        await setTimeout(100);
     }
 
 Evaluation of the call can fail before transfer. After transfer apply the Background [results in part 0](program/checked-program.md#results). A result that must be finished is FINISH02. A loan that cannot be stored persistently is ORIGIN02.

@@ -6,15 +6,7 @@ spec: ["BOUNDARIES.md", "lld/13-modules.md", "lld/14-descriptions.md"]
 
 ## Give a program a native function
 
-In the [application project](build.md), put this declaration in `src/render.ts`.
-
-```ts sketch
-export declare function half(n: int32): int32;
-```
-
-Put its implementation in `src/render.rs`.
-The compiler points to the local file from the generated crate. Keep
-the file in your source directory.
+In the [application project](build.md), put the public function in `src/render.rs`. Import that file directly from `src/main.ts`.
 
 ```rust
 pub fn half(n: i32) -> i32 { n / 2 }
@@ -38,7 +30,7 @@ nothing, has no precondition and cannot fail.
 Replace `src/main.ts` with this caller.
 
 ```ts sketch
-import { half } from "./render";
+import { half } from "./render.rs";
 
 export function main(): void {
     if (half(42) !== 21) {
@@ -53,12 +45,7 @@ npx tsonic build
 cargo run --release
 ```
 
-The application exits silently. The [rules](../modules/external.md)
-describe the contract with the caller. Keep the declaration, the
-implementation and the rules together when you change it.
-
-The generated crate refers to the file in your project. Keep
-`src/render.rs` in version control alongside its declaration and rules.
+The application exits silently. Keep the native source and its [contract](../modules/external.md) with your program.
 
 ## Supply a native function in an npm package
 
@@ -86,10 +73,10 @@ Create `tsonic.json` with the same package name.
 }
 ```
 
-The package entry is `src/index.ts`.
+Re-export the public function in `src/index.ts`.
 
 ```ts sketch
-export declare function count(items: uint32): uint32;
+export { count } from "./index.rs";
 ```
 
 In `src/index.rules.json`, describe the operation. The divisor is always

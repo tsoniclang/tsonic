@@ -6,7 +6,20 @@ spec: ["lld/09-concurrency.md", "RESOURCES.md", "lld/14-descriptions.md"]
 
 ## Know where threads come from
 
-The language has no operation that starts another one. Libraries and hosts such as [Node with workers](../javascript/embedding.md) can run code on several threads. That is when `Sendable`, `Shareable`, `Atomic` and `Mutex` matter.
+On a target with shared threads, use `spawn` from `common:threads` for a dedicated thread. Call `join` once to wait for the result. Use `pooled` to submit a job to the executor pool and await its task.
+
+```ts sketch
+import { spawn, pooled } from "common:threads";
+
+export async function total(): Task<int32> {
+    const t = spawn<int32>(() => 21);
+    const pending = pooled<int32>(() => 20);
+    const left = move(t).join();
+    return left + await pending;
+}
+```
+
+Each job owns its captures and can run once. If starting the job fails, its captures are released. Dropping a thread handle without joining lets the worker finish independently. The worker's unclaimed result is released when it becomes available. For [Node workers](../javascript/embedding.md), use the host's message passing facilities.
 
 ## Separate the input from the work
 

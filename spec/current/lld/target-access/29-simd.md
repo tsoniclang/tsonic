@@ -8,7 +8,7 @@ See [target coverage](../../../../docs/handbook/reference/targets.md#which-featu
 
 Import `Vector` and `Mask` from `@tsonic/simd`. The package is an ordinary
 Tsonic library. It uses no new language syntax. The package has no GPU
-or MAX dependency. The module `gpu:core` exports these same declarations.
+or MAX dependency. The kernel and host use the same declaration.
 A caller can pass a CPU vector to a GPU buffer without a conversion.
 Both types implement `Plain` and `ImplicitlyCopyable`.
 
