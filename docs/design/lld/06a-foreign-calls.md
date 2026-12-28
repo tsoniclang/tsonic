@@ -102,9 +102,9 @@ missing acknowledgement, a real clock read and a failed system call.
 ## 5. Promoted integer arguments and character buffers
 
 For a free C variadic function the reader may publish closed forms with
-only the fixed parameters, one extra promoted C int, or one trailing
-writable address on either supported system. The integer form takes
-int32. The address form takes an exclusive loan of a single initialized
+only the fixed parameters, one or two extra promoted C ints, or one
+trailing writable address on either supported system. Each promoted
+integer is an independent int32 argument in source order. The address form takes an exclusive loan of a single initialized
 Plain value with an inferred element parameter. Convert the loan directly
 to a typed mutable pointer. Keep every write on success and failure.
 The element parameter selects the source and Rust storage type. Never
@@ -115,8 +115,11 @@ combines the argument list with the selected record ranges.
 requirement on every form. The caller must supply the exact number
 and promoted types required by the operation. Other trailing argument
 lists have no matching signature. Do not infer them from constants or
-add an argument for a missing one. Exercise all three forms through the
+add an argument for a missing one. Exercise the closed forms through the
 ordinary call adapter, including failure and a missing acknowledgement.
+For the two integer form check the native call with a fixed long before
+the two ints. Keep both values, including a literal zero. No packed
+array, inferred address or conversion to the width of the fixed input.
 
 For a mutable c_char range, `libraries/forms.ts` projects initialized
 uint8 storage. Its alignment and width agree on both supported targets.
