@@ -1,3 +1,4 @@
+import { Pointers } from "./native/Pointers.cs";
 import { attr, native } from "lang:attributes";
 import { ThreadBound } from "lang:capabilities";
 import { Copy, Plain } from "lang:capabilities";
@@ -15,15 +16,15 @@ export declare class Pointer<T extends Plain> implements Copy, ThreadBound {
     write(value: T): void;
 }
 
-attr(native({ types: [{ takes: "any" }], fails: true, reenters: false, thread: "any", requires: "nothing" }));
+attr(native({ binds: Pointers.allocate, types: [{ takes: "any" }], fails: true, reenters: false, thread: "any", requires: "nothing" }));
 export declare function heapAllocate<T extends Plain>(count: uint32): Pointer<T>;
-attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Return the original heap allocation once with its exact count and no future access." } }));
+attr(native({ binds: Pointers.free, types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Return the original heap allocation once with its exact count and no future access." } }));
 export declare function freeBlock<T extends Plain>(first: Pointer<T>, count: uint32): void;
 attr(native({ runtime: "pointer.copyPrefix", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "The disjoint blocks fit the count. Read initialized elements and hold exclusive write access to the destination." } }));
 export declare function copyPrefix<T extends Plain>(target: Pointer<T>, source: Pointer<T>, count: uint32): void;
 
-attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the initialized native allocation live and unchanged for the loan. Never project a managed interior address." } }), { first: native({ escapes: "result" }) });
+attr(native({ binds: Pointers.view, types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the initialized prefix readable and unchanged for the loan." } }), { first: native({ escapes: "result" }) });
 export declare function view<T extends Plain>(first: Pointer<T>, count: uint32): borrow<Slice<T>, first>;
-attr(native({ types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Hold a live exclusive native range throughout the loan. Never project a managed interior address." } }), { first: native({ escapes: "result", writes: ["none", "none"] }) });
+attr(native({ binds: Pointers.edit, types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep exclusive access to the live initialized range for the loan." } }), { first: native({ escapes: "result", writes: ["none", "none"] }) });
 export declare function edit<T extends Plain>(first: mut<Pointer<T>>, count: uint32): mut<Slice<T>, first>;
 

@@ -1,22 +1,9 @@
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace Tsonic.Platform;
 
-public static class WordAccess
+public static class PointerWords
 {
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Prefixed<T> where T : unmanaged
-    {
-        public byte Prefix;
-        public T Value;
-    }
-
-    public static ulong ByteSize<T>() where T : unmanaged => (ulong)Unsafe.SizeOf<T>();
-    public static ulong ByteAlignment<T>() where T : unmanaged =>
-        (ulong)(Unsafe.SizeOf<Prefixed<T>>() - Unsafe.SizeOf<T>());
-
     public static unsafe byte* FromAddress(ulong address) => (byte*)(nuint)address;
 
     public static unsafe sbyte ReadInt8(sbyte* p) => Volatile.Read(ref *p);
@@ -35,6 +22,24 @@ public static class WordAccess
     public static unsafe void WriteInt64(long* p, long value) => Volatile.Write(ref *p, value);
     public static unsafe ulong ReadUInt64(ulong* p) => Volatile.Read(ref *p);
     public static unsafe void WriteUInt64(ulong* p, ulong value) => Volatile.Write(ref *p, value);
+}
 
-    public static void Barrier() => Thread.MemoryBarrier();
+// Only allocations of the native heap reach these operations. The
+// binding keeps the grant live for either span, including its last use.
+public static unsafe class Pointers
+{
+    public static T* allocate<T>(uint count) where T : unmanaged
+    {
+        nuint size = checked((nuint)count * (nuint)sizeof(T));
+        return (T*)System.Runtime.InteropServices.NativeMemory.Alloc(size);
+    }
+
+    public static void free<T>(T* first, uint count) where T : unmanaged =>
+        System.Runtime.InteropServices.NativeMemory.Free(first);
+
+    public static System.ReadOnlySpan<T> view<T>(T* first, uint count) where T : unmanaged =>
+        new(first, checked((int)count));
+
+    public static System.Span<T> edit<T>(T* first, uint count) where T : unmanaged =>
+        new(first, checked((int)count));
 }

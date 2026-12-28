@@ -28,7 +28,8 @@ Keep the package independent of common. Its ETS modules import .NET
 metadata, other selected platform definitions and only specifically
 approved host bindings. The namespace is platform:. Provide only rows
 with a call in the current shared tree. No helper that reimplements
-shared policy, no native source files, no unchecked declarations.
+shared policy or unchecked declarations. Native companions require the
+individual decisions in sections 3–16.
 
 Use System.Math for the 19 exact elementary functions, preserving
 argument order for Atan2. Use Double.ExpM1 and Double.LogP1 for the two
@@ -95,7 +96,7 @@ Convert a validated numeric Address to IPAddress and IPEndPoint with
 its scope or to UnixDomainSocketEndPoint with the exact path.
 Return the resulting EndPoint from a typed CLR function. Keep the
 original instance and perform any reference widening inside .NET.
-Use the five approved methods in src/network/SocketCalls.cs through
+Use the five approved methods in src/native/SocketCalls.cs through
 explicit file imports. UnixAddress and InternetAddress perform those
 two constructions. SetIPv4Membership and SetIPv6Membership pass the
 exact option object to Socket.SetSocketOption at its matching level.
@@ -187,22 +188,10 @@ changes. A worker inherits the parent's current values.
 
 ## 5. Executor operations
 
-Use bodyless declarations and the public runtime keys in the adjacent
-rules. Eligibility follows the checked runtime operation and closed
-signature. Package name, package identity, module path, local spelling
-and aliases are irrelevant. A mismatch fails under the common rules.
-
-* loop.slot indexes executor storage by the closed nominal type. Reject
-  reentry during creation and clear a failed initialization. Return a
-  shared copy. Release the stored original when its executor ends.
-  Never call a callback supplied through the result.
-* loop.idle returns accumulated dispatcher wait nanoseconds.
-* timer.start owns one cancellable deadline. Reference it only when
-  requested. A zero delay resumes on a later turn.
-* diagnostics.stack returns the calling target's stack text.
-
-All targets use the same keys. Preserve the checked callback, close
-and failure facts. No runtime operation goes through a foreign service.
+The ets driver owns the caller executor and measures idle time. Use
+[the service bindings](LLD-services.md) for caller-owned slots,
+monotonic waiting and stack access. The driver owns dispatch, liveness,
+revocation and the later turn for a zero delay.
 
 ## 6. Completion and readiness
 
@@ -237,12 +226,9 @@ descriptor. Acquire the environment with the managed map.
 TimeZoneInfo names do not supply the short historical name. Keep zone
 resolution together in the service, including overlap and gap policy.
 
-Keep one service TerminalState token per executor in `slot(executor, make)`.
-Use terminalState as its factory. For each rawMode call lend that
-same token to updateRawMode, including a query with null. Retain
-no terminal bytes or second copy of the mode. The last executor
-release retires the owned token on both normal exit and failure.
-Reading the dimensions of a descriptor needs no mode token.
+Expose terminalState and updateRawMode from the terminal service.
+Common owns rawMode and its executor slot. The service token restores
+the saved mode on release. Reading dimensions needs no mode token.
 
 NetworkInterface.GetAllNetworkInterfaces provides the interface order.
 Project each IP unicast address with its interface index in this list.
@@ -513,39 +499,29 @@ The common engine’s C# selection owns IncrementalHash.CreateHash, AppendData,
 Clone, GetCurrentHash and Dispose through ordinary CLR bindings.
 State alone asserts Unsafe<Sendable>. Each handle has one owner behind
 one mutex. No concurrent call or retained span is possible. A clone
-starts a separate lifetime. The platform module still exposes only
-equal. No reader exemption, generated marker or new C# runtime helper
+starts a separate lifetime. The hashing module also exposes the process seed of §16. No reader exemption, generated marker or new C# runtime helper
 is required. See common LLD-crypto §6 for the lock and drop rules.
 
 ## Thread operations
 
 The attributed declarations in `src/threads.ts` provide the dedicated handle, start and
 join declared in the [shared contract](../common/LLD-tasks.md#writer-contract).
-Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the executor worker pool.
+Applications use [`common:threads`](../common/README.md#running-work-on-another-thread). The writer uses a new `System.Threading.Thread` for each dedicated start. A pooled job runs on the CLR thread pool.
 
 Use the ordinary bindings of shared part 14 §4 for the operations
-of shared part 9 §§6–7. Bind Group, scope, Condition and condition to
+of shared part 9 §§6–7. Bind Group, scope, Lock and WaitSet to
 explicit C# imports. The reader supplies the link and signature and the
 author supplies the bounded parameter contract. No name implies a role.
 
 The scope body has a fresh token for one synchronous invocation. The
 token accepts one owned environment per launch, preserving any loans
-until the enclosing call joins. Use the runtime dedicated start and join
-all registered workers in registration order on both exits. The first
-worker failure in that order replaces a body failure. Never detach.
+until the enclosing call joins. Join all registered workers in registration
+order on both exits. The last escaping join failure in that order replaces any
+preceding failure of the body or another join. Never detach a bounded job. Tsonic.Native.ScopeBody<Group>
+lends the token for the call. Reserve space before BoundedJob.Start
+transfers the job and returns its one join action.
 
-Condition<T> is a shareable, sendable platform owner. Its factory borrows
-Mutex<T> without keeping it. Give each condition its own wait set and
-bind the mutex's stable 64-bit identity through the runtime factory.
-Wait borrows the live guard exclusively, checks its identity before
-unlocking, and restores the same locked guard on both exits. Signal one
-or all registered waiters. Do not retain a notification, a guard, the
-payload or a pointer to it. Predicate checks remain in the caller.
+The ets mutex checks grant identity and manages the protected content.
+The native wait set owns enrollment and notification only. See §16.
 
-The explicit source `./Threads.cs` consumes the C# writer's public
-Tsonic.Native inputs. Group and Condition<T> derive directly from Owner.
-ScopeBody<Group> lends the token during the call and BoundedJob gives
-a join action exactly once. Reserve a slot before calling Start. Dispose
-the group synchronously on both exits. Use Mutex<T>.Condition() to
-make a WaitSet and Guard<T>.Wait to park. The provider never needs to
-know the implementation of a protected cell or callable environment.
+## 16. [Platform files under the public contracts](LLD-services.md)

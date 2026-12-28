@@ -1,0 +1,154 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
+using System.Threading.Tasks;
+using Tsonic.Native;
+
+namespace Tsonic.Platform;
+
+public static class Threads
+{
+    public static ThreadHandle start(Action job)
+    {
+        var worker = new ThreadHandle(job);
+        worker.Start();
+        return worker;
+    }
+
+    // LLD §16. The submitted ets job owns completion and its fresh
+    // executor. A pool job cannot retire the worker thread's slots.
+    public static void submit(Action job) => _ = Task.Run(job);
+
+    public static void scope(ScopeBody<Group> body)
+    {
+        using var group = new Group();
+        body.Invoke(group);
+    }
+}
+
+public sealed class Group : Owner
+{
+    private List<Action>? joins = new();
+
+    internal Group() { }
+
+    public void spawn(BoundedJob job)
+    {
+        var pending = joins ?? throw new ObjectDisposedException(nameof(Group));
+        // Reserve before transfer. No allocation may separate start and registration.
+        pending.EnsureCapacity(checked(pending.Count + 1));
+        pending.Add(job.Start());
+    }
+
+    public override void Dispose()
+    {
+        var pending = joins;
+        if (pending is null) return;
+        joins = null;
+        Exception? last = null;
+        foreach (var join in pending)
+        {
+            try { join(); }
+            catch (Exception error) { last = error; }
+        }
+        if (last is not null) ExceptionDispatchInfo.Capture(last).Throw();
+    }
+}
+
+public sealed class Lock : Owner
+{
+    private readonly System.Threading.Lock gate = new();
+    private static long last;
+    internal long Identity { get; private set; }
+
+    // Only the holder of this grant assigns its number, on the first wait.
+    internal long Identify()
+    {
+        if (Identity != 0) return Identity;
+        while (true)
+        {
+            long current = System.Threading.Volatile.Read(ref last);
+            long next = checked(current + 1);
+            if (System.Threading.Interlocked.CompareExchange(ref last, next, current) == current)
+                return Identity = next;
+        }
+    }
+
+    public bool enter()
+    {
+        if (gate.IsHeldByCurrentThread) return false;
+        gate.Enter();
+        return true;
+    }
+
+    public void leave() => gate.Exit();
+    public override void Dispose() { }
+}
+
+// Enrollment and notification share a monitor independent of the grant.
+// No waiter holds this monitor while trying to recover its grant.
+public sealed class WaitSet : Owner
+{
+    private readonly object queue = new();
+
+    private long bound;
+
+    public bool wait(Lock @lock)
+    {
+        bool released = false;
+        try
+        {
+            lock (queue)
+            {
+                if (bound == 0) bound = @lock.Identify();
+                else if (bound != @lock.Identity) return false;
+                @lock.leave();
+                released = true;
+                System.Threading.Monitor.Wait(queue);
+                return true;
+            }
+        }
+        finally
+        {
+            if (released) @lock.enter();
+        }
+    }
+
+    public void notifyOne() { lock (queue) System.Threading.Monitor.Pulse(queue); }
+    public void notifyAll() { lock (queue) System.Threading.Monitor.PulseAll(queue); }
+    public override void Dispose() { }
+}
+
+// The completion value belongs to the ets job. A handle retains only
+// the thread and its execution failure. Dropping the handle detaches.
+public sealed class ThreadHandle : Owner
+{
+    private System.Threading.Thread? worker;
+    private ExceptionDispatchInfo? failure;
+
+    internal ThreadHandle(Action job)
+    {
+        worker = new System.Threading.Thread(() =>
+        {
+            try
+            {
+                try { job(); }
+                finally { Loop.endthread(); }
+            }
+            catch (Exception error) { failure = ExceptionDispatchInfo.Capture(error); }
+        }) { IsBackground = true };
+    }
+
+    internal void Start() => worker!.Start();
+
+    public void join()
+    {
+        var thread = System.Threading.Interlocked.Exchange(ref worker, null)
+            ?? throw new ObjectDisposedException(nameof(ThreadHandle));
+        thread.Join();
+        failure?.Throw();
+    }
+
+    public override void Dispose() => System.Threading.Interlocked.Exchange(ref worker, null);
+}
