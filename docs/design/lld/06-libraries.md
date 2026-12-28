@@ -576,3 +576,22 @@ Resolve the synthetic import and imports inside declaration files with the same 
 Use package-local fixtures in reader tests. Keep tests for overloads, missing types, the same module name from distinct packages, path submodules, member selection, link-time changes and the complete set of declarations shipped with the provider. A test of a larger surface can supply its own declarations.
 
 The declaration tree of a package has its own instance. Use the real `node-types` directory as its place and the owning package's manifest as its version and content source. For example the public Tsonic module `path` in node-js and the host binding `node:path` in node-js/node-types have different instance ids. Only the former can request a companion file from src. Reexports of a host declaration keep the host identity.
+
+## Runtime keys and native failure
+
+Consume the checked runtime and foreign facts on reached operations
+before looking for a native companion. A foreign archive has no call
+ABI in JavaScript. Refuse it at its first demand with JS_PROVIDER.
+Identify a supplied runtime operation by its checked key. Refuse an
+unavailable operation by that key. Never call a like-named export.
+Use the language failure.detail key for the total borrowed error read.
+
+Convert builtNativeError once where the operation occurs. Reuse the
+same error adapter for a Node failure and preserve an existing Failure.
+Capture the native code before formatting the message. Keep the place
+and common report with the error through task settlement, catching and
+rethrow. The kind comes from the checked kind order. An absent detail
+stays absent. A detail read returns an owned value and leaves the error
+live. Keep the text constructor separate from native conversion. Both
+use the original throw route and the original cleanup order. Guard
+against throwing getters and malformed text at the JavaScript boundary.

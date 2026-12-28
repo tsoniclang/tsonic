@@ -139,3 +139,25 @@ The proof that the command builds itself is in [section 6](#6-how-the-command-is
 ### Provider package names
 
 The JavaScript target returns `js` from both `name()` and `providerSuffix()`. The shared command chooses the target by name. For new projects it constructs the provider package names with the suffix. The JavaScript packages are `@tsonic/node-js` and `@tsonic/globals-js`. Repository locations do not affect these names.
+
+## 8. Shared command and failure provider
+
+Use the shared checker and rules reader of the installed compiler.
+JavaScript is portable. Leave plan.system unset under language part 21
+§6. A build on Linux must still execute on macOS. Do not substitute
+the build host for the selected system. There is no native wait request.
+
+The installed wrapper @tsonic/javascript requests plan.runtime with
+its own package name. Its metadata names the matching @tsonic/common
+and common:failure.makeReport. Use plan.failure for the exact factory,
+optional detail, report and ordered kind IDs. No lookup by local name
+or fixed ordinal. The standalone emission interface without a wrapper
+has no installation to request. Never infer one from the application.
+
+Offer the verified factory to shared provider selection at operations
+which create errors and at fallible host boundaries. Demand the ordinary
+checked body and its dependencies only on a reached use. Keep the
+provider internal to the generated project. No public export choice.
+Check a pure application, wrong installation, absent factory, a renamed
+failure detail call, native throw and foreign link refusal together.
+Rebuild with the same shared source and rule vocabulary at both stages.
