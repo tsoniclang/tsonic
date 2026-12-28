@@ -1819,3 +1819,15 @@ bits without gaining access to the pointee. Use the local form only
 after the shared exposure proof. Its ordinary updates have the same
 return values and wrapping width. Check the default and every legal
 order pair, including mismatch and overflow of the smallest payload.
+
+Mojo 1.3 has no public scalar swap. Implement exchange by a relaxed
+read followed by strong compare-exchange with the requested success
+order and relaxed failure order. Retry with the word returned on
+mismatch. Only the successful update takes effect. Use the public
+`Int(pointer)` and `Pointer(unsafe_from_address=...)` pair for one
+nonnull native address on the supported 64-bit CPUs. Keep the
+original pointer type and origin on return. Do no arithmetic on
+that word. This operation neither reads a pointee nor validates it.
+Use no hidden lock. Keep the bounded signature checks available to
+every native source import. Require the documented runtime paths,
+the parameter conventions and the independently checked grants.
