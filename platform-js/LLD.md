@@ -69,6 +69,14 @@ notifications. The async path must not reach a blocking call.
 
 ## Machine boundary
 
+Keep each native implementation in src/native, with a named relative
+import and explicit binding in its ets header. Use the provider's real
+export spelling. The package checks resolve those imports from source
+and reject a native file outside that directory or without a header.
+Keep the signed path, line count, digest and review decision for every
+approved file. A move preserves the signed bytes. A new file remains
+unapproved until both reviewers have read and recorded it.
+
 The target binds the headers in this package to the same-named JavaScript
 files. An allocation keeps a header and a payload. Aliases retain the
 same identity. Take clears the payload once. Release then returns the
