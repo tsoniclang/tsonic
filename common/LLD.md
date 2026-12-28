@@ -406,7 +406,7 @@ The provider imports common:stream/port. A NativeStream pairs the shared Source 
 
 For standard input and pipes, read only when demanded. A null result requests ready(endpoint, false), never EOF. A successful read transfers one owned chunk. Distinguish null writes from retry and final flush. Standard output uses direct, unbuffered descriptor writes. A completed full write has no separate userspace buffer to flush. Use one synchronous standard write operation for warnings and console output. Synchronous terminal output requires blocking readiness when an endpoint would block. Keep stream errors and drain notifications on the program registry. Use platform:loop.slot for the program owner and mark values. Resolve the default console by its nominal slot type. Each alarm is rooted by its own task. No raw function takes or returns a common class.
 
-Place executor completion, root tasks and unhandled failure delivery at the language boundary in common. Program-specific terminal, signal and exit operations stay with the process supplier. The completion source binding remains open. An unresolved supplier is a missing dependency to record, never a reason to emulate an executor or poll.
+Place executor completion, root tasks and unhandled failure delivery at the language boundary in common. Program-specific terminal, signal and exit operations stay with the process supplier. Use common:tasks.suspend for same-executor completion. An unresolved supplier is a missing dependency to record, never a reason to emulate an executor or poll.
 
 ### Time zone input facts
 
@@ -426,7 +426,7 @@ Transfer an incoming handler to its entry before any fallible list allocation. T
 
 #### Program event ownership
 
-Create one Owner per executor with platform:loop.slot. Export eventOwner through the Node registry so process termination, signals and stream notifications use that owner. Allocate private channel keys monotonically inside that registry. They never cross to another executor. Reject exhausted keys and registration on a closed owner. Release a signal lease once via common:process/signals after Ticket.detach returns a number, or at final owner retirement. Never call handlers or release a lease under the registry lock. Process status, exit and terminal functions stay in common:process. Background task retention and reporting remain open at common:tasks.
+Create one Owner per executor with platform:loop.slot. Export eventOwner through the Node registry so process termination, signals and stream notifications use that owner. Allocate private channel keys monotonically inside that registry. They never cross to another executor. Reject exhausted keys and registration on a closed owner. Release a signal lease once via common:process/signals after Ticket.detach returns a number, or at final owner retirement. Never call handlers or release a lease under the registry lock. Process status, exit and terminal functions stay in common:process. Use common:tasks for cancellable background work and failure reporting.
 
 ## File transfer over endpoints
 
@@ -454,11 +454,11 @@ Use platform:timer.start(delay, referenced) for timeouts, immediate waits and ea
 
 Use common:tasks.background for the single current wait. Its owned stop function closes that task at most once. A caller may discard the public handle and the alarm still runs. The task retains the callback and registration. The handle retains only the status and a weak link to the alarm. Avoid a cycle through a callback that holds the handle. Detach the stop function before invoking a callback. Never stop a task under a guard. Invalidate the earlier generation before stopping for replacement. On cancellation record explicit cancellation. On natural completion, registration failure or callback failure retire without that flag. Propagate failures through the executor. No second task registry. Keep promise waits directly cancellable by task close. Reuse the pending count and Wake for intervals.
 
-Warnings schedule a zero-delay turn and use the program registry, pid and standard error writer. Reset the scheduled flag if scheduling fails. Launch the HTTP/2 reader and writer as ordinary async calls. Closing the session wakes their waits. A separate turn that owns a completed task is unnecessary. Microtask ordering and the route for reporting a borrowed listener error await the precise language contract. No new platform operation for either.
+Warnings schedule a zero-delay turn and use the program registry, pid and standard error writer. Reset the scheduled flag if scheduling fails. Launch the HTTP/2 reader and writer as ordinary async calls. Closing the session wakes their waits. A separate turn that owns a completed task is unnecessary.
 
 #### Queued timer callbacks
 
-For queueMicrotask, start an ordinary async call and await common:tasks.suspend with an immediate successful resume and an empty detach. The resume queues delivery after registration returns, unlike a synchronous callback. The call owns the callback through that wait. Route a thrown callback through ordinary background failure. No clock or zero-delay timer participates. Check FIFO order for two such calls and one queued from the first, including a pending turn. Confirmation of ordering against a ready timer remains open for the executor.
+Transfer the owned callback directly to common:tasks.microtask. Drain the executor FIFO before the next timer, including callbacks added while draining. Report each failure through the same executor and continue with the remaining callbacks. Check two queued calls and a third call added from the first, including a pending turn.
 
 ### Modules outside the current review
 
@@ -473,3 +473,7 @@ The callback field derives only from the owned callback constructor input. A cop
 Use the single incremental engine of [Compression](LLD-compression.md) above common:streams/input. The Web constructor accepts gzip, deflate or deflate-raw. Reject other formats before acquiring the stream. Reject trailing data. A response additionally accepts Brotli decoding and chained gzip members. Use raw DEFLATE for a deflate response only if the first byte excludes a zlib wrapper. A pending response decoder belongs to its body. Neither surface has a platform codec or a second cursor.
 
 The two transform callbacks own copies of one shared codec reference. Submit owned bytes once per write and an empty final input once at flush. Hold the guard only for a synchronous codec operation. Drain one bounded chunk at a time. Await readable demand before enqueueing that chunk. This allows an exhausted input or empty flush to return without waiting for an extra read. Never pull another output while the current one is blocked. On cancellation release the pending chunk and propagate the first failure to both ends. Keep ContentDecoder.put and next for the asynchronous response sequence. Check a split header, two outputs for one input, a truncated trailer, a rejected second member, response concatenation and cancellation under pressure.
+
+#### Listener errors and background sources
+
+Use common:tasks.uncaught(error) for an uncaught listener error on the executor. Keep the actual error. Continue delivery after reporting. The Node transport borrows an error. The global reportError receives ownership and ends the value after reporting. No platform listener, error text conversion or separate NativeTurn. Source watchers that end on close use a plain async call. Owners that must stop pending work use the revocable stop function from common:tasks.background. The dispatch helper still assigns a failed operation to its own error callback before any unhandled path.
