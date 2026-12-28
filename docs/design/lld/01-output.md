@@ -379,8 +379,7 @@ Check this list against the checkout in both directions. [Part 8](08-tests.md#1-
         build.mjs
 
 ## 2. Imports
-The import order is tree, runtime, printer, layout, selection, emit, project.
-Only the last four consume checked program facts. The command uses index.ts.
+The import order is tree, runtime, printer, layout, selection, emit, project. Only the last four consume checked program facts. The command uses index.ts.
 Layout owns validation and escaping of qualified CLR identifiers for both physical types and method references. Selection owns the mapping from checked declarations to suppliers. Options describe target choices. Layout and OutputNames give closed representations and bindings.
 emitProject reserves methods before emitTypes and emitModule. startModule supplies the application entry. printModule renders a Tree.
 
@@ -394,8 +393,7 @@ Project files are relative names and text, plus requests for the command to supp
 
 The typed C# tree contains no checked operations. Layout supplies closed plain rows. Selection supplies the broker method numbers, failure field positions and tag values. The runtime printers consume these rows and symbols without importing layout, selection or Program. Slots and closed signatures give operand and result types. Operator kinds fix precedence. Arguments
 carry value, `in`, `ref` or `out`. Resolve names and access when reserving and filling declarations. Build typed blocks and choose transfers by
-part 4 §8. A return in a local consumer stays a return.
-The C# compiler checks label visibility, uniqueness and protected regions when building the generated units. Test every jump form there.
+part 4 §8. A return in a local consumer stays a return. The C# compiler checks label visibility, uniqueness and protected regions when building the generated units. Test every jump form there.
 
 ## 5. Printer
 
@@ -417,8 +415,7 @@ the closed type. Print and check the same spelling. Never link names by substitu
 
 Preserve authored case and spelling in each declaration and use. Escape keywords with @.
 Suffix only actual collisions, including conflicts with runtime types, CLR names and nested payloads. Use identity-based names for compiler-created details. Choose generated pattern locals after source locals. Qualify shared constants through M0.
-Keep static readonly values with their closed owner. Use declaration ids even for re-exports.
-A private name never depends on a public spelling being globally unique.
+Keep static readonly values with their closed owner. Use declaration ids even for re-exports. A private name never depends on a public spelling being globally unique.
 
 Keep closures, dispatch tables and release helpers private in one internal static partial class M0 to avoid wider access and cross-class qualification.
 Place methods by their definition module, including specializations.
@@ -432,8 +429,7 @@ of closed generated code. Preserve the IL checks at NativeAOT publication and al
 these settings. Existing projects retain their analyzer choices.
 
 Use the checked name for a named local. Use the supplied origins of operations and slots for #line and errors. Keep every role. ImplicitCopy alone grants no substitution.
-Keep authored names on public types, fields, methods and export parameters.
-In each routine allocate identifiers across nested scopes together. Count catch variables,
+Keep authored names on public types, fields, methods and export parameters. In each routine allocate identifiers across nested scopes together. Count catch variables,
 wait results and flags too. A source variable called failure must survive a cleanup catch.
 Use @ only in C# syntax. Compare and publish CLR names without it. Encode nonidentifiers and the reserved Encoded_ prefix
 as Encoded followed by decimal scalars prefixed by underscores. Use Encoded_ArgN only for an unnamed input.
@@ -443,8 +439,7 @@ in Tsonic.Generated. Put all conversion bodies and projection helpers there.
 Qualify references across these namespaces. A public Text, M0 or Projection0 then keeps its name without hiding internal types. Relocate both namespaces
 together in the embedded reader and case batches. Test Text with a string field.
 
-Attach `#line` to calls and potentially failing expressions using `program.site` and `program.position`.
-Skip pure moves, labels and declarations. For an invalid directive path
+Attach `#line` to calls and potentially failing expressions using `program.site` and `program.position`. Skip pure moves, labels and declarations. For an invalid directive path
 (quote or line separator) or a line outside the CLR range, retain the
 original site on Line and in an escaped source comment. Hide that span. Give the path on the first mapping in each method and when it changes. Count physical lines between
 calls. Use a number-only directive when the logical line would drift, including two calls on one source line. Map to the actual source in force, with a path relative to the generated
@@ -516,7 +511,6 @@ Under the selected output folder, normally `out/csharp/`, the design writes
         Data<ordinal>.cs         constants and source locations
     runtime/                     selected C# runtime sources in their subfolders
 
-
 The shared command owns `.tsonic` and replacement. The manifest contains
 `target`, `program` with version, `profile` (net11.0), evaluated framework,
 SDK and reference pack, qualified `host` or null, `start` (null for a library),
@@ -535,44 +529,7 @@ Build the exit matrix in test/cases/exits.mjs, including break and continue thro
 
 ## 11. Ordinary managed forms at the last use
 
-Make each choice on typed statements with the closed program in hand.
-Keep operation and site numbers stable when omitting a node. The printer
-may shorten a qualified type when selecting a name. Never edit rendered C#.
-The following table records the outstanding cases at the start of this pass
-and the required form. Parts 2–5 still govern identity, order and failure.
-
-| Row | Existing limit | Required C# and evidence |
-| --- | --- | --- |
-| .NET memory | A read of an optional scalar can still allocate a cell. | Use the value directly where the connected uses only test or copy it. Keep an ordinary CLR owner for a retained location. No raw storage. |
-| Forbidden names | The unsafe switch alone misses calls through managed APIs. | Keep the checked source and generated-output exclusions in part 8 for all ordinary builds, including installed clients. No new exception for a shorter form. |
-| Usual forms | Even a closed optional integer can have a tag and a payload. | Choose `int?`, `HasValue` and a proved payload read for a scalar plus absence across compatible local and private direct-call uses. A field address, mutable or escaping arm, foreign signature, widening or unresolved use keeps the tagged representation throughout that connected component. |
-| List or span | Projected reads can require a managed slice. | Use `T[]` for fixed storage, `List<T>` for compatible growth and `ReadOnlySpan<T>` for a call-bounded read. Use the shared storage group. Preserve a backing object for projected locations that require it. Never materialize an array to pass a span. |
-| Loops | A bounded scan can lower to a condition flag plus a break in an endless loop. | Use a counted `for` when scan and sole exhaustion break head the body. Capture extent once. Advance the index at its old point, including on continue. Keep labels, steps, interrupted state and closing edges. Other loops keep the proved while or do test, or the ordered test inside the body. |
-| Names and expressions | Generated counters and catch locals can hide a source name. Some copies survive to a scalar return. | Reserve generated locals actually needed by each routine. Suffix collisions only. Print the source operand at the sole adjacent use when no write, address, control transfer or change of evaluation intervenes. Return a final scalar expression directly with its check site. |
-| Invisible releases | Eliding a task or a silent end can leave a surrounding region. | Remove vacated storage and empty cleanup regions. Preserve catches, selector resets, partial installs, every observable end and the relative order of errors. |
-| Methods | Borrowed receivers with managed fields can still use a static helper. | Use a struct member for a direct unretained receiver represented by that struct. Keep explicit receivers for owner indirection, retained loans, release transfers and callable or public entry contracts. |
-| Empty branches | A remaining negative arm may have a selector or passage test. | Omit effect-free empty choices. Invert the actual predicate for an isolated negative arm. Preserve reads with side effects and all failure bookkeeping. |
-| Error locations | Physical braces and synthetic steps can advance a logical line past the source. | Map potentially failing operations and evaluated control expressions to their source. Restart the line after generated regions. Keep the checked-site table indexed by operation, with no empty pages. |
-| Direct calls | A known target can still leave a copy of an unused callable. | Call a known body or the sole closed supplier directly. Drop unused plain descriptor copies only. Retain evaluations, environments, externally supplied choices and dispatch for a genuine choice. |
-| Finished tasks | A private immediate callee can still have an unused Job wrapper. | Where every call is paired by the shared completion proof, emit the synchronous body under its source name. Preserve the wrapper for a program entry, dispatch, external entry or any ordinary call, including a saved task. |
-| Runtime names | Even an imported, unobscured runtime type can be fully qualified. | Use the short spelling in generated routines with an import and an unambiguous name. Keep qualification across collisions, isolated namespaces and explicit boundary signatures. |
-
-The first generated clients exposed a private dependency on a pending
-action inside M0. A method that constructs a private environment, boxes
-a view with a private action or calls a private release group stays with
-that action in M0. Do not expand the visibility of the action.
-
-A whole local list or map with plain item and key policies needs neither
-a release instruction nor a storage finally. Keep explicit moves,
-replacements, partial range cleanup and storage with an item policy.
-A distributed scalar return may omit its slot when all touches form
-adjacent store and return pairs. A pure operand copy may cross only
-other independent pure copies to the immediate scalar expression.
-Resolve imported identifiers individually inside constructed types too.
-
-A typed use that the pass cannot account for excludes the substitution.
-A missing shared fact does not authorize a second inference of ownership,
-storage, readiness or failure in the backend.
+[Managed forms](01a-managed-forms.md) defines the final choices and their limits for this tree.
 
 ## Public CLR signatures for 0.3.0
 
@@ -636,8 +593,7 @@ collections and unions. Offer a separate handle or a snapshot instead.
 
 ## User build
 
-The user supplies the SDK project and links native npm projects by path.
-Part 7 checks restored inputs and records their identities and digests
+The user supplies the SDK project and links native npm projects by path. Part 7 checks restored inputs and records their identities and digests
 in the manifest. Regenerate after changes. Compile source providers and
 generated files together. A failure in generated code with unchanged
 valid inputs is a defect in this target or its descriptions.
