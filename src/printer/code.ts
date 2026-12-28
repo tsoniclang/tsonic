@@ -453,14 +453,14 @@ function launch(out: mut<Writer>, tree: Tree, row: Launch): void {
     if (completion !== null) {
         const name = binding(tree, completion.slot);
         const close = completion.close;
-        out.text(out.driver ? "crate::tsonic_driver::begin_with(tsonic_runtime::native_future(" : "tsonic_runtime::task::begin_with(tsonic_runtime::native_future(");
+        out.text(tree.application ? "crate::tsonic_driver::begin_with(tsonic_runtime::native_future(" : "tsonic_runtime::task::begin_with(tsonic_runtime::native_future(");
         out.text(name);
         if (close === null) out.text(", |_| Ok(())");
         else { out.text(", "); out.text(close); }
         out.text("), |");
         out.text(name);
         out.text("| tsonic_runtime::task::Delivery::from((|| Ok(");
-    } else if (!row.background) out.text(out.driver ? "crate::tsonic_driver::begin(" : "tsonic_runtime::task::begin(");
+    } else if (!row.background) out.text(tree.application ? "crate::tsonic_driver::begin(" : "tsonic_runtime::task::begin(");
     expression(out, tree, row.value);
     if (completion !== null) out.text("))())");
     if (row.background) {
@@ -494,7 +494,8 @@ function template(out: mut<Writer>, tree: Tree, row: Template): void {
 
 // A fallible table can contain a plain implementation.
 export function openCall(out: mut<Writer>, effect: boolean | TaskStart): void {
-    if (is<TaskStart>(effect)) out.text(out.driver ? "crate::tsonic_driver::begin(" : "tsonic_runtime::task::begin(");
+    const driver = out.driver;
+    if (is<TaskStart>(effect)) out.text(driver ? "crate::tsonic_driver::begin(" : "tsonic_runtime::task::begin(");
     else if (!effect) out.text("Ok(");
 }
 

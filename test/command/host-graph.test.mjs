@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { commandPackage } from "../../scripts/command-package.mjs";
-import { executable } from "./cli.mjs";
+import { executable, supplyRuntime } from "./cli.mjs";
 
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 const libs = process.env.TSONIC_LIBS;
@@ -25,34 +25,9 @@ function supplier(dir) {
     mkdirSync(join(dir, "src"));
     mkdirSync(join(packages, "rust"), { recursive: true });
     cpSync("dist/runtime", join(packages, "rust/runtime"), { recursive: true });
-    cpSync(join(libs, "common"), join(packages, "common"), { recursive: true });
-    cpSync(join(libs, "platform-rust"), join(packages, "platform-rust"), { recursive: true });
-    write("package.json", JSON.stringify({ name: "probe", dependencies: {
-        "@tsonic/rust": "0.3.0", "@tsonic/platform-rust": "0.3.0"
-    } }));
     supplyRuntime(dir);
     sourceFiles(write);
     run(dir, "cargo", "generate-lockfile", "--offline");
-}
-
-function supplyRuntime(dir) {
-    const wrapper = {
-        name: "@tsonic/rust", version: "0.3.0",
-        tsonic: { target: "rust", runtime: {
-            package: "@tsonic/common", platform: "@tsonic/platform-rust",
-            failure: { module: "common:failure", factory: "makeReport" },
-            broker: {
-                module: "common:executor/broker", readyWhile: "readyWhile", handle: "handle",
-                wake: "wake", wait: "wait", cancel: "cancel", shutdown: "shutdown", idle: "idle"
-            },
-            executor: {
-                module: "common:executor/loop", enter: "enter", stop: "stop", port: "port", post: "post", run: "run",
-                current: "current", subscribe: "subscribe", cancel: "cancel", microtask: "microtask", uncaught: "uncaught"
-            }
-        } },
-        dependencies: { "@tsonic/common": "0.3.0" }
-    };
-    writeFileSync(join(dir, "node_modules/@tsonic/rust/package.json"), JSON.stringify(wrapper));
 }
 
 function platformRule(name, inputs = []) {
@@ -217,6 +192,30 @@ function checked(pid: int32): int32 {
     if (pid === 0) throw new Error("zero");
     return pid;
 }
+function launch(source: int32): void { const pid = source; new Builder().spawn(move((): int32 => checked(pid))); }
+export function main(): void { launch(7); }
+`);
+    assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
+        assert.match(String(error.stdout) + String(error.stderr), /RUST_LINK .*nonfailing closure/);
+        return true;
+    });
+}
+
+function application(dir, cli) {
+    writeFileSync(join(dir, "src/main.ts"), `import { idle as elapsed } from "platform:loop";
+export async function main(): Task<void> { elapsed(); }
+`);
+    writeFileSync(join(dir, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
+    const cargo = join(dir, "Cargo.toml");
+    writeFileSync(cargo, readFileSync(cargo, "utf8").replace('[lib]\npath="out/rust/lib.rs"', '[[bin]]\nname="probe"\npath="out/rust/main.rs"'));
+    run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
+    const emitted = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
+    assert.match(emitted, /#\[forbid\(unsafe_code\)\]\s+mod tsonic_driver \{/);
+    assert.match(emitted, /impl Wake for Right/);
+    assert.match(emitted, /close_frame\(Pin::as_mut\(&mut future\), release\)/);
+    assert.match(emitted, /tsonic_driver::application\(/);
+    assert.doesNotMatch(emitted, /tsonic_runtime::start::run|wait::idle_time/);
+}
 
 function suspension(dir, cli) {
     writeFileSync(join(dir, "src/main.ts"), `import { suspend, background } from "common:tasks";
@@ -241,28 +240,4 @@ export function main(): void { background(observe()); }
     assert.match(root, /tsonic_driver::suspend\([^,]+, [^,]+, Some\(/);
     assert.match(root, /tsonic_driver::background\(/);
     assert.doesNotMatch(root, /tsonic_runtime::task::begin/);
-}
-function launch(source: int32): void { const pid = source; new Builder().spawn(move((): int32 => checked(pid))); }
-export function main(): void { launch(7); }
-`);
-    assert.throws(() => run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build"), error => {
-        assert.match(String(error.stdout) + String(error.stderr), /RUST_LINK .*nonfailing closure/);
-        return true;
-    });
-}
-
-function application(dir, cli) {
-    writeFileSync(join(dir, "src/main.ts"), `import { idle as elapsed } from "platform:loop";
-export async function main(): Task<void> { elapsed(); }
-`);
-    writeFileSync(join(dir, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["rust"] }));
-    const cargo = join(dir, "Cargo.toml");
-    writeFileSync(cargo, readFileSync(cargo, "utf8").replace('[lib]\npath="out/rust/lib.rs"', '[[bin]]\nname="probe"\npath="out/rust/main.rs"'));
-    run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
-    const emitted = readFileSync(join(dir, "out/rust/main.rs"), "utf8");
-    assert.match(emitted, /#\[forbid\(unsafe_code\)\]\s+mod tsonic_driver \{/);
-    assert.match(emitted, /impl Wake for Right/);
-    assert.match(emitted, /close_frame\(Pin::as_mut\(&mut future\), release\)/);
-    assert.match(emitted, /tsonic_driver::application\(/);
-    assert.doesNotMatch(emitted, /tsonic_runtime::start::run|wait::idle_time/);
 }
