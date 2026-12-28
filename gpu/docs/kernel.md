@@ -281,3 +281,23 @@ and unsigned wrap, argument order, noncommutative joins, every
 barrier on invalid selection, caller site identity and two simultaneous
 scratch sites. Retain current physical bindings until selected device
 calls pass the same cases.
+
+### Device access and single precision tanh
+
+Use the count of the actual view or room. Check index < count once
+before an address, load, update or store. A bad access records code 1
+at the original site. A failed read or update returns the zero of the
+selected representation. A failed set or store makes no write. Keep
+unchecked loadAt and storeAt private to the proven branch or an
+explicit unsafe caller. The hardware supplies the physical operation
+and the representation zero. Keep full width unsigned indices.
+
+Reuse the existing numeric min and max bodies for comparisons with
+the same semantics. Use direct numeric sum and integer and/or at the
+selected width. Preserve the order of each combine. On NVIDIA only,
+the float32 tanh body returns either signed zero unchanged. Otherwise
+evaluate m = expm1(-2 * abs(x)) once at float32 precision. Divide m
+for a negative input or its negation otherwise by 2 + m. The binding
+selects the device variant. Keep the other native tanh calls and the
+single fused operation for fma. Check both zero signs, small arguments,
+infinities, NaN and the saturation tails against the original formula.
