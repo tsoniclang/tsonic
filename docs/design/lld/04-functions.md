@@ -86,13 +86,24 @@ Ordinary emits a synchronous method. Task emits a job delivering the
 body result. Sequence and AsyncSequence return a cursor. Caller(Void)
 means exhaustion for both. Part 5 defines request and disposal.
 
-Constructor emits a synchronous factory. Part 24 gives its root
+For an ordinary value receiver use a method on its CLR type. Bind
+`this` directly. Mark a read receiver readonly. Do not take a struct
+receiver through a property that would copy it before a write.
+For a constructor of a plain value bind its result slot to `this`,
+initialize at Begin and return normally at delivery. Use the C# constructor
+only when all inputs are representable, the receiver stays local and there
+is no separate handoff of a partially initialized owner. Use a synchronous
+factory for separate ownership, a captured result or an incompatible CLR
+signature. Keep the explicit receiver entry for a retained location, a
+release hook, a callback table or a separate wrapper needing that entry.
+
+Part 24 gives a constructor its root
 owned resultSlot, never an argument. Begin initializes that slot. Keep
 it through recovering catches and waiting returns. Complete only on
 successful delivery after finalizers. No extra Complete operation.
 For `constructor(){this.a=f();this.b=g();this.c=h()}` use
-`var r=Begin(); r.A=F(); r.B=G(); r.C=H(); return Deliver(ref r);`
-with the checked exit paths. If H throws out, end B then A. After C an
+`var r=Begin(); r.a=f(); r.b=g(); r.c=h(); return Deliver(ref r);`
+with the checked exit paths. If h throws out, end b then a. After c an
 escaping loss owes the whole end including the hook. A closure cannot
 have Constructor form. An external constructor uses `constructs()` and
 its declared result.

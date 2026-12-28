@@ -73,7 +73,11 @@ declarations. Private fields are internal. Keep frozen and restricted separate.
 
 ## 3. Classes and records
 
-* Use structs for ordinary products. A reference class has one managed
+* Use structs for ordinary products. One closed type name belongs to
+  each selected layout. Class names, record aliases and fields keep their
+  source spelling. Resolve actual collisions once. Apply the same names
+  to projections, stored locations, initializers, conversions and ends.
+  A closed CLR value type may have partial declarations for methods. A reference class has one managed
   object with typed fields. Identity follows the reference through moves.
   The transferable owner denotes that object, including where unrelated
   concrete classes meet. A typed field in the object holds the closed

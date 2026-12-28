@@ -6,7 +6,7 @@ The shared program supplies order, evidence, binding and lifetime. The target se
 
 ## Safety
 
-An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, generated C# and helpers have no unchecked access or C imports. A source acknowledgement never grants unsafe C#. Use .NET first for library services, then managed code or a maintained managed library. Never implement cryptography here. Document unsupported options. An unresolved C function, a callback from C or an address-only vector operation requires its own decision by the project owner and both reviewers. The raw memory library alone may expose real addresses and absolute alignment. Each such use records layout, extent, access rights, proof of lifetime through the last foreign access on every exit and exactly one release. [Part 8](lld/08-tests.md) checks these boundaries.
+An ordinary program compiles without AllowUnsafeBlocks. The selected runtime, generated C# and helpers have no unchecked access or C imports. A source acknowledgement never grants unsafe C#. Use .NET first for library services, then managed code or a maintained managed library. Never implement cryptography here. Document unsupported options. An unresolved C function, a callback from C or an address-only vector operation requires its own decision by the project owner and both reviewers. The signed C# exception list is empty. A raw memory package would need separate approval for any unchecked operation, including real addresses and absolute alignment. Each such use records layout, extent, access rights, proof of lifetime through the last foreign access on every exit and exactly one release. [Part 8](lld/08-tests.md) checks these boundaries.
 
 ## A1. Types
 
