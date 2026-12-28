@@ -15,7 +15,7 @@ function intervals(): void {
     measured.detail = "sample";
     const result = performance.measure("named", measured);
     const saved = performance.getEntriesByName("named");
-    if (result.duration !== 10.0 || result.detail !== "sample" || saved[0].detail !== "sample") {
+    if (result.duration !== 10.0 || (result.detail ?? "") !== "sample" || (saved[0].detail ?? "") !== "sample") {
         throw new Error("named endpoints");
     }
     performance.clearMeasures("named");

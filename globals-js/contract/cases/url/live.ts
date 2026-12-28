@@ -6,7 +6,7 @@ export function main(): void {
     view.delete("a", "1");
     if (view.has("a", "1") || !view.has("a", "2") || owner.search() !== "?a=2") throw new Error("live delete");
     owner.setSearch("?b=3");
-    if (view.get("b") !== "3") throw new Error("live assignment");
+    if ((view.get("b") ?? "") !== "3") throw new Error("live assignment");
     let url = new URL("../here?a=0", "https://example.org/start/");
     url.searchParams().append("a", "two words");
     console.log(url.href());

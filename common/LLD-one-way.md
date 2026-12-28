@@ -263,10 +263,9 @@ Result 3 records a distinct capability. Result 4 records the separate call forms
 | `common:streams/bytes` | `ByteQueue (constructor, count, byteCount, isEmpty, spare, wants, backpressured, push, take, clear)`, `capacityLeft` | 3 | The reader and byte queue coordinate pending reads, buffered bytes and wakeups. |
 | `common:streams/input` | `CodecInput (offset, final, constructor, ready, begin, advance, consumed, fail)` | 3 | The reader and byte queue coordinate pending reads, buffered bytes and wakeups. |
 | `common:streams/wait` | `Monitor (check, changed)`, `Waiters (constructor, next, either, wake)` | 3 | The reader and byte queue coordinate pending reads, buffered bytes and wakeups. |
-| `common:tasks` | `background`, `microtask`, `suspend`, `uncaught` | 3 | These are suspension, wakeup, blocking and delivery entries used by the runtime. |
-| `common:tasks/blocking` | `blocking` | 3 | These are suspension, wakeup, blocking and delivery entries used by the runtime. |
-| `common:tasks/completion` | `Wake (constructor, wait, wake)` | 3 | These are suspension, wakeup, blocking and delivery entries used by the runtime. |
-| `common:tasks/subscription` | `background`, `suspend` | 3 | These are suspension, wakeup, blocking and delivery entries used by the runtime. |
+| `common:tasks` | `background`, `microtask`, `suspend`, `uncaught` | 3 | These are suspension, wakeup and delivery entries used by the runtime. |
+| `common:tasks/completion` | `Wake (constructor, wait, wake)` | 3 | These are suspension, wakeup and delivery entries used by the runtime. |
+| `common:tasks/subscription` | `background`, `suspend` | 3 | These are suspension, wakeup and delivery entries used by the runtime. |
 | `common:text/base64` | `decodeBuffer`, `decodeText`, `encodeBytes` | 3 | Text implementation uses positions, incremental decoding, conversion tables or a scalar algorithm. |
 | `common:text/builder` | `Builder (constructor, append, finish)` | 3 | Text implementation uses positions, incremental decoding, conversion tables or a scalar algorithm. |
 | `common:text/codecs` | `TextDecodeOptions (stream, constructor)`, `TextDecoder (encoding, fatal, ignoreBOM, constructor, decode)`, `TextDecoderOptions (fatal, ignoreBOM, constructor)`, `TextEncodeIntoResult (read, written, constructor)`, `TextEncoder (encoding, constructor, encodeInto)` | 3 | Text implementation uses positions, incremental decoding, conversion tables or a scalar algorithm. |
@@ -283,6 +282,7 @@ Result 3 records a distinct capability. Result 4 records the separate call forms
 | `common:text/uri` | `decodeURI`, `encodeURI`, `escape`, `unescape` | 3 | Text implementation uses positions, incremental decoding, conversion tables or a scalar algorithm. |
 | `common:text/utf16` | `Utf16State (half, lead, constructor, reset)`, `decodeUtf16`, `finishUtf16`, `leadSurrogate`, `pairedCharacter`, `trailSurrogate` | 3 | Text implementation uses positions, incremental decoding, conversion tables or a scalar algorithm. |
 | `common:text/utf8` | `Utf8State (needed, code, low, high, constructor, reset)`, `addUtf8`, `decodeUtf8`, `finishUtf8`, `invalid`, `replacement`, `utf8Width` | 3 | Text implementation uses positions, incremental decoding, conversion tables or a scalar algorithm. |
+| `common:threads` | `Thread`, `pooled`, `spawn` | 3 | The job is consumed once. An explicit thread owns its join, while pooled work completes through a Task. |
 | `common:timers` | `TimerHandle (constructor, close, refresh, ref, unref, hasRef, isClosed, cancelled)`, `timeoutWait` | 3 | The scheduler retains ref state, deadlines and pending callbacks. |
 | `common:timers/handles` | `Registration (constructor, closed, wasCancelled, cancel, retire, invoke)`, `Ticks (constructor, push, take, close)` | 3 | The scheduler retains ref state, deadlines and pending callbacks. |
 | `common:timers/wait` | `start` | 3 | The scheduler retains ref state, deadlines and pending callbacks. |

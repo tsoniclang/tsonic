@@ -42,7 +42,7 @@ class Edit {
             i -= 1;
             result.append(this.right[i]);
         }
-        return result.finish();
+        return move(result).finish();
     }
 
     remember(this: mut<Edit>, value: string): void {
