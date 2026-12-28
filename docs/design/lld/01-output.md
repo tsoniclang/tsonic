@@ -440,6 +440,8 @@ private. Internal numbers remain identity keys only.
 
 Reserve each source spelling in its Rust namespace before assigning unnamed temporaries. Use module basename, type and callable names, field spelling and SlotName.text. Preserve safe lexical shadowing only when no earlier live binding is hidden. Apply the escaping rule below, then disambiguate collisions in declaration order with the first free suffix `_2`, `_3` and so on. Name unnamed values by role (`result`, `index`, `item` or `value`) with the same rule. Use the same chosen name at every declaration and use, including native adapters.
 
+For a selected free function use its definition name in its module. For a method use its definition name in its owner. Reserve the worker names in that module, prelude constructors used unqualified in generated expressions and the Clone method used on a copied owner. When several closed bodies share a spelling, the first gets the available source name and later ones get free suffixes, skipping every reserved source name. Keep the worker key separate for generated traversal and fixed-export items. Every reference to the routine, including entries and trait deliveries, uses the selected path.
+
 Use selection.names for all public types. Qualify nominal collisions by the same module rule as entries in §9. Distinguish closed applications with the shared structural code. Use the selected alias or part 24's kind and code for structural types, including the collision extension. Keep both aliases when Rust permits. Reserve public spellings before helpers. Escape keywords with raw identifiers where possible. Encode invalid, reserved, NFC-changing or `ts0_` names under `ts0_` by scalar number. Fail incompatible fixed names at their source.
 
 ## 7. Runtime
