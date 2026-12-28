@@ -18,7 +18,7 @@ import { typeParameterCount } from "../../names/bindings/inputs.js";
 import type { Bindings } from "../../names/resolution/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../../platform/core.js";
 import type { Headers } from "../../signatures/contracts/completed.js";
-import { CallableHeader } from "../../signatures/types/publication.js";
+import { CallableHeader, ClassHeader } from "../../signatures/types/publication.js";
 import type { ModuleKey } from "../../source/project.js";
 import type { Arrows } from "../../lowering/expressions/closures.js";
 import { ComputedFunction } from "../../syntax/nodes/declaration.js";
@@ -27,6 +27,7 @@ import { PassingMode, type TypeId, type TypeRow } from "../../types/rows/type-ro
 import type { Selected } from "../../typing/rows/targets.js";
 import { constructedType, selectedKey } from "../projection/applications.js";
 import { External, ModuleRequest, Overload } from "../rows/boundary.js";
+import { declarationForm } from "./layouts.js";
 import type { ProgramRows } from "../rows/program.js";
 
 
@@ -145,6 +146,7 @@ export function publishRequests(bindings: Bindings, headers: Headers, providers:
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const id = new Id<Declaration>(i);
         const header = headers.at(id);
+        if (is<ClassHeader>(header)) declarationForm(bindings, id, header, rows);
         if (!is<CallableHeader>(header) || header.external === null) continue;
         const rules = headers.rules(header.external);
         if (rules.effects.foreignModule === null) continue;

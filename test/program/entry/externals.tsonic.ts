@@ -38,6 +38,19 @@ export function foreignLink(program: Program, field: uint32): string {
     return field === 0 ? link.symbol : link.archive;
 }
 export function requestCount(program: Program): uint32 { return program.moduleRequests(); }
+export function requestClass(program: Program, index: uint32, input: uint32, field: uint32): string {
+    const request = program.moduleRequest(index);
+    const type = program.types.parameterType(request.signature, input);
+    const form = program.classForm(type);
+    if (form === null) return "none";
+    const layout = program.classLayout(type);
+    const id = form.external ?? "local";
+    if (layout !== null && (layout.form.external ?? "local") !== id) throw new Error("Conflicting declaration identity");
+    const role = form.runtime ?? "";
+    const mode = program.types.open(type) ? "open" : "closed";
+    return field === 0 ? id : field === 1 ? role : mode;
+}
+
 export function moduleRequest(program: Program, index: uint32, field: uint32): string {
     const row = program.moduleRequest(index);
     const link = row.rules.effects.foreignModule;

@@ -233,7 +233,7 @@ const fields = new Map([
     ["TypeContents", words(`first next edge reads changes containsLoan functions interfaces finish visible hookThrows throws group owned named exposure`)],
     ["DemandIndex", words("body entry external constant delivery release")],
     ["Program", words(`main at entry runtimeFunctions runtimeFunction runtimeSource alias attributes kernels aliases site position name types modules module instances instance closure closures entries
-        constant constants component value values delivery deliveries moduleRequests moduleRequest externals external input field fieldsOf classLayout recordLayout
+        constant constants component value values delivery deliveries moduleRequests moduleRequest externals external input field fieldsOf classForm classLayout recordLayout
         interfaceLayout requirement requirementAt part cleanup copies sendable shareable`)],
     ["Verified", words(`body at block start route action release remaining replacement flag change exit proof closing waiting support
         livePlace frameRow delivery use prefixRow source starts boundaries answer arrival exits continuations replaced end flags fails effect reached completes nextReached

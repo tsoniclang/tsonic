@@ -61,7 +61,6 @@ function releasable(headers: Headers, type: TypeId): boolean {
     return headers.types().arbitrary(type) && !undecided(headers, type) && !offersCopy(headers.types(), type, implicitCopy);
 }
 
-// Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 // The id that a target gave to the declaration, or null.
 export function externalId(bindings: Bindings, declaration: DeclarationId): string | null {
     const items: borrow<Items> = bindings.syntax().items;
@@ -69,6 +68,18 @@ export function externalId(bindings: Bindings, declaration: DeclarationId): stri
     return position === null ? null : items.at(position).id;
 }
 
+// A closed layout and an uninstantiated signature must see the same declaration.
+export function declarationForm(bindings: Bindings, owner: DeclarationId, header: ClassHeader, rows: mut<ProgramRows>): ClassForm {
+    const known = rows.classDeclaration(owner);
+    if (known !== null) return known;
+    const rule = header.rule;
+    const form = new ClassForm(header.reference, rule === null ? null : rule.category, header.compares(),
+        externalId(bindings, owner), rule === null ? null : rule.device, rule === null ? null : rule.runtime);
+    rows.addForm(owner, form);
+    return form;
+}
+
+// Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 export class Layouts {
     private readonly bindings: borrow<Bindings, bindings>;
     private expanded: uint32;
@@ -414,9 +425,7 @@ export class Layouts {
         const text = spelling(this.bindings.syntax(), name);
         let parts = new IdList<CleanupPart>();
         const fields = this.fields(headers, type, parts, ends, rows);
-        const category = header.rule === null ? null : header.rule.category;
-        const form = new ClassForm(header.reference, category, header.compares(), externalId(this.bindings, owner),
-            header.rule === null ? null : header.rule.device, header.rule === null ? null : header.rule.runtime);
+        const form = declarationForm(this.bindings, owner, header, rows);
         if (header.rule !== null) rows.nativeArguments(types, owner, types.actuals(type));
         let layout = new ClassLayout(origin, type, text, form, fields);
         layout.requiresFinish = headers.requiresFinish(owner);

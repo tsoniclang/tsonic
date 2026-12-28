@@ -3,12 +3,13 @@ import { Kernels } from "./kernels.js";
 import { Arena } from "../../base/identity/arena.js";
 import { PairIndex } from "../../base/identity/pair-index.js";
 import { Id } from "../../base/identity/id.js";
+import { kindNominal } from "../../types/domains/domains.js";
 import type { TypeId, TypeRange } from "../../types/rows/type-rows.js";
 import { Table } from "../../base/identity/table.js";
 import type { ChangedElement, Constant } from "../../core/storage/constant.js";
 import type { Delivery } from "../../core/storage/delivery.js";
 import type { Closure, Instance } from "../../core/bodies/function.js";
-import { type ClassLayout, type Cleanup, type CleanupPart, type EndKind, type Field, type InterfaceLayout, laidOut, NoEnd, Storage, type RecordLayout, type Requirement } from "../../core/storage/layout.js";
+import { type ClassForm, type ClassLayout, type Cleanup, type CleanupPart, type EndKind, type Field, type InterfaceLayout, laidOut, NoEnd, Storage, type RecordLayout, type Requirement } from "../../core/storage/layout.js";
 import type { Run } from "../../core/storage/run.js";
 import type { Input } from "../../core/storage/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../../core/storage/key.js";
@@ -55,6 +56,8 @@ export class ProgramRows {
     descriptions: Descriptions;
     // What the `ast` parameters of its instances stand for.
     private roots: PairIndex;
+    private forms: Arena<ClassForm>;
+    private formOf: PairIndex;
     private classOf: PairIndex;
     private recordOf: PairIndex;
     private interfaceOf: PairIndex;
@@ -94,6 +97,8 @@ export class ProgramRows {
         this.pool = new Pool();
         this.descriptions = new Descriptions();
         this.roots = new PairIndex();
+        this.forms = new Arena<ClassForm>();
+        this.formOf = new PairIndex();
         this.classOf = new PairIndex();
         this.recordOf = new PairIndex();
         this.interfaceOf = new PairIndex();
@@ -119,6 +124,15 @@ export class ProgramRows {
 
     addLibraryRoot(this: mut<ProgramRows>, id: ModuleId): void { this.roots.insert(id.position, 0, 0); }
     libraryRoot(id: ModuleId): boolean { return this.roots.lookup(id.position, 0) !== null; }
+
+    classDeclaration(owner: DeclarationId): ClassForm | null {
+        const position = this.formOf.lookup(owner.position, 0);
+        return position === null ? null : this.forms.at(new Id<ClassForm>(position));
+    }
+
+    addForm(this: mut<ProgramRows>, owner: DeclarationId, form: ClassForm): void {
+        this.formOf.insert(owner.position, 0, this.forms.add(form).position);
+    }
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
         this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
@@ -293,6 +307,11 @@ export class Program {
     values(): uint32 { return this.rows.constants.count(); }
     deliveries(): uint32 { return this.rows.deliveries.count(); }
     externals(): uint32 { return this.rows.externals.count(); }
+
+    classForm(type: TypeId): ClassForm | null {
+        if (!this.types.kind(type).same(kindNominal)) return null;
+        return this.rows.classDeclaration(this.types.nominalOwner(type));
+    }
 
     classLayout(type: TypeId): borrow<ClassLayout | null, this> { return this.rows.classLayout(type); }
     recordLayout(type: TypeId): borrow<RecordLayout | null, this> { return this.rows.recordLayout(type); }

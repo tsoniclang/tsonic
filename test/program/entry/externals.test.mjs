@@ -642,6 +642,25 @@ test("only a fixed system choice can remove the last use of a platform request",
     compile(branch, { native, named: wrong, linux: false, refused: ["EXTERNAL02"] });
 });
 
+test("an unused module signature retains the declaration ids of closed and open native classes", () => {
+    const native = `export declare class Address<T extends Plain> implements ImplicitlyCopyable {}
+        export declare class Calendar implements ImplicitlyCopyable {}
+        export class Local {}
+        export declare function inspect<T extends Plain>(p: Address<T>, when: Calendar, local: Local, n: int32): void;`;
+    const named = [
+        { name: "Address", id: "reader#ptr", facts: { runtime: "pointer.Pointer", category: "handle", identity: true,
+            types: [{ takes: "any" }] } },
+        { name: "Calendar", id: "reader#time", facts: { category: "handle", identity: true } },
+        { name: "inspect", id: "reader#inspect", facts: { ...whole, foreign: { module: "clock", name: "inspect" },
+            types: [{ takes: "any" }], inputs: [{}, {}, { escapes: "no" }, {}] } }
+    ];
+    const entry = 'import { inspect } from "./native.ts"; export function run(): void {}';
+    const program = compile(entry, { native, named });
+    assert.equal(api.externalCount(program), 0);
+    assert.deepEqual(range(4).map(slot => range(3).map(field => api.requestClass(program, 0, slot, field)).join("/")),
+        ["reader#ptr/pointer.Pointer/open", "reader#time//closed", "local//closed", "none/none/none"]);
+});
+
 test("module links expose checked declarations before demand and preserve identity on each application", () => {
     const native = `export declare function root(value: float64): float64;
         export declare function keep<T extends Plain>(value: T): T;`;
