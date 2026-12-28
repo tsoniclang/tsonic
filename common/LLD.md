@@ -1017,3 +1017,16 @@ before restore. No borrowed receiver or guard crosses a suspension.
 Check a throwing main with no stream or signal consumer and an active
 signal removed while waiting. Neither exit nor a warning starts a
 stream or a signal watcher.
+
+### Stream port ownership during pending writes
+
+Use the same NativePort for the opening wait, the write and the final
+notification. Each task that uses it after suspension owns a copy of
+the handle. The copy shares the existing stream, state and pending job.
+Never reopen a file, duplicate a descriptor or start a second open.
+Transfer the byte array once. Check open failure before touching the
+endpoint. On a worker failure retain the original notification and
+release order. Send drain only after waiting for write readiness.
+After an opening wait, end the same write side once. Check a delayed
+open, a failed open, close while waiting, a blocked write and a file
+worker failure. The read wait still uses its input only before waiting.
