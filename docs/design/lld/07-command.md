@@ -295,7 +295,7 @@ Use the same status for all entries in the [approval register](../lowering.md). 
 | truncate_file | path, nonnegative i64 | none |
 | change_mode | path, u32 | none |
 | change_owner | path, i32 user, i32 group, follow | none |
-| change_times | path, f64 access, f64 modification, follow true | none |
+| change_times | path, access seconds and nanoseconds then modification seconds and nanoseconds, all i64, follow true | none |
 | copy_contents | source path, target path | none |
 | create_dir | path | none |
 | hard_link | existing path, new path | none |
@@ -306,3 +306,11 @@ Use the same status for all entries in the [approval register](../lowering.md). 
 Append one writable address and u64 byte count only for entries with output. Require the exact size before running the operation. Write little-endian words as bytes without padding. Stat uses 64 bytes for mode, size, modification seconds and nanoseconds, device, inode, access seconds and nanoseconds. Keep all identity bits. A ticket uses 16 bytes for a nonzero u64 token and its u64 byte length.
 
 Finish a variable result before publication. Link text uses UTF-8 with no terminator. Each directory record is a u64 name byte count, one kind byte and that many UTF-8 bytes. Validate names, count arithmetic and kind before storage. Keep one immutable result in a synchronized table by slot and generation. Never reuse an exhausted generation. A failed operation publishes nothing. The caller installs release before allocating, narrowing or suspending. Check token and exact size under the same lock before claiming. A refused take leaves the ticket live. On success retire it and copy once outside the lock. A zero length consumes without making a slice. Release consumes without copying. Reject stale, concurrent second and repeated consumption. No re-observation or callback. Do not enable access checks, filesystem statistics or changing times of the link itself under this decision.
+
+### Packaging and admission
+
+The producer stages the pinned wrapper manifest with the private common dependency and a project-local copy of the runtime. Install the generated fault module in that copy before compiling the selected crate. Never overwrite the installed package. The wrapper, service, common and Rust provider must agree on the release and target. The explicit private build selects only named approved functions in its checked fs module. Require a library, ordinary calls, exact arity, modes, scalar widths and output layout. A matching spelling in a different module or an arbitrary user export is insufficient. The generated status function consumes the same typed detail as a Rust catch.
+
+The service boundary is a separate sibling of the forbidden trees. Reject an inconsistent flag, out-of-range timestamp fraction, negative file length or malformed range before entering the operation. The time input uses normalized nanoseconds in 0 through 999999999. Generate take and release exactly once when a variable result is selected. Check each permitted unsafe site against the files decision, including the consumer and direction. Keep safe result assembly and the generation table outside the address operations.
+
+Write exports.json beside libtsonic_host.a. Record the target operating system and architecture, release, service symbol, ordered ABI arguments and status type. Derive that list from the selected export manifest. Check agreement with the requested set and the archive's defined symbols before delivery. Use separate fresh output directories on Linux and macOS. No service archive is portable between those targets.
