@@ -48,11 +48,9 @@ and invalid shift counts first. Minimum remainder minus one is zero.
 Use `The result does not fit the type` for overflow, also for conversion.
 Exercise the same bodies in constant evaluation. No platform file.
 
-`common:ownership` exports the safe exchange function. Its verified body
-uses the nonfailing transfer of part 0. Both directions have a result
-origin, the old contents into the returned value and the incoming
-contents into the changed place. Use the existing place-exchange
-declaration by identity through a public re-export. No spelling test.
+`common:ownership` re-exports `replace` from `lang:storage`. The
+nonfailing operation carries old origins to its result and incoming
+origins to the changed place. There is no second implementation.
 
 ```ts
 function replace<T>(place: mut<T>, value: owned<T>): T;
@@ -227,7 +225,11 @@ integer inputs. For integers select a width-specific body and mix each
 32-bit limb in order from low to high, including all four limbs of a
 128-bit input. Use unsigned conversions at the original width before
 shifting. No shift by the width, narrowing before extraction, dynamic
-type switch or wrapper allocation. The chosen hash must be constant for
+type switch or wrapper allocation. At run time use a process seed from the target's system randomness
+and a keyed hash for text. Keep the seed private and stable for the
+life of a table. Evaluation uses a fixed seed. Rebuild the bucket index
+when materializing constant data in a different process. Order and
+observable results are independent of the seed. The chosen hash must be constant for
 equal keys in the same table. Compare keys after any hash match.
 
 For `Map<Point,V>`, a float, an unconstrained parameter or an actual
@@ -253,8 +255,15 @@ new one even on failure before propagating that failure. Removal transfers
 the value and retires its key. Reinsertion follows the last surviving
 entry. Preserve [release order](library-results.md#observable-results)
 through holes, growth and compaction. Require amortized constant-time
-lookup and update for ordinary distributions. No target-specific map
-or set file.
+lookup and update for ordinary distributions. JavaScript uses `common/src/collections/buckets.js.ts` and a
+`platform-js/src/buckets.ts` binding to `platform-js/src/buckets.js`.
+Use the engine Map for key to slot lookup only. The shared entry array
+owns order, payload, loans and ends. The index stores the exact scalar
+or text key and a slot number. Remove its key before reuse. Compare
+fill, hits, misses, walk and churn against the previous engine path.
+C#, Rust and Mojo use the ets table after a direct timing pair with
+each previous implementation. A broader native table requires measured
+evidence and review.
 
 ## 4. Shared ownership and interior change
 
@@ -308,6 +317,7 @@ set separate, allow spurious wakeups and store no signal for later use.
 ```ts
 class Cell<T> implements ThreadBound {
     constructor(value: owned<T>);
+    get(): T;
     replace(value: owned<T>): T;
     set(value: owned<T>): void;
 }
@@ -322,13 +332,13 @@ class MutexGuard<T> implements ThreadBound, MustNotSuspend {
 }
 class Condvar<T> {
     wait(g: mut<MutexGuard<T>>): void;
-    signal(): void;
-    signalAll(): void;
+    notifyOne(): void;
+    notifyAll(): void;
 }
 function condition<T>(mutex: Mutex<T>): Condvar<T>;
 ```
 
-Cell replacement cannot call out while the raw content is exposed.
+`Cell.get()` requires Copy on the closed payload. It returns a copy under one short interior access. Cell replacement cannot call out while the raw content is exposed.
 End any displaced value after exclusive access ends. Mutex transfer
 and shared use require Send of the contents. A Condvar retains the lock
 identity only. Its T is absent from storage. Ordinary loan conflicts
@@ -510,6 +520,8 @@ emit a stub returning a plausible value.
 
 | Module | JavaScript | C# | Rust | Mojo |
 | --- | --- | --- | --- | --- |
+| `buckets.ts` for key to slot lookup | `buckets.js` | — | — | — |
+| `hash.ts` for the process seed | engine | `Hash.cs` | `hash.rs` | `hash.mojo` |
 | `allocation.ts` for stable control storage | `allocation.js` | `Allocation.cs` | `allocation.rs` | `allocation.mojo` |
 | `threads.ts` for jobs, locks and wait sets | local synchronous lock only in `threads.js` | `Threads.cs` | `threads.rs` | `threads.mojo` |
 | `words.ts` for fences | `words.js` | `WordAccess.cs` | `word_ops.rs` | `word_ops.mojo` |

@@ -2,8 +2,11 @@
 
 [Self build](../10-self-build.md) · [Source contracts](../26-public-contracts.md) · [Published interface](../program/writers.md) · [Package files](library-surface.md)
 
-Ada owns the shared changes. Complete the shared contract and compiler
-before the four writers implement against it. One reviewable change
+Ada owns shared. Rhea owns S0, including its migration script and
+four baselines. Ada reviews both. Tara owns package sections 1, 3, 4,
+5 and 6. Theo owns 2 and 7. They may write independent sources in
+libs immediately. Compile those packages after S1–S3. The four writers
+can begin against SA while shared checking proceeds. One reviewable change
 includes its affected rows, producers, consumers, tests, documentation
 and module inventory. No intermediate commit needs a writer from an
 uncommitted branch. Where two representations would otherwise coexist,
@@ -35,7 +38,7 @@ and freeze both traces. After completing that change run its checks at
 the end, record the seed, inputs, results and what became possible.
 A build failure blocks the next dependent cut. An unrelated writer can
 prepare fixtures, expected traces, native measurements and a mapping from
-published rows to instructions. It cannot add a private shared query.
+published rows to instructions. It cannot add a private shared query. Use the SA handoff below to begin implementation.
 
 ## Shared cuts
 
@@ -68,6 +71,28 @@ increment after confirming overflow and evaluation order. Inspect each
 ambiguous site by hand. Keep unrelated `count`, `add`, `value` and
 `clone` declarations untouched. Do not install the migration in the
 compiler or distribute it as a compatibility mode.
+
+### SA. Interface types and fixtures
+
+Build this cut first in shared while S0 runs separately. The only
+deliverables are public row types, validation, inventory rows and
+hand-built closed fixtures. No source producer or new source spelling
+is enabled in this cut. Keep the seed building. Publish one commit.
+
+| Path in src | Contract |
+| --- | --- |
+| types/rows/carrier | Carrier with Block, UnsafeCell or Word and a closed element |
+| types/builtins/orders | Order and the single order matrix, reused by existing validation |
+| core/operations/machine | MachineTarget with the actions in the writer contract, including Len, Push and Swap |
+| program/rows/driver | Driver with the five typed optional ids |
+| source/conditions | Four distinct reader evidence alternatives |
+
+Under `test/program` build each action once with concrete closed operands,
+its result and the corresponding carrier or driver, plus malformed
+neighbors. Validate the rows before using a fixture. Start Rust, C#,
+Mojo and JavaScript emission and layout work against this commit.
+Communicate an interface change to every writer once. S3–S7 connect
+the producers and remove the superseded rows as their consumers move.
 
 ### S1. Source admission and native facts
 

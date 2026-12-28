@@ -2,6 +2,8 @@
 
 [Design index](README.md) · [Interface of the compiler](11-interface.md) · [High-level design](../HLD.md)
 
+[Package substitution, performance and removal gates](details/package-gates.md) cover the change to public contracts.
+
 A case is a program and what the language says about it: accepted, refused with these diagnostics, stopped by this limit, or not a valid project. A case is data, independent of any compiler representation. Check the same complete input and expectation in shared and on each applicable target.
 
 The platform test of the pair index checks ordered keys and unchanged values across growth, collisions, duplicate insertion, removal of a suffix and reuse of the vacated positions.

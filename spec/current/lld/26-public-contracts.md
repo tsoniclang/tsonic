@@ -90,7 +90,7 @@ bypass a condition because the caller is a shipped library.
 Import `Block<T>` and its operations from `lang:storage`.
 
 ```ts
-import { Block, allocate, put, read, edit, take, end, capacity, transfer, slide, free } from "lang:storage";
+import { Block, allocate, put, read, edit, take, end, capacity, transfer, slide, free, replace } from "lang:storage";
 ```
 
 ```ts
@@ -105,13 +105,14 @@ declare function transfer<T>(to: mut<Block<T>>, j: uint32,
     from: mut<Block<T>>, i: uint32, n: uint32): void;
 declare function slide<T>(b: mut<Block<T>>, j: uint32, i: uint32, n: uint32): void;
 declare function free<T>(b: owned<Block<T>>): void;
+declare function replace<T>(place: mut<T>, value: owned<T>): T;
 ```
 
 The allocation owns its allocator, layout and capacity. Zero capacity is
 valid. Check stride, alignment and product before allocation. Failure leaves
 every existing allocation untouched. Use the target allocation failure policy
 for an unrepresentable request or exhausted store. Capacity reads no element.
-All operations after `capacity` are raw. The library proves in-range slots,
+The block operations from `put` through `free` are raw. The safe `replace` operation uses the separate [whole-place exchange](program/writers.md#types-and-instructions) on any writable T. The library proves in-range slots,
 stable addresses throughout loans and correct live state on every edge.
 
 * Start empty. `put` commits the input into an empty slot. `read` and `edit`

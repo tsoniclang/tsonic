@@ -31,7 +31,7 @@ A promise or an answer read by another stage belongs to the contract even when i
 | 9 | tasks, sequences, suspension, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) |
 | 10 | the compiler compiles itself | [Shared build order](details/shared-build.md) · [10-self-build.md](10-self-build.md) |
 | 11 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) |
-| 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) · [case format](details/12-case-format.md) |
+| 12 | programs with their expected outcome, for every compiler | [Package gates](details/package-gates.md) · [12-cases.md](12-cases.md) · [case format](details/12-case-format.md) |
 | 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) |
 | 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) · [description examples](details/14-examples.md) |
 | 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) |

@@ -143,12 +143,12 @@ list or claim one of its roles.
 | [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `packed`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
 | [`lang:ast`](lld/22-ast.md) | `ast` |
-| `lang:storage` | `Block`, `allocate`, `capacity`, `put`, `read`, `edit`, `take`, `end`, `transfer`, `slide`, `free` |
+| `lang:storage` | `Block`, `allocate`, `capacity`, `put`, `read`, `edit`, `take`, `end`, `transfer`, `slide`, `free`, `replace` |
 | `lang:cell` | `UnsafeCell`, `enclose`, `open`, `exclusive`, `access` |
 | `lang:atomic` | `Word`, `init`, `load`, `store`, `exchange`, `compareExchange`, `fetchAdd` |
 
-These are 52 retained declarations after renaming, one new marker
-and 23 direct machine declarations, 76 in all.
+These are 53 retained declarations after renaming, one new marker
+and 23 new machine declarations, 77 in all.
 `lang:defaults` re-exports numbers except `bfloat16`, ownership, basics
 and collections. `lang:all` re-exports the whole catalog. Neither creates
 an identity. Compiler exports exclude collection algorithms, pattern
@@ -607,12 +607,12 @@ function receive(state: Mutex<State>, changed: Condvar<State>): void {
 function publish(state: Mutex<State>, changed: Condvar<State>): void {
     let g = state.lock();
     g.value.ready = true;
-    changed.signalAll();
+    changed.notifyAll();
 }
 ```
 
 Create `const changed = condition(state);` once for both participants.
-`signal()` wakes one current waiter. `signalAll()` wakes all current waiters.
+`notifyOne()` wakes one current waiter. `notifyAll()` wakes all current waiters.
 Neither stores a notification for a later wait. A guard from another mutex
 fails before unlock. No loan into the protected value may span a wait.
 
