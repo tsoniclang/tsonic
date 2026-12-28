@@ -516,3 +516,37 @@ null bytes, each stream mode, session separation, channel inheritance,
 exit before registration, concurrent signal and collection, abandonment,
 pipe and monitor exhaustion and collection after an exit signal.
 The writer needs target-only imports and the direct native error return.
+
+## P2. Local worker channels and rights
+
+Use std::os::unix::net::UnixStream::pair in worker_threads/native.ts.
+Make each end nonblocking. Convert via OwnedFd into a File and adopt
+once as in §9. The public Packet contains data and handles. Common owns
+framing, the sent offset and the right to transfer each endpoint.
+
+A sendmsg uses one iovec over the given byte slice. Acquire a lease on
+the port and on every endpoint in order before constructing SCM_RIGHTS.
+Keep those leases alive through return. Reject rights without payload.
+Use the system CMSG_LEN for the header length and CMSG_SPACE for the
+aligned, initialized control area. Copy the exact descriptor array into
+CMSG_DATA. A positive count commits the rights once with the first byte.
+Retry interruption only before progress. Return zero for would-block and
+null for a broken pipe. Suppress SIGPIPE. No service or receipt on the
+direct Rust path.
+
+Receive at most the requested positive count in one iovec. Use initialized
+storage aligned for cmsghdr. Reserve room for [Linux's 253 descriptors](https://man7.org/linux/man-pages/man7/unix.7.html)
+or a full 64 KiB control area on Darwin. Check every returned length,
+header and descriptor boundary before reading. Traverse with the system
+[control message operations](https://man7.org/linux/man-pages/man3/cmsg.3.html).
+Take ownership of all delivered rights before reporting truncation,
+unexpected control data or a later close-on-exec failure. Use
+MSG_CMSG_CLOEXEC on Linux and set the flag on Darwin before publication.
+Drop all unpublished files on failure. No endpoint escapes until the
+packet is complete. Null means would-block. EOF is an empty packet.
+
+No pointer field survives the unsafe call scope. The writer must check
+the nested, call-local iovec and control loans and distinguish a kernel
+read from a kernel write. Check simultaneous payload and rights, partial
+send, empty input, interruption, EOF, a retired right, truncated control
+data and a failing descriptor setup without leaks.
