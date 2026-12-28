@@ -129,7 +129,73 @@ arrays and unions in register-passable words for this closure. `Launch.enqueue` 
 MAX `enqueue_closure` on the selected stream. This operation returns
 without waiting for execution. No host closure reference survives enqueue.
 
-## Memory, ordering and errors
+## 3. Queue ownership and transfer decisions
+
+`gpu/src/core.ts` re-exports the host API from `common:gpu/core` and the
+two vector types from the SIMD package. The small numeric formats stay
+local. The shape, launch, device and native declarations travel with the
+host API. Keep algorithms public and move their choice of legal tile width
+next to the capacity query. Depend on the selected `platform:gpu` only
+from common. The platform has no import of the public or common API.
+
+| Tsonic owner in common/src/gpu | Decisions | Machine operations in platform:gpu |
+| --- | --- | --- |
+| core and memory | First or all adapters, fresh streams, public limits, feature names, tile width and queue policy | Device count, stream creation, physical properties, peer capability, closed layout capacity |
+| buffer | Range, count, home queue, bounds before transfers, ordered reads and writes, immutable subranges | Allocation, part, pinned transfer and element fill |
+| transfer | Same-range no-op, overlaps, explicit stream order, peers, host fallback and staging ownership | Device copy and pinned storage, issue, detach, load and store |
+| schedule | Check recording state, mark intervals and graph dependencies. Invoke the user's callback once. | Record an event, wait on it, obtain a timestamp, capture a graph with the MAX builder and replay the graph |
+| completion | Move a pending observation to a worker, wait for that event and deliver the first device error with its original place | Claim the disjoint pending snapshots through the selected event. Synchronize and read completed bytes. |
+
+Query device count once per search. JavaScript returns zero. It never
+constructs a queue. Mojo uses zero for absence and preserves a failure on
+an available adapter. Open only device zero for first. New queues use
+the selected physical id. A caller cannot manufacture an owning device
+handle from that number. Use opaque handles for stream, allocation,
+staging storage, event and graph. Keep them local to the program thread.
+Only a claimed completion with owned storage may enter a blocking worker.
+
+One stream has one identity. Its device number remains available for
+same-device checks. Derive capability names from the driver family,
+CUDA major version and AMD architecture. Only a real peer query decides
+reachability. Unknown names are false. A graph retains the streams,
+allocations and immutable upload snapshots used during recording. A
+borrowed callback cannot escape the synchronous builder. A failed
+builder must restore its prior recording state and rethrow the original
+failure before the queue is reused.
+
+A native view keeps its allocation identity, home, start and count.
+Keep the encoding role on that view alone. Its home and storage stay on
+the host during capture. An empty view never computes an address.
+Validate ranges by subtraction before forming an absolute offset.
+Reject unequal counts before any transfer. For two views of one allocation
+compare the difference of the starts with their equal count to detect
+overlap without an overflowing end. For overlap allocate one device
+temporary, copy into it and then out. Distinct streams wait only for the
+required work. A cross-device pinned fallback orders the destination
+after the first copy and the source after the second. A direct copy
+keeps its source alive through completion. A recording accepts only
+same-queue transfers. A staged write retains the pin at issue, so a
+subsequent store detaches just that owner's storage when necessary.
+
+Record the event before starting a worker wait. Keep ordered fault
+snapshots through the claimed event and leave later snapshots for the
+next observation. A dropped waiter must leave the worker in charge of
+the event and its storage. Neither a borrowed address nor a queue handle
+enters the worker. Deliver a read into the same owned list or pinned
+owner only after completion. Reject backwards timestamps and mismatched
+devices. For replay on a different stream of the same device preserve
+both prior fault slots, order the original stream after the caller,
+submit on the original stream and order the caller after it. Transfer the
+new fault slot and places to the caller before clearing the original slot.
+
+The typed operations in `common/contracts/gpu.json` each require a real
+consumer. Only the two keys in §2 use the kernel protocol. All other
+foreign declarations need an ordinary checked link to a real device
+facility. Use no fallback implementation for an unresolved operation.
+No JavaScript CPU kernel, address cast or handwritten replacement is
+permitted. See the memory, ordering and test cases below.
+
+### Memory, ordering and errors
 
 A buffer of Plain T owns aligned device storage in the target layout.
 Allocation checks the byte count before multiplying. The public count comes from the native view alone. Count, part start
@@ -263,7 +329,7 @@ An empty operation accesses no operand and submits no kernel.
   level. A tail with no right run keeps its left value.
   The group size is a power of two up to 128 lanes, bounded by the x
   dimension, total thread limit and available shared bytes. The private
-  `capacity` operation in memory reports how many elements of the selected
+  `capacity` operation in platform:gpu reports how many elements of the selected
   native layout fit those bytes. Use the two-element operation if a tile
   does not fit. Tiles keep the same pairwise grouping as the two-element
   operation, including for floating point. Use a single workspace for the
