@@ -255,25 +255,27 @@
         "family": "delivery",
         "rule": "9",
         "binding": "target",
-        "inputs": [{"name": "work", "type": "Work<T>", "mode": "owned", "escapes": false}],
-        "result": "Join<T>",
+        "inputs": [{"name": "input", "type": "I", "mode": "owned", "escapes": false, "keeps": true}, {"name": "operation", "type": "(input: owned<I>) => T", "mode": "owned", "escapes": false, "keeps": true, "calls": ["during", "later", "foreign"], "accepts": "native"}],
+        "result": "Task<T>",
         "fails": true,
+        "failslater": true,
+        "failsclose": true,
         "reenters": false,
         "thread": "any",
-        "requires": "nothing",
-        "behavior": "Transfer work to one new worker. On start failure no worker survives and the staged owner is released. A successful start has one join owner."
+        "requires": "Sendable I, one checked worker operation and Sendable T or no result",
+        "behavior": "Transfer a request and operation to one worker. A failed start releases both staged owners. Deliver once on the caller's executor."
     },
     "join": {
         "family": "delivery",
         "rule": "9",
-        "binding": "target",
-        "inputs": [{"name": "worker", "type": "Join<T>", "mode": "owned", "escapes": false}],
+        "binding": "generated",
+        "inputs": [{"name": "worker", "type": "Task<T>", "mode": "owned", "escapes": false}],
         "result": "T",
         "fails": true,
         "reenters": false,
-        "thread": "any",
-        "requires": "nothing",
-        "behavior": "Consume the unique join owner. Transfer the result or propagate its checked failure after worker retirement."
+        "thread": "owner",
+        "requires": "the task created by spawn",
+        "behavior": "Inside the generated task observe worker completion once. On close retire a late outcome without resuming the caller. No external join declaration."
     },
     "current": {
         "family": "delivery",
