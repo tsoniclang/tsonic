@@ -1002,3 +1002,18 @@ the owned report. On refusal or an earlier offer, propagate it. Mark
 a replacement from a failing listener too, without calling it back.
 The owner loop catches that final failure and keeps it through exit.
 Bind only the checked entry points. No borrowed listener adapter.
+
+### Synchronous process exit
+
+Keep the status slot, warning flush and last signal release independent
+of every suspended read and stream port. Keep the process id query in
+a leaf, and the synchronous standard write in process/output. Preserve
+the retry, progress, failure and close rules of that write. Signal
+subscription and release own the shared live bit, descriptor and
+native restore. Only the watcher imports the asynchronous signal read.
+It transfers a copy of the shared signal into each wait and checks
+the live bit again after waking, including a failed wake. Close once
+before restore. No borrowed receiver or guard crosses a suspension.
+Check a throwing main with no stream or signal consumer and an active
+signal removed while waiting. Neither exit nor a warning starts a
+stream or a signal watcher.
