@@ -1,3 +1,4 @@
+import { UTF8Encoding } from "System.Text";
 import { IPAddress } from "System.Net";
 import { NetworkInterface, NetworkInterfaceType, UnicastIPAddressInformation } from "System.Net.NetworkInformation";
 import { AddressFamily } from "System.Net.Sockets";
@@ -13,13 +14,11 @@ function physicalAddress(item: NetworkInterface): string {
     let hex: uint8[] = [];
     for (let i: int32 = 0; i < bytes.length(); i += 1) {
         const byte = bytes.get(i);
-        if (i !== 0) hex.add(58);
-        hex.add(digit(byte / 16));
-        hex.add(digit(byte % 16));
+        if (i !== 0) hex.push(58);
+        hex.push(digit(byte / 16));
+        hex.push(digit(byte % 16));
     }
-    const value = string.fromBytes(hex);
-    if (value === null) throw new Error("Invalid physical address encoding");
-    return value;
+    return new UTF8Encoding(false, true).GetString(hex.slice(0));
 }
 
 function mask(prefix: int32): string {
@@ -27,9 +26,9 @@ function mask(prefix: int32): string {
     let bytes: uint8[] = [];
     for (let start: int32 = 0; start < 128; start += 8) {
         const left = prefix - start;
-        if (left >= 8) bytes.add(255);
-        else if (left <= 0) bytes.add(0);
-        else bytes.add(uint8(256 - (1 << uint32(8 - left))));
+        if (left >= 8) bytes.push(255);
+        else if (left <= 0) bytes.push(0);
+        else bytes.push(uint8(256 - (1 << uint32(8 - left))));
     }
     return new IPAddress(move(bytes)).ToString();
 }
@@ -51,12 +50,12 @@ export function networkSnapshot(): Interfaces {
     let rows: InterfaceAddress[] = [];
     for (let i: int32 = 0; i < devices.length(); i += 1) {
         const item = devices.get(i);
-        names.add(item.Name());
+        names.push(item.Name());
         const mac = physicalAddress(item);
         const internal = item.NetworkInterfaceType() === NetworkInterfaceType.Loopback;
         const entries = item.GetIPProperties().UnicastAddresses();
         for (let j: int32 = 0; j < entries.Count(); j += 1) {
-            rows.add(describe(entries.get(j), uint32(i), mac, internal));
+            rows.push(describe(entries.get(j), uint32(i), mac, internal));
         }
     }
     return { names: move(names), rows: move(rows) };

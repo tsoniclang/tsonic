@@ -29,10 +29,10 @@ export function startChild(plan: owned<Plan>): Launch {
         file, args: move(args), cwd, path, environment: move(environment),
         stdin, stdout, stderr, detached, channel
     });
-    files.add(new SafeFileHandle(int64(exit), true));
-    if (input !== null) files.add(new SafeFileHandle(int64(input), true));
-    if (output !== null) files.add(new SafeFileHandle(int64(output), true));
-    if (error !== null) files.add(new SafeFileHandle(int64(error), true));
+    files.push(new SafeFileHandle(int64(exit), true));
+    if (input !== null) files.push(new SafeFileHandle(int64(input), true));
+    if (output !== null) files.push(new SafeFileHandle(int64(output), true));
+    if (error !== null) files.push(new SafeFileHandle(int64(error), true));
     install(files, ports);
     const afterInput: uint32 = input === null ? 1 : 2;
     return {

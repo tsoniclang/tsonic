@@ -1,3 +1,4 @@
+import { UTF8Encoding } from "System.Text";
 import { SocketCalls } from "../native/SocketCalls.cs";
 import { BitConverter } from "System";
 import { Dns, EndPoint, IPAddress, SocketAddress } from "System.Net";
@@ -34,11 +35,10 @@ function unixPath(address: SocketAddress): string {
     for (let i: int32 = 2; i < address.Size(); i += 1) {
         const byte = address.get(i);
         if (byte === 0 && !abstractName) break;
-        path.add(byte);
+        path.push(byte);
     }
-    const text = string.fromBytes(path);
-    if (text === null) throw new Error("EINVAL: Unix socket path is not UTF-8");
-    return text;
+    try { return new UTF8Encoding(false, true).GetString(path.slice(0)); }
+    catch { throw new Error("EINVAL: Unix socket path is not UTF-8"); }
 }
 
 function numeric(ip: IPAddress, port: uint16): Address {
@@ -64,7 +64,7 @@ export function unpack(value: SocketAddress): Address {
     if (value.Size() < (v6 ? 28 : 8)) throw new Error("EINVAL: Short socket address");
     const port = (uint16(value.get(2)) << 8) | uint16(value.get(3));
     let bytes: uint8[] = [];
-    for (let i: int32 = v6 ? 8 : 4; i < (v6 ? 24 : 8); i += 1) bytes.add(value.get(i));
+    for (let i: int32 = v6 ? 8 : 4; i < (v6 ? 24 : 8); i += 1) bytes.push(value.get(i));
     const address = new IPAddress(move(bytes));
     return new Address(v6 ? 6 : 4, address.ToString(), port, v6 ? scopeOf(value) : 0);
 }
@@ -76,14 +76,14 @@ export function addressOf(value: EndPoint): Address {
 export { resolveService } from "service:network/address";
 
 export function resolveHost(host: string, port: uint16, family: int32, datagram: boolean, flags: int32): Address[] {
-    if (flags !== 0 || host.isEmpty) return hostLookup(host, port, family, datagram, flags);
+    if (flags !== 0 || host === "") return hostLookup(host, port, family, datagram, flags);
     const kind = family === 4 ? AddressFamily.InterNetwork :
         (family === 6 ? AddressFamily.InterNetworkV6 : AddressFamily.Unspecified);
     const values = Dns.GetHostAddresses(host, kind);
     let result: Address[] = [];
     result.reserve(uint32(values.length()));
     for (let i: int32 = 0; i < values.length(); i += 1) {
-        result.add(numeric(values.get(i), port));
+        result.push(numeric(values.get(i), port));
     }
     return move(result);
 }

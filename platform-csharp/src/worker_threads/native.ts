@@ -28,11 +28,11 @@ export function channelPair(): Endpoint[2] {
 export function sendHandles(port: Endpoint, data: Slice<uint8>, handles: Slice<Endpoint>): uint32 | null {
     const lease = port.acquire();
     let rights: Lease[] = [];
-    rights.reserve(handles.count);
-    for (const item of handles) rights.add(item.acquire());
+    rights.reserve(handles.len());
+    for (const item of handles) rights.push(item.acquire());
     let descriptors: int32[] = [];
-    descriptors.reserve(rights.count);
-    for (const right of rights) descriptors.add(right.descriptor());
+    descriptors.reserve(rights.len());
+    for (const right of rights) descriptors.push(right.descriptor());
     return send(lease.descriptor(), data, descriptors);
 }
 
@@ -48,7 +48,7 @@ export function receiveHandles(port: Endpoint, data: mut<Slice<uint8>>): Packet 
     const packet = receive(lease.descriptor(), data);
     if (packet === null) return null;
     for (let i: uint32 = 0; i < packet.used; i += 1) {
-        files.add(new SafeFileHandle(int64(packet.handles[i]), true));
+        files.push(new SafeFileHandle(int64(packet.handles[i]), true));
     }
     install(files, handles);
     return { count: packet.count, handles: move(handles) };

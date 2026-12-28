@@ -24,7 +24,7 @@ export function environment(): string[] {
         if (key === null || value === null) throw new Error("Invalid environment entry");
         const text = value.asString();
         if (text === null) throw new Error("Invalid environment value");
-        values.add(key + "=" + text);
+        values.push(key + "=" + text);
     }
     return move(values);
 }

@@ -97,7 +97,7 @@ export function receive(port: Endpoint, data: mut<Slice<uint8>>): Packet | null 
     const value = socket(lease);
     const family = value.AddressFamily();
     const from = new SocketAddress(family, SocketAddress.GetMaximumAddressSize(family));
-    const capacity: uint32 = data.count > 65535 ? 65535 : data.count;
+    const capacity: uint32 = data.len() > 65535 ? 65535 : data.len();
     // Only this call writes the bounded receive slice. The lease covers the call.
     const length = unsafe(() => value.ReceiveFrom(data.slice(0, capacity), SocketFlags.None, from));
     return new Packet(unpack(from), uint32(length));
@@ -110,6 +110,6 @@ export function send(port: Endpoint, data: Slice<uint8>, destination: Address | 
     // Both calls synchronously read the slice without retaining it.
     const sent = destination === null ? unsafe(() => value.Send(data, flags)) :
         unsafe(() => value.SendTo(data, flags, endpoint(destination)));
-    if (uint32(sent) !== data.count) throw new Error("EMSGSIZE: Incomplete datagram send");
+    if (uint32(sent) !== data.len()) throw new Error("EMSGSIZE: Incomplete datagram send");
     return true;
 }
