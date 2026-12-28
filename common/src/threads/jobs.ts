@@ -1,6 +1,8 @@
 import { Send } from "lang:capabilities";
 import { once } from "lang:ownership";
-import { Handle, start, pooled as submit } from "platform:threads";
+import { Handle, start, submit } from "platform:threads";
+import { posted } from "../executor/broker";
+import { post } from "../executor/posts";
 import { Arc } from "../arc";
 import { Mutex } from "../mutex";
 import { replace } from "../ownership";
@@ -94,14 +96,27 @@ export function spawn<T extends Send>(job: owned<Job<T>>): Thread<T> {
     return new Thread<T>(returning<T>(move(job)));
 }
 
+// posted suspends on the caller before the pool can accept the job.
+// Only a ticket and its port cross to the worker. Failure of submit
+// closes the local task, which unlinks the ticket without a retry.
+function dispatch(run: owned<Job<void>>): Task<void> {
+    const { port, ticket, task } = posted();
+    const job: Job<void> = move((): void => {
+        try { run(); }
+        finally { post(port, ticket); }
+    });
+    submit(move(job));
+    return move(task);
+}
+
 export async function pooled(job: owned<Job<void>>): Task<void> {
     const { run, finish } = action(move(job));
-    await submit(move(run));
+    await dispatch(move(run));
     finish();
 }
 
 export async function pooled<T extends Send>(job: owned<Job<T>>): Task<T> {
     const { run, finish } = returning<T>(move(job));
-    await submit(move(run));
+    await dispatch(move(run));
     return finish();
 }

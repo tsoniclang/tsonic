@@ -19,10 +19,11 @@ attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false }
     { job: native({ executor: "fresh", keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
 export declare function start(job: owned<once<() => void> & Send>): Handle;
 
-attr(native({ thread: "program", executor: "caller", requires: "nothing",
-    fails: true, reenters: false, failslater: true, failsclose: true }),
+// Submission ends at acceptance. The pool receives neither a result
+// value nor the suspended callback of the submitting executor.
+attr(native({ thread: "any", requires: "nothing", fails: true, reenters: false }),
     { job: native({ executor: "fresh", keeps: true, calls: ["later", "foreign"], accepts: "native" }) });
-export declare function pooled(job: owned<once<() => void> & Send>): Task<void>;
+export declare function submit(job: owned<once<() => void> & Send>): void;
 
 attr(native({ category: "owner", release: "platform" }), {
     spawn: [native({ thread: "any", requires: "nothing", receiver: { escapes: "no" } }),
