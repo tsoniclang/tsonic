@@ -121,7 +121,7 @@ struct ProcessReservation[H: Movable, T: Movable](Movable):
 
     def __init__(out self, cell: Self.Cell) raises Failure:
         if not cell[].gate.enter():
-            raise Failure("Recursive slot initialization", "")
+            raise Failure("Recursive process slot initialization", "")
         self._cell = cell
         self._held = not cell[].id
         if not self._held:
@@ -212,7 +212,9 @@ struct Reservation[H: Movable, T: Movable](Movable):
 
     def __init__(out self, slot: Self.Cell, executor: Optional[Pointer[_State, MutUntrackedOrigin]], key: UInt32) raises Failure:
         if slot[].busy:
-            raise Failure("Recursive slot initialization", "")
+            if not executor:
+                raise Failure("Recursive thread slot initialization", "")
+            raise Failure("Recursive executor slot initialization", "")
         self._slot = slot
         self._executor = executor
         self._key = key
