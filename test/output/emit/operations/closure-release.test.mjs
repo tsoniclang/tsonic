@@ -118,3 +118,85 @@ test("a closure can have a scope and a closure of its own that is released", asy
     work(2);
     assert.deepEqual(log, [1, 2]);
 });
+
+test("a consuming call transfers the remaining captures to the body at entry", async () => {
+    const { api, log } = await owners(`
+        import { once } from "lang:ownership";
+        type Take = once<(n: int32) => File>;
+        function prepare(): Take {
+            const first = new File(1);
+            const last = new File(2);
+            record(3);
+            return (n: int32): File => {
+                see(first);
+                see(last);
+                record(5);
+                if (n < 0) throw new Error("body");
+                return move(first);
+            };
+        }
+        function argument(n: int32): int32 {
+            record(4);
+            if (n === 0) throw new Error("argument");
+            return n;
+        }
+        export function invoke(n: int32): void {
+            const file = prepare()(argument(n));
+            record(10 + file.number);
+        }
+        export function unused(): void {
+            const pending = prepare();
+            record(6);
+        }
+        async function later(n: int32): Task<int32> { return argument(n); }
+        export async function suspended(n: int32): Task<void> {
+            const file = prepare()(await later(n));
+            record(10 + file.number);
+        }`);
+    api.unused();
+    assert.deepEqual(log.splice(0), [3, 6, 2, 1]);
+    api.invoke(1);
+    assert.deepEqual(log.splice(0), [3, 4, 5, 2, 11, 1]);
+    assert.throws(() => api.invoke(0), /argument/);
+    assert.deepEqual(log.splice(0), [3, 4, 2, 1]);
+    assert.throws(() => api.invoke(-1), /body/);
+    assert.deepEqual(log.splice(0), [3, 4, 5, 2, 1]);
+    const pending = api.suspended(1);
+    assert.deepEqual(log.splice(0), [3, 4]);
+    await pending;
+    assert.deepEqual(log.splice(0), [5, 2, 11, 1]);
+    await assert.rejects(api.suspended(0), /argument/);
+    assert.deepEqual(log.splice(0), [3, 4, 2, 1]);
+});
+
+test("a repeatable supplier at a consuming input still releases its environment", async () => {
+    const { api, log } = await owners(`
+        import { once } from "lang:ownership";
+        function invoke(action: owned<once<() => void>>): void { action(); record(7); }
+        export function reuse(): void {
+            const file = new File(1);
+            const action: Action = move((): void => { record(file.number + 3); });
+            action();
+            invoke(move(action));
+        }`);
+    api.reuse();
+    assert.deepEqual(log, [4, 4, 1, 7]);
+});
+
+test("thread guarantees and local class markers leave ordinary values", async () => {
+    const { api, text } = await run(`
+        import { once } from "lang:ownership";
+        import { ThreadBound, Sendable, Shareable } from "lang:capabilities";
+        class Local implements ThreadBound { value(): int32 { return 2; } }
+        interface Shape { area(): int32; }
+        class Tile implements Shape { area(): int32 { return 3; } }
+        function consume(job: owned<once<() => int32> & Sendable>): int32 { return job(); }
+        export function total(): int32 {
+            const local = new Local();
+            const tile: Shape & Sendable & Shareable = new Tile();
+            const job: (() => int32) & Shareable & Sendable = (): int32 => 5;
+            return local.value() + tile.area() + consume(move(job));
+        }`);
+    assert.equal(api.total(), 10);
+    assert.doesNotMatch(text, /ThreadBound|Sendable|Shareable|\.release\s*=|\bpending\b/);
+});

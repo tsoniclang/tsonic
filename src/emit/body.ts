@@ -29,7 +29,7 @@ import { Growth } from "./operations/growth.js";
 import { call, reusesInput } from "./operations/call.js";
 import type { Block as NativeBlock } from "../tree/block.js";
 import { unopened } from "./control/closing.js";
-import { type Captured, captured, install, owns, setRelease } from "./operations/closure.js";
+import { type Captured, captured, type CaptureEnd, captureEnd, install } from "./operations/closure.js";
 import { compute } from "./operations/compute.js";
 import { afterTest, countedStep, doWhile, headTest, Loops, repeat, separated, stepValue, unitCounter } from "./control/control.js";
 import type { Projection } from "@program/targets/control/releases";
@@ -301,16 +301,16 @@ class Writer {
         const inside = new Source(source.program, source.layout, code, source.layout.bodies.closure(operation.body), source.program.closure(operation.body).form);
         const plan = new Plan(inside);
         const captures = captured(this.frame, source, inside, plan.homes, operation);
-        const releasing = owns(captures);
+        const end = captureEnd(this.frame, inside, captures, source.slot(operation.result).type);
         let made: ExpressionId;
         if (source.program.kernels.deviceOnly(inside.body)) {
-            made = releasing ? object(this.frame.link.tree, new IdList<FieldValue>()) : integer(this.frame.link.tree, 0);
+            made = end !== null ? object(this.frame.link.tree, new IdList<FieldValue>()) : integer(this.frame.link.tree, 0);
         } else {
-            const written = arrow(this.frame, inside, plan, captures);
+            const written = arrow(this.frame, inside, plan, captures, end);
             made = this.frame.link.tree.expressions.add(new Arrow(written.routine, false, written.form.waits));
         }
-        const value = releasing ? this.frame.keep(made, source.name(operation.result)) : made;
-        if (releasing) setRelease(this.frame, inside, captures, source.slot(operation.result).type, value);
+        const value = end !== null ? this.frame.keep(made, source.name(operation.result)) : made;
+        if (end !== null) end.attach(this.frame, value);
         give(this.frame, source, this.homes, operation.result, new Stored(value, null));
     }
 
@@ -576,9 +576,10 @@ class Writer {
     }
 }
 
-function arrow(frame: mut<Frame>, inside: Source, plan: Plan, captures: List<Captured>): Written {
+function arrow(frame: mut<Frame>, inside: Source, plan: Plan, captures: List<Captured>, end: CaptureEnd | null): Written {
     let own = new Frame(frame.link, inside.code.body.slotCount());
     install(own, captures);
+    if (end !== null) end.enter(own);
     const written = writeBody(own, inside, plan);
     const height = own.tallest;
     frame.contain(height);

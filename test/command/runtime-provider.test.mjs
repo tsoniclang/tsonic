@@ -159,3 +159,31 @@ for (const { name, source, code, trace } of suspension) {
         assert.equal(readFileSync(join(cwd, "trace"), "utf8"), trace);
     });
 }
+
+const operations = [
+    ["thread.spawn", "const thread = spawn<int32>(() => 42); thread.join();"],
+    ["task.spawn", "const answer = pooled<int32>(() => 42);"],
+    ["thread.join", "let list: Thread<int32>[] = []; const thread = list.pop(); if (thread !== null) thread.join();"],
+];
+const threads = 'import { Thread, spawn, pooled } from "common:threads";\n';
+
+for (const [runtime, body] of operations) {
+    test("selection refuses " + runtime + " at its reached use", () => {
+        const cwd = project(threads + "export function main(): void { " + body + " }");
+        const { stderr } = run(cwd, [command, "build"], { status: 1 });
+        assert.match(stderr, /^src\/main\.ts:2:\d+ JS_PROVIDER /);
+        assert.ok(stderr.includes("No JavaScript runtime operation for " + runtime), stderr);
+    });
+}
+
+test("unreached thread operations do not demand a JavaScript provider", () => {
+    const cwd = project(threads + `
+        function unused(): Task<int32> {
+            const thread = spawn<int32>(() => 42);
+            const result = thread.join();
+            return pooled<int32>(() => result);
+        }
+        export function main(): void {}`);
+    run(cwd, [command, "build"]);
+    run(cwd, ["out/js/start.mjs"]);
+});

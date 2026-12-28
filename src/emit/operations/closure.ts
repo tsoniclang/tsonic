@@ -10,6 +10,8 @@ import { releaseName, stepName } from "../../layout/model/view.js";
 import { runtimeUnwindClosure } from "../../runtime/catalog.js";
 import { Binding } from "../../tree/binding.js";
 import { Arrow, Element, type Expression, Member } from "../../tree/expression.js";
+import { TruthLiteral } from "../../tree/literal.js";
+import { If, type Statement } from "../../tree/statement.js";
 import { Routine } from "../../tree/routine.js";
 import { type ExpressionId, integer, member, reference } from "../frame/expression.js";
 import { Closed } from "../frame/closed.js";
@@ -133,14 +135,45 @@ export function install(frame: mut<Frame>, captures: List<Captured>): void {
 }
 
 // Whether the closure has something to release.
-export function owns(captures: List<Captured>): boolean {
+function owns(captures: List<Captured>): boolean {
     for (let position: uint32 = 0; position < rowCount(captures); position += 1) if (rowAt(captures, position).released) return true;
     return false;
 }
 
-// Gives the closure the function that releases its captures, the last one first. If a value of its type can own another one
-// of this type, that function is the step, and `release` starts the loop.
-export function setRelease(frame: mut<Frame>, inside: Source, captures: List<Captured>, type: TypeId, closure: ExpressionId): void {
+// Only an uncalled consuming closure still owns the captures outside the body.
+export class CaptureEnd implements ImplicitlyCopyable {
+    readonly pending: ExpressionId | null;
+    readonly action: ExpressionId;
+    readonly grouped: boolean;
+
+    constructor(pending: ExpressionId | null, action: ExpressionId, grouped: boolean) {
+        this.pending = pending;
+        this.action = action;
+        this.grouped = grouped;
+    }
+
+    enter(frame: mut<Frame>): void {
+        const flag = this.pending;
+        if (flag === null) return;
+        const taken = frame.link.tree.expressions.add(new TruthLiteral(false));
+        assign(frame, flag, taken);
+    }
+
+    attach(frame: mut<Frame>, closure: ExpressionId): void {
+        const target = member(frame.link.tree, closure, this.grouped ? stepName : releaseName);
+        assign(frame, target, this.action);
+        if (!this.grouped) return;
+        const binding = frame.link.runtime(runtimeUnwindClosure);
+        const loop = reference(frame.link.tree, binding);
+        const start = member(frame.link.tree, closure, releaseName);
+        assign(frame, start, loop);
+    }
+}
+
+// Release the last capture first. A recursive end guards the step itself,
+// including when an enclosing release already owns the work list.
+export function captureEnd(frame: mut<Frame>, inside: Source, captures: List<Captured>, type: TypeId): CaptureEnd | null {
+    if (!owns(captures)) return null;
     const types = new Closed(inside.program, inside.layout);
     let parts = new Parts(types, type);
     for (let position = rowCount(captures); position > 0; position -= 1) {
@@ -152,14 +185,17 @@ export function setRelease(frame: mut<Frame>, inside: Source, captures: List<Cap
     if (grouped) inputs.append(frame.link.tree.bindings.add(new Binding("work")));
     const work = grouped ? reference(frame.link.tree, inputs.at(0)) : null;
     const statements = parts.finish(frame.link, work);
-    const body = frame.link.tree.block(statements);
+    let body = frame.link.tree.block(statements);
+    let pending: ExpressionId | null = null;
+    if (inside.program.callableOnce(type)) {
+        const live = frame.link.tree.expressions.add(new TruthLiteral(true));
+        const flag = variable(frame, "pending", live);
+        pending = flag;
+        let guarded = new IdList<Statement>();
+        guarded.append(frame.link.tree.addStatement(new If(flag, body, null)));
+        body = frame.link.tree.block(guarded);
+    }
     const parameters = frame.link.tree.bindings.run(inputs);
     const release: ExpressionId = frame.link.tree.expressions.add(new Arrow(new Routine(parameters, body), false, false));
-    const target = member(frame.link.tree, closure, grouped ? stepName : releaseName);
-    assign(frame, target, release);
-    if (!grouped) return;
-    const binding = frame.link.runtime(runtimeUnwindClosure);
-    const loop = reference(frame.link.tree, binding);
-    const start = member(frame.link.tree, closure, releaseName);
-    assign(frame, start, loop);
+    return new CaptureEnd(pending, release, grouped);
 }
