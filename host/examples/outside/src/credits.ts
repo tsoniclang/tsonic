@@ -1,4 +1,5 @@
-export class Credit implements ImplicitlyCopyable {
+import { Copy } from "lang:capabilities";
+export class Credit implements Copy {
     readonly amount: int64;
     constructor(amount: int64) {
         this.amount = amount;

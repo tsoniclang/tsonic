@@ -15,8 +15,8 @@ export function first(item: Item): string {
 
 export function selected(values: Slice<boolean>): uint32[] {
     let matches: uint32[] = [];
-    for (let i: uint32 = 0; i < values.count; i += 1) {
-        if (values[i]) matches.add(i);
+    for (let i: uint32 = 0; i < values.len(); i += 1) {
+        if (values[i]) matches.push(i);
     }
     return move(matches);
 }

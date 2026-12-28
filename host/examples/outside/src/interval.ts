@@ -1,4 +1,5 @@
-export class Interval implements ImplicitlyCopyable {
+import { Copy } from "lang:capabilities";
+export class Interval implements Copy {
     readonly start: int32;
     readonly stop: int32;
 
