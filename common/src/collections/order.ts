@@ -1,151 +1,150 @@
-// Links are one-based. A live chain points towards earlier insertions.
-// A link to the same row is an empty slot, never an item of a chain.
-class Slot {
-    readonly hash: uint32;
-    next: uint32;
+import { drop } from "lang:classes";
+import { NonNull } from "lang:capabilities";
+import { Block, allocate, capacity, put, read, edit, transfer, end, take } from "lang:storage";
+import { unsafe } from "lang:unsafe";
+import { replace } from "../ownership";
+import { Key, KeyIndex } from "./buckets";
 
-    constructor(hash: uint32, next: uint32) {
-        this.hash = hash;
-        this.next = next;
-    }
-}
+// A link is the physical index plus one. Zero terminates a chain.
+// The reverse field end order of Row retires value before key.
+type Row<K, V> = { key: K, value: V };
+type Link = { previous: uint32, next: uint32, live: boolean };
 
-export class Order {
-    private heads: uint32[];
-    private slots: Slot[];
-    private live: uint32;
+export class Order<K extends Key, V> {
+    private index: KeyIndex<K>;
+    private data: Block<Row<K, V>>;
+    private links: Link[];
+    private head: uint32;
+    private tail: uint32;
+    private free: uint32;
 
     constructor() {
-        this.heads = [];
-        this.slots = [];
-        this.live = 0;
+        this.index = new KeyIndex<K>();
+        this.data = allocate<Row<K, V>>(0);
+        this.links = [];
+        this.head = 0;
+        this.tail = 0;
+        this.free = 0;
     }
 
-    count(): uint32 { return this.live; }
-    span(): uint32 { return this.slots.count; }
+    len(): uint32 { return this.index.len(); }
 
-    private bucket(hash: uint32): uint32 {
-        return hash & (this.heads.count - 1);
+    first(): uint32 { return this.head; }
+    next(link: uint32): uint32 { return this.links[link - 1].next; }
+
+    row(link: uint32): borrow<Row<K, V>, this> {
+        if (link === 0 || !this.links[link - 1].live) throw new Error("The key is not in the map");
+        return unsafe(() => read(this.data, link - 1));
     }
 
-    private candidate(hash: uint32, first: uint32): uint32 {
-        let link = first;
+    find(key: K): uint32 | null { return this.index.find(key); }
+
+    require(key: K): uint32 {
+        const link = this.find(key);
+        if (link === null) throw new Error("The key is not in the map");
+        return link;
+    }
+
+    change(this: mut<Order<K, V>>, key: K): mut<V, this> {
+        const link = this.require(key);
+        return unsafe(() => edit(this.data, link - 1)).value;
+    }
+
+    reserve(this: mut<Order<K, V>>, additional: uint32): void {
+        const live = this.len();
+        if (additional > 4294967295 - live) throw new Error("The result does not fit the type");
+        const needed = live + additional;
+        const old = capacity(this.data);
+        if (needed <= old) return;
+        const twice: uint32 = old > 2147483647 ? 4294967295 : old * 2;
+        const n = twice > needed ? twice : needed;
+        this.links.reserve(n - this.links.len());
+        let target = allocate<Row<K, V>>(n);
+        // No callbacks, allocation or failure after the first transfer.
+        // Preserve physical indices, including holes and all cursor links.
+        let link = this.head;
         while (link !== 0) {
-            const index = link - 1;
-            if (this.slots[index].hash === hash) return link;
-            link = this.slots[index].next;
+            const at = link - 1;
+            unsafe(() => transfer(target, at, this.data, at, 1));
+            link = this.links[at].next;
         }
-        return 0;
+        this.data = move(target);
     }
 
-    first(hash: uint32): uint32 {
-        if (this.live === 0) return 0;
-        return this.candidate(hash, this.heads[this.bucket(hash)]);
-    }
-
-    // Continue a lookup after the full hash matched but the key did not.
-    following(link: uint32): uint32 {
-        const index = link - 1;
-        const next = this.slots[index].next;
-        if (next === link) return 0;
-        return this.candidate(this.slots[index].hash, next);
-    }
-
-    // Insertion order is independent of both bucket order and chain order.
-    next(after: uint32): uint32 {
-        for (let i = after; i < this.slots.count; i += 1) {
-            if (this.slots[i].next !== i + 1) return i + 1;
+    // The key is absent. Complete the potentially failing index admission
+    // before linking the row. The following writes have reserved capacity.
+    private append(this: mut<Order<K, V>>, key: K, value: owned<V>): void {
+        this.reserve(1);
+        const link = this.free === 0 ? this.links.len() + 1 : this.free;
+        this.index.set(key, link);
+        const item: Link = { previous: this.tail, next: 0, live: true };
+        if (this.free === 0) this.links.push(move(item));
+        else {
+            this.free = this.links[link - 1].next;
+            this.links[link - 1] = move(item);
         }
-        return 0;
+        const row: Row<K, V> = { key, value: move(value) };
+        unsafe(() => put(this.data, link - 1, move(row)));
+        if (this.tail === 0) this.head = link;
+        else this.links[this.tail - 1].next = link;
+        this.tail = link;
     }
 
-    private rebuild(this: mut<Order>): void {
-        for (let i: uint32 = 0; i < this.slots.count; i += 1) {
-            if (this.slots[i].next === i + 1) continue;
-            const bucket = this.bucket(this.slots[i].hash);
-            this.slots[i].next = this.heads[bucket];
-            this.heads[bucket] = i + 1;
+    set(this: mut<Order<K, V>>, key: K, value: owned<V>): void {
+        const link = this.find(key);
+        if (link === null) {
+            this.append(key, move(value));
+            return;
         }
+        // Ordinary assignment saves the RHS and installs it on both exits
+        // of the displaced value's end. The original key stays in place.
+        unsafe(() => edit(this.data, link - 1)).value = move(value);
     }
 
-    private grow(this: mut<Order>, requested: uint32): void {
-        if (requested <= this.heads.count) return;
-        let size: uint32 = 8;
-        while (size < requested && size < 2147483648) size *= 2;
-        if (size === this.heads.count) return;
-        this.heads.clear();
-        this.heads.resize(size, 0);
-        this.rebuild();
-    }
-
-    reserve<T>(this: mut<Order>, rows: mut<T[]>, requested: uint32): void {
-        if (requested <= this.live) return;
-        const holes = this.slots.count - this.live;
-        const total = requested > 4294967295 - holes ? uint32(4294967295) : requested + holes;
-        this.slots.reserve(total);
-        rows.reserve(total);
-        this.grow(requested);
-    }
-
-    // The caller has proved a miss and staged the new key and owner.
-    append(this: mut<Order>, hash: uint32): uint32 {
-        if (this.live === this.heads.count) this.grow(this.live + 1);
-        const bucket = this.bucket(hash);
-        this.slots.add(new Slot(hash, this.heads[bucket]));
-        this.heads[bucket] = this.slots.count;
-        this.live += 1;
-        return this.slots.count;
-    }
-
-    // Only the current, occupied position supplied by a successful lookup is valid.
-    unlink(this: mut<Order>, link: uint32): void {
-        const index = link - 1;
-        const next = this.slots[index].next;
-        if (next === link) throw new Error("Empty map row");
-        const bucket = this.bucket(this.slots[index].hash);
-        let cursor = this.heads[bucket];
-        if (cursor === link) {
-            this.heads[bucket] = next;
-        } else {
-            while (this.slots[cursor - 1].next !== link) cursor = this.slots[cursor - 1].next;
-            this.slots[cursor - 1].next = next;
+    exchange<U extends NonNull>(this: mut<Order<K, U>>, key: K, value: owned<U>): U | null {
+        const link = this.find(key);
+        if (link === null) {
+            this.append(key, move(value));
+            return null;
         }
-        this.slots[index].next = link;
-        this.live -= 1;
+        return replace(unsafe(() => edit(this.data, link - 1)).value, move(value));
     }
 
-    needsCompaction(): boolean {
-        const span = this.slots.count;
-        const holes = span - this.live;
-        return holes > this.live || (holes !== 0 && span === 4294967295);
+    private detach(this: mut<Order<K, V>>, link: uint32): void {
+        const at = link - 1;
+        const previous = this.links[at].previous;
+        const next = this.links[at].next;
+        const key: K = this.row(link).key;
+        this.index.remove(key);
+        if (previous === 0) this.head = next;
+        else this.links[previous - 1].next = next;
+        if (next === 0) this.tail = previous;
+        else this.links[next - 1].previous = previous;
+        this.links[at] = { previous: 0, next: this.free, live: false };
+        this.free = link;
     }
 
-    // Move the same rows in both arrays. The tail of rows contains only gaps.
-    compact<T>(this: mut<Order>, rows: mut<Slice<T>>): void {
-        if (rows.count < this.slots.count) throw new Error("Missing map rows");
-        let to: uint32 = 0;
-        for (let i: uint32 = 0; i < this.slots.count; i += 1) {
-            if (this.slots[i].next === i + 1) continue;
-            const bucket = this.bucket(this.slots[i].hash);
-            this.heads[bucket] = 0;
-            if (to !== i) {
-                this.slots.exchange(to, i);
-                rows.exchange(to, i);
-                this.slots[to].next = 0;
-            }
-            to += 1;
+    remove<U extends NonNull>(this: mut<Order<K, U>>, key: K): U | null {
+        const link = this.find(key);
+        if (link === null) return null;
+        this.detach(link);
+        const { key: retired, value } = unsafe(() => take(this.data, link - 1));
+        return move(value);
+    }
+
+    clear(this: mut<Order<K, V>>): void {
+        let last: Error | null = null;
+        while (this.tail !== 0) {
+            const link = this.tail;
+            this.detach(link);
+            try { unsafe(() => end(this.data, link - 1)); }
+            catch (error) { last = move(error); }
         }
-        while (this.slots.count > to) this.slots.pop();
-        this.rebuild();
+        this.index.clear();
+        this.links.clear();
+        this.free = 0;
+        if (last !== null) throw move(last);
     }
 
-    clear<T>(this: mut<Order>, rows: mut<T[]>): void {
-        for (const slot of this.slots) {
-            const bucket = this.bucket(slot.hash);
-            this.heads[bucket] = 0;
-        }
-        this.live = 0;
-        this.slots.clear();
-        rows.clear();
-    }
+    @drop close(this: mut<Order<K, V>>): void { this.clear(); }
 }
