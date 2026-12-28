@@ -875,3 +875,37 @@ same start address and limit for all three. A missing shell is null.
 Check that case before testing an empty string. Return null for either.
 Keep all lookup and decoding failures. Check process and account roots
 together with a missing, empty and populated shell.
+
+## P3. Service endpoint and lease roots
+
+Use src/bridge/io.ts for the real Endpoint and Lease in src/io.ts.
+Give service:io standard(fd), close(port), acquire(port), release(lease),
+descriptor(lease), read(port, data, position), write(port, data, position)
+and waitReady(ports, writing, milliseconds). Keep the public order, slice
+modes, optional positions, one-transfer results and native errors. Supply
+the descriptor only from a live lease. The broker keeps the lease to
+detach. Never adopt the observed number.
+
+Use host §Typed resource leases. close and release each take one read
+input. The service removes the matching slot and generation and waits
+for its call loans. close calls the endpoint's logical close. release
+requires no second physical call. The service drops the removed Lease
+after its retirement entry returns. No extra resource class or identity
+map. A late lease end cannot close a recycled descriptor. Check opening,
+short transfers, two directions, cross-kind rejection, close under an
+outstanding lease and stale release in both service forms. Keep actual
+resource bindings and consumer integration open until those checks pass.
+
+## P4. Fresh files for transfer
+
+Open into a File once, under the same flags, creation mode and error
+path as §7. Use one inner pair routine that returns two connected File
+owners after configuring both. Keep the registered signal reader as
+a File until the caller chooses its destination. The ordinary public
+entry adopts the result as Endpoint. Only bridge/transfer.ts consumes
+a fresh File with into_raw_fd for a C# transfer. Do no fallible work
+after that conversion. For a pair prepare both owners first. Never
+detach an existing endpoint. Check failed open, failed pair setup,
+close-on-exec, order and adoption cleanup. Preserve the existing service
+resource path for Mojo and the direct path for Rust. Transfer results
+require the checked fixed reply guard in the service.
