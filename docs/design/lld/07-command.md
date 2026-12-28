@@ -297,8 +297,12 @@ for the generator to diagnose. Use arrays named `operations` and
 instance, module, source and body ids, receiver, effects, passing modes,
 visibility, open types, extent and exact labels. Shape ids may be sparse.
 Write `aliases` from checkedAliases with module, instance, name and
-type id. Write `failureDetail` as the selected report detail id or
-null if absent. Include both sets of roots in shape traversal. Use
+type id. Write `failurePlan` from plan.failure as null or an object
+with the numeric instance id `factory`, the type ids `report` and
+`detail` (the nullable detail), and `kinds` containing each numeric
+`id` and `name` in checked ordinal order. Include the report, detail,
+all kinds and aliases as shape roots. Do not infer order from source,
+emitted names, type ids or record traversal. Use
 the shared JSON string encoder. No type reconstruction from text.
 `test/command/host-graph.test.mjs` checks separate staging and projection
 including repeated shapes and failures. Check a real native import

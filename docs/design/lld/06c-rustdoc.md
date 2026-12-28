@@ -78,3 +78,16 @@ by a signature, even when only the dependent item was requested.
 Setters and iteration declare all required element types. Verify
 renaming, a second package, a required and an unrelated method,
 a missing competitor, a forwarded duration and a target integer alias.
+
+## 4. Value and type names
+
+A module may export one function and one nominal type at the same
+Rust path. Give the type its ordinary source spelling and append an
+underscore to the function spelling in `libraries/describe.ts`. Retain
+its exact Rust path for linking. Give its declaration a distinct value
+id. Detect collisions after escaping. No unrelated item or duplicate
+type may silently win a spelling. In `libraries/shapes.ts` prefer the
+evaluated scalar constant from rustdoc to the original expression,
+including for hexadecimal literals. Strip only the verified primitive
+suffix, also through a target alias. Check a renamed function alongside
+its type and an integer constant whose type is a native alias.
