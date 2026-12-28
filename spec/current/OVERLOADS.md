@@ -48,8 +48,10 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    A candidate that requires a writable place for an argument or receiver
    is eligible only if that expression can supply the exact writable place.
    A constant binding or a computed integer cannot do so. A writable local
-   can. Preserve the ordinary rules for mutable result loans and directly
-   supplied arrows. Being writable gives no better grade. For example, with
+   can, as can its writable field and a mutable result loan. For a mutable
+   slice, apply [part 17](lld/17-arrays.md) to the source of a whole
+   array, list or written slice chain. Preserve the ordinary rules for
+   directly supplied arrows. Being writable gives no better grade. For example, with
    `f(x: int32)` and `f<T extends Plain>(x: mut<T>)`, `f(n | 1)` selects
    the first. With `let n: int32 = 0`, `f(n)` remains ambiguous.
 4. Per argument prefer exact to inclusion or interface delivery. Both
