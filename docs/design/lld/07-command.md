@@ -154,8 +154,9 @@ Write these fields in order using shared JSON. The bootstrap uses `smol-toml`, t
 - Run `npm run build -- --runtime` in the backend before staging the bootstrap command. This builds the JavaScript API first and then its runtime. If `dist/compiler/platform.mjs` is missing, `command-package.mjs` names this command and stops before creating the destination.
 - **The native command.** `scripts/command-package.mjs` enumerates the shared compiler, `command`, `libraries` and `src` once. Run `node scripts/native-command.mjs NEW_DIRECTORY STAGED_RUNTIME NODE_RUST` to stage that inventory, the Rust platform sources, native tool bindings and the two local dependencies. Generate the initial lock with `cargo generate-lockfile --offline` in the new directory. Reuse that lock unchanged across generations. Run the bootstrap command with `build` there, then `cargo build --offline --locked`. Repeat with the resulting native command in a fresh copy of the same inputs.
 - **Comparison.** For `test/self/self.test.mjs` set `TSONIC_RUST_COMMAND` to the bootstrap entry, `TSONIC_RUST_NATIVE` to the executable and `TSONIC_RUST_GENERATIONS` to a JSON array of the three distinct `out/rust` directories in build order. An absent prerequisite skips its comparison. A skipped comparison supplies no release evidence.
-For the native command only, scripts/native-command.mjs asks shared
-part 10 for selfBuildSources("utf8"). Stage each returned source at
+For the native command and the runtime pattern reader, nativeSources
+in scripts/command-package.mjs starts with a fresh commandSources map.
+It asks shared part 10 for selfBuildSources("utf8"). Stage each source at
 its supplied path with the path translation of scripts/command-package.mjs
 and no rules. This replaces the seed declarations for strings, IEEE
 conversion, Wide and formatting, and adds the UTF-8 unit operations.
@@ -170,6 +171,14 @@ list, names, unicode, input, utf8 and backend/bytes in Tsonic.
 A text unit on this host is one UTF-8 byte. Use the shared at8 and
 offset8 operations including the end boundary. Validate file input
 before interpreting bytes as text.
+
+Use the same path translation for Rust platform inputs. Require a
+matching declaration path for each replacement. The unit operations
+and bitcast are additions. In scripts/pattern-reader.mjs add the entry
+adapter to this map and check only its transitive relative imports.
+Reject a reached module with rules or a program with external calls.
+Embed the generated reader directly without an extra native module.
+Check the staged runtime by building the reader and exercising patterns.
 
 In test/architecture/dependencies.test.mjs compare the five staged
 modules with the placed shared bodies. Check the bit conversions,
