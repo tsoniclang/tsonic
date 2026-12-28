@@ -1,4 +1,5 @@
 import { attr, native } from "lang:attributes";
+import { ImplicitlyCopyable } from "lang:capabilities";
 import { unsafe } from "lang:unsafe";
 import { type Pointer } from "./pointers";
 import { WordAccess } from "./WordAccess.cs";
@@ -8,7 +9,7 @@ attr(native({ binds: WordAccess.FromAddress, thread: "any", fails: false, reente
     { address: native({ escapes: "no" }) });
 export declare function mappedAddress(address: uint64): Pointer<uint8>;
 
-attr(native({ binds: WordAccess, category: "handle" }), {
+attr(native({ binds: WordAccess, category: "handle", identity: true }), {
     ReadInt8: [native({ thread: "any", fails: false, reenters: false, requires: { text: "Read one initialized, readable naturally aligned word of exactly this width at a live stationary address. Respect the device protocol and prevent conflicting access." } }), { p: native({ escapes: "no" }) }],
     WriteInt8: [native({ thread: "any", fails: false, reenters: false, requires: { text: "Hold exclusive permission to write one naturally aligned word of exactly this width at a live stationary address. Respect the device protocol and prevent conflicting access." } }), { p: native({ escapes: "no" }), value: native({ escapes: "no" }) }],
     ReadUInt8: [native({ thread: "any", fails: false, reenters: false, requires: { text: "Read one initialized, readable naturally aligned word of exactly this width at a live stationary address. Respect the device protocol and prevent conflicting access." } }), { p: native({ escapes: "no" }) }],
@@ -26,7 +27,7 @@ attr(native({ binds: WordAccess, category: "handle" }), {
     ReadUInt64: [native({ thread: "any", fails: false, reenters: false, requires: { text: "Read one initialized, readable naturally aligned word of exactly this width at a live stationary address. Respect the device protocol and prevent conflicting access." } }), { p: native({ escapes: "no" }) }],
     WriteUInt64: [native({ thread: "any", fails: false, reenters: false, requires: { text: "Hold exclusive permission to write one naturally aligned word of exactly this width at a live stationary address. Respect the device protocol and prevent conflicting access." } }), { p: native({ escapes: "no" }), value: native({ escapes: "no" }) }]
 });
-declare class Machine {
+declare class Machine implements ImplicitlyCopyable {
     static ReadInt8(p: Pointer<int8>): int8;
     static WriteInt8(p: Pointer<int8>, value: int8): void;
     static ReadUInt8(p: Pointer<uint8>): uint8;

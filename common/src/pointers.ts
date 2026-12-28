@@ -5,7 +5,7 @@ import { unsafe } from "lang:unsafe";
 import { type Pointer, heapAllocate, freeBlock, copyPrefix } from "platform:pointers";
 import { byteAlignment, byteSize } from "platform:words";
 import { mappedAddress } from "platform:volatile";
-export { Pointer } from "platform:pointers";
+export { Pointer, address } from "./address";
 export { readVolatile, writeVolatile } from "platform:volatile";
 
 const lastAddress: uint64 = 0xffff_ffff_ffff_ffff;
@@ -48,8 +48,6 @@ export class MappedRegion implements ThreadBound {
     }
 }
 
-attr(native({ runtime: "pointer.address", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the source live and stationary through the last raw access and respect the bounds and access rights of the slice." } }), { source: native({ escapes: "no", writes: ["none", "none"] }) });
-export declare function address<T extends Plain>(source: mut<Slice<T>>): Pointer<T>;
 attr(native({ runtime: "pointer.view", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep the initialized prefix readable and unchanged for the loan." } }), { first: native({ escapes: "result" }) });
 declare function view<T extends Plain>(first: Pointer<T>, count: uint32): borrow<Slice<T>, first>;
 attr(native({ runtime: "pointer.edit", types: [{ takes: "any" }], fails: false, reenters: false, thread: "any", requires: { text: "Keep exclusive access to the live initialized range for the loan." } }), { first: native({ escapes: "result", writes: ["none", "none"] }) });
