@@ -1,21 +1,5 @@
+import { includes, words } from "../text/tables";
 import { aliases, locations, rangeData, foldData } from "./data";
-
-// Each row starts with its count. Property rows contain pairs, fold rows scalars.
-function words(text: string): uint32[] {
-    let values: uint32[] = [];
-    let size: uint32 = 0;
-    let value: uint32 = 0;
-    for (const c of text) {
-        value = value * 36 + (c <= "9".code ? c - "0".code : c - "a".code + 10);
-        size += 1;
-        if (size === 4) {
-            values.add(value);
-            value = 0;
-            size = 0;
-        }
-    }
-    return move(values);
-}
 
 function names(): Map<string, uint32> {
     const offsets = words(locations);
@@ -62,14 +46,6 @@ export class Unicode {
 
     contains(name: string, c: uint32): boolean {
         const offset = this.properties[name];
-        let start = offset + 1;
-        let end = start + 2 * this.ranges[offset];
-        while (start < end) {
-            const mid = start + 2 * ((end - start) / 4);
-            if (c < this.ranges[mid]) end = mid;
-            else if (c > this.ranges[mid + 1]) start = mid + 2;
-            else return true;
-        }
-        return false;
+        return includes(this.ranges, offset, c);
     }
 }
