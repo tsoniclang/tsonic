@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runClient } from "../support/build.mjs";
+import { runProgram } from "../support/program.mjs";
 import { emit } from "./source.mjs";
 
 test("plain recursive storage ends iteratively on return and failure in debug Rust", () => {
@@ -21,6 +22,10 @@ export function run(count: int32, fail: boolean): int32 {
     return 7;
 }`);
     assert.equal(diagnostic, null);
+    const types = project.files.find(file => file.path === "tsonic_types.rs").text;
+    assert.match(types, /pending\.push\(self\.field0\.into_iter\(\)\)/);
+    assert.match(types, /items\.next_back\(\)/);
+    assert.doesNotMatch(types, /unsafe impl tsonic_runtime::Step|release_steps/);
     const module = project.files.find(file => /tsonic_program\/m\d+\.rs$/.test(file.path));
     assert.match(module.text, /tsonic_runtime::Release::release\(/);
     runClient(project, `
@@ -144,4 +149,26 @@ test("a conditionally moved plain owner needs only Rust's native drop flag", () 
     const body = project.files.find(file => file.path.endsWith("/m0.rs")).text;
     assert.match(body, /if _v\d+ \{/);
     assert.doesNotMatch(body, /Space::|live\d+|_released|Release::release|\.read\(\)/);
+});
+
+test("a recursive hook precedes the right subtree and then the left subtree", () => {
+    const code = `
+import { print } from "./console.js";
+class Link {
+    readonly index: int32;
+    readonly items: Link[];
+    constructor(index: int32, items: owned<Link[]>) {
+        this.index = index;
+        this.items = move(items);
+    }
+    @drop close(this: mut<this>): void { print(\`\${this.index}\`); }
+}
+export function main(): void {
+    const root = new Link(0, [new Link(1, []), new Link(2, [new Link(3, []), new Link(4, [])])]);
+}`;
+    const result = runProgram({
+        "console.ts": "export declare function print(text: string): void;",
+        "main.ts": code,
+    }, []);
+    assert.deepEqual(result, { code: 0, output: "0\n2\n4\n3\n1\n", errors: "" });
 });

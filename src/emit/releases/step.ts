@@ -5,7 +5,10 @@ import { is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { localField } from "../../layout/class.js";
 import type { Layout } from "../../layout/layout.js";
-import type { TypeId } from "@types/rows/type-rows";
+import type { TypeId, TypeRow } from "@types/rows/type-rows";
+import { Id } from "@base/identity/id";
+import { kindCallable, kindInterface, kindList } from "@types/domains/domains";
+import { optionalPayload } from "@program/types/type-contents";
 import { Field, Receiver } from "../../tree/expression.js";
 import { Attempt, Defer, Destroy, type Statement } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
@@ -49,4 +52,39 @@ export function schedule(tree: mut<Tree>, program: Program, layout: Layout, type
         }
     }
     return true;
+}
+
+// An erased environment or interface may require a Step implementation
+// for its payload, even when the concrete owner could descend on its own.
+function erasedOwner(program: Program, layout: Layout, type: TypeId): boolean {
+    const parents = layout.selection.contents.owned();
+    for (let at = parents.first(type.position); at !== 0; at = parents.next(at)) {
+        const owner = new Id<TypeRow>(parents.target(at));
+        const kind = program.types.kind(owner);
+        if (kind.same(kindCallable) || kind.same(kindInterface)) return true;
+    }
+    return false;
+}
+
+export function descendingField(program: Program, layout: Layout, type: TypeId): uint32 | null {
+    const fields = program.fieldsOf(type);
+    const group = layout.releasing.group(type);
+    if (fields === null || group === null || erasedOwner(program, layout, type)) return null;
+    let selected: uint32 | null = null;
+    for (let i: uint32 = 0; i < fields.count; i += 1) {
+        const field = program.field(program.at(fields, i));
+        if (!field.content.owned()) return null;
+        if (layout.bitwise(field.type) && !layout.ends(field.type)) continue;
+        const child = layout.releasing.group(field.type);
+        if (child === null || child !== group || selected !== null) return null;
+        if (erasedOwner(program, layout, field.type)) return null;
+        if (program.types.kind(field.type).same(kindList)) {
+            if (!program.types.argument(field.type, 0).same(type)) return null;
+        } else {
+            const payload = optionalPayload(program, field.type);
+            if (payload === null || !payload.same(type) || !layout.boxes.has(type)) return null;
+        }
+        selected = i;
+    }
+    return selected;
 }

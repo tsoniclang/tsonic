@@ -54,8 +54,6 @@ function release(out: mut<Writer>, tree: Tree, row: Enumeration): void {
         const arm = tree.variants.at(tree.variants.item(row.arms, i));
         out.line();
         out.text("Self::");
-        if (!is<LoanEnum>(row)) out.text("#[allow(dead_code)] ");
-        typeSpelling(out, arm.name);
         out.text(arm.name);
         if (arm.fails) out.text("(item) => tsonic_runtime::TryRelease::try_release(item),");
         else if (row.fails && arm.release) out.text("(item) => { tsonic_runtime::Release::release(item); Ok(()) },");

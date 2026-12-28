@@ -531,8 +531,8 @@ test("a recursive optional field uses stable arm storage and iterative release",
     assert.equal(diagnostic, null);
     const code = project.files.map(file => file.text).join("\n");
     assert.match(code, /Option<tsonic_runtime::Block</);
-    assert.match(code, /unsafe impl tsonic_runtime::Step/);
-    assert.match(code, /steps\.visit\(&raw mut \(\*at\)\.field0\)/);
+    assert.doesNotMatch(code, /unsafe impl tsonic_runtime::Step|release_steps|steps\.visit/);
+    assert.match(code, /self = match self\.field0 \{ Some\(next\) => next\.into_inner\(\), None => break/);
 });
 
 test("position equality checks that both texts are equal", () => {

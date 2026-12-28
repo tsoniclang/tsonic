@@ -4,15 +4,15 @@ import { IdList } from "@base/identity/list";
 import { Cleanup as CleanupRow, type ClassLayout } from "@core/storage/layout";
 import type { TypeId } from "@types/rows/type-rows";
 import type { Layout } from "../../layout/layout.js";
-import { Cleanup, NativeDrop } from "../../tree/item.js";
+import { Cleanup, NativeDrop, Descent } from "../../tree/item.js";
 import { Address, type Expression, Invoke, Receiver } from "../../tree/expression.js";
 import { Attempt, Evaluate, type Statement } from "../../tree/statement.js";
 import { type borrow, is, move, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import { siteOf, Refusal } from "@program/targets/refusal";
-import { identity, structName } from "../../layout/class.js";
+import { identity, localField, structName } from "../../layout/class.js";
 import type { OutputStructs } from "../../selection/structs.js";
-import { schedule } from "../releases/step.js";
+import { descendingField, schedule } from "../releases/step.js";
 import { marks } from "../attributes.js";
 import { CopyForm, NativeAlias, Struct, StructForm } from "../../tree/item.js";
 import { Tree } from "../../tree/tree.js";
@@ -20,7 +20,7 @@ import type { Type } from "../../tree/type.js";
 import { arrow } from "./arrow.js";
 import { globals } from "../values/constant.js";
 import { trait } from "./interface.js";
-import { kindRecord, kindInterface, kindCallable, kindMap } from "@types/domains/domains";
+import { kindRecord, kindInterface, kindCallable, kindMap, kindList } from "@types/domains/domains";
 import { tagged } from "../../layout/union.js";
 import { variant } from "./variant.js";
 import { Forms, contentType, nativeArgument } from "./typing.js";
@@ -92,16 +92,17 @@ export function emitTypes(program: Program, forms: Layout, structs: OutputStruct
 }
 
 // Cleanup order belongs to Program. Only the representation of each call is target-specific.
-function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: TypeId): Cleanup | NativeDrop | Refusal | null {
+function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: TypeId): Cleanup | NativeDrop | Descent | Refusal | null {
     if (!layout.ends(type)) return null;
     const cleanup = program.cleanup(type);
     const row: borrow<ClassLayout | null> = program.classLayout(type);
     const site = row === null ? null : siteOf(program, row.origin);
     const recursive = layout.releasing.group(type) !== null;
+    const descend = recursive ? descendingField(program, layout, type) : null;
     let body = new IdList<Statement>();
     const hook = is<CleanupRow>(cleanup) ? cleanup.hook : null;
     if (hook !== null) {
-        const receiver = tree.expressions.add(new Receiver(recursive));
+        const receiver = tree.expressions.add(new Receiver(recursive && descend === null));
         let inputs = new IdList<Expression>();
         const native = layout.drops(program, type);
         inputs.append(native ? receiver : tree.expressions.add(new Address(receiver, true, true)));
@@ -109,6 +110,13 @@ function releaseMethod(tree: mut<Tree>, program: Program, layout: Layout, type: 
         const call = tree.expressions.add(new Invoke(layout.routines.at(hook), run, false, false));
         body.append(tree.addStatement(layout.selection.failures.body(hook.position) ? new Attempt(call, true) : new Evaluate(call)));
         if (native) return new NativeDrop(tree.block(body));
+    }
+    if (descend !== null) {
+        const fields = program.fieldsOf(type);
+        if (fields === null) return internal("recursive field", site);
+        const field = program.field(program.at(fields, descend));
+        const children = program.types.kind(field.type).same(kindList);
+        return new Descent(localField(descend), children, tree.block(body), layout.releasing.throws(type));
     }
     if (!schedule(tree, program, layout, type, body)) return internal("struct field release", site);
     return new Cleanup(tree.block(body), layout.releasing.throws(type), recursive, hook !== null);

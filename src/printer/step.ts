@@ -1,5 +1,5 @@
 import { is, type mut, type uint32 } from "@platform/core";
-import type { Cleanup, Enumeration } from "../tree/item.js";
+import type { Cleanup, Descent, Enumeration } from "../tree/item.js";
 import { Attempt } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import { sequence } from "./statement.js";
@@ -64,4 +64,57 @@ export function enumStep(out: mut<Writer>, tree: Tree, row: Enumeration): void {
     out.depth -= 1;
     out.line();
     out.text("} }");
+}
+
+// The current owner stays complete through its hook. Child iterators
+// own all unvisited siblings and release their backing on exhaustion.
+export function descent(out: mut<Writer>, tree: Tree, name: string, row: Descent): void {
+    out.line();
+    out.text(row.fails ? "impl tsonic_runtime::TryRelease for " : "impl tsonic_runtime::Release for ");
+    out.text(name);
+    out.text(row.fails ? " { fn try_release(mut self) -> Result<(), tsonic_runtime::Failure> {" : " { fn release(mut self) {");
+    out.depth += 1;
+    out.line();
+    if (row.fails) {
+        out.text("let mut cleanup = Ok(());");
+        out.line();
+    }
+    if (row.children) {
+        out.text("let mut pending = Vec::new();");
+        out.line();
+    }
+    out.text(row.children ? "'owners: loop {" : "loop {");
+    out.depth += 1;
+    out.line();
+    sequence(out, tree, row.actions);
+    out.text(row.children ? "pending.push(self." : "self = match self.");
+    out.text(row.field);
+    if (row.children) child(out);
+    else out.text(" { Some(next) => next.into_inner(), None => break };");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
+    if (row.fails) {
+        out.line();
+        out.text("cleanup");
+    }
+    out.depth -= 1;
+    out.line();
+    out.text("} }");
+}
+
+function child(out: mut<Writer>): void {
+    out.text(".into_iter());");
+    out.line();
+    out.text("loop {");
+    out.depth += 1;
+    out.line();
+    out.text("let Some(items) = pending.last_mut() else { break 'owners };");
+    out.line();
+    out.text("if let Some(next) = items.next_back() { self = next; break; }");
+    out.line();
+    out.text("let _ = pending.pop();");
+    out.depth -= 1;
+    out.line();
+    out.text("}");
 }
