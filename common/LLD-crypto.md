@@ -135,6 +135,8 @@ entries from the platform contract and target file list. Keep the five
 independent suffix, empty update, repeated digest and invalid algorithm
 tests in the common hash client.
 Select complete messages as described in §9.
+For a zero-byte input key use common HKDF because .NET 11
+HKDF.DeriveKey can reject a default empty span on Linux.
 Exercise state copy, chunked updates and finalization with the same
 byte vectors through each selection.
 
@@ -142,6 +144,26 @@ Measure the common engine on C# against SHA256.HashData on one
 64,000,000-byte input in the same Release program. Prepare the bytes
 before timing and compare the digests afterwards. A measured cost
 alone cannot justify weaker transfer rules.
+
+### C# incremental state after the shared capability revision
+
+Until trusted thread claims are available keep the common engine above.
+With that revision select an Engine of the same effective public
+capabilities and signatures. Its private Mutex<State> owns the only
+reference to each mutable .NET IncrementalHash. Only the private class
+State implements Unsafe<Sendable>. A fresh instance or a clone transfers
+once into its own mutex. The reference never leaves State. Neither State
+nor the host class claims concurrent access. The ordinary checker must
+derive the Engine guarantees. See [platform §15](../platform-csharp/LLD.md#15-platform-hash).
+
+Serialize update, copy and digest under one scoped lock per operation.
+Append exactly the input window before unlocking. Clone the live prefix
+for copy and use GetCurrentHash for a non-consuming digest. Return fresh
+bytes. Keep the algorithm, length checks, errors and independent prefixes
+of §2. Release the lock on all exits. Dispose each handle once at State
+drop, including abandoned clones. Keep the common keyed wrapper and
+one-shot selection separate. Verify split writes, snapshots followed by
+more input, independent clones, failures and transfer to a worker.
 
 ## 7. Comparison boundary and demand evidence
 
