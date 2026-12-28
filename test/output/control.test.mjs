@@ -1126,3 +1126,73 @@ export function main(): void {
     const { files } = projectsOf({ source, boundary: true, turn: true }).projects[0];
     assert.equal(runOutput([...files, { path: "support.mojo", text: turnSupport }], "lose-late"), "");
 });
+
+test("indirect mutable elements restore the list before result and failure", () => {
+    const source = `
+type Change = (a: mut<int32>, b: mut<int32>) => int32;
+type Action = (a: mut<int32>, b: mut<int32>) => void;
+function change(a: mut<int32>, b: mut<int32>): int32 {
+    a += 1; b += a; return b;
+}
+function fail(a: mut<int32>, b: mut<int32>): void {
+    a += 2; b -= 3; throw new Error("changed");
+}
+function left(xs: mut<int32[]>, f: Change): int32 { return f(xs[0], xs[1]); }
+function right(xs: mut<int32[]>, f: Change): int32 { return f(xs[1], xs[0]); }
+function stop(xs: mut<int32[]>, f: Action): void { f(xs[0], xs[1]); }
+export function main(): void {
+    let xs: int32[] = [5,6];
+    if (left(xs, change) !== 12 || xs[0] !== 6 || xs[1] !== 12) throw new Error("left");
+    if (right(xs, change) !== 19 || xs[0] !== 19 || xs[1] !== 13) throw new Error("right");
+    let ys: int32[] = [2,5,17];
+    if (left(ys, change) !== 8 || ys[0] !== 3 || ys[1] !== 8 || ys[2] !== 17) throw new Error("middle");
+    let caught: int32 = 0;
+    try { stop(ys, fail); } catch (e) {
+        if (e.message === "changed" && ys.count === 3 && ys[0] === 5 && ys[1] === 5 && ys[2] === 17) caught += 1;
+    }
+    let short: int32[] = [6];
+    try { stop(short, fail); } catch (e) { if (short.count === 1 && short[0] === 6) caught += 2; }
+    if (caught !== 3) throw new Error("restoration");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.equal((entry.match(/\.swap_elements\(/g) ?? []).length, 6, entry);
+    assert.match(entry, /\.pop\(\)[\s\S]*\.call\([\s\S]*finally:[\s\S]*\.append\([\s\S]*\.swap_elements\(/);
+    assert.doesNotMatch(entry, /lend(?:mut)?\(|unsafe_origin_cast/);
+    assert.equal(runOutput(files, "indirect-elements"), "");
+});
+
+test("indirect changes exclude a third live loan to the last list element", () => {
+    const source = `
+function update(a: mut<int32>, b: mut<int32>): void { a += 1; b += 2; }
+function withLoan(xs: mut<int32[]>, f: (a: mut<int32>, b: mut<int32>) => void): int32 {
+    const held: borrow<int32> = xs[2];
+    f(xs[0], xs[1]);
+    return held;
+}
+export function main(): void {
+    let xs: int32[] = [1,2,3];
+    if (withLoan(xs, update) !== 3) throw new Error("last");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.doesNotMatch(entry, /\.swap_elements\(|\.pop\(/);
+});
+
+test("indirect mutable strings move back without a copy of the list", () => {
+    const source = `
+function update(a: mut<string>, b: mut<string>): void { a += "x"; b += "y"; }
+function apply(xs: mut<string[]>, f: (a: mut<string>, b: mut<string>) => void): void { f(xs[1], xs[0]); }
+export function main(): void {
+    let xs: string[] = ["a","b","c"];
+    apply(xs, update);
+    if (xs[0] !== "ay" || xs[1] !== "bx" || xs[2] !== "c") throw new Error("values");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.match(entry, /\.append\(\w+\^\)/);
+    assert.equal(runOutput(files, "indirect-strings"), "");
+});

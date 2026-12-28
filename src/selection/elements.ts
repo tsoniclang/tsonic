@@ -5,18 +5,20 @@ import { PairIndex } from "@base/identity/pair-index";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
 import type { Body } from "@core/bodies/body";
 import { Fillers } from "@core/bodies/fillers";
-import { Call } from "@core/operations/call";
+import { BuiltInTarget, Call, ValueTarget } from "@core/operations/call";
+import { Borrow, Pin } from "@core/operations/transfer";
 import { Bound } from "@core/operations/compute";
 import type { OperationId, OperationRow } from "@core/operations/operation";
 import { CallableConstant, type Constant, ScalarConstant } from "@core/storage/constant";
 import type { InstanceId, InstanceKey } from "@core/storage/key";
 import { ElementStep, TargetStep } from "@core/storage/place";
-import type { Slot, SlotId } from "@core/storage/slot";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "@platform/core";
+import { InputSlot, isLocal, isTemporary, type Slot, type SlotId } from "@core/storage/slot";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "@platform/core";
 import { appendRow, createList, type List, rowAt, rowCount } from "@platform/list";
 import { attrCname } from "@program/rows/attributes";
 import type { Program } from "@program/rows/program";
-import { kindArray, kindList } from "@types/domains/domains";
+import { builtCount } from "@types/builtins/operations";
+import { kindArray, kindBoolean, kindList, kindVoid } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
 import { concat } from "../platform/format.js";
 import type { OutputOrder } from "./exports.js";
@@ -121,11 +123,59 @@ function pair(program: Program, rows: Body, fillers: Fillers, op: Call): Pair | 
     return first === null || second === null ? null : new Pair(first, second);
 }
 
+// An ordinary checked subscript first reads the list length. That temporary is
+// consumed by count before the bound and never lends any element.
+function lengthRead(code: Verified, id: OperationId, op: Borrow): boolean {
+    if (!op.access.read() || !isTemporary(code.body.slot(op.result))) return false;
+    const next = code.nextReached(id.position + 1);
+    if (next === null) return false;
+    const call = code.body.row(next).operation;
+    if (!is<Call>(call) || !is<BuiltInTarget>(call.target) || !call.target.operation.same(builtCount)) return false;
+    const input = code.body.taken(code.body.at(call.inputs, 0));
+    return is<Id<Slot>>(input) && input.same(op.result);
+}
+
+// §14.1. Swapping with the last position can affect a third element. Count even a
+// read loan, and pins of elements. A pin of the list itself protects its identity.
+function claims(code: Verified): Uint32Vector {
+    const rows: borrow<Body> = code.body;
+    let counts = zeros(rows.slotCount());
+    for (let id = code.nextReached(0); id !== null; id = code.nextReached(id.position + 1)) {
+        const op = rows.row(id).operation;
+        const selected = is<Pin>(op) ? op.place : is<Borrow>(op) ? op.place : null;
+        if (selected === null) continue;
+        const place = rows.place(selected);
+        const root = place.root;
+        if (!is<Id<Slot>>(root)) continue;
+        const whole = place.steps.count === 0 || (place.steps.count === 1 && is<TargetStep>(rows.step(rows.at(place.steps, 0))));
+        if (whole && (is<Pin>(op) || (is<Borrow>(op) && lengthRead(code, id, op)))) continue;
+        const count = counts.at(root.position);
+        counts.replace(root.position, count + 1);
+    }
+    return move(counts);
+}
+
+function temporaryPair(program: Program, rows: Body, target: ValueTarget, both: Pair, counts: Uint32Vector): boolean {
+    const root = both.first.owner;
+    if (counts.at(root.position) !== 2) return false;
+    const owner = rows.slot(root);
+    if (!program.types.kind(owner.type).same(kindList)) return false;
+    if (!(is<InputSlot>(owner.role) && owner.content.mutable()) && !(isLocal(owner) && owner.content.owned())) return false;
+    const callee = target.callee;
+    if (!is<Id<Slot>>(callee)) return false;
+    const type = rows.slot(callee).type;
+    if (!program.types.parameterAccess(type, 0).mutable() || !program.types.parameterAccess(type, 1).mutable()) return false;
+    if (!program.types.resultBinding(type).access.value()) return false;
+    const result = program.types.kind(program.types.resultType(type));
+    return result.numeric() || result.same(kindBoolean) || result.same(kindVoid);
+}
+
 export class ElementCalls {
     positions: Positions;
     private forms: List<ElementVariant>;
     private calls: PairIndex;
     private loans: PairIndex;
+    private indirect: PairIndex;
     private variants: PairIndex;
     private regular: Uint32Vector;
 
@@ -134,6 +184,7 @@ export class ElementCalls {
         this.positions = new Positions(program);
         this.calls = new PairIndex();
         this.loans = new PairIndex();
+        this.indirect = new PairIndex();
         this.variants = new PairIndex();
         this.regular = zeros(program.instances());
         for (let i: uint32 = 0; i < order.bodies.count(); i += 1) {
@@ -153,10 +204,23 @@ export class ElementCalls {
         const ordinary = form.waits || form.yields || hosts.at(body, 0) !== null;
         if (form.waits || form.yields) this.positions.collect(program, body, code);
         let fillers: Fillers | null = null;
+        let counts: Uint32Vector | null = null;
         for (let op = code.nextReached(0); op !== null; op = code.nextReached(op.position + 1)) {
             const call = rows.row(op).operation;
-            if (!is<Call>(call) || !is<Id<InstanceKey>>(call.target)) continue;
+            if (!is<Call>(call)) continue;
             const target = call.target;
+            if (is<ValueTarget>(target) && target.known === null && !ordinary && call.inputs.count === 2) {
+                if (fillers === null) fillers = new Fillers(rows);
+                const change = pair(program, rows, fillers, call);
+                if (change === null) continue;
+                if (counts === null) counts = claims(code);
+                if (!temporaryPair(program, rows, target, change, counts)) continue;
+                this.indirect.insert(body, op.position, 1);
+                this.loans.insert(body, change.first.slot.position, 1);
+                this.loans.insert(body, change.second.slot.position, 1);
+                continue;
+            }
+            if (!is<Id<InstanceKey>>(target)) continue;
             const item: borrow<Instance> = program.instance(target);
             if (this.positions.holder(body, op) !== null) {
                 const index = this.positionForm(program, target, names);
@@ -226,5 +290,7 @@ export class ElementCalls {
     form(index: uint32): ElementVariant { return rowAt(this.forms, index); }
     at(id: InstanceId, i: uint32): uint32 | null { return this.variants.lookup(id.position, i); }
     selected(body: uint32, op: OperationId): uint32 | null { return this.calls.lookup(body, op.position); }
+    hasLoans(): boolean { return this.loans.count() !== 0; }
+    split(body: uint32, op: OperationId): boolean { return this.indirect.lookup(body, op.position) !== null; }
     loan(body: uint32, slot: SlotId): boolean { return this.loans.lookup(body, slot.position) !== null; }
 }

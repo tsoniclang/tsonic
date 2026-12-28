@@ -9,18 +9,23 @@ import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { Program } from "@program/rows/program";
 import type { TypeId } from "@types/rows/type-rows";
 import { runtimeKnown, runtimeNewobject, runtimeObjectof } from "../../runtime/catalog.js";
-import type { Expression } from "../../tree/expression.js";
-import { Evaluate } from "../../tree/statement.js";
+import { Choice, type Expression, Reference, Subscript } from "../../tree/expression.js";
+import { Binding } from "../../tree/binding.js";
+import { intrinsicInt, intrinsicLen } from "../../tree/intrinsic.js";
+import { operatorEqual, operatorSubtract } from "../../tree/operator.js";
+import { Assign, Evaluate, Inferred, Protect, type Statement, Variable } from "../../tree/statement.js";
+import { plainInvoke } from "../adapters/view.js";
 import { applied, runtimeCall } from "../adapters/apply.js";
 import { plainFunction, valueOf } from "../types/dispatch.js";
 import { objectName, captureCount, nameOnly, captureName, captureSlot, environmentType } from "../types/environment.js";
-import { type ExpressionId, invoke, invoke0, member, method0, method1, named, reference, truth, typeValue } from "../frame/expression.js";
+import { binary, type ExpressionId, integer, invoke, invoke0, member, method0, method1, method2, named, reference, truth, typeValue } from "../frame/expression.js";
 import { type Frame, Result } from "../frame/frame.js";
+import { movedOut } from "../slots/moved.js";
 import { finish, give, passed, stored, taken } from "../slots/operand.js";
 import { giveFrame } from "../frame/placement.js";
 import type { Source } from "../frame/source.js";
 import { fixedSlot } from "../types/fixed.js";
-import { storeType } from "../types/typing.js";
+import { storeType, valueType } from "../types/typing.js";
 import type { Variables } from "../slots/variable.js";
 
 
@@ -118,6 +123,57 @@ function knownFunction(frame: mut<Frame>, source: Source, body: BodyId, target: 
     return reference(frame.link.tree, binding);
 }
 
+// §14.1. Both checks have already run. The pop retains the space used by the append.
+// Restore before the enclosing handler or any later operand can observe the list.
+function splitCall(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call,
+    method: ExpressionId, inputs: mut<IdList<Expression>>, type: TypeId): void {
+    const front = inputs.count() - 2;
+    const left = frame.link.tree.expressions.at(inputs.at(front));
+    const right = frame.link.tree.expressions.at(inputs.at(front + 1));
+    if (!is<Subscript>(left) || !is<Subscript>(right)) throw new Error("Expected two temporary list elements");
+    const list = left.value;
+    const index = frame.link.plain(intrinsicInt);
+    const first = frame.keep(left.index, index);
+    const second = frame.keep(right.index, index);
+    const length = plainInvoke(frame.link, intrinsicLen, list);
+    const one = integer(frame.link.tree, 1);
+    const end = binary(frame.link.tree, operatorSubtract, length, one);
+    const last = frame.keep(end, index);
+    const exchange = method2(frame.link.tree, list, "swap_elements", second, last);
+    frame.statement(new Evaluate(exchange, true));
+    const item = frame.link.tree.bindings.add(new Binding(null));
+    const popped = method0(frame.link.tree, list, "pop");
+    frame.statement(new Inferred(item, popped, false));
+    const saved = reference(frame.link.tree, item);
+    const moved = binary(frame.link.tree, operatorEqual, first, last);
+    const current = frame.link.tree.expressions.add(new Choice(moved, second, first));
+    const place = frame.link.tree.expressions.add(new Subscript(list, current));
+    inputs.replace(front, place);
+    inputs.replace(front + 1, saved);
+    const call = invoke(frame.link.tree, method, inputs);
+    let inside = new IdList<Statement>();
+    const result = operation.result;
+    let answer: ExpressionId | null = null;
+    if (result === null || !source.completes(id)) inside.append(frame.link.tree.addStatement(new Evaluate(call, true)));
+    else {
+        const binding = frame.link.tree.bindings.add(new Binding(null));
+        const type = valueType(frame.link, source.slot(result).type);
+        frame.statement(new Variable(binding, type, null));
+        answer = reference(frame.link.tree, binding);
+        inside.append(frame.link.tree.addStatement(new Assign(answer, call)));
+    }
+    const element = source.program.types.parameterType(type, 1);
+    const restore = movedOut(frame.link, element, saved);
+    const append = method1(frame.link.tree, list, "append", restore);
+    let cleanup = new IdList<Statement>();
+    cleanup.append(frame.link.tree.addStatement(new Evaluate(append, true)));
+    cleanup.append(frame.link.tree.addStatement(new Evaluate(exchange, true)));
+    const action = frame.link.tree.block(inside);
+    const after = frame.link.tree.block(cleanup);
+    frame.statement(new Protect(action, null, after));
+    if (answer !== null) finish(frame, source, variables, id, answer);
+}
+
 // f.call(loop, a, b), or a direct call if it is known which function the value is
 export function valueCall(frame: mut<Frame>, source: Source, variables: Variables, id: OperationId, operation: Call): void {
     const target = operation.target;
@@ -125,11 +181,18 @@ export function valueCall(frame: mut<Frame>, source: Source, variables: Variable
     const callee = target.callee;
     const type = is<Id<Constant>>(callee) ? callableType(source.program, callee) : source.slot(callee).type;
     let inputs = new IdList<Expression>();
+    const split = frame.link.names.elements.split(source.body, id);
     const known = target.known;
     const body = is<Id<InstanceKey>>(known) || is<Id<ClosureKey>>(known) ? known : null;
     let method: ExpressionId;
     if (body === null) {
-        const value = taken(frame, source, callee);
+        let value = taken(frame, source, callee);
+        if (split && !is<Reference>(frame.link.tree.expressions.at(value))) {
+            const binding = frame.link.tree.bindings.add(new Binding(null));
+            const loan = !is<Id<Constant>>(callee) && !source.slot(callee).content.owned();
+            frame.statement(new Inferred(binding, value, loan));
+            value = reference(frame.link.tree, binding);
+        }
         giveLoop(frame, inputs, source.layout.valueLooped(type));
         method = member(frame.link.tree, value, "call");
     } else method = knownFunction(frame, source, body, target, inputs);
@@ -139,6 +202,7 @@ export function valueCall(frame: mut<Frame>, source: Source, variables: Variable
         const access = source.program.types.parameterAccess(type, position);
         inputs.append(passed(frame, source, given, input, access));
     }
+    if (split) return splitCall(frame, source, variables, id, operation, method, inputs, type);
     if (body !== null) giveFrame(frame, source, operation, inputs);
     const result = invoke(frame.link.tree, method, inputs);
     finish(frame, source, variables, id, result);
