@@ -203,6 +203,29 @@ export async function main(): Task<void> {
     execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
 });
 
+const claimRule = { ...local, thread: "any", fails: false, runtime: "failure.claim",
+    inputs: [{ escapes: "no", writes: ["contents", "none"] }] };
+const claimDeclaration = "export declare function claim(error: mut<Error>): boolean;";
+
+test("failure claim needs no reached host factory and distinguishes equal messages", () => {
+    const cwd = mkdtempSync(join(tmpdir(), "failure claim "));
+    mkdirSync(join(cwd, "src"));
+    application(cwd);
+    writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
+    writeFileSync(join(cwd, "src/roles.ts"), claimDeclaration);
+    writeFileSync(join(cwd, "src/roles.rules.json"), JSON.stringify({claim: claimRule}));
+    writeFileSync(join(cwd, "src/main.ts"), `import { claim } from "./roles";
+export function main(): void {
+    let first = new Error("same");
+    let second = new Error("same");
+    if (!claim(first) || claim(first)) throw new Error("repeat");
+    if (!claim(second) || claim(second) || first.message !== second.message) throw new Error("identity");
+}`);
+    const entry = resolve(process.env.TSONIC_CSHARP_COMMAND);
+    execFileSync(process.execPath, [entry, "build"], {cwd, timeout: 60000});
+    execFileSync("dotnet", ["run", "--project", "Example.csproj", "--disable-build-servers"], {cwd, timeout: 60000});
+});
+
 test("failure detail reads checked ordinal order and preserves zero, empty text and absence after rethrow", () => {
     const cwd = mkdtempSync(join(tmpdir(), "failure detail "));
     mkdirSync(join(cwd, "src"));
@@ -211,30 +234,39 @@ test("failure detail reads checked ordinal order and preserves zero, empty text 
     writeFileSync(join(cwd, "tsonic.json"), '{"main":"src/main.ts","targets":["csharp"]}');
     const lib = join(cwd, "node_modules/runtime-support/src");
     writeFileSync(join(lib, "access.ts"), `import type { Detail } from "./problem";
-export declare function inspect(error: Error): Detail | null;`);
+export declare function inspect(error: Error): Detail | null;
+${claimDeclaration}`);
     writeFileSync(join(lib, "access.rules.json"), JSON.stringify({
+        claim: claimRule,
         inspect: { ...local, thread: "any", fails: false, runtime: "failure.detail", inputs: [text] }
     }));
     writeFileSync(join(cwd, "src/roles.ts"), declarations);
     writeFileSync(join(cwd, "src/roles.rules.json"), JSON.stringify(rules));
     writeFileSync(join(cwd, "src/main.ts"), `
-import { inspect } from "support:access";
+import { inspect, claim } from "support:access";
 import { Missing, Taken } from "support:problem";
 import { fail } from "./roles";
 function raise(kind: uint32 | null, code: int32 | string | null): void {
     try { fail(kind, code, "original", "probe"); }
-    catch (error) { throw move(error); }
+    catch (error) {
+        let report = move(error);
+        inspect(report);
+        if (!claim(report)) throw new Error("initial claim");
+        throw move(report);
+    }
 }
 function check(kind: uint32 | null, code: int32 | string | null): void {
     try { raise(kind, code); }
     catch (error) {
-        const result = inspect(error);
-        if (error.message !== "original") throw new Error("message");
+        let report = move(error);
+        if (claim(report)) throw new Error("offered twice");
+        const result = inspect(report);
+        if (report.message !== "original") throw new Error("message");
         if (kind === null) {
             if (result !== null) throw new Error("unexpected detail");
             return;
         }
-        if (result === null || inspect(error) === null) throw new Error("missing detail");
+        if (result === null || inspect(report) === null) throw new Error("missing detail");
         if (kind === 0 && !is<Missing>(result.kind)) throw new Error("first");
         if (kind === 1 && !is<Taken>(result.kind)) throw new Error("second");
         const native = result.nativeCode;

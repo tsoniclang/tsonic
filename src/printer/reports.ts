@@ -57,20 +57,29 @@ function construct(lines: mut<string[]>, program: Program, symbols: Symbols, pla
 export function reportSource(program: Program, symbols: Symbols, adapters: Adapter[], plan: Reports | null): string {
     let host = false;
     let detail = false;
+    let claim = false;
     for (const row of adapters) {
         if (row.access !== "runtime") continue;
         if (row.name === "failure.host") host = true;
         if (row.name === "failure.detail") detail = true;
+        if (row.name === "failure.claim") claim = true;
     }
-    if ((!host && !detail) || plan === null) return "";
+    if (!host && !detail && !claim) return "";
     let lines: string[] = ["namespace Tsonic.Generated;", "internal sealed partial class Fault", "{"];
-    if (host) {
+    if (claim) {
+        if (host && plan !== null) {
+            const field = symbols.member(plan.report.position, 2);
+            lines.add("    private bool ordinaryOffered;");
+            lines.add(`    internal ref bool Offered => ref (hostReport == null ? ref ordinaryOffered : ref hostReport.Value.${field});`);
+        } else lines.add("    internal bool Offered;");
+    }
+    if (host && plan !== null) {
         const type = symbols.product(plan.report.position);
         lines.add(`    private sealed class SavedReport(${type} report) { internal ${type} Value = report; }`);
         lines.add("    private SavedReport? hostReport;");
         construct(lines, program, symbols, plan);
     }
-    if (detail) {
+    if (detail && plan !== null) {
         const result = host ? `hostReport == null ? default : hostReport.Value.${symbols.member(plan.report.position, 3)}` : "default";
         lines.add(`    internal ${symbols.product(plan.detail.position)} Detail => ${result};`);
     }

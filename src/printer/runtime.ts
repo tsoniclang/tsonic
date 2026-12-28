@@ -88,6 +88,13 @@ function body(lines: mut<string[]>, row: Adapter): void {
     if (row.name.startsWith("io.")) return printEndpoint(lines, row);
     if (row.name.startsWith("pointer.")) return printPointer(lines, row);
     if (row.name === "failure.host") return hostFailure(lines, row);
+    if (row.name === "failure.claim") {
+        lines.add("        ref bool offered = ref a0.Exception.Offered;");
+        lines.add("        if (offered) return false;");
+        lines.add("        offered = true;");
+        lines.add("        return true;");
+        return;
+    }
     if (row.name === "failure.detail") {
         lines.add("        return a0.Exception.Detail;");
         return;

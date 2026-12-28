@@ -51,7 +51,8 @@ function supports(key: string): boolean {
     return key === "pointer.address" || key === "pointer.cast" || key === "pointer.heapAllocate" || key === "pointer.freeBlock"
         || key === "pointer.copyPrefix" || key === "pointer.offset" || key === "pointer.read" || key === "pointer.write"
         || key === "io.adopt" || key === "io.acquire" || key === "io.file" || key === "io.standard"
-        || key === "io.close" || key === "io.descriptor" || key === "failure.detail" || key === "failure.host" || key === "failure.damaged"
+        || key === "io.close" || key === "io.descriptor"
+        || key === "failure.claim" || key === "failure.detail" || key === "failure.host" || key === "failure.damaged"
         || key === "diagnostics.stack" || key === "loop.idle" || key === "loop.slot" || key === "process.slot"
         || key === "timer.start" || key === "task.background" || key === "task.microtask"
         || key === "task.suspend" || key === "task.uncaught" || key === "task.spawn" || key === "target.linux";
@@ -79,6 +80,7 @@ export function runtimeAdapter(program: Program, layout: mut<Layout>, row: Exter
         const carrier = union ? new Type("UnionLoan") : type;
         let slot = new Transport(carrier, type, 0, carrier.keyword);
         if (input.content.read() && !union) slot.mode = "in ";
+        if (input.content.mutable() && !type.view) slot.mode = "ref ";
         if (program.types.kind(input.type).same(kindCallable)) slot.callback = input.type.position;
         if (key === "task.suspend" && i === 0 && !resume(program, layout, input.type, adapter)) return null;
         adapter.inputs.add(slot);
