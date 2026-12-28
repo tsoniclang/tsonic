@@ -1,6 +1,7 @@
 import { NativeCalls } from "../layout/raising.js";
 import type { OutputOrder } from "./exports.js";
 import { Id } from "@base/identity/id";
+import { IdList } from "@base/identity/list";
 import { PairIndex } from "@base/identity/pair-index";
 import { TextIndex } from "@base/text/text-index";
 import { Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -278,6 +279,7 @@ export class FunctionLinks {
     private classes: Uint32Vector;
     private types: List<TypeLink>;
     private states: TextIndex;
+    slots: IdList<TypeRow>;
     edges: List<Edge>;
     private wrapped: PairIndex;
     private devices: PairIndex;
@@ -292,6 +294,7 @@ export class FunctionLinks {
         for (let position: uint32 = 0; position < supplied.conversions.count(); position += 1) this.conversions.append(supplied.conversions.at(position));
         this.classes = zeros(program.types.count());
         this.types = createList<TypeLink>();
+        this.slots = new IdList<TypeRow>();
         this.states = new TextIndex(0xffff_fff0);
         this.edges = createList<Edge>();
         this.wrapped = new PairIndex();
@@ -379,8 +382,13 @@ export class FunctionLinks {
         if (selected === null) return concat("No Mojo runtime operation for ", role);
         if (role === "failure.host") this.host = id;
         if (role === "loop.slot") {
-            const payload = program.types.argument(program.external(id).signature.result, 0);
-            this.states.intern(concat("@slot.", decimal(payload.position)));
+            const owner = program.external(id).signature.result;
+            const payload = program.types.argument(owner, 0);
+            const name = concat("@slot.", decimal(payload.position));
+            if (this.states.lookup(name) === null) {
+                this.states.intern(name);
+                this.slots.append(owner);
+            }
         }
         this.add(id, selected);
         return null;

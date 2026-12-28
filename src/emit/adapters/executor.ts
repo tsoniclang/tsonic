@@ -11,12 +11,12 @@ import { intrinsicOptional } from "../../tree/intrinsic.js";
 import { Assign, Handler, If, Inferred, Protect, Raise, Return, type Statement } from "../../tree/statement.js";
 import type { Type } from "../../tree/type.js";
 import { negated } from "../control/control.js";
-import { type ExpressionId, integer, invoke0, invoke1, invoke2, load, method0, method1,
+import { type ExpressionId, integer, invoke0, invoke1, invoke2, load, member, method0, method1,
     reference, take, text, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { ending } from "../releases/ending.js";
 import { add } from "../releases/stepped.js";
-import { typeOf1, valueType } from "../types/typing.js";
+import { slotType, storedClaim, typeOf1, valueType } from "../types/typing.js";
 import { sharedOwner } from "../values/shared.js";
 import { runtimeCall2 } from "./apply.js";
 
@@ -40,9 +40,11 @@ export function executorSlot(link: mut<Link>, id: ExternalId, loop: ExpressionId
     const position = link.names.functions.state("@slot", decimal(payload.position));
     const owner = valueType(link, signature.result);
     const inner = typeOf1(link, intrinsicOptional, owner);
-    const outer = typeOf1(link, intrinsicOptional, inner);
+    const stored = storedClaim(link, payload) ? slotType(link, payload) : null;
+    const outer = typeOf1(link, intrinsicOptional, stored ?? inner);
     const state = executorState(link, loop, position, outer);
-    const current = method0(link.tree, state, "value");
+    const slot = method0(link.tree, state, "value");
+    const current = stored === null ? slot : member(link.tree, slot, "item");
     const item = method0(link.tree, current, "value");
 
     let hit = new IdList<Statement>();
@@ -62,7 +64,9 @@ export function executorSlot(link: mut<Link>, id: ExternalId, loop: ExpressionId
     const content = typeValue(link.tree, inner);
     const cell = typeValue(link.tree, outer);
     const none = invoke0(link.tree, content);
-    const marker = invoke1(link.tree, cell, none);
+    const wrapper = stored === null ? null : typeValue(link.tree, stored);
+    const initial = wrapper === null ? none : invoke1(link.tree, wrapper, none);
+    const marker = invoke1(link.tree, cell, initial);
     add(link, action, new Assign(state, marker));
 
     // The factory can reenter the same loop. Finish evaluating it before looking up the cell again.
@@ -74,7 +78,12 @@ export function executorSlot(link: mut<Link>, id: ExternalId, loop: ExpressionId
     const binding = reference(link.tree, first);
     const transferred = take(link.tree, binding);
     const ready = invoke1(link.tree, content, transferred);
-    add(link, create, new Assign(current, ready));
+    if (wrapper === null) add(link, create, new Assign(current, ready));
+    else {
+        const wrapped = invoke1(link.tree, wrapper, ready);
+        const filled = invoke1(link.tree, cell, wrapped);
+        add(link, create, new Assign(state, filled));
+    }
 
     let reset = new IdList<Statement>();
     const empty = invoke0(link.tree, cell);

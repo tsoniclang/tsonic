@@ -192,6 +192,20 @@ function arrayType(link: mut<Link>, type: TypeId): Id<Type> {
     return typeOf2(link, intrinsicArray, inside, count);
 }
 
+// §22.4. Keep the type of the field independent of the caller's factory.
+export function storedClaim(link: Link, payload: TypeId): boolean {
+    return link.layout.releasing.requiresPlan(payload) && link.layout.nativeShared(link.program, payload);
+}
+
+export function slotBinding(link: mut<Link>, payload: TypeId): Id<Binding> {
+    return link.common(concat("ExecutorSlot_", decimal(payload.position)));
+}
+
+export function slotType(link: mut<Link>, payload: TypeId): Id<Type> {
+    const binding = slotBinding(link, payload);
+    return withOrigins(link, binding, payload);
+}
+
 export function cellType(link: mut<Link>, payload: TypeId): Id<Type> {
     const name = link.common(concat("SharedCell_", decimal(payload.position)));
     return withOrigins(link, name, payload);

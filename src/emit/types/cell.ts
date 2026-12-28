@@ -24,7 +24,7 @@ import { binary, type ExpressionId, integer, invoke1, invoke2, load, member, met
 import type { Link } from "../frame/link.js";
 import { released } from "../releases/ending.js";
 import { add, call } from "../releases/stepped.js";
-import { cellOwner, cellPointer, cellType, loopParameter, typeOf1, upgradeName, valueType } from "./typing.js";
+import { cellOwner, cellPointer, cellType, loopParameter, slotBinding, storedClaim, typeOf1, upgradeName, valueType } from "./typing.js";
 
 function input(link: mut<Link>, inputs: mut<IdList<Parameter>>, name: string, convention: Convention, form: Id<Type>): ExpressionId {
     const binding = link.tree.bindings.add(new Binding(name));
@@ -219,6 +219,36 @@ function upgrade(link: mut<Link>, payload: TypeId): void {
     link.item(new FunctionItem(name, action));
 }
 
+// §22.4. Destruction of a ready slot ends its own claim. A rolled-back
+// initialization and the marker it replaces both have an empty item.
+function slotOwner(link: mut<Link>, shared: TypeId, payload: TypeId): void {
+    link.inside = true;
+    const owner = valueType(link, shared);
+    link.inside = false;
+    const item = typeOf1(link, intrinsicOptional, owner);
+    let fields = new IdList<StructField>();
+    fields.append(link.tree.fields.add(new StructField("item", item)));
+    const self = link.tree.expressions.add(receiver);
+    const field = member(link.tree, self, "item");
+    let body = new IdList<Statement>();
+    let live = new IdList<Statement>();
+    const claimed = method0(link.tree, field, "take");
+    const end = released(link, shared, claimed, null);
+    call(link, live, end);
+    when(link, body, field, live);
+    const moved = take(link.tree, field);
+    const empty = method0(link.tree, moved, "deinit_assert_empty");
+    call(link, body, empty);
+    const drop = routine(link, new IdList<Parameter>(), body, null, false);
+    let methods = new IdList<Method>();
+    methods.append(link.tree.methods.add(new Method("__deinit__", conventionEnd, null, drop)));
+    const name = slotBinding(link, payload);
+    const layout = new StructForm(link.layout.reads(payload), link.layout.changes(payload), copyNever, null, null);
+    const rows = link.tree.fields.run(fields);
+    const calls = link.tree.methods.run(methods);
+    link.item(new StructItem(name, layout, rows, calls, null));
+}
+
 export function writeCells(link: mut<Link>): void {
     let written = zeros(link.program.types.count());
     let started = false;
@@ -235,6 +265,11 @@ export function writeCells(link: mut<Link>): void {
         cell(link, payload);
         owner(link, payload);
         upgrade(link, payload);
+    }
+    for (let i: uint32 = 0; i < link.names.functions.slots.count(); i += 1) {
+        const shared = link.names.functions.slots.at(i);
+        const payload = link.program.types.argument(shared, 0);
+        if (storedClaim(link, payload)) slotOwner(link, shared, payload);
     }
 }
 

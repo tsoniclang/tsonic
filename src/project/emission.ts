@@ -162,7 +162,7 @@ export function emitSelected(program: Program, order: OutputOrder, options: Mojo
     }
     const steps = names.frames.stepped(layout) || rowCount(names.functions.edges) !== 0;
     const frames = steps ? printModule(emitFrames(program, layout, names, descriptors)) : null;
-    if (names.structs.common() || layout.steps.any()) {
+    if (names.structs.common() || layout.steps.any() || names.functions.slots.count() !== 0) {
         const types = emitTypes(program, layout, names, descriptors, visible);
         if (types.items.count() !== 0) appendRow(files, new MojoFile(filePath(typesModule), printModule(types)));
     }

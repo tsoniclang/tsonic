@@ -926,3 +926,38 @@ export function main(): void {
         assert.doesNotMatch(invalid.out, /Wrote out/);
     }
 });
+
+test("an executor slot retries its factory and ends its one stored claim after the caller", () => {
+    const at = placed("slot-owner", "test/command/callbacks", []);
+    writeFileSync(join(at, "src/store.ts"), "export declare function slot<T>(make: owned<() => T>): Shared<T>;\n");
+    writeFileSync(join(at, "src/store.rules.json"), JSON.stringify({
+        slot: {
+            runtime: "loop.slot", callsThroughResult: "none", types: [{ takes: "any" }],
+            fails: true, reenters: true, thread: "program", requires: "nothing",
+            inputs: [{ keeps: false, calls: ["during"], accepts: "passes" }]
+        }
+    }));
+    writeFileSync(join(at, "src/main.ts"), `import { slot } from "./store";
+import { log } from "./edge";
+class State {
+    readonly n: int32;
+    constructor(n: int32) { this.n = n; }
+    @drop end(this: mut<State>): void { log(this.n); }
+}
+function bad(): State { throw new Error("retry"); }
+function good(): State { return new State(81); }
+function check(): void {
+    const first = slot<State>(good);
+    const again = slot<State>(bad);
+    if (first.value.n !== 81 || again.value.n !== 81) throw new Error("hit");
+}
+export function main(): void {
+    try { slot<State>(bad); } catch (error) { log(1); }
+    check();
+    log(2);
+}
+`);
+    const app = builtBy(at, memoryCheck());
+    assert.equal(app.code, 0, app.errors);
+    assert.equal(app.out, "1\n2\n81\n");
+});
