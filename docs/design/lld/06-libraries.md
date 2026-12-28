@@ -84,7 +84,11 @@ implementation assemblies nor a local assembly are inputs for binding
 Tsonic source declarations. The SDK owns C# compilation and diagnostics.
 Use distinct qualified supplier names. A project reference alone cannot disambiguate two equal global names.
 
-Index public names across the restored set by namespace and case-sensitive stem. Use `Outer_Inner` for nesting.
+Index public names across the restored set by namespace and case-sensitive stem.
+Keep `Outer+Inner` for a nested definition, reference, file association and link. Render it as `Outer.Inner` only in C#.
+Use `Outer_Inner` only as the Tsonic spelling. If another public CLR path projects to that spelling, retain
+a collision at that name, also across two files. Do not lose either definition or other usable members.
+Check an unambiguous nested call and the collision with a top-level `Outer_Inner` from a second file.
 One index names requests, declarations, references, receivers and signatures. Keep the original CLR name on the link.
 With Box and Box<T>, expose Box and Box_1<T>. A lone Box<T> has no suffix. With only generic alternatives suffix each.
 If the projected name already exists, refuse the collision. Never silently choose a different declaration.
