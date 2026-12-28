@@ -222,11 +222,15 @@ export function run(a: A, b: ${type}): boolean { return a ${op} b; }`;
         compile(entry("B", op), { native, named, refused: ["BODY03"] });
         compile(entry("A", op), { native, named: names({ category: "value" }), refused: ["BODY03"] });
     }
-    compile("export function run(): void {}", {
-        native: "export declare class A implements ImplicitlyCopyable {}",
-        named: [{ id: "A", name: "A", facts: { category: "handle", equality: true } }],
-        refused: ["EXTERNAL02"]
-    });
+    const use = 'import { A } from "./native.js"; export function run(value: A): void {}';
+    for (const [declaration, facts] of [
+        ["export declare class A implements ImplicitlyCopyable {}", { category: "handle" }],
+        ["export declare class A {}", { category: "owner", release: "platform" }]
+    ]) {
+        const describe = equality => [{ id: "A", name: "A", facts: { ...facts, equality } }];
+        compile(use, { native: declaration, named: describe(false) });
+        compile(use, { native: declaration, named: describe(true), refused: ["EXTERNAL02"] });
+    }
 });
 
 test("a foreign call needs the body of each actual operation, including forwarded void calls", () => {
