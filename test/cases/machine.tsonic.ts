@@ -26,7 +26,7 @@ class Selected implements SelectedServices {
         return new Service(`Begin${id.position}`, true);
     }
     external(id: ExternalId): Service {
-        return new Service(`Service${id.position}`, id.position < 2);
+        return new Service(`Service${id.position}`, id.position === 0);
     }
 }
 
@@ -61,12 +61,11 @@ function checkEntry(): void {
 }
 
 function checkDriver(): void {
-    const calls = new DriverCalls(fixtureDriver(), 1, 4, new Selected());
+    const calls = new DriverCalls(fixtureDriver(), 1, 3, 14, new Selected());
     if (calls.entry(new Service("Main", false), "owner") !== "Begin0(owner)" ||
-        calls.registration("owner", "stop", "accept") !== "stop = Service0(owner, accept)" ||
-        calls.report("owner", "failure") !== "Service1(owner, failure)" ||
-        calls.preserve("owner", "payload") !== "Service2(payload)" ||
-        calls.offer("owner", "error") !== "Service3(ref error)") throw new Error("Incorrect driver route");
+        calls.report("owner", "failure") !== "Service0(owner, failure)" ||
+        calls.preserve("owner", "payload") !== "Service1(payload)" ||
+        calls.offer("owner", "error") !== "Service2(ref error)") throw new Error("Incorrect driver route");
     let item = new Item(new Link("input", "Surface", "member", 0));
     if (!is<Unknown>(readerCondition(item, "whole", 0))) throw new Error("Unknown condition");
     item.condition = new Required();
@@ -105,9 +104,7 @@ function checkShapes(): void {
         throw new Error("Invalid shared machine fixture");
     for (let success: uint32 = 0; success <= 5; success++) {
         for (let failure: uint32 = 0; failure <= 5; failure++) {
-            const allowed = success < 5 && (failure === 0 ||
-                (failure === 1 && (success === 1 || success === 3 || success === 4)) ||
-                (failure === 4 && success === 4));
+            const allowed = success < 5 && (failure === 0 || failure === 1 || failure === 4);
             if (validPair(success, failure) !== allowed) throw new Error("Invalid order pair");
         }
     }

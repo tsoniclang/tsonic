@@ -47,16 +47,14 @@ function link(services: SelectedServices, id: ExternalId | null): Service | null
 
 export class DriverCalls {
     readonly start: Service | null;
-    readonly suspend: Service | null;
     readonly uncaught: Service | null;
     readonly host: Service | null;
     readonly claim: Service | null;
 
-    constructor(driver: Driver, instances: uint32, externals: uint32, services: SelectedServices) {
-        if (!validDriverIds(driver, instances, externals)) throw new Error("Invalid selected driver");
+    constructor(driver: Driver, instances: uint32, externals: uint32, types: uint32, services: SelectedServices) {
+        if (!validDriverIds(driver, instances, externals, types)) throw new Error("Invalid selected driver");
         const start = driver.start;
         this.start = start === null ? null : services.instance(start);
-        this.suspend = link(services, driver.suspend);
         this.uncaught = link(services, driver.uncaught);
         this.host = link(services, driver.host);
         this.claim = link(services, driver.claim);
@@ -64,12 +62,6 @@ export class DriverCalls {
 
     entry(main: Service, caller: string): string {
         return (this.start ?? main).call(caller, []);
-    }
-
-    registration(caller: string, stop: string, registration: string): string {
-        const service = this.suspend;
-        if (service === null) throw new Error("Missing selected suspension");
-        return stop + " = " + service.call(caller, [registration]);
     }
 
     report(caller: string, failure: string): string {
