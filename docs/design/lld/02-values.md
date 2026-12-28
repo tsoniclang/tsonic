@@ -29,7 +29,7 @@ How each closed type is represented in Rust. `layout` decides it once for the wh
 | `float16`, `bfloat16` | distinct transparent `F16`, `BF16` over `u16`, including in arrays and constants | format types or hardware intrinsics |
 | `boolean` | `bool` | the same |
 | `Index<N>` | `u32`, also for a constant index | `usize` |
-| String | Text over static or counted UTF-8 | String or Arc<str> |
+| String | static UTF-8, borrowed str, owned String, Text for a retained claim | the same |
 | `Position` | a struct with a `Text` and an offset | `usize` |
 | class, also with `@reference`; record | a struct in place | the same |
 | Array `T[N]` | `[T; N]` in place for positive N, `tsonic_runtime::Empty<T>` for zero | the same |
@@ -193,6 +193,12 @@ A slice uses the loan forms of part 3. No element borrow grants ownership of a V
 ## 7. Text and positions
 
 Use `&str` for a temporary observation, `String` for owned data and static text for literals. A retained range carries its original text and UTF-8 byte boundaries. Validate bytes once at ingress. Use a shared backing only for outstanding claims that need it. Use std storage and typed slices.
+
+Build a join, replacement, case change or template in a local `String`. Move the finished buffer once into its destination. An arbitrary Text claim can be copied, retained and sent to a different thread. When this general form is required, a dynamic value owns an `Arc<String>`. A literal uses `&'static str` and no allocation. A retained dynamic part shares the same allocation. Keep both bounds relative to the original owner, including on a slice of a slice. Use two u32 bounds when both fit and a shared descriptor with full native bounds otherwise. No truncation. Preserve the three-word optional text on the 64-bit target.
+
+Use a literal subslice for a part of a literal and the empty literal for an empty part. Retain a part for slice, tail, trim, split, a match or a group. Use the same checked range for slice and its immediate byte count. Do not keep a separate chain of parents. Read with native string slicing, without rescanning bytes. Compare and hash the selected contents. The same range of the same storage is a constant-time equality case. A position remains valid on an independently allocated equal text.
+
+On extension use `Arc::get_mut` only for the whole dynamic string. A shared value, literal or part copies exactly its selected prefix into a fresh string before extension. Short-lived builders never test uniqueness per character. Use native formatting of prepared arguments and decimal integers.
 
 Use the ordinary methods `is_empty`, `contains`, `starts_with` and `ends_with` on a borrowed receiver. A single literal scalar is a char. Borrow any other needle as `&str`, including a combining sequence or the empty text. Use the generic Needle trait only for operations that must also keep positions, split or replace. Use `len()` for bytes and `chars().count()` for scalar count with the same checked width conversion as a list. Keep the language whitespace predicate for trim and preserve the owner when the full text survives.
 

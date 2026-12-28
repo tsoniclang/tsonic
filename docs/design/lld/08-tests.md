@@ -29,6 +29,8 @@ In the task cases check that the first poll occurs at Call, a retained failure r
 
 Check direct methods for list count, pop and emptying storage against a client, including an empty pop. A releasing clear still visits every element in reverse order. For the direct text predicates cover both char and string arguments, including empty, combining and astral inputs. Retain source identity checks on count of a selected range.
 
+For retained text test nested non-ASCII ranges, empty and full ranges, comparison with a different allocation, sharing across a thread and detaching the selected prefix. Check the wide bound decision without allocating a huge string. Check invalid bytes at entry, repeated growth and the size of an optional text. Compare the bytes of the backing before and after split, trim and match group selection.
+
 ## 1. Files
 
 | File | Owns | Excludes |
