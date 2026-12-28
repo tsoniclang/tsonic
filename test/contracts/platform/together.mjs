@@ -10,7 +10,7 @@ import { configuration } from "../../../host/scripts/configuration.mjs";
 import { descriptorEntries, checkDescriptors } from "./descriptors.mjs";
 import { fileEntries, directoryEntry, checkFiles, transferEntry, checkOpen } from "./files.mjs";
 import { endpointEntries, checkEndpoints } from "./endpoints.mjs";
-import { checkProcess } from "./process.mjs";
+import { checkProcess, checkProcessState } from "./process.mjs";
 import { checkTerminalState } from "./terminal-state.mjs";
 import { checkReaders } from "./readers.mjs";
 import { checkChannels, channelEntries } from "./channels.mjs";
@@ -217,6 +217,7 @@ function together(platform, outside, linked, path) {
     }
     if (withTerminal) terminal(host.functions[first.entry(["process", "native", "terminal"])]);
     if (withMode) checkTerminalState(linked ?? platform.shared, first);
+    if (withState) checkProcessState(linked ?? platform.shared, first);
     if (withFiles) checkFiles(host, first, ticket => claim(host, first, ticket), path + "-files", withDirectory);
 }
 
@@ -225,6 +226,7 @@ const withDirectory = flags.includes("--with-directory");
 const withFiles = flags.includes("--with-files") || withDirectory;
 const withTerminal = flags.includes("--with-terminal");
 const withMode = flags.includes("--with-mode");
+const withState = flags.includes("--with-state");
 const withWorker = flags.includes("--with-worker");
 const withProcess = flags.includes("--with-process");
 const withWatch = flags.includes("--with-watch");
@@ -233,7 +235,7 @@ const withNetwork = flags.includes("--with-network") || withWatch || withChildre
 const withOS = flags.includes("--with-os");
 const withEndpoints = flags.includes("--with-endpoints") || withNetwork;
 const options = ["--with-files", "--with-directory", "--with-terminal", "--with-process", "--with-endpoints", "--with-network"];
-options.push("--with-watch", "--with-os", "--with-children", "--with-mode", "--with-worker");
+options.push("--with-watch", "--with-os", "--with-children", "--with-mode", "--with-worker", "--with-state");
 if (!isMainThread) {
     onWorker();
 } else {

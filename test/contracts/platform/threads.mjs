@@ -37,7 +37,9 @@ function compare() {
     assert.deepEqual([...remaining], []);
     for (const key of ["process.changeDirectory", "bridge.rights.channelPair", "bridge.rights.receiveHandles",
         "worker_threads.native.channelPair", "worker_threads.native.receiveHandles", "worker_threads.native.sendHandles",
-        "bridge.rights.sendHandles", "bridge.transfer.adoptParent", "system.context.adoptParent"]) {
+        "bridge.rights.sendHandles", "bridge.transfer.adoptParent", "system.context.adoptParent",
+        "process.native.terminalState", "process.native.updateRawMode", "process.native.retireTerminal",
+        "process.fileMask", "process.signalSource", "bridge.signal.signalSource", "process.releaseSignal"]) {
         assert(restricted.has(symbols.entry(key.split("."))), key);
     }
     const options = Object.keys(bindings.threads).filter(key => key.startsWith("bridge.options."));
@@ -54,7 +56,8 @@ function check(call, expected) {
         if (!module.endsWith(".ts")) continue;
         const text = readFileSync(join(root, module), "utf8");
         api.addModule(project, "service", module, Buffer.from(text));
-        if (["fs/watch.ts", "transfer.ts", "system/context.ts", "child_process/system.ts", "worker_threads/native.ts"].includes(module)) {
+        if (["fs/watch.ts", "transfer.ts", "system/context.ts", "child_process/system.ts",
+            "process/native.ts", "worker_threads/native.ts"].includes(module)) {
             api.addRoot(project, "service", module);
         }
         const path = join(root, module.slice(0, -3) + ".rules.json");
