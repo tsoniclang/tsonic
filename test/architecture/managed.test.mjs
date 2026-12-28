@@ -1,4 +1,7 @@
 import test from "node:test";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { host, root } from "../../scripts/command-package.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { approved, pending, shrink, inspectManaged, inspectOutput, remaining } from "./managed.mjs";
@@ -23,7 +26,7 @@ test("ordinary output rejects raw C# and library access even when the compiler a
         assert.throws(() => inspectManaged("M0.cs", input), /forbidden/, input);
     }
     inspectManaged("M0.cs", '// unsafe\n/* Marshal */ const string text = "NativeMemory";');
-    inspectManaged("M0.cs", 'int @unsafe = 1; var x = @"Unsafe.As";');
+    inspectManaged("M0.cs", 'int @unsafe = 1; var x = @"Unsafe.As"; M0.@fixed(ref n);');
     inspectManaged("M0.cs", "ref int n = ref a[0]; n = checked(n+1);");
 });
 
@@ -50,4 +53,11 @@ test("core grants no C# unsafe sites and the outstanding package list can only s
     assert.ok(next === prior, "Remove obsolete rows from test/architecture/pending.json");
     assert.throws(() => shrink({"a":["unsafe"]},{"a":["unsafe","unsafe"]}), /unapproved/);
     assert.throws(() => shrink({"a":["unsafe"]},{"b":["unsafe"]}), /unapproved/);
+});
+
+test("native files require core approval or an unchanged replacement entry", async () => {
+    const source = pathToFileURL(join(host, "test/architecture/native-files.mjs"));
+    const { checkNativeFiles } = await import(source);
+    const inputs = JSON.parse(readFileSync(new URL("./native.json", import.meta.url), "utf8"));
+    checkNativeFiles(root, inputs.approved, inputs.remaining);
 });

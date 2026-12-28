@@ -7,7 +7,7 @@ const restricted = [
     "NativeLibrary", "DllImport", "LibraryImport", "UnmanagedCallersOnly", "UnscopedRef"
 ];
 const names = new RegExp("\\b(?:" + restricted.join("|") + ")(?:Attribute)?\\b", "u");
-const raw = /(?<!@)\bunsafe\b|\bfixed\s*\(|\bdelegate\s*\*|\b(?:AsPointer|PointerToString|WithAllowUnsafe)\s*\(|<AllowUnsafeBlocks>\s*true/i;
+const raw = /(?<!@)\bunsafe\b|(?<!@)\bfixed\s*\(|\bdelegate\s*\*|\b(?:AsPointer|PointerToString|WithAllowUnsafe)\s*\(|<AllowUnsafeBlocks>\s*true/i;
 const escape = /\\(?:u([\da-f]{4})|U([\da-f]{8}))/gi;
 
 function decode(text) {
