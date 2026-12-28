@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import { boundedClient, boundedFixture } from "./bounded.mjs";
 import { application, dependency, documentation, feature } from "../../libraries/tool.mjs";
-
 const library = fileURLToPath(new URL("../../libraries", import.meta.url));
 const source = `
 pub struct Measure { pub width: i32 }
@@ -78,7 +78,6 @@ pub unsafe fn missing() {}
 pub unsafe fn checked(_x: i32) {}
 #[cfg(feature = "extra")] #[path = "extra.rs"] pub mod extra;
 `;
-
 function fixture(enabled = false) {
     const folder = mkdtempSync(join(tmpdir(), "reader test "));
     mkdirSync(join(folder, "src"));
@@ -516,20 +515,21 @@ export function main(): void {
 }
 `;
 
-test("the reader publishes forms, omissions, origins and native link checks", () => {
-    const folder = fixture();
+function runReader(folder, program) {
     for (const name of readdirSync(library)) {
         if (name.endsWith(".ts")) copyFileSync(join(library, name), join(folder, "src", name));
     }
     const tool = new URL("../../libraries/tool.mjs", import.meta.url).href;
     writeFileSync(join(folder, "src/tool.mjs"), 'export * from ' + JSON.stringify(tool) + ';\n');
-    writeFileSync(join(folder, "src/main.ts"), client);
+    writeFileSync(join(folder, "src/main.ts"), program);
     writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ main: "src/main.ts", targets: ["js"] }));
     writeFileSync(join(folder, "package.json"), '{"type":"module","private":true}');
     const command = join(dirname(fileURLToPath(import.meta.resolve("@tsonic/javascript"))), "start.mjs");
     execFileSync(process.execPath, [command, "build"], { cwd: folder });
     execFileSync(process.execPath, ["out/js/start.mjs"], { cwd: folder });
-});
+}
+test("the reader publishes forms, omissions, origins and native link checks", () => runReader(fixture(), client));
+test("application loans and jobs use resolved runtime types", () => runReader(boundedFixture(), boundedClient));
 
 test("one Cargo command covers the missing features of the reached modules", () => {
     const folder = fixture();
