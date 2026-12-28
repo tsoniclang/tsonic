@@ -1,6 +1,6 @@
 # 5a. Executor boundary under review
 
-Part 5 §13 specifies behaviour. The split here is a proposal for review.
+Part 5 §13 specifies behaviour. The wait split is a proposal. Section 3 is selected.
 It grants no approval for native files. Hold the changes to Readiness,
 Events, Endpoint and ProcessSlot out of publication under part 8.
 
@@ -65,4 +65,7 @@ alias, recursion, contention, failed attempt and independent-loop cases.
 Lazy with serialized creation would cache a thrown factory. PublicationOnly
 allows racing factories. A common mutex still needs one shared process root
 and a way to reject recursive initialization. Neither the policy nor the
-closed type identity requires a new handwritten C# class.
+closed type identity requires a new handwritten C# class. Select the
+generated fields only on reachable process.slot uses. Test a failed
+creator while eight workers contend. Require one successful creation
+and an independent claim observed by each caller and a later alias.

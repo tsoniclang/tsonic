@@ -501,9 +501,9 @@ on every exit including registration failure.
 * process.slot has one static cell per checked closed payload type in
   the generated program. Aliases use the same field even across sites.
   Distinct types sharing a CLR representation keep distinct fields.
-  Serialize creation with a per-cell reentrant monitor. A recursive
-  entrant sees creation in progress and fails. On failure undo the
-  attempt before leaving the monitor. On success publish the fully
+  Generate one dedicated object gate and publication flag per cell.
+  Reject recursive entry with Monitor.IsEntered. On failure undo the
+  locked LazyInitializer attempt. On success publish the fully
   formed Shared value, copy it for each caller and keep one strong
   process owner across executor shutdown. End the caller's factory
   once even on the fast path. Check contention, retry, recursion,
