@@ -12,7 +12,7 @@ import { type LoopId, rootScope, type ScopeId } from "@core/storage/marks";
 import type { Operation, OperationId } from "@core/operations/operation";
 import { Parts } from "@core/operations/parts";
 import type { SlotId } from "@core/storage/slot";
-import { Transfer, Write } from "@core/operations/transfer";
+import { Borrow, Copy, Transfer, Write } from "@core/operations/transfer";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "@platform/core";
 import { fieldRun } from "../layout/class.js";
 import { Binding } from "../tree/binding.js";
@@ -138,8 +138,8 @@ export class Writer {
             return this.goOn(id, operation.exit);
         }
         if (is<Advance>(operation)) return this.advance(id, operation);
-        // Yield.closed must not run inside the preceding operation's failure handler.
-        if (is<Yield>(operation)) this.scopes.close(this.frame);
+        // Neither a close nor a local reference belongs in a preceding operation's private handler.
+        if (is<Yield | Borrow | Copy | Write>(operation)) this.scopes.close(this.frame);
         this.scopes.before(this.frame, id);
         if (this.plan.appends.skip(id)) return;
         if (this.plan.variables.noDescriptor(id)) return this.scopes.completed(this.frame, id);
@@ -180,7 +180,7 @@ export class Writer {
             const first = this.frame.written();
             if (!growing || marker !== null) store(this.frame, source, this.plan, this.scopes, operation);
             if (growing) grow(this.frame, source, operation, marker, first);
-        } else if (is<Transfer>(operation)) transfer(this.frame, source, variables, operation, this.scopes.handling());
+        } else if (is<Transfer>(operation)) transfer(this.frame, source, variables, operation);
         else if (is<Compute>(operation)) compute(this.frame, source, variables, id, operation);
         else if (is<Call>(operation)) call(this.frame, source, variables, id, operation);
         else if (is<Start>(operation) && source.running) return;

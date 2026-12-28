@@ -124,20 +124,20 @@ export function put(frame: mut<Frame>, target: Spot, value: ExpressionId): void 
     assign(frame, place, given, type, moves);
 }
 
-export function transfer(frame: mut<Frame>, source: Source, variables: Variables, operation: Transfer, protectedRead: boolean): void {
+export function transfer(frame: mut<Frame>, source: Source, variables: Variables, operation: Transfer): void {
     if (is<Move>(operation)) {
         const value = moved(frame, source, operation);
         const late = frame.late;
         return give(frame, source, variables, operation.result, new Result(value, late));
     }
-    if (is<Copy>(operation)) return copy(frame, source, variables, operation, protectedRead);
+    if (is<Copy>(operation)) return copy(frame, source, variables, operation);
     if (!is<Borrow>(operation) || source.named(operation.result) !== null) return;
     const value = lend(frame, source, operation);
     const late = frame.late;
     give(frame, source, variables, operation.result, new Result(value, late));
 }
 
-function copy(frame: mut<Frame>, source: Source, variables: Variables, operation: Copy, protectedRead: boolean): void {
+function copy(frame: mut<Frame>, source: Source, variables: Variables, operation: Copy): void {
     if (source.named(operation.result) !== null) return;
     const spot = placeSpot(frame, source, operation.place);
     const spare = source.spare(frame.current, operation.result);
@@ -145,7 +145,7 @@ function copy(frame: mut<Frame>, source: Source, variables: Variables, operation
     const root = source.place(operation.place).root;
     const immediate = !is<Id<Slot>>(root) && plainType(source.program, spot.type);
     if (spare && !immediate && (!source.nested(operation.result) || !frame.late)) {
-        const read = lendInput(frame, source, operation.result, spot.value, protectedRead);
+        const read = lendInput(frame, source, operation.result, spot.value);
         if (read !== null) give(frame, source, variables, operation.result, new Result(read, true));
         return;
     }

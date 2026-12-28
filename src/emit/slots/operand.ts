@@ -6,7 +6,7 @@ import { Call } from "@core/operations/call";
 import { CallableConstant, type Constant } from "@core/storage/constant";
 import type { OperationId } from "@core/operations/operation";
 import type { Operand, Taken } from "@core/storage/place";
-import { constantSlot, isLoop, type SlotId, SlotUse } from "@core/storage/slot";
+import { constantSlot, isLoop, isTemporary, type SlotId, SlotUse } from "@core/storage/slot";
 import { Error, is, type mut, type uint32 } from "@platform/core";
 import type { PassingMode, TypeId } from "@types/rows/type-rows";
 import { runtimeForget, runtimeJoin, runtimeLend, type RuntimeName } from "../../runtime/catalog.js";
@@ -24,7 +24,7 @@ import { movedOut, onward, still } from "./moved.js";
 import { placeValue, slotValue } from "../values/place.js";
 import type { Source } from "../frame/source.js";
 import { fixedSlot } from "../types/fixed.js";
-import { contentType, pointerTo, valueType } from "../types/typing.js";
+import { contentType } from "../types/typing.js";
 import type { Variables } from "./variable.js";
 
 // What an operation reads.
@@ -157,9 +157,7 @@ export function declare(frame: mut<Frame>, source: Source, slot: SlotId, value: 
     // Traversal has a single read loan that no other operation can replace.
     if (value !== null && isLoop(row) && held.same(heldRead)) {
         if (is<Reference>(frame.link.tree.expressions.at(value))) return frame.settle(slot, value);
-        const alias = frame.link.tree.bindings.add(new Binding(source.wanted(slot)));
-        frame.statement(new Inferred(alias, value, true));
-        return frame.bind(slot, alias, heldValue);
+        return bindReference(frame, source, slot, value);
     }
     const role = row.role;
     if (value !== null && is<SlotUse>(role) && role.same(constantSlot)
@@ -172,25 +170,25 @@ export function declare(frame: mut<Frame>, source: Source, slot: SlotId, value: 
     frame.bind(slot, binding, held);
 }
 
-// Bind a computed address once, before other operands can change its index.
-export function lendInput(frame: mut<Frame>, source: Source, slot: SlotId, value: ExpressionId, checked: boolean): ExpressionId | null {
+// A local reference names the same place, with the origin inferred by Mojo.
+function aliasOf(frame: mut<Frame>, source: Source, slot: SlotId, value: ExpressionId): Id<Binding> {
     const binding = frame.link.tree.bindings.add(new Binding(source.wanted(slot)));
-    // A native ref cannot leave the try that checked the address. Store
-    // the checked pointer there with a declaration hoisted by the handler.
-    if (checked) {
-        const item = valueType(frame.link, source.slot(slot).type);
-        const type = pointerTo(frame.link, item, false);
-        const address = holding(frame.link, value, heldRead);
-        frame.statement(new Variable(binding, type, address));
-    } else frame.statement(new Inferred(binding, value, true));
-    // The immutable native name still reads the original destination.
+    frame.statement(new Inferred(binding, value, true));
     frame.alias(binding, value);
-    const held = checked ? heldRead : heldValue;
-    if (source.nested(slot)) {
-        const name = reference(frame.link.tree, binding);
-        return behind(frame.link.tree, name, held);
-    }
-    frame.bind(slot, binding, held);
+    return binding;
+}
+
+function bindReference(frame: mut<Frame>, source: Source, slot: SlotId, value: ExpressionId): void {
+    if (isTemporary(source.slot(slot)) && is<Reference>(frame.link.tree.expressions.at(value))) return frame.settle(slot, value);
+    const alias = aliasOf(frame, source, slot, value);
+    frame.bind(slot, alias, heldValue);
+}
+
+// Bind a computed address once, before other operands can change its index.
+export function lendInput(frame: mut<Frame>, source: Source, slot: SlotId, value: ExpressionId): ExpressionId | null {
+    const binding = aliasOf(frame, source, slot, value);
+    if (source.nested(slot)) return reference(frame.link.tree, binding);
+    frame.bind(slot, binding, heldValue);
     return null;
 }
 
@@ -225,7 +223,10 @@ export function give(frame: mut<Frame>, source: Source, variables: Variables, sl
         const filled = method1(frame.link.tree, space, "fill", given);
         return frame.statement(new Evaluate(filled, true));
     }
-    if (variables.beginsAt(slot, frame.current)) return declare(frame, source, slot, value);
+    if (variables.beginsAt(slot, frame.current)) {
+        if (!held.same(heldValue) && variables.reference(source, slot)) return bindReference(frame, source, slot, value);
+        return declare(frame, source, slot, value);
+    }
     const place = frame.variable(slot);
     const target = holding(frame.link, place, held);
     const given = holding(frame.link, value, held);

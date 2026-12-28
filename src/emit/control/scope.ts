@@ -317,7 +317,6 @@ export class Scopes {
     }
 
     protectedBody(): boolean { return this.handlers.count() !== 0; }
-    handling(): boolean { return this.failure !== null; }
 
     close(this: mut<Scopes>, frame: mut<Frame>): void {
         const operation = this.failure;

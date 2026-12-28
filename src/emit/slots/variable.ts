@@ -1,3 +1,4 @@
+import { loanForm } from "../../layout/loan.js";
 import { Id } from "@base/identity/id";
 import { IdList } from "@base/identity/list";
 import { type Uint32Vector, zeros } from "@base/identity/uint32-vector";
@@ -15,7 +16,7 @@ import { Edge } from "@core/bodies/edge";
 import { Returning, Value } from "@core/bodies/ways";
 import { type Action, type Release, RunEnd, type ScopeExit, Select, type Waiting } from "@core/bodies/release";
 import { InputSlot, isLocal, isResult, isTemporary, type Slot, type SlotId, SlotUse } from "@core/storage/slot";
-import { Borrow, Write } from "@core/operations/transfer";
+import { Borrow, Copy, Write } from "@core/operations/transfer";
 import { type borrow, Error, is, move, type mut, type uint32 } from "@platform/core";
 import type { Outline } from "@program/rows/outline";
 import type { Projection } from "@program/targets/control/releases";
@@ -35,6 +36,7 @@ export class Variables {
     // One more than the first operation that writes, or zero, and whether the slot is declared there.
     private writers: Uint32Vector;
     private starts: Uint32Vector;
+    private rewritten: Uint32Vector;
     private reads: Uint32Vector;
     // One for a result slot of which every write is followed by the return.
     private direct: Uint32Vector;
@@ -56,6 +58,7 @@ export class Variables {
         this.positions = zeros(count);
         this.writers = zeros(count);
         this.starts = zeros(count);
+        this.rewritten = zeros(count);
         this.reads = zeros(count);
         this.direct = zeros(count);
         this.caught = zeros(count);
@@ -246,6 +249,7 @@ export class Variables {
     private write(this: mut<Variables>, levels: Levels, slot: SlotId, id: OperationId): void {
         const spot = levels.operation(id);
         const first = this.writers.at(slot.position);
+        if (first !== 0) this.rewritten.replace(slot.position, 1);
         if (first === 0 || spot.position < levels.operation(new Id<OperationRow>(first - 1)).position) {
             this.writers.replace(slot.position, id.position + 1);
         }
@@ -332,6 +336,16 @@ export class Variables {
     begins(slot: SlotId): boolean { return this.starts.at(slot.position) !== 0; }
     // Whether this operation gives it that value.
     beginsAt(slot: SlotId, id: OperationId): boolean { return this.begins(slot) && this.writers.at(slot.position) === id.position + 1; }
+
+    // A fixed initialization creates an alias. A subsequent write through it is not a new definition.
+    reference(source: Source, slot: SlotId): boolean {
+        if (!this.begins(slot) || this.rewritten.at(slot.position) !== 0) return false;
+        const row = source.slot(slot);
+        if (row.content.owned() || !(isLocal(row) || isTemporary(row))) return false;
+        if (loanForm(source.program, row.type, row.content.mutable()).whole) return false;
+        const id = new Id<OperationRow>(this.writers.at(slot.position) - 1);
+        return is<Borrow | Copy | Write>(source.code.body.row(id).operation) && !source.fails(id);
+    }
 
     // A slot from the list of mentions has a declaration point.
     home(slot: SlotId): Location { return new Location(this.blocks.at(slot.position) - 1, this.positions.at(slot.position)); }

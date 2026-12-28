@@ -79,6 +79,7 @@ function captures(source: mut<Source>, link: mut<Link>, plan: Plan): void {
         }
         const input = is<InputSlot>(row.role);
         if (!input && !plan.variables.declared(source, slot)) continue;
+        if (!plan.homes.stored(slot) && plan.variables.reference(source, slot)) continue;
         const first = input ? null : plan.levels.at(plan.variables.home(slot));
         const native = input && !source.running && !plan.homes.stored(slot)
             ? inputForm(link, row.type, row.content).type : contentType(link, row.type, row.content);

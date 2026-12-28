@@ -151,3 +151,54 @@ export function main(): void {
     assert.doesNotMatch(entry, /Pointer\[|UnsafeAnyOrigin|checkedelement/);
     assert.equal(runOutput(files, "index"), "");
 });
+
+test("local loans use native references and keep their index through a change", () => {
+    const source = `
+function next(n: mut<uint32>): uint32 { const before = n; n += 1; return before; }
+function count(n: mut<int32>): int32 { n += 1; return 2; }
+export function round(xs: mut<int32[]>, n: mut<uint32>, right: mut<int32>): void {
+    xs[next(n)] += count(right);
+}
+export function named(xs: mut<int32[]>, i: uint32): int32 {
+    let p: mut<int32> = xs[i];
+    p += 4;
+    return p;
+}
+export function alias(a: mut<int32>): void {
+    let x: mut<int32> = a;
+    x = 3;
+}
+export function size(xs: int32[][], i: uint32): int32 {
+    const x: borrow<int32[]> = xs[i];
+    return x[0];
+}
+function protectedChange(xs: mut<int32[]>, n: mut<uint32>, events: mut<int32>): void {
+    try { xs[next(n)] += count(events); } finally { events += 10; }
+}
+export function main(): void {
+    let xs: int32[] = [7];
+    let i: uint32 = 0;
+    let events: int32 = 0;
+    round(xs, i, events);
+    if (xs[0] !== 9 || events !== 1 || i !== 1) throw new Error("first");
+    if (named(xs, 0) !== 13 || xs[0] !== 13) throw new Error("alias");
+    alias(events);
+    if (events !== 3) throw new Error("input");
+    const rows: int32[][] = [[9]];
+    if (size(rows, 0) !== 9) throw new Error("read");
+    let failed: boolean = false;
+    try { protectedChange(xs, i, events); } catch (e) { failed = true; }
+    if (!failed || events !== 13 || i !== 2) throw new Error("cleanup");
+    i = 0;
+    protectedChange(xs, i, events);
+    if (events !== 24 || xs[0] !== 15 || i !== 1) throw new Error("success");
+}
+`;
+    const { files } = projectsOf({ source }).projects[0];
+    const entry = files.find(f => f.path.endsWith("/entry.mojo")).text;
+    assert.match(entry, /ref p = xs\[Int\(/);
+    assert.match(entry, /ref x = a/);
+    assert.match(entry, /ref x = xs\[Int\(/);
+    assert.doesNotMatch(entry, /Pointer\[|UnsafeAnyOrigin|lend(?:mut)?\(|ref \w+ = p\b/);
+    assert.equal(runOutput(files, "references"), "");
+});
