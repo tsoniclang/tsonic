@@ -77,7 +77,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | choice | one of two values, for the result of `utf8` |
 | utf8 | decoding a source, or the reason why it cannot be decoded |
 
-`src/platform` has four files. `platform/catalog` has the declarations of the modules above. `platform/bits` owns `NumericBits`, the two `uint32` halves of a 64-bit number: `platform/ieee` gives the bits of a float in it, and a scalar keeps its value in it. `platform/text` is for a source text and has the widths of a character, and `platform/vocabulary` for the names of the texts in a result.
+`src/platform` has four files. `platform/catalog` has the declarations of the modules above. `platform/bits` owns `NumericBits`, the four `uint32` words of a [scalar pattern](details/01-wide-and-packed.md#2-publication-and-abi). `platform/ieee` gives the bits of a float in it, and a scalar keeps its value in it. `platform/text` is for a source text and has the widths of a character, and `platform/vocabulary` for the names of the texts in a result.
 
 **Offsets.** Inside of the compiler an offset of a text counts units of the platform that runs the compiler: units of UTF-16 on JavaScript and .NET, bytes of UTF-8 on Mojo. So reading a text needs no conversion anywhere. Outside every offset and every column counts units of UTF-16, on each platform: in the rows of [part 11](11-interface.md), in `Program.site` and `Program.position`, and in the places that a caller gives. **Reason:** messages, the output of a target and the interface do not depend on the platform that runs the compiler, and editors count this way.
 

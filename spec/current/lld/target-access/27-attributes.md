@@ -46,7 +46,7 @@ A loop needs a marker that its target supports. No target supplies one.
 Report ATTR01 at a directive without a suitable subject, including a
 directive inside a function. There is no directive statement inside a class.
 
-The core markers `inline`, `align`, `cname`, `deprecated` and `native` belong to `lang:attributes` with `attr`. Bring them into scope by explicit or automatic import. Neither the parser nor a target supplies these names.
+The core markers `inline`, `align`, `packed`, `cname`, `deprecated` and `native` belong to `lang:attributes` with `attr`. Bring them into scope by explicit or automatic import. Neither the parser nor a target supplies these names.
 
 Each argument requests a marker. One last object can instead map names to
 markers or nonempty arrays of markers. A name denotes an explicit class
@@ -93,6 +93,7 @@ to its callers beyond the checked condition.
 | `native(facts)` | [Authored contract](../14-descriptions.md#authored-contracts). Resolve the marker and its subject with the other directives. Validate its literal data before checking the affected signatures. Consume it there without an emitted attribute. |
 | `inline` | Function or method. Request inlining. The optimizer decides which calls it can inline. |
 | `align(n)` | Class or record. Require a positive power of two in bytes fitting uint32. Native targets prove the alignment for each placement and stride. |
+| `packed(n)` | Value class with a Plain layout only. For a record, report ATTR02 and suggest a value class. Cap field alignment at n bytes. Require a constant positive power of two fitting uint32. [Packed storage](../details/01-wide-and-packed.md#3-packed-storage) fixes field placement and requires proof for every address-forming use. |
 | `cname(s)` | Single nongeneric function. Require a unique portable identifier. The target checks the calling convention and symbol availability. |
 | `deprecated(s)` | Declaration, member or parameter. Supply a message to tooling and the target's deprecation facility. |
 

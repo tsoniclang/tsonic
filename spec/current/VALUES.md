@@ -51,7 +51,7 @@ classify over/underflow against the requested format or report a resource error.
   an operator. This includes signs and parentheses. Nested choices resolve
   from the inside out. Two literal arms keep their usual defaults. Both
   arms must fit, even when the test is known.
-- Integer width W is 8, 16, 32 or 64. Signed range is −2^(W−1) through
+- Integer width W is 8, 16, 32, 64 or [128](lld/details/01-wide-and-packed.md#1-integer-domains). Signed range is −2^(W−1) through
   2^(W−1)−1, unsigned 0 through 2^W−1. Widths are fixed, never platform
   pointer widths. Exact integer magnitudes never take a binary64 detour.
 - `float16` is IEEE binary16 with five exponent bits and ten fraction bits.

@@ -131,7 +131,7 @@ list or claim one of its roles.
 
 | Kind and home module | Canonical spelling and meaning |
 | --- | --- |
-| `lang:numbers` | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `float16`, `bfloat16`, `float32`, `float64` |
+| `lang:numbers` | `int8`, `uint8`, `int16`, `uint16`, `int32`, `uint32`, `int64`, `uint64`, `int128`, `uint128`, `float16`, `bfloat16`, `float32`, `float64` |
 | `lang:ownership` | `mut`, `owned`, `borrow`, `origins`, `move`, `copy`, `replace`, `once` |
 | `lang:basics` | `char`, `is`, `Task`, `Error` |
 | `lang:collections` | `Slice`, `Map`, `Set` |
@@ -143,7 +143,7 @@ list or claim one of its roles.
 | `lang:arithmetic` | `checked`, `operators` with the members `add`, `subtract`, `multiply`, `divide`, `remainder` |
 | `lang:threads` | `Mutex`, `Atomic`, `Guard` (only for a checked [guard input](lld/14-descriptions.md#bounded-native-inputs)) |
 | `lang:unsafe` | `unsafe`, `Unsafe` |
-| [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `cname`, `deprecated`, `native` |
+| [`lang:attributes`](lld/target-access/27-attributes.md) | `attr`, `inline`, `align`, `packed`, `cname`, `deprecated`, `native` |
 | `lang:comptime` | `comptime`, `typefn`, `has`, `code` |
 | [`lang:ast`](lld/22-ast.md) | `ast`, `TypeReference`, `TypeAst`, `BasicType`, `ListType`, `ArrayType`, `MapType`, `UnionType`, `RecordType`, `ClassType`, `FieldAst`, `ConstructorAst`, `InputAst`, `FunctionAst`, `ExpressionAst`, `InputRead`, `FieldRead`, `WrittenValue`, `OperationAst` |
 | `lang:interop` | `Unknown` |
@@ -199,13 +199,13 @@ as in `attr(Table("users"), { name: Column("user_name") });`.
 Use the object for class members since a class body cannot contain a
 directive statement. Reject an absent or incompatible subject. A marker must apply to that
 function, class, record or named member. No target currently offers a loop marker.
-Import `attr`, `inline`, `align`, `cname`, `deprecated` and `native` from `lang:attributes`
+Import `attr`, `inline`, `align`, `packed`, `cname`, `deprecated` and `native` from `lang:attributes`
 or include that module in `autoImport`. Write `deprecated("message")` with a text. Library markers use
 ordinary target imports. A directive never runs. Reject a request whose
 observable effect the target cannot supply. JavaScript accepts `inline`
 and `align` without output, emits deprecation documentation and rejects
 `cname`. Native targets require the requested alignment. A directive
-cannot supply a language annotation or weaken a check.
+cannot supply a language annotation or weaken a check. [`attr(packed(n));`](lld/details/01-wide-and-packed.md#3-packed-storage) applies only to a value class. It lays out Plain fields in written order with field alignment capped at n bytes. Use `packed(1)` for no gaps between fields. Access a misaligned field by value. Taking a loan requires proof of alignment.
 
 Use [`native`](lld/14-descriptions.md#authored-contracts) on the declaration whose
 contract you supply. The compiler checks that contract when it reads the

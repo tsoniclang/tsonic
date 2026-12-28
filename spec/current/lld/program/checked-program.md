@@ -165,7 +165,7 @@ There are 36 operations and 84 possible built-in targets. Split has both destina
 Each alternative below is a tag. Arguments follow in parentheses. An id identifies one row of the indicated kind. A name, diagnostic message, feature or external id is text, never an extra tag. The names of alternatives are local to their production.
 
 ```text
-NumericDomain   = Int8 | Int16 | Int32 | Int64 | UInt8 | UInt16 | UInt32 | UInt64
+NumericDomain   = Int8 | Int16 | Int32 | Int64 | Int128 | UInt8 | UInt16 | UInt32 | UInt64 | UInt128
                 | Float16 | BFloat16 | Float32 | Float64
 NumericOperator = Add | Subtract | Multiply | Divide | Remainder | Power
                 | BitAnd | BitOr | BitXor | ShiftLeft | ShiftRight | ShiftRightUnsigned
@@ -183,7 +183,7 @@ Category        = Value | Owner | Handle
 OriginRole      = Acknowledged | Written | Transfer | ImplicitCopy | Temporary | Argument
                 | Receiver | Result | Closing | Condition | Omitted | Suspension
 AttributePlace  = Function | Class | Record | Method | Field | Constructor | Parameter
-CoreMarker      = inline | align | cname | deprecated
+CoreMarker      = inline | align | packed | cname | deprecated
 WriteEffect     = None | Contents | Replace
 Condition       = AboveMinimum | Residual(text)
 AllowedValue    = Text(text) | Number(decimalText) | Truth(boolean)
@@ -1083,7 +1083,7 @@ ClassForm    = (reference, category: Category?, compares, external?, device, enc
 Field        = (name, type, content, declaration: (origin,frozen,restricted)?)
 CleanupPart  = FieldPart(position,type) | ArmPart(type) | ElementsPart(type) | PayloadPart(type)
 Scalar       = (type, domain: NumericDomain | Boolean, bits: Bits)
-Bits         = (high: uint32, low: uint32)
+Bits         = (word0: uint32, word1: uint32, word2: uint32, word3: uint32)
 Text         = (value)
 Pattern      = (type, expression, flags)
 Absence      = (type)
@@ -1094,9 +1094,9 @@ Attribute    = (subject, place: AttributePlace, label, member, parameter?, site,
                 arguments: [(name, text or scalar, site)], core: CoreMarker?)
 ```
 
-Result origins identify a path in the result, the right conveyed, receiver or numbered input and whether the right is carried inside that input. Extent distinguishes an individual leaf, a common origin and a subtree. An input depth identifies the corresponding prefix where supplied. The result of each call instantiates these paths against its actual arguments. The receiver is input zero in the call. A result origin names the receiver separately and numbers the remaining inputs from zero. Attributes name the checked subject, including a member or parameter when present. A core marker is the corresponding recognized language attribute.
+Result origins identify a path in the result, the right conveyed, receiver or numbered input and whether the right is carried inside that input. Extent distinguishes an individual leaf, a common origin and a subtree. An input depth identifies the corresponding prefix where supplied. The result of each call instantiates these paths against its actual arguments. The receiver is input zero in the call. A result origin names the receiver separately and numbers the remaining inputs from zero. Attributes name the checked subject, including a member or parameter when present. A core marker is the corresponding recognized language attribute. Query `program.packed(type)` for the single [packed layout](../details/01-wide-and-packed.md#writer-facts-and-ownership) of a closed nominal value class by TypeId. It gives the byte cap, written field order, offsets, sizes and alignments, or null for an unpacked type. No assignment changes the layout.
 
-Bits give the two halves of a 64-bit pattern, high first. Read the low bits of the domain width as a two’s complement integer, unsigned integer or the selected floating format. A Boolean encodes false as zero and true as one.
+Bits give a [128-bit scalar pattern](../details/01-wide-and-packed.md#2-publication-and-abi), with bits 127–96 in `word0`, bits 95–64 in `word1`, bits 63–32 in `word2` and bits 31–0 in `word3`. Unused upper bits are zero. Read the low bits of the domain width as a two’s complement integer, unsigned integer or the selected floating format. A Boolean encodes false as zero and true as one.
 
 ```text
 ExternalRules = (id, described, effects, receiver: ParameterRule?, inputs: [ParameterRule],

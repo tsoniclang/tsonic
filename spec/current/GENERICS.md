@@ -105,8 +105,8 @@ union together with another bound (KIND01). A bound has no parentheses.
 9. The set of a method contains the set that the interface promises (IMPL02).
    Descriptions hold the set in a fixed order, and two forms of a module have
    the same set. A finding names the first member in that order for which
-   something is wrong. The order is `int8`, `int16`, `int32`, `int64`, `uint8`,
-   `uint16`, `uint32`, `uint64`, `float16`, `bfloat16`, `float32`, `float64`.
+   something is wrong. The order is `int8`, `int16`, `int32`, `int64`, `int128`, `uint8`,
+   `uint16`, `uint32`, `uint64`, `uint128`, `float16`, `bfloat16`, `float32`, `float64`.
 
 ### Interfaces as bounds
 
