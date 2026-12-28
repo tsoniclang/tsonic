@@ -123,3 +123,15 @@ The initial environment is a single ordered sequence of name=value
 entries acquired before user code. An unordered map cannot supply that
 order. Never change the process environment to implement per-executor
 changes. A worker inherits the parent's current values.
+
+### 3.1. Nonblocking calls
+
+Apply [the shared result rule](../common/LLD-network.md#10-shared-io-results).
+A direct managed progress result passes through unchanged. Socket APIs
+with no non-throwing equivalent retain the typed exception through the
+compiler's failure projection. Accept only publishes a newly configured
+socket. ReceiveFrom writes a SocketAddress and a bounded destination.
+Send on a connected socket or SendTo with a destination carries exactly
+one packet. Stream transfers return the precise count. Standard streams
+use the console adoption. Explicit file positions use RandomAccess with
+the same file handle and do not alter its offset. No span escapes a call.
