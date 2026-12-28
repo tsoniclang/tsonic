@@ -709,11 +709,10 @@ executor entry points are as follows.
   entry unwind without leaving an interest. Use the live reference input below.
 * handle() returns a copyable Wake for the executor to publish under
   its queue lock. Only wake(handle: Wake) may run off owner. Publish
-  work before signalling. No wake can see a ticket or take the lock
-  held over sleep. A separate short guard excludes writes during
-  retirement. Open the pair on first registration.
+  work before signalling. No wake can see a ticket. Hold no guard across sleep. A separate short guard excludes writes during
+  retirement. Open the pair on first registration or arm.
 * wait(timeout: int32, readyDepth: uint32) returns boolean. Run off
-  the queue lock on the owner. False means no poll, either no tickets
+  the queue lock on the owner. False means no poll, either nothing armed
   or one turn of budget used up. A nonzero timeout always bypasses
   the budget. True means recheck work and absolute deadlines under
   the queue lock. Grant the existing ready depth and newly signalled
@@ -795,3 +794,64 @@ use that same cell. The question never retains the child, the watch,
 a lease or an executor. No second list of endpoints. Verify both
 changes during a wait, two endpoints for one number, cancellation,
 and a nonpersistent wait kept alive by other work.
+
+### Rust and Mojo owner loop
+
+Follow shared part 9 §6 and part 0 for entry and final status. Keep
+Node and .NET scheduling. Keep the former native loops intact through
+comparison. No new runtime key. Bind ordinary private functions of
+common:executor/loop to generated Future or coroutine adapters.
+
+* One slot<Loop> per owner. Use a fresh nonzero increasing uint64 for
+  every task, wait, handler and timer. Refuse exhaustion. Invalidate
+  before ending. Keep frames, callback owners and errors on the owner.
+  enter(resume, end, main, independent) returns a task ticket. Resume
+  returns true on completion. End owns close and unread result cleanup.
+  Keep typed results in the adapter. Stop once at a safe boundary.
+  Queue at most one wake during execution. One main per executor.
+* port() returns a copyable Port after broker.arm opens the existing
+  pair. post(port, ticket) is the only operation off owner. Publish the
+  result first. Share only a guarded accepting bit and FIFO of ticket
+  numbers plus Wake. Swap the queue on admission. Signal outside the
+  lock only on transition from empty. Ignore stale and duplicate wakes.
+  Recheck this same queue under its lock before sleeping or retiring.
+* Use a FIFO for ready work and another for owned microtasks. Drain
+  microtasks including additions. Admit worker posts and due timers.
+  Use a binary heap ordered by absolute monotonic nanoseconds then
+  entry number. Cancel the exact entry. Poll via broker.wait(0, depth)
+  before one ready turn. Let the broker defer repeated immediate polls.
+  With no runnable work ask live questions. Include pending main and
+  independently awaited work, workers and referenced waits. A plain
+  background or handler carries no claim. Recheck after each callback.
+  With live work include even unreferenced deadlines. Round remaining
+  time up to milliseconds, clamp to int32 and pass -1 for no deadline.
+  Refuse a stalled main only when no work or producer remains.
+* Keep the optional live question and detach with each successful
+  registration. A task can have several independent waits. Register
+  synchronously. Queue the first signal even during registration but
+  dispatch it only after success. Invalidate a failed registration
+  without calling detach. A question failure competes as the first
+  outcome. Remove before detach and deliver once afterwards. A close
+  invalidates a queued signal. Keep the later cleanup failure.
+* run(offer) returns 0 or 1. The target supplies the listener and final
+  reporting sink. Offer errors from main, task and end as task errors,
+  and microtask and listener errors as ordinary errors. Never offer a
+  failed listener recursively. On acceptance resume the drain. On first
+  refusal latch status 1, end main before peers, then handlers. During
+  normal drain reconsider work started by an end. During failed close
+  end it without running. Repeat to quiescence. Stop admission under
+  the port lock, wake and retire subscriptions before broker shutdown.
+  Retire slots last. Hold no guard over any callback or blocking wait.
+
+### Waiting on the armed pair
+
+Arm only for the shared owner loop. Leave .NET unarmed when there are
+no interests. Take the interest table out for the duration of sleep.
+Keep the writer available during sleep. Time only the blocking call to
+descriptor.waitReady with clock.now(false), before draining or dispatch.
+Keep the accumulated nanoseconds for loop.idle. Never charge a zero
+poll. A failed armed wait must reach the executor even without tickets.
+No second pair, polling loop or timer service. Compare all suspension
+and shutdown traces. Exercise a post in the sleep gap, stale and repeat
+wakes, equal deadlines, stop inside a callback, microtask order, a
+throwing question, cleanup failure, reentrant end and listener failure.
