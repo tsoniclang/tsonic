@@ -63,7 +63,7 @@ export const modules = {
     "platform/vocabulary.ts": "TokenKind TypeKind",
     "project/collection.ts": "Collection",
     "project/descriptions.ts": "placeItems",
-    "project/input-data.ts": "AmbientInput ProjectInput",
+    "project/input-data.ts": "ProjectInput",
     "project/input.ts": "Admitted admitLimits",
     "project/places.ts": "Places",
     "project/project.ts": "Progress SourceProject",
