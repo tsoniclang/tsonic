@@ -113,6 +113,14 @@ Each thread that runs tasks has one `Loop`. Its address is in a variable of the 
 
 Read part 24 `startsTask` and `uses(constants, externals)` for loop dependencies, including releases and indirect calls. Mark links needing the loop, including synchronous registrations declared by a Rustdoc line `/// tsonic:loop`. Static cells need no context. Host wrappers install or reuse the thread-local loop before activation. A missing host context cannot introduce a program failure.
 
+In emit/adapters/entry.ts use this one answer from Layout.needsLoop
+for the startup check on an exported call. A waiting body is already
+a start in part 24. Use its waiting form only to choose the task
+representation. A body failure and a missing host loop are separate
+failure paths. Neither decides the other. Check a synchronous exported
+thread launch with no task start and an async export in the command
+tests. Preserve startup through a callback or release that can start work.
+
 ## 6. Closing
 
 The emitted future adapter is in the program crate. Expose

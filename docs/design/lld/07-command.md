@@ -390,10 +390,16 @@ then register the incoming callbacks with Layout and emit the driver.
 Configuration and dormant work alone introduce no driver. Never
 infer use from the number of exports or the signature of main.
 
-Use the same complete wrapper, including the broker idle entry, for
-a scalar library and an async main. Check absence of the private
+Use the same complete wrapper, including the broker idle entry and
+the five additional loop identities current, subscribe, cancel,
+microtask and uncaught, for a scalar library and an async main.
+Part 24 selects each additional entry under its own role. Use no
+name lookup in the writer. Keep all ten out of the public operations.
+Check absence of the private
 driver in the first output and presence in the second. A library
-never emits main.
+never emits main. In test/command/host-graph.test.mjs include a
+single foreign thread launch. With no task work reachable from it,
+check that the exported wrapper has no executor guard.
 
 ### Broker observation
 
