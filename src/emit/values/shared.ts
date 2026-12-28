@@ -11,6 +11,7 @@ import { intrinsicUInt8 } from "../../tree/intrinsic.js";
 import { operatorNotEqual } from "../../tree/operator.js";
 import { runtimeCall } from "../adapters/apply.js";
 import { binary, type ExpressionId, integer, invoke1, load, member, method0, method1, named, reference, typeValue } from "../frame/expression.js";
+import type { Link } from "../frame/link.js";
 import type { Frame } from "../frame/frame.js";
 import { input, inputType, plainCall } from "../slots/operand.js";
 import type { Source } from "../frame/source.js";
@@ -29,12 +30,16 @@ function made(frame: mut<Frame>, source: Source, operation: Call): ExpressionId 
     const result = operation.result;
     if (result === null) throw new Error("Expected a result for a resource constructor");
     const output = source.slot(result).type;
-    const type = valueType(frame.link, output);
-    const callee = typeValue(frame.link.tree, type);
-    const payload = source.program.types.argument(output, 0);
-    const cell = source.program.types.kind(output).same(kindShared) && frame.link.layout.sharedCell(source.program, payload);
-    const item = cell ? initialCell(frame.link, payload, value) : value;
-    return invoke1(frame.link.tree, callee, item);
+    return sharedOwner(frame.link, output, value);
+}
+
+export function sharedOwner(link: mut<Link>, output: TypeId, value: ExpressionId): ExpressionId {
+    const type = valueType(link, output);
+    const callee = typeValue(link.tree, type);
+    const payload = link.program.types.argument(output, 0);
+    const cell = link.program.types.kind(output).same(kindShared) && link.layout.sharedCell(link.program, payload);
+    const item = cell ? initialCell(link, payload, value) : value;
+    return invoke1(link.tree, callee, item);
 }
 
 function truths(source: Source, payload: TypeId): boolean { return source.program.types.kind(payload).same(kindBoolean); }

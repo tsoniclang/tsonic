@@ -4,7 +4,7 @@ import type { ExternalId } from "@core/storage/key";
 import { is, type mut, type uint32 } from "@platform/core";
 import { kindSequence, numeric } from "@types/domains/domains";
 import type { TypeId } from "@types/rows/type-rows";
-import { runtimeAnswers, runtimeFromnative, runtimeState } from "../../runtime/catalog.js";
+import { runtimeAnswers, runtimeFromnative } from "../../runtime/catalog.js";
 import { ArchiveLink, convertInt, convertNothing, convertUInt, type FunctionLink, RuntimeLink } from "../../selection/links.js";
 import { Binding } from "../../tree/binding.js";
 import { type Expression, Invoke, Member, Specialize } from "../../tree/expression.js";
@@ -13,11 +13,12 @@ import { Handler, Protect, Raise, type Statement } from "../../tree/statement.js
 import { nativeCount } from "../../layout/shape.js";
 import { CountName, type Type } from "../../tree/type.js";
 import { runtimeCall2, runtimeCalls } from "./apply.js";
-import { type ExpressionId, integer, invoke, invoke1, invoke2, load, method0, reference, take, typeValue } from "../frame/expression.js";
+import { type ExpressionId, integer, invoke, invoke1, method0, reference, take, typeValue } from "../frame/expression.js";
 import { literal } from "../frame/frame.js";
 import type { Link } from "../frame/link.js";
 import { valueType } from "../types/typing.js";
 
+import { executorState } from "./executor.js";
 import { archiveCall } from "./archive.js";
 import { runtimeExpression } from "./runtime.js";
 
@@ -41,16 +42,10 @@ function ofType(link: mut<Link>, type: Id<Type>, value: ExpressionId): Expressio
 
 // state[Counts](loop, 12)[]
 function stateOf(link: mut<Link>, loop: ExpressionId, row: FunctionLink, name: string): ExpressionId {
-    const position = link.layout.bits.behind() + link.names.functions.state(row.module, name);
-    const number = integer(link.tree, position);
+    const position = link.names.functions.state(row.module, name);
     const struct = link.library(row.module, name);
-    let types = new IdList<Type>();
-    types.append(link.plain(struct));
-    const run = link.tree.types.run(types);
-    const maker = link.runtime(runtimeState);
-    const callee = link.tree.expressions.add(new Specialize(maker, run));
-    const pointer = invoke2(link.tree, callee, loop, number);
-    return load(link.tree, pointer, true);
+    const type = link.plain(struct);
+    return executorState(link, loop, position, type);
 }
 
 // What is called: a function, a struct that is made, a method of an object, or a function of a struct.

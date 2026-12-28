@@ -19,6 +19,7 @@ import { binary, type ExpressionId, integer, invoke, invoke0, invoke1, invoke3, 
     reference, text, typeValue } from "../frame/expression.js";
 import type { Link } from "../frame/link.js";
 import { inputForm, loopParameter, valueType } from "../types/typing.js";
+import { executorSlot } from "./executor.js";
 import { runtimeCall, runtimeCall2 } from "./apply.js";
 
 function specialized(link: mut<Link>, module: string, name: string, element: Id<Type>): ExpressionId {
@@ -96,7 +97,7 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         parameters.append(link.tree.parameters.add(new Parameter(form.convention, name, form.type)));
         names.append(reference(link.tree, name));
     }
-    const fails = role === "pointer.heapAllocate";
+    const fails = role === "pointer.heapAllocate" || role === "loop.slot";
     if (fails) {
         const place = link.tree.bindings.add(new Binding("place"));
         const location = link.plain(intrinsicStaticString);
@@ -104,7 +105,9 @@ function adapter(link: mut<Link>, id: ExternalId, role: string): Id<Binding> {
         names.append(reference(link.tree, place));
     }
     let body = new IdList<Statement>();
-    if (role === "loop.idle" && loop !== null) {
+    if (role === "loop.slot" && loop !== null) {
+        executorSlot(link, id, loop, names.at(0), names.at(1), body);
+    } else if (role === "loop.idle" && loop !== null) {
         const start = runtimeCall(link, runtimeMeasureidle, loop);
         body.append(link.tree.addStatement(new Evaluate(start, true)));
         const now = runtimeCall(link, runtimeIdletime, loop);
@@ -146,6 +149,6 @@ export function localCall(link: mut<Link>, loop: ExpressionId | null, id: Extern
         inputs.append(loop);
     }
     for (let i: uint32 = 0; i < given.count(); i += 1) inputs.append(given.at(i));
-    if (role === "pointer.heapAllocate") inputs.append(place);
+    if (role === "pointer.heapAllocate" || role === "loop.slot") inputs.append(place);
     return invoke(link.tree, callee, inputs);
 }

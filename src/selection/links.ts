@@ -88,6 +88,7 @@ export class ArchiveLink implements ImplicitlyCopyable {
 
 function operation(role: string): RuntimeLink | null {
     if (role === "failure.host") return new RuntimeLink(role, new Needs(true, false, null));
+    if (role === "loop.slot") return new RuntimeLink(role, new Needs(true, true, null));
     if (role === "pointer.heapAllocate") return new RuntimeLink(role, new Needs(true, false, null));
     if (role === "loop.idle") return new RuntimeLink(role, new Needs(false, true, null));
     if (role === "diagnostics.stack" || role === "pointer.freeBlock" || role === "pointer.copyPrefix") return new RuntimeLink(role, nothing);
@@ -363,6 +364,10 @@ export class FunctionLinks {
         const selected = operation(role);
         if (selected === null) return concat("No Mojo runtime operation for ", role);
         if (role === "failure.host") this.host = id;
+        if (role === "loop.slot") {
+            const payload = program.types.argument(program.external(id).signature.result, 0);
+            this.states.intern(concat("@slot.", decimal(payload.position)));
+        }
         this.add(id, selected);
         return null;
     }
