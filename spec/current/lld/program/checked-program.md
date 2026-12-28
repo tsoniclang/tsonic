@@ -841,7 +841,7 @@ An answer marked **may** includes every possible case. An answer marked **must**
 
     Effect = NeverFails | ReleaseFailureOnly | WrittenFailurePossible
     Access = PassingMode
-    Support { at: PlaceId, backing: PlaceId, access: Access, parent: SupportId?,
+    Support { at: PlaceId, backing: PlaceId, access: Access, grant: OperationId?, parent: SupportId?,
               through: Run<Step>, needsParent: boolean }
     LivePlace { place: PlaceId, owner: boolean, parts: RemainingPartsId?,
                 supports: Run<SupportId>, indices: Run<SlotId>,
@@ -881,6 +881,8 @@ An answer marked **may** includes every possible case. An answer marked **must**
 | `prefix(write): Run<Prefix>` | exact links, must permission | The construction and prefix reads reaching this Write, as defined below. Empty if none. |
 
 A returning Leave with a value has one Take of the prepared result slot, in the slot's mode, with recipient None. This is the handoff to the pending return. Keep the slot occupied for delivery or for a separate Lose on a displaced return. A void return has no use.
+
+**Producer of a right.** Publish `Support.grant` from that very link of the verified chain. Null denotes a supplied right. Otherwise it identifies the reached Borrow, Pin or result-producing Call of this body that supplied this link. Check the id and operation kind on publication. A call keeps its own identity even when the ultimate backing is one of its inputs. Preserve all the chains of a use, including those of an operand being returned and the supports of a live place. Neither a selected caller nor a return origin alone identifies a position chosen within the callee. Follow [the actual projection](../24-native-targets.md#7-what-lives-across-a-suspension).
 
 An operation or action that names a place has first one Read for each index or key operand of its steps, in the order of the steps, and then the use of the place itself. In `xs[next()] = part()` the Write has Read of the saved index, Take of the part and Put of `xs[i]`. The root of the place is part of that last subject and has no use of its own. The support says which loan the path goes through. A target reads the root and the steps from the place row to write the path, and never to find an access.
 
