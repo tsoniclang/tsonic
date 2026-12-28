@@ -49,23 +49,31 @@ Applications use [`common:threads`](../common/README.md#running-work-on-another-
 
 ## Scoped work, conditions and storage
 
-Publish the Group, scope, Condition and condition declarations in
-platform:threads. Use the bounded input contracts in shared part 14 §4.
-Use ordinary
-native module and export bindings. The scope body has a fresh region.
-Group.spawn takes an owned job in its receiver region. Retain every
-borrow through join and refuse a reached launch without a worker ABI.
-The condition factory binds the mutex identity. Only wait receives
-the exclusive guard. It cannot carry a surviving payload loan. Signal
-operations notify only current waiters. No raw unlock is public.
+Use the bounded inputs in shared part 14 §4. The writer refuses a
+reachable start, submit, scope, spawn or join. The provider supplies
+no parallel operations. On the single executing thread, Lock.enter
+returns false on reentry. A WaitSet remembers the first lock. A wait
+with another lock returns false. No other execution could notify a
+blocked waiter, so report this at wait with the grant still held.
+Notifications have no current waiter and save no signal.
 
 Follow [the common slot and channel contract](../common/LLD-channels.md).
-Expose process, thread and executor constants with the three slot
-overloads in platform:loop. Bind process.slot, thread.slot and loop.slot
-by checked role. Never equate an isolate with the whole process. Refuse
-an unavailable lifetime, scoped parallel start or blocking wait only at
-a reached use. A single executor uses local task completion for channel
-notifications. The async path must not reach a blocking call.
+Use one map of uint32 keys per scope. The selectors choose reserveProcess,
+reserveThread and reserveExecutor. The last takes the caller executor
+after the selector and key. Executor.enter passes that executor to the
+owned body. The common driver drains work. Release each owned callback
+in a finally block. No global current executor or second event loop is
+needed. Process entries live until exit. Process storage requires one
+isolate for the program. Never substitute isolate state for shared state
+between workers.
+
+Claim a vacant key before running its factory. Reject recursive entry.
+Release of the unpublished reservation removes its claim for retry.
+Publication keeps the allocation identity. Link thread and executor
+entries in publication order, including nested initializers. On close
+or endthread, close admission first and remove each entry before
+calling its end in reverse publication order. Run all ends and propagate
+the last escaping failure. Closing one executor leaves thread slots live.
 
 ## Machine boundary
 
