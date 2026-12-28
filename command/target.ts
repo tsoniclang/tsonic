@@ -13,7 +13,7 @@ import { Question } from "@command/project/question";
 import { Fields } from "@command/settings/fields";
 import { installed } from "@command/package/npm";
 import { Installed, Target } from "@command/target";
-import { arch, platform } from "node:os";
+import { arch, platform } from "node:process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createOptions, selectName } from "../src/index";
