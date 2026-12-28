@@ -88,8 +88,34 @@ in checked order. Preserve the existing failure route. Storage.End,
 Clear and the shrinking part of Resize use the same end and the same
 caller after detaching elements. Growth takes the clone body's demand
 independently. Do not store an executor in an owner or reconstruct one
-from thread state. Recursive and erased ends require the same input
-through their runtime contract before those forms can be selected.
+from thread state.
+
+### 2.1. Release with a caller
+
+Use ReleaseWith<E>::release_with(self, &E) and
+TryReleaseWith<E>::try_release_with(self, &E) only when the closed
+release needs the selected executor E. An ordinary end still uses
+Release or TryRelease. A demanding parent can have ordinary children.
+Keep their calls ordinary. An infallible parent must still visit every
+child. A fallible parent retains the last escaping failure.
+
+Keep one typed work stack for recursive ends. Parameterize Step, Steps
+and its work entries on the caller argument, defaulting to the empty
+tuple. Plain Step and release_steps keep their signatures and work entry
+layout. The second form Step<&E> receives Steps<&E> with the borrow
+passed to release_steps_with. The stack carries that argument once for
+the walk. Work entries keep only the existing address, cursor and typed
+operation. A step passes the borrowed executor to hooks and demanding
+children. Retain each allocation until the last queued child finishes.
+This preserves address validity, order and bounded call depth without
+a second walker, per-element allocation or thread-local state.
+
+For an erased callable the invocation signature follows needsExecutorValue
+and the end signature follows needsExecutorRelease independently. Pass
+the end argument through the erased owner to the concrete captured
+environment. Forward it to demanding captures only. Apply the same
+rule at an interface end. A plain supplier of a demanding signature
+ignores the extra argument. No owner stores a caller borrow.
 Only the described receiver callback of Executor.enter substitutes its
 receiver, once, synchronously on this thread. A fresh job already
 contains its selected wrapper. Transfer it without capturing the caller.
