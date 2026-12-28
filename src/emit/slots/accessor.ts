@@ -1,5 +1,5 @@
 import { type Expression, type Operand, Invoke, Member, Reference } from "../../tree/expression.js";
-import { Assign, Cleanup, End, Line, ReleaseValue, Return, SelectCase, type Statement, Storage, StorageEnd, Try, Unreachable } from "../../tree/statement.js";
+import { Assign, If, Line, ReleaseValue, Return, SelectCase, type Statement, Storage, Try, Unreachable } from "../../tree/statement.js";
 import type { Routine } from "../../tree/routine.js";
 import type { Tree } from "../../tree/tree.js";
 
@@ -14,14 +14,14 @@ function readsPayload(row: Routine): boolean {
     let result: uint32 | null = null;
     let released = false;
     let returned = false;
-    for (const item of row.statements) {
-        if (is<Line | Storage | End | Unreachable>(item)) continue;
+    for (const item of row.nodes) {
+        if (is<Line | Unreachable>(item)) continue;
         // A region may put its input release in a finally after the return.
         // Permit only the selector for that cleanup, never a user branch.
         if (is<Try>(item) && item.reset !== null && item.operation === null && item.handler === null) continue;
-        if (is<Cleanup>(item) && item.operation === null) continue;
+        if (is<If>(item) && is<SelectCase>(item.test)) continue;
         if (is<SelectCase>(item) && (!item.test || returned)) continue;
-        if (is<StorageEnd>(item)) {
+        if (is<Storage>(item)) {
             if (item.slots.count !== 1 || item.slots[0] !== input) return false;
         } else if (is<Assign>(item)) {
             const target: borrow<Reference | null> = item.target;
@@ -47,7 +47,7 @@ function readsPayload(row: Routine): boolean {
     return returned && released;
 }
 
-// append has already placed the adjacent retain at its checked single take.
+// Require a single retained input to a proven payload reader.
 function projection(invoke: Expression, methods: Set<uint32>): Reference | null {
     if (!is<Invoke>(invoke) || !invoke.direct || invoke.native || invoke.slot !== null || invoke.callee !== null ||
         invoke.arguments.count !== 1 || !methods.has(invoke.method)) return null;
@@ -67,8 +67,8 @@ function combine(row: mut<Statement>, methods: Set<uint32>): void {
 }
 
 function fold(row: mut<Routine>, methods: Set<uint32>): void {
-    for (let i: uint32 = 0; i < row.statements.count; i += 1) {
-        combine(row.statements[i], methods);
+    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+        combine(row.nodes[i], methods);
     }
 }
 

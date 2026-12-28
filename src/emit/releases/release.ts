@@ -6,11 +6,11 @@ import { ClosingBody, Raising, Value } from "@core/bodies/ways";
 import type { ScopeId } from "@core/storage/marks";
 import { Call } from "@core/operations/call";
 import { call } from "../operations/call.js";
-import { append, forwardStore } from "../slots/append.js";
+import { emitValue } from "../slots/placement.js";
 import { Write } from "@core/operations/transfer";
 import { Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
-import { Else, End, IfFlag, IfReleaseFailed, Propagate, RememberFailure } from "../../tree/statement.js";
+import { If, IfFlag, IfReleaseFailed, Propagate, RememberFailure } from "../../tree/statement.js";
 import type { Plan } from "../slots/plan.js";
 import { placeValue } from "../values/place.js";
 import { transfer } from "../operations/transfer.js";
@@ -41,7 +41,7 @@ function remaining(plan: Plan, work: EndRemaining, routine: mut<Routine>): void 
         let step = call(plan.shapes, rows, op, routine, plan.choices);
         if (step === null) throw new Error("Missing detached collection operation");
         step.collect = routine.collecting;
-        append(plan, live.bounds, routine, move(step));
+        emitValue(plan, live.bounds, routine, move(step));
     }
 }
 
@@ -63,16 +63,16 @@ function workAt(plan: Plan, id: ActionId, replace: StartId | null, routine: mut<
             stepRelease(steps, result.type, new Reference(result.slot.position), routine, null);
         }
     } else if (is<Install>(work)) {
+        if (plan.placement.stores.has(work.write.position)) return;
         if (plan.prefixes.install(plan.shapes, plan.code, work, routine)) return;
         const write = plan.code.body.row(work.write).operation;
         if (!is<Write>(write)) throw new Error("Install must name a write");
-        let item = transfer(plan.shapes, plan.code, work.write, write);
+        let item = transfer(plan.shapes, plan.code, work.write, write, null);
         if (item === null) throw new Error("Missing installation address");
         if (replace !== null && is<FirstStore>(plan.code.replaced(replace))) {
-            if (forwardStore(plan, work.write, routine, item)) return;
             item.install = false;
         }
-        routine.statements.add(move(item));
+        routine.add(move(item));
     } else throw new Error("Select needs two action arms");
 }
 
@@ -177,17 +177,17 @@ function failedEnd(plan: Plan, handler: ScopeId | null, at: StartId, suffix: Suf
     if (suffix !== null) {
         if (!suffix.separate) return;
         routine.savesFailure = true;
-        routine.statements.add(new RememberFailure());
-    } else routine.statements.add(new IfReleaseFailed(at.position, false));
+        routine.conditional(new RememberFailure());
+    } else routine.conditional(new IfReleaseFailed(at.position, false));
     on(plan, at, routine);
     selectCases(plan, at, routine, handler);
     if (suffix === null) {
         const route = routeOf(plan, at);
         depart(plan.code, route, false, routine);
         release(plan, handler, plan.code.route(route).first, protectedTail(plan, at, handler), routine);
-        routine.statements.add(new Propagate(at.position));
+        routine.add(new Propagate(at.position));
     }
-    routine.statements.add(new End());
+    routine.leave();
 }
 
 export function release(plan: Plan, site: ScopeId | StartId | null, first: ActionId | null, after: ActionId | null, routine: mut<Routine>): void {
@@ -207,16 +207,20 @@ export function release(plan: Plan, site: ScopeId | StartId | null, first: Actio
         if (is<Select>(work)) {
             on(plan, id, routine);
             if (!needed) continue;
-            routine.statements.add(new IfFlag(work.flag.position));
+            const yes = routine.child();
+            const no = routine.child();
+            routine.add(new If(new IfFlag(work.flag.position), yes, no));
+            routine.enter(yes);
             release(plan, site, work.yes, null, routine);
-            routine.statements.add(new Else());
+            routine.leave();
+            routine.enter(no);
             release(plan, site, work.no, null, routine);
-            routine.statements.add(new End());
+            routine.leave();
             continue;
         }
         const guard = is<RunEnd>(work) ? plan.code.release(work.step).when : null;
         if (is<ByFlag>(guard) && !needed && plan.projection.changes(id).count() === 0) continue;
-        if (is<ByFlag>(guard)) routine.statements.add(new IfFlag(guard.flag.position));
+        if (is<ByFlag>(guard)) routine.conditional(new IfFlag(guard.flag.position));
         on(plan, id, routine);
         // The detach and the mutation share one instruction, even for plain elements.
         if (needed || (is<EndRemaining>(work) && is<Range>(plan.code.remaining(work.parts).live))) {
@@ -224,13 +228,13 @@ export function release(plan: Plan, site: ScopeId | StartId | null, first: Actio
             workAt(plan, id, replace, routine);
             if (plan.projection.fails(id)) failedEnd(plan, handler, failure(plan, id), sharing ? suffix : null, routine);
         }
-        if (is<ByFlag>(guard)) routine.statements.add(new End());
+        if (is<ByFlag>(guard)) routine.leave();
     }
     if (suffix !== null) {
         const at = suffix.failed;
-        routine.statements.add(new IfReleaseFailed(at.position, suffix.separate));
+        routine.conditional(new IfReleaseFailed(at.position, suffix.separate));
         depart(plan.code, routeOf(plan, at), false, routine);
-        routine.statements.add(new Propagate(at.position));
-        routine.statements.add(new End());
+        routine.add(new Propagate(at.position));
+        routine.leave();
     }
 }

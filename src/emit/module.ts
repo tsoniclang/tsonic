@@ -5,7 +5,6 @@ import { className } from "../layout/platform.js";
 import { SlotAccess } from "@program/reads/slot-access";
 import { rowAt, rowCount } from "@platform/list";
 import { consumers } from "./control/iteration.js";
-import { branches } from "./control/branches.js";
 import { places } from "./slots/places.js";
 import { internal } from "../selection/diagnostic.js";
 import type { Adapter } from "../tree/binding.js";
@@ -15,7 +14,7 @@ import { kindVoid, kindNever } from "@types/domains/domains";
 import { Type } from "../tree/type.js";
 import { selectReady } from "./control/ready.js";
 import { plainType } from "../layout/shape.js";
-import { directIterator, frameSlots, nativeIterator, nativeMoves } from "./control/suspend.js";
+import { directIterator, frameSlots, nativeMoves } from "./control/suspend.js";
 import { stepped } from "./releases/stepped.js";
 import { constants, lentConstants } from "./values/constant.js";
 import { resultType } from "../layout/loan.js";
@@ -112,13 +111,12 @@ function instanceBody(program: Program, layout: Layout, instance: Instance | Clo
     if (refused !== null) return refused;
     const access = new SlotAccess(plan.code);
     places(access, routine);
-    branches(plan, access, routine);
     if (routine.outcome !== null) frameSlots(plan, routine);
     if (instance.form.yields) {
         if (instance.form.waits) {
             const item = plainType(program.types.kind(program.types.argument(instance.signature.result, 0)));
             if (item !== null && item.scalar) nativeMoves(routine);
-        } else routine.iterator = nativeIterator(routine);
+        } else routine.iterator = !routine.caughtYield;
         routine.directIterator = !routine.asyncIterator && directIterator(routine);
     }
     return null;
@@ -184,7 +182,7 @@ function instanceEntry(row: Routine, id: uint32): boolean {
     if (row.symbol !== null || row.captures.count !== 0 || row.kept.has(id) || input.type.storage() ||
         row.result.address || row.result.storage() || row.outcome !== null || row.cells.count !== 0) return false;
     if (!row.constructs && input.mode.isEmpty) return false;
-    for (const item of row.statements) {
+    for (const item of row.nodes) {
         if (is<Assign>(item) && is<Invoke>(item.value) && (!item.value.direct || item.value.native)) return false;
     }
     return true;

@@ -1,3 +1,6 @@
+import type { Chain } from "@program/reads/chain";
+import type { TypeRow } from "@types/rows/type-rows";
+import { operand } from "./slots/operand.js";
 import { internal } from "../selection/diagnostic.js";
 import { bindRead } from "./slots/lending.js";
 import { Produce } from "@core/operations/control";
@@ -8,7 +11,7 @@ import type { Body } from "@core/bodies/body";
 import type { Verified } from "@core/bodies/verified";
 import { countText, joinText } from "./values/text.js";
 import { Pin, Unpin } from "@core/operations/transfer";
-import { openStorage, closeStorage } from "./releases/ending.js";
+import { openStorage } from "./releases/ending.js";
 import { array } from "./values/array.js";
 import { bound, split } from "./operations/list.js";
 import { Split } from "@core/operations/split";
@@ -23,8 +26,8 @@ import type { OperationId, Operation, OperationRow } from "@core/operations/oper
 import type { Block } from "@core/storage/block";
 import type { Program } from "@program/rows/program";
 import { Refusal, siteOf } from "@program/targets/refusal";
-import type { Routine } from "../tree/routine.js";
-import { Return, Try, Catch, Guard, Finalize, Resume, Raise, Unreachable, Else, End, If, Goto, Label, loopTest, loopStep, loopDone, giveResult } from "../tree/statement.js";
+import { LoopScope, type Routine } from "../tree/routine.js";
+import { Case, Switch, Return, Try, Guard, Raise, Unreachable, If, Label, Loop as While, giveResult } from "../tree/statement.js";
 import { Id } from "@base/identity/id";
 import type { Slot } from "@core/storage/slot";
 import { UnpackList, Unpack } from "@core/operations/parts";
@@ -33,13 +36,14 @@ import { rootScope, type ScopeId } from "@core/storage/marks";
 import { wayEnded, wayCompleted, wayLeft, wayYes, wayNo } from "@core/bodies/edge";
 import type { Plan } from "./slots/plan.js";
 import { Frame } from "./frame/frame.js";
-import { append, location } from "./slots/append.js";
+import { emitValue, location, predicate } from "./slots/placement.js";
+import { known, condition, cases, caseValue } from "./control/control.js";
 import { declare } from "./releases/flags.js";
-import { before, closeFailure, edge, handler, enter, openFailure, protects } from "./releases/handler.js";
+import { before, edge, handler, enter, openFailure, protects } from "./releases/handler.js";
 import { ReceiveItem } from "../tree/statement.js";
 import { call } from "./operations/call.js";
 import { transfer } from "./operations/transfer.js";
-import { operand } from "./slots/operand.js";
+
 
 function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: boolean): Refusal | null {
     const program: borrow<Program> = frame.plan.program;
@@ -48,51 +52,116 @@ function write(id: OperationId, routine: mut<Routine>, frame: Frame, guarded: bo
     const operation: borrow<Operation> = row.operation;
     if (is<Complete>(operation) || is<Pin>(operation) || is<Unpin>(operation)) return null;
     const rows: borrow<Body> = code.body;
-    routine.statements.add(location(frame.plan, id));
+    routine.add(location(frame.plan, id));
     if (is<Scope>(operation)) return scope(frame.plan, operation.mark, operation.body, routine);
-    if (is<Choose>(operation)) {
-        const other = operation.no;
-        const test = operand(frame.plan.shapes, rows, operation.test);
-        if (test === null) return internal("branch operand", siteOf(program, row.origin));
-        append(frame.plan, id, routine, new If(move(test)));
-        edge(frame, id, wayYes, routine);
-        const yes = writeStatements(frame, operation.yes, frame.plan.outline.inside(id), routine);
-        if (yes !== null) return yes;
-        const alternative = routine.statements.count;
-        routine.statements.add(new Else());
-        edge(frame, id, wayNo, routine);
-        const no = writeStatements(frame, other, frame.plan.outline.inside(id) + (1), routine);
-        if (routine.statements.count === alternative + 1) routine.statements.pop();
-        routine.statements.add(new End());
-        return no;
-    }
+    if (is<Choose>(operation)) return choose(frame, id, operation, routine);
     if (is<Advance>(operation)) return advance(frame, id, operation, routine, guarded);
-    if (is<Loop>(operation)) {
-        begin(frame.plan, id, routine);
-        const next = operation.step;
-        const loop = operation.mark.position;
-        routine.loops.set(loop, id.position);
-        routine.statements.add(new Label(loop, loopTest));
-        const body = writeStatements(frame, operation.body, frame.plan.outline.inside(id), routine);
-        if (body !== null) return body;
-        routine.statements.add(new Label(loop, loopStep));
-        const step = writeStatements(frame, next, frame.plan.outline.inside(id) + (1), routine);
-        routine.statements.add(new Goto(new Label(loop, loopTest)));
-        routine.statements.add(new Label(loop, loopDone));
-        return step;
-    }
+    if (is<Loop>(operation)) return repeat(frame, id, operation, routine);
     if (is<Leave>(operation)) {
         edge(frame, id, wayLeft, routine);
         const exit = operation.exit;
         if (is<ThrowExit>(exit)) {
             const error = exit.error;
             if (!is<Id<Slot>>(error)) return internal("constant error", siteOf(program, row.origin));
-            routine.statements.add(new Raise(error.position));
+            routine.add(new Raise(error.position));
         }
         return null;
     }
     if (is<Protect>(operation)) return protect(id, routine, frame);
     return data(id, routine, frame);
+}
+
+function choose(frame: Frame, id: OperationId, operation: Choose, routine: mut<Routine>): Refusal | null {
+    const choices = cases(frame.plan, id);
+    if (choices !== null) return dispatch(frame, choices, routine);
+    const test = predicate(frame.plan, id, operation);
+    if (test === null) return internal("branch operand", siteOf(frame.plan.program, frame.plan.code.body.row(id).origin));
+    const selected = known(test);
+    const first = frame.plan.outline.inside(id);
+    if (selected !== null) {
+        edge(frame, id, selected ? wayYes : wayNo, routine);
+        return selected ? writeStatements(frame, operation.yes, first, routine)
+            : writeStatements(frame, operation.no, first + 1, routine);
+    }
+    const yes = routine.child();
+    const no = routine.child();
+    routine.enter(yes);
+    edge(frame, id, wayYes, routine);
+    const positive = writeStatements(frame, operation.yes, first, routine);
+    if (positive !== null) return positive;
+    routine.leave();
+    routine.enter(no);
+    edge(frame, id, wayNo, routine);
+    const negative = writeStatements(frame, operation.no, first + 1, routine);
+    if (negative !== null) return negative;
+    routine.leave();
+    const hasYes = routine.blocks[yes].work;
+    const hasNo = routine.blocks[no].work;
+    if (!hasYes && !hasNo) return null;
+    let branch = new If(move(test), hasYes ? yes : no, hasYes && hasNo ? no : null);
+    branch.invert = !hasYes;
+    routine.add(move(branch));
+    return null;
+}
+
+function dispatch(frame: Frame, choices: Chain, routine: mut<Routine>): Refusal | null {
+    const first = choices.at(0);
+    const subject = operand(frame.plan.shapes, frame.plan.code.body, first.value);
+    if (subject === null) return internal("switch operand", siteOf(frame.plan.program, frame.plan.code.body.row(first.test).origin));
+    const otherwise = routine.child();
+    let result = new Switch(move(subject), is<Id<TypeRow>>(first.key), otherwise);
+    routine.switches += 1;
+    for (let i: uint32 = 0; i < choices.count(); i += 1) {
+        const arm = choices.at(i);
+        const body = routine.child();
+        result.arms.add(new Case(caseValue(frame.plan, arm), body));
+        routine.enter(body);
+        edge(frame, arm.choice, wayYes, routine);
+        const invalid = writeStatements(frame, arm.body, frame.plan.outline.inside(arm.choice), routine);
+        if (invalid !== null) return invalid;
+        routine.leave();
+    }
+    const last = choices.at(choices.count() - 1).choice;
+    routine.enter(otherwise);
+    edge(frame, last, wayNo, routine);
+    const bad = writeStatements(frame, choices.otherwise, frame.plan.outline.inside(last) + 1, routine);
+    if (bad !== null) return bad;
+    routine.leave();
+    routine.switches -= 1;
+    routine.add(move(result));
+    return null;
+}
+
+function repeat(frame: Frame, id: OperationId, operation: Loop, routine: mut<Routine>): Refusal | null {
+    begin(frame.plan, id, routine);
+    const mark = operation.mark.position;
+    const first = frame.plan.outline.inside(id);
+    const header = condition(frame.plan, id);
+    const after = header !== null && header.after;
+    const body = routine.child();
+    const step = routine.child();
+    const start: uint32 = header !== null && !after ? 1 : 0;
+    const end = after ? operation.step.count - 1 : operation.step.count;
+    const index = routine.loops.count;
+    routine.loops.add(new LoopScope(mark, end !== 0, routine.switches));
+    routine.enter(body);
+    const refused = start === 0 ? writeStatements(frame, operation.body, first, routine) :
+        blockPart(frame, operation.body, start, operation.body.count, routine);
+    if (refused !== null) return refused;
+    routine.leave();
+    routine.loops[index].stepping = true;
+    routine.enter(step);
+    const bad = after ? blockPart(frame, operation.step, 0, end, routine) :
+        writeStatements(frame, operation.step, first + 1, routine);
+    if (bad !== null) return bad;
+    routine.leave();
+    routine.loops.pop();
+    if (header === null) routine.add(new While(mark, body, step, false, null));
+    else {
+        const { test } = move(header);
+        routine.add(new While(mark, body, step, after, move(test)));
+    }
+    return null;
 }
 
 function advance(frame: Frame, id: OperationId, operation: Advance, routine: mut<Routine>, guarded: boolean): Refusal | null {
@@ -102,10 +171,15 @@ function advance(frame: Frame, id: OperationId, operation: Advance, routine: mut
     edge(frame, id, wayEnded, routine);
     const refused = writeStatements(frame, operation.end, frame.plan.outline.inside(id), routine);
     if (refused !== null) return refused;
-    routine.statements.add(new End());
+    routine.leave();
     if (!is<Produce>(item)) return null;
     const result = item.value.position;
-    routine.statements.add(new ReceiveItem(operation.source.position, result, routine.slots[result].type.storage(), item.waits, routine.relays.has(id.position)));
+    let site = routine.makers.get(id.position);
+    if (site !== null) {
+        site.delivery = routine.nodes.count;
+        routine.makers.set(id.position, site);
+    }
+    routine.add(new ReceiveItem(operation.source.position, result, routine.slots[result].type.storage(), item.waits, routine.relays.has(id.position)));
     return null;
 }
 
@@ -120,7 +194,7 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         // All inputs have already been evaluated. The closed program has
         // no possible receiver and thus no callable signature to invent.
         if (is<Id<Slot>>(receiver) && !frame.plan.choices.available(rows.slot(receiver).type.position)) {
-            routine.statements.add(new Unreachable());
+            routine.add(new Unreachable());
             return null;
         }
     }
@@ -160,17 +234,16 @@ function data(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal | n
         : is<Bound>(operation) ? bound(frame.plan.shapes, rows, operation)
         : is<Call>(operation) ? call(frame.plan.shapes, rows, operation, routine, frame.plan.choices)
         : is<Join>(operation) ? joinText(frame.plan.shapes, rows, operation, frame.plan.prefixes.skipFirst.has(id.position))
-        : transfer(frame.plan.shapes, frame.plan.code, id, operation);
+        : transfer(frame.plan.shapes, frame.plan.code, id, operation, frame.plan.placement.copies);
     if (result === null) return internal(is<Call>(operation) ? "call target or arguments" : "operation or place representation", siteOf(program, row.origin));
     bindRead(result, routine);
-    append(frame.plan, id, routine, move(result));
+    emitValue(frame.plan, id, routine, move(result));
     return null;
 }
 
 export function scope(plan: Plan, mark: ScopeId, block: Block, routine: mut<Routine>): Refusal | null {
     const frame = new Frame(plan, mark);
     declare(frame.plan, mark, routine);
-    const first = routine.statements.count;
     const storage = openStorage(routine, mark.position);
     const region = frame.plan.projection.region(mark);
     if (region !== null && protects(plan, mark, region, block.count, routine)) routine.selectors.add(mark.position);
@@ -181,28 +254,36 @@ export function scope(plan: Plan, mark: ScopeId, block: Block, routine: mut<Rout
     } else {
         const prior = blockPart(frame, block, 0, region.first, routine);
         if (prior !== null) return prior;
-        let start = new Try(null);
+        const body = routine.child();
+        const cleanup = routine.child();
+        let start = new Try(body, cleanup, null);
         start.reset = mark.position;
-        routine.statements.add(start);
+        routine.add(start);
+        routine.enter(body);
         if (block.count === 0) enter(frame, region.block.position, routine);
         const inside = blockPart(frame, block, region.first, region.after, routine);
         if (inside !== null) return inside;
+        routine.leave();
+        routine.enter(cleanup);
         handler(frame, mark, region, routine);
+        routine.leave();
         const after = blockPart(frame, block, region.after, block.count, routine);
         if (after !== null) return after;
     }
     if (mark.same(rootScope()) && routine.returns.count !== 0) {
-        routine.statements.add(new Unreachable());
-        for (const slot of routine.returns) {
-            routine.statements.add(new Label(slot, giveResult));
-            routine.statements.add(new Return(slot));
+        routine.add(new Unreachable());
+        for (let slot: uint32 = 0; slot < routine.slots.count; slot += 1) {
+            if (!routine.returns.has(slot)) continue;
+            routine.add(new Label(slot, giveResult));
+            routine.add(new Return(slot));
         }
     }
-    if (storage) closeStorage(routine, mark.position, first);
+    if (storage) routine.leave();
     return null;
 }
 
 function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routine: mut<Routine>): Refusal | null {
+    const parent = routine.current;
     for (let i = first; i < end; i += 1) {
         const id = frame.plan.code.body.operation(block, i);
         if (!frame.plan.code.reached(id)) continue;
@@ -215,23 +296,22 @@ function blockPart(frame: Frame, block: Block, first: uint32, end: uint32, routi
         }
         const completes = frame.plan.code.completes(id);
         const leaves = is<Leave>(frame.plan.code.body.row(id).operation);
-        const start = routine.statements.count;
-        let failure = openFailure(frame, id, routine);
+        const failure = openFailure(frame, id, routine);
         frame.plan.prefixes.prepare(frame.plan.shapes, frame.plan.code, id, routine);
         const installed = before(frame, id, routine);
-        if (!installed && !frame.plan.nesting.spares(id)) {
-            const invalid = write(id, routine, frame, failure !== null);
+        if (!installed && !frame.plan.nesting.spares(id) && !frame.plan.placement.inside.has(id.position)) {
+            const invalid = write(id, routine, frame, failure);
             if (invalid !== null) return invalid;
         }
-        const after = routine.statements.count;
-        if (failure !== null) closeFailure(id, failure, routine);
-        if (routine.makers.count !== 0) round(routine, id, start, after);
+        if (failure) routine.leave();
+        if (routine.makers.count !== 0) round(routine, id);
         if (!completes) {
-            if (!leaves) routine.statements.add(new Unreachable());
+            if (!leaves) routine.add(new Unreachable());
             break;
         }
         edge(frame, id, wayCompleted, routine);
     }
+    if (routine.current !== parent) routine.leave();
     return null;
 }
 
@@ -245,26 +325,39 @@ function protect(id: OperationId, routine: mut<Routine>, frame: Frame): Refusal 
     if (!is<Protect>(row)) throw new Error("Expected Protect");
     const handler = row.handler;
     const finalizer = row.finalizer;
-    if (finalizer !== null) {
-        routine.statements.add(new Guard(id.position));
+    const first = frame.plan.outline.inside(id);
+    const exit = finalizer === null ? null : routine.child();
+    if (exit !== null) {
+        const region = routine.child();
+        routine.add(new Guard(id.position, region, exit));
+        routine.enter(region);
+        routine.catches += 1;
     }
-    if (handler !== null) routine.statements.add(new Try(handler.error.position));
-    const body = writeStatements(frame, row.body, frame.plan.outline.inside(id), routine);
+    const caught = handler === null ? null : routine.child();
+    if (caught !== null && handler !== null) {
+        const region = routine.child();
+        routine.add(new Try(region, caught, handler.error.position));
+        routine.enter(region);
+        routine.catches += 1;
+    }
+    const body = writeStatements(frame, row.body, first, routine);
     if (body !== null) return body;
-    if (handler !== null) {
-        routine.statements.add(new Catch(handler.error.position));
-        const invalid = writeStatements(frame, handler.body, frame.plan.outline.inside(id) + (1), routine);
+    if (caught !== null && handler !== null) {
+        routine.leave();
+        routine.enter(caught);
+        const invalid = writeStatements(frame, handler.body, first + 1, routine);
         if (invalid !== null) return invalid;
-        let done = new End();
-        done.handler = true;
-        routine.statements.add(done);
+        routine.leave();
+        routine.catches -= 1;
     }
-    if (finalizer !== null) {
-        routine.statements.add(new Finalize(id.position));
+    if (exit !== null && finalizer !== null) {
+        routine.leave();
+        routine.catches -= 1;
+        routine.enter(exit);
         const offset: uint32 = handler === null ? 1 : 2;
-        const invalid = writeStatements(frame, finalizer.body, frame.plan.outline.inside(id) + offset, routine);
+        const invalid = writeStatements(frame, finalizer.body, first + offset, routine);
         if (invalid !== null) return invalid;
-        routine.statements.add(new Resume(id.position));
+        routine.leave();
     }
     return null;
 }

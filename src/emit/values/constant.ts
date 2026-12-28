@@ -46,7 +46,7 @@ export function lentConstants(program: Program, layout: mut<Layout>, tree: mut<T
     for (const cell of tree.constants) emitted.add(cell.id);
     let wanted = new Set<uint32>();
     for (const method of tree.methods) {
-        for (const row of method.statements) {
+        for (const row of method.nodes) {
             if (!is<Assign>(row)) continue;
             const value: borrow<Expression> = row.value;
             if (is<Reference>(value) && value.constant) wanted.add(value.slot);

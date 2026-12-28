@@ -32,5 +32,5 @@ export function environment(plan: Plan, id: OperationId, row: ClosureBuild, rout
     if (local !== null) routine.cells.set(local, new Type(closure.releases ? "Frame" : `Cell<E${method}>`));
     let assignment = new Assign(row.result.position, move(closure));
     assignment.install = routine.slots[row.result.position].type.storage();
-    routine.statements.add(move(assignment));
+    routine.add(move(assignment));
 }

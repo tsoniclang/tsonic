@@ -1,3 +1,6 @@
+import { Id } from "@base/identity/id";
+import { wholeSlot } from "@core/bodies/fillers";
+import type { Place, PlaceId, Operand } from "@core/storage/place";
 import type { Shapes } from "../../layout/size.js";
 import type { Body } from "@core/bodies/body";
 import { find } from "./map.js";
@@ -22,17 +25,23 @@ function comparison(row: Compare): string | null {
     return null;
 }
 
-export function compute(shapes: Shapes, rows: Body, row: Operation): Assign | null {
+function input(rows: Body, value: Operand, copies: Map<uint32, PlaceId> | null): Operand {
+    if (copies === null || !is<Id<Place>>(value)) return value;
+    const id = wholeSlot(rows, value);
+    return id === null ? value : copies.get(id.position) ?? value;
+}
+
+export function compute(shapes: Shapes, rows: Body, row: Operation, copies: Map<uint32, PlaceId> | null): Assign | null {
     if (is<Find>(row)) return find(shapes, rows, row);
     if (is<Not>(row)) {
-        const value = operand(shapes, rows, row.operand);
+        const value = operand(shapes, rows, input(rows, row.operand, copies));
         if (value === null) return null;
         return new Assign(row.result.position, new Negated(move(value)));
     }
     if (is<Compare>(row)) {
         const op = comparison(row);
-        const left = operand(shapes, rows, row.left);
-        const right = operand(shapes, rows, row.right);
+        const left = operand(shapes, rows, input(rows, row.left, copies));
+        const right = operand(shapes, rows, input(rows, row.right, copies));
         if (op === null || left === null || right === null) return null;
         let comparisonValue = new Binary(move(left), op, move(right), null);
         const subject = row.subject;

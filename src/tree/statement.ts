@@ -1,5 +1,5 @@
 import type { ImplicitlyCopyable } from "@platform/core";
-import { type Literal, type ArmTest, type Expression, type Operand, Reference } from "./expression.js";
+import { type Expression, type Operand, type Literal, Reference } from "./expression.js";
 
 export class Line implements ImplicitlyCopyable {
     readonly path: string;
@@ -38,8 +38,10 @@ export class Assign {
     bind: boolean;
     install: boolean;
     collect: boolean;
+    fails: boolean;
     site: uint32 | null;
     constructor(slot: owned<Reference | uint32 | null>, value: owned<Expression>) {
+        this.fails = false;
         this.site = null;
         this.target = is<uint32>(slot) ? new Reference(slot) : move(slot);
         this.value = move(value);
@@ -54,40 +56,37 @@ export class Return implements ImplicitlyCopyable {
     constructor(slot: uint32 | null) { this.slot = slot; }
 }
 
-export class Skip implements ImplicitlyCopyable { constructor() {} }
-
-export class Switch implements ImplicitlyCopyable {
-    readonly subject: uint32;
-    constructor(subject: uint32) { this.subject = subject; }
-}
-
-export class Case implements ImplicitlyCopyable {
-    readonly value: Literal | null;
-    constructor(value: Literal | null) { this.value = value; }
-}
-
-export class Repeat {
+export class Loop {
+    readonly mark: uint32;
+    readonly body: uint32;
+    readonly step: uint32;
     readonly after: boolean;
     readonly test: Expression | null;
-    constructor(after: boolean, test: owned<Expression | null>) {
+    constructor(mark: uint32, body: uint32, step: uint32, after: boolean, test: owned<Expression | null>) {
+        this.mark = mark;
+        this.body = body;
+        this.step = step;
         this.after = after;
         this.test = move(test);
     }
 }
 
+export class Break implements ImplicitlyCopyable { constructor() {} }
+export class Continue implements ImplicitlyCopyable { constructor() {} }
+
+export type Condition = IfFlag | When | IfReleaseFailed | RememberFailure | SelectCase | IfEnded;
+
 export class If {
-    operation: uint32 | null;
-    test: Operand | ArmTest;
-    constructor(test: owned<Operand | ArmTest>) { this.operation = null; this.test = move(test); }
-}
-
-export class Else implements ImplicitlyCopyable {
-    constructor() {}
-}
-
-export class End implements ImplicitlyCopyable {
-    handler: boolean;
-    constructor() { this.handler = false; }
+    invert: boolean;
+    readonly test: Expression | Condition;
+    readonly yes: uint32;
+    readonly no: uint32 | null;
+    constructor(test: owned<Expression | Condition>, yes: uint32, no: uint32 | null) {
+        this.invert = false;
+        this.test = move(test);
+        this.yes = yes;
+        this.no = no;
+    }
 }
 
 export class Jump implements ImplicitlyCopyable {
@@ -111,25 +110,22 @@ export class Label implements ImplicitlyCopyable {
 
 export class Goto implements ImplicitlyCopyable {
     readonly target: Label;
-    round: boolean;
-    constructor(target: Label) { this.target = target; this.round = false; }
+    constructor(target: Label) { this.target = target; }
 }
 
 export class Wait implements ImplicitlyCopyable {
+    readonly closed: uint32;
     readonly operation: uint32;
     readonly task: uint32;
     readonly result: uint32 | null;
     readonly install: boolean;
-    constructor(operation: uint32, task: uint32, result: uint32 | null, install: boolean) {
+    constructor(operation: uint32, task: uint32, result: uint32 | null, install: boolean, closed: uint32) {
+        this.closed = closed;
         this.operation = operation;
         this.task = task;
         this.result = result;
         this.install = install;
     }
-}
-
-export class OnClose implements ImplicitlyCopyable {
-    constructor() {}
 }
 
 export class Background implements ImplicitlyCopyable {
@@ -141,12 +137,12 @@ export class Background implements ImplicitlyCopyable {
 export class Park {
     readonly item: Operand | null;
     readonly relay: boolean;
-    constructor(item: owned<Operand | null>, relay: boolean) { this.item = move(item); this.relay = relay; }
-}
-
-export class EndPark implements ImplicitlyCopyable {
-    readonly start: boolean;
-    constructor(start: boolean) { this.start = start; }
+    readonly closed: uint32;
+    constructor(item: owned<Operand | null>, relay: boolean, closed: uint32) {
+        this.item = move(item);
+        this.relay = relay;
+        this.closed = closed;
+    }
 }
 
 // These are local C# counters. The current item belongs to a different slot.
@@ -167,12 +163,12 @@ export class Scan implements ImplicitlyCopyable {
     }
 }
 
-// The local function starts after the Advance guard. Keep distances
-// from here so removing an empty outer storage block changes no index.
+// The request and delivery belong to the same checked Advance.
 export class Round implements ImplicitlyCopyable {
     readonly loop: uint32;
     readonly maker: uint32;
     readonly result: uint32;
+    body: uint32;
     request: uint32;
     delivery: uint32;
     walk: boolean;
@@ -180,6 +176,7 @@ export class Round implements ImplicitlyCopyable {
         this.loop = loop;
         this.maker = maker;
         this.result = result;
+        this.body = 0;
         this.request = 0;
         this.delivery = 0;
         this.walk = false;
@@ -187,6 +184,7 @@ export class Round implements ImplicitlyCopyable {
 }
 
 export class RequestItem implements ImplicitlyCopyable {
+    closed: uint32 | null;
     readonly cursor: uint32;
     readonly result: uint32;
     readonly item: string;
@@ -197,6 +195,7 @@ export class RequestItem implements ImplicitlyCopyable {
         this.relay = relay;
         this.walk = false;
         this.cursor = cursor;
+        this.closed = null;
         this.result = result;
         this.item = item;
         this.waits = waits;
@@ -227,18 +226,42 @@ export class ReceiveItem implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Switch | Case | Skip | Repeat | Round | Extend | BeginScan | Scan | Park | EndPark | RequestItem | IfEnded | ReceiveItem | Wait | OnClose | Background | Propagate | BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | ReleaseValue | Storage | StorageEnd | Try | Catch | Guard | Passage | Finalize | Resume | When | Raise | Unreachable | Line | Assign | Return | If | Else | End | Label | Goto;
-
-export class Try implements ImplicitlyCopyable {
-    operation: uint32 | null;
-    reset: uint32 | null;
-    readonly handler: uint32 | null;
-    constructor(handler: uint32 | null) { this.handler = handler; this.operation = null; this.reset = null; }
+export class Case implements ImplicitlyCopyable {
+    readonly key: Literal;
+    readonly body: uint32;
+    constructor(key: Literal, body: uint32) { this.key = key; this.body = body; }
 }
 
-export class Catch implements ImplicitlyCopyable {
-    readonly slot: uint32;
-    constructor(slot: uint32) { this.slot = slot; }
+export class Switch {
+    readonly subject: Operand;
+    readonly tag: boolean;
+    readonly otherwise: uint32;
+    arms: Case[];
+    constructor(subject: owned<Operand>, tag: boolean, otherwise: uint32) {
+        this.subject = move(subject);
+        this.tag = tag;
+        this.otherwise = otherwise;
+        this.arms = [];
+    }
+}
+
+export type Statement = Switch | Loop | Break | Continue | Round | Extend | BeginScan | Scan | Park | RequestItem | ReceiveItem | Wait | Background | Propagate | BindWaiting | SetFlag | SelectCase | ReleaseValue | Storage | Try | Guard | Passage | Raise | Unreachable | Line | Assign | Return | If | Label | Goto;
+
+// A source catch, an operation failure or a scope cleanup has a separate
+// child for the handler. The child never inherits its own protection.
+export class Try implements ImplicitlyCopyable {
+    readonly body: uint32;
+    readonly other: uint32;
+    readonly handler: uint32 | null;
+    operation: uint32 | null;
+    reset: uint32 | null;
+    constructor(body: uint32, other: uint32, handler: uint32 | null) {
+        this.body = body;
+        this.other = other;
+        this.handler = handler;
+        this.operation = null;
+        this.reset = null;
+    }
 }
 
 export class Raise implements ImplicitlyCopyable {
@@ -248,7 +271,13 @@ export class Raise implements ImplicitlyCopyable {
 
 export class Guard implements ImplicitlyCopyable {
     readonly id: uint32;
-    constructor(id: uint32) { this.id = id; }
+    readonly body: uint32;
+    readonly finalizer: uint32;
+    constructor(id: uint32, body: uint32, finalizer: uint32) {
+        this.id = id;
+        this.body = body;
+        this.finalizer = finalizer;
+    }
 }
 
 export class Passage implements ImplicitlyCopyable {
@@ -260,16 +289,6 @@ export class Passage implements ImplicitlyCopyable {
     }
 }
 
-export class Finalize implements ImplicitlyCopyable {
-    readonly id: uint32;
-    constructor(id: uint32) { this.id = id; }
-}
-
-export class Resume implements ImplicitlyCopyable {
-    readonly id: uint32;
-    constructor(id: uint32) { this.id = id; }
-}
-
 export class When implements ImplicitlyCopyable {
     readonly passage: Passage;
     constructor(passage: Passage) { this.passage = passage; }
@@ -279,13 +298,10 @@ export class Unreachable implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export class Storage implements ImplicitlyCopyable {
-    constructor() {}
-}
-
-export class StorageEnd {
+export class Storage {
+    readonly body: uint32;
     slots: uint32[];
-    constructor() { this.slots = []; }
+    constructor(body: uint32) { this.body = body; this.slots = []; }
 }
 
 export class SetFlag implements ImplicitlyCopyable {
@@ -316,11 +332,6 @@ export class SelectCase implements ImplicitlyCopyable {
     }
 }
 
-export class Cleanup implements ImplicitlyCopyable {
-    readonly operation: uint32 | null;
-    constructor(operation: uint32 | null) { this.operation = operation; }
-}
-
 export class RememberFailure implements ImplicitlyCopyable { constructor() {} }
 
 export class IfReleaseFailed implements ImplicitlyCopyable {
@@ -330,11 +341,6 @@ export class IfReleaseFailed implements ImplicitlyCopyable {
         this.start = start;
         this.saved = saved;
     }
-}
-
-export class EndCondition implements ImplicitlyCopyable {
-    readonly suspension: boolean;
-    constructor(suspension: boolean) { this.suspension = suspension; }
 }
 
 export class Propagate implements ImplicitlyCopyable {
@@ -366,18 +372,4 @@ export class ReleaseValue {
 export class BindWaiting implements ImplicitlyCopyable {
     readonly passage: Passage;
     constructor(passage: Passage) { this.passage = passage; }
-}
-
-export function closesBlock(item: Statement): boolean {
-    if (is<Repeat>(item)) return item.after;
-    if (is<Case>(item)) return item.value === null;
-    if (is<Goto>(item) && item.round && item.target.part.suffix === loopTest.suffix) return true;
-    return is<OnClose>(item) || is<Cleanup>(item) || is<StorageEnd>(item) || is<End>(item) || is<Else>(item) || is<Catch>(item) || is<Finalize>(item);
-}
-
-export function opensBlock(item: Statement): boolean {
-    if (is<Repeat>(item)) return !item.after;
-    if (is<Switch | Case>(item)) return true;
-    if (is<Round>(item) && item.walk) return true;
-    return is<Wait>(item) || is<RememberFailure | IfReleaseFailed>(item) || is<IfEnded>(item) || (is<RequestItem>(item) && item.waits) || is<OnClose>(item) || is<Cleanup>(item) || is<IfFlag>(item) || (is<SelectCase>(item) && item.test) || is<Storage>(item) || is<StorageEnd>(item) || is<If>(item) || is<Else>(item) || is<Try>(item) || is<Catch>(item) || is<Guard>(item) || is<When>(item);
 }

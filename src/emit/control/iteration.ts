@@ -5,8 +5,8 @@ import type { Plan } from "../slots/plan.js";
 import { Binary, Cast, Literal, Negated, Reference, type Expression } from "../../tree/expression.js";
 import type { OperationId } from "@core/operations/operation";
 import { Advance, Element, Entry, Loop, Produce, Scalar } from "@core/operations/control";
-import type { Routine } from "../../tree/routine.js";
-import { Assign, BeginScan, End, Else, Goto, If, IfEnded, Label, Line, ReceiveItem, RequestItem, Round, Scan, SelectCase, SetFlag, Try, loopDone, loopStep, loopTest, type Statement } from "../../tree/statement.js";
+import type { Routine, Block } from "../../tree/routine.js";
+import { Assign, BeginScan, Break, Continue, If, IfEnded, Line, Loop as While, ReceiveItem, RequestItem, Round, Scan, SelectCase, SetFlag, type Condition, type Statement } from "../../tree/statement.js";
 
 // The traversal answer identifies the outer loop. A forwarded child
 // instead receives the running consumer from its enclosing iterator.
@@ -24,17 +24,15 @@ export function maker(plan: Plan, id: OperationId, call: Call, row: mut<Routine>
     if (row.slots[result].type.scalar) row.makers.set(request.position, new Round(operation.mark.position, body, result));
 }
 
-// Record the two CLR sites as this Advance is written. Its failed and
-// ended blocks never move into the consumer.
-export function round(row: mut<Routine>, id: OperationId, start: uint32, after: uint32): void {
+// A consumer is the remainder of this checked block. Both delivery
+// identities were recorded at construction, including protected requests.
+export function round(row: mut<Routine>, id: OperationId): void {
     let site = row.makers.get(id.position);
-    if (site === null || after === start || !is<ReceiveItem>(row.statements[after - 1])) return;
-    let first = start;
-    while (first < after && is<Line | Try>(row.statements[first])) first += 1;
-    if (first === after || !is<RequestItem>(row.statements[first])) return;
-    site.request = row.statements.count - first;
-    site.delivery = row.statements.count - after + 1;
-    row.statements.add(site);
+    if (site === null) return;
+    const body = row.child();
+    site.body = body;
+    row.add(site);
+    row.enter(body);
 }
 
 // Execute once per activation, before the label targeted by the next round.
@@ -44,7 +42,7 @@ export function begin(plan: Plan, loop: OperationId, routine: mut<Routine>): voi
     const op = plan.code.body.row(id).operation;
     if (!is<Advance>(op)) throw new Error("Expected Advance");
     if (!is<Produce>(op.item)) {
-        routine.statements.add(new BeginScan(op.source.position, is<Element>(op.item)));
+        routine.add(new BeginScan(op.source.position, is<Element>(op.item)));
         return;
     }
     const offer = plan.frames.relay(routine.method, loop);
@@ -58,8 +56,8 @@ export function begin(plan: Plan, loop: OperationId, routine: mut<Routine>): voi
 export function scan(source: uint32, item: Element | Entry | Scalar, routine: mut<Routine>): void {
     const result = is<Scalar>(item) ? item.value : item.at;
     const method = is<Scalar>(item) ? "TryNextScalar" : is<Entry>(item) ? "TryNextLive" : null;
-    routine.statements.add(new Scan(source, result.position, method));
-    routine.statements.add(new IfEnded(result.position, null, false));
+    routine.add(new Scan(source, result.position, method));
+    routine.conditional(new IfEnded(result.position, null, false));
 }
 
 // A callback cannot capture a ref local, including one bound before the
@@ -77,57 +75,63 @@ function scalar(row: Routine, bound: Set<uint32>, value: Expression): boolean {
     return is<Negated>(value) && scalar(row, bound, value.value);
 }
 
-function local(row: Routine, bound: mut<Set<uint32>>, item: Statement, loop: uint32): boolean {
-    if (is<Line | End | Else | SetFlag>(item)) return true;
-    if (is<SelectCase>(item)) return !item.test;
-    if (is<Goto>(item)) return item.target.number === loop &&
-        (item.target.part.suffix === loopDone.suffix || item.target.part.suffix === loopStep.suffix);
-    if (is<If>(item)) return scalar(row, bound, item.test);
-    if (!is<Assign>(item) || item.install || item.collect || item.target === null) return false;
-    if (!scalar(row, bound, item.value)) return false;
-    if (item.bind) {
-        if (!row.atBinding.has(item.target.slot)) return false;
-        bound.add(item.target.slot);
+function local(row: Routine, bound: mut<Set<uint32>>, body: uint32): boolean {
+    for (const i of row.blocks[body].nodes) {
+        const item: borrow<Statement> = row.nodes[i];
+        if (is<Line | SetFlag | Continue | Break>(item)) continue;
+        if (is<SelectCase>(item) && !item.test) continue;
+        if (is<If>(item)) {
+            const test: borrow<Expression | Condition> = item.test;
+            if (is<Condition>(test) || !scalar(row, bound, test)) return false;
+            if (!local(row, bound, item.yes) || (item.no !== null && !local(row, bound, item.no))) return false;
+            continue;
+        }
+        if (!is<Assign>(item) || item.install || item.collect || item.target === null) return false;
+        if (!scalar(row, bound, item.value)) return false;
+        if (item.bind) {
+            if (!row.atBinding.has(item.target.slot)) return false;
+            bound.add(item.target.slot);
+        }
+        if (!scalar(row, bound, item.target)) return false;
     }
-    return scalar(row, bound, item.target);
+    return true;
 }
 
-function backedge(row: Routine, start: uint32, loop: uint32): uint32 | null {
+function consumer(row: Routine, loop: While, relays: Set<uint32>): uint32 | null {
+    if (loop.test !== null || row.blocks[loop.step].work) return null;
+    const body: borrow<Block> = row.blocks[loop.body];
+    if (body.nodes.count === 0) return null;
+    const index = body.nodes[body.nodes.count - 1];
+    const site: borrow<Statement> = row.nodes[index];
+    if (!is<Round>(site) || site.loop !== loop.mark || !relays.has(site.maker)) return null;
+    const request: borrow<Statement> = row.nodes[site.request];
+    const delivery: borrow<Statement> = row.nodes[site.delivery];
+    if (!is<RequestItem>(request) || request.waits || !is<ReceiveItem>(delivery)) return null;
     let bound = new Set<uint32>();
-    for (let i = start + 1; i < row.statements.count; i += 1) {
-        const item: borrow<Statement> = row.statements[i];
-        if (is<Label>(item)) {
-            if (item.number !== loop || item.part.suffix !== loopStep.suffix || i + 1 === row.statements.count) return null;
-            const next: borrow<Statement> = row.statements[i + 1];
-            if (!is<Goto>(next) || next.target.number !== loop || next.target.part.suffix !== loopTest.suffix) return null;
-            return i + 1;
-        }
-        if (!local(row, bound, item, loop)) return null;
+    return local(row, bound, site.body) ? index : null;
+}
+
+function consume(row: mut<Routine>, relays: Set<uint32>): void {
+    if (row.makers.count === 0) return;
+    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+        const loop: borrow<Statement> = row.nodes[i];
+        if (!is<While>(loop)) continue;
+        const index = consumer(row, loop, relays);
+        if (index === null) continue;
+        const site: borrow<Statement> = row.nodes[index];
+        if (!is<Round>(site)) continue;
+        const request = site.request;
+        const delivery = site.delivery;
+        mark(row.nodes[request]);
+        mark(row.nodes[delivery]);
+        mark(row.nodes[index]);
     }
-    return null;
 }
 
 function mark(item: mut<Statement>): void {
     if (is<RequestItem>(item)) item.walk = true;
     else if (is<ReceiveItem>(item)) item.walk = true;
     else if (is<Round>(item)) item.walk = true;
-    else if (is<Goto>(item) && item.target.part.suffix !== loopStep.suffix) item.round = true;
-}
-
-function consume(row: mut<Routine>, relays: Set<uint32>): void {
-    if (row.makers.count === 0) return;
-    for (let i: uint32 = 0; i < row.statements.count; i += 1) {
-        const site: borrow<Statement> = row.statements[i];
-        if (!is<Round>(site) || !relays.has(site.maker)) continue;
-        const end = backedge(row, i, site.loop);
-        if (end === null) continue;
-        const request = i - site.request;
-        const delivery = i - site.delivery;
-        mark(row.statements[request]);
-        mark(row.statements[delivery]);
-        for (let j = i; j <= end; j += 1) mark(row.statements[j]);
-        i = end;
-    }
 }
 
 export function consumers(tree: mut<Tree>): void {

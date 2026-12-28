@@ -10,7 +10,7 @@ import type { ScopeId } from "@core/storage/marks";
 import { rowAt, rowCount } from "@platform/list";
 import type { Region } from "@program/targets/control/regions";
 import type { Routine } from "../../tree/routine.js";
-import { Cleanup, End, EndCondition, SelectCase, type Statement, Try, When } from "../../tree/statement.js";
+import { SelectCase, Try, When } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import { binding, depart } from "../control/finalizer.js";
 import { selectCases } from "../control/scope.js";
@@ -24,14 +24,14 @@ function arrive(frame: Frame, id: StartId, routine: mut<Routine>): void {
     const start = plan.code.start(id);
     const site = start.site;
     const waiting = start.waiting;
-    if (waiting !== null) routine.statements.add(new When(binding(plan.code, waiting, start.closing)));
+    if (waiting !== null) routine.conditional(new When(binding(plan.code, waiting, start.closing)));
     on(plan, id, routine);
     selectCases(plan, id, routine, null);
     const route = plan.code.route(answer.route);
     if (is<Replace | Shorten>(site)) release(plan, is<Replace>(site) ? id : null, route.first, null, routine);
     const leaving = is<Edge>(site) && site.way.same(wayLeft) && is<Returning | Breaking | Continuing>(route.reason);
     depart(plan.code, answer.route, leaving, routine);
-    if (waiting !== null) routine.statements.add(new End());
+    if (waiting !== null) routine.leave();
 }
 
 function delivered(signal: FrameSignal, way: EdgeWay): boolean {
@@ -88,32 +88,21 @@ export function enter(frame: Frame, block: uint32 | null, routine: mut<Routine>)
     }
 }
 
-function transferLast(source: mut<Statement[]>, destination: mut<Statement[]>): void {
-    const item = source.pop();
-    if (item === null) throw new Error("Missing failure statement");
-    destination.add(move(item));
-}
-
-// Emit the checked edge once. A throw already reaches the enclosing CLR
-// handler. Only local work needs a guard around the failing operation.
-export function openFailure(frame: Frame, id: OperationId, routine: mut<Routine>): Statement[] | null {
-    if (!frame.plan.code.fails(id)) return null;
-    const first = routine.statements.count;
+// A throw reaches the enclosing CLR handler directly unless its checked
+// edge carries work. Build that work in a separate handler from the start.
+export function openFailure(frame: Frame, id: OperationId, routine: mut<Routine>): boolean {
+    if (!frame.plan.code.fails(id)) return false;
+    const failed = routine.child();
+    routine.enter(failed);
     edge(frame, id, wayFailed, routine);
-    if (first === routine.statements.count) return null;
-    let saved: Statement[] = [];
-    while (routine.statements.count > first) transferLast(routine.statements, saved);
-    let start = new Try(null);
+    routine.leave();
+    if (!routine.blocks[failed].work) return false;
+    const body = routine.child();
+    let start = new Try(body, failed, null);
     start.operation = id.position;
-    routine.statements.add(start);
-    return move(saved);
-}
-
-export function closeFailure(id: OperationId, saved: mut<Statement[]>, routine: mut<Routine>): void {
-    routine.statements.add(new Cleanup(id.position));
-    while (saved.count !== 0) transferLast(saved, routine.statements);
-    routine.statements.add(new EndCondition(false));
-    routine.statements.add(new End());
+    routine.add(start);
+    routine.enter(body);
+    return true;
 }
 
 // A non-null first can be the first action of the enclosing scope.
@@ -169,7 +158,6 @@ export function protects(plan: Plan, scope: ScopeId, region: Region, end: uint32
 }
 
 export function handler(frame: Frame, scope: ScopeId, region: Region, routine: mut<Routine>): void {
-    routine.statements.add(new Cleanup(null));
     for (let i: uint32 = 0; i < rowCount(region.cases); i += 1) {
         const item = rowAt(region.cases, i);
         if (!routine.selectedCases.has(`${scope.position}/${item.number}`)) continue;
@@ -178,10 +166,9 @@ export function handler(frame: Frame, scope: ScopeId, region: Region, routine: m
         for (let j: uint32 = 0; j < exits.count; j += 1) {
             const exit = frame.plan.code.exit(frame.plan.code.at(exits, j));
             if (!exit.scope.same(scope) || !localWork(exit)) continue;
-            routine.statements.add(new SelectCase(scope.position, item.number, true));
+            routine.conditional(new SelectCase(scope.position, item.number, true));
             release(frame.plan, scope, exit.first, exit.after, routine);
-            routine.statements.add(new End());
+            routine.leave();
         }
     }
-    routine.statements.add(new End());
 }

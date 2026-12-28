@@ -9,7 +9,7 @@ export function declare(plan: Plan, scope: ScopeId, routine: mut<Routine>): void
     for (let i: uint32 = 0; i < flags.count(); i += 1) {
         const id = flags.at(i);
         routine.flags.add(id.position);
-        routine.statements.add(new SetFlag(id.position, plan.code.flag(id).start, null));
+        routine.add(new SetFlag(id.position, plan.code.flag(id).start, null));
     }
 }
 
@@ -19,6 +19,6 @@ export function on(plan: Plan, id: StartId | ActionId, routine: mut<Routine>): v
     for (let i: uint32 = 0; i < changes.count(); i += 1) {
         const change = plan.code.change(changes.at(i));
         const unless = change.unless;
-        routine.statements.add(new SetFlag(change.flag.position, change.value, unless === null ? null : unless.position));
+        routine.add(new SetFlag(change.flag.position, change.value, unless === null ? null : unless.position));
     }
 }

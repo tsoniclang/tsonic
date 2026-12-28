@@ -1,6 +1,5 @@
 import type { Routine } from "../tree/routine.js";
-import { End, If } from "../tree/statement.js";
-import { statement } from "./statement.js";
+import { control } from "./control.js";
 import { typeName, type Symbols } from "./types.js";
 
 // A top-level action, including a whole tag test, is one resume point.
@@ -36,18 +35,7 @@ function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (row.collecting) lines.add("        ref var releaseError = ref pending.Error;");
     lines.add("        switch (pending.Advance())");
     lines.add("        {");
-    let next: uint32 = 0;
-    let depth: uint32 = 0;
-    for (const item of row.statements) {
-        if (depth === 0) {
-            lines.add(`            case ${next}U:`);
-            next += 1;
-        }
-        lines.add("                " + statement(symbols, row, item, true));
-        if (is<If>(item)) depth += 1;
-        if (is<End>(item)) depth -= 1;
-        if (depth === 0) lines.add("                break;");
-    }
+    control(symbols, lines, row, "                ", true);
     lines.add("            default: pending.Pop(); break;");
     lines.add("        }");
 }
@@ -65,7 +53,7 @@ export function policy(symbols: Symbols, lines: mut<string[]>, row: Routine): vo
     lines.add(`        public static void End(ref ${type} v0)`);
     lines.add("        {");
     if (row.collecting) lines.add("            Fault? releaseError = null;");
-    for (const item of row.statements) lines.add("            " + statement(symbols, row, item, true));
+    control(symbols, lines, row, "            ", false);
     lines.add("            v0 = default;");
     if (row.collecting) lines.add("            if (releaseError != null) throw releaseError;");
     lines.add("        }");

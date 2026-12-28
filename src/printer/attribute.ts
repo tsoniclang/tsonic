@@ -2,7 +2,7 @@ import type { Tree } from "../tree/tree.js";
 import type { Struct } from "../tree/item.js";
 import { Literal, Reference, Binary, Cast, Negated, Invoke, type Expression } from "../tree/expression.js";
 import type { Routine } from "../tree/routine.js";
-import { Line, Else, End, Return, Unreachable, If, Assign } from "../tree/statement.js";
+import { Line, Return, Unreachable, If, Assign } from "../tree/statement.js";
 import type { Attribute } from "../tree/attribute.js";
 import { numberText } from "./numbers.js";
 import { quoted } from "./words.js";
@@ -21,8 +21,8 @@ export function automatic(row: Routine, scalarChoice: boolean): string {
     let branches: uint32 = 0;
     let assignments: uint32 = 0;
     let recursive = false;
-    for (const item of row.statements) {
-        if (is<Line | Else | End | Return | Unreachable>(item)) continue;
+    for (const item of row.nodes) {
+        if (is<Line | Return | Unreachable>(item)) continue;
         if (is<If>(item)) { branches += 1; continue; }
         if (!is<Assign>(item)) return "";
         const value: borrow<Expression> = item.value;

@@ -11,7 +11,7 @@ import type { TypeId } from "@types/rows/type-rows";
 import { armTag } from "../../layout/union.js";
 import { ArmTest, Member, Reference } from "../../tree/expression.js";
 import type { Routine } from "../../tree/routine.js";
-import { End, If, ReleaseValue } from "../../tree/statement.js";
+import { If, ReleaseValue } from "../../tree/statement.js";
 
 function location(source: Reference): Reference {
     let result = new Reference(source.slot);
@@ -35,12 +35,14 @@ function arm(steps: Steps, type: TypeId, place: Reference, routine: mut<Routine>
     const armIndex = armTag(steps.program, type);
     let active = new ArmTest(location(place));
     active.tags.add(armIndex);
-    routine.statements.add(new If(move(active)));
+    const yes = routine.child();
+    routine.add(new If(move(active), yes, null));
+    routine.enter(yes);
     let child = location(place);
     child.fields.add(new Member("Data", null));
     child.fields.add(new Member("a", armIndex));
     stepRelease(steps, type, child, routine, group);
-    routine.statements.add(new End());
+    routine.leave();
 }
 
 // Whole aggregates share the same field walk as collection elements.
@@ -84,7 +86,7 @@ export function stepRelease(steps: Steps, type: TypeId, place: Reference, routin
         call.push = group !== null && target === group;
     }
     call.collect = !call.push && routine.collecting && releasing.throws(type);
-    routine.statements.add(move(call));
+    routine.add(move(call));
 }
 
 // Inline the immediate parts once. Only an edge within the same group
@@ -100,13 +102,13 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
         if (hook !== null) {
             let invoke = new ReleaseValue(location(place), hook.position, false);
             invoke.collect = routine.collecting && releasing.hookThrows(type);
-            routine.statements.add(move(invoke));
+            routine.add(move(invoke));
         }
     }
     if (wide(steps.shapes, type) || nativeBlock(steps.shapes, type) || platformOwner(program, type)) {
         let end = new ReleaseValue(location(place), null, true);
         end.collect = routine.collecting && releasing.throws(type);
-        routine.statements.add(move(end));
+        routine.add(move(end));
         return;
     }
     if (is<Cleanup>(cleanup)) {
@@ -124,7 +126,7 @@ export function expand(steps: Steps, type: TypeId, place: Reference, routine: mu
         }
     }
     if (is<Cleanup>(cleanup) || group !== null || !separate(steps.shapes, type)) physicalParts(steps, type, place, routine);
-    if (free) routine.statements.add(new ReleaseValue(location(place), null, true));
+    if (free) routine.add(new ReleaseValue(location(place), null, true));
 }
 
 // Shared cleanup rows omit parts whose only cost is physical storage.

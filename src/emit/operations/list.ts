@@ -17,7 +17,7 @@ import type { Routine } from "../../tree/routine.js";
 import { Assign } from "../../tree/statement.js";
 import { Type } from "../../tree/type.js";
 import type { Plan } from "../slots/plan.js";
-import { append } from "../slots/append.js";
+import { emitValue } from "../slots/placement.js";
 import type { OperationId } from "@core/operations/operation";
 import { operand, whole } from "../slots/operand.js";
 
@@ -99,7 +99,7 @@ export function split(plan: Plan, id: OperationId, row: Split, routine: mut<Rout
     first.arguments.add(move(left));
     let second = new CollectionCall(row.source.position, "", "Window");
     second.arguments.add(move(right));
-    append(plan, id, routine, new Assign(row.first.position, move(first)));
-    routine.statements.add(new Assign(row.second.position, move(second)));
+    emitValue(plan, id, routine, new Assign(row.first.position, move(first)));
+    routine.add(new Assign(row.second.position, move(second)));
     return true;
 }

@@ -142,7 +142,7 @@ export class Prefixes {
         const target = placeValue(shapes, code.body, work.place);
         let suffix = placeValue(shapes, code.body, source);
         if (target === null || suffix === null) throw new Error("Missing text extension location");
-        routine.statements.add(new Extend(move(target), move(suffix), true, null, true));
+        routine.add(new Extend(move(target), move(suffix), true, null, true));
         return true;
     }
 
@@ -190,14 +190,14 @@ export class Prefixes {
         if (is<Copy>(operation)) {
             let empty = new Assign(operation.result.position, new DefaultValue());
             empty.install = routine.slots[operation.result.position].type.storage();
-            routine.statements.add(move(empty));
+            routine.add(move(empty));
         }
         return true;
     }
 
     prepare(shapes: Shapes, code: Verified, id: OperationId, routine: mut<Routine>): void {
         const mark = this.stores.get(id.position);
-        if (mark !== null) routine.statements.add(mark);
+        if (mark !== null) routine.add(mark);
         const grant = this.writes.get(id.position);
         if (grant === null || this.direct.has(id.position)) return;
         const write = code.body.row(id).operation;
@@ -215,6 +215,6 @@ export class Prefixes {
         }
         if (grant.flag !== null) routine.flags.add(grant.flag);
         const text = shapes.program.types.kind(grant.type).same(kindString);
-        routine.statements.add(new Extend(move(target), move(held), text, grant.flag, false));
+        routine.add(new Extend(move(target), move(held), text, grant.flag, false));
     }
 }

@@ -20,7 +20,7 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
             if (item === null) return false;
             build.arguments.add(move(item));
         }
-        routine.statements.add(new Assign(row.result.position, move(build)));
+        routine.add(new Assign(row.result.position, move(build)));
         return true;
     }
     if (is<ArrayFill>(row)) {
@@ -28,21 +28,21 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
         if (zero === null) return false;
         let fill = new Assign(row.result.position, move(zero));
         fill.install = true;
-        routine.statements.add(move(fill));
+        routine.add(move(fill));
         return true;
     }
     const count = row.elements.count;
     if (count === 0) {
         let empty = new Assign(row.result.position, new DefaultValue());
         empty.install = true;
-        routine.statements.add(move(empty));
+        routine.add(move(empty));
         return true;
     }
     let create = new CollectionCall(null, type.keyword, "Create");
     create.arguments.add(new Literal(new Type("uint"), 0, count));
     let init = new Assign(row.result.position, move(create));
     init.install = true;
-    routine.statements.add(move(init));
+    routine.add(move(init));
     for (let i: uint32 = 0; i < row.elements.count; i += 1) {
         let value = whole(shapes, rows.taken(rows.at(row.elements, i)));
         if (value === null) return false;
@@ -52,7 +52,7 @@ export function array(shapes: Shapes, rows: Body, row: ArrayBuild | ArrayFill, r
         index.index = i;
         index.inline = !type.inlineStorage.isEmpty;
         place.fields.add(index);
-        routine.statements.add(new Assign(move(place), move(value)));
+        routine.add(new Assign(move(place), move(value)));
     }
     return true;
 }

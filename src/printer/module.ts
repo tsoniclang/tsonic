@@ -3,15 +3,13 @@ import { activation } from "./async.js";
 import { quoted } from "./words.js";
 import { attributes, automatic } from "./attribute.js";
 import { work, policy } from "./work.js";
-import { type Expression, Invoke, Reference, Literal, TextLiteral, DefaultValue } from "../tree/expression.js";
-import { invocation, operand } from "./code.js";
+import { operand } from "./code.js";
 import type { Routine } from "../tree/routine.js";
 import { Symbols, typeName, localsByType, cell } from "./types.js";
 import { type Type } from "../tree/type.js";
-import { opensBlock, closesBlock, If, Else, End, type Statement, Background, Park, ReceiveItem, Goto, Label, Passage, Unreachable, Line, Return, Raise, Wait, RequestItem, Assign, Finalize } from "../tree/statement.js";
 import { adapter } from "./native.js";
 import type { Dispatch, Receiver, Tree } from "../tree/tree.js";
-import { label, statement } from "./statement.js";
+import { control } from "./control.js";
 
 function forwarded(symbols: Symbols, row: Routine, id: uint32): string {
     const mode = row.slots[id].mode;
@@ -35,43 +33,6 @@ function wrapper(symbols: Symbols, lines: mut<string[]>, row: Routine, result: T
 
 // The only common continuation of these two arms is a plain return
 // and possibly the single scalar copy that prepares it. Print it twice.
-function finalTail(row: Routine): uint32 {
-    const count = row.statements.count;
-    if (count < 4 || row.outcome !== null || row.captures.count !== 0 || !row.result.scalar || row.result.address) return 0;
-    // As in body, line markers do not execute and a terminal return
-    // already makes the following unreachable sentinel redundant.
-    let stop = count;
-    while (stop > 0 && is<Line | Unreachable>(row.statements[stop - 1])) stop -= 1;
-    if (stop < 4) return 0;
-    const last: borrow<Statement> = row.statements[stop - 1];
-    if (!is<Return>(last) || last.slot === null) return 0;
-    stop -= 1;
-    while (stop > 0 && is<Line>(row.statements[stop - 1])) stop -= 1;
-    if (stop < 3) return 0;
-    const previous: borrow<Statement> = row.statements[stop - 1];
-    if (is<Assign>(previous)) {
-        const target: borrow<Reference | null> = previous.target;
-        const value: borrow<Expression> = previous.value;
-        if (target === null || target.slot !== last.slot || target.fields.count !== 0 || target.constant || target.address) return 0;
-        if (!is<Reference>(value) || value.constant || value.fields.count !== 0 || value.address || value.materialize !== null || value.arm !== null) return 0;
-        if (!row.slots[value.slot].type.scalar || !row.slots[value.slot].mode.isEmpty || row.omitted.has(target.slot)) return 0;
-        if (!row.slots[target.slot].mode.isEmpty || previous.install || previous.bind || previous.collect) return 0;
-        stop -= 1;
-        while (stop > 0 && is<Line>(row.statements[stop - 1])) stop -= 1;
-    }
-    if (stop < 3 || !is<End>(row.statements[stop - 1])) return 0;
-    let branch = false;
-    let other = false;
-    for (let i: uint32 = 0; i < stop - 1; i += 1) {
-        const item: borrow<Statement> = row.statements[i];
-        if (is<Line>(item)) continue;
-        if (is<If>(item) && !branch) { branch = true; continue; }
-        if (is<Else>(item) && branch && !other) { other = true; continue; }
-        if (!is<Assign>(item) || item.bind || item.install || item.collect) return 0;
-    }
-    return other ? count - stop : 0;
-}
-
 function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     let args: string[] = [];
     let inputs = new Set<uint32>();
@@ -90,13 +51,12 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
             (row.kept.has(id) ? `input${id}` : symbols.slots[id]);
         args.add(`${attributes(row.attributes, position)}${prefix}`);
     }
-    const tail = finalTail(row);
     const receiver = row.receiver;
     const modifier = receiver === null ? "static " : row.slots[receiver].mode === "in " ? "readonly " : "";
     const owner = receiver === null ? "" : row.slots[receiver].type.keyword;
     const signature = row.constructs ? (args.count === 0 ? "public " : "internal ") + owner :
         `internal ${modifier}${typeName(row.result)} ${symbols.method(row.method)}`;
-    lines.add(`    ${automatic(row, tail !== 0)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})`);
+    lines.add(`    ${automatic(row, row.result.scalar)}${attributes(row.attributes, null)}${signature}(${args.join(", ")})`);
     lines.add("    {");
     const outcome = row.outcome;
     if (outcome !== null && row.immediate !== null) wrapper(symbols, lines, row, outcome, args.join(", "));
@@ -114,7 +74,7 @@ function method(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
         for (const id of row.nativeSlots) inputs.add(id);
         localsByType(symbols, lines, row, inputs);
     }
-    body(symbols, lines, row, tail);
+    body(symbols, lines, row);
     lines.add("#line default");
     if (outcome !== null && row.immediate === null && !row.directIterator)
         lines.add("        }");
@@ -144,95 +104,12 @@ function locals(symbols: Symbols, lines: mut<string[]>, row: Routine, inputs: Se
     }
 }
 
-function mapped(item: Statement): boolean {
-    if (is<Assign>(item)) {
-        const value: borrow<Expression> = item.value;
-        if (is<Literal | TextLiteral | DefaultValue>(value)) return false;
-        if (is<Reference>(value)) return value.materialize !== null || value.arm !== null;
-        return true;
-    }
-    return is<Raise | Wait | RequestItem | Background | Park | ReceiveItem>(item);
-}
-
-// C# advances the logical line after every physical line, including braces.
-// Reuse a file name, never a stale line number at a second call on the same line.
-class Mapping {
-    site: Line | null;
-    path: string;
-    next: uint32;
-    constructor() { this.site = null; this.path = "\u0000"; this.next = 0; }
-
-    write(this: mut<Mapping>, lines: mut<string[]>, item: Statement): void {
-        const site = this.site;
-        if (site !== null && mapped(item)) {
-            if (site.hidden) {
-                if (!site.path.isEmpty) lines.add(`// source ${site.line} ${quoted(site.path)}`);
-                if (this.next !== 0 || this.path !== "") lines.add("#line hidden");
-                this.path = "";
-            } else if (site.path !== this.path) {
-                lines.add(`#line ${site.line} "${site.path}"`);
-                this.path = site.path;
-            } else if (site.line !== this.next) lines.add(`#line ${site.line}`);
-            this.next = site.hidden ? 0 : site.line;
-        }
-        if (this.next !== 0) this.next += 1;
-    }
-}
-
-function body(symbols: Symbols, lines: mut<string[]>, row: Routine, tail: uint32): void {
+function body(symbols: Symbols, lines: mut<string[]>, row: Routine): void {
     if (row.fallible) lines.add("        Fault? releaseError = null;");
     if (row.savesFailure) lines.add("        Fault? lastRelease = null;");
     for (const flag of row.flags) lines.add(`        bool flag${flag} = false;`);
     for (const scope of row.selectors) lines.add(`        long case${scope} = -1;`);
-    let targets = new Set<string>();
-    for (const item of row.statements) {
-        if (is<Goto>(item) && !item.round) targets.add(label(item.target));
-        if (is<Passage>(item)) targets.add(`finish${item.guard}`);
-    }
-    let mapping = new Mapping();
-    let terminal = false;
-    let levels: string[] = ["        "];
-    const pairs: borrow<Map<uint32, uint32> | null> = row.immediate;
-    const stop = row.statements.count - tail;
-    for (let i: uint32 = 0; i < stop; i += 1) {
-        const item: borrow<Statement> = row.statements[i];
-        if (is<Line>(item)) { mapping.site = item; continue; }
-        const wait = pairs === null ? null : pairs.get(i);
-        if (wait !== null) {
-            const end: borrow<Statement> = row.statements[wait];
-            if (!is<Assign>(item) || !is<Invoke>(item.value) || !is<Wait>(end)) throw new Error("Missing direct wait");
-            mapping.write(lines, item);
-            const target = end.result;
-            const prefix = target === null ? "" : `${symbols.slots[target]} = `;
-            lines.add(levels[levels.count - 1] + prefix + invocation(symbols, item.value, "Ready") + ";");
-            terminal = false;
-            i = wait + 3;
-            continue;
-        }
-        if (is<Assign>(item)) {
-            const target: borrow<Reference | null> = item.target;
-            if (target !== null && !target.constant && row.omitted.has(target.slot) && (item.bind || !row.directPlaces.has(target.slot))) continue;
-        }
-        if (tail !== 0 && is<Else | End>(item)) {
-            for (let j = stop; j < row.statements.count; j += 1) {
-                const part: borrow<Statement> = row.statements[j];
-                if (is<Line>(part)) { mapping.site = part; continue; }
-                if (is<Unreachable>(part)) continue;
-                mapping.write(lines, part);
-                lines.add(levels[levels.count - 1] + statement(symbols, row, part, false));
-            }
-        }
-        if (closesBlock(item)) levels.pop();
-        const indent = levels[levels.count - 1];
-        const named = is<Label>(item) ? targets.has(label(item)) : is<Finalize>(item) ? targets.has(`finish${item.id}`) : true;
-        if (terminal && is<Unreachable>(item)) continue;
-        const code = statement(symbols, row, item, named);
-        if (code.isEmpty) continue;
-        mapping.write(lines, item);
-        terminal = is<Goto>(item) || is<Passage>(item) || is<Raise>(item) || is<Return>(item);
-        lines.add(indent + code);
-        if (opensBlock(item)) levels.add(indent + "    ");
-    }
+    control(symbols, lines, row, "        ", false);
 }
 
 export class Part {

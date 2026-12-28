@@ -38,7 +38,7 @@ function signature(program: Program, layout: mut<Layout>, index: uint32): Dispat
 export function dispatch(program: Program, layout: mut<Layout>, choices: Alternatives, tree: mut<Tree>): Refusal | null {
     let done = new Set<string>();
     for (const method of tree.methods) {
-        for (const item of method.statements) {
+        for (const item of method.nodes) {
             if (!is<Assign>(item)) continue;
             const value: borrow<Expression> = item.value;
             if (is<View>(value) && value.own && !value.type.view) layout.boxes.add(value.concrete);

@@ -125,7 +125,7 @@ class Nodes {
         }
         for (const slot of row.nativeSlots) if (row.slots[slot].mode !== "") this.held.replace(base + slot, 1);
         const output = this.results.get(`F${row.method}`);
-        for (const item of row.statements) {
+        for (const item of row.nodes) {
             if (is<Return>(item) && output !== null && item.slot !== null) this.ranges.connect(base + item.slot, output);
             if (is<Return>(item) && (row.outcome ?? row.result).address && item.slot !== null) this.held.replace(base + item.slot, 1);
             if (!is<Assign>(item)) continue;
@@ -182,14 +182,9 @@ class Nodes {
             }
             if (this.held.at(base + i) === 0) continue;
             row.kept.add(i);
-            if (row.directPlaces.has(i)) {
-                row.directPlaces.remove(i);
-                row.omitted.remove(i);
-                row.atBinding.add(i);
-            }
         }
-        for (let i: uint32 = 0; i < row.statements.count; i += 1) {
-            let item: mut<Statement> = row.statements[i];
+        for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+            let item: mut<Statement> = row.nodes[i];
             if (!is<Assign>(item)) continue;
             if (is<CollectionCall>(item.value)) {
                 const slot = item.value.slot;

@@ -1,14 +1,43 @@
 import type { ImplicitlyCopyable } from "@platform/core";
 import type { Attribute } from "./attribute.js";
-import type { Line, Round, Statement } from "./statement.js";
+import { Line, type Round, type Statement, type Condition, If } from "./statement.js";
 import type { Type } from "./type.js";
+
+// Blocks alone determine execution order. Node identities remain stable
+// while sibling blocks and failure handlers are built independently.
+export class Block {
+    readonly parent: uint32;
+    nodes: uint32[];
+    work: boolean;
+    constructor(parent: uint32) {
+        this.parent = parent;
+        this.nodes = [];
+        this.work = false;
+    }
+}
+
+export class LoopScope {
+    readonly mark: uint32;
+    readonly step: boolean;
+    stepping: boolean;
+    readonly switches: uint32;
+    constructor(mark: uint32, step: boolean, switches: uint32) {
+        this.switches = switches;
+        this.mark = mark;
+        this.step = step;
+        this.stepping = false;
+    }
+}
 
 export class Routine {
     immediate: Map<uint32, uint32> | null;
     authored: string;
     receiver: uint32 | null;
     constructs: boolean;
-    loops: Map<uint32, uint32>;
+    switches: uint32;
+    loops: LoopScope[];
+    crossings: Set<string>;
+    finishes: Set<uint32>;
     sourceNames: Map<uint32, string>;
     sourceModule: uint32;
     symbol: string | null;
@@ -35,14 +64,46 @@ export class Routine {
     returns: Set<uint32>;
     lent: Set<uint32>;
     omitted: Set<uint32>;
-    directPlaces: Map<uint32, uint32>;
     atBinding: Set<uint32>;
     captures: uint32[];
     cells: Map<uint32, Type>;
     inputs: uint32[];
     slots: Variable[];
     sites: Line[];
-    statements: Statement[];
+    nodes: Statement[];
+    blocks: Block[];
+    current: uint32;
+    catches: uint32;
+    caughtYield: boolean;
+
+    add(this: mut<Routine>, item: owned<Statement>): void {
+        if (!is<Line>(item)) this.blocks[this.current].work = true;
+        this.blocks[this.current].nodes.add(this.nodes.count);
+        this.nodes.add(move(item));
+    }
+
+    child(this: mut<Routine>): uint32 {
+        const id = this.blocks.count;
+        this.blocks.add(new Block(this.current));
+        return id;
+    }
+
+    enter(this: mut<Routine>, child: uint32): void {
+        if (this.blocks[child].parent !== this.current) throw new Error("Wrong parent block");
+        this.current = child;
+    }
+
+    leave(this: mut<Routine>): void {
+        if (this.current === 0) throw new Error("Cannot leave the method root");
+        this.current = this.blocks[this.current].parent;
+    }
+
+    conditional(this: mut<Routine>, test: Condition): void {
+        const yes = this.child();
+        this.add(new If(test, yes, null));
+        this.enter(yes);
+    }
+
 
     hasBlock(): boolean { return this.nativeSlots.count !== 0 || this.cells.count !== 0; }
 
@@ -51,7 +112,10 @@ export class Routine {
         this.authored = "";
         this.receiver = null;
         this.constructs = false;
-        this.loops = new Map<uint32, uint32>();
+        this.switches = 0;
+        this.loops = [];
+        this.crossings = new Set<string>();
+        this.finishes = new Set<uint32>();
         this.sourceNames = new Map<uint32, string>();
         this.sourceModule = 0;
         this.symbol = null;
@@ -79,13 +143,16 @@ export class Routine {
         this.returns = new Set<uint32>();
         this.lent = new Set<uint32>();
         this.omitted = new Set<uint32>();
-        this.directPlaces = new Map<uint32, uint32>();
         this.atBinding = new Set<uint32>();
         this.captures = [];
         this.cells = new Map<uint32, Type>();
         this.slots = [];
         this.sites = [];
-        this.statements = [];
+        this.nodes = [];
+        this.blocks = [new Block(0)];
+        this.current = 0;
+        this.catches = 0;
+        this.caughtYield = false;
     }
 }
 

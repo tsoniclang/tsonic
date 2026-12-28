@@ -17,9 +17,11 @@ import type { Alternatives } from "../../layout/view.js";
 
 import type { Routine } from "../../tree/routine.js";
 import { TextCounts } from "../values/text.js";
+import { Placement } from "./placement.js";
 import { Prefixes } from "./prefixes.js";
 
 export class Plan {
+    readonly placement: Placement;
     readonly counts: TextCounts;
     readonly prefixes: Prefixes;
     readonly shapes: borrow<Shapes, layout>;
@@ -44,6 +46,7 @@ export class Plan {
         this.test = layout.test;
         this.nesting = nesting(code, late);
         this.choices = choices;
+        this.placement = new Placement(code, this.nesting, routine);
         this.program = program;
         this.code = code;
         this.prefixes = new Prefixes(code, this.shapes, this.nesting, routine);

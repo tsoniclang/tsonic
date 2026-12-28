@@ -1,3 +1,4 @@
+import type { PlaceId } from "@core/storage/place";
 import type { Body } from "@core/bodies/body";
 import { identity } from "../../layout/class.js";
 import type { Shapes } from "../../layout/size.js";
@@ -20,7 +21,7 @@ import { placeValue } from "../values/place.js";
 import { begin } from "./build.js";
 import { compute } from "./compute.js";
 
-export function transfer(shapes: Shapes, code: Verified, id: OperationId, row: Operation): Assign | null {
+export function transfer(shapes: Shapes, code: Verified, id: OperationId, row: Operation, copies: Map<uint32, PlaceId> | null): Assign | null {
     const rows: borrow<Body> = code.body;
     const program: borrow<Program> = shapes.program;
     if (is<Test>(row)) return test(shapes, rows, row);
@@ -76,5 +77,5 @@ export function transfer(shapes: Shapes, code: Verified, id: OperationId, row: O
         assign.install = install;
         return move(assign);
     }
-    return compute(shapes, rows, row);
+    return compute(shapes, rows, row, copies);
 }

@@ -3,9 +3,9 @@ import type { Routine } from "../tree/routine.js";
 import { DefaultValue } from "../tree/expression.js";
 import { type Symbols, typeName } from "./types.js";
 import { Invoke, Binary, Cast, type Operand, type Expression, Reference } from "../tree/expression.js";
-import { Extend, BeginScan, Scan, Round, RequestItem, IfEnded, ReceiveItem, Park, EndPark, Wait, Background, OnClose, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, Cleanup, EndCondition, RememberFailure, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
-import { Skip, Repeat, Switch, Case, loopTest, giveResult, Storage, StorageEnd, Try, Catch, Guard, Passage, Finalize, Resume, When, Raise, Unreachable, Assign, Else, End, If, Goto, Label, Line, Return, type Statement } from "../tree/statement.js";
-import { expression, invocation, operand, projection } from "./code.js";
+import { Extend, BeginScan, Scan, Round, RequestItem, IfEnded, ReceiveItem, Park, Wait, Background, Propagate, BindWaiting, SetFlag, IfFlag, SelectCase, RememberFailure, IfReleaseFailed, ReleaseValue } from "../tree/statement.js";
+import { Break, Continue, Storage, Try, Guard, Passage, When, Raise, Unreachable, Assign, If, Goto, Label, Line, Return, type Statement, type Condition } from "../tree/statement.js";
+import { expression, invocation, operand } from "./code.js";
 
 export function label(value: Label): string { return `L${value.number}_${value.part.suffix}`; }
 
@@ -30,9 +30,9 @@ function release(symbols: Symbols, value: ReleaseValue): string {
 }
 
 const enterWait = "{ bool wasInterrupted = Interrupted; try { ";
-const leaveWait = "} finally { if (!wasInterrupted && Interrupted) {";
+export const leaveWait = "} finally { if (!wasInterrupted && Interrupted) {";
 
-function suspension(symbols: Symbols, value: Background | Wait | OnClose): string {
+function suspension(symbols: Symbols, value: Background | Wait): string {
     if (is<Background>(value)) return `${symbols.slots[value.task]}.Background();`;
     if (is<Wait>(value)) {
         const call = `await ${symbols.slots[value.task]}.Wait(this)`;
@@ -43,17 +43,12 @@ function suspension(symbols: Symbols, value: Background | Wait | OnClose): strin
     return leaveWait;
 }
 
-function producer(symbols: Symbols, value: Park | EndPark, row: Routine): string {
+function producer(symbols: Symbols, value: Park, row: Routine): string {
     if (row.directIterator) {
-        if (is<EndPark>(value)) return "";
         const offer: borrow<Operand | null> = value.item;
         return offer === null ? "" : `yield return ${operand(symbols, offer)};`;
     }
     const iterator = row.iterator;
-    if (is<EndPark>(value)) {
-        if (!iterator) return "} } }";
-        return value.start ? "yield break; }" : "} }";
-    }
     const item: borrow<Operand | null> = value.item;
     if (item === null) return iterator ? "if (Interrupted) {" : enterWait + "await Open(); " + leaveWait;
     if (iterator) {
@@ -128,7 +123,7 @@ function advance(symbols: Symbols, row: Routine, value: RequestItem | IfEnded | 
     return value.waits ? `${cursor} = ${turn}.Rest; ${take}` : take;
 }
 
-function selection(value: BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | Propagate, waits: boolean): string {
+function selection(value: BindWaiting | SetFlag | IfFlag | SelectCase | RememberFailure | IfReleaseFailed | Propagate): string {
     if (is<BindWaiting>(value)) return `way${value.passage.guard} = ${value.passage.edge};`;
     if (is<SetFlag>(value)) {
         const unless = value.unless;
@@ -140,13 +135,6 @@ function selection(value: BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup 
         if (value.test) return `if (case${value.scope} == ${value.number}) {`;
         return `case${value.scope} = ${value.number};`;
     }
-    if (is<Cleanup>(value)) {
-        const id = value.operation;
-        if (id === null) return "} finally {";
-        const failed = waits ? `!done${id} && interrupted${id} == Interrupted` : `!done${id}`;
-        return `done${id} = true; } finally { if (${failed}) {`;
-    }
-    if (is<EndCondition>(value)) return value.suspension ? "} }" : "}";
     if (is<RememberFailure>(value)) return "if (releaseError != null) { lastRelease = releaseError; releaseError = null;";
     if (is<IfReleaseFailed>(value)) {
         const cell = value.saved ? "lastRelease" : "releaseError";
@@ -165,18 +153,25 @@ function extend(symbols: Symbols, step: Extend): string {
     return step.flag === null ? call : `if (flag${step.flag}) { ${call} }`;
 }
 
-export function statement(symbols: Symbols, row: Routine, value: Statement, named: boolean): string {
+function branch(symbols: Symbols, row: Routine, value: If): string {
+    const test: borrow<Expression | Condition> = value.test;
+    if (is<When>(test)) return `if (way${test.passage.guard} == ${test.passage.edge}) {`;
+    if (is<IfEnded>(test)) return advance(symbols, row, test);
+    if (is<Condition>(test)) return selection(test);
+    const text = expression(symbols, test, "");
+    return value.invert ? `if (!(${text})) {` : `if (${text}) {`;
+}
+
+export function statement(symbols: Symbols, row: Routine, value: Statement, callback: boolean): string {
     const waits = row.outcome !== null && row.immediate === null && !row.directIterator;
-    const iterator = row.iterator;
-    if (is<Park | EndPark>(value)) return producer(symbols, value, row);
+    if (is<Park>(value)) return producer(symbols, value, row);
     if (is<BeginScan | Scan>(value)) return scan(symbols, value);
-    if (is<RequestItem | ReceiveItem | IfEnded | Round>(value)) return advance(symbols, row, value);
-    if (is<Background>(value) || is<Wait>(value) || is<OnClose>(value)) return suspension(symbols, value);
-    if (is<BindWaiting | SetFlag | IfFlag | SelectCase | Cleanup | EndCondition | RememberFailure | IfReleaseFailed | Propagate>(value)) return selection(value, waits);
+    if (is<RequestItem | ReceiveItem | Round>(value)) return advance(symbols, row, value);
+    if (is<Background | Wait>(value)) return suspension(symbols, value);
+    if (is<BindWaiting | SetFlag | SelectCase | Propagate>(value)) return selection(value);
     if (is<Extend>(value)) return extend(symbols, value);
     if (is<ReleaseValue>(value)) return release(symbols, value);
     if (is<Storage>(value)) return "try {";
-    if (is<StorageEnd>(value)) return endStorage(symbols, value);
     if (is<Try>(value)) {
         const id = value.operation;
         const reset = value.reset;
@@ -188,21 +183,9 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
         const slot = value.handler;
         return !waits || slot === null ? "try {" : `bool closing${slot} = Interrupted; try {`;
     }
-    if (is<Catch>(value)) {
-        const filter = waits ? ` when (closing${value.slot} == Interrupted)` : "";
-        return `} catch (Fault caught${value.slot})${filter} { ${symbols.slots[value.slot]} = ErrorValue.Hold(caught${value.slot});`;
-    }
     if (is<Raise>(value)) return `throw ${symbols.slots[value.slot]}.Raise();`;
     if (is<Guard>(value)) return `long way${value.id} = -1; ${waits ? "global::System.Exception" : "Fault"}? pending${value.id} = null; try {`;
     if (is<Passage>(value)) return `way${value.guard} = ${value.edge}; goto finish${value.guard};`;
-    if (is<Finalize>(value)) {
-        const id = value.id;
-        const finish = named ? ` finish${id}: ;` : "";
-        if (waits) return `} catch (global::System.Exception e${id}) when (e${id} is Fault or Closed) { pending${id} = e${id}; }${finish}`;
-        return `} catch (Fault e${id}) { pending${id} = e${id}; }${finish}`;
-    }
-    if (is<Resume>(value)) return `if (pending${value.id} != null) throw pending${value.id};`;
-    if (is<When>(value)) return `if (way${value.passage.guard} == ${value.passage.edge}) {`;
     if (is<Unreachable>(value)) return "throw new global::System.Diagnostics.UnreachableException();";
     if (is<Line>(value)) return value.hidden ? "#line hidden" : `#line ${value.line} "${value.path}"`;
     if (is<Assign>(value)) return collect(assignment(symbols, row, value, waits), value.collect);
@@ -210,43 +193,21 @@ export function statement(symbols: Symbols, row: Routine, value: Statement, name
         const resultType = row.outcome ?? row.result;
         const slot = value.slot;
         if (row.constructs) return "return;";
-        if (iterator) return "yield break;";
+        if (row.iterator) return "yield break;";
         if (slot === null) return waits || resultType.keyword === "Unit" ? "return default;" : "return;";
         if (resultType.address) return `return loan${slot};`;
         return resultType.storage() ? `return ${symbols.slots[slot]}.Take();` : `return ${symbols.slots[slot]};`;
     }
-    if (is<Skip | Switch | Case | Repeat>(value)) return branch(symbols, value);
-    if (is<If>(value)) return `if (${expression(symbols, value.test, "")}) {`;
-    if (is<Else>(value)) return "} else {";
-    if (is<End>(value)) return "}";
-    if (is<Goto>(value) && value.round) return value.target.part.suffix === loopTest.suffix ? "return true; }" : "return false;";
+    if (is<If>(value)) return branch(symbols, row, value);
+    if (is<Break>(value)) return callback ? "return false;" : "break;";
+    if (is<Continue>(value)) return callback ? "return true;" : "continue;";
     if (is<Goto>(value)) return `goto ${label(value.target)};`;
-    return destination(value, waits, named);
-}
-
-function destination(value: Label, waits: boolean, named: boolean): string {
-    const target = named ? label(value) + ": ;" : "";
-    if (!waits || value.part.suffix === giveResult.suffix) return target;
-    if (value.part.suffix === loopTest.suffix) return `bool closingLoop${value.number} = Interrupted; ` + target;
-    return target + ` Interrupted = closingLoop${value.number};`;
+    if (is<Label>(value)) return label(value) + ": ;";
+    throw new Error("Expected a leaf or a block header");
 }
 
 function guarded(assign: string, fault: string, site: string): string {
     return `try { ${assign} } catch (global::System.OverflowException) { throw Fault.At(${site}, Messages.${fault}); }`;
-}
-
-function place(symbols: Symbols, row: Routine, slot: uint32): string {
-    let current = slot;
-    while (true) {
-        const index = row.directPlaces.get(current);
-        if (index === null) return symbols.slots[current];
-        const item: borrow<Statement> = row.statements[index];
-        if (!is<Assign>(item)) throw new Error("Missing place definition");
-        const source: borrow<Expression> = item.value;
-        if (!is<Reference>(source) || source.constant || !row.directPlaces.has(source.slot)) return expression(symbols, source, symbols.site(row.method, item.site));
-        if (source.fields.count !== 0) return projection(symbols, place(symbols, row, source.slot), source);
-        current = source.slot;
-    }
 }
 
 function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolean): string {
@@ -267,10 +228,8 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (target !== null && native && value.install && is<DefaultValue>(value.value)) return `${operand(symbols, target)} = [];`;
     if (!native && value.install && target !== null) return `${operand(symbols, target)}.Set(${expression(symbols, value.value, site)});`;
     if (!native && value.install) return expression(symbols, value.value, site) + ".End();";
-    const left = target === null ? "" : !target.constant && row.directPlaces.has(target.slot)
-        ? place(symbols, row, target.slot) : operand(symbols, target);
-    const right = value.bind && is<Reference>(value.value) && !value.value.constant && row.directPlaces.has(value.value.slot)
-        ? projection(symbols, place(symbols, row, value.value.slot), value.value) : expression(symbols, value.value, site);
+    const left = target === null ? "" : operand(symbols, target);
+    const right = expression(symbols, value.value, site);
     const assign = (target === null ? "" : left + (value.bind ? " = ref " : " = ")) + right + ";";
     if (value.bind && target !== null && row.atBinding.has(target.slot)) {
         const local = row.slots[target.slot];
@@ -281,20 +240,4 @@ function assignment(symbols: Symbols, row: Routine, value: Assign, waits: boolea
     if (is<Binary>(rhs) && rhs.exact) return guarded(assign, "Overflow", site);
     if (is<Cast>(rhs) && rhs.exact) return guarded(assign, rhs.truncating ? "ConversionRange" : "Overflow", site);
     return assign;
-}
-
-function endStorage(symbols: Symbols, value: StorageEnd): string {
-    let result = "} finally {";
-    for (const slot of value.slots) result += ` ${symbols.slots[slot]}.End();`;
-    return result;
-}
-
-function branch(symbols: Symbols, value: Skip | Switch | Case | Repeat): string {
-    if (is<Skip>(value)) return "";
-    if (is<Switch>(value)) return `switch (${symbols.slots[value.subject]}) {`;
-    if (is<Case>(value)) return value.value === null ? "} default: {" : `case ${operand(symbols, value.value)}: {`;
-    const condition: borrow<Expression | null> = value.test;
-    if (condition === null) return "do {";
-    const test = expression(symbols, condition, "");
-    return value.after ? `} while (${test});` : `while (${test}) {`;
 }

@@ -1,7 +1,7 @@
 import type { Transport } from "../tree/binding.js";
 import { Widening, Aggregate, Environment, CreateHandle, MemberCall, PatternLiteral, TextLiteral, TextCall, CollectionCall, Binary, Cast, type Expression, Invoke, Literal, NumericCall, type Operand } from "../tree/expression.js";
 import type { Struct } from "../tree/item.js";
-import { Raise, Catch, Park, Assign, Guard, Try, Extend } from "../tree/statement.js";
+import { Raise, If, Loop, Switch, type Condition, Park, Assign, Guard, Try, Extend } from "../tree/statement.js";
 import type { Tree } from "../tree/tree.js";
 import type { Type } from "../tree/type.js";
 
@@ -236,8 +236,8 @@ export class Runtime {
             const outcome = method.outcome;
             if (outcome !== null) this.type(outcome);
             for (const slot of method.slots) this.type(slot.type);
-            for (const item of method.statements) {
-                if (is<Raise>(item) || is<Catch>(item)) {
+            for (const item of method.nodes) {
+                if (is<Raise>(item) || (is<Try>(item) && item.handler !== null)) {
                     this.message = true;
                     this.text = true;
                 }
@@ -248,6 +248,9 @@ export class Runtime {
                 }
                 if (is<Extend>(item) && item.text) this.format = true;
                 if (is<Assign>(item)) this.expression(item.value);
+                if (is<If>(item) && !is<Condition>(item.test)) this.expression(item.test);
+                if (is<Loop>(item) && item.test !== null) this.expression(item.test);
+                if (is<Switch>(item)) this.operand(item.subject);
             }
         }
     }

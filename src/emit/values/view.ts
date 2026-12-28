@@ -19,6 +19,6 @@ export function view(plan: Plan, id: OperationId, row: InterfaceBuild, routine: 
     }
     let assign = new Assign(result, value);
     assign.install = row.access.owned() && routine.slots[result].type.storage();
-    routine.statements.add(move(assign));
+    routine.add(move(assign));
     return true;
 }

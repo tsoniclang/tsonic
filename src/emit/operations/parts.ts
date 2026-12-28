@@ -29,7 +29,7 @@ export function unpack(program: Program, rows: Body, operation: Unpack, routine:
         let assign = new Assign(slot.position, move(value));
         assign.install = install;
         assign.bind = loan;
-        routine.statements.add(move(assign));
+        routine.add(move(assign));
     }
 }
 
@@ -39,11 +39,11 @@ function range(destination: uint32, source: uint32, start: uint32, end: uint32, 
     append.arguments.add(new Reference(source));
     append.arguments.add(new Literal(new Type("uint"), 0, start));
     append.arguments.add(new Literal(new Type("uint"), 0, end));
-    routine.statements.add(new Assign(null, move(append)));
+    routine.add(new Assign(null, move(append)));
 }
 
 function clear(slot: uint32, routine: mut<Routine>): void {
-    routine.statements.add(new ReleaseValue(new Reference(slot), null, true));
+    routine.add(new ReleaseValue(new Reference(slot), null, true));
 }
 
 export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, id: OperationId, routine: mut<Routine>): boolean {
@@ -55,7 +55,7 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, id: Oper
     const count = row.count;
     const skipped = row.others.skipped;
     const tail = row.others.tail;
-    if (count !== null) routine.statements.add(new Assign(count.position, new CollectionCall(slot, "", "Count")));
+    if (count !== null) routine.add(new Assign(count.position, new CollectionCall(slot, "", "Count")));
     if (skipped !== null) clear(skipped.position, routine);
     const element = program.types.argument(type, 0);
     const partition = pattern(rows, id);
@@ -73,14 +73,14 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, id: Oper
             at.arguments.add(new Literal(new Type("uint"), 0, named.position));
             let take = new Assign(target, move(at));
             take.install = form.ownsElements();
-            routine.statements.add(move(take));
+            routine.add(move(take));
         } else {
             const result = routine.slots[target].type;
             let read = new OptionalElement(slot, named.position, result, armTag(program, element));
             read.tags = optionalTags(program, element);
             let get = new Assign(target, move(read));
             get.install = result.storage();
-            routine.statements.add(move(get));
+            routine.add(move(get));
         }
     }
     if (form.ownsElements() || form.policy !== null) {
@@ -91,9 +91,9 @@ export function unpackList(shapes: Shapes, rows: Body, row: UnpackList, id: Oper
             let call = new CollectionCall(slot, "", "EndRange");
             call.arguments.add(new Literal(new Type("uint"), 0, part.first));
             call.arguments.add(new Literal(new Type("uint"), 0, after));
-            routine.statements.add(new Assign(null, move(call)));
+            routine.add(new Assign(null, move(call)));
         }
     }
-    routine.statements.add(new Assign(null, new CollectionCall(slot, "", "FinishUnpack")));
+    routine.add(new Assign(null, new CollectionCall(slot, "", "FinishUnpack")));
     return true;
 }

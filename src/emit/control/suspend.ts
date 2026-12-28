@@ -13,36 +13,38 @@ import { wayClosed } from "@core/bodies/edge";
 import type { Routine } from "../../tree/routine.js";
 import { whole } from "../slots/operand.js";
 import { Reference } from "../../tree/expression.js";
-import { type Statement, Storage, ReleaseValue, Cleanup, Catch, Guard, Finalize, Park, EndPark, IfEnded, RequestItem, Background as Detach, End, OnClose, EndCondition, Try, Wait } from "../../tree/statement.js";
+import { type Statement, Storage, ReleaseValue, Guard, Park, IfEnded, RequestItem, Background as Detach, Try, Wait } from "../../tree/statement.js";
 import type { Frame } from "../frame/frame.js";
 import { edge } from "../releases/handler.js";
 
 export function suspend(frame: Frame, id: OperationId, operation: Await | Background | Start | Yield, routine: mut<Routine>): boolean {
     if (is<Background>(operation)) {
-        routine.statements.add(new Detach(operation.value.position));
+        routine.add(new Detach(operation.value.position));
         return true;
     }
+    const closed = routine.child();
     if (is<Start>(operation) || is<Yield>(operation)) {
-        if (is<Start>(operation)) routine.statements.add(new Park(null, false));
+        if (is<Start>(operation)) routine.add(new Park(null, false, closed));
         else {
             let item = whole(frame.plan.shapes, operation.value);
             if (item === null) return false;
             if (is<Reference>(item) && routine.slots[item.slot].type.storage()) item.take = true;
-            routine.statements.add(new Park(move(item), routine.relays.has(id.position)));
+            if (routine.catches !== 0) routine.caughtYield = true;
+            routine.add(new Park(move(item), routine.relays.has(id.position), closed));
         }
+        routine.enter(closed);
         edge(frame, id, wayClosed, routine);
-        routine.statements.add(new EndPark(is<Start>(operation)));
+        routine.leave();
         return true;
     }
     const input = operation.task;
     if (!is<Id<Slot>>(input) || routine.outcome === null) return false;
     const target = operation.result;
-    routine.statements.add(new Wait(id.position, input.position, target === null ? null : target.position,
-        target !== null && routine.slots[target.position].type.storage()));
-    routine.statements.add(new OnClose());
+    routine.add(new Wait(id.position, input.position, target === null ? null : target.position,
+        target !== null && routine.slots[target.position].type.storage(), closed));
+    routine.enter(closed);
     edge(frame, id, wayClosed, routine);
-    routine.statements.add(new EndCondition(true));
-    routine.statements.add(new End());
+    routine.leave();
     return true;
 }
 
@@ -50,42 +52,21 @@ export function request(frame: Frame, id: OperationId, op: Advance, routine: mut
     const item = op.item;
     if (!is<Produce>(item)) throw new Error("Only a producer makes a request");
     const cursor = op.source.position;
-    routine.statements.add(new RequestItem(cursor, item.value.position, routine.slots[cursor].type.item, item.waits, routine.relays.has(id.position)));
+    let ask = new RequestItem(cursor, item.value.position, routine.slots[cursor].type.item, item.waits, routine.relays.has(id.position));
+    let maker = routine.makers.get(id.position);
+    if (maker !== null) {
+        maker.request = routine.nodes.count;
+        routine.makers.set(id.position, maker);
+    }
     if (item.waits) {
-        routine.statements.add(new OnClose());
+        const closed = routine.child();
+        ask.closed = closed;
+        routine.add(ask);
+        routine.enter(closed);
         edge(frame, id, wayClosed, routine);
-        routine.statements.add(new EndCondition(true));
-        routine.statements.add(new End());
-    }
-    routine.statements.add(new IfEnded(item.value.position, guarded ? id.position : null, item.waits));
-}
-
-// Try/Cleanup pairs are nested independently of the source guards.
-// A yield in a try with finally alone remains a native yield.
-export function nativeIterator(row: Routine): boolean {
-    let starts: uint32[] = [];
-    let guards: uint32[] = [];
-    let caught: uint32 = 0;
-    let yielded: uint32 = 0;
-    for (const item of row.statements) {
-        if (is<Catch>(item)) caught += 1;
-        if (is<End>(item) && item.handler) caught -= 1;
-        if (is<Park>(item) && item.item !== null) {
-            if (caught !== 0) return false;
-            yielded += 1;
-        }
-        if (is<Try>(item)) starts.add(yielded);
-        if (is<Guard>(item)) guards.add(yielded);
-        if (is<Finalize>(item)) {
-            const before = guards.pop();
-            if (before === null || before !== yielded) return false;
-        }
-        if (is<Catch>(item) || is<Cleanup>(item)) {
-            const before = starts.pop();
-            if (before === null || (is<Catch>(item) && before !== yielded)) return false;
-        }
-    }
-    return true;
+        routine.leave();
+    } else routine.add(ask);
+    routine.conditional(new IfEnded(item.value.position, guarded ? id.position : null, item.waits));
 }
 
 // Every path in one activation must name the same location, including a
@@ -189,11 +170,11 @@ export function directIterator(row: Routine): boolean {
         if (slot.type.storage() || slot.type.address || slot.type.borrowed || slot.type.view) return false;
     }
     let offered = false;
-    for (let i: uint32 = 0; i < row.statements.count; i += 1) {
-        const item: borrow<Statement> = row.statements[i];
+    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+        const item: borrow<Statement> = row.nodes[i];
         if (is<Try | Guard | Storage | ReleaseValue | Wait | RequestItem>(item)) return false;
         if (!is<Park>(item)) continue;
-        if (i + 1 === row.statements.count || !is<EndPark>(row.statements[i + 1])) return false;
+        if (row.blocks[item.closed].work) return false;
         if (item.item !== null) offered = true;
     }
     return offered && !row.hasBlock();
@@ -202,16 +183,16 @@ export function directIterator(row: Routine): boolean {
 // A native async move has no item occupancy beyond the plain CLR value.
 // Unopened disposal will not enter the iterator, even for a finally.
 export function nativeMoves(row: mut<Routine>): void {
-    if (row.hasBlock() || row.captures.count !== 0 || !nativeIterator(row)) return;
+    if (row.hasBlock() || row.captures.count !== 0 || row.caughtYield) return;
     for (const id of row.inputs) if (!row.slots[id].type.scalar) return;
     let waits = false;
     let offers = false;
-    for (let i: uint32 = 0; i < row.statements.count; i += 1) {
-        const item: borrow<Statement> = row.statements[i];
+    for (let i: uint32 = 0; i < row.nodes.count; i += 1) {
+        const item: borrow<Statement> = row.nodes[i];
         if (is<Wait>(item) || (is<RequestItem>(item) && item.waits)) waits = true;
         if (!is<Park>(item)) continue;
         if (item.item !== null) offers = true;
-        else if (i + 1 === row.statements.count || !is<EndPark>(row.statements[i + 1])) return;
+        else if (row.blocks[item.closed].work) return;
     }
     if (!offers) return;
     row.iterator = true;

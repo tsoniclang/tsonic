@@ -28,6 +28,6 @@ export function selectCases(plan: Plan, start: StartId, routine: mut<Routine>, i
         if (region === null) continue;
         const selected = number(region, start);
         routine.selectedCases.add(`${exit.scope.position}/${selected}`);
-        routine.statements.add(new SelectCase(exit.scope.position, selected, false));
+        routine.add(new SelectCase(exit.scope.position, selected, false));
     }
 }

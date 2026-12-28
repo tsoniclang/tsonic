@@ -71,6 +71,6 @@ export function initialize(plan: Plan, id: OperationId, available: uint32, routi
         value.indices.add(store.field);
         value.items.add(move(part));
     }
-    routine.statements.add(new Assign(op.result.position, move(value)));
+    routine.add(new Assign(op.result.position, move(value)));
     return group.count();
 }
