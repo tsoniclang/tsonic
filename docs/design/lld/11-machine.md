@@ -10,11 +10,13 @@ validMachineShape and validWord before laying out a call. The order
 matrix comes from shared. An unsupported or missing selected answer
 stops publication at that site.
 
-SA has fixture rows only. Compile the writer against those exact types.
-Keep the existing paths for the existing production rows until the
-corresponding shared producers are delivered. Do not translate an old
-operation to a new one, synthesize a missing selection, or classify a
-package by name.
+The checked producers supply ScalarUnit and ErrorAction directly. The
+ordinary call writer takes the former's input type and the latter's
+result type, keeps the checked site and selects the reached helpers.
+Use the same machine spelling for the fixture and source programs.
+Error message reads remain ordinary reads. Keep existing paths only
+for operations whose shared producer has yet to change. Do not infer
+a missing selection or classify a package by name.
 
 ## 1. Managed storage
 
