@@ -323,7 +323,7 @@ function addressChoices(lib: mut<Library>, forms: mut<Forms>, home: Home, id: st
             lib.add(move(variant));
         }
         if (!variadic) continue;
-        for (const tail of ["int32", "address"]) {
+        for (const tail of ["int32", "address", "int32+int32"]) {
             let promoted = new Item(lib.instance, name, id + suffix + "#" + tail, "");
             promoted.link.path = home.path;
             overload(promoted, forms, home.item, tail);

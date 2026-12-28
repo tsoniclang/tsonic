@@ -33,6 +33,14 @@ function supplier(dir) {
         dependencies: { "@tsonic/common": "0.3.0" }
     }));
     const exports = { "src/main.ts": ["pair", "guard"] };
+    if (process.platform === "linux" && process.arch === "x64") {
+        exports["src/priority.ts"] = ["priority"];
+        write("src/priority.ts", `import { SYS_getpriority, syscall } from "libc";
+export function priority(pid: int32): int64 {
+    return unsafe(() => syscall(SYS_getpriority, 0, pid));
+}
+`);
+    }
     write("tsonic.json", JSON.stringify({ targets: { rust: { exports } } }));
     write("Cargo.toml", `[package]
 name="probe"
@@ -67,6 +75,10 @@ test("the reader sees native signatures and shared type ids in the emitting comp
     assert.equal(existsSync(path), false);
     run(dir, process.execPath, join(cli, "out/js/start.mjs"), "build");
     const { operations, shapes, aliases, failurePlan } = json(path);
+    if (process.platform === "linux" && process.arch === "x64") {
+        assert.equal(operations.find(row => row.name === "priority").inputs.length, 1);
+        assert.match(readFileSync(join(dir, "out/rust/lib.rs"), "utf8"), /libc::syscall\([^,]+, [^,]+, [^,)]+\)/);
+    }
     const pair = operations.find(row => row.name === "pair");
     const guard = operations.find(row => row.name === "guard");
     assert.equal(guard.fails, true);

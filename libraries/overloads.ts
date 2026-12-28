@@ -104,12 +104,20 @@ function signature(forms: Forms, sig: uint32): InputShape[] | null {
 
 function extra(item: mut<Item>, args: string, tail: string): string {
     if (tail.isEmpty) return args;
+    let expanded = args;
+    for (const part of tail.split("+")) {
+        if (!expanded.isEmpty) expanded += ", ";
+        expanded += promoted(item, part === "address");
+    }
+    return expanded;
+}
+
+function promoted(item: mut<Item>, address: boolean): string {
     let name = "extra";
     let names = new Set<string>();
     for (const input of item.link.names) names.add(input);
     while (names.has(name)) name += "_";
     const position = item.link.inputs.count;
-    const address = tail === "address";
     const type = address ? "mut<T>" : "int32";
     item.link.inputs.add(type);
     item.link.names.add(name);
@@ -120,7 +128,7 @@ function extra(item: mut<Item>, args: string, tail: string): string {
         item.facts.add(new Fact("input", position, "escapes", "no", ""));
         item.facts.add(new Fact("input", position, "writes", "replace", item.link.immediate === "none" ? "none" : "replace"));
     }
-    return args + (args.isEmpty ? "" : ", ") + name + ": " + type;
+    return name + ": " + type;
 }
 
 export function overload(item: mut<Item>, forms: Forms, row: uint32, tail: string): void {
