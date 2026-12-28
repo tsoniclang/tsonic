@@ -4,7 +4,7 @@ import { Inputs } from "./packages/record";
 import { Item, Link } from "./links";
 import { Omission } from "./reasons";
 import { Group } from "./overloads";
-import { head, arrayHead, arrayMember } from "./homes";
+import { head, arrayHead, arrayMember, enumConstructor } from "./homes";
 import { base, valueType } from "./interfaces";
 import { fieldItem } from "./signatures";
 import { locate, Scope } from "./find";
@@ -17,6 +17,14 @@ function inputType(form: string): string {
     const close = form.findLast(">");
     if (open === null || close === null) throw new Error("Incomplete input mode");
     return form.slice(open.next() ?? close, close);
+}
+
+function arrayItems(rows: mut<Item[]>): void {
+    rows.add(arrayHead());
+    rows.add(arrayMember("get", "get(index: int32): T;"));
+    rows.add(arrayMember("set", "set(index: int32, value: T): void;"));
+    rows.add(arrayMember("toList", "toList(): T[];"));
+    rows.add(arrayMember("length", "length(): int32;"));
 }
 
 export class Library {
@@ -39,6 +47,10 @@ export class Library {
         this.error = "";
     }
 
+    array(this: mut<Library>): void {
+        if (this.known.add("Array")) arrayItems(this.items);
+    }
+
     include(this: mut<Library>, scope: Scope, path: string, names: string[], owner: string): void {
         const source: borrow<Assembly> = scope.source;
         const row = source.members.names.get(path);
@@ -51,12 +63,18 @@ export class Library {
             this.omissions.add(new Omission(owner + "::asBase", owner, "asBase", "Constructed base requires substitution"));
         }
         this.content += source.content;
+        const dependency = this.module.startsWith("reference/");
         const inherited = owner !== source.id + "::" + path;
         if (!inherited) { this.declare(scope, path, owner, row); }
         let group = new Group();
         const fields = source.doc.limit(2, row, 4, 4);
         for (let i = source.doc.get(2, row, 4); i < fields; i += 1) {
             const name = source.doc.text(4, i, 1);
+            if (dependency && (source.doc.get(4, i, 0) & 16) !== 0) continue;
+            if (name === "value__" && !inherited && !dependency && base(source.doc, row) === "System.Enum") {
+                group.add(enumConstructor(source, path, i));
+                continue;
+            }
             if ((source.doc.get(4, i, 0) & 7) !== 6 || !selected(names, name) || name === "value__") { continue; }
             try { group.add(fieldItem(scope, path, i)); }
             catch (error) { this.omissions.add(new Omission(owner + "::" + name, owner, name, error.message)); }
@@ -65,13 +83,18 @@ export class Library {
         for (let i = source.doc.get(2, row, 5); i < end; i += 1) {
             if ((source.doc.get(6, i, 2) & 7) !== 6) { continue; }
             const name = source.doc.text(6, i, 3);
-            if (inherited && name === ".ctor") { continue; }
+            if (dependency && (source.doc.get(6, i, 2) & 16) !== 0) continue;
+            if ((inherited || dependency) && name === ".ctor") { continue; }
             if (!selected(names, name)) { continue; }
             group.read(scope, path, i);
         }
-        if (!inherited && valueType(source.doc, row) && base(source.doc, row) !== "System.Enum") {
+        if (!dependency && !inherited && valueType(source.doc, row) && base(source.doc, row) !== "System.Enum") {
             group.defaultConstructor(source, path);
         }
+        this.publish(group, owner, inherited);
+    }
+
+    private publish(this: mut<Library>, group: mut<Group>, owner: string, inherited: boolean): void {
         group.select();
         while (group.items.count > 0) {
             let item = group.items.pop();
@@ -151,11 +174,7 @@ export class Library {
             for (const path of this.items[i].link.references) {
                 if (this.known.has(path)) { continue; }
                 if (path === "Array") {
-                    this.references.add(arrayHead());
-                    this.references.add(arrayMember("get", "get(index: int32): T;"));
-                    this.references.add(arrayMember("set", "set(index: int32, value: T): void;"));
-                    this.references.add(arrayMember("toList", "toList(): T[];"));
-                    this.references.add(arrayMember("length", "length(): int32;"));
+                    arrayItems(this.references);
                 } else {
                     const index = this.dependency(set, path);
                     this.references.add(head(set.rows[index], path, set.spellings));
@@ -199,10 +218,57 @@ export class Reader {
         }
         return move(stamps);
     }
+    private surface(this: mut<Reader>, lib: mut<Library>, index: uint32, path: string, members: string[]): void {
+        const cost = this.assemblies.rows[index].doc.count(6);
+        if (cost > this.assemblies.work) { throw new Error("Member work budget exhausted"); }
+        this.assemblies.work -= cost;
+        const owner = this.assemblies.rows[index].id + "::" + path;
+        let at = index;
+        let current = path;
+        let seen = new Set<string>();
+        while (seen.add(current)) {
+            lib.include(new Scope(this.assemblies.rows[at], this.assemblies.spellings), current, members, owner);
+            const row = this.assemblies.rows[at].members.names.get(current) ?? 0;
+            current = base(this.assemblies.rows[at].doc, row);
+            if (current.isEmpty || current === "System.Object" || current === "System.ValueType" || current === "System.Enum") { break; }
+            const next = locate(this.assemblies, current);
+            if (next === null) { break; }
+            at = next;
+        }
+    }
+
+    // A referenced receiver is a private module. Resolve each concrete
+    // identity once, even for cycles between a factory and its products.
+    dependencies(this: mut<Reader>, modules: mut<Library[]>, members: string[]): void {
+        if (members.count === 0) return;
+        let seen = new Set<string>();
+        for (const module of modules) {
+            for (const item of module.items) if (item.type) seen.add(item.id);
+        }
+        for (let i: uint32 = 0; i < modules.count; i += 1) {
+            for (let j: uint32 = 0; j < modules[i].references.count; j += 1) {
+                if (!modules[i].references[j].type) continue;
+                const id = modules[i].references[j].id;
+                const path = modules[i].references[j].link.owner;
+                if (path === "System.Array" || !seen.add(id)) continue;
+                const index = locate(this.assemblies, path);
+                if (index === null) throw new Error("Missing referenced type " + path);
+                let dependency = new Library("reference/" + id);
+                this.surface(dependency, index, path, members);
+                dependency.close(this.assemblies);
+                modules.add(move(dependency));
+            }
+        }
+    }
+
     read(this: mut<Reader>, space: string, types: string[], members: string[]): Library {
         let lib = new Library(space);
         for (const name of types) {
             const requested = space + "." + name;
+            if (requested === "System.ClrArray") {
+                lib.array();
+                continue;
+            }
             try {
                 const path = this.assemblies.spellings.resolve(requested);
                 const index = locate(this.assemblies, path);
@@ -215,22 +281,7 @@ export class Reader {
                     lib.content += this.assemblies.rows[actual].content;
                     continue;
                 }
-                const cost = this.assemblies.rows[index].doc.count(6);
-                if (cost > this.assemblies.work) { throw new Error("Member work budget exhausted"); }
-                this.assemblies.work -= cost;
-                const owner = this.assemblies.rows[index].id + "::" + path;
-                let at = index;
-                let current = path;
-                let seen = new Set<string>();
-                while (seen.add(current)) {
-                    lib.include(new Scope(this.assemblies.rows[at], this.assemblies.spellings), current, members, owner);
-                    const row = this.assemblies.rows[at].members.names.get(current) ?? 0;
-                    current = base(this.assemblies.rows[at].doc, row);
-                    if (current.isEmpty || current === "System.Object" || current === "System.ValueType" || current === "System.Enum") { break; }
-                    const next = locate(this.assemblies, current);
-                    if (next === null) { break; }
-                    at = next;
-                }
+                this.surface(lib, index, path, members);
             } catch (error) { lib.omissions.add(new Omission(requested, "", name, error.message)); }
         }
         try { lib.close(this.assemblies); } catch (error) { lib.error = error.message; }

@@ -1,6 +1,6 @@
 import { optionalPayload } from "@program/types/type-contents";
 import type { Field, ClassLayout } from "@core/storage/layout";
-import { clrHandle, fieldAt, fieldRun } from "../layout/class.js";
+import { clrHandle, fieldAt, fieldRun, opaqueValue } from "../layout/class.js";
 import type { External } from "@program/rows/boundary";
 import type { Program } from "@program/rows/program";
 import { type TypeId, type PassingMode, ownedPassing } from "@types/rows/type-rows";
@@ -27,10 +27,10 @@ function clrName(program: Program, layout: Layout, type: TypeId): Name | null {
     const scalar = transport(program, type);
     if (scalar !== null) return new Name(metadata(scalar), scalar.keyword === "Text" ? "string" : scalar.keyword);
     const row: borrow<ClassLayout | null> = program.classLayout(type);
-    if (row === null || !clrHandle(program, type)) return null;
+    if (row === null || (!clrHandle(program, type) && !opaqueValue(program, type))) return null;
     const key = row.form.external;
     if (key === null) return null;
-    const owner = layout.declarations.get(key);
+    const owner = layout.shapes.declarations.get(key);
     if (owner === null) return null;
     if (key === "net11.0::System.Array::ClrArray") {
         const part = clrName(program, layout, program.types.argument(type, 0));
@@ -66,6 +66,15 @@ function constructed(owner: string, args: Name[]): Name | null {
 
 function field(program: Program, layout: mut<Layout>, id: TypeId, access: PassingMode): Transport | null {
     const part = optionalPayload(program, id) ?? id;
+    if (opaqueValue(program, part)) {
+        let result = outcome(program, layout, id, access);
+        const native = clrName(program, layout, part);
+        if (native !== null && result !== null) {
+            result.native = part.same(id) ? native.signature : "System.Nullable\u00601<" + native.signature + ">";
+            result.spelling = native.spelling;
+        }
+        return move(result);
+    }
     if (!clrHandle(program, part) && !program.types.kind(part).same(kindUnknown)) return outcome(program, layout, id, access);
     if (access.mutable() && !part.same(id)) return null;
     const name = clrName(program, layout, part);
@@ -254,7 +263,8 @@ function inputsOf(program: Program, layout: mut<Layout>, row: External, link: Su
         const input = program.input(program.at(sig.inputs, i));
         let value = field(program, layout, input.type, input.content);
         if (value === null || value.scalar.keyword === "Foreign") return false;
-        if (link.expansion === "list" && i + 1 === sig.inputs.count) {
+        const vector = input.content.owned() && value.conversion === "Arrays" && value.type.block;
+        if (vector || (link.expansion === "list" && i + 1 === sig.inputs.count)) {
             if (!program.types.kind(input.type).same(kindList)) return false;
             const part = clrName(program, layout, program.types.argument(input.type, 0));
             if (part === null) return false;
@@ -294,7 +304,9 @@ export function assemblyAdapter(program: Program, layout: mut<Layout>, row: Exte
     if (owner === null && !link.instance) return null;
     const method = names.count === 0 ? link.name : `${link.name}<${names.join(", ")}>`;
     let name = method;
-    if (owner !== null && !link.instance) name = link.access === "constructor" ? "new " + owner.spelling : owner.spelling + "." + method;
+    if (owner !== null && !link.instance) {
+        name = link.access === "enum" ? owner.spelling : link.access === "constructor" ? "new " + owner.spelling : owner.spelling + "." + method;
+    }
     let adapter = new Adapter(id, name, result, row.rules.effects.mayFail, row.rules.effects.executionMayFail);
     adapter.exclusive = link.exclusive;
     adapter.access = link.access === "constructor" ? "method" : link.instance ? "instance:" + link.access : link.access;

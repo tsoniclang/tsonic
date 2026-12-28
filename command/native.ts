@@ -39,7 +39,7 @@ function describe(row: Item, names: mut<OutputNames>, known: mut<Set<string>>): 
     if (link.result.startsWith("tuple(") && link.outputs.count === 0) supplier.tuple = tupleFields();
     supplier.owner = link.owner;
     supplier.omitted = link.defaults;
-    supplier.access = array ? link.result : create ? "constructor" : link.access;
+    supplier.access = link.access === "enum" ? "enum" : array ? link.result : create ? "constructor" : link.access;
     for (const output of link.outputs) supplier.outputs.add(output);
     for (let i: uint32 = 0; i < link.conversions.count; i += 1) {
         const form = link.conversions[i];

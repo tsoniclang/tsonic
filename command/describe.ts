@@ -73,6 +73,7 @@ export class References {
             instances.set(space, assemblyInstance);
             this.modules.add(move(lib));
         }
+        reader.dependencies(this.modules, question.members);
         publish(this.modules, answer);
         for (let i: uint32 = 0; i < question.uses.count; i += 1) {
             const use: borrow<Use> = question.uses[i];

@@ -1,3 +1,4 @@
+import { qualified } from "../selection/names.js";
 import { distinct } from "../tree/item.js";
 import { whole } from "@types/domains/integers";
 import { numeric, floating } from "@types/domains/domains";
@@ -85,11 +86,11 @@ export function selectedPlain(shapes: Shapes, type: TypeId): Type | null {
     return value;
 }
 
-export function prepareShapes(program: Program, selected: Selection, owners: Map<uint32, string>): ShapeTable {
+export function prepareShapes(program: Program, selected: Selection, owners: Map<uint32, string>, declarations: Map<string, string>): ShapeTable {
     let table = new ShapeTable(program, selected);
     let indices = zeros(program.types.count());
     let aggregates: Type[] = [];
-    const shapes = new Shapes(program, table, selected, owners);
+    const shapes = new Shapes(program, table, selected, owners, declarations);
     let used = new Set<string>();
     for (let i: uint32 = 0; i < program.types.count(); i += 1) {
         const type = new Id<TypeRow>(i);
@@ -167,6 +168,13 @@ export function handleValue(shapes: Shapes, id: TypeId): Type | null {
     if (opaqueValue(program, id)) {
         const row: borrow<ClassLayout | null> = program.classLayout(id);
         if (row === null) return null;
+        const key = row.form.external;
+        const external = key === null ? null : shapes.declarations.get(key);
+        if (external !== null) {
+            const name = qualified(external);
+            if (name === null || program.types.argumentCount(id) !== 0) return null;
+            return new Type("global::" + name);
+        }
         const owner = shapes.owners.get(program.site(row.origin).module.position);
         if (owner === null) return null;
         const name = `${owner}.${className(row.name)}`;

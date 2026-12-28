@@ -1,3 +1,5 @@
+import { scalar } from "./forms";
+import { fieldType } from "./packages/signatures";
 import { targetFramework } from "./packages/sdk";
 import { base, valueType } from "./interfaces";
 import { Assembly } from "./packages/assemblies";
@@ -45,5 +47,32 @@ export function arrayMember(name: string, text: string): Item {
     item.whole("thread", "program");
     item.whole("fails", "yes");
     item.whole("requires", "nothing");
+    return move(item);
+}
+
+// The special field is the only source of the enum representation. Its
+// signedness and width must survive both overload and adapter selection.
+export function enumConstructor(source: Assembly, path: string, field: uint32): Item {
+    const raw = fieldType(source.doc, field);
+    const name = scalar(raw.name);
+    if (raw.reference || raw.args.count !== 0 || (raw.name !== "System.Byte" && raw.name !== "System.SByte" &&
+        raw.name !== "System.Int16" && raw.name !== "System.UInt16" && raw.name !== "System.Int32" &&
+        raw.name !== "System.UInt32" && raw.name !== "System.Int64" && raw.name !== "System.UInt64")) {
+        throw new Error("Invalid enum representation on " + path);
+    }
+    let item = new Item(new Link(source.id, path, ".ctor", 0));
+    item.owner = source.id + "::" + path;
+    item.link.field = field;
+    item.link.access = "enum";
+    item.link.signature = "0/0(" + raw.name + "):" + path;
+    item.id += ":" + item.link.signature;
+    item.text = "constructor(value: " + name + ");";
+    item.key = "constructor(" + name + ")";
+    item.forms.add(name);
+    item.whole("thread", "any");
+    item.whole("requires", "nothing");
+    item.whole("fails", "no");
+    item.whole("reenters", "no");
+    item.facts.add(new Fact("input", 0, "escapes", "no", ""));
     return move(item);
 }

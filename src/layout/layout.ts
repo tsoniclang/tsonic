@@ -17,7 +17,6 @@ import { wide, handleValue, blockKind, foreignType, taskType, aggregateType, han
 // An inline type is installed only after the layouts of all its fields.
 export class Layout {
     readonly shapes: borrow<Shapes, shapes>;
-    declarations: Map<string, string>;
     readonly frames: Frames;
     readonly releasing: Releasing;
     readonly sourceRoot: string;
@@ -37,7 +36,6 @@ export class Layout {
         const program: borrow<Program> = shapes.program;
         this.sourceRoot = sourceRoot;
         this.test = test;
-        this.declarations = new Map<string, string>();
         let own = zeros(program.types.count());
         for (let i: uint32 = 0; i < program.types.count(); i += 1) {
             const type = new Id<TypeRow>(i);

@@ -40,7 +40,18 @@ export function optional(source: Assembly, method: uint32, count: uint32): uint3
     return count - n;
 }
 
+function vector(type: Type, text: string): string | null {
+    if (type.reference || type.name !== "Array" || type.args.count !== 1 || text.endsWith(" | null")) return null;
+    const part = type.args[0].name;
+    if (part === "System.Char" || part === "System.IntPtr" || part === "System.UIntPtr") return null;
+    const name = scalar(part);
+    if (name.isEmpty || name === "string" || name === "Unknown" || name === "void") return null;
+    return name;
+}
+
 export class Parameters {
+    lists: boolean;
+    vectorInput: boolean;
     readonly omitted: uint32;
     readonly spread: uint32 | null;
     private labels: string[];
@@ -49,6 +60,8 @@ export class Parameters {
     forms: string[];
     outputs: string[];
     constructor(omitted: uint32, spread: uint32 | null) {
+        this.lists = false;
+        this.vectorInput = false;
         this.omitted = omitted;
         this.spread = spread;
         this.labels = [];
@@ -88,7 +101,10 @@ export class Parameters {
         const slot = this.text.count;
         const write = type.reference && (flags & 1) === 0;
         const mode = write ? "ref:" : type.reference ? "in:" : "";
-        const text = write ? "mut<" + form.text + ">" : form.text;
+        const part = vector(type, form.text);
+        if (part !== null) this.vectorInput = true;
+        const text = part !== null && this.lists ? "owned<" + part + "[]>" :
+            write ? "mut<" + form.text + ">" : form.text;
         const label = name.isEmpty || name === "this" || name.contains(" ") ? `arg${slot}` : name;
         this.text.add(label + ": " + text);
         this.forms.add(text);
@@ -178,6 +194,10 @@ export function methodItem(scope: Scope, owner: string, method: uint32, sig: Sig
     const result = annotated(sig.result, true, flags, true, scope.names);
     item.link.signature = `${sig.convention}/${sig.generic}(${native.join(",")}):${sig.result.native()}`;
     item.id += `:${item.link.signature}:${defaults}`;
+    if (params.vectorInput && params.spread === null) {
+        if (params.lists) item.id += ":owned-vectors";
+        else item.vectors = true;
+    }
     params.expand(item, sig, scope.names);
     item.link.result = result.conversion;
     item.link.waits = result.conversion.startsWith("await(");

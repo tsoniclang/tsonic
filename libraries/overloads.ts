@@ -62,8 +62,18 @@ export class Group {
         try {
             const sig = new Signature(source.doc, method);
             const count = optional(source, method, sig.inputs.count);
-            for (let n: uint32 = 0; n <= count; n += 1) { this.add(methodItem(scope, owner, method, sig, new Parameters(n, null))); }
-            if (variadic(source, method, sig)) {
+            const params = variadic(source, method, sig);
+            for (let n: uint32 = 0; n <= count; n += 1) {
+                const ordinary = methodItem(scope, owner, method, sig, new Parameters(n, null));
+                const offer = ordinary.vectors && !params;
+                this.add(move(ordinary));
+                if (offer) {
+                    let lists = new Parameters(n, null);
+                    lists.lists = true;
+                    this.add(methodItem(scope, owner, method, sig, move(lists)));
+                }
+            }
+            if (params) {
                 for (let n: uint32 = 0; n <= 9; n += 1) { this.add(methodItem(scope, owner, method, sig, new Parameters(1, n))); }
             }
         } catch (error) {

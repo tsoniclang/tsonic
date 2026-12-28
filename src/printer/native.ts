@@ -241,6 +241,7 @@ export function adapter(symbols: Symbols, lines: mut<string[]>, row: Adapter): v
     }
     const result = typeName(row.result.type);
     const call = row.impossible ? "" : row.access.startsWith("instance") ? instance(row, inputs) :
+        row.access === "enum" ? `((${row.name})${inputs[0]})` :
         row.access === "method" ? `${row.name}(${inputs.join(", ")})` :
         row.access === "write" ? `${row.name} = ${inputs[0]}` : row.name;
     const expression = row.impossible ? "throw new global::System.Diagnostics.UnreachableException()" : row.outputs.count === 0 ? callResult(symbols, row, call) : collect(symbols, row, call, before);
