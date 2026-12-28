@@ -13,7 +13,7 @@ export class TypeReference implements Copy {
     }
 }
 
-export type TypeAst = BasicType | ListType | ArrayType | MapType | UnionType | RecordType | ClassType | LaterType;
+export type TypeAst = BasicType | ListType | ArrayType | UnionType | RecordType | ClassType | LaterType;
 
 @reference
 export class BasicType {
@@ -41,17 +41,6 @@ export class ArrayType {
     private constructor(element: TypeReference, length: uint32) {
         this.element = element;
         this.length = length;
-    }
-}
-
-@reference
-export class MapType {
-    readonly key: TypeReference;
-    readonly value: TypeReference;
-
-    private constructor(key: TypeReference, value: TypeReference) {
-        this.key = key;
-        this.value = value;
     }
 }
 
@@ -95,7 +84,6 @@ export class ClassType {
 
 @reference
 class LaterType {
-
     private constructor() {}
 }
 

@@ -53,6 +53,5 @@ export class OperationAst {
 
 @reference
 class LaterExpression {
-
     private constructor() {}
 }

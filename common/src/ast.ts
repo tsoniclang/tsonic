@@ -1,5 +1,5 @@
 export {
-    TypeReference, type TypeAst, BasicType, ListType, ArrayType, MapType, UnionType,
+    TypeReference, type TypeAst, BasicType, ListType, ArrayType, UnionType,
     RecordType, ClassType, FieldAst, ConstructorAst, InputAst
 } from "./ast/types";
 export { FunctionAst } from "./ast/functions";
