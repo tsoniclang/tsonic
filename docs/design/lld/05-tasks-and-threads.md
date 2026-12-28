@@ -532,3 +532,35 @@ absent. Never retain a reference into the executor across a call.
 Check the installed modules together through emitted applications.
 Include console output, name resolution, file access, timers,
 performance measurements and HTTP/2.
+
+## 14. Bounded library calls
+
+Use the selected external and nominal class roles from shared LLD 14
+§4, with the grants in shared LLD 3 §5 and 9 §§6–7. The source names
+and module path do not select a provider. Selection requires the checked
+signature, including the receiver. The ordinary external call evaluates
+its arguments once in order. Keep the local adapter per closed external.
+Use the shared exposure graph, including captures of bounded jobs, before
+choosing a local gate or count. No extra language operation is involved.
+
+| Library role | Mojo provider and lifetime |
+| --- | --- |
+| `condition.handle` | A movable wait set in runtime/sharing/mutex.mojo. It holds the mutex number, a private sleeping lock and a condition from runtime/async/inbox.mojo. The payload type has no storage in this owner. |
+| `condition.create` | Read the original mutex through its existing cell loan. Reserve zero for an unbound mutex. Issue nonzero UInt64 numbers from one atomic counter stored by the pinned Mojo runtime. Stop at exhaustion. Compare-exchange zero on the mutex. Concurrent creators use the winner. Moves keep the number. Every call makes a separate empty set. |
+| `condition.wait` | Check identity while the exclusive local guard is still held. Take the private lock before leaving its gate. Park with the private lock, then release it before re-entering the original gate. Reacquire even on an error. The guard keeps its single release. There is no callback, payload copy or saved address in the set. |
+| `condition.signal` and `condition.signalAll` | Hold that private lock while waking one or all current waiters. Do not save a notification for a later waiter. The caller rechecks the predicate. |
+| `scope.group` | A fresh owner in runtime/async/pool.mojo. Only the invoking body has its read loan. Only that thread may change its private list of joins, and no operation keeps a reference to the list during a callback. |
+| `scope.run` | The adapter invokes the borrowed body once with the fresh token, on its original loop when needed. Its finalizer joins before releasing the body environment on both exits. |
+| `scope.spawn` | Transfer the owned job with the same closed worker representation as a dedicated start, using its callable result and the method input after the receiver. Reserve a slot before start. A refusal retires the job once and creates no join. An accepted job fills its slot once. Never pass the parent loop to a worker. |
+
+Join in registration order, skipping empty reservations. Retain the
+first worker failure and consume all later outcomes. A failed join
+replaces a pending body error as a failing finalizer. Otherwise keep
+the body's result. No group can be dropped with live workers. A
+worker may finish before registration completes. Its sole result
+right stays with the dedicated completion until join.
+
+Use §36.3 of the lowering design for the independent pool queue.
+The runtime loop cases exercise sustained traffic, refusal and close.
+Check guard identity, separate predicates, reacquisition, ordered
+failure on both exits, and publication at join with the common run.
