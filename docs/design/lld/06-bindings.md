@@ -165,13 +165,16 @@ or inspect a nonexistent assembly to bind an executor operation.
 
 ## 17. Checked archive calls
 
-Select the current Linux or macOS archive from the checked ForeignLink.
-It is relative to the declaring package root. Resolve symlinks, require
-an existing file inside that root, and track it as an input. Do not
-request the other system's archive or a sibling CLR provider. Use
-the actual package instance and validated symbol. The host ABI is
-system. Refuse unsupported targets, scalar widths, borrowed outputs,
-retention, callbacks and unconstrained pointers.
+For each reached ForeignLink, request its declaring package instance,
+archive key, target system and exact symbol from Output.archive. Use
+linux for Linux x64 and macos for macOS arm64. This command builds for
+the current platform. No cross-target fallback. Stop on FILE06. The
+shared command owns the path, instance confinement, machine and symbol
+checks. Do not search upward through package directories, rescan native
+symbols, request an inactive archive or ask for a CLR provider. Use
+one selected image for all keys that resolve to the same physical file.
+Use the system C ABI. Refuse unsupported scalar widths, borrowed
+outputs, retention, callbacks and unconstrained pointers.
 
 The package ships both the static archive and a shared image from the
 same build. Ordinary .NET uses the shared file. Tsonic emits only. The
@@ -181,7 +184,9 @@ library. Emit the import argument in the build line only when required.
 Never invoke a native compiler or linker in the user's build. Image
 selection belongs to one command function until shared package selection
 provides the checked shared file. For staging, replace the final .a of
-the selected archive with .so on Linux and .dylib on macOS. This is a
+the selected real archive path with .so on Linux and .dylib on macOS.
+Require a regular companion in the same real directory and protect it as
+a build input. This is a
 producer convention during development, no new manifest property.
 Native AOT may link the static artifact directly if selected in future.
 
