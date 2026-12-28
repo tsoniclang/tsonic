@@ -73,6 +73,8 @@ Use immutable records and runs. No public constructors for program facts. The si
                 attributes: List<uint32> }
     Selection.hasDuty(type: TypeId) → boolean
     Selection.environmentFree(type: TypeId) → boolean
+    Selection.indirectCaller(body: uint32) → boolean
+    Selection.endWork(type: TypeId) → boolean
     Demand { subject: checked id, reason: role, origin: Origin, home: ModuleId,
              source: subject origin and position?, body: uint32?, operation: OperationId? }
 
@@ -92,6 +94,21 @@ Read the exact entries and the may closure of their uses. Each subject keeps one
 **Type and end.** Select types in boundary signatures, bodies, places, arguments, frames, yields, reachable constants, device calls and releases. Follow required components to closure. Separately mark End on each possible end, including an owned outward result, captures, implementations, abandoned deliveries, close and implicit element disposal. Follow remaining owned parts transitively, excluding an arm only with proof at every contributing end. Add all necessary hooks to execution demand. Missing hooks are an error. Borrowing Box for `inspect(b: Box)` alone needs layout. Returning an owned Box also needs its end. An unrelated export alone demands neither.
 
 **Function environments.** Answer `environmentFree` only for a closed function type with at least one selected supplier. Require every supplier to be a declared program function or an arrow with no captures. Use the same deliveries as the selected call graph. Any capture, even a read or an implicit copy, excludes this proof. So do an unknown supplier, a native adapter or a value that can arrive from outside, including an executor callback. A function going out by itself introduces no incoming supplier. Combine all entries in this selection. This is independent of the call's ability to fail and of duties of values returned by the call.
+
+**Calls through values.** `indirectCaller` uses a BodyList index. It is
+true for a selected named function used as a value, the body of a
+selected closure build or an implementation supplied to an interface
+requirement by a selected delivery. These bodies can have callers that a
+walk of direct calls misses. A direct call alone does not mark the body.
+Check outside callers and public entries separately. The selection's
+dispatch index owns this answer.
+
+**Visible release.** `endWork` reports whether ending the closed type
+can run source-visible work after restricting function environments to
+the selection. Use the selected release calculation, including owned
+parts. Do not count storage reclamation introduced by a writer. This
+answer alone cannot discharge a Finish obligation. Two selections of
+the same Program can have different answers to both queries.
 
 **Duty outside.** `Selection.hasDuty(type)` says whether a value of this closed type that the selected build can deliver may own a visible end or require Finish. Start from the direct duties of the type and follow owned contents, including fields, alternatives, elements and task results. For callables follow only owned captures of selected closures of this type. For interfaces follow only selected owned implementations. Count a callable or interface of unknown outside origin as having a duty. Use the least fixed point, with one answer per type across all selected entries. Two results of the same callable type share the answer when only one closes over an owner. A plain closure alone has no such duty. End demand still includes both owned results.
 
