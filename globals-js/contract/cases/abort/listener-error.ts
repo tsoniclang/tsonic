@@ -4,7 +4,7 @@ import { ReadableStream } from "js:streams";
 
 export async function main(): Task<void> {
     let controller = new AbortController();
-    let signal = copy(controller.signal);
+    let signal = controller.signal.clone();
     const first = signal.onAbort((): void => { throw new Error("listener failure"); });
     const last = signal.onAbort((): void => { console.log("later listener"); });
     controller.abort();

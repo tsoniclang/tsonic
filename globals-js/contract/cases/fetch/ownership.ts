@@ -1,9 +1,11 @@
+import { startsWith } from "common:text";
+import { clone as cloneHandle } from "lang:ownership";
 import { Blob, Request, RequestInit, Response, fetch } from "js:fetch";
 
 async function absent(): Task<void> {
     let request = new Request("data:,ok");
     if (request.body() !== null || request.values() !== null || request.bodyUsed()) throw new Error("absent stream");
-    if ((await request.bytes()).count !== 0 || !request.bodyUsed()) throw new Error("empty request ignored");
+    if ((await request.bytes()).len() !== 0 || !request.bodyUsed()) throw new Error("empty request ignored");
     let response = new Response();
     if (response.body() !== null || response.values() !== null || response.bodyUsed()) throw new Error("absent response");
     if (await response.text() !== "" || !response.bodyUsed()) throw new Error("empty response ignored");
@@ -27,7 +29,7 @@ async function transfer(): Task<void> {
     init.method = "POST";
     init.body = "original";
     let base = new Request("data:,ok", init);
-    let alias = copy(base);
+    let alias = base.cloneHandle();
     let clone = base.clone();
     if (base.bodyUsed() || clone.bodyUsed()) throw new Error("clone consumed base");
     let next = new Request(base);

@@ -6,7 +6,7 @@ function expectText(value: string | null, expected: string): void {
 
 function expectBytes(value: uint8[] | null): void {
     if (value === null) throw new Error("bytes missing");
-    if (value.count !== 4 || value[0] !== 0 || value[1] !== 127 || value[2] !== 128 || value[3] !== 255) throw new Error("bytes");
+    if (value.len() !== 4 || value[0] !== 0 || value[1] !== 127 || value[2] !== 128 || value[3] !== 255) throw new Error("bytes");
 }
 
 function expectTextEntry(entry: FormDataEntry, name: string, text: string): void {
@@ -31,20 +31,20 @@ function testTextGetAllSet(): void {
     form.delete("missing");
     if (form.count() !== 1) throw new Error("delete missing");
     form = new FormData();
-    if (form.getAll("missing").count !== 0) throw new Error("getAll missing");
+    if (form.getAll("missing").len() !== 0) throw new Error("getAll missing");
     form.append("word", "abc");
     form.append("word", "abc");
     const payload: uint8[] = [0, 127, 128, 255];
     form.append("bin", payload, "one.bin");
     form.append("bin", payload, "two.bin");
     const words = form.getAll("word");
-    if (words.count !== 2) throw new Error("getAll text count");
+    if (words.len() !== 2) throw new Error("getAll text count");
     for (const item of words) {
         if (!is<string>(item)) throw new Error("getAll text type");
         if (item !== "abc") throw new Error("getAll text value");
     }
     const bins = form.getAll("bin");
-    if (bins.count !== 2) throw new Error("getAll bytes count");
+    if (bins.len() !== 2) throw new Error("getAll bytes count");
     for (const item of bins) {
         if (!is<string>(item)) {
             expectBytes(item);
@@ -71,7 +71,7 @@ function testEntriesAndForEach(): void {
     const payload: uint8[] = [0, 127, 128, 255];
     form.append("second", payload, "two.bin");
     const entries = form.entries();
-    if (entries.count !== 2) throw new Error("entries count");
+    if (entries.len() !== 2) throw new Error("entries count");
     expectTextEntry(entries[0], "first", "abc");
     expectByteEntry(entries[1], "second", "two.bin");
     form.forEach((entry: FormDataEntry) => {

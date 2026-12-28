@@ -1,5 +1,7 @@
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { setInterval, Timer } from "js:timers";
 import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
 import { console } from "js:console";
@@ -25,14 +27,14 @@ class Current {
 }
 
 function repeating(done: ReadableStreamDefaultController): void {
-    const current = new Shared<Mutex<Current>>(new Mutex<Current>(new Current()));
-    const self = copy(current);
+    const current = new Rc<Mutex<Current>>(new Mutex<Current>(new Current()));
+    const self = current.clone();
     const note = new Note("interval");
-    const finish = copy(done);
+    const finish = done.clone();
     const timer = setInterval(move((): void => {
         {
-            using lock = self.value.lock();
-            const active = copy(lock.value.timer);
+            let lock = self.value.lock();
+            const active = lock.value.timer.clone();
             if (active === null) throw new Error("not scheduled");
             active.cancel();
             active.cancel();
@@ -40,7 +42,7 @@ function repeating(done: ReadableStreamDefaultController): void {
         note.show();
         finish.close();
     }), 1);
-    using lock = current.value.lock();
+    let lock = current.value.lock();
     lock.value.timer = move(timer);
 }
 

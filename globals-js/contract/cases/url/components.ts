@@ -23,9 +23,9 @@ function checkURLSearchParams(): void {
     if (empty.has("x")) throw new Error("URLSearchParams empty has mismatch");
     if (empty.get("x") !== null) throw new Error("URLSearchParams empty get mismatch");
     const emptyKeys = empty.keys();
-    if (emptyKeys.count !== 0) throw new Error("URLSearchParams empty keys mismatch");
+    if (emptyKeys.len() !== 0) throw new Error("URLSearchParams empty keys mismatch");
     const emptyValues = empty.values();
-    if (emptyValues.count !== 0) throw new Error("URLSearchParams empty values mismatch");
+    if (emptyValues.len() !== 0) throw new Error("URLSearchParams empty values mismatch");
 
     let params = new URLSearchParams("b=2&a=1&a=3");
     if (params.size() !== 3) throw new Error("URLSearchParams size mismatch: " + params.toString());
@@ -35,9 +35,9 @@ function checkURLSearchParams(): void {
     if (firstA !== "1") throw new Error("URLSearchParams get a mismatch");
     if (params.get("c") !== null) throw new Error("URLSearchParams get missing not null");
     const keys = params.keys();
-    if (keys.count !== 3 || keys[0] !== "b" || keys[1] !== "a" || keys[2] !== "a") throw new Error("URLSearchParams keys mismatch");
+    if (keys.len() !== 3 || keys[0] !== "b" || keys[1] !== "a" || keys[2] !== "a") throw new Error("URLSearchParams keys mismatch");
     const values = params.values();
-    if (values.count !== 3 || values[0] !== "2" || values[1] !== "1" || values[2] !== "3") throw new Error("URLSearchParams values mismatch");
+    if (values.len() !== 3 || values[0] !== "2" || values[1] !== "1" || values[2] !== "3") throw new Error("URLSearchParams values mismatch");
 
     params.forEach((entry: URLSearchParamsEntry): void => {
         console.log(entry.name + "=" + entry.value);
@@ -50,9 +50,9 @@ function checkURLSearchParams(): void {
     params.sort();
     if (params.toString() !== "a=1&a=3&b=2") throw new Error("URLSearchParams sort toString mismatch: " + params.toString());
     const sortedKeys = params.keys();
-    if (sortedKeys.count !== 3 || sortedKeys[0] !== "a" || sortedKeys[1] !== "a" || sortedKeys[2] !== "b") throw new Error("URLSearchParams sorted keys mismatch");
+    if (sortedKeys.len() !== 3 || sortedKeys[0] !== "a" || sortedKeys[1] !== "a" || sortedKeys[2] !== "b") throw new Error("URLSearchParams sorted keys mismatch");
     const sortedValues = params.values();
-    if (sortedValues.count !== 3 || sortedValues[0] !== "1" || sortedValues[1] !== "3" || sortedValues[2] !== "2") throw new Error("URLSearchParams sorted values mismatch");
+    if (sortedValues.len() !== 3 || sortedValues[0] !== "1" || sortedValues[1] !== "3" || sortedValues[2] !== "2") throw new Error("URLSearchParams sorted values mismatch");
 
     params.delete("a");
     if (params.size() !== 1) throw new Error("URLSearchParams delete size mismatch: " + params.toString());

@@ -41,7 +41,7 @@ function finishGuard(guard: NativeFetchGuard): void {
 
 function detach(subscription: EventSubscription | null): void {
     if (subscription === null) return;
-    let token = copy(subscription);
+    let token = subscription.clone();
     try { token.close(); } catch (error) { reportError(move(error)); }
 }
 
@@ -53,15 +53,15 @@ export class BodyHold implements StreamLifetime {
 
     constructor(handle: NativeFetchGuard, signal: AbortSignal | null) {
         this.handle = handle;
-        this.signal = copy(signal);
+        this.signal = signal.clone();
         this.subscription = null;
         if (signal !== null) {
             if (signal.aborted()) {
                 // A listener installed before fetch can clone during abort delivery.
                 cancelGuard(handle, abortMessage(signal));
             } else {
-                let source = copy(signal);
-                const watched = copy(signal);
+                let source = signal.clone();
+                const watched = signal.clone();
                 const target = handle;
                 this.subscription = source.onAbort(move((): void => {
                     cancelGuard(target, abortMessage(watched));
@@ -72,7 +72,7 @@ export class BodyHold implements StreamLifetime {
 
     reading(): ReadCancel {
         if (this.subscription === null) return new ReadCancel(this.handle, null);
-        return new ReadCancel(this.handle, copy(this.subscription));
+        return new ReadCancel(this.handle, this.subscription.clone());
     }
 
     finish(): void {

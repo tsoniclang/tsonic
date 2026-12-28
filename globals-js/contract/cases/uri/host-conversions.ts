@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { atob, btoa } from "js:base64";
 import { console } from "js:console";
 import { decodeURI, encodeURI, escape, unescape } from "js:uri";

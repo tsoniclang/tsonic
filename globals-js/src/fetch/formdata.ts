@@ -1,4 +1,4 @@
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import {
     HostFormMeta_Object,
     nativeFormDataAppendBlob,
@@ -46,7 +46,7 @@ export async function parseFormData(bytes: owned<uint8[]>, contentType: string):
     return new FormData(parsed);
 }
 
-export class FormData implements Copyable {
+export class FormData implements Clone {
     private readonly handle: NativeFormData;
 
     constructor() { this.handle = nativeFormDataEmpty(); }
@@ -103,7 +103,7 @@ export class FormData implements Copyable {
 
     get(name: string): string | null {
         const metas = nativeFormDataEntries(this.handle);
-        for (let i: uint32 = 0; i < metas.count; i += 1) {
+        for (let i: uint32 = 0; i < metas.len(); i += 1) {
             if (metas[i].name === name) return metas[i].text;
         }
         return null;
@@ -111,7 +111,7 @@ export class FormData implements Copyable {
 
     getBytes(name: string): uint8[] | null {
         const metas = nativeFormDataEntries(this.handle);
-        for (let i: uint32 = 0; i < metas.count; i += 1) {
+        for (let i: uint32 = 0; i < metas.len(); i += 1) {
             if (metas[i].name === name) {
                 if (metas[i].text === null) return nativeFormDataBytesAt(this.handle, i);
                 return null;
@@ -123,15 +123,15 @@ export class FormData implements Copyable {
     getAll(name: string): (string | uint8[])[] {
         let result: (string | uint8[])[] = [];
         const metas = nativeFormDataEntries(this.handle);
-        for (let i: uint32 = 0; i < metas.count; i += 1) {
+        for (let i: uint32 = 0; i < metas.len(); i += 1) {
             const meta = metas[i];
             if (meta.name !== name) continue;
             if (meta.text !== null) {
                 let item: string | uint8[] = meta.text;
-                result.add(move(item));
+                result.push(move(item));
             } else {
                 let item: string | uint8[] = nativeFormDataBytesAt(this.handle, i);
-                result.add(move(item));
+                result.push(move(item));
             }
         }
         return move(result);
@@ -151,20 +151,20 @@ export class FormData implements Copyable {
     entries(): FormDataEntry[] {
         let result: FormDataEntry[] = [];
         const metas = nativeFormDataEntries(this.handle);
-        for (let i: uint32 = 0; i < metas.count; i += 1) {
+        for (let i: uint32 = 0; i < metas.len(); i += 1) {
             const meta = metas[i];
             if (meta.text !== null) {
-                result.add(new FormDataEntry(meta.name, meta.text, null, null));
+                result.push(new FormDataEntry(meta.name, meta.text, null, null));
             } else {
                 const bytes = nativeFormDataBytesAt(this.handle, i);
-                result.add(new FormDataEntry(meta.name, null, bytes, meta.fileName));
+                result.push(new FormDataEntry(meta.name, null, bytes, meta.fileName));
             }
         }
         return move(result);
     }
 
     count(): uint32 {
-        return nativeFormDataEntries(this.handle).count;
+        return nativeFormDataEntries(this.handle).len();
     }
 
     forEach(callback: (entry: FormDataEntry) => void): void {
@@ -182,7 +182,7 @@ function readFormMeta(item: HostFormMeta_Object): FormMeta {
 
 function readFormMetaList(items: HostFormMeta_Object[]): FormMeta[] {
     let result: FormMeta[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readFormMeta(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readFormMeta(item));
     return move(result);
 }

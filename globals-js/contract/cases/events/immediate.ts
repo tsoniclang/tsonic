@@ -1,13 +1,14 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { console } from "js:console";
 import { Event, EventInit, EventTarget } from "js:events";
 
 export function main(): void {
     let target = new EventTarget();
-    const firstCount = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const secondCount = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const firstShared = copy(firstCount);
-    const secondShared = copy(secondCount);
+    const firstCount = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const secondCount = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const firstShared = firstCount.clone();
+    const secondShared = secondCount.clone();
 
     let firstSub = target.addEventListener("ping", move((event: mut<Event>): void => {
         firstShared.value.store(firstShared.value.load() + 1);

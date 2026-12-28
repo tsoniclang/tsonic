@@ -1,16 +1,16 @@
-import { Copyable } from "lang:capabilities";
-import { Position } from "lang:text";
+import { Position, end, slice, start } from "common:text";
+import { Clone } from "lang:capabilities";
 
 // Undo and redo: values that go from one list to another, a borrow of the last one, and a union that is copied.
 import { console } from "js:console";
 
-class Insert implements Copyable {
+class Insert implements Clone {
     readonly at: uint32;
     readonly text: string;
     constructor(at: uint32, text: string) { this.at = at; this.text = text; }
 }
 
-class Delete implements Copyable {
+class Delete implements Clone {
     readonly at: uint32;
     readonly text: string;
     constructor(at: uint32, text: string) { this.at = at; this.text = text; }
@@ -18,27 +18,27 @@ class Delete implements Copyable {
 
 type Edit = Insert | Delete;
 
-class History<T extends Copyable> {
+class History<T extends Clone> {
     private past: T[];
     private future: T[];
     constructor() { this.past = []; this.future = []; }
 
     record(this: mut<History<T>>, change: owned<T>): void {
-        this.past.add(move(change));
+        this.past.push(move(change));
         this.future.clear();
     }
-    canUndo(): boolean { return this.past.count > 0; }
-    canRedo(): boolean { return this.future.count > 0; }
+    canUndo(): boolean { return this.past.len() > 0; }
+    canRedo(): boolean { return this.future.len() > 0; }
 
     undo(this: mut<History<T>>): borrow<T> {
-        const last = this.past.count - 1;
-        this.future.add(this.past.remove(last));
-        return this.future[this.future.count - 1];
+        const last = this.past.len() - 1;
+        this.future.push(this.past.remove(last));
+        return this.future[this.future.len() - 1];
     }
     redo(this: mut<History<T>>): borrow<T> {
-        const last = this.future.count - 1;
-        this.past.add(this.future.remove(last));
-        return this.past[this.past.count - 1];
+        const last = this.future.len() - 1;
+        this.past.push(this.future.remove(last));
+        return this.past[this.past.len() - 1];
     }
 }
 
@@ -66,14 +66,14 @@ class Document {
 }
 
 function place(text: string, count: uint32): Position {
-    let at = text.start;
-    for (let i: uint32 = 0; i < count; i += 1) at = at.next() ?? text.end;
+    let at = text.start();
+    for (let i: uint32 = 0; i < count; i += 1) at = at.next() ?? text.end();
     return at;
 }
 
 function applied(text: string, edit: Edit): string {
     const at = place(text, edit.at);
-    const before = text.slice(text.start, at);
+    const before = text.slice(text.start(), at);
     if (is<Insert>(edit)) return before + edit.text + text.slice(at);
     return before + text.slice(at.after(edit.text) ?? at);
 }

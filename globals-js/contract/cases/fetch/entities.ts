@@ -6,7 +6,7 @@ async function checkBlob(): Task<void> {
     const blob = new Blob(raw, "application/octet-stream");
     if (blob.size !== 4 || blob.type !== "application/octet-stream") throw new Error("blob fields");
     const got = await blob.bytes();
-    if (got.count !== 4 || got[0] !== 0 || got[1] !== 127 || got[2] !== 128 || got[3] !== 255) throw new Error("blob bytes");
+    if (got.len() !== 4 || got[0] !== 0 || got[1] !== 127 || got[2] !== 128 || got[3] !== 255) throw new Error("blob bytes");
     const textBlob = new Blob("abc", "text/plain");
     if (textBlob.size !== 3 || textBlob.type !== "text/plain") throw new Error("blob text fields");
     if ((await textBlob.text()) !== "abc") throw new Error("blob text");
@@ -24,7 +24,7 @@ async function checkFile(): Task<void> {
     if (file.name !== "note.txt" || file.lastModified !== 1234 || file.size !== 3 || file.type !== "text/plain") throw new Error("file fields");
     if ((await file.text()) !== "abc") throw new Error("file text");
     const got = await file.bytes();
-    if (got.count !== 3 || got[0] !== 97 || got[2] !== 99) throw new Error("file bytes");
+    if (got.len() !== 3 || got[0] !== 97 || got[2] !== 99) throw new Error("file bytes");
     const blob = file.blob();
     if (blob.size !== 3 || blob.type !== "text/plain") throw new Error("file blob");
     const s1 = file.slice(1);
@@ -44,14 +44,14 @@ async function checkHeaders(): Task<void> {
     headers.set("X-One", "b");
     if (headers.count() !== 4) throw new Error("headers count");
     const cookies = headers.getSetCookie();
-    if (cookies.count !== 2 || cookies[0] !== "c=1" || cookies[1] !== "c=2") throw new Error("headers cookies");
+    if (cookies.len() !== 2 || cookies[0] !== "c=1" || cookies[1] !== "c=2") throw new Error("headers cookies");
     const keys = headers.keys();
-    if (keys.count !== 4 || keys[0] !== "set-cookie" || keys[1] !== "set-cookie" || keys[2] !== "x-one" || keys[3] !== "x-two") throw new Error("header keys");
+    if (keys.len() !== 4 || keys[0] !== "set-cookie" || keys[1] !== "set-cookie" || keys[2] !== "x-one" || keys[3] !== "x-two") throw new Error("header keys");
     const values = headers.values();
-    if (values.count !== 4 || values[0] !== "c=1" || values[1] !== "c=2" || values[2] !== "b" || values[3] !== "2") throw new Error("header values");
+    if (values.len() !== 4 || values[0] !== "c=1" || values[1] !== "c=2" || values[2] !== "b" || values[3] !== "2") throw new Error("header values");
     const entries = headers.entries();
-    if (entries.count !== 4) throw new Error("header count");
-    for (let i: uint32 = 0; i < entries.count; i += 1) {
+    if (entries.len() !== 4) throw new Error("header count");
+    for (let i: uint32 = 0; i < entries.len(); i += 1) {
         if (entries[i].name !== keys[i] || entries[i].value !== values[i]) throw new Error("header order");
     }
     headers.forEach((entry: HeaderEntry) => {

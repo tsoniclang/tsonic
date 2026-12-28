@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { console } from "js:console";
 import { ReadableStream, WritableStream, WritableStreamSink, WritableStreamDefaultController, PipeToOptions } from "js:streams";
 import { AbortSignal, AbortController } from "js:abort";
@@ -5,7 +6,7 @@ import { AbortSignal, AbortController } from "js:abort";
 export async function main(): Task<void> {
     let sink = new WritableStreamSink();
     sink.write = async (data: owned<uint8[]>, controller: WritableStreamDefaultController): Task<void> => {
-        if (data.count !== 2) throw new Error("length");
+        if (data.len() !== 2) throw new Error("length");
         console.log("write");
     };
     sink.close = async (): Task<void> => { console.log("close"); };
@@ -20,12 +21,12 @@ export async function main(): Task<void> {
     const empty = new ReadableStream();
     const other = new WritableStream();
     let control = new AbortController();
-    options.signal = copy(control.signal);
+    options.signal = control.signal.clone();
     const waiting = new ReadableStream();
     const target = new WritableStream();
     options.preventAbort = false;
     options.preventCancel = false;
-    const saved = copy(options);
+    const saved = options.clone();
     options.preventClose = false;
     options.preventAbort = true;
     options.preventCancel = true;

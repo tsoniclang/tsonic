@@ -1,4 +1,6 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Map } from "common:collections";
+import { end, fromCode, isEmpty, join, start } from "common:text";
+import { Copy } from "lang:capabilities";
 
 // A table from a text: lists of lists that are filled step by step, and groups in a map with a function that joins.
 import { console } from "js:console";
@@ -9,7 +11,7 @@ class Table {
     constructor(head: owned<string[]>, rows: owned<string[][]>) { this.head = move(head); this.rows = move(rows); }
 
     column(name: string): uint32 {
-        for (let i: uint32 = 0; i < this.head.count; i += 1) if (this.head[i] === name) return i;
+        for (let i: uint32 = 0; i < this.head.len(); i += 1) if (this.head[i] === name) return i;
         throw new Error(`There is no column ${name}`);
     }
 
@@ -21,7 +23,7 @@ class Table {
     }
 
     // One value for each value of a column.
-    group<R extends ImplicitlyCopyable>(name: string, start: R, join: (sum: R, row: string[]) => origins<R, sum>): origins<Map<string, R>, start> {
+    group<R extends Copy>(name: string, start: R, join: (sum: R, row: string[]) => origins<R, sum>): origins<Map<string, R>, start> {
         const at = this.column(name);
         let groups = new Map<string, R>();
         for (const row of this.rows) {
@@ -37,40 +39,40 @@ function parse(text: string): Table {
     let row: string[] = [];
     let cell = "";
     let quoted = false;
-    let at = text.start;
-    while (at !== text.end) {
-        const code = at.code;
-        at = at.next() ?? text.end;
+    let at = text.start();
+    while (at !== text.end()) {
+        const code = at.code();
+        at = at.next() ?? text.end();
         if (code === null) break;
         if (quoted) {
-            if (code !== char("\"").code) cell += string.fromCode(code) ?? "";
+            if (code !== char("\"").code) cell += fromCode(code) ?? "";
             else if (at.after("\"") !== null) {
                 cell += "\"";
-                at = at.next() ?? text.end;
+                at = at.next() ?? text.end();
             } else quoted = false;
         } else if (code === char("\"").code) quoted = true;
         else if (code === char(",").code) {
-            row.add(cell);
+            row.push(cell);
             cell = "";
         } else if (code === char("\n").code) {
-            row.add(cell);
+            row.push(cell);
             cell = "";
-            rows.add(move(row));
+            rows.push(move(row));
             row = [];
-        } else cell += string.fromCode(code) ?? "";
+        } else cell += fromCode(code) ?? "";
     }
-    if (!cell.isEmpty || row.count > 0) {
-        row.add(cell);
-        rows.add(move(row));
+    if (!cell.isEmpty() || row.len() > 0) {
+        row.push(cell);
+        rows.push(move(row));
     }
-    if (rows.count === 0) throw new Error("The table is empty");
+    if (rows.len() === 0) throw new Error("The table is empty");
     const head = rows.remove(0);
     return new Table(move(head), move(rows));
 }
 
 export function main(): void {
     const table = parse("city,item,price\nParis,\"tea, green\",3.5\nRome,\"the \"\"best\"\" ice\",2\nParis,bread,1.25\n");
-    console.log(`${table.head.join(";")} ${table.rows.count}`);
+    console.log(`${table.head.join(";")} ${table.rows.len()}`);
     for (const row of table.rows) console.log(row.join(";"));
     console.log(`${table.sum("price")}`);
     const price = table.column("price");

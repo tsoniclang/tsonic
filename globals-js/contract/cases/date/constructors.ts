@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { Date } from "js:date";
 import { console } from "js:console";
 export function main(): void {

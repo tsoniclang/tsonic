@@ -1,4 +1,5 @@
-import { Copyable } from "lang:capabilities";
+import { join, split, toLowercase, trim } from "common:text";
+import { Clone } from "lang:capabilities";
 
 // A list of functions, each of which takes the value and gives the next one, and a value that is made at its first use.
 import { console } from "js:console";
@@ -11,14 +12,14 @@ class Pipeline<T> {
         let current = move(value);
         for (const step of this.steps) {
             current = step.apply(move(current));
-            trace.add(step.name);
+            trace.push(step.name);
         }
         return move(current);
     }
 
     names(): string {
         let names: string[] = [];
-        for (const { name } of this.steps) names.add(name);
+        for (const { name } of this.steps) names.push(name);
         return names.join(" | ");
     }
 }
@@ -36,12 +37,12 @@ function replace(from: owned<string>, to: owned<string>): Step<string> {
 function slug(): Pipeline<string> {
     return new Pipeline<string>([
         new Step<string>("trim", text => text.trim()),
-        new Step<string>("lower", text => text.lower()),
+        new Step<string>("lower", text => text.toLowercase()),
         replace(" ", "-")
     ]);
 }
 
-class Lazy<T extends Copyable> {
+class Lazy<T extends Clone> {
     private value: T | null;
     private readonly make: () => T;
     constructor(make: owned<() => T>) { this.value = null; this.make = move(make); }
@@ -55,17 +56,17 @@ export function main(): void {
     const steps = slug();
     let trace: string[] = [];
     console.log(steps.run("  Hello Big World ", trace));
-    console.log(`${steps.names()} (${trace.count})`);
+    console.log(`${steps.names()} (${trace.len()})`);
     const numbers = new Pipeline<int32[]>([
-        new Step<int32[]>("add", list => { let own = move(list); own.add(4); return move(own); }),
+        new Step<int32[]>("add", list => { let own = move(list); own.push(4); return move(own); }),
         new Step<int32[]>("double", list => {
             let own = move(list);
-            for (let i: uint32 = 0; i < own.count; i += 1) own[i] *= 2;
+            for (let i: uint32 = 0; i < own.len(); i += 1) own[i] *= 2;
             return move(own);
         })
     ]);
     const result = numbers.run([1, 2], trace);
-    console.log(`${result[0]} ${result[1]} ${result[2]} ${trace.count}`);
+    console.log(`${result[0]} ${result[1]} ${result[2]} ${trace.len()}`);
     let greeting = new Lazy<string>(() => { console.log("made"); return "hello"; });
     console.log(greeting.get());
     console.log(greeting.get());

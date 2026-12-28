@@ -41,7 +41,7 @@ function checkMeasureAndEntries(markName: string, measureName: string): void {
     }
     if (markCount !== 1 || measureCount !== 1) throw new Error("unexpected getEntries counts");
     const byName = performance.getEntriesByName(markName);
-    if (byName.count !== 1 || byName[0].name !== markName || byName[0].entryType !== "mark" || byName[0].startTime !== 12.5 || byName[0].duration !== 0.0) throw new Error("unexpected getEntriesByName");
+    if (byName.len() !== 1 || byName[0].name !== markName || byName[0].entryType !== "mark" || byName[0].startTime !== 12.5 || byName[0].duration !== 0.0) throw new Error("unexpected getEntriesByName");
     const typeMarks = performance.getEntriesByType("mark");
     let typeMarkCount = 0;
     for (const entry of typeMarks) {
@@ -78,17 +78,17 @@ export function main(): void {
     const defaultMeasure = performance.measure(defaultMeasureName);
     if (defaultMeasure.name !== defaultMeasureName || defaultMeasure.entryType !== "measure" || defaultMeasure.startTime < 0.0 || defaultMeasure.duration < 0.0) throw new Error("unexpected default measure");
     const defaultByName = performance.getEntriesByName(defaultMeasureName);
-    if (defaultByName.count !== 1 || defaultByName[0].name !== defaultMeasureName || defaultByName[0].entryType !== "measure") throw new Error("unexpected default measure lookup");
+    if (defaultByName.len() !== 1 || defaultByName[0].name !== defaultMeasureName || defaultByName[0].entryType !== "measure") throw new Error("unexpected default measure lookup");
     performance.clearMarks(markName);
     performance.clearMeasures(measureName);
-    if (performance.getEntriesByName(markName).count !== 0 || performance.getEntriesByName(measureName).count !== 0) {
+    if (performance.getEntriesByName(markName).len() !== 0 || performance.getEntriesByName(measureName).len() !== 0) {
         throw new Error("named clear failed");
     }
-    if (performance.getEntriesByName(defaultMeasureName).count !== 1) throw new Error("cleared an unrelated measure");
+    if (performance.getEntriesByName(defaultMeasureName).len() !== 1) throw new Error("cleared an unrelated measure");
     performance.mark(markName, markOptions);
     performance.clearMarks();
     performance.clearMeasures();
-    if (performance.getEntriesByName(markName).count !== 0 || performance.getEntriesByName(defaultMeasureName).count !== 0) {
+    if (performance.getEntriesByName(markName).len() !== 0 || performance.getEntriesByName(defaultMeasureName).len() !== 0) {
         throw new Error("clear all failed");
     }
     console.log("performance client ok");

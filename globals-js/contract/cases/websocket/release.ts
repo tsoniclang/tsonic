@@ -28,7 +28,7 @@ function connect(done: ReadableStreamDefaultController): void {
     socket.onOpen(move((): void => { opened.show(); }));
     const error = new Note("no error");
     socket.onError(move((failure: Error): void => { error.show(); }));
-    const finished = copy(done);
+    const finished = done.clone();
     const closed = new Note("closed");
     socket.onClose(move((event: WebSocketCloseEvent): void => {
         closed.show();

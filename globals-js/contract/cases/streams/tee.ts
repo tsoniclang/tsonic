@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { console } from "js:console";
 import { ReadableStream } from "js:streams";
 

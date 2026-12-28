@@ -1,3 +1,4 @@
+import { startsWith, toBytes } from "common:text";
 import { TextDecoder, TextDecoderOptions, TextDecodeOptions } from "js:text";
 import { console } from "js:console";
 export function main(): void {

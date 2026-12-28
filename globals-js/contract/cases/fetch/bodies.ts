@@ -1,3 +1,4 @@
+import { clone as cloneHandle } from "lang:ownership";
 import { console } from "js:console";
 import { Response, RequestInit, Request, FormData } from "js:fetch";
 
@@ -9,14 +10,14 @@ export async function main(): Task<void> {
     let response = new Response(form);
     const decoded = await response.formData();
     const bytes = decoded.getBytes("file");
-    if (bytes === null || bytes.count !== 3 || bytes[2] !== 255) throw new Error("file");
+    if (bytes === null || bytes.len() !== 3 || bytes[2] !== 255) throw new Error("file");
     console.log(decoded.get("a") ?? "missing");
     let init = new RequestInit();
     init.method = "POST";
     init.body = "text";
     let request = new Request("https://example.invalid", init);
     let clone = request.clone();
-    let alias = copy(request);
+    let alias = request.cloneHandle();
     console.log(await alias.text());
     if (!request.bodyUsed()) throw new Error("request body slot not shared");
     console.log(await clone.text());

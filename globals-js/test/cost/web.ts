@@ -1,3 +1,4 @@
+import { toBytes } from "common:text";
 import { TextDecoder } from "js:text";
 import { hrtime, stdout } from "node:process";
 import { readFileSync } from "node:fs";
@@ -11,8 +12,8 @@ export async function bench(name: string): Task<void> {
     if (name === "encode") {
         for (let i: uint32 = 0; i < 1000; i += 1) {
             const bytes = text.toBytes();
-            if (bytes.count !== data.count || bytes[i] !== data[i]) throw new Error("encode");
-            total += bytes.count;
+            if (bytes.len() !== data.len() || bytes[i] !== data[i]) throw new Error("encode");
+            total += bytes.len();
         }
     } else if (name === "decode") {
         for (let i: uint32 = 0; i < 1000; i += 1) {

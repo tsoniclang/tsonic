@@ -1,7 +1,11 @@
-import { Copyable } from "lang:capabilities";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { AsyncSequence } from "lang:sequences";
-import { Mutex, Atomic } from "lang:threads";
+
 import { Wake } from "common:tasks/completion";
 import { background } from "common:tasks";
 import { reportError } from "../subscriptions/report";
@@ -48,18 +52,18 @@ class Reply {
     }
 }
 
-class Pull implements Copyable {
+class Pull implements Clone {
     readonly request: Wake;
     readonly ready: Wake;
-    readonly reply: Shared<Mutex<Reply>>;
+    readonly reply: Rc<Mutex<Reply>>;
 
-    readonly closed: Shared<Atomic<boolean>>;
+    readonly closed: Rc<Atomic<boolean>>;
 
     constructor(source: owned<AsyncSequence<uint8[]>>) {
-        this.closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
         this.request = new Wake();
         this.ready = new Wake();
-        this.reply = new Shared<Mutex<Reply>>(new Mutex<Reply>(new Reply(move(source))));
+        this.reply = new Rc<Mutex<Reply>>(new Mutex<Reply>(new Reply(move(source))));
     }
 }
 
@@ -67,7 +71,7 @@ async function produce(source: owned<AsyncSequence<uint8[]>>, pull: owned<Pull>)
     try {
         for await (const part of move(source)) {
             {
-                using guard = pull.reply.value.lock();
+                let guard = pull.reply.value.lock();
                 guard.value.data = move(part);
             }
             pull.ready.wake();
@@ -75,7 +79,7 @@ async function produce(source: owned<AsyncSequence<uint8[]>>, pull: owned<Pull>)
             if (pull.closed.value.load()) break;
         }
     } catch (error) {
-        using guard = pull.reply.value.lock();
+        let guard = pull.reply.value.lock();
         guard.value.failure = move(error);
     }
     pull.ready.wake();
@@ -84,13 +88,13 @@ async function produce(source: owned<AsyncSequence<uint8[]>>, pull: owned<Pull>)
 async function receive(pull: owned<Pull>): Task<uint8[] | null> {
     let source: AsyncSequence<uint8[]> | null = null;
     {
-        using guard = pull.reply.value.lock();
+        let guard = pull.reply.value.lock();
         source = replace(guard.value.source, null);
     }
-    if (source !== null) background(produce(move(source), copy(pull)));
+    if (source !== null) background(produce(move(source), pull.clone()));
     else pull.request.wake();
     await pull.ready.wait();
-    using guard = pull.reply.value.lock();
+    let guard = pull.reply.value.lock();
     const problem = replace(guard.value.failure, null);
     if (problem !== null) throw move(problem);
     return replace(guard.value.data, null);
@@ -103,7 +107,7 @@ class Producer {
         this.pull = new Pull(move(source));
     }
 
-    next(): Task<uint8[] | null> { return receive(copy(this.pull)); }
+    next(): Task<uint8[] | null> { return receive(this.pull.clone()); }
 
     @drop
     release(this: mut<Producer>): void {

@@ -1,5 +1,6 @@
-import { Copyable } from "lang:capabilities";
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 
 // Typed subscription cleanup handle shared by event sources.
 
@@ -11,18 +12,18 @@ class CloseAction {
     }
 }
 
-export class SubscriptionHandle implements Copyable {
-    private readonly closed: Shared<Atomic<boolean>>;
-    private readonly action: Shared<CloseAction>;
+export class SubscriptionHandle implements Clone {
+    private readonly closed: Rc<Atomic<boolean>>;
+    private readonly action: Rc<CloseAction>;
 
     constructor(close: owned<() => void>) {
-        this.closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-        this.action = new Shared<CloseAction>(new CloseAction(move(close)));
+        this.closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+        this.action = new Rc<CloseAction>(new CloseAction(move(close)));
     }
 
-    constructor(close: owned<() => void>, closed: Shared<Atomic<boolean>>) {
-        this.closed = copy(closed);
-        this.action = new Shared<CloseAction>(new CloseAction(move(close)));
+    constructor(close: owned<() => void>, closed: Rc<Atomic<boolean>>) {
+        this.closed = closed.clone();
+        this.action = new Rc<CloseAction>(new CloseAction(move(close)));
     }
 
     close(): void {
@@ -42,11 +43,11 @@ export function closedSubscriptionHandle(): SubscriptionHandle {
     return move(handle);
 }
 
-export class EventSubscription implements Copyable {
+export class EventSubscription implements Clone {
     private readonly handle: SubscriptionHandle;
 
     constructor(handle: SubscriptionHandle) {
-        this.handle = copy(handle);
+        this.handle = handle.clone();
     }
 
     close(this: mut<EventSubscription>): void {

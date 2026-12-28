@@ -1,5 +1,7 @@
-import { Copyable } from "lang:capabilities";
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
+
 import {
     nativeAbortListenerRemove,
     nativeAbortSignalOnAbort,
@@ -18,7 +20,7 @@ function nativeAbortSignalTimeout(milliseconds: uint32): NativeAbortSignal {
     return NativeAbortSignal.timeout(float64(milliseconds));
 }
 
-export class AbortController implements Copyable {
+export class AbortController implements Clone {
     private readonly handle: NativeAbortController;
     readonly signal: AbortSignal;
 
@@ -38,7 +40,7 @@ export class AbortController implements Copyable {
     }
 }
 
-export class AbortSignal implements Copyable {
+export class AbortSignal implements Clone {
     private readonly handle: NativeAbortSignal;
 
     constructor(handle: NativeAbortSignal) {
@@ -60,7 +62,7 @@ export class AbortSignal implements Copyable {
     static any(signals: Slice<AbortSignal>): AbortSignal {
         let handles: NativeAbortSignal[] = [];
         for (const signal of signals) {
-            handles.add(signal.handle);
+            handles.push(signal.handle);
         }
         return new AbortSignal(NativeAbortSignal.any(handles));
     }
@@ -90,8 +92,8 @@ export class AbortSignal implements Copyable {
             const closed = closedSubscriptionHandle();
             return new EventSubscription(closed);
         }
-        const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-        const fired = copy(closed);
+        const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+        const fired = closed.clone();
         const callback = move(listener);
         const token = nativeAbortSignalOnAbort(this.handle, move((): void => {
             fired.value.store(true);

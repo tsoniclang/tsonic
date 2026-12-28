@@ -1,5 +1,5 @@
-import { Position } from "lang:text";
-
+import { Map } from "common:collections";
+import { Position, end, isEmpty, slice, start } from "common:text";
 // A parser with a tree of a union type: positions in a text, recursion that gives values back, and a `switch` over the members.
 import { console } from "js:console";
 
@@ -18,7 +18,7 @@ type Expression = Value | Name | Binary;
 class Parser {
     private readonly text: string;
     private at: Position;
-    constructor(text: string) { this.text = text; this.at = text.start; }
+    constructor(text: string) { this.text = text; this.at = text.start(); }
 
     private skip(this: mut<Parser>): void {
         while (true) {
@@ -40,9 +40,9 @@ class Parser {
         this.skip();
         const start = this.at;
         while (true) {
-            const code = this.at.code;
+            const code = this.at.code();
             if (code === null || !fits(code)) break;
-            this.at = this.at.next() ?? this.text.end;
+            this.at = this.at.next() ?? this.text.end();
         }
         return this.text.slice(start, this.at);
     }
@@ -54,9 +54,9 @@ class Parser {
             return move(inside);
         }
         const digits = this.word(c => c >= char("0").code && c <= char("9").code || c === char(".").code);
-        if (!digits.isEmpty) return new Value(float64.parse(digits) ?? 0.0);
+        if (!digits.isEmpty()) return new Value(float64.parse(digits) ?? 0.0);
         const name = this.word(c => c >= char("a").code && c <= char("z").code);
-        if (name.isEmpty) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
+        if (name.isEmpty()) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
         return new Name(name);
     }
 
@@ -81,7 +81,7 @@ class Parser {
     parse(this: mut<Parser>): Expression {
         const result = this.sum();
         this.skip();
-        if (this.at !== this.text.end) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
+        if (this.at !== this.text.end()) throw new Error(`Unexpected "${this.text.slice(this.at)}"`);
         return move(result);
     }
 }

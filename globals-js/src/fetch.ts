@@ -1,4 +1,4 @@
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import { nativeFetch } from "./fetch/host.js";
 // Owns fetch and passes on the fetch family public declarations.
 import { FetchInput } from "./fetch/handles";
@@ -17,13 +17,13 @@ export { Request } from "./fetch/request";
 export { Response } from "./fetch/response";
 export { HeaderEntry, HeaderPair, FormDataEntry, RequestInit, ResponseInit } from "./fetch/model";
 
-class PreparedFetch implements Copyable {
+class PreparedFetch implements Clone {
     readonly request: NativeRequest;
     readonly signal: AbortSignal | null;
 
     constructor(request: NativeRequest, signal: AbortSignal | null) {
         this.request = request;
-        this.signal = copy(signal);
+        this.signal = signal.clone();
     }
 }
 

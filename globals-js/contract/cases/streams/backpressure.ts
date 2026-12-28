@@ -1,10 +1,11 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { console } from "js:console";
 import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController, TransformStream, StreamStrategy } from "js:streams";
 
 export async function main(): Task<void> {
-    const seen = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const written = copy(seen);
+    const seen = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const written = seen.clone();
     let source = new ReadableStreamSource();
     source.pull = move(async (controller: ReadableStreamDefaultController): Task<void> => {
         const next = written.value.load() + 1;

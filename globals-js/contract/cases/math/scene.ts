@@ -1,3 +1,4 @@
+import { join } from "common:text";
 // A list with objects of several classes: methods that change them, a class that contains the others, and a function that makes one by its name.
 import { console } from "js:console";
 import { Math } from "js:math";
@@ -35,11 +36,11 @@ class Group implements Shape {
     }
     name(): string {
         let names: string[] = [];
-        for (const part of this.parts) names.add(part.name());
+        for (const part of this.parts) names.push(part.name());
         return `(${names.join(" ")})`;
     }
     scale(this: mut<Group>, factor: float64): void {
-        for (let i: uint32 = 0; i < this.parts.count; i += 1) this.parts[i].scale(factor);
+        for (let i: uint32 = 0; i < this.parts.len(); i += 1) this.parts[i].scale(factor);
     }
 }
 
@@ -60,8 +61,8 @@ function make(kind: owned<string>, size: float64): Shape {
 
 export function main(): void {
     let shapes: Shape[] = [new Circle(1.0), new Box(2.0, 3.0)];
-    shapes.add(make("square", 1.5));
-    shapes.add(new Group([make("circle", 2.0), new Box(1.0, 4.0)]));
+    shapes.push(make("square", 1.5));
+    shapes.push(new Group([make("circle", 2.0), new Box(1.0, 4.0)]));
     console.log(largest(shapes));
     shapes[1].scale(2.0);
     shapes[3].scale(0.5);

@@ -19,8 +19,8 @@ class Note {
 
 function checkAbortController(): void {
     let controller = new AbortController();
-    let controllerCopy = copy(controller);
-    const signalCopy = copy(controller.signal);
+    let controllerCopy = controller.clone();
+    const signalCopy = controller.signal.clone();
     controllerCopy.abort("stop");
     if (!controller.signal.aborted()) throw new Error("original signal not aborted");
     if (!signalCopy.aborted()) throw new Error("signal copy not aborted");
@@ -30,7 +30,7 @@ function checkAbortController(): void {
 
 function remainingSignal(): AbortSignal {
     const source = new AbortController();
-    return copy(source.signal);
+    return source.signal.clone();
 }
 
 export function main(): void {
@@ -41,7 +41,7 @@ export function main(): void {
     watch.close();
     checkAbortController();
     let controller = new AbortController();
-    let signal = copy(controller.signal);
+    let signal = controller.signal.clone();
     const skipped = new Note("removed");
     let token = signal.onAbort(move((): void => { skipped.show(); }));
     token.close();

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { AbortSignal } from "js:abort";
 import { Blob, FormData, HeaderPair, Headers, Request, RequestInit, Response, ResponseInit, fetch } from "js:fetch";
 import { console } from "js:console";
@@ -146,7 +147,7 @@ async function transfer(): Task<void> {
     if (empty.values() !== null) throw new Error("empty stream");
     let response = new Response("first");
     const first = await response.readChunk();
-    if (first === null || first.count !== 5) throw new Error("missing chunk");
+    if (first === null || first.len() !== 5) throw new Error("missing chunk");
     let errors = 0;
     try { response.body(); }
     catch (e) { if (!e.message.startsWith("ERR_BODY_USED:")) throw move(e); errors += 1; }
@@ -157,7 +158,7 @@ async function transfer(): Task<void> {
     try { next.values(); }
     catch (e) { if (!e.message.startsWith("ERR_BODY_USED:")) throw move(e); errors += 1; }
     for await (const part of move(body)) {
-        if (part.count !== 6) throw new Error("failed transfer affected active stream");
+        if (part.len() !== 6) throw new Error("failed transfer affected active stream");
         break;
     }
     if (errors !== 2) throw new Error("repeated transfer");

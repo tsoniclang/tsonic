@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { WebSocket } from "js:websocket";
 import { console } from "js:console";
 export function main(): void {

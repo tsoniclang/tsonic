@@ -1,13 +1,15 @@
+import { replaceAll } from "common:text";
+import { Rc } from "common:rc";
 import { WebSocket, WebSocketCloseEvent } from "js:websocket";
 import { console } from "js:console";
 import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
 
 function send(endpoint: string, coded: boolean, channel: ReadableStreamDefaultController): void {
-    const finished = copy(channel);
+    const finished = channel.clone();
     const url = coded ? endpoint.replaceAll("ws:", "http:") : endpoint;
-    const socket = new Shared<WebSocket>(new WebSocket(url));
+    const socket = new Rc<WebSocket>(new WebSocket(url));
     if (socket.value.url !== endpoint) throw new Error("WebSocket URL");
-    const active = copy(socket);
+    const active = socket.clone();
     const opened = socket.value.onOpen(move((): void => {
         if (active.value.readyState() !== WebSocket.OPEN) throw new Error("not open");
         active.value.send("sent");
@@ -39,7 +41,7 @@ function send(endpoint: string, coded: boolean, channel: ReadableStreamDefaultCo
 }
 
 function connect(channel: ReadableStreamDefaultController): void {
-    const done = copy(channel);
+    const done = channel.clone();
     const url = "ws://127.0.0.1:0";
     send(url + "/plain", false, channel);
     send(url + "/coded", true, channel);

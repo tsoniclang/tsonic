@@ -3,7 +3,7 @@ import { HeaderEntry, HeaderPair, Headers, RequestInit, ResponseInit, FormDataEn
 
 function checkBytes(bytes: uint8[] | null): void {
     if (bytes === null) throw new Error("bytes null");
-    if (bytes.count !== 4) throw new Error("bytes count");
+    if (bytes.len() !== 4) throw new Error("bytes count");
     if (bytes[0] !== 0) throw new Error("bytes 0");
     if (bytes[1] !== 127) throw new Error("bytes 1");
     if (bytes[2] !== 128) throw new Error("bytes 2");

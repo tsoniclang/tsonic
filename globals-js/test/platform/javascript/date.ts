@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 // Checks Date limits, out-of-range errors and signed years.
 import { Date } from "js:date";
 import { console } from "js:console";

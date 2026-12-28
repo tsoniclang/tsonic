@@ -13,8 +13,8 @@ export function dateCase(hostLimits = false) {
         [2147483647, 2147483647], [-2147483648, -2147483648], [200001, -2400000, 1]
     ];
     const output = [];
-    const source = ['import { Date } from "js:date"; import { console } from "js:console";',
-        'function beforeLabel(text: string): string { return text.slice(text.start, text.find(" (") ?? text.end); }',
+    const source = ['import { end, find, slice, start, startsWith } from "common:text"; import { Date } from "js:date"; import { console } from "js:console";',
+        'function beforeLabel(text: string): string { return text.slice(text.start(), text.find(" (") ?? text.end()); }',
         "function show(d: Date): void {",
         '    console.log(`${d.getTime()} ${d.getFullYear()} ${d.getMonth()} ${d.getDate()} ${d.getHours()} ${d.getMinutes()} ${d.getSeconds()} ${d.getMilliseconds()} ${d.getTimezoneOffset()}`);',
         '    console.log(d.toUTCString() + " | " + d.toDateString() + " | " + beforeLabel(d.toString()) + " | " + beforeLabel(d.toTimeString()));',

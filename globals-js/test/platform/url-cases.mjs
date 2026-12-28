@@ -13,7 +13,8 @@ export function urlCases() {
         return `    if (field === "${field}") url.${method}(value);`;
     });
     const parseInputs = pairs.map(([text, base]) => [text, base === null ? "-" : "+" + base]);
-    const source = `import { URL } from "js:url"; import { console } from "js:console";
+    const source = `import { slice, split, start } from "common:text";
+import { URL } from "js:url"; import { console } from "js:console";
 
 function parse(text: string, base: string | null): void {
     const url = base === null ? URL.parse(text) : URL.parse(text, base);
@@ -30,13 +31,13 @@ ${setters.join("\n")}
 
 export function main(): void {
     const first = ${values(parseInputs)}.split("\\x01");
-    for (let index: uint32 = 0; index < first.count; index += 2) {
+    for (let index: uint32 = 0; index < first.len(); index += 2) {
         const base = first[index + 1];
-        const after = base.start.after("+");
+        const after = base.start().after("+");
         parse(first[index], after === null ? null : base.slice(after));
     }
     const second = ${values(changes)}.split("\\x01");
-    for (let index: uint32 = 0; index < second.count; index += 3) {
+    for (let index: uint32 = 0; index < second.len(); index += 3) {
         set(second[index], second[index + 1], second[index + 2]);
     }
 }`;

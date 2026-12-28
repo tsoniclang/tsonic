@@ -18,6 +18,6 @@ export function main(): void {
     let params = new URLSearchParams("😀=a&\uE000=b&😀=c");
     params.sort();
     const sorted = params.values();
-    if (sorted.count !== 3 || sorted[0] !== "a" || sorted[1] !== "c" || sorted[2] !== "b") throw new Error("UTF-16 order");
+    if (sorted.len() !== 3 || sorted[0] !== "a" || sorted[1] !== "c" || sorted[2] !== "b") throw new Error("UTF-16 order");
     console.log("UTF-16 consumed");
 }

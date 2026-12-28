@@ -1,4 +1,6 @@
-import { Copyable } from "lang:capabilities";
+import { replace } from "common:ownership";
+import { Rc } from "common:rc";
+import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import { sourceStream, valuesOf } from "./streams/sequence";
 import { int64From } from "common:numbers/exact";
@@ -110,7 +112,7 @@ function nativePipeTo(source: NativeReadableStream, destination: NativeWritableS
     return jsNativePipeTo(source, destination, sendPipeFlags(flags), abortHandle);
 }
 
-export class ReadableStreamDefaultController implements Copyable {
+export class ReadableStreamDefaultController implements Clone {
     private readonly handle: NativeReadableStreamDefaultController;
     constructor(handle: NativeReadableStreamDefaultController) { this.handle = handle; }
     enqueue(chunk: owned<uint8[]>): void { this.handle.enqueue(chunk); }
@@ -119,23 +121,23 @@ export class ReadableStreamDefaultController implements Copyable {
     desiredSize(): int64 | null { return nativeReadableControllerDesiredSize(this.handle); }
 }
 
-async function readFromReader(handle: NativeReadableStreamDefaultReader, lease: owned<Shared<StreamLifetime> | null>): Task<ReadableStreamReadResult> {
+async function readFromReader(handle: NativeReadableStreamDefaultReader, lease: owned<Rc<StreamLifetime> | null>): Task<ReadableStreamReadResult> {
     const result = await nativeReaderRead(handle);
     const { done, value } = move(result);
     return new ReadableStreamReadResult(done, move(value));
 }
 
-export class ReadableStreamDefaultReader implements Copyable {
-    private readonly lease: Shared<StreamLifetime> | null;
+export class ReadableStreamDefaultReader implements Clone {
+    private readonly lease: Rc<StreamLifetime> | null;
     private readonly handle: NativeReadableStreamDefaultReader;
-    constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Shared<StreamLifetime> | null>) {
+    constructor(handle: NativeReadableStreamDefaultReader, lease: owned<Rc<StreamLifetime> | null>) {
         this.handle = handle;
         this.lease = move(lease);
     }
-    read(): Task<ReadableStreamReadResult> { return readFromReader(this.handle, copy(this.lease)); }
+    read(): Task<ReadableStreamReadResult> { return readFromReader(this.handle, this.lease.clone()); }
     cancel(reason: string): Task<void> { return this.handle.cancel(reason); }
     releaseLock(): void { this.handle.releaseLock(); }
-    closed(): Task<void> { return whileLive(this.handle.closed(), copy(this.lease)); }
+    closed(): Task<void> { return whileLive(this.handle.closed(), this.lease.clone()); }
 }
 
 function wrapReadableStart(callback: owned<ReadablePublicStart>): ReadStart {
@@ -185,8 +187,8 @@ async function pipeToTask(
     const controller = nativeCreatePipeAbort();
     if (signal !== null && !forwardAbort(signal, controller)) {
         const listen = controller;
-        const current = copy(signal);
-        let mutableSignal = copy(signal);
+        const current = signal.clone();
+        let mutableSignal = signal.clone();
         subscription = mutableSignal.onAbort(move((): void => {
             forwardAbort(current, listen);
         }));
@@ -201,18 +203,18 @@ async function pipeToTask(
     }
 }
 
-async function whileLive(task: owned<Task<void>>, lease: owned<Shared<StreamLifetime> | null>): Task<void> {
+async function whileLive(task: owned<Task<void>>, lease: owned<Rc<StreamLifetime> | null>): Task<void> {
     await move(task);
 }
 
 async function* valuesWhileLive(
-    source: owned<AsyncSequence<uint8[]>>, lease: owned<Shared<StreamLifetime>>
+    source: owned<AsyncSequence<uint8[]>>, lease: owned<Rc<StreamLifetime>>
 ): AsyncSequence<uint8[]> {
     for await (const chunk of move(source)) yield move(chunk);
 }
 
-export class ReadableStream implements Copyable {
-    private readonly lease: Shared<StreamLifetime> | null;
+export class ReadableStream implements Clone {
+    private readonly lease: Rc<StreamLifetime> | null;
     private readonly handle: NativeReadableStream;
     constructor() { this.handle = nativeReadableStreamEmpty(); this.lease = null; }
     constructor(source: owned<ReadableStreamSource>) {
@@ -226,9 +228,9 @@ export class ReadableStream implements Copyable {
     constructor(handle: NativeReadableStream) { this.handle = handle; this.lease = null; }
     constructor(source: owned<AsyncSequence<uint8[]>>, lifetime: owned<StreamLifetime>) {
         this.handle = sourceStream(move(source));
-        this.lease = new Shared<StreamLifetime>(move(lifetime));
+        this.lease = new Rc<StreamLifetime>(move(lifetime));
     }
-    constructor(handle: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>) {
+    constructor(handle: NativeReadableStream, lease: owned<Rc<StreamLifetime> | null>) {
         this.handle = handle;
         this.lease = move(lease);
     }
@@ -242,11 +244,11 @@ export class ReadableStream implements Copyable {
         if (this.locked()) throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");
         const source = valuesOf(nativeReadableStreamValues(this.handle));
         if (this.lease === null) return move(source);
-        return valuesWhileLive(move(source), copy(this.lease));
+        return valuesWhileLive(move(source), this.lease.clone());
     }
     getReader(): ReadableStreamDefaultReader {
         if (this.locked()) throw new Error("ERR_STREAM_LOCKED: ReadableStream is locked");
-        return new ReadableStreamDefaultReader(this.handle.getReader(), copy(this.lease));
+        return new ReadableStreamDefaultReader(this.handle.getReader(), this.lease.clone());
     }
     locked(): boolean { return this.handle.locked(); }
     cancel(reason: string): Task<void> { return this.handle.cancel(reason); }
@@ -256,27 +258,27 @@ export class ReadableStream implements Copyable {
     pipeTo(destination: WritableStream, options: PipeToOptions): Task<void> {
         const task = destination.pipeFrom(this.handle, options);
         if (this.lease === null) return move(task);
-        return whileLive(move(task), copy(this.lease));
+        return whileLive(move(task), this.lease.clone());
     }
     pipeThrough(transform: TransformStream): ReadableStream {
-        return transform.pipeFrom(this.handle, copy(this.lease));
+        return transform.pipeFrom(this.handle, this.lease.clone());
     }
     tee(): ReadableStream[] {
         const handles = nativeReadableStreamTee(this.handle);
         let result: ReadableStream[] = [];
-        for (const handle of handles) result.add(new ReadableStream(copy(handle), copy(this.lease)));
+        for (const handle of handles) result.push(new ReadableStream(handle.clone(), this.lease.clone()));
         return move(result);
     }
 }
 
-export class WritableStreamDefaultController implements Copyable {
+export class WritableStreamDefaultController implements Clone {
     private readonly handle: NativeWritableStreamDefaultController;
     constructor(handle: NativeWritableStreamDefaultController) { this.handle = handle; }
     error(message: string): void { nativeWritableControllerError(this.handle, message); }
     signal(): AbortSignal { return new AbortSignal(this.handle.signal()); }
 }
 
-export class WritableStreamDefaultWriter implements Copyable {
+export class WritableStreamDefaultWriter implements Clone {
     private readonly handle: NativeWritableStreamDefaultWriter;
     constructor(handle: NativeWritableStreamDefaultWriter) { this.handle = handle; }
     write(chunk: owned<uint8[]>): Task<void> { return this.handle.write(move(chunk)); }
@@ -324,7 +326,7 @@ function createWritableStream(
     return nativeWritableStreamCreate(move(nativeWrite), move(nativeClose), move(nativeAbort));
 }
 
-export class WritableStream implements Copyable {
+export class WritableStream implements Clone {
     private readonly handle: NativeWritableStream;
     constructor() { this.handle = nativeWritableStreamEmpty(); }
     constructor(handle: NativeWritableStream) { this.handle = handle; }
@@ -350,7 +352,7 @@ export class WritableStream implements Copyable {
     close(): Task<void> { return this.handle.close(); }
 }
 
-export class TransformStreamDefaultController implements Copyable {
+export class TransformStreamDefaultController implements Clone {
     private readonly handle: NativeTransformStreamDefaultController;
     constructor(handle: NativeTransformStreamDefaultController) { this.handle = handle; }
     enqueue(chunk: owned<uint8[]>): void { this.handle.enqueue(chunk); }
@@ -403,7 +405,7 @@ function createTransformStream(
     return nativeTransformStreamCreate(move(nativeStart), move(nativeTransform), move(nativeFlush));
 }
 
-export class TransformStream implements Copyable {
+export class TransformStream implements Clone {
     private readonly handle: NativeTransformStream;
     constructor() {
         this.handle = nativeTransformStreamCreate(null, null, null);
@@ -419,7 +421,7 @@ export class TransformStream implements Copyable {
             move(transformer), true, writableStrategy.highWaterMark, readableStrategy.highWaterMark
         );
     }
-    pipeFrom(source: NativeReadableStream, lease: owned<Shared<StreamLifetime> | null>): ReadableStream {
+    pipeFrom(source: NativeReadableStream, lease: owned<Rc<StreamLifetime> | null>): ReadableStream {
         source.pipeThrough(this.handle);
         return new ReadableStream(this.handle.readable(), move(lease));
     }
@@ -433,7 +435,7 @@ function checkCompressionFormat(format: string): void {
     }
 }
 
-export class CompressionStream implements Copyable {
+export class CompressionStream implements Clone {
     private readonly handle: NativeTransformStream;
     constructor(format: string) {
         checkCompressionFormat(format);
@@ -443,7 +445,7 @@ export class CompressionStream implements Copyable {
     writable(): WritableStream { return new WritableStream(this.handle.writable()); }
 }
 
-export class DecompressionStream implements Copyable {
+export class DecompressionStream implements Clone {
     private readonly handle: NativeTransformStream;
     constructor(format: string) {
         checkCompressionFormat(format);

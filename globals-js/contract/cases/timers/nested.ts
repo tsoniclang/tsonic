@@ -1,5 +1,7 @@
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { drop } from "lang:classes";
-import { Mutex } from "lang:threads";
+
 import { setTimeout, setInterval, queueMicrotask, Timer } from "js:timers";
 import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
 import { console } from "js:console";
@@ -8,13 +10,13 @@ class Dropper {
     readonly done: ReadableStreamDefaultController;
 
     constructor(done: ReadableStreamDefaultController) {
-        this.done = copy(done);
+        this.done = done.clone();
     }
 
     @drop
     release(this: mut<Dropper>): void {
         try {
-            const finish = copy(this.done);
+            const finish = this.done.clone();
             setTimeout(move((): void => {
                 console.log("drop");
                 finish.close();
@@ -24,9 +26,9 @@ class Dropper {
 }
 
 function microtasks(done: ReadableStreamDefaultController): void {
-    const finish = copy(done);
+    const finish = done.clone();
     queueMicrotask(move((): void => {
-        const next = copy(finish);
+        const next = finish.clone();
         queueMicrotask(move((): void => {
             console.log("microtasks");
             {
@@ -42,13 +44,13 @@ class IntervalState {
 }
 
 function interval(done: ReadableStreamDefaultController, last: boolean): void {
-    const current = new Shared<Mutex<IntervalState>>(new Mutex<IntervalState>(new IntervalState()));
-    const self = copy(current);
-    const finish = copy(done);
+    const current = new Rc<Mutex<IntervalState>>(new Mutex<IntervalState>(new IntervalState()));
+    const self = current.clone();
+    const finish = done.clone();
     const timer = setInterval(move((): void => {
         {
-            using lock = self.value.lock();
-            const active = copy(lock.value.timer);
+            let lock = self.value.lock();
+            const active = lock.value.timer.clone();
             if (active === null) throw new Error("missing interval");
             active.cancel();
         }
@@ -60,12 +62,12 @@ function interval(done: ReadableStreamDefaultController, last: boolean): void {
             interval(finish, true);
         }
     }), 1);
-    using lock = current.value.lock();
+    let lock = current.value.lock();
     lock.value.timer = move(timer);
 }
 
 function rearm(done: ReadableStreamDefaultController, remaining: uint32): void {
-    const next = copy(done);
+    const next = done.clone();
     setTimeout(move((): void => {
         console.log("rearm");
         if (remaining > 0) rearm(next, remaining - 1);
@@ -74,16 +76,16 @@ function rearm(done: ReadableStreamDefaultController, remaining: uint32): void {
 }
 
 function nested(done: ReadableStreamDefaultController): void {
-    const next = copy(done);
-    const current = new Shared<Mutex<IntervalState>>(new Mutex<IntervalState>(new IntervalState()));
-    const self = copy(current);
+    const next = done.clone();
+    const current = new Rc<Mutex<IntervalState>>(new Mutex<IntervalState>(new IntervalState()));
+    const self = current.clone();
     const timer = setTimeout(move((): void => {
-        const finish = copy(next);
-        const prior = copy(self);
+        const finish = next.clone();
+        const prior = self.clone();
         setTimeout(move((): void => {
             {
-                using lock = prior.value.lock();
-                const fired = copy(lock.value.timer);
+                let lock = prior.value.lock();
+                const fired = lock.value.timer.clone();
                 if (fired === null) throw new Error("missing timeout");
                 fired.refresh();
                 if (fired.hasRef() || fired.cancelled() || !fired.isClosed()) throw new Error("refreshed completed timeout");
@@ -92,7 +94,7 @@ function nested(done: ReadableStreamDefaultController): void {
             rearm(finish, 2);
         }), 1);
     }), 1);
-    using lock = current.value.lock();
+    let lock = current.value.lock();
     lock.value.timer = move(timer);
 }
 

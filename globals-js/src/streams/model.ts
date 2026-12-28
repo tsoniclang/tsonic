@@ -1,4 +1,4 @@
-import { Copyable, ImplicitlyCopyable } from "lang:capabilities";
+import { Clone, Copy } from "lang:capabilities";
 import type { AbortSignal } from "../abort";
 import type {
     ReadableStreamDefaultController,
@@ -6,7 +6,7 @@ import type {
     WritableStreamDefaultController
 } from "../streams";
 
-export class StreamStrategy implements ImplicitlyCopyable {
+export class StreamStrategy implements Copy {
     readonly highWaterMark: int64;
     constructor(highWaterMark: int64) {
         if (highWaterMark < 0) throw new Error("ERR_INVALID_ARG_VALUE: highWaterMark must be non-negative");
@@ -14,7 +14,7 @@ export class StreamStrategy implements ImplicitlyCopyable {
     }
 }
 
-export class PipeToOptions implements Copyable {
+export class PipeToOptions implements Clone {
     preventClose: boolean | null;
     preventAbort: boolean | null;
     preventCancel: boolean | null;

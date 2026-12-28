@@ -1,4 +1,5 @@
-import { Copyable } from "lang:capabilities";
+import { isEmpty, toBytes } from "common:text";
+import { Clone } from "lang:capabilities";
 import { int64From } from "common:numbers/exact";
 import {
     HostHeaderRecord,
@@ -41,7 +42,7 @@ export function recordsOf(headers: Headers): HeaderRecord[] {
     const entries = headers.entries();
     let records: HeaderRecord[] = [];
     for (const entry of entries) {
-        records.add({ name: entry.name, value: entry.value });
+        records.push({ name: entry.name, value: entry.value });
     }
     return move(records);
 }
@@ -49,16 +50,16 @@ export function recordsOf(headers: Headers): HeaderRecord[] {
 export function headersFromRecords(records: HeaderRecord[]): Headers {
     let pairs: HeaderPair[] = [];
     for (const record of records) {
-        pairs.add(new HeaderPair(record.name, record.value));
+        pairs.push(new HeaderPair(record.name, record.value));
     }
     return new Headers(pairs);
 }
 
 function invalidHeader(message: string): Error {
-    return new Error("ERR_INVALID_ARG_VALUE: " + (message.isEmpty ? "Invalid header" : message));
+    return new Error("ERR_INVALID_ARG_VALUE: " + (message.isEmpty() ? "Invalid header" : message));
 }
 
-export class Headers implements Copyable {
+export class Headers implements Clone {
     private readonly handle: NativeHeaders;
 
     constructor() {
@@ -67,7 +68,7 @@ export class Headers implements Copyable {
 
     constructor(pairs: Slice<HeaderPair>) {
         let records: HeaderRecord[] = [];
-        for (const pair of pairs) records.add({ name: pair.name, value: pair.value });
+        for (const pair of pairs) records.push({ name: pair.name, value: pair.value });
         this.handle = nativeHeadersFromPairs(records);
     }
 
@@ -107,21 +108,21 @@ export class Headers implements Copyable {
     entries(): HeaderEntry[] {
         const records = nativeHeadersEntries(this.handle);
         let result: HeaderEntry[] = [];
-        for (const record of records) result.add(new HeaderEntry(record.name, record.value));
+        for (const record of records) result.push(new HeaderEntry(record.name, record.value));
         return move(result);
     }
 
     keys(): string[] {
         const entries = this.entries();
         let result: string[] = [];
-        for (const entry of entries) result.add(entry.name);
+        for (const entry of entries) result.push(entry.name);
         return move(result);
     }
 
     values(): string[] {
         const entries = this.entries();
         let result: string[] = [];
-        for (const entry of entries) result.add(entry.value);
+        for (const entry of entries) result.push(entry.value);
         return move(result);
     }
 
@@ -136,7 +137,7 @@ export class Headers implements Copyable {
     }
 }
 
-export class Blob implements Copyable {
+export class Blob implements Clone {
     private readonly handle: NativeBlob;
     readonly size: int64;
     readonly type: string;
@@ -197,7 +198,7 @@ export class Blob implements Copyable {
     }
 }
 
-export class File implements Copyable {
+export class File implements Clone {
     private readonly handle: NativeBlob;
     readonly name: string;
     readonly lastModified: int64;
@@ -260,8 +261,8 @@ function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
 
 function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     let result: HostHeaderRecord[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(sendHeaderRecord(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(sendHeaderRecord(item));
     return move(result);
 }
 
@@ -274,7 +275,7 @@ function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
 
 function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readHeaderRecord(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readHeaderRecord(item));
     return move(result);
 }

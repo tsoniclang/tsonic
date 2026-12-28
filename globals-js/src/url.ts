@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable, Copyable } from "lang:capabilities";
+import { Copy, Clone } from "lang:capabilities";
 import { uint32From } from "common:numbers/exact";
 import {
     HostParameter_Object,
@@ -27,7 +27,7 @@ function parseUrl(input: string, base: string | null): NativeURL {
     }
 }
 
-export class URL implements Address, Copyable {
+export class URL implements Address, Clone {
     private readonly handle: NativeURL;
 
     constructor(input: string) {
@@ -154,7 +154,7 @@ export class URL implements Address, Copyable {
     }
 }
 
-export class URLSearchParamsEntry implements ImplicitlyCopyable {
+export class URLSearchParamsEntry implements Copy {
     readonly name: string;
     readonly value: string;
 
@@ -164,7 +164,7 @@ export class URLSearchParamsEntry implements ImplicitlyCopyable {
     }
 }
 
-export class URLSearchParams implements Copyable {
+export class URLSearchParams implements Clone {
     private readonly handle: NativeURLSearchParams;
 
     constructor() {
@@ -230,7 +230,7 @@ export class URLSearchParams implements Copyable {
     entries(): URLSearchParamsEntry[] {
         let result: URLSearchParamsEntry[] = [];
         for (const entry of nativeSearchParamsEntries(this.handle)) {
-            result.add(new URLSearchParamsEntry(entry.name, entry.value));
+            result.push(new URLSearchParamsEntry(entry.name, entry.value));
         }
         return move(result);
     }
@@ -264,7 +264,7 @@ function readParameter(item: HostParameter_Object): Parameter {
 
 function readParameterList(items: HostParameter_Object[]): Parameter[] {
     let result: Parameter[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readParameter(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readParameter(item));
     return move(result);
 }

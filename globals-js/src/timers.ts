@@ -1,4 +1,4 @@
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import {
     nativeHasRef,
     nativeQueueMicrotask,
@@ -19,7 +19,7 @@ function nativeSetInterval(callback: owned<() => void>, milliseconds: uint32): N
     return jsNativeSetInterval(move(callback), float64(milliseconds));
 }
 
-export class Timer implements Copyable {
+export class Timer implements Clone {
     private readonly handle: NativeTimer;
 
     constructor(handle: NativeTimer) {

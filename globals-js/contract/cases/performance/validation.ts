@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { console } from "js:console";
 import { performance, PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:performance";
 
@@ -73,7 +74,7 @@ export function main(): void {
     const before = performance.now();
     const current = performance.mark("present", new PerformanceMarkOptions());
     if (current.startTime < before || current.startTime > performance.now()) throw new Error("default mark");
-    if (missingObserver.takeRecords().count !== 0) throw new Error("empty entry list");
+    if (missingObserver.takeRecords().len() !== 0) throw new Error("empty entry list");
     missingObserver.disconnect();
     bothObserver.disconnect();
     switchToMeasureObserver.disconnect();

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { console } from "js:console";
 import { Request, Response, RequestInit, ResponseInit, FormData, Blob, Headers } from "js:fetch";
 import { URL } from "js:url";
@@ -6,7 +7,7 @@ function check(condition: boolean, message: string): void {
 }
 
 function checkBytes(data: uint8[]): void {
-    if (data.count !== 4) throw new Error("byte count");
+    if (data.len() !== 4) throw new Error("byte count");
     if (data[0] !== 0 || data[1] !== 127 || data[2] !== 128 || data[3] !== 255) throw new Error("byte values");
 }
 
@@ -83,12 +84,12 @@ async function requestMore(): Task<void> {
 
 function checkHeadersAndFormData(): void {
     const headers = new Headers();
-    let headersCopy = copy(headers);
+    let headersCopy = headers.clone();
     headersCopy.set("name", "hello");
     if ((headers.get("name") ?? "") !== "hello") throw new Error("headers copy not shared");
     if ((headers.get("NAME") ?? "") !== "hello") throw new Error("headers lookup not case-insensitive");
     const form = new FormData();
-    let formCopy = copy(form);
+    let formCopy = form.clone();
     formCopy.set("name", "hello");
     if ((form.get("name") ?? "") !== "hello") throw new Error("form copy not shared");
 }
@@ -147,7 +148,7 @@ async function streamingPost(): Task<void> {
     headers.set("x-id", "sent");
     let init = new RequestInit();
     init.method = "POST";
-    init.headers = copy(headers);
+    init.headers = headers.clone();
     init.body = new Blob("from blob", "text/plain");
     let upload = new Request(url, init);
     check((upload.headers.get("x-id") ?? "") === "sent", "initial request header");

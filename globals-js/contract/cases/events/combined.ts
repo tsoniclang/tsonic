@@ -1,4 +1,5 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { AbortController, AbortSignal } from "js:abort";
 import { console } from "js:console";
 
@@ -31,14 +32,14 @@ export function main(): void {
     expect(!c2.signal.aborted(), "c2 initially active");
     expect(!c3.signal.aborted(), "c3 initially active");
 
-    let inputs: AbortSignal[] = [copy(c1.signal), copy(c2.signal), copy(c3.signal)];
+    let inputs: AbortSignal[] = [c1.signal.clone(), c2.signal.clone(), c3.signal.clone()];
     let aggregate = AbortSignal.any(inputs);
     expect(!aggregate.aborted(), "aggregate initially active");
 
-    let aggregateRuns = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    let closedRuns = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    let aggregateRunsView = copy(aggregateRuns);
-    let closedRunsView = copy(closedRuns);
+    let aggregateRuns = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    let closedRuns = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    let aggregateRunsView = aggregateRuns.clone();
+    let closedRunsView = closedRuns.clone();
 
     let aggregateSub = aggregate.onAbort(move((): void => {
         aggregateRunsView.value.store(aggregateRunsView.value.load() + 1);

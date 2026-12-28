@@ -24,8 +24,8 @@ export async function main(): Task<void> {
     if (!large.cancelled()) throw new Error("cancel large");
     let source = new ReadableStreamSource();
     source.start = move(async (controller: ReadableStreamDefaultController): Task<void> => {
-        const immediate = copy(controller);
-        const micro = copy(controller);
+        const immediate = controller.clone();
+        const micro = controller.clone();
         setImmediate(move((): void => { immediate.enqueue([1]); }));
         queueMicrotask(move((): void => { micro.enqueue([2]); }));
     });

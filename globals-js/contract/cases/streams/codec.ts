@@ -1,3 +1,4 @@
+import { startsWith, toBytes } from "common:text";
 import { console } from "js:console";
 import { ReadableStream, CompressionStream, DecompressionStream } from "js:streams";
 

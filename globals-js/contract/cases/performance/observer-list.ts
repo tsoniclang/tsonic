@@ -20,16 +20,16 @@ function assertSingle(
     startTime: float64,
     duration: float64
 ): void {
-    if (entries.count !== 1) throw new Error("unexpected single entry count");
+    if (entries.len() !== 1) throw new Error("unexpected single entry count");
     for (const entry of entries) assertEntry(entry, name, entryType, startTime, duration);
 }
 
 function assertEmpty(entries: Slice<PerformanceEntry>): void {
-    if (entries.count !== 0) throw new Error("expected empty entries");
+    if (entries.len() !== 0) throw new Error("expected empty entries");
 }
 
 function assertAll(entries: Slice<PerformanceEntry>): void {
-    if (entries.count !== 3) throw new Error("unexpected all count");
+    if (entries.len() !== 3) throw new Error("unexpected all count");
     let alphaMarks = 0;
     let alphaMeasures = 0;
     let betaMarks = 0;
@@ -51,7 +51,7 @@ function assertAll(entries: Slice<PerformanceEntry>): void {
 }
 
 function assertAlphaByName(entries: Slice<PerformanceEntry>): void {
-    if (entries.count !== 2) throw new Error("unexpected alpha count");
+    if (entries.len() !== 2) throw new Error("unexpected alpha count");
     let marks = 0;
     let measures = 0;
     for (const entry of entries) {
@@ -70,7 +70,7 @@ function assertAlphaByName(entries: Slice<PerformanceEntry>): void {
 }
 
 function assertSupported(types: Slice<string>): void {
-    if (types.count === 0) throw new Error("no supported entry types");
+    if (types.len() === 0) throw new Error("no supported entry types");
     let hasMark = false;
     let hasMeasure = false;
     for (const entryType of types) {
@@ -82,9 +82,9 @@ function assertSupported(types: Slice<string>): void {
 
 export function main(): void {
     let entries: PerformanceEntry[] = [];
-    entries.add(new PerformanceEntry("alpha", "mark", 1.0, 0.0));
-    entries.add(new PerformanceEntry("alpha", "measure", 2.0, 3.5));
-    entries.add(new PerformanceEntry("beta", "mark", 5.0, 0.0));
+    entries.push(new PerformanceEntry("alpha", "mark", 1.0, 0.0));
+    entries.push(new PerformanceEntry("alpha", "measure", 2.0, 3.5));
+    entries.push(new PerformanceEntry("beta", "mark", 5.0, 0.0));
     const list = new PerformanceObserverEntryList(move(entries));
 
     const filtered = list.getEntriesByType("measure");

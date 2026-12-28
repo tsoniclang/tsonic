@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { URL, URLSearchParams, URLSearchParamsEntry } from "js:url";
 import { console } from "js:console";
 export function main(): void {
@@ -12,7 +13,7 @@ export function main(): void {
     console.log(url.href());
     url.setSearch("?x=3&x=4");
     const all = url.searchParams().getAll("x");
-    if (all.count !== 2 || all[1] !== "4") throw new Error("not live");
+    if (all.len() !== 2 || all[1] !== "4") throw new Error("not live");
     const entries = url.searchParams().entries();
     let independent = new URLSearchParams(entries);
     independent.set("x", "5");

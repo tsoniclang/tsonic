@@ -1,4 +1,5 @@
-import { Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { Event, EventInit, EventTarget, AddEventListenerOptions } from "js:events";
 import { AbortController, AbortSignal } from "js:abort";
 import { console } from "js:console";
@@ -45,7 +46,7 @@ function checkTarget(): void {
     let basicSub = target.addEventListener("basic", (event: mut<Event>): void => {
         assert(event.target() !== null, "target");
         assert(event.currentTarget() !== null, "currentTarget");
-        assert(event.composedPath().count === 1, "path");
+        assert(event.composedPath().len() === 1, "path");
         event.preventDefault();
     });
     assert(!basicSub.isClosed(), "basic open");
@@ -71,7 +72,7 @@ function checkTarget(): void {
 
     let signalController = new AbortController();
     let signalOptions = new AddEventListenerOptions();
-    signalOptions.signal = copy(signalController.signal);
+    signalOptions.signal = signalController.signal.clone();
     let abortedSub = target.addEventListener("signal", (event: mut<Event>): void => {
         throw new Error("aborted listener should not run");
     }, signalOptions);
@@ -84,11 +85,11 @@ function checkTarget(): void {
 
 function checkAbort(): void {
     let controller = new AbortController();
-    let liveSignal = copy(controller.signal);
+    let liveSignal = controller.signal.clone();
     assert(!liveSignal.aborted(), "controller live");
     liveSignal.throwIfAborted();
-    const called = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const mark = copy(called);
+    const called = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const mark = called.clone();
     let abortSub = liveSignal.onAbort(move((): void => { mark.value.store(true); }));
     controller.abort();
     assert(called.value.load(), "abort callback");
@@ -127,7 +128,7 @@ function checkAbort(): void {
     timeoutSignal.throwIfAborted();
 
     let anyInputs: AbortSignal[] = [];
-    anyInputs.add(AbortSignal.abort());
+    anyInputs.push(AbortSignal.abort());
     let anySignal = AbortSignal.any(anyInputs);
     assert(anySignal.aborted(), "any");
 }

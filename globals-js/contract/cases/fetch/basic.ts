@@ -1,3 +1,4 @@
+import { contains, startsWith } from "common:text";
 import { Headers, fetch, Request, RequestInit } from "js:fetch";
 import { console } from "js:console";
 import { AbortController } from "js:abort";
@@ -35,7 +36,7 @@ export async function main(): Task<void> {
     const url = "data:text/plain,hello";
     let controller = new AbortController();
     let init = new RequestInit();
-    init.signal = copy(controller.signal);
+    init.signal = controller.signal.clone();
     const input = new Request(url, init);
     let first = await fetch(input);
     if (!first.ok || first.status !== 200 || first.bodyUsed()) throw new Error("status");

@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { console } from "js:console";
 import { Event, EventTarget, AddEventListenerOptions } from "js:events";
 import { AbortController } from "js:abort";
@@ -6,7 +7,7 @@ export function main(): void {
     let target = new EventTarget();
     let controller = new AbortController();
     let options = new AddEventListenerOptions();
-    options.signal = copy(controller.signal);
+    options.signal = controller.signal.clone();
     const sub = target.addEventListener("go", (e: mut<Event>): void => { console.log("unexpected"); }, options);
     controller.abort();
     if (!sub.isClosed()) throw new Error("signal link");

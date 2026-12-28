@@ -1,13 +1,14 @@
-import { Mutex } from "lang:threads";
+import { Mutex } from "common:mutex";
+import { Rc } from "common:rc";
 import { console } from "js:console";
 import { performance, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:performance";
 import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
 
 function watch(done: ReadableStreamDefaultController): PerformanceObserver {
-    const finish = copy(done);
+    const finish = done.clone();
     let observer = new PerformanceObserver(move((list: PerformanceObserverEntryList): void => {
         const entries = list.getEntriesByType("mark");
-        if (entries.count !== 1) throw new Error("unexpected delivery");
+        if (entries.len() !== 1) throw new Error("unexpected delivery");
         console.log(entries[0].name);
         finish.close();
     }));
@@ -23,12 +24,12 @@ function watch(done: ReadableStreamDefaultController): PerformanceObserver {
 }
 
 export async function main(): Task<void> {
-    const owner = new Shared<Mutex<PerformanceObserver | null>>(new Mutex<PerformanceObserver | null>(null));
-    const hold = copy(owner);
+    const owner = new Rc<Mutex<PerformanceObserver | null>>(new Mutex<PerformanceObserver | null>(null));
+    const hold = owner.clone();
     let source = new ReadableStreamSource();
     source.start = move(async (controller: ReadableStreamDefaultController): Task<void> => {
         const observer = watch(controller);
-        using guard = hold.value.lock();
+        let guard = hold.value.lock();
         guard.value = move(observer);
     });
     const stream = new ReadableStream(move(source));

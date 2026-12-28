@@ -1,11 +1,13 @@
-import { Atomic } from "lang:threads";
+import { contains, startsWith } from "common:text";
+import { Atomic } from "common:atomic";
+import { Rc } from "common:rc";
 import { console } from "js:console";
 import { PipeToOptions, ReadableStream, ReadableStreamDefaultController, ReadableStreamDefaultReader, ReadableStreamReadResult, ReadableStreamSource, StreamStrategy, TransformStream, TransformStreamDefaultController, TransformStreamTransformer, WritableStream, WritableStreamDefaultController, WritableStreamDefaultWriter, WritableStreamSink } from "js:streams";
 
 function assertChunk(result: ReadableStreamReadResult, size: uint32, first: uint8): void {
     if (result.done) throw new Error("unexpected done");
     if (result.value === null) throw new Error("null chunk");
-    if (result.value.count !== size) throw new Error("bad chunk size");
+    if (result.value.len() !== size) throw new Error("bad chunk size");
     for (let i: uint32 = 0; i < size; i += 1) {
         if (uint32(result.value[i]) !== uint32(first) + i) throw new Error("bad chunk data");
     }
@@ -45,15 +47,15 @@ async function pipe(): Task<void> {
     if (strategy.highWaterMark !== 4) throw new Error("strategy hwm");
 
     let pipeSink = new WritableStreamSink();
-    const writes = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const markWrites = copy(writes);
+    const writes = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const markWrites = writes.clone();
     pipeSink.write = move(async (chunk: owned<uint8[]>, controller: WritableStreamDefaultController): Task<void> => {
-        if (chunk.count !== 2 || chunk[0] !== 1 || chunk[1] !== 2) throw new Error("pipe write");
+        if (chunk.len() !== 2 || chunk[0] !== 1 || chunk[1] !== 2) throw new Error("pipe write");
         if (controller.signal().aborted()) throw new Error("pipe signal");
         markWrites.value.store(markWrites.value.load() + 1);
     });
-    const ended = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const markEnded = copy(ended);
+    const ended = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const markEnded = ended.clone();
     pipeSink.close = move(async (): Task<void> => { markEnded.value.store(true); });
     const pipeDest = new WritableStream(move(pipeSink), strategy);
     let opts = new PipeToOptions();
@@ -86,8 +88,8 @@ async function stopPropagation(preserve: boolean): Task<void> {
     let options = new PipeToOptions();
     options.preventAbort = preserve;
     options.preventCancel = preserve;
-    const aborted = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const markAbort = copy(aborted);
+    const aborted = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const markAbort = aborted.clone();
     let sink = new WritableStreamSink();
     sink.abort = move(async (reason: string): Task<void> => {
         markAbort.value.store(reason.contains("source failure"));
@@ -107,8 +109,8 @@ async function stopPropagation(preserve: boolean): Task<void> {
     if (aborted.value.load() === preserve || target.locked()) throw new Error("preventAbort");
     if (preserve) await target.close();
 
-    const cancelled = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const markCancel = copy(cancelled);
+    const cancelled = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const markCancel = cancelled.clone();
     let source = new ReadableStreamSource();
     source.start = async (controller: ReadableStreamDefaultController): Task<void> => {
         controller.enqueue([1]);
@@ -182,8 +184,8 @@ async function readers(): Task<void> {
 
 async function cancel(): Task<void> {
     let cancelSource = new ReadableStreamSource();
-    const cancelled = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const markCancelled = copy(cancelled);
+    const cancelled = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const markCancelled = cancelled.clone();
     cancelSource.cancel = move(async (reason: string): Task<void> => {
         if (reason !== "stop-stream") throw new Error("cancel reason");
         markCancelled.value.store(markCancelled.value.load() + 1);
@@ -194,8 +196,8 @@ async function cancel(): Task<void> {
     if (cancellable.locked()) throw new Error("cancel locked");
 
     let rcSource = new ReadableStreamSource();
-    const readerCancelled = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const markReadercancelled = copy(readerCancelled);
+    const readerCancelled = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const markReadercancelled = readerCancelled.clone();
     rcSource.cancel = move(async (reason: string): Task<void> => {
         if (reason !== "reader-stop") throw new Error("reader cancel reason");
         markReadercancelled.value.store(markReadercancelled.value.load() + 1);
@@ -223,15 +225,15 @@ async function cancel(): Task<void> {
     const constructed = new ReadableStreamReadResult(false, move(resultBytes));
     if (constructed.done) throw new Error("constructed done");
     if (constructed.value === null) throw new Error("constructed null");
-    if (constructed.value.count !== 1 || constructed.value[0] !== 11) throw new Error("constructed value");
+    if (constructed.value.len() !== 1 || constructed.value[0] !== 11) throw new Error("constructed value");
     const constructedEnd = new ReadableStreamReadResult(true, null);
     if (!constructedEnd.done || constructedEnd.value !== null) throw new Error("constructed end");
 }
 
 async function abort(): Task<void> {
     let abortSink = new WritableStreamSink();
-    const aborted = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const markAborted = copy(aborted);
+    const aborted = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const markAborted = aborted.clone();
     abortSink.abort = move(async (reason: string): Task<void> => {
         if (reason !== "stream-abort") throw new Error("stream abort reason");
         markAborted.value.store(markAborted.value.load() + 1);
@@ -242,8 +244,8 @@ async function abort(): Task<void> {
     if (abortStream.locked()) throw new Error("abort locked");
 
     let closeSink = new WritableStreamSink();
-    const ended = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-    const markEnded = copy(ended);
+    const ended = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+    const markEnded = ended.clone();
     closeSink.close = move(async (): Task<void> => { markEnded.value.store(true); });
     const closeStream = new WritableStream(move(closeSink));
     await closeStream.close();
@@ -254,8 +256,8 @@ async function abort(): Task<void> {
     await emptyWritable.close();
 
     let writerSink = new WritableStreamSink();
-    const writerAborted = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const markWriteraborted = copy(writerAborted);
+    const writerAborted = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const markWriteraborted = writerAborted.clone();
     writerSink.abort = move(async (reason: string): Task<void> => {
         if (reason !== "writer-abort") throw new Error("writer abort reason");
         markWriteraborted.value.store(markWriteraborted.value.load() + 1);
@@ -278,7 +280,7 @@ async function abort(): Task<void> {
 async function error(): Task<void> {
     let wErrSink = new WritableStreamSink();
     wErrSink.write = async (chunk: owned<uint8[]>, controller: WritableStreamDefaultController): Task<void> => {
-        if (chunk.count !== 1) throw new Error("werr count");
+        if (chunk.len() !== 1) throw new Error("werr count");
         controller.error("write-boom");
     };
     const wErrStream = new WritableStream(move(wErrSink));
@@ -294,15 +296,15 @@ async function error(): Task<void> {
 
 async function transformChunks(): Task<void> {
     let transformer = new TransformStreamTransformer();
-    const started = new Shared<Atomic<uint32>>(new Atomic<uint32>(0));
-    const markStarted = copy(started);
+    const started = new Rc<Atomic<uint32>>(new Atomic<uint32>(0));
+    const markStarted = started.clone();
     transformer.start = move(async (controller: TransformStreamDefaultController): Task<void> => {
         const size = controller.desiredSize();
         if ((size ?? -1) !== 8) throw new Error("transform start size");
         markStarted.value.store(markStarted.value.load() + 1);
     });
     transformer.transform = async (chunk: owned<uint8[]>, controller: TransformStreamDefaultController): Task<void> => {
-        if (chunk.count !== 2 || chunk[0] !== 1 || chunk[1] !== 2) throw new Error("transform chunk");
+        if (chunk.len() !== 2 || chunk[0] !== 1 || chunk[1] !== 2) throw new Error("transform chunk");
         const size = controller.desiredSize();
         if ((size ?? -1) !== 8) throw new Error("transform size");
         controller.enqueue(move(chunk));
@@ -349,7 +351,7 @@ async function terminate(): Task<void> {
 
     let te = new TransformStreamTransformer();
     te.transform = async (chunk: owned<uint8[]>, controller: TransformStreamDefaultController): Task<void> => {
-        if (chunk.count !== 1) throw new Error("te count");
+        if (chunk.len() !== 1) throw new Error("te count");
         controller.error("transform-boom");
     };
     const tse = new TransformStream(move(te), new StreamStrategy(1), new StreamStrategy(1));
@@ -369,7 +371,7 @@ async function terminate(): Task<void> {
 async function through(): Task<void> {
     let ptf = new TransformStreamTransformer();
     ptf.transform = async (chunk: owned<uint8[]>, controller: TransformStreamDefaultController): Task<void> => {
-        if (chunk.count !== 2) throw new Error("pt count");
+        if (chunk.len() !== 2) throw new Error("pt count");
         controller.enqueue(move(chunk));
     };
     const ptInput: uint8[] = [17, 18];
@@ -385,11 +387,11 @@ async function through(): Task<void> {
 
 function checkWritableStreamLock(): void {
     const stream = new WritableStream();
-    const streamCopy = copy(stream);
+    const streamCopy = stream.clone();
     const writer = stream.getWriter();
     if (!stream.locked()) throw new Error("stream not locked");
     if (!streamCopy.locked()) throw new Error("stream copy not locked");
-    const writerCopy = copy(writer);
+    const writerCopy = writer.clone();
     writerCopy.releaseLock();
     if (stream.locked()) throw new Error("stream still locked");
     if (streamCopy.locked()) throw new Error("stream copy still locked");

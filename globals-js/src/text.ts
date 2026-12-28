@@ -1,3 +1,4 @@
+import { at8, offset16 } from "common:text";
 import { TextEncoder as CommonEncoder } from "common:text/codecs";
 import {
     nativeCreateTextDecoder, nativeDecode, nativeDecodeInput, type NativeTextDecoder

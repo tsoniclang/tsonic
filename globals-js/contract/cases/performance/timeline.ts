@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { performance, PerformanceMarkOptions, PerformanceMeasureOptions, PerformanceObserver, PerformanceObserverEntryList, PerformanceObserverInit } from "js:performance";
 import { console } from "js:console";
 
@@ -80,11 +81,11 @@ export function main(): void {
     if (elapsed.duration !== 5.0 || elapsed.entryType !== "measure") throw new Error("duration");
     const entries = observer.takeRecords();
     observer.disconnect();
-    if (entries.count !== 3) throw new Error("entry count");
+    if (entries.len() !== 3) throw new Error("entry count");
     const snapshot = performance.getEntriesByName("b", "mark");
     performance.clearMarks();
     performance.clearMeasures("elapsed");
-    if (snapshot.count !== 1 || snapshot[0].startTime !== 7.0) throw new Error("snapshot");
+    if (snapshot.len() !== 1 || snapshot[0].startTime !== 7.0) throw new Error("snapshot");
     if (performance.now() < before || performance.timeOrigin() <= 0.0) throw new Error("clock");
     console.log("timeline ok");
 }

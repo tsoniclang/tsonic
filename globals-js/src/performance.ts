@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 import { drop } from "lang:classes";
 import { reportError } from "./subscriptions/report";
 import {
@@ -61,7 +61,7 @@ function nativePerformanceObserverTakeRecords(observer: NativePerformanceObserve
     return readNativePerformanceEntryList(jsNativePerformanceObserverTakeRecords(observer));
 }
 
-export class PerformanceEntry implements ImplicitlyCopyable {
+export class PerformanceEntry implements Copy {
     readonly name: string;
     readonly entryType: string;
     readonly startTime: float64;
@@ -145,7 +145,7 @@ function entryFromNative(record: NativePerformanceEntry): PerformanceEntry {
 function entriesFromNative(records: Slice<NativePerformanceEntry>): PerformanceEntry[] {
     let result: PerformanceEntry[] = [];
     for (const record of records) {
-        result.add(entryFromNative(record));
+        result.push(entryFromNative(record));
     }
     return move(result);
 }
@@ -157,7 +157,7 @@ function snapshotEntry(entry: PerformanceEntry): PerformanceEntry {
 function snapshotEntries(entries: Slice<PerformanceEntry>): PerformanceEntry[] {
     let result: PerformanceEntry[] = [];
     for (const entry of entries) {
-        result.add(snapshotEntry(entry));
+        result.push(snapshotEntry(entry));
     }
     return move(result);
 }
@@ -166,7 +166,7 @@ function filterByType(entries: Slice<PerformanceEntry>, type: string): Performan
     let result: PerformanceEntry[] = [];
     for (const entry of entries) {
         if (entry.entryType === type) {
-            result.add(snapshotEntry(entry));
+            result.push(snapshotEntry(entry));
         }
     }
     return move(result);
@@ -181,7 +181,7 @@ function filterByName(
     for (const entry of entries) {
         if (entry.name !== name) continue;
         if (type !== null && entry.entryType !== type) continue;
-        result.add(snapshotEntry(entry));
+        result.push(snapshotEntry(entry));
     }
     return move(result);
 }
@@ -365,7 +365,7 @@ function sendNativeMeasureOptions(item: NativeMeasureOptions): HostNativeMeasure
 
 function readNativePerformanceEntryList(items: HostNativePerformanceEntry_Object[]): NativePerformanceEntry[] {
     let result: NativePerformanceEntry[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readNativePerformanceEntry(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readNativePerformanceEntry(item));
     return move(result);
 }

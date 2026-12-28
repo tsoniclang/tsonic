@@ -1,3 +1,4 @@
+import { startsWith } from "common:text";
 import { TextDecoder, TextDecoderOptions, TextDecodeOptions } from "js:text";
 import { console } from "js:console";
 

@@ -1,4 +1,4 @@
-import { ImplicitlyCopyable } from "lang:capabilities";
+import { Copy } from "lang:capabilities";
 
 export {
     NativeBlob,
@@ -11,7 +11,7 @@ export {
 // Opaque platform fetch handles shared by the public fetch wrappers.
 
 // Only this library can prepare a platform input.
-export class FetchInput<T extends ImplicitlyCopyable> {
+export class FetchInput<T extends Copy> {
     value: T | null;
     constructor() { this.value = null; }
     get(): T {

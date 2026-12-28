@@ -1,4 +1,4 @@
-import { Copyable } from "lang:capabilities";
+import { Clone } from "lang:capabilities";
 import { AsyncSequence } from "lang:sequences";
 import { sourceStream, valuesOf } from "../streams/sequence";
 import {
@@ -133,7 +133,7 @@ export function createNativeRequest(
     return nativeRequestCreate(base, url, options, { text: null, form: null }, null);
 }
 
-export class Request implements Copyable {
+export class Request implements Clone {
     private readonly handle: NativeRequest;
     readonly url: string;
     readonly method: string;
@@ -302,8 +302,8 @@ function sendHeaderRecord(item: HeaderRecord): HostHeaderRecord {
 
 function sendHeaderRecordList(items: HeaderRecord[]): HostHeaderRecord[] {
     let result: HostHeaderRecord[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(sendHeaderRecord(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(sendHeaderRecord(item));
     return move(result);
 }
 
@@ -361,7 +361,7 @@ function readHeaderRecord(item: ReceivedHeader_Object): HeaderRecord {
 
 function readHeaderRecordList(items: ReceivedHeader_Object[]): HeaderRecord[] {
     let result: HeaderRecord[] = [];
-    result.reserve(items.count);
-    for (const item of items) result.add(readHeaderRecord(item));
+    result.reserve(items.len());
+    for (const item of items) result.push(readHeaderRecord(item));
     return move(result);
 }

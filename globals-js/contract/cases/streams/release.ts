@@ -21,7 +21,7 @@ class Note {
 function pendingRead(): Task<ReadableStreamReadResult> {
     let source = new ReadableStreamSource();
     source.start = move(async (controller: ReadableStreamDefaultController): Task<void> => {
-        const later = copy(controller);
+        const later = controller.clone();
         setImmediate(move((): void => {
             later.enqueue([42]);
             later.close();

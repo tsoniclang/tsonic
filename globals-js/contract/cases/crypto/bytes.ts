@@ -1,3 +1,4 @@
+import { fromBytes } from "common:text";
 import { crypto } from "js:crypto";
 import { console } from "js:console";
 
@@ -9,10 +10,10 @@ function hexDigit(value: uint8): uint8 {
 function hexadecimal(bytes: Slice<uint8>): string {
     let result: uint8[] = [];
     for (const byte of bytes) {
-        result.add(hexDigit(byte >> 4));
-        result.add(hexDigit(byte & 0x0F));
+        result.push(hexDigit(byte >> 4));
+        result.push(hexDigit(byte & 0x0F));
     }
-    const text = string.fromBytes(result);
+    const text = fromBytes(result);
     if (text === null) throw new Error("hex conversion failed");
     return text;
 }

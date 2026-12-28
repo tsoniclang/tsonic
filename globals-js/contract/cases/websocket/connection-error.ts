@@ -1,3 +1,4 @@
+import { replaceAll } from "common:text";
 import { WebSocket } from "js:websocket";
 import { console } from "js:console";
 import { ReadableStream } from "js:streams";

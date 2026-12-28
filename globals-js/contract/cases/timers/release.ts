@@ -25,7 +25,7 @@ export async function main(): Task<void> {
     timer.cancel();
     let source = new ReadableStreamSource();
     source.start = move(async (controller: ReadableStreamDefaultController): Task<void> => {
-        const done = copy(controller);
+        const done = controller.clone();
         const first = new Note("run");
         setTimeout(move((): void => {
             first.show();

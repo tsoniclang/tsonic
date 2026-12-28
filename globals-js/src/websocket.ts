@@ -1,4 +1,8 @@
-import { Mutex, Atomic } from "lang:threads";
+import { Atomic } from "common:atomic";
+import { Mutex } from "common:mutex";
+import { replace } from "common:ownership";
+import { Rc, Weak } from "common:rc";
+import { byteCount } from "common:text";
 import { int32From, int64From, uint8From } from "common:numbers/exact";
 import {
     nativeWebSocketBufferedAmount as jsNativeWebSocketBufferedAmount,
@@ -65,7 +69,7 @@ class SubscriptionEntry {
 
     constructor(id: uint32, handle: SubscriptionHandle) {
         this.id = id;
-        this.handle = copy(handle);
+        this.handle = handle.clone();
     }
 }
 
@@ -80,16 +84,16 @@ class SubscriptionState {
     }
 }
 
-function createSubscriptionState(): Shared<Mutex<SubscriptionState>> {
-    return new Shared<Mutex<SubscriptionState>>(
+function createSubscriptionState(): Rc<Mutex<SubscriptionState>> {
+    return new Rc<Mutex<SubscriptionState>>(
         new Mutex<SubscriptionState>(new SubscriptionState())
     );
 }
 
-function allocateId(state: Shared<Mutex<SubscriptionState>>): uint32 {
+function allocateId(state: Rc<Mutex<SubscriptionState>>): uint32 {
     let id: uint32 = 0;
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         id = guard.value.nextId;
         guard.value.nextId = guard.value.nextId + 1;
     }
@@ -97,14 +101,14 @@ function allocateId(state: Shared<Mutex<SubscriptionState>>): uint32 {
 }
 
 function addEntry(
-    state: Shared<Mutex<SubscriptionState>>,
+    state: Rc<Mutex<SubscriptionState>>,
     id: uint32,
     handle: SubscriptionHandle
 ): void {
     const entry = new SubscriptionEntry(id, handle);
     {
-        using guard = state.value.lock();
-        guard.value.entries.add(move(entry));
+        let guard = state.value.lock();
+        guard.value.entries.push(move(entry));
     }
 }
 
@@ -112,9 +116,9 @@ function detachEntry(weak: Weak<Mutex<SubscriptionState>>, id: uint32): void {
     const state = weak.upgrade();
     if (state === null) return;
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         let i: uint32 = 0;
-        while (i < guard.value.entries.count) {
+        while (i < guard.value.entries.len()) {
             if (guard.value.entries[i].id === id) {
                 guard.value.entries.remove(i);
                 break;
@@ -124,10 +128,10 @@ function detachEntry(weak: Weak<Mutex<SubscriptionState>>, id: uint32): void {
     }
 }
 
-function closeSubscriptions(state: Shared<Mutex<SubscriptionState>>): void {
+function closeSubscriptions(state: Rc<Mutex<SubscriptionState>>): void {
     let entries: SubscriptionEntry[] = [];
     {
-        using guard = state.value.lock();
+        let guard = state.value.lock();
         let empty: SubscriptionEntry[] = [];
         entries = replace(guard.value.entries, move(empty));
     }
@@ -135,12 +139,12 @@ function closeSubscriptions(state: Shared<Mutex<SubscriptionState>>): void {
 }
 
 function finishSubscription(
-    state: Shared<Mutex<SubscriptionState>>,
+    state: Rc<Mutex<SubscriptionState>>,
     token: NativeWebSocketListener
 ): EventSubscription {
     const id = allocateId(state);
     const entryId = id;
-    const weakState = state.weak();
+    const weakState = state.downgrade();
     const handle = new SubscriptionHandle(move((): void => {
         detachEntry(weakState, entryId);
         nativeWebSocketRemove(token);
@@ -151,9 +155,9 @@ function finishSubscription(
 
 function attachCloseCleanup(
     socket: NativeWebSocket,
-    state: Shared<Mutex<SubscriptionState>>
+    state: Rc<Mutex<SubscriptionState>>
 ): NativeWebSocketListener {
-    const currentState = copy(state);
+    const currentState = state.clone();
     return nativeWebSocketOnClose(
         socket,
         move((code: int32, reason: string, wasClean: boolean): void => {
@@ -169,7 +173,7 @@ export class WebSocket {
     static readonly CLOSED: uint8 = 3;
     readonly url: string;
     private readonly handle: NativeWebSocket;
-    private readonly state: Shared<Mutex<SubscriptionState>>;
+    private readonly state: Rc<Mutex<SubscriptionState>>;
 
     constructor(url: string) {
         let protocols: string[] = [];
@@ -183,7 +187,7 @@ export class WebSocket {
     constructor(url: string, protocols: Slice<string>) {
         let copied: string[] = [];
         for (const protocol of protocols) {
-            copied.add(protocol);
+            copied.push(protocol);
         }
         const handle = nativeWebSocketCreate(url, copied);
         this.handle = handle;
@@ -234,7 +238,7 @@ export class WebSocket {
         if (code !== 1000 && (code < 3000 || code > 4999)) {
             throw new Error("ERR_INVALID_ARG_VALUE: Invalid WebSocket close code");
         }
-        if (reason.byteCount > 123) {
+        if (reason.byteCount() > 123) {
             throw new Error("ERR_INVALID_ARG_VALUE: WebSocket close reason is too long");
         }
         nativeWebSocketCloseWithCode(this.handle, code, reason);
@@ -298,8 +302,8 @@ export class WebSocket {
     ): EventSubscription {
         if (this.readyState() === WebSocket.CLOSED) return new EventSubscription(closedSubscriptionHandle());
         const callback = move(listener);
-        const closed = new Shared<Atomic<boolean>>(new Atomic<boolean>(false));
-        const finished = copy(closed);
+        const closed = new Rc<Atomic<boolean>>(new Atomic<boolean>(false));
+        const finished = closed.clone();
         const token = nativeWebSocketOnClose(
             this.handle,
             move((code: int32, reason: string, wasClean: boolean): void => {

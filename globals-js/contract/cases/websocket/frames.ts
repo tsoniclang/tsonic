@@ -1,3 +1,5 @@
+import { startsWith } from "common:text";
+import { Rc } from "common:rc";
 import { WebSocket, WebSocketMessage, WebSocketCloseEvent } from "js:websocket";
 import { console } from "js:console";
 import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController } from "js:streams";
@@ -7,16 +9,16 @@ function check(condition: boolean, message: string): void {
 }
 
 function checkBytes(actual: Slice<uint8>, expected: Slice<uint8>): void {
-    check(actual.count === expected.count, "byte count");
+    check(actual.len() === expected.len(), "byte count");
     let i: uint32 = 0;
-    while (i < expected.count) {
+    while (i < expected.len()) {
         check(actual[i] === expected[i], "byte value");
         i += 1;
     }
 }
 
 function checkIncomingBytes(data: Slice<uint8>): void {
-    check(data.count === 3, "bytes count");
+    check(data.len() === 3, "bytes count");
     check(data[0] === 1, "byte 0");
     check(data[2] === 255, "byte 2");
 }
@@ -43,7 +45,7 @@ function records(): void {
     check(closeRecord.wasClean, "close record clean");
 }
 
-function checkEarlyFrames(socket: Shared<WebSocket>, endpoint: string): void {
+function checkEarlyFrames(socket: Rc<WebSocket>, endpoint: string): void {
     check(socket.value.url === endpoint + "/", "url");
     check(socket.value.readyState() === WebSocket.CONNECTING, "state connecting");
     check(socket.value.protocol() === "", "protocol");
@@ -95,8 +97,8 @@ function checkEarlyFrames(socket: Shared<WebSocket>, endpoint: string): void {
     check(removed.isClosed(), "removed subscription");
 }
 
-function subscribeFrames(socket: Shared<WebSocket>, done: ReadableStreamDefaultController): void {
-    const finish = copy(done);
+function subscribeFrames(socket: Rc<WebSocket>, done: ReadableStreamDefaultController): void {
+    const finish = done.clone();
     const messages = socket.value.onMessage((event: WebSocketMessage): void => {
         if (is<string>(event.data)) {
             console.log(event.data);
@@ -106,14 +108,14 @@ function subscribeFrames(socket: Shared<WebSocket>, done: ReadableStreamDefaultC
         }
     });
     check(!messages.isClosed(), "messages subscription");
-    const watch = copy(messages);
+    const watch = messages.clone();
 
     const errors = socket.value.onError((error: Error): void => {
         throw new Error(error.message);
     });
     check(!errors.isClosed(), "error subscription");
-    const errorWatch = copy(errors);
-    const closing = copy(socket);
+    const errorWatch = errors.clone();
+    const closing = socket.clone();
     const close = socket.value.onClose(move((event: WebSocketCloseEvent): void => {
         check(event.code === 1000 && event.reason === "", "close event");
         check(event.wasClean, "clean close");
@@ -138,7 +140,7 @@ function subscribeFrames(socket: Shared<WebSocket>, done: ReadableStreamDefaultC
 
 function setupFrames(done: ReadableStreamDefaultController): void {
     const endpoint = "ws://127.0.0.1:0";
-    const socket = new Shared<WebSocket>(new WebSocket(endpoint));
+    const socket = new Rc<WebSocket>(new WebSocket(endpoint));
     checkEarlyFrames(socket, endpoint);
     subscribeFrames(socket, done);
 }
@@ -147,7 +149,7 @@ export async function main(): Task<void> {
     records();
     let source = new ReadableStreamSource();
     source.start = move(async (controller: ReadableStreamDefaultController): Task<void> => {
-        const done = copy(controller);
+        const done = controller.clone();
         setupFrames(done);
     });
     const stream = new ReadableStream(move(source));

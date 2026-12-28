@@ -1,3 +1,4 @@
+import { join } from "common:text";
 import { output } from "./console/output.js";
 
 export class console {
@@ -24,7 +25,7 @@ export class console {
     }
 
     static trace(...parts: Slice<string>): void {
-        if (parts.count === 0) {
+        if (parts.len() === 0) {
             output().trace();
         } else {
             output().trace(parts.join(" "));
@@ -80,7 +81,7 @@ export class console {
     }
 
     static group(...parts: Slice<string>): void {
-        if (parts.count === 0) {
+        if (parts.len() === 0) {
             output().group();
         } else {
             output().group(parts.join(" "));
@@ -88,7 +89,7 @@ export class console {
     }
 
     static groupCollapsed(...parts: Slice<string>): void {
-        if (parts.count === 0) {
+        if (parts.len() === 0) {
             output().groupCollapsed();
         } else {
             output().groupCollapsed(parts.join(" "));

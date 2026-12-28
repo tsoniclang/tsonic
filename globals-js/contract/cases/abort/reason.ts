@@ -6,7 +6,7 @@ import { ReadableStream, ReadableStreamSource, ReadableStreamDefaultController }
 function signalChecks(): void {
     let controller = new AbortController();
     let other = new AbortController();
-    const signals: AbortSignal[] = [copy(controller.signal), copy(other.signal)];
+    const signals: AbortSignal[] = [controller.signal.clone(), other.signal.clone()];
     let combined = AbortSignal.any(signals);
     let sub = combined.onAbort((): void => { console.log("aborted"); });
     if (combined.aborted() || combined.reason() !== null) throw new Error("initial");
@@ -34,10 +34,10 @@ export async function main(): Task<void> {
     removed.close();
     let source = new ReadableStreamSource();
     source.start = move(async (channel: ReadableStreamDefaultController): Task<void> => {
-        const done = copy(channel);
+        const done = channel.clone();
         let timeout = AbortSignal.timeout(2);
         const keepAlive = setTimeout((): void => { throw new Error("timeout missing"); }, 1000);
-        const timed = copy(timeout);
+        const timed = timeout.clone();
         const fired = timeout.onAbort(move((): void => {
             keepAlive.cancel();
             if ((timed.reason() ?? "") !== "TimeoutError") throw new Error("timeout reason");

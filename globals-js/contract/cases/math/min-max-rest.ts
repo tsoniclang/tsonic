@@ -18,8 +18,8 @@ export function main(): void {
     if (Math.hypot(3.0 * scale, 4.0 * scale, 0.0) !== 5.0 * scale) throw new Error("overflow");
     if (Math.hypot(Math.sqrt(-1.0), 1.0, infinity) !== infinity) throw new Error("infinity");
     let many: float64[] = [-3.0];
-    for (let i = 0; i < 150000; i += 1) many.add(0.0);
-    many.add(4.0);
+    for (let i = 0; i < 150000; i += 1) many.push(0.0);
+    many.push(4.0);
     if (Math.min(...many) !== -3.0 || Math.max(...many) !== 4.0 || Math.hypot(...many) !== 5.0) throw new Error("large");
     console.log("variadic math ok");
 }
