@@ -1,8 +1,9 @@
 import { Map } from "../collections";
 import { isEmpty } from "../text";
 import {
-    type Account, accountDetails as lookup, type CpuSample, nativeCpus, type Interfaces, networkSnapshot as interfaces
+    type Account, accountDetails as lookup, type CpuSample, type Interfaces
 } from "platform:os";
+import { nativeCpus, networkSnapshot as interfaces } from "../os/host";
 import { identityNumber } from "platform:process";
 import { linux } from "platform:system/host";
 import { clockTicks } from "./auxiliary";

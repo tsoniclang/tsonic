@@ -1,9 +1,10 @@
 import { linux } from "platform:system/host";
 import { now } from "platform:clock";
 import {
-    targetArchitecture, processors, kernelSnapshot as kernel, priority, systemQuery, vmPages,
+    targetArchitecture, processors, kernelSnapshot as kernel, priority, systemQuery,
     ReadCapacity, ReadBootTime, ReadLoad, type Capacity, type BootTime, type Load
 } from "platform:os";
+import { vmPages } from "../os/host";
 import { kernelText } from "./files";
 import { memory, uptime, loads } from "./procfs";
 

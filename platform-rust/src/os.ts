@@ -1,12 +1,10 @@
+import { cString, decodeUtf8 } from "./text";
 import { Plain } from "lang:capabilities";
 import { unsafe } from "lang:unsafe";
 import { linux } from "./system/host";
 import { Pointer, address } from "./pointers";
-import { Interfaces, snapshot } from "./system/interfaces";
-import { CString } from "std::ffi";
 import { Error as IoError } from "std::io";
 import { size_of, zeroed } from "std::mem";
-import { slot, process } from "./loop";
 import {
     uname, getloadavg, sysconf, mach_host_self, host_statistics64, host_processor_info, munmap,
     utsname, c_char, getpriority, setpriority, PRIO_PROCESS, __errno_location, __error,
@@ -41,17 +39,14 @@ export function processors(): uint32 {
 
 export function accountDetails(number: uint32): Account { return lookup(number); }
 
-export function networkSnapshot(): Interfaces { return snapshot(); }
 
 function field(raw: Slice<c_char>): string {
     let bytes: uint8[] = [];
     for (const value of raw) {
         if (value === 0) {
-            const text = string.fromBytes(bytes);
-            if (text === null) throw new Error("Invalid UTF-8 in uname");
-            return text;
+            return decodeUtf8(bytes.slice(0), "Invalid UTF-8 in uname");
         }
-        bytes.add(uint8(value));
+        bytes.push(uint8(value));
     }
     throw new Error("Unterminated uname field");
 }
@@ -88,7 +83,7 @@ export function priority(pid: int32, value: int32 | null): int32 {
 function readValue<T extends Plain>(key: string, cell: mut<T[1]>): void {
     if (linux()) throw new Error("Darwin sysctl required");
     else {
-        const name = new CString(key.toBytes());
+        const name = cString(key);
         const size = size_of<T>();
         let length: uint64[1] = [size];
         const output = unsafe(() => address<T>(cell.slice(0)));
@@ -137,18 +132,9 @@ export function systemQuery(query: MachineQuery): Capacity | BootTime | Load {
     return move(load);
 }
 
-class MachHost {
-    readonly port: uint32;
-    constructor(port: uint32) { this.port = port; }
-}
-
-function createHost(): MachHost {
+export function machPort(): uint32 {
     if (linux()) throw new Error("Darwin host port required");
-    else return new MachHost(unsafe(() => mach_host_self()));
-}
-
-function hostPort(): uint32 {
-    return slot<MachHost>(process, createHost).value.port;
+    else return unsafe(() => mach_host_self());
 }
 
 function setting(key: int32): int64 {
@@ -157,10 +143,9 @@ function setting(key: int32): int64 {
     return result;
 }
 
-export function vmPages(): VmPages {
+export function readPages(port: uint32): VmPages {
     if (linux()) throw new Error("Darwin VM query required");
     else {
-        const port = hostPort();
         let record: vm_statistics64[1] = [unsafe(() => zeroed<vm_statistics64>())];
         let count: uint32[1] = [HOST_VM_INFO64_COUNT];
         if (uint64(count[0]) * size_of<int32>() > size_of<vm_statistics64>()) {
@@ -181,7 +166,7 @@ export function vmPages(): VmPages {
 function modelName(): string {
     if (linux()) throw new Error("Darwin CPU query required");
     else {
-        const name = new CString("machdep.cpu.brand_string".toBytes());
+        const name = cString("machdep.cpu.brand_string");
         let length: uint64[1] = [0];
         if (unsafe(() => sysctlbyname(name, null, length.slice(0), null, 0)) < 0) throw IoError.last_os_error();
         const capacity = length[0];
@@ -191,12 +176,10 @@ function modelName(): string {
         const output = unsafe(() => address<uint8>(bytes.slice(0)));
         if (unsafe(() => sysctlbyname(name, output, length.slice(0), null, 0)) < 0) throw IoError.last_os_error();
         const size = length[0];
-        if (size === 0 || size > uint64(bytes.count) || bytes[uint32(size) - 1] !== 0) {
+        if (size === 0 || size > uint64(bytes.len()) || bytes[uint32(size) - 1] !== 0) {
             throw new Error("Invalid CPU model string");
         }
-        const text = string.fromBytes(bytes.slice(0, uint32(size) - 1));
-        if (text === null) throw new Error("Invalid UTF-8 in CPU model");
-        return text;
+        return decodeUtf8(bytes.slice(0, uint32(size) - 1), "Invalid UTF-8 in CPU model");
     }
 }
 
@@ -206,7 +189,7 @@ function tick(words: Pointer<uint32>, start: uint32, field: uint32, width: uint3
     return unsafe(() => unsafe(() => words.offset(int64(start + field))).read());
 }
 
-export function nativeCpus(): CpuSample[] {
+export function readCpus(port: uint32): CpuSample[] {
     if (linux()) throw new Error("Darwin CPU query required");
     else {
         const model = modelName();
@@ -215,7 +198,6 @@ export function nativeCpus(): CpuSample[] {
         const mhz = frequency[0] / 1000000;
         if (mhz > uint64(4294967295)) throw new Error("EOVERFLOW: CPU speed");
         const factor = 1000.0 / float64(setting(_SC_CLK_TCK));
-        const port = hostPort();
         let processorsOut: uint32[1] = [0];
         let countOut: uint32[1] = [0];
         let words: Pointer<int32> | null = null;
@@ -243,7 +225,7 @@ export function nativeCpus(): CpuSample[] {
                     float64(tick(ticks, start, uint32(CPU_STATE_SYSTEM), width)) * factor,
                     float64(tick(ticks, start, uint32(CPU_STATE_IDLE), width)) * factor, 0.0
                 ];
-                rows.add({ model, speed: uint32(mhz), times: move(times) });
+                rows.push({ model, speed: uint32(mhz), times: move(times) });
             }
             return move(rows);
         } finally {
