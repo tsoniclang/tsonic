@@ -383,7 +383,7 @@ pre-epoch milliseconds, fixed-zone times, half-hour and full-hour
 transitions, forward gaps and backward overlaps. Check the chosen
 abbreviation as well as the numeric offset.
 
-### N1–N2. Native limits and system selection
+## N1–N2. Native limits and system selection
 
 Use system/host.linux() for both layouts and system-specific calls.
 Select only the live imports for the target. For service output use 32
@@ -399,7 +399,7 @@ options take an int. For IPv6 prefer the supplied interface index, use
 zero for an absent or unspecified selector, otherwise match the local
 address in getifaddrs and obtain the index there. Free that list on all
 exits. Distinguish missing interfaces from permission failures.
-Receive at most 65536 bytes, one beyond the largest ordinary UDP
+Receive at most 65536 bytes, more than the largest ordinary UDP
 payload. Treat a full buffer as truncation. Check that all native record
 sizes fit the option or address length before making the call.
 
@@ -422,3 +422,45 @@ and keep address operations outside the ordinary safe module tree.
 Test address stability, empty ranges, initialized prefix copies, a
 failed growth and an aliasing replacement against the cases in §6 of
 the pointer design. Check that the handle is neither Send nor Sync.
+
+## W1. Filesystem notifications
+
+Use the ownership described in common/LLD.md, Filesystem watch ownership.
+In src/fs/watch.ts the public port owns the one nonblocking notification
+descriptor. Keep the registration index behind a mutex in Watch. Hold a
+lease on the port throughout a poll. Open every descriptor into a File
+immediately. Finish initialization before publishing the port. A failed
+setup drops all owners. Never retain a borrowed descriptor.
+
+Index native identifiers and relative paths together. Subscribe to a
+directory before walking it. Use a work list for recursive registration
+and removal. Skip child links. Descendants report names relative to the
+root. Use the supplied basename when the root has no reported name.
+Report a name change as rename and data or attribute changes as change.
+Reject invalid UTF-8. Treat root loss, malformed records and overflow as
+failures. Retiring a known child removes its descendants too.
+
+On Linux open inotify with nonblocking and close-on-exec flags. Register
+one root plus subdirectories for recursion. Add a newly arrived subtree
+and detach a departed one. For a single reader, start read with one
+event header. On EINVAL increase capacity by exactly one header up to
+the header plus NAME_MAX and its terminator. The first successful buffer
+has less than one header left. A second event stays ready in the kernel.
+Check the length before reading the name. Ignore only notifications of
+already withdrawn registrations. Return null on would-block.
+
+On Darwin open kqueue close-on-exec. Keep each EVFILT_VNODE file open
+with O_EVTONLY for the lifetime of its registration. Register directories
+and the observed files. Ask kevent for one event at zero timeout.
+Reconcile the direct children of a changed directory by name and file
+identity. Keep unchanged registrations. Descend only for recursive
+watches. A directory notification can coalesce changes and carries no
+child name. Use the known relative name when unique, otherwise the
+directory name. Report revoke, loss of the root and EV_ERROR. Release
+the child files when their registrations disappear.
+
+Check both systems with nested additions and removals, simultaneous
+changes, a non-ASCII name, an unnamed file change, a moved subtree,
+full kernel queue, a waiting close, failed setup and descriptor counts.
+Native mutable outputs and system branch selection require compiler
+support. No claim of one notification per write.
