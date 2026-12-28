@@ -23,7 +23,7 @@ import { reportOf } from "../src/selection/report";
 import { RustOptions } from "../src/selection/options";
 import { input } from "../libraries/bytes";
 import { version } from "../libraries/tool";
-import { env } from "node:process";
+import { environment } from "node:process";
 import { execFileSync, ExecFileSyncOptions } from "node:child_process";
 import { buildLine } from "./build";
 import { handbook, projectIssue, setup } from "./project";
@@ -36,7 +36,7 @@ import { readExports } from "@command/settings/exports";
 type Projection = (program: Program, failure: FailurePlan | null) => string;
 
 function compilerHost(folder: string): string {
-    const selected = env("RUSTC") ?? "";
+    const selected = environment().get("RUSTC") ?? "";
     const compiler = selected.isEmpty ? "rustc" : selected;
     let options = new ExecFileSyncOptions();
     options.cwd = folder;
@@ -51,7 +51,7 @@ function compilerHost(folder: string): string {
 }
 
 function outputSystem(folder: string): string {
-    const triple = env("CARGO_BUILD_TARGET") ?? compilerHost(folder);
+    const triple = environment().get("CARGO_BUILD_TARGET") ?? compilerHost(folder);
     if (triple === "aarch64-apple-darwin") return "macos";
     if (triple.startsWith("x86_64-") && triple.contains("-linux-")) {
         for (const ch of triple) {

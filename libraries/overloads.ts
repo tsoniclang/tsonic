@@ -154,7 +154,8 @@ function promoted(item: mut<Item>, address: boolean): string {
 function boundedResult(item: mut<Item>, result: Form): boolean {
     for (const fact of item.facts) {
         if (fact.name !== "region" && fact.name !== "guard") continue;
-        if (item.link.inputs.count !== (item.link.receiver ? 2 : 1) || result.text !== "void" || result.waits) {
+        const count: uint32 = item.link.receiver ? 2 : 1;
+        if (item.link.inputs.count !== count || result.text !== "void" || result.waits) {
             item.reason = "a bounded call needs exactly one parameter and a synchronous void result";
             return false;
         }
