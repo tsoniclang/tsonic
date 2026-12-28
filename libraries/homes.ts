@@ -1,3 +1,4 @@
+import { spelling } from "./signatures";
 import { Json } from "./json";
 import { Document } from "./document";
 
@@ -17,6 +18,7 @@ export class Home {
 // Breadth first traversal puts the shortest public path first. Preserve aliases.
 export class Homes {
     entries: Home[];
+    private nominal: Set<string>;
     aliases: Map<string, string>;
     members: Set<string>;
     partial: boolean;
@@ -30,6 +32,7 @@ export class Homes {
 
     constructor(doc: Document, alias: string) {
         this.entries = [];
+        this.nominal = new Set<string>();
         this.aliases = new Map<string, string>();
         this.members = new Set<string>();
         this.partial = false;
@@ -65,6 +68,12 @@ export class Homes {
             active.add(item);
             this.visit(doc, item, path, active);
         }
+    }
+
+    sourceName(doc: Document, home: Home): string {
+        const name = spelling(home.name);
+        if (this.nominal.has(home.path) && doc.json.key(doc.inner(home.item)) === "function") return name + "_";
+        return name;
     }
 
     // A path in another crate's rustdoc is an identity, not necessarily
@@ -118,6 +127,10 @@ export class Homes {
                 this.names.set(item, name);
                 this.owners.set(item, module);
                 this.paths.set(item, module + "::" + name);
+            }
+            const kind = j.key(target);
+            if (kind === "struct" || kind === "enum" || kind === "type_alias" || kind === "trait") {
+                this.nominal.add(module + "::" + name);
             }
             this.entries.add(new Home(item, module, name));
         }

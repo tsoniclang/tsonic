@@ -266,8 +266,10 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     item.requiresTypes(value.dependencies);
     const constantRow = j.get(row, "const");
     let literal = j.field(constantRow, "value");
-    if (j.field(constantRow, "is_literal") === "true") { literal = j.field(constantRow, "expr"); }
-    const suffix = j.field(j.get(row, "type"), "primitive");
+    if (literal.isEmpty && j.field(constantRow, "is_literal") === "true") literal = j.field(constantRow, "expr");
+    const type = j.get(row, "type");
+    let suffix = j.field(type, "primitive");
+    if (suffix.isEmpty) suffix = forms.doc.primitive(j.field(j.get(type, "resolved_path"), "id"), forms.homes.aliases);
     if (!suffix.isEmpty && literal.endsWith(suffix)) { literal = literal.split(suffix)[0]; }
     if (!value.error.isEmpty) { item.reason = value.error; return; }
     if (j.field(row, "is_mutable") === "true") { item.reason = "mutable static requires a native contract"; return; }
@@ -281,14 +283,16 @@ function constant(item: mut<Item>, forms: Forms, row: uint32): void {
     item.operation(false);
 }
 
-export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, home: Home): void {
+export function describeItem(lib: mut<Library>, doc: Document, homes: Homes, home: Home, name: string): void {
     const inner = doc.inner(home.item);
     const kind = doc.json.key(inner);
     if (kind === "module") { return; }
     if (kind === "trait") { describeTrait(lib, doc, homes, home); return; }
     if (kind === "enum" && union(lib, doc, homes, home)) { return; }
     if (kind === "struct" || kind === "enum") { classShape(lib, doc, homes, home); return; }
-    let item = new Item(lib.instance, spelling(home.name), home.path, "");
+    const id = name === spelling(home.name) ? home.path : home.path + "#value";
+    let item = new Item(lib.instance, name, id, "");
+    item.link.path = home.path;
     const forms = new Forms(doc, homes, inner, "", 0);
     if (kind === "function") { overload(item, forms, home.item); }
     else if (kind === "type_alias") {

@@ -280,7 +280,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
     for (const name of requested) { wanted.add(name); }
     for (const home of homes.entries) {
         if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
-        const name = spelling(home.name);
+        const name = homes.sourceName(doc, home);
         if (homes.derives.has(home.path)) {
             const kind = doc.json.key(doc.inner(home.item));
             if (home.item !== 0 && kind !== "proc_macro" && kind !== "trait") { conflicts.add(home.path); }
@@ -292,9 +292,9 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
         again = false;
         for (const home of homes.entries) {
             if (lib.module === "core" && home.module === "core" && attribute(home.name)) { continue; }
-            const name = spelling(home.name);
+            const name = homes.sourceName(doc, home);
             if (home.module !== lib.module || doc.json.key(doc.inner(home.item)) === "module") { continue; }
-            if (requested.count !== 0 && !wanted.has(name) && !types.has(home.path)) { continue; }
+            if (requested.count !== 0 && !wanted.has(name) && (!types.has(home.path) || name !== spelling(home.name))) { continue; }
             if (!written.add(name)) { continue; }
             if (homes.derives.has(home.path) && !conflicts.has(home.path)) {
                 const marker = new Marker(lib.instance, home.path, true);
@@ -311,7 +311,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
                 lib.references.add(move(row));
             } else {
                 const first = lib.items.count;
-                describeItem(lib, doc, homes, home);
+                describeItem(lib, doc, homes, home, name);
                 for (let i = first; i < lib.items.count; i += 1) {
                     for (const path of lib.items[i].dependencies) types.add(path);
                 }
@@ -325,7 +325,7 @@ function collect(lib: mut<Library>, doc: Document, homes: Homes, requested: stri
 function importedTypes(lib: mut<Library>, doc: Document, homes: Homes, types: Set<string>, written: mut<Set<string>>): void {
     for (const home of homes.entries) {
         if (home.module === lib.module && home.item !== 0) { continue; }
-        const name = spelling(home.name);
+        const name = homes.sourceName(doc, home);
         if (!types.has(home.path)) { continue; }
         if (home.item === 0 && homes.redirects.has(home.path) && written.add(name)) {
             lib.forwards.add(new Forward(name, homes.redirects.get(home.path) ?? "", false, home.path));

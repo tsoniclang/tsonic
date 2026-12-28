@@ -9,6 +9,11 @@ import { application, dependency, documentation, feature } from "../../libraries
 
 const library = fileURLToPath(new URL("../../libraries", import.meta.url));
 const source = `
+pub struct Measure { pub width: i32 }
+#[allow(non_snake_case)]
+pub fn Measure(width: i32) -> Measure { Measure { width } }
+pub type Flags = i16;
+pub const BIT: Flags = 0x40;
 pub fn twice(value: i32) -> i32 { value * 2 }
 pub use twice as double;
 pub use Pair as Also;
@@ -198,7 +203,7 @@ function compareStandard(reader: mut<Reader>): string {
         if (item.name !== "rename") continue;
         if (item.link.parameters.count !== 0 || item.link.inputs.join(",") !== "string,string"
             || item.link.conversions.join(",") !== "str,str,direct" || item.link.result !== "void"
-            || item.link.immediate !== "display") throw new Error("rename signature");
+            || item.link.immediate !== "io") throw new Error("rename signature");
         let facts = new Set<string>();
         for (const fact of item.facts) facts.add(fact.name + "=" + fact.value);
         if (!facts.has("fails=yes") || !facts.has("reenters=no") || !facts.has("thread=any")
@@ -244,6 +249,8 @@ function checkDeclarations(declarations: Set<string>): void {
         "export declare function width(x: Slice<uint8>): uint64;",
         "export declare function copied(x: int32): int32;",
         "export declare function missing(): void;",
+        "export declare function Measure_(width: int32): Measure;",
+        "export const BIT: int16 = 64;",
         "export declare function twice(value: int32): int32;",
         "export declare function double(value: int32): int32;",
         "export declare function both(x: Pair, y: Pair): origins<Both, x | y>;",
@@ -311,7 +318,7 @@ function checkMarkers(reader: mut<Reader>): void {
     if (format.items.count !== 1) { throw new Error("derive export"); }
     const debug = reader.marker(format.items[0].id);
     if (debug === null || !debug.derive || debug.path !== "core::fmt::Debug") { throw new Error("derive path"); }
-    if (compareStandard(reader) !== "display") { throw new Error("standard file result"); }
+    if (compareStandard(reader) !== "io") { throw new Error("standard file result"); }
 }
 
 export function main(): void {
@@ -332,13 +339,14 @@ export function main(): void {
     let omitted = new Set<string>();
     for (const item of lib.items) {
         declarations.add(item.text);
-        if (item.name === "read" && item.link.error !== "display") { throw new Error("io error"); }
+        if (item.name === "read" && item.link.error !== "io") { throw new Error("io error"); }
         if (item.name === "missing" && !item.link.unsafe) { throw new Error("unsafe obligation"); }
         if (item.name === "Named") checkClass(reader, item);
         if (item.name === "take") { checkGeneric(lib, item); }
         if (item.name === "length") { checkConversion(item, "ref-string", "usize"); }
         if (item.name === "wrap") { checkConversion(item, "string", "option(string)"); }
         if (item.name === "stack") { checkConversion(item, "string", "vec(option(string))"); }
+        if (item.name === "Measure_" && item.link.path !== "calc::Measure") throw new Error("value namespace link");
         if (item.name === "twice") {
             const link = reader.find(item.id);
             if (link === null || link.path !== "calc::twice" || link.conversions.count !== 2) { throw new Error("link"); }
