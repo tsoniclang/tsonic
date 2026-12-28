@@ -132,3 +132,34 @@ package binds slash to its own constant grammar. Pair each measured
 operation with the same workload and observable result in each target
 language. Build and run these programs only when the new source
 contracts are available in the compiler.
+
+## Static orders, graph declarations and slash requests
+
+The overloads in sync/orders.ts are the concrete signatures of library
+surface §5. Each success tag fixes one of 0, 1, 2, 3 and 4. For each,
+offer three independent failure tags fixing 0, 1 and 4. The five
+success-only calls pair 0 with 0, 1 with 1, 2 with 0, 3 with 1 and 4
+with 4. With neither tag use 4 and 4. Each of these 21 overloads calls
+the checked primitive directly. A union cannot stand in for a tag.
+The previous value originates in the receiver.
+
+The public graph is exactly the type, function and expression vocabulary
+of part 22 §2. Keep LaterType and LaterExpression private. TypeReference
+compares the closed type. ClassType compares the declaration and exposes
+its ordered, possibly absent argument references. Only evaluation
+supplies those two private identities. A quoted function contains an
+expression result. There is no statement node.
+
+The pattern reader and literal share the edition 15 grammar, including
+the 15.1 name ranges used by the scanner for capture names and references.
+Use the pinned property aliases for the grammar and the Unicode 17.0
+sets and folds for matching. A reader error retains its half-open range
+in UTF-16 units of the original spelling. The factory returns the start
+and the flag selector in Problem. Translation keeps the spelling and
+scalar values without positions into a particular target's storage.
+A target search obtains positions from the text unit module. Only
+dynamic construction needs a shared owner.
+
+Keep the six reader checks, the Test262 corpus and the factory probes
+with the common package. Run the checked reader through the evaluator
+with the actual package modules, including on randomized inputs.
