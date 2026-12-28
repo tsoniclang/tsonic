@@ -482,8 +482,10 @@ on every exit including registration failure.
 
 * task.suspend gives register a revocable resume function. The first
   resume posts one delivery on the owner. It never runs the continuation
-  inline. A failed registration wins over queued delivery. Invoke detach
-  exactly once before delivery or on close. Ignore stale resumes.
+  inline. A failed registration wins over queued delivery. Revoke the
+  ticket and end the callbacks without invoking detach or the predicate
+  on that path. After successful registration invoke detach exactly
+  once before delivery or on close. Ignore stale resumes.
   Preserve registration and cleanup failures under the normal rules.
 * task.background transfers the same Flow into the existing background
   listener. A returned stop function targets just that live work. Calling

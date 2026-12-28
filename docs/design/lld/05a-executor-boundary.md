@@ -7,10 +7,12 @@ this projection does not grant approval to add native source files.
 ## 1. Broker selection
 
 Request plan.executor once. Keep plan.broker's checked endpoint and
-wake handle types and its six instance identities. Ordinary source
-calls select ready. Anchor the other five requests at a reached
-operation of that body through the shared provider mechanism. Dead
-ready code requires no broker output. Require every selected identity
+wake handle types and its six instance identities. Select the single
+registration body readyWhile(port, writing, referenced). The two-input
+ready calls it like any other source caller. Anchor the other five
+requests at a reached operation of that body through the shared provider
+mechanism. An unreachable registration needs no broker output. Test
+each caller alone and together. Require every selected identity
 before emission. Never identify a method by spelling or use the
 underlying driver as another executor provider.
 
