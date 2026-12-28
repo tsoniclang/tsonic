@@ -1,5 +1,5 @@
 import { readPassing } from "@types/rows/type-rows";
-import { FieldStep } from "@core/storage/place";
+import { FieldStep, type Place, TargetStep } from "@core/storage/place";
 import { detached } from "../slots/space.js";
 import type { Constant } from "@core/storage/constant";
 import { ConstantRead, readConstant } from "./argument.js";
@@ -14,13 +14,20 @@ import { IdList } from "@base/identity/list";
 import { nativeOwner } from "../../layout/class.js";
 import { absence } from "../../layout/union.js";
 import { pointer } from "../../layout/loan.js";
-import { type Expression, NativeField, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
+import { type Expression, Field, Builtin, Optional, Lent, Common, Address, Method, Cloned, Extract, Payload } from "../../tree/expression.js";
 import { Assign, Initialize, Installed, Store } from "../../tree/statement.js";
 import type { Tree } from "../../tree/tree.js";
 import type { Frame } from "../frame/frame.js";
 import { taken } from "../slots/operand.js";
 import { copyUnion, lendUnion } from "../values/union.js";
 import { Access, place } from "../values/place.js";
+
+function held(code: Verified, path: Place): boolean {
+    const root = path.root;
+    if (path.steps.count === 0) return !is<Id<Slot>>(root) || code.body.slot(root).content.owned();
+    const last = code.body.step(code.body.at(path.steps, path.steps.count - 1));
+    return !is<TargetStep>(last);
+}
 
 export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: Verified, row: Borrow | Copy | Move | Write): Assign | Initialize | Installed | Store | null {
     const write = is<Write>(row) || (is<Borrow>(row) && row.access.mutable());
@@ -45,8 +52,7 @@ export function transfer(tree: mut<Tree>, frame: Frame, program: Program, code: 
         }
         if (!pointer(program, path.type, loan, frame.layout)) return new Assign(result, variable);
         const reference = tree.reference(result);
-        const held = path.steps.count !== 0 || !is<Id<Slot>>(root) || code.body.slot(root).content.owned();
-        const target = held && nativeOwner(program, path.type) ? tree.expressions.add(new NativeField(variable, 0, false)) : variable;
+        const target = nativeOwner(program, path.type) && held(code, path) ? tree.expressions.add(new Field(variable, "0")) : variable;
         return new Assign(result, tree.expressions.add(new Address(target, loan.mutable(), reference)));
     }
     const kind = program.types.kind(path.type);

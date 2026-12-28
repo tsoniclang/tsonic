@@ -140,14 +140,14 @@ export function contentType(tree: mut<Tree>, forms: Forms, id: TypeId, mode: Pas
         const inner = tree.types.add(new Type(object, null, null, null));
         return new Type(input ? "&" : "*const", inner, null, null);
     }
-    const row = valueRow(tree, forms, id);
-    if (row === null) return null;
-    if (!pointer(forms.program, id, mode, forms.layout)) return tree.types.at(row);
-    const value = tree.types.at(row);
+    const storage = valueRow(tree, forms, id);
+    if (storage === null) return null;
+    const value = tree.types.at(storage);
+    if (!pointer(forms.program, id, mode, forms.layout)) return value;
     const inner = value.inner;
-    const referent = value.name === "tsonic_runtime::Native" && inner !== null ? inner : row;
-    if (input) return new Type(mode.mutable() ? "&mut" : "&", referent, null, null);
-    return new Type(mode.mutable() ? "*mut" : "*const", referent, null, null);
+    const row = value.name === "tsonic_runtime::Native" && inner !== null ? inner : storage;
+    if (input) return new Type(mode.mutable() ? "&mut" : "&", row, null, null);
+    return new Type(mode.mutable() ? "*mut" : "*const", row, null, null);
 }
 
 // NonNull gives Option the null niche, including for trait objects.
