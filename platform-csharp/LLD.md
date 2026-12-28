@@ -324,6 +324,33 @@ Its one backing resource is closed exactly once by the runtime. Ready
 and reference use the same identity. Inactive handles reject new leases.
 Use io.descriptor only when lending to a service operation.
 
+### 10.1. Handoff from the service
+
+Keep the service Endpoint, its Lease and the slot and turn in service:io.
+A service endpoint is never a .NET endpoint. File open, signal subscription
+and each new channel end first return the portable resource. For a result
+coming to C#, call service:io.detach once. Retirement excludes new leases
+and drains outstanding ones before transferring the descriptor on success.
+Until successful transfer the service owns cleanup. Do not extract a slot
+or a turn as a descriptor, reuse a borrowed fd or adopt any integer field.
+
+Take only the successful detach result into the owning SafeFileHandle
+constructor. The signed 32-bit descriptor widens exactly to IntPtr on
+both targets. The source acknowledgement at that call asserts sole transfer
+of that live descriptor with close-on-exec preserved. Install its owner
+before any other fallible work. Dispose it if endpoint installation fails.
+Use SafeSocketHandle and Socket for a transferred network socket. Close the
+last installed owner on each failure. Never close a descriptor after a
+successful handoff except through that owner.
+
+If adoption of the first half of a channel fails, close the second service
+resource. If adoption of the second fails, close the first local endpoint.
+Restore the signal disposition when a subscription succeeds but adoption
+fails. Once installed, §9 owns signal release. Truncate, flush and chmod
+a local file with RandomAccess.SetLength, RandomAccess.FlushToDisk and
+File.SetUnixFileMode under its local lease. Do not pass it to a service
+method expecting its own token.
+
 ## 11. Destination slices
 
 Use a writable span on the caller's initialized range for Socket.Receive,
