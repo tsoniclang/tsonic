@@ -238,3 +238,46 @@ device buffer and uses a reduction from the kernel.
 | --- | --- |
 | `test/kernel/conversion.ts` | Conversion failures, checked arithmetic, excessive shifts, corresponding host errors and a clean launch after a bad one |
 | `test/kernel/slices.ts` | Slice endpoints, split bounds, inverted ranges and corresponding host errors |
+
+## Device algorithms in common
+
+Keep the existing outside At, Wave and Cells identities. Preserve the
+gpu.at field order, feature checks, uniform fields, devicePlace and
+barrier facts at each public call. Use ordinary functions below those
+entries in common/src/gpu. Pass the original place through checked
+selection. Attribute failures to that place. No source constructor for
+At and no duplicate position record.
+
+* Position uses x first. Use the logical extent to test all three
+  coordinates before entering the kernel. The physical thread index
+  and count use the group dimensions. Derive lane and wave from the
+  actual uniform width. Reject up before unsigned subtraction. Bound
+  down before addition. Test membership before shifting a bit.
+* Vote once to capture the participants. Pass that same mask to every
+  physical shuffle. Every participating lane executes the shuffle even
+  if its requested source is invalid. In that case read self, record
+  code 4 at the original call and return zero. A join folds set bits
+  in increasing order using the caller's concrete function. Sparse
+  scans add only earlier lanes. For a contiguous low prefix double
+  the stride up to the physical width, combining previous then current.
+  A scan reads the preceding prefix or zero. A reduction broadcasts
+  the last active lane. Keep the input number type throughout.
+* A group gets typed scratch for its own site. Store one subtotal per
+  wave including the partial last wave. After the first barrier the
+  first wave combines those entries. After the second, every thread
+  reads its wave result. All reach a third barrier before reuse.
+  For an exclusive scan add the prior wave total to the local prefix.
+  For broadcast, write every thread, synchronize, select the source
+  or record the original error and synchronize again. Keep both
+  barriers even for a bad thread. Use at most 32 subtotals or 1024
+  broadcast cells. Do not require a public wave feature for a group.
+* Arithmetic, predicates and bounds belong to these source functions.
+  Only actual register reads, masked ballot and shuffle, bit counts,
+  representation access, per-site storage, atomic fault recording,
+  synchronization and selected native math require device bindings.
+
+Check both widths, partial and sparse participation, lane 63, signed
+and unsigned wrap, argument order, noncommutative joins, every
+barrier on invalid selection, caller site identity and two simultaneous
+scratch sites. Retain current physical bindings until selected device
+calls pass the same cases.
